@@ -219,7 +219,18 @@ export const mockSource: ApiSource = {
     grants.push(grant);
     return delay(grant);
   },
-  directory: () => delay(mockDirectory),
+  updateGrant: async (_projectId, grantId, role) => {
+    const g = grants.find((x) => x.id === grantId);
+    if (!g || g.implicit) throw notFound("That grant");
+    g.role = role;
+    return delay(g);
+  },
+  removeGrant: async (_projectId, grantId) => {
+    const i = grants.findIndex((x) => x.id === grantId && !x.implicit);
+    if (i >= 0) grants.splice(i, 1);
+    await delay(null);
+  },
+  directory: () => delay(mockDirectory.filter((d) => !grants.some((g) => g.id === `g_${d.id}`))),
   agentKeys: () => delay(keys),
   createAgentKey: async (_projectId, name) => {
     const key = randomKey();

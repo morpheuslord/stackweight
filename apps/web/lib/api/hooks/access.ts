@@ -24,7 +24,11 @@ export function useAddGrant(projectId: string) {
   return useMutation({
     mutationFn: ({ subjectId, role }: { subjectId: string; role: ProjectRole }) =>
       api.addGrant(projectId, subjectId, role),
-    onSuccess: () => client.invalidateQueries({ queryKey: qk.grants(projectId) }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: qk.grants(projectId) }),
+        client.invalidateQueries({ queryKey: qk.directory(projectId) }),
+      ]),
   });
 }
 
@@ -57,5 +61,26 @@ export function useAudit(projectId: string | undefined) {
     queryKey: qk.audit(projectId ?? ""),
     queryFn: () => api.audit(projectId ?? ""),
     enabled: Boolean(projectId),
+  });
+}
+
+export function useUpdateGrant(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ grantId, role }: { grantId: string; role: ProjectRole }) =>
+      api.updateGrant(projectId, grantId, role),
+    onSuccess: () => client.invalidateQueries({ queryKey: qk.grants(projectId) }),
+  });
+}
+
+export function useRemoveGrant(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (grantId: string) => api.removeGrant(projectId, grantId),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: qk.grants(projectId) }),
+        client.invalidateQueries({ queryKey: qk.directory(projectId) }),
+      ]),
   });
 }

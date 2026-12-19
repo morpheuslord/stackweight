@@ -56,6 +56,8 @@ export interface ApiSource {
   saveDefinitions(setId: string, yaml: string): Promise<DefinitionSet>;
   grants(projectId: string): Promise<Grant[]>;
   addGrant(projectId: string, subjectId: string, role: ProjectRole): Promise<Grant>;
+  updateGrant(projectId: string, grantId: string, role: ProjectRole): Promise<Grant>;
+  removeGrant(projectId: string, grantId: string): Promise<void>;
   directory(
     projectId: string,
   ): Promise<{ id: string; label: string; detail: string; subject_type: "user" | "team" }[]>;
