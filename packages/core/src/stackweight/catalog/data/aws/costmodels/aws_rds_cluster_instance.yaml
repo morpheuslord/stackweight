@@ -1,0 +1,31 @@
+# aws_rds_cluster_instance: Aurora instance hours, or Aurora Capacity Unit hours for
+# Serverless v2 instances (instance_class db.serverless).
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_rds_cluster_instance
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/rds/aurora/pricing/
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "730"
+    when: "attrs.instance_class != 'db.serverless'"
+    price:
+      service: AmazonRDS
+      unit: Hrs
+      filters:
+        productFamily: Database Instance
+        instanceType: "${attrs.instance_class}"
+        databaseEngine: "${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}"
+  - id: serverless_capacity
+    unit: ACU-hour
+    quantity: "usage.acu_hours_per_month"
+    usage_keys: [acu_hours_per_month]
+    when: "attrs.instance_class == 'db.serverless'"
+    price:
+      service: AmazonRDS
+      filters:
+        databaseEngine: "${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}"
+        usagetype_contains: ServerlessV2Usage

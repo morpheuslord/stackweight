@@ -1,0 +1,26 @@
+# azurerm_linux_function_app: executions and execution time on the Consumption plan. Apps on a
+# dedicated plan pay through azurerm_service_plan; set their usage to zero.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
+type: azurerm_linux_function_app
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/functions/
+components:
+  - id: executions
+    unit: 10 executions
+    quantity: "usage.executions_per_month / 10.0"
+    usage_keys: [executions_per_month]
+    price:
+      service: Functions
+      filters:
+        meterName: Standard Total Executions
+  - id: execution_time
+    unit: GB-second
+    quantity: "usage.executions_per_month * usage.avg_duration_ms / 1000.0 * usage.memory_gib"
+    usage_keys: [executions_per_month, avg_duration_ms, memory_gib]
+    price:
+      service: Functions
+      filters:
+        meterName: Standard Execution Time

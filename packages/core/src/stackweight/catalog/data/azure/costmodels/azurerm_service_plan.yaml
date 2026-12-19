@@ -1,0 +1,29 @@
+# azurerm_service_plan: hourly charge per worker for dedicated plans. Consumption plans (Y1)
+# have no plan charge; their function executions are priced on the function app.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
+type: azurerm_service_plan
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/app-service/linux/
+  - https://azure.microsoft.com/en-us/pricing/details/app-service/windows/
+components:
+  - id: linux_worker_hours
+    unit: hour
+    quantity: "730 * attrs.worker_count"
+    when: "attrs.os_type == 'Linux' && attrs.sku_name != 'Y1'"
+    price:
+      service: Azure App Service
+      filters:
+        skuName: "${attrs.sku_name == 'P0v3' ? 'P0 v3' : attrs.sku_name == 'P1v3' ? 'P1 v3' : attrs.sku_name == 'P2v3' ? 'P2 v3' : attrs.sku_name == 'P3v3' ? 'P3 v3' : attrs.sku_name == 'P1mv3' ? 'P1m v3' : attrs.sku_name == 'P2mv3' ? 'P2m v3' : attrs.sku_name == 'P3mv3' ? 'P3m v3' : attrs.sku_name == 'P4mv3' ? 'P4m v3' : attrs.sku_name == 'P5mv3' ? 'P5m v3' : attrs.sku_name == 'P1v2' ? 'P1 v2' : attrs.sku_name == 'P2v2' ? 'P2 v2' : attrs.sku_name == 'P3v2' ? 'P3 v2' : attrs.sku_name == 'I1v2' ? 'I1 v2' : attrs.sku_name == 'I2v2' ? 'I2 v2' : attrs.sku_name == 'I3v2' ? 'I3 v2' : attrs.sku_name}"
+        productName_suffix: Linux
+  - id: windows_worker_hours
+    unit: hour
+    quantity: "730 * attrs.worker_count"
+    when: "attrs.os_type != 'Linux' && attrs.sku_name != 'Y1'"
+    price:
+      service: Azure App Service
+      filters:
+        skuName: "${attrs.sku_name == 'P0v3' ? 'P0 v3' : attrs.sku_name == 'P1v3' ? 'P1 v3' : attrs.sku_name == 'P2v3' ? 'P2 v3' : attrs.sku_name == 'P3v3' ? 'P3 v3' : attrs.sku_name == 'P1mv3' ? 'P1m v3' : attrs.sku_name == 'P2mv3' ? 'P2m v3' : attrs.sku_name == 'P3mv3' ? 'P3m v3' : attrs.sku_name == 'P4mv3' ? 'P4m v3' : attrs.sku_name == 'P5mv3' ? 'P5m v3' : attrs.sku_name == 'P1v2' ? 'P1 v2' : attrs.sku_name == 'P2v2' ? 'P2 v2' : attrs.sku_name == 'P3v2' ? 'P3 v2' : attrs.sku_name == 'I1v2' ? 'I1 v2' : attrs.sku_name == 'I2v2' ? 'I2 v2' : attrs.sku_name == 'I3v2' ? 'I3 v2' : attrs.sku_name}"
+        productName_not_contains: Linux

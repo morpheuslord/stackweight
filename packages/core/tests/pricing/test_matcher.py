@@ -364,3 +364,14 @@ def test_contains_filter_and_non_numeric_tie_break():
     assert picked is not None
     # non-numbers compare as text after every number; "Infinity" is not a number here
     assert [picked.tiers[0].sku, *picked.alternatives] == ["z", "x", "y"]
+
+
+def test_not_contains_filter_excludes_variants():
+    regular = {"productName": "Virtual Machines Dv3 Series", "skuName": "D2s v3"}
+    windows = {"productName": "Virtual Machines Dv3 Series Windows", "skuName": "D2s v3"}
+    spot = {"productName": "Virtual Machines Dv3 Series", "skuName": "D2s v3 Spot"}
+    linux = {"productName_not_contains": "Windows", "skuName_not_contains": "Spot"}
+    assert filters_match(regular, linux)
+    assert not filters_match(windows, linux)
+    assert not filters_match(spot, linux)
+    assert not filters_match({}, {"skuName_not_contains": "Spot"})

@@ -1,0 +1,31 @@
+# aws_wafv2_web_acl: the monthly fee per web ACL and per rule, and requests inspected.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_wafv2_web_acl
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/waf/pricing/
+components:
+  - id: web_acl
+    unit: ACL-month
+    quantity: "1"
+    price:
+      service: awswaf
+      filters:
+        usagetype_suffix: WebACLV2
+  - id: rules
+    unit: rule-month
+    quantity: "has(attrs.rule) ? size(attrs.rule) : 0"
+    price:
+      service: awswaf
+      filters:
+        usagetype_suffix: RuleV2
+  - id: requests
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    price:
+      service: awswaf
+      filters:
+        usagetype_suffix: RequestV2-Tier1

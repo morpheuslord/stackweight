@@ -1,0 +1,55 @@
+# aws_db_instance: instance hours, storage, provisioned IOPS and backup storage beyond the
+# free allowance. A Multi-AZ deployment is priced with the Multi-AZ rates, which include the
+# standby; the expansion rule aws.rds_multi_az_standby draws the standby without pricing it.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_db_instance
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/rds/pricing/
+  - https://aws.amazon.com/rds/postgresql/pricing/
+  - https://aws.amazon.com/rds/mysql/pricing/
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "730"
+    price:
+      service: AmazonRDS
+      unit: Hrs
+      filters:
+        productFamily: Database Instance
+        instanceType: "${attrs.instance_class}"
+        databaseEngine: "${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}"
+        deploymentOption: "${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}"
+  - id: storage
+    unit: GB-month
+    quantity: "attrs.allocated_storage"
+    price:
+      service: AmazonRDS
+      unit: GB-Mo
+      filters:
+        productFamily: Database Storage
+        databaseEngine: "${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}"
+        deploymentOption: "${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}"
+        volumeType: "${attrs.storage_type == 'gp3' ? 'General Purpose-GP3' : (attrs.storage_type == 'io1' ? 'Provisioned IOPS' : (attrs.storage_type == 'io2' ? 'Provisioned IOPS-IO2' : (attrs.storage_type == 'standard' ? 'Magnetic' : 'General Purpose')))}"
+  - id: provisioned_iops
+    unit: IOPS-month
+    quantity: "attrs.iops"
+    when: "attrs.storage_type == 'io1' || attrs.storage_type == 'io2'"
+    price:
+      service: AmazonRDS
+      filters:
+        productFamily: Provisioned IOPS
+        databaseEngine: "${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}"
+        deploymentOption: "${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}"
+  - id: backup_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    price:
+      service: AmazonRDS
+      filters:
+        productFamily: Storage Snapshot
+        usagetype_suffix: ChargedBackupUsage

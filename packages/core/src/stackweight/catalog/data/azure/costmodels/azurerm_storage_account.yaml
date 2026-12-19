@@ -1,0 +1,45 @@
+# azurerm_storage_account: block blob capacity and operations for general purpose v2 accounts
+# at the account's access tier and redundancy. Data out to the internet is priced per flow by
+# azure.bandwidth_egress.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
+type: azurerm_storage_account
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/storage/blobs/
+components:
+  - id: blob_capacity
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "attrs.account_kind == 'StorageV2'"
+    price:
+      service: Storage
+      filters:
+        productName: General Block Blob v2
+        skuName: "${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)}"
+        meterName: "${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} Data Stored"
+  - id: write_operations
+    unit: 10K operations
+    quantity: "usage.write_operations_per_month / 10000.0"
+    usage_keys: [write_operations_per_month]
+    when: "attrs.account_kind == 'StorageV2'"
+    price:
+      service: Storage
+      filters:
+        productName: General Block Blob v2
+        skuName: "${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)}"
+        meterName: "${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} Write Operations"
+  - id: read_operations
+    unit: 10K operations
+    quantity: "usage.read_operations_per_month / 10000.0"
+    usage_keys: [read_operations_per_month]
+    when: "attrs.account_kind == 'StorageV2'"
+    price:
+      service: Storage
+      filters:
+        productName: General Block Blob v2
+        skuName: "${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)}"
+        meterName: "${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} Read Operations"

@@ -14,7 +14,7 @@ from stackweight.expr import ExpressionError
 
 COMPONENT_ROOTS: Final = frozenset({"attrs", "usage", "unit_bytes", "region", "zone", "spec"})
 """Names a cost model component's CEL may read."""
-HIDDEN_RESOURCE_ROOTS: Final = frozenset({"resource", "usage", "unit_bytes"})
+HIDDEN_RESOURCE_ROOTS: Final = frozenset({"resource", "usage", "unit_bytes", "spec"})
 """Names a resource-scope hidden rule's CEL may read."""
 HIDDEN_FLOW_ROOTS: Final = frozenset({"flow", "unit_bytes"})
 """Names a flow-scope hidden rule's CEL may read."""

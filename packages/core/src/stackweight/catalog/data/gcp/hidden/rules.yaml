@@ -1,0 +1,90 @@
+# Hidden Google Cloud charges. Price filters use the Cloud Billing Catalog API SKU fields.
+- id: gcp.external_ip
+  provider: gcp
+  scope: resource
+  applies_to: [google_compute_instance]
+  when: "true"
+  components:
+    - id: ephemeral_addresses
+      unit: hour
+      quantity: "730 * (has(resource.attrs.network_interface) ? size(resource.attrs.network_interface.filter(n, has(n.access_config) && n.access_config.exists(a, !has(a.nat_ip)))) : 0)"
+      price:
+        service: Compute Engine
+        filters:
+          usage_type: OnDemand
+          description_prefix: External IP Charge on a Standard VM
+  explanation: >-
+    An access_config block without nat_ip gives the instance an ephemeral external IPv4
+    address, which is charged by the hour like a static one. Static addresses
+    (google_compute_address) are priced by their own cost model. Forwarding rule addresses
+    are covered by the forwarding rule's charge.
+  reference: https://cloud.google.com/vpc/network-pricing#ipaddress
+- id: gcp.egress
+  provider: gcp
+  scope: flow
+  applies_to: ["*"]
+  when: "flow.source_type.startsWith('google_') && (flow.leaves_provider || flow.crosses_zone)"
+  components:
+    - id: internet_egress
+      unit: GiB
+      unit_bytes: 1073741824
+      quantity: "flow.bytes_per_month / unit_bytes"
+      when: "flow.leaves_provider"
+      price:
+        service: Compute Engine
+        filters:
+          usage_type: OnDemand
+          description_prefix: Network Internet Egress from
+    - id: inter_zone_egress
+      unit: GiB
+      unit_bytes: 1073741824
+      quantity: "flow.bytes_per_month / unit_bytes"
+      when: "flow.crosses_zone && !flow.leaves_provider"
+      price:
+        service: Compute Engine
+        filters:
+          usage_type: OnDemand
+          description_prefix: Network Inter Zone Egress
+  explanation: >-
+    Google Cloud charges per GiB for data sent to the internet and for data between zones in
+    the same region.
+  reference: https://cloud.google.com/vpc/network-pricing
+- id: gcp.cloud_logging_ingestion
+  provider: gcp
+  scope: resource
+  applies_to: [google_container_cluster, google_cloud_run_v2_service, google_cloudfunctions2_function, google_compute_instance]
+  when: "true"
+  components:
+    - id: log_ingestion
+      unit: GiB
+      unit_bytes: 1073741824
+      quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
+      usage_keys: [log_bytes_ingested_per_month]
+      price:
+        service: Cloud Logging
+        filters:
+          usage_type: OnDemand
+          description_contains: Log Volume
+  explanation: >-
+    Cloud Logging charges per GiB of logs stored above the free allotment each project gets
+    per month. GKE clusters, Cloud Run services, functions and instances with the Ops Agent
+    write logs by default. The free allotment is shared by the whole project.
+  reference: https://cloud.google.com/stackdriver/pricing
+- id: gcp.boot_disks
+  provider: gcp
+  scope: resource
+  applies_to: [google_compute_instance]
+  when: "true"
+  components:
+    - id: boot_disk_capacity
+      unit: GiB-month
+      quantity: "resource.attrs.boot_disk[0].initialize_params[0].size"
+      price:
+        service: Compute Engine
+        filters:
+          usage_type: OnDemand
+          description_prefix: "${resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-ssd' ? 'SSD backed PD Capacity' : (resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-balanced' ? 'Balanced PD Capacity' : (resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-extreme' ? 'Extreme PD Capacity' : 'Storage PD Capacity'))}"
+  explanation: >-
+    Every instance has a boot persistent disk, charged per GiB-month by disk type, even when
+    the code declares no google_compute_disk.
+  reference: https://cloud.google.com/compute/disks-image-pricing

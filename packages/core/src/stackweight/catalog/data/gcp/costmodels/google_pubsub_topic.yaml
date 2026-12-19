@@ -1,0 +1,21 @@
+# google_pubsub_topic: publish throughput. Delivery to each subscription is charged as more
+# throughput on the subscription and is not covered here.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the SKU fields of the Cloud Billing Catalog API: description,
+# resource_family, resource_group and usage_type (category.resourceFamily and so on).
+type: google_pubsub_topic
+provider: gcp
+derived_from_infracost: true
+references:
+  - https://cloud.google.com/pubsub/pricing
+components:
+  - id: publish_throughput
+    unit: TiB
+    unit_bytes: 1099511627776
+    quantity: "usage.bytes_published_per_month / unit_bytes"
+    usage_keys: [bytes_published_per_month]
+    price:
+      service: Cloud Pub/Sub
+      filters:
+        usage_type: OnDemand
+        description_contains: Message Delivery Basic

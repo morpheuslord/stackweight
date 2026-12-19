@@ -1,0 +1,36 @@
+# aws_eks_node_group: on-demand instance hours and node volumes for the desired size. Spot
+# node groups are not priced (their price changes continuously).
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_eks_node_group
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/eks/pricing/
+  - https://aws.amazon.com/ec2/pricing/on-demand/
+  - https://aws.amazon.com/ebs/pricing/
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "730 * attrs.scaling_config[0].desired_size"
+    when: "attrs.capacity_type == 'ON_DEMAND'"
+    price:
+      service: AmazonEC2
+      unit: Hrs
+      filters:
+        productFamily: Compute Instance
+        instanceType: "${attrs.instance_types[0]}"
+        operatingSystem: Linux
+        tenancy: Shared
+        preInstalledSw: NA
+        capacitystatus: Used
+        licenseModel: No License required
+  - id: node_volumes
+    unit: GB-month
+    quantity: "attrs.disk_size * attrs.scaling_config[0].desired_size"
+    price:
+      service: AmazonEC2
+      unit: GB-Mo
+      filters:
+        productFamily: Storage
+        volumeApiName: "${attrs.disk_volume_type}"

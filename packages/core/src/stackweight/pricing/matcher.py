@@ -16,7 +16,7 @@ from stackweight.pricing.source import PricePoint, PriceSelection
 
 __all__ = ["TierError", "filters_match", "normalise_tiers", "select_price", "tiered_cost"]
 
-_OPERATORS: Final = ("_suffix", "_prefix", "_contains")
+_OPERATORS: Final = ("_not_contains", "_suffix", "_prefix", "_contains")
 
 
 def filters_match(attributes: Mapping[str, str], filters: Mapping[str, str]) -> bool:
@@ -24,8 +24,10 @@ def filters_match(attributes: Mapping[str, str], filters: Mapping[str, str]) -> 
 
     A filter key that names an attribute matches its value exactly. Otherwise a key ending in
     ``_suffix``, ``_prefix`` or ``_contains`` matches the end, start or any part of the
-    attribute named by the rest of the key (``usagetype_suffix`` reads ``usagetype``). Any
-    other filter on a missing attribute fails.
+    attribute named by the rest of the key (``usagetype_suffix`` reads ``usagetype``), and a
+    key ending in ``_not_contains`` matches when that attribute does not hold the text, so a
+    catalog can leave out variants such as spot prices. Any other filter on a missing
+    attribute fails, ``_not_contains`` included.
 
     Args:
         attributes: A price's attributes.
@@ -54,6 +56,8 @@ def _operator_match(attributes: Mapping[str, str], key: str, wanted: str) -> boo
                 return actual.endswith(wanted)
             if op == "_prefix":
                 return actual.startswith(wanted)
+            if op == "_not_contains":
+                return wanted not in actual
             return wanted in actual
     return False
 

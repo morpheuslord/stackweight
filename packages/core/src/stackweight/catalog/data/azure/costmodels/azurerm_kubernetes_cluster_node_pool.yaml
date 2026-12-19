@@ -1,0 +1,34 @@
+# azurerm_kubernetes_cluster_node_pool: VM hours for the pool's nodes.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
+type: azurerm_kubernetes_cluster_node_pool
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/kubernetes-service/
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/
+components:
+  - id: linux_vm_hours
+    unit: hour
+    quantity: "730 * attrs.node_count"
+    when: "attrs.os_type == 'Linux'"
+    price:
+      service: Virtual Machines
+      unit: 1 Hour
+      filters:
+        armSkuName: "${attrs.vm_size}"
+        productName_not_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: windows_vm_hours
+    unit: hour
+    quantity: "730 * attrs.node_count"
+    when: "attrs.os_type == 'Windows'"
+    price:
+      service: Virtual Machines
+      unit: 1 Hour
+      filters:
+        armSkuName: "${attrs.vm_size}"
+        productName_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority

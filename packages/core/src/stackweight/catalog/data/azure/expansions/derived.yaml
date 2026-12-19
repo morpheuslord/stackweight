@@ -1,0 +1,50 @@
+# Derived nodes for resources a configuration implies. Cost stays with the parent: the
+# parent's cost model or a hidden-cost rule already prices each node.
+- id: azure.postgresql_zone_redundant_standby
+  type: azurerm_postgresql_flexible_server
+  when: "has(attrs.high_availability) && size(attrs.high_availability) > 0 && attrs.high_availability[0].mode == 'ZoneRedundant'"
+  derived_type: azurerm_postgresql_flexible_server
+  name_suffix: standby
+  placement: other_zone
+  cost: parent
+  reference: https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/concepts-high-availability
+- id: azure.postgresql_same_zone_standby
+  type: azurerm_postgresql_flexible_server
+  when: "has(attrs.high_availability) && size(attrs.high_availability) > 0 && attrs.high_availability[0].mode == 'SameZone'"
+  derived_type: azurerm_postgresql_flexible_server
+  name_suffix: same_zone_standby
+  placement: same
+  cost: parent
+  reference: https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/concepts-high-availability
+- id: azure.lb_zone_nodes
+  type: azurerm_lb
+  when: "attrs.sku == 'Standard'"
+  derived_type: azurerm_lb
+  name_suffix: node
+  placement: per_subnet_zone
+  cost: parent
+  reference: https://learn.microsoft.com/en-us/azure/load-balancer/load-balancer-standard-availability-zones
+- id: azure.application_gateway_zone_nodes
+  type: azurerm_application_gateway
+  when: "true"
+  derived_type: azurerm_application_gateway
+  name_suffix: node
+  placement: per_subnet_zone
+  cost: parent
+  reference: https://learn.microsoft.com/en-us/azure/application-gateway/application-gateway-autoscaling-zone-redundant
+- id: azure.linux_vm_os_disk
+  type: azurerm_linux_virtual_machine
+  when: "true"
+  derived_type: azurerm_managed_disk
+  name_suffix: os_disk
+  placement: same
+  cost: parent
+  reference: https://learn.microsoft.com/en-us/azure/virtual-machines/managed-disks-overview
+- id: azure.windows_vm_os_disk
+  type: azurerm_windows_virtual_machine
+  when: "true"
+  derived_type: azurerm_managed_disk
+  name_suffix: os_disk
+  placement: same
+  cost: parent
+  reference: https://learn.microsoft.com/en-us/azure/virtual-machines/managed-disks-overview

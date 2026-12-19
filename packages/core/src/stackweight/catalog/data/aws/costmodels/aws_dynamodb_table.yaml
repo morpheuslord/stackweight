@@ -1,0 +1,58 @@
+# aws_dynamodb_table: provisioned capacity hours or on-demand request units, and storage.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_dynamodb_table
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/dynamodb/pricing/provisioned/
+  - https://aws.amazon.com/dynamodb/pricing/on-demand/
+components:
+  - id: read_capacity
+    unit: RCU-hour
+    quantity: "730 * attrs.read_capacity"
+    when: "attrs.billing_mode == 'PROVISIONED'"
+    price:
+      service: AmazonDynamoDB
+      filters:
+        productFamily: Provisioned IOPS
+        group: DDB-ReadUnits
+  - id: write_capacity
+    unit: WCU-hour
+    quantity: "730 * attrs.write_capacity"
+    when: "attrs.billing_mode == 'PROVISIONED'"
+    price:
+      service: AmazonDynamoDB
+      filters:
+        productFamily: Provisioned IOPS
+        group: DDB-WriteUnits
+  - id: read_requests
+    unit: read request unit
+    quantity: "usage.read_request_units_per_month"
+    usage_keys: [read_request_units_per_month]
+    when: "attrs.billing_mode == 'PAY_PER_REQUEST'"
+    price:
+      service: AmazonDynamoDB
+      filters:
+        productFamily: Amazon DynamoDB PayPerRequest Throughput
+        group: DDB-ReadUnits
+  - id: write_requests
+    unit: write request unit
+    quantity: "usage.write_request_units_per_month"
+    usage_keys: [write_request_units_per_month]
+    when: "attrs.billing_mode == 'PAY_PER_REQUEST'"
+    price:
+      service: AmazonDynamoDB
+      filters:
+        productFamily: Amazon DynamoDB PayPerRequest Throughput
+        group: DDB-WriteUnits
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    price:
+      service: AmazonDynamoDB
+      filters:
+        productFamily: Database Storage
+        usagetype_suffix: TimedStorage-ByteHrs

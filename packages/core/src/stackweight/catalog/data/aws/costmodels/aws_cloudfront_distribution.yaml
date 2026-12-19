@@ -1,0 +1,29 @@
+# aws_cloudfront_distribution: data out to viewers and HTTPS requests. CloudFront prices
+# vary by edge location; the price source answers for the resource's region.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_cloudfront_distribution
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/cloudfront/pricing/
+components:
+  - id: data_out
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month / unit_bytes"
+    usage_keys: [bytes_out_per_month]
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront Outbound
+  - id: https_requests
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Request
+        requestType: CloudFront-Request-HTTPS-Proxy

@@ -1,0 +1,53 @@
+# aws_rds_cluster: Aurora cluster storage, I/O requests and backup storage. Instances are
+# priced by aws_rds_cluster_instance. I/O-Optimized clusters pay a higher storage rate and no
+# I/O charge.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_rds_cluster
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/rds/aurora/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "!has(attrs.storage_type) || attrs.storage_type != 'aurora-iopt1'"
+    price:
+      service: AmazonRDS
+      filters:
+        databaseEngine: "${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}"
+        usagetype_suffix: Aurora:StorageUsage
+  - id: io_requests
+    unit: million requests
+    quantity: "usage.io_requests_per_month / 1000000.0"
+    usage_keys: [io_requests_per_month]
+    when: "!has(attrs.storage_type) || attrs.storage_type != 'aurora-iopt1'"
+    price:
+      service: AmazonRDS
+      filters:
+        databaseEngine: "${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}"
+        usagetype_suffix: Aurora:StorageIOUsage
+  - id: storage_io_optimized
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "has(attrs.storage_type) && attrs.storage_type == 'aurora-iopt1'"
+    price:
+      service: AmazonRDS
+      filters:
+        databaseEngine: "${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}"
+        usagetype_suffix: Aurora:IO-OptimizedStorageUsage
+  - id: backup_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    price:
+      service: AmazonRDS
+      filters:
+        databaseEngine: "${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}"
+        usagetype_suffix: Aurora:BackupUsage

@@ -1,0 +1,30 @@
+# aws_vpc_endpoint: interface endpoints are charged per hour in each subnet's zone and per GB
+# processed. Gateway endpoints (S3 and DynamoDB) have no charge.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_vpc_endpoint
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/privatelink/pricing/
+components:
+  - id: endpoint_hours
+    unit: hour
+    quantity: "730 * size(attrs.subnet_ids)"
+    when: "attrs.vpc_endpoint_type == 'Interface'"
+    price:
+      service: AmazonVPC
+      filters:
+        productFamily: VpcEndpoint
+        usagetype_suffix: VpcEndpoint-Hours
+  - id: data_processed
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    when: "attrs.vpc_endpoint_type == 'Interface'"
+    price:
+      service: AmazonVPC
+      filters:
+        productFamily: VpcEndpoint
+        usagetype_suffix: VpcEndpoint-Bytes

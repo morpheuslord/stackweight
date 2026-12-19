@@ -1,0 +1,18 @@
+# aws_kms_key: the monthly fee for a customer managed key. Requests are priced by the
+# hidden-cost rule aws.kms_keys.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_kms_key
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/kms/pricing/
+components:
+  - id: key_months
+    unit: key-month
+    quantity: "1"
+    price:
+      service: awskms
+      filters:
+        productFamily: Encryption Key
+        usagetype_suffix: KMS-Keys

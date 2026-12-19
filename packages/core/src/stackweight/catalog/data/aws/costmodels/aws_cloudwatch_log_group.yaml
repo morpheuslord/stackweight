@@ -1,0 +1,20 @@
+# aws_cloudwatch_log_group: archived log storage. Ingestion is priced where the logs come
+# from, by the hidden-cost rule aws.cloudwatch_logs, so it is not counted twice.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_cloudwatch_log_group
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/cloudwatch/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.log_stored_bytes / unit_bytes"
+    usage_keys: [log_stored_bytes]
+    price:
+      service: AmazonCloudWatch
+      filters:
+        productFamily: Storage Snapshot
+        usagetype_suffix: TimedStorage-ByteHrs

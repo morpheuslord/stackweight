@@ -1,0 +1,17 @@
+# aws_eip: the hourly charge for a public IPv4 address. AWS charges the same hourly rate for
+# an address in use and an idle one; the in-use usage type is used here.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_eip
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/vpc/pricing/
+components:
+  - id: address_hours
+    unit: hour
+    quantity: "730"
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_suffix: PublicIPv4:InUseAddress

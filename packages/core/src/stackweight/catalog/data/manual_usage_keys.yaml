@@ -1,4 +1,45 @@
 # Usage keys that users enter by hand, or that come from somewhere other than a usage
 # mapping. Every usage key a cost model reads needs a usage mapping for its type or an
-# entry here.
-[]
+# entry here. Descriptions are shown next to the input field.
+- key: stored_bytes
+  description: Average bytes stored over the month.
+- key: backup_stored_bytes
+  description: Average bytes of backups or snapshots stored over the month, beyond any free allowance.
+- key: snapshot_stored_bytes
+  description: Average bytes of snapshot data stored over the month.
+- key: log_stored_bytes
+  description: Average bytes of archived logs kept over the month.
+- key: retained_bytes
+  description: Average bytes kept past the included retention period over the month.
+- key: log_bytes_ingested_per_month
+  description: Bytes of logs sent to the logging service each month.
+- key: avg_duration_ms
+  description: Average run time of one invocation, in milliseconds.
+- key: memory_gib
+  description: Average memory used by one execution, in GiB, rounded up as the provider bills it.
+- key: instance_count
+  description: Average number of instances running from this template that no group in the stack already counts.
+- key: instance_seconds_per_month
+  description: Seconds that instances spend serving requests each month, from the service's billable instance time metric.
+- key: cpu_credit_vcpu_hours_per_month
+  description: vCPU hours above the baseline each month that unlimited mode bills as surplus credits.
+- key: acu_hours_per_month
+  description: Aurora Capacity Unit hours used each month by a Serverless v2 instance.
+- key: connection_minutes_per_month
+  description: Minutes that WebSocket clients stay connected each month, summed over all connections.
+- key: active_connections
+  description: Average number of connections open at the same time.
+- key: capacity_units
+  description: Average capacity units in use per hour.
+- key: provisioned_ru_per_s
+  description: Request units per second provisioned across the account's databases and containers.
+- key: task_vcpu
+  description: vCPUs of one task, as set in the task definition (cpu divided by 1024).
+- key: task_memory_gib
+  description: Memory of one task in GiB, as set in the task definition (memory divided by 1024).
+- key: vm_count
+  description: Number of VM instances that use the NAT gateway.
+- key: active_key_versions
+  description: Number of key versions kept enabled, including older versions after rotation.
+- key: active_secret_versions
+  description: Number of secret versions kept enabled.

@@ -1,0 +1,19 @@
+# Derived nodes for resources a configuration implies. The boot disk's cost stays with the
+# parent: the hidden-cost rule gcp.boot_disks prices it. Google Cloud load balancers are
+# software-defined and are not placed in zones, so they have no per-zone nodes to draw.
+- id: gcp.instance_boot_disk
+  type: google_compute_instance
+  when: "true"
+  derived_type: google_compute_disk
+  name_suffix: boot_disk
+  placement: same
+  cost: parent
+  reference: https://cloud.google.com/compute/docs/disks
+- id: gcp.sql_regional_standby
+  type: google_sql_database_instance
+  when: "attrs.settings[0].availability_type == 'REGIONAL'"
+  derived_type: google_sql_database_instance
+  name_suffix: standby
+  placement: other_zone
+  cost: parent
+  reference: https://cloud.google.com/sql/docs/postgres/high-availability

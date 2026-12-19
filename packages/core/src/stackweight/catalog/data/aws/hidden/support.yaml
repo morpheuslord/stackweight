@@ -1,0 +1,42 @@
+# Extended support charges for engine and Kubernetes versions past standard support.
+# The version lists follow the providers' release calendars as of 2026-12-19; update them
+# when a version leaves standard support.
+- id: aws.eks_extended_support
+  provider: aws
+  scope: resource
+  applies_to: [aws_eks_cluster]
+  when: "has(resource.attrs.version) && resource.attrs.version in ['1.23', '1.24', '1.25', '1.26', '1.27', '1.28', '1.29', '1.30', '1.31', '1.32', '1.33']"
+  components:
+    - id: extended_support_hours
+      unit: hour
+      quantity: "730"
+      price:
+        service: AmazonEKS
+        filters:
+          usagetype_suffix: AmazonEKS-Hours:extendedSupport
+  explanation: >-
+    An EKS cluster on a Kubernetes version past standard support pays the extended support
+    rate for its control plane, several times the standard rate.
+  reference: https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html
+- id: aws.rds_extended_support
+  provider: aws
+  scope: resource
+  applies_to: [aws_db_instance, aws_rds_cluster_instance]
+  when: >-
+    has(resource.attrs.engine_version) && (
+    ((resource.attrs.engine == 'postgres' || resource.attrs.engine == 'aurora-postgresql')
+      && (resource.attrs.engine_version.startsWith('11') || resource.attrs.engine_version.startsWith('12') || resource.attrs.engine_version.startsWith('13')))
+    || (resource.attrs.engine == 'mysql' && (resource.attrs.engine_version.startsWith('5.7') || resource.attrs.engine_version.startsWith('8.0')))
+    || (resource.attrs.engine == 'aurora-mysql' && resource.attrs.engine_version.startsWith('5.7')))
+  components:
+    - id: extended_support_vcpu_hours
+      unit: vCPU-hour
+      quantity: "730 * spec.vcpu * (has(resource.attrs.multi_az) && resource.attrs.multi_az == true ? 2 : 1)"
+      price:
+        service: AmazonRDS
+        filters:
+          usagetype_contains: ExtendedSupport:Yr1-Yr2
+  explanation: >-
+    RDS and Aurora charge per vCPU hour for an engine major version past the end of standard
+    support. The rate shown is the one for the first two years; it rises in the third.
+  reference: https://aws.amazon.com/rds/extended-support/pricing/

@@ -1,0 +1,29 @@
+# azurerm_lb: Standard load balancers charge hourly for the first five rules and per GB
+# processed. Rules beyond five (azurerm_lb_rule) are not counted here. Basic load balancers
+# have no charge.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
+type: azurerm_lb
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/load-balancer/
+components:
+  - id: included_rules_hours
+    unit: hour
+    quantity: "730"
+    when: "attrs.sku == 'Standard'"
+    price:
+      service: Load Balancer
+      filters:
+        meterName: Standard Included LB Rules and Outbound Rules
+  - id: data_processed
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    when: "attrs.sku == 'Standard'"
+    price:
+      service: Load Balancer
+      filters:
+        meterName: Standard Data Processed

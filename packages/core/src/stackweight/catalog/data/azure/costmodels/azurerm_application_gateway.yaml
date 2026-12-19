@@ -1,0 +1,29 @@
+# azurerm_application_gateway: v2 gateways charge a fixed hourly amount and per capacity unit
+# hour. The average capacity units per hour depend on traffic and are entered as usage.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
+type: azurerm_application_gateway
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/application-gateway/
+components:
+  - id: fixed_hours
+    unit: hour
+    quantity: "730"
+    when: "attrs.sku[0].tier.endsWith('_v2')"
+    price:
+      service: Application Gateway
+      filters:
+        productName: "Application Gateway ${attrs.sku[0].tier == 'WAF_v2' ? 'WAF v2' : 'Standard v2'}"
+        meterName_contains: Fixed Cost
+  - id: capacity_units
+    unit: capacity unit-hour
+    quantity: "730 * usage.capacity_units"
+    usage_keys: [capacity_units]
+    when: "attrs.sku[0].tier.endsWith('_v2')"
+    price:
+      service: Application Gateway
+      filters:
+        productName: "Application Gateway ${attrs.sku[0].tier == 'WAF_v2' ? 'WAF v2' : 'Standard v2'}"
+        meterName_contains: Capacity Units

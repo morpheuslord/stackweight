@@ -1,0 +1,33 @@
+# azurerm_cdn_frontdoor_profile: the monthly base fee, requests and data out to clients.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
+type: azurerm_cdn_frontdoor_profile
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/frontdoor/
+components:
+  - id: base_fee
+    unit: month
+    quantity: "1"
+    price:
+      service: Azure Front Door Service
+      filters:
+        meterName: "${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Base Fees"
+  - id: requests
+    unit: 10K requests
+    quantity: "usage.requests_per_month / 10000.0"
+    usage_keys: [requests_per_month]
+    price:
+      service: Azure Front Door Service
+      filters:
+        meterName: "${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Requests"
+  - id: data_out
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month / unit_bytes"
+    usage_keys: [bytes_out_per_month]
+    price:
+      service: Azure Front Door Service
+      filters:
+        meterName: "${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Data Transfer Out"

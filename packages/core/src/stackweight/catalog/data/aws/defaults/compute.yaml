@@ -1,0 +1,100 @@
+# Provider defaults for compute types, from the Terraform AWS provider documentation and the
+# EC2 user guide. "assumed" values depend on something the code cannot show.
+- type: aws_instance
+  attribute: tenancy
+  value: default
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/instance
+- type: aws_instance
+  attribute: monitoring
+  value: false
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/instance
+- type: aws_instance
+  attribute: operating_system
+  value: Linux
+  source: assumed
+  reason: the operating system comes from the AMI, which needs a live lookup; Linux assumed
+  reference: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/AMIs.html
+- type: aws_instance
+  attribute: root_block_device.volume_type
+  value: gp3
+  source: assumed
+  reason: the root volume type comes from the AMI, which needs a live lookup; gp3 assumed
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/instance
+- type: aws_instance
+  attribute: root_block_device.volume_size
+  value: 8
+  source: assumed
+  reason: the root volume size comes from the AMI, which needs a live lookup; 8 GiB assumed
+  reference: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/RootDeviceStorage.html
+- type: aws_launch_template
+  attribute: operating_system
+  value: Linux
+  source: assumed
+  reason: the operating system comes from the AMI, which needs a live lookup; Linux assumed
+  reference: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/AMIs.html
+- type: aws_autoscaling_group
+  attribute: operating_system
+  value: Linux
+  source: assumed
+  reason: the operating system comes from the AMI, which needs a live lookup; Linux assumed
+  reference: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/AMIs.html
+- type: aws_ebs_volume
+  attribute: type
+  value: gp2
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ebs_volume
+- type: aws_ebs_volume
+  attribute: iops
+  value: 3000
+  source: default
+  when: "attrs.type == 'gp3'"
+  reference: https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html
+- type: aws_ebs_volume
+  attribute: throughput
+  value: 125
+  source: default
+  when: "attrs.type == 'gp3'"
+  reference: https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html
+- type: aws_lambda_function
+  attribute: memory_size
+  value: 128
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_function
+- type: aws_lambda_function
+  attribute: architectures
+  value: [x86_64]
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_function
+- type: aws_ecs_service
+  attribute: launch_type
+  value: EC2
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ecs_service
+- type: aws_ecs_service
+  attribute: desired_count
+  value: 0
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ecs_service
+- type: aws_eks_node_group
+  attribute: capacity_type
+  value: ON_DEMAND
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/eks_node_group
+- type: aws_eks_node_group
+  attribute: instance_types
+  value: [t3.medium]
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/eks_node_group
+- type: aws_eks_node_group
+  attribute: disk_size
+  value: 20
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/eks_node_group
+- type: aws_eks_node_group
+  attribute: disk_volume_type
+  value: gp3
+  source: assumed
+  reason: EKS sets the node volume type in the launch template it creates; gp3 assumed
+  reference: https://docs.aws.amazon.com/eks/latest/userguide/launch-templates.html

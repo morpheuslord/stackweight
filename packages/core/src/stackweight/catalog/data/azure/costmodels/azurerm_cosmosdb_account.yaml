@@ -1,0 +1,39 @@
+# azurerm_cosmosdb_account: provisioned throughput in every region of the account, serverless
+# request units, and storage. Throughput is set on databases and containers, so it is entered
+# as usage on the account.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
+type: azurerm_cosmosdb_account
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/cosmos-db/autoscale-provisioned/
+  - https://azure.microsoft.com/en-us/pricing/details/cosmos-db/serverless/
+components:
+  - id: provisioned_throughput
+    unit: 100 RU/s-hour
+    quantity: "730 * usage.provisioned_ru_per_s / 100.0 * size(attrs.geo_location)"
+    usage_keys: [provisioned_ru_per_s]
+    when: "!(has(attrs.capabilities) && attrs.capabilities.exists(c, c.name == 'EnableServerless'))"
+    price:
+      service: Azure Cosmos DB
+      filters:
+        meterName: 100 RU/s
+  - id: serverless_request_units
+    unit: million RUs
+    quantity: "usage.request_units_per_month / 1000000.0"
+    usage_keys: [request_units_per_month]
+    when: "has(attrs.capabilities) && attrs.capabilities.exists(c, c.name == 'EnableServerless')"
+    price:
+      service: Azure Cosmos DB
+      filters:
+        meterName_contains: Serverless
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes * size(attrs.geo_location)"
+    usage_keys: [stored_bytes]
+    price:
+      service: Azure Cosmos DB
+      filters:
+        meterName: Data Stored

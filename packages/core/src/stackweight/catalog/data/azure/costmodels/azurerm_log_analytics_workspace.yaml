@@ -1,0 +1,20 @@
+# azurerm_log_analytics_workspace: data retention beyond the 31 days included with ingestion.
+# Ingestion is priced where the data comes from, by azure.log_analytics_ingestion.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
+type: azurerm_log_analytics_workspace
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/monitor/
+components:
+  - id: retention
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.retained_bytes / unit_bytes"
+    usage_keys: [retained_bytes]
+    when: "attrs.retention_in_days > 31"
+    price:
+      service: Log Analytics
+      filters:
+        meterName_contains: Data Retention

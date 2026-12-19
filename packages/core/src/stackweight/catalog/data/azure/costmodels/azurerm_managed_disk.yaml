@@ -1,0 +1,21 @@
+# azurerm_managed_disk: Premium SSD, Standard SSD and Standard HDD disks are billed per month
+# at the size tier that holds the disk (P10 up to 128 GiB, and so on). Premium SSD v2 and
+# Ultra disks are not covered.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
+type: azurerm_managed_disk
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/managed-disks/
+  - https://learn.microsoft.com/en-us/azure/virtual-machines/disks-types
+components:
+  - id: disk_months
+    unit: disk-month
+    quantity: "1"
+    when: "attrs.storage_account_type.startsWith('Premium_') || attrs.storage_account_type.startsWith('StandardSSD_') || attrs.storage_account_type.startsWith('Standard_')"
+    price:
+      service: Storage
+      filters:
+        productName: "${attrs.storage_account_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : (attrs.storage_account_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks')}"
+        skuName: "${(attrs.storage_account_type.startsWith('Premium') ? 'P' : (attrs.storage_account_type.startsWith('StandardSSD') ? 'E' : 'S')) + (attrs.disk_size_gb <= 4 && !attrs.storage_account_type.startsWith('Standard_') ? '1' : attrs.disk_size_gb <= 8 && !attrs.storage_account_type.startsWith('Standard_') ? '2' : attrs.disk_size_gb <= 16 && !attrs.storage_account_type.startsWith('Standard_') ? '3' : attrs.disk_size_gb <= 32 ? '4' : attrs.disk_size_gb <= 64 ? '6' : attrs.disk_size_gb <= 128 ? '10' : attrs.disk_size_gb <= 256 ? '15' : attrs.disk_size_gb <= 512 ? '20' : attrs.disk_size_gb <= 1024 ? '30' : attrs.disk_size_gb <= 2048 ? '40' : attrs.disk_size_gb <= 4096 ? '50' : attrs.disk_size_gb <= 8192 ? '60' : attrs.disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS')}"

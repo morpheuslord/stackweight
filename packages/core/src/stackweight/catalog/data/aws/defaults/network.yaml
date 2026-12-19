@@ -1,0 +1,16 @@
+# Provider defaults for network types, from the Terraform AWS provider documentation.
+- type: aws_lb
+  attribute: load_balancer_type
+  value: application
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lb
+- type: aws_lb
+  attribute: internal
+  value: false
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lb
+- type: aws_vpc_endpoint
+  attribute: vpc_endpoint_type
+  value: Gateway
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc_endpoint

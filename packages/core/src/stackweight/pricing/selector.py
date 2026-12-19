@@ -15,8 +15,9 @@ class PriceSelector(BaseModel):
 
     Attributes:
         service: The provider's service code, such as ``AmazonEC2`` or ``Virtual Machines``.
-        filters: Price attributes that must match. A key such as ``usagetype_suffix`` or
-            ``usagetype_prefix`` matches the end or start of the ``usagetype`` attribute
+        filters: Price attributes that must match. A key such as ``usagetype_suffix``,
+            ``usagetype_prefix``, ``usagetype_contains`` or ``usagetype_not_contains`` matches
+            the end, start, a part or the absence of a part of the ``usagetype`` attribute
             when no attribute has that exact name (see
             :func:`stackweight.pricing.matcher.filters_match`).
         unit: The provider's unit the price must be in, such as ``Hrs``; ``None`` accepts any.

@@ -1,0 +1,32 @@
+# azurerm_kubernetes_cluster: the Standard tier's hourly cluster fee (the Free tier has none)
+# and the default node pool's VM hours. The outbound public IP that AKS creates is priced by
+# the hidden-cost rule azure.public_ip.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
+type: azurerm_kubernetes_cluster
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/kubernetes-service/
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/
+components:
+  - id: standard_tier_hours
+    unit: hour
+    quantity: "730"
+    when: "attrs.sku_tier == 'Standard'"
+    price:
+      service: Azure Kubernetes Service
+      filters:
+        skuName: Standard
+        meterName_contains: Uptime SLA
+  - id: default_pool_vm_hours
+    unit: hour
+    quantity: "730 * attrs.default_node_pool[0].node_count"
+    price:
+      service: Virtual Machines
+      unit: 1 Hour
+      filters:
+        armSkuName: "${attrs.default_node_pool[0].vm_size}"
+        productName_not_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority

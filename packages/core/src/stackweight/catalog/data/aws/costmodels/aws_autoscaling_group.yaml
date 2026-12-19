@@ -1,0 +1,26 @@
+# aws_autoscaling_group: instance hours for the group's desired capacity. The instance type
+# lives in the launch template, not in the group's arguments: set instance_type on the group
+# in a scenario (or from the template) to price it; until then the component is unpriced.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_autoscaling_group
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/ec2/pricing/on-demand/
+  - https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "730 * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    price:
+      service: AmazonEC2
+      unit: Hrs
+      filters:
+        productFamily: Compute Instance
+        instanceType: "${attrs.instance_type}"
+        operatingSystem: "${attrs.operating_system}"
+        tenancy: Shared
+        preInstalledSw: NA
+        capacitystatus: Used
+        licenseModel: No License required

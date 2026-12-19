@@ -1,0 +1,49 @@
+# aws_ebs_volume: provisioned storage, and IOPS and throughput above the included baseline.
+# gp3 includes 3,000 IOPS and 125 MiB/s; io1 and io2 charge for every provisioned IOPS.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_ebs_volume
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/ebs/pricing/
+  - https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html
+components:
+  - id: storage
+    unit: GB-month
+    quantity: "attrs.size"
+    price:
+      service: AmazonEC2
+      unit: GB-Mo
+      filters:
+        productFamily: Storage
+        volumeApiName: "${attrs.type}"
+  - id: provisioned_iops
+    unit: IOPS-month
+    quantity: "attrs.iops"
+    when: "attrs.type == 'io1' || attrs.type == 'io2'"
+    price:
+      service: AmazonEC2
+      filters:
+        productFamily: System Operation
+        group: EBS IOPS
+        volumeApiName: "${attrs.type}"
+  - id: gp3_extra_iops
+    unit: IOPS-month
+    quantity: "attrs.iops - 3000"
+    when: "attrs.type == 'gp3' && attrs.iops > 3000"
+    price:
+      service: AmazonEC2
+      filters:
+        productFamily: System Operation
+        group: EBS IOPS
+        volumeApiName: gp3
+  - id: gp3_extra_throughput
+    unit: GiBps-month
+    quantity: "(attrs.throughput - 125) / 1024.0"
+    when: "attrs.type == 'gp3' && attrs.throughput > 125"
+    price:
+      service: AmazonEC2
+      filters:
+        productFamily: Provisioned Throughput
+        volumeApiName: gp3

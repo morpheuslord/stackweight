@@ -1,0 +1,26 @@
+# Derived nodes for resources a configuration implies. Every rule here keeps the cost with
+# the parent: the parent's cost model or a hidden-cost rule already prices the node.
+- id: aws.rds_multi_az_standby
+  type: aws_db_instance
+  when: "has(attrs.multi_az) && attrs.multi_az == true"
+  derived_type: aws_db_instance
+  name_suffix: standby
+  placement: other_zone
+  cost: parent
+  reference: https://aws.amazon.com/rds/features/multi-az/
+- id: aws.lb_zone_nodes
+  type: aws_lb
+  when: "true"
+  derived_type: aws_lb
+  name_suffix: node
+  placement: per_subnet_zone
+  cost: parent
+  reference: https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html
+- id: aws.instance_root_volume
+  type: aws_instance
+  when: "true"
+  derived_type: aws_ebs_volume
+  name_suffix: root_volume
+  placement: same
+  cost: parent
+  reference: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/RootDeviceStorage.html

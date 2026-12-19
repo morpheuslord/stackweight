@@ -1,0 +1,24 @@
+# azurerm_private_dns_zone: the monthly fee per zone and queries.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
+type: azurerm_private_dns_zone
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/dns/
+components:
+  - id: zone_months
+    unit: zone-month
+    quantity: "1"
+    price:
+      service: Azure DNS
+      filters:
+        meterName: Private Zone
+  - id: queries
+    unit: million queries
+    quantity: "usage.queries_per_month / 1000000.0"
+    usage_keys: [queries_per_month]
+    price:
+      service: Azure DNS
+      filters:
+        meterName: Private Queries

@@ -1,0 +1,119 @@
+# Hidden network charges: public IPv4 addresses, NAT processing, data transfer and load
+# balancer capacity units. Price filters use the AWS Price List API attribute names.
+- id: aws.public_ipv4
+  provider: aws
+  scope: resource
+  applies_to: [aws_instance, aws_lb]
+  when: "true"
+  components:
+    - id: instance_address
+      unit: hour
+      quantity: "730"
+      when: "resource.type == 'aws_instance' && has(resource.attrs.associate_public_ip_address) && resource.attrs.associate_public_ip_address == true"
+      price:
+        service: AmazonVPC
+        filters:
+          usagetype_suffix: PublicIPv4:InUseAddress
+    - id: load_balancer_node_addresses
+      unit: hour
+      quantity: "730 * size(resource.attrs.subnets)"
+      when: "resource.type == 'aws_lb' && resource.attrs.internal == false && resource.attrs.load_balancer_type != 'gateway'"
+      price:
+        service: AmazonVPC
+        filters:
+          usagetype_suffix: PublicIPv4:InUseAddress
+  explanation: >-
+    AWS charges by the hour for every public IPv4 address. An instance launched with a public
+    address and each zone node of an internet-facing load balancer hold one. Elastic IPs are
+    priced by their own cost model, so a NAT gateway's address is counted there.
+  reference: https://aws.amazon.com/vpc/pricing/
+- id: aws.nat_data_processing
+  provider: aws
+  scope: flow
+  applies_to: ["*"]
+  when: "flow.via_type == 'aws_nat_gateway'"
+  components:
+    - id: data_processed
+      unit: GB
+      unit_bytes: 1073741824
+      quantity: "flow.bytes_per_month / unit_bytes"
+      price:
+        service: AmazonEC2
+        filters:
+          productFamily: NAT Gateway
+          usagetype_suffix: NatGateway-Bytes
+  explanation: >-
+    A NAT gateway charges for every GB it processes, in addition to its hourly charge. The
+    amount comes from the data flows that pass through it.
+  reference: https://aws.amazon.com/vpc/pricing/
+- id: aws.cross_az_transfer
+  provider: aws
+  scope: flow
+  applies_to: ["*"]
+  when: "flow.crosses_zone && !flow.leaves_provider && flow.source_type.startsWith('aws_')"
+  components:
+    - id: inter_zone_transfer
+      unit: GB
+      unit_bytes: 1073741824
+      quantity: "2.0 * flow.bytes_per_month / unit_bytes"
+      price:
+        service: AmazonEC2
+        filters:
+          productFamily: Data Transfer
+          transferType: IntraRegion
+  explanation: >-
+    Data between availability zones in the same region is charged per GB in each direction:
+    once leaving the source zone and once entering the target zone.
+  reference: https://aws.amazon.com/ec2/pricing/on-demand/#Data_Transfer_within_the_same_AWS_Region
+- id: aws.internet_egress
+  provider: aws
+  scope: flow
+  applies_to: ["*"]
+  when: "flow.leaves_provider && flow.source_type.startsWith('aws_') && flow.source_type != 'aws_cloudfront_distribution'"
+  components:
+    - id: data_out
+      unit: GB
+      unit_bytes: 1073741824
+      quantity: "flow.bytes_per_month / unit_bytes"
+      price:
+        service: AmazonEC2
+        filters:
+          productFamily: Data Transfer
+          transferType: AWS Outbound
+  explanation: >-
+    Data sent from AWS to the internet is charged per GB in tiers. CloudFront's data out is
+    priced by its own cost model.
+  reference: https://aws.amazon.com/ec2/pricing/on-demand/#Data_Transfer
+- id: aws.lb_capacity_units
+  provider: aws
+  scope: resource
+  applies_to: [aws_lb]
+  when: "true"
+  components:
+    - id: application_lcu
+      unit: LCU-hour
+      unit_bytes: 1073741824
+      quantity: "730 * ((usage.new_connections_per_s / 25.0) > (usage.active_connections / 3000.0) ? ((usage.new_connections_per_s / 25.0) > (usage.bytes_processed_per_month / unit_bytes / 730.0) ? ((usage.new_connections_per_s / 25.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.new_connections_per_s / 25.0) : (usage.rule_evaluations_per_s / 1000.0)) : ((usage.bytes_processed_per_month / unit_bytes / 730.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.bytes_processed_per_month / unit_bytes / 730.0) : (usage.rule_evaluations_per_s / 1000.0))) : ((usage.active_connections / 3000.0) > (usage.bytes_processed_per_month / unit_bytes / 730.0) ? ((usage.active_connections / 3000.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.active_connections / 3000.0) : (usage.rule_evaluations_per_s / 1000.0)) : ((usage.bytes_processed_per_month / unit_bytes / 730.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.bytes_processed_per_month / unit_bytes / 730.0) : (usage.rule_evaluations_per_s / 1000.0))))"
+      usage_keys: [new_connections_per_s, active_connections, bytes_processed_per_month, rule_evaluations_per_s]
+      when: "resource.attrs.load_balancer_type == 'application'"
+      price:
+        service: AmazonEC2
+        filters:
+          productFamily: Load Balancer-Application
+          usagetype_suffix: LCUUsage
+    - id: network_lcu
+      unit: NLCU-hour
+      unit_bytes: 1073741824
+      quantity: "730 * ((usage.new_connections_per_s / 800.0) > (usage.active_connections / 100000.0) ? ((usage.new_connections_per_s / 800.0) > (usage.bytes_processed_per_month / unit_bytes / 730.0) ? (usage.new_connections_per_s / 800.0) : (usage.bytes_processed_per_month / unit_bytes / 730.0)) : ((usage.active_connections / 100000.0) > (usage.bytes_processed_per_month / unit_bytes / 730.0) ? (usage.active_connections / 100000.0) : (usage.bytes_processed_per_month / unit_bytes / 730.0)))"
+      usage_keys: [new_connections_per_s, active_connections, bytes_processed_per_month]
+      when: "resource.attrs.load_balancer_type == 'network'"
+      price:
+        service: AmazonEC2
+        filters:
+          productFamily: Load Balancer-Network
+          usagetype_suffix: LCUUsage
+  explanation: >-
+    Load balancers charge per capacity unit hour on top of their hourly charge. Each hour is
+    billed on the largest of new connections, active connections, data processed and (for
+    application load balancers) rule evaluations, divided by what one unit covers.
+  reference: https://aws.amazon.com/elasticloadbalancing/pricing/

@@ -1,0 +1,31 @@
+# aws_elasticache_replication_group: node hours for every node in the group: num_cache_clusters
+# nodes, or num_node_groups shards each with its replicas when cluster mode is on.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_elasticache_replication_group
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/elasticache/pricing/
+  - https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/elasticache_replication_group
+components:
+  - id: node_hours
+    unit: hour
+    quantity: "730 * (has(attrs.num_node_groups) ? attrs.num_node_groups * (attrs.replicas_per_node_group + 1) : attrs.num_cache_clusters)"
+    price:
+      service: AmazonElastiCache
+      unit: Hrs
+      filters:
+        productFamily: Cache Instance
+        instanceType: "${attrs.node_type}"
+        cacheEngine: "${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}"
+  - id: snapshot_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    price:
+      service: AmazonElastiCache
+      filters:
+        productFamily: Storage Snapshot
+        usagetype_suffix: BackupUsage

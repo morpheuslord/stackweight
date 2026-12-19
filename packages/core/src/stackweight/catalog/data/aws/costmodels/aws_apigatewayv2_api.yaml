@@ -1,0 +1,39 @@
+# aws_apigatewayv2_api: HTTP API requests, or WebSocket messages and connection minutes.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_apigatewayv2_api
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/api-gateway/pricing/
+components:
+  - id: http_requests
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    when: "attrs.protocol_type == 'HTTP'"
+    price:
+      service: AmazonApiGateway
+      filters:
+        productFamily: API Calls
+        usagetype_suffix: ApiGatewayHttpRequest
+  - id: websocket_messages
+    unit: message
+    quantity: "usage.messages_per_month"
+    usage_keys: [messages_per_month]
+    when: "attrs.protocol_type == 'WEBSOCKET'"
+    price:
+      service: AmazonApiGateway
+      filters:
+        productFamily: WebSocket
+        usagetype_suffix: ApiGatewayMessage
+  - id: websocket_connection_minutes
+    unit: minute
+    quantity: "usage.connection_minutes_per_month"
+    usage_keys: [connection_minutes_per_month]
+    when: "attrs.protocol_type == 'WEBSOCKET'"
+    price:
+      service: AmazonApiGateway
+      filters:
+        productFamily: WebSocket
+        usagetype_suffix: ApiGatewayMinute

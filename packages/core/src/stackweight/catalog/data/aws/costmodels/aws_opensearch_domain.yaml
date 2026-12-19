@@ -1,0 +1,35 @@
+# aws_opensearch_domain: data node hours, dedicated master hours and EBS storage per node.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_opensearch_domain
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/opensearch-service/pricing/
+components:
+  - id: data_node_hours
+    unit: hour
+    quantity: "730 * attrs.cluster_config[0].instance_count"
+    price:
+      service: AmazonES
+      filters:
+        productFamily: Amazon OpenSearch Service Instance
+        instanceType: "${attrs.cluster_config[0].instance_type}"
+  - id: master_node_hours
+    unit: hour
+    quantity: "730 * attrs.cluster_config[0].dedicated_master_count"
+    when: "attrs.cluster_config[0].dedicated_master_enabled == true"
+    price:
+      service: AmazonES
+      filters:
+        productFamily: Amazon OpenSearch Service Instance
+        instanceType: "${attrs.cluster_config[0].dedicated_master_type}"
+  - id: storage
+    unit: GB-month
+    quantity: "attrs.cluster_config[0].instance_count * attrs.ebs_options[0].volume_size"
+    when: "attrs.ebs_options[0].ebs_enabled == true"
+    price:
+      service: AmazonES
+      filters:
+        productFamily: Amazon OpenSearch Service Volume
+        storageMedia: "${attrs.ebs_options[0].volume_type == 'gp2' ? 'GP2' : 'GP3'}"

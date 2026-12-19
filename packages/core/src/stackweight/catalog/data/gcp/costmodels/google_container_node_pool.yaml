@@ -1,0 +1,38 @@
+# google_container_node_pool: vCPU, memory and boot disk for node_count nodes in each of the
+# pool's zones (three for a pool in a regional cluster unless node_locations says otherwise).
+# Pools that autoscale are priced at node_count; Spot and preemptible pools are not covered.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the SKU fields of the Cloud Billing Catalog API: description,
+# resource_family, resource_group and usage_type (category.resourceFamily and so on).
+type: google_container_node_pool
+provider: gcp
+derived_from_infracost: true
+references:
+  - https://cloud.google.com/kubernetes-engine/pricing
+  - https://cloud.google.com/compute/vm-instance-pricing
+  - https://cloud.google.com/kubernetes-engine/docs/concepts/regional-clusters
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "730 * attrs.node_count * (has(attrs.node_locations) ? size(attrs.node_locations) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3 : 1)) * (attrs.node_config[0].machine_type == 'e2-micro' ? 0.25 : (attrs.node_config[0].machine_type == 'e2-small' ? 0.5 : (attrs.node_config[0].machine_type == 'e2-medium' ? 1.0 : spec.vcpu)))"
+    price:
+      service: Compute Engine
+      filters:
+        usage_type: OnDemand
+        description_prefix: "${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in"
+  - id: memory_hours
+    unit: GiB-hour
+    quantity: "730 * attrs.node_count * (has(attrs.node_locations) ? size(attrs.node_locations) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3 : 1)) * spec.memory_gib"
+    price:
+      service: Compute Engine
+      filters:
+        usage_type: OnDemand
+        description_prefix: "${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in"
+  - id: boot_disks
+    unit: GiB-month
+    quantity: "attrs.node_count * (has(attrs.node_locations) ? size(attrs.node_locations) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3 : 1)) * attrs.node_config[0].disk_size_gb"
+    price:
+      service: Compute Engine
+      filters:
+        usage_type: OnDemand
+        description_prefix: "${attrs.node_config[0].disk_type == 'pd-ssd' ? 'SSD backed PD Capacity' : (attrs.node_config[0].disk_type == 'pd-standard' ? 'Storage PD Capacity' : 'Balanced PD Capacity')}"

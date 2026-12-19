@@ -1,0 +1,40 @@
+# google_cloudfunctions2_function: 2nd gen functions run on Cloud Run and are billed for
+# invocations and for vCPU and memory time while handling them. The vCPU follows the
+# memory setting unless available_cpu is set (see the memory and CPU table in the docs).
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the SKU fields of the Cloud Billing Catalog API: description,
+# resource_family, resource_group and usage_type (category.resourceFamily and so on).
+type: google_cloudfunctions2_function
+provider: gcp
+derived_from_infracost: true
+references:
+  - https://cloud.google.com/functions/pricing
+  - https://cloud.google.com/functions/docs/configuring/memory
+components:
+  - id: invocations
+    unit: invocation
+    quantity: "usage.invocations_per_month"
+    usage_keys: [invocations_per_month]
+    price:
+      service: Cloud Run Functions
+      filters:
+        usage_type: OnDemand
+        description_contains: Invocations
+  - id: vcpu_seconds
+    unit: vCPU-second
+    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * (has(attrs.service_config[0].available_cpu) ? double(attrs.service_config[0].available_cpu) : (attrs.service_config[0].available_memory == '128Mi' || attrs.service_config[0].available_memory == '128M' ? 0.083 : (attrs.service_config[0].available_memory == '256Mi' || attrs.service_config[0].available_memory == '256M' ? 0.167 : (attrs.service_config[0].available_memory == '512Mi' || attrs.service_config[0].available_memory == '512M' ? 0.333 : (attrs.service_config[0].available_memory == '1Gi' || attrs.service_config[0].available_memory == '1G' ? 0.583 : (attrs.service_config[0].available_memory == '2Gi' || attrs.service_config[0].available_memory == '2G' ? 1.0 : (attrs.service_config[0].available_memory == '4Gi' || attrs.service_config[0].available_memory == '4G' ? 2.0 : (attrs.service_config[0].available_memory == '8Gi' || attrs.service_config[0].available_memory == '8G' ? 2.0 : (attrs.service_config[0].available_memory == '16Gi' || attrs.service_config[0].available_memory == '16G' ? 4.0 : (attrs.service_config[0].available_memory == '32Gi' || attrs.service_config[0].available_memory == '32G' ? 8.0 : double(attrs.service_config[0].available_memory)))))))))))"
+    usage_keys: [invocations_per_month, avg_duration_ms]
+    price:
+      service: Cloud Run Functions
+      filters:
+        usage_type: OnDemand
+        description_contains: CPU Allocation Time
+  - id: memory_seconds
+    unit: GiB-second
+    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * (attrs.service_config[0].available_memory == '128Mi' || attrs.service_config[0].available_memory == '128M' ? 0.125 : (attrs.service_config[0].available_memory == '256Mi' || attrs.service_config[0].available_memory == '256M' ? 0.25 : (attrs.service_config[0].available_memory == '512Mi' || attrs.service_config[0].available_memory == '512M' ? 0.5 : (attrs.service_config[0].available_memory == '1Gi' || attrs.service_config[0].available_memory == '1G' ? 1.0 : (attrs.service_config[0].available_memory == '2Gi' || attrs.service_config[0].available_memory == '2G' ? 2.0 : (attrs.service_config[0].available_memory == '4Gi' || attrs.service_config[0].available_memory == '4G' ? 4.0 : (attrs.service_config[0].available_memory == '8Gi' || attrs.service_config[0].available_memory == '8G' ? 8.0 : (attrs.service_config[0].available_memory == '16Gi' || attrs.service_config[0].available_memory == '16G' ? 16.0 : (attrs.service_config[0].available_memory == '32Gi' || attrs.service_config[0].available_memory == '32G' ? 32.0 : double(attrs.service_config[0].available_memory))))))))))"
+    usage_keys: [invocations_per_month, avg_duration_ms]
+    price:
+      service: Cloud Run Functions
+      filters:
+        usage_type: OnDemand
+        description_contains: Memory Allocation Time

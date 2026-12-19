@@ -1,0 +1,40 @@
+# Storage implied by other resources: root volumes and backup snapshots.
+- id: aws.ebs_root_volumes
+  provider: aws
+  scope: resource
+  applies_to: [aws_instance]
+  when: "true"
+  components:
+    - id: root_volume_storage
+      unit: GB-month
+      quantity: "resource.attrs.root_block_device[0].volume_size"
+      price:
+        service: AmazonEC2
+        unit: GB-Mo
+        filters:
+          productFamily: Storage
+          volumeApiName: "${resource.attrs.root_block_device[0].volume_type}"
+  explanation: >-
+    Every instance has an EBS root volume that is charged like any other volume, even when
+    the code never declares it.
+  reference: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/RootDeviceStorage.html
+- id: aws.ebs_snapshots
+  provider: aws
+  scope: resource
+  applies_to: [aws_backup_plan, aws_dlm_lifecycle_policy]
+  when: "true"
+  components:
+    - id: snapshot_storage
+      unit: GB-month
+      unit_bytes: 1073741824
+      quantity: "usage.snapshot_stored_bytes / unit_bytes"
+      usage_keys: [snapshot_stored_bytes]
+      price:
+        service: AmazonEC2
+        filters:
+          productFamily: Storage Snapshot
+          usagetype_suffix: EBS:SnapshotUsage
+  explanation: >-
+    Backup plans and lifecycle policies keep EBS snapshots, which are charged per GB-month of
+    changed blocks stored.
+  reference: https://aws.amazon.com/ebs/pricing/

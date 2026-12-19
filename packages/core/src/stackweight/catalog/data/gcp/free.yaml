@@ -1,0 +1,28 @@
+# Google Cloud resource types that carry no charge of their own. Charges they enable are
+# priced on the resources that incur them.
+references:
+  - https://cloud.google.com/vpc/pricing
+  - https://cloud.google.com/iam/pricing
+  - https://cloud.google.com/sql/pricing
+  - https://cloud.google.com/resource-manager/docs/creating-managing-projects
+types:
+  - google_compute_network
+  - google_compute_subnetwork
+  - google_compute_firewall
+  - google_compute_route
+  - google_compute_router
+  - google_service_networking_connection
+  - google_project_service
+  - google_project_iam_member
+  - google_project_iam_binding
+  - google_project_iam_policy
+  - google_service_account
+  - google_service_account_iam_member
+  - google_service_account_key
+  - google_storage_bucket_iam_member
+  - google_storage_bucket_iam_binding
+  - google_sql_database
+  - google_sql_user
+  - google_kms_key_ring
+  - google_secret_manager_secret_version
+  - google_pubsub_topic_iam_member

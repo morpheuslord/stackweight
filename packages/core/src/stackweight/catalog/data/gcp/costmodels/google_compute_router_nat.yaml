@@ -1,0 +1,30 @@
+# google_compute_router_nat: Cloud NAT gateway uptime, charged per VM using the gateway up
+# to 32 VMs, and data processed.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the SKU fields of the Cloud Billing Catalog API: description,
+# resource_family, resource_group and usage_type (category.resourceFamily and so on).
+type: google_compute_router_nat
+provider: gcp
+derived_from_infracost: true
+references:
+  - https://cloud.google.com/nat/pricing
+components:
+  - id: gateway_uptime
+    unit: VM-hour
+    quantity: "730 * (usage.vm_count > 32 ? 32.0 : usage.vm_count)"
+    usage_keys: [vm_count]
+    price:
+      service: Networking
+      filters:
+        usage_type: OnDemand
+        description_contains: NAT Gateway Uptime
+  - id: data_processed
+    unit: GiB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    price:
+      service: Networking
+      filters:
+        usage_type: OnDemand
+        description_contains: NAT Gateway Data Processing

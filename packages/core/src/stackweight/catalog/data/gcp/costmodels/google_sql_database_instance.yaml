@@ -1,0 +1,36 @@
+# google_sql_database_instance: Enterprise edition vCPU and memory hours for the tier, and
+# storage. Regional (high availability) instances use the regional rates, which cover the
+# standby. Shared-core tiers (db-f1-micro, db-g1-small) are not covered.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the SKU fields of the Cloud Billing Catalog API: description,
+# resource_family, resource_group and usage_type (category.resourceFamily and so on).
+type: google_sql_database_instance
+provider: gcp
+derived_from_infracost: true
+references:
+  - https://cloud.google.com/sql/pricing
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "730 * spec.vcpu"
+    price:
+      service: Cloud SQL
+      filters:
+        usage_type: OnDemand
+        description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - vCPU"
+  - id: memory_hours
+    unit: GiB-hour
+    quantity: "730 * spec.memory_gib"
+    price:
+      service: Cloud SQL
+      filters:
+        usage_type: OnDemand
+        description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - RAM"
+  - id: storage
+    unit: GiB-month
+    quantity: "attrs.settings[0].disk_size"
+    price:
+      service: Cloud SQL
+      filters:
+        usage_type: OnDemand
+        description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${attrs.settings[0].disk_type == 'PD_HDD' ? 'Low cost storage' : 'Standard storage'}"

@@ -322,7 +322,6 @@ def test_issue_is_a_value():
     assert CatalogIssue("a", "b") == CatalogIssue("a", "b")
 
 
-@pytest.mark.xfail(strict=True, reason="seed catalog content arrives with the seed content task")
 def test_builtin_catalog_validates():
     catalog = Catalog.load_builtin()
     assert catalog.cost_models()

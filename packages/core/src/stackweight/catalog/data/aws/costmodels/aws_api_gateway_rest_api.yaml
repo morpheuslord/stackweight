@@ -1,0 +1,18 @@
+# aws_api_gateway_rest_api: REST API requests, priced in tiers by monthly volume.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_api_gateway_rest_api
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/api-gateway/pricing/
+components:
+  - id: requests
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    price:
+      service: AmazonApiGateway
+      filters:
+        productFamily: API Calls
+        usagetype_suffix: ApiGatewayRequest

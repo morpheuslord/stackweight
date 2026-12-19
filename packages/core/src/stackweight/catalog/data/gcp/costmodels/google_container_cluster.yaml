@@ -1,0 +1,49 @@
+# google_container_cluster: the cluster management fee (Standard or Autopilot), and the
+# default node pool when it is kept: initial_node_count nodes in each of the cluster's zones
+# (three for a regional cluster unless node_locations says otherwise). Autopilot pod
+# resources are not covered.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the SKU fields of the Cloud Billing Catalog API: description,
+# resource_family, resource_group and usage_type (category.resourceFamily and so on).
+type: google_container_cluster
+provider: gcp
+derived_from_infracost: true
+references:
+  - https://cloud.google.com/kubernetes-engine/pricing
+  - https://cloud.google.com/kubernetes-engine/docs/concepts/regional-clusters
+components:
+  - id: management_fee
+    unit: hour
+    quantity: "730"
+    price:
+      service: Kubernetes Engine
+      filters:
+        usage_type: OnDemand
+        description_prefix: "${attrs.enable_autopilot ? 'Autopilot' : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 'Regional' : 'Zonal')} Kubernetes Clusters"
+  - id: default_pool_vcpu_hours
+    unit: vCPU-hour
+    quantity: "730 * attrs.initial_node_count * (has(attrs.node_locations) ? size(attrs.node_locations) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3 : 1)) * (attrs.node_config[0].machine_type == 'e2-micro' ? 0.25 : (attrs.node_config[0].machine_type == 'e2-small' ? 0.5 : (attrs.node_config[0].machine_type == 'e2-medium' ? 1.0 : spec.vcpu)))"
+    when: "!attrs.enable_autopilot && !(has(attrs.remove_default_node_pool) && attrs.remove_default_node_pool == true)"
+    price:
+      service: Compute Engine
+      filters:
+        usage_type: OnDemand
+        description_prefix: "${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in"
+  - id: default_pool_memory_hours
+    unit: GiB-hour
+    quantity: "730 * attrs.initial_node_count * (has(attrs.node_locations) ? size(attrs.node_locations) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3 : 1)) * spec.memory_gib"
+    when: "!attrs.enable_autopilot && !(has(attrs.remove_default_node_pool) && attrs.remove_default_node_pool == true)"
+    price:
+      service: Compute Engine
+      filters:
+        usage_type: OnDemand
+        description_prefix: "${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in"
+  - id: default_pool_boot_disks
+    unit: GiB-month
+    quantity: "attrs.initial_node_count * (has(attrs.node_locations) ? size(attrs.node_locations) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3 : 1)) * attrs.node_config[0].disk_size_gb"
+    when: "!attrs.enable_autopilot && !(has(attrs.remove_default_node_pool) && attrs.remove_default_node_pool == true)"
+    price:
+      service: Compute Engine
+      filters:
+        usage_type: OnDemand
+        description_prefix: "${attrs.node_config[0].disk_type == 'pd-ssd' ? 'SSD backed PD Capacity' : (attrs.node_config[0].disk_type == 'pd-standard' ? 'Storage PD Capacity' : 'Balanced PD Capacity')}"

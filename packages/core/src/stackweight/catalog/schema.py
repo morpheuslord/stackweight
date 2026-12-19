@@ -11,7 +11,7 @@ Evaluation contexts (the names a CEL string may read):
   ``unit_bytes``, ``region``, ``zone`` and ``spec`` (the instance specification from the
   price source: ``vcpu``, ``memory_gib``);
 - hidden rule with ``scope: resource``: ``resource`` (``type``, ``attrs``, ``zone``,
-  ``region``), ``usage`` and ``unit_bytes``;
+  ``region``), ``usage``, ``unit_bytes`` and ``spec``;
 - hidden rule with ``scope: flow``: ``flow`` (``bytes_per_month``, ``source_zone``,
   ``target_zone``, ``source_type``, ``target_type``, ``via_type``, ``crosses_zone``,
   ``leaves_provider``) and ``unit_bytes``;

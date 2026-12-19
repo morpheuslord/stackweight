@@ -1,0 +1,56 @@
+# Log ingestion charged where the logs come from. Archived storage is priced on the log
+# group (aws_cloudwatch_log_group), so ingestion and storage are not counted twice.
+- id: aws.cloudwatch_logs
+  provider: aws
+  scope: resource
+  applies_to: [aws_lambda_function, aws_ecs_task_definition, aws_api_gateway_stage, aws_flow_log]
+  when: "true"
+  components:
+    - id: lambda_log_ingestion
+      unit: GB
+      unit_bytes: 1073741824
+      quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
+      usage_keys: [log_bytes_ingested_per_month]
+      when: "resource.type == 'aws_lambda_function'"
+      price:
+        service: AmazonCloudWatch
+        filters:
+          productFamily: Data Payload
+          usagetype_suffix: DataProcessing-Bytes
+    - id: ecs_log_ingestion
+      unit: GB
+      unit_bytes: 1073741824
+      quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
+      usage_keys: [log_bytes_ingested_per_month]
+      when: "resource.type == 'aws_ecs_task_definition' && resource.attrs.container_definitions.contains('awslogs')"
+      price:
+        service: AmazonCloudWatch
+        filters:
+          productFamily: Data Payload
+          usagetype_suffix: DataProcessing-Bytes
+    - id: access_log_ingestion
+      unit: GB
+      unit_bytes: 1073741824
+      quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
+      usage_keys: [log_bytes_ingested_per_month]
+      when: "resource.type == 'aws_api_gateway_stage' && has(resource.attrs.access_log_settings)"
+      price:
+        service: AmazonCloudWatch
+        filters:
+          productFamily: Data Payload
+          usagetype_suffix: DataProcessing-Bytes
+    - id: flow_log_ingestion
+      unit: GB
+      unit_bytes: 1073741824
+      quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
+      usage_keys: [log_bytes_ingested_per_month]
+      when: "resource.type == 'aws_flow_log' && (!has(resource.attrs.log_destination_type) || resource.attrs.log_destination_type == 'cloud-watch-logs')"
+      price:
+        service: AmazonCloudWatch
+        filters:
+          productFamily: Data Payload
+          usagetype_suffix: DataProcessing-Bytes
+  explanation: >-
+    CloudWatch Logs charges per GB ingested. Lambda functions, ECS tasks using the awslogs
+    driver, API Gateway access logs and VPC flow logs all send logs there by default.
+  reference: https://aws.amazon.com/cloudwatch/pricing/

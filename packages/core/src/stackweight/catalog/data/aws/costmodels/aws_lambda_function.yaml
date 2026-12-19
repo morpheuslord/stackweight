@@ -1,0 +1,36 @@
+# aws_lambda_function: requests and compute duration in GB-seconds. Duration uses the
+# configured memory and the average duration per invocation.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_lambda_function
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/lambda/pricing/
+components:
+  - id: requests
+    unit: request
+    quantity: "usage.invocations_per_month"
+    usage_keys: [invocations_per_month]
+    price:
+      service: AWSLambda
+      filters:
+        group: AWS-Lambda-Requests
+  - id: duration_x86
+    unit: GB-second
+    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * attrs.memory_size / 1024.0"
+    usage_keys: [invocations_per_month, avg_duration_ms]
+    when: "!('arm64' in attrs.architectures)"
+    price:
+      service: AWSLambda
+      filters:
+        group: AWS-Lambda-Duration
+  - id: duration_arm
+    unit: GB-second
+    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * attrs.memory_size / 1024.0"
+    usage_keys: [invocations_per_month, avg_duration_ms]
+    when: "'arm64' in attrs.architectures"
+    price:
+      service: AWSLambda
+      filters:
+        group: AWS-Lambda-Duration-ARM

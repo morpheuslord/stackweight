@@ -1,0 +1,23 @@
+# aws_msk_cluster: broker hours and broker storage for provisioned clusters.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_msk_cluster
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/msk/pricing/
+components:
+  - id: broker_hours
+    unit: hour
+    quantity: "730 * attrs.number_of_broker_nodes"
+    price:
+      service: AmazonMSK
+      filters:
+        instanceType: "${attrs.broker_node_group_info[0].instance_type}"
+  - id: broker_storage
+    unit: GB-month
+    quantity: "attrs.number_of_broker_nodes * attrs.broker_node_group_info[0].storage_info[0].ebs_storage_info[0].volume_size"
+    price:
+      service: AmazonMSK
+      filters:
+        usagetype_contains: Kafka.Storage

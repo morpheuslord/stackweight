@@ -1,0 +1,26 @@
+# aws_ec2_transit_gateway_vpc_attachment: attachment hours and data processed by the transit
+# gateway. The transit gateway itself (aws_ec2_transit_gateway) has no charge of its own.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_ec2_transit_gateway_vpc_attachment
+provider: aws
+derived_from_infracost: true
+references:
+  - https://aws.amazon.com/transit-gateway/pricing/
+components:
+  - id: attachment_hours
+    unit: hour
+    quantity: "730"
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_suffix: TransitGateway-Hours
+  - id: data_processed
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_suffix: TransitGateway-Bytes
