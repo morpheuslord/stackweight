@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
+from stackweight.models.graph import Edge, EdgeKind
+from stackweight.models.parsed_stack import InventoryStats, ParsedStack
 from stackweight.models.resource import Placement, Resource
 from stackweight.models.values import AttrValue, JSONValue, Source
 
@@ -50,3 +53,23 @@ def make_resource(
         placement=placement,
         **extra,
     )
+
+
+def stack_of(resources: list[Resource], edges: list[Edge]) -> ParsedStack:
+    """A Terraform stack holding ``resources`` and ``edges``."""
+    return ParsedStack(
+        schema_version="1.0",
+        tool_version="0",
+        stack_kind="terraform",
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        resources=resources,
+        edges=edges,
+        unknowns=[],
+        inventory=InventoryStats(files_total=1, files_parsed=1, files_skipped=0),
+        warnings=[],
+    )
+
+
+def ref(source: str, target: str, attribute: str) -> Edge:
+    """A reference edge."""
+    return Edge(source=source, target=target, kind=EdgeKind.REFERENCE, attribute=attribute)

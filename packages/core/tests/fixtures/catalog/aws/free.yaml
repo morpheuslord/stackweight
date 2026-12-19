@@ -1,0 +1,8 @@
+# Test fixture list; not provider data.
+references:
+  - https://example.com/docs/free
+types:
+  - aws_vpc
+  - aws_subnet
+  - aws_security_group
+  - aws_db_subnet_group
