@@ -38,6 +38,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   Prices are `Decimal` and a lookup never uses another region's price.
 - Load definition files: drivers, actions, operations and relations in YAML with CEL rates,
   checked for unit mistakes, unknown drivers, relation cycles and targets missing from a scan.
+- Load drivers and action rates: per-entity rates normalised to per second, scenario driver
+  values, a driver scale and an hourly time profile, with a derivation trace for every figure.
 - Web app on mock data: sign-in with TOTP and SSO variants, projects list, project home with
   uploads and agent setup, the scan workspace (diagram, lenses, inspector, drivers, charts,
   coverage and unknowns drawer), the definitions editor, project access and agent keys,
