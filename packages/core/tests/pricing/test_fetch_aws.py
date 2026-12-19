@@ -1,0 +1,240 @@
+from collections.abc import Iterator
+from decimal import Decimal
+
+import httpx
+import pytest
+import respx
+
+from stackweight.pricing.errors import FetchError
+from stackweight.pricing.fetchers.aws import AwsBulkFetcher, attribute_key, parse_offer_csv
+from stackweight.pricing.fetchers.base import PoliteHttp
+from stackweight.pricing.fetchers.textlines import iter_lines
+
+BASE = "https://pricing.us-east-1.amazonaws.com"
+INDEX = f"{BASE}/offers/v1.0/aws/AmazonEC2/current/region_index.json"
+USE1_CSV = f"{BASE}/offers/v1.0/aws/AmazonEC2/20261201000000/us-east-1/index.csv"
+EUW1_CSV = f"{BASE}/offers/v1.0/aws/AmazonEC2/20261201000000/eu-west-1/index.csv"
+
+
+class CountingStream(httpx.SyncByteStream):
+    """Serves bytes in chunks and records how many have been read so far."""
+
+    def __init__(self, data: bytes, chunk: int = 64 * 1024) -> None:
+        self.data = data
+        self.chunk = chunk
+        self.served = 0
+
+    def __iter__(self) -> Iterator[bytes]:
+        for start in range(0, len(self.data), self.chunk):
+            piece = self.data[start : start + self.chunk]
+            self.served += len(piece)
+            yield piece
+
+
+def fetcher(client: httpx.Client) -> AwsBulkFetcher:
+    return AwsBulkFetcher(client, http=PoliteHttp(client, sleep=lambda _: None))
+
+
+@respx.mock
+def test_aws_skips_metadata_header_lines(recorded):
+    respx.get(INDEX).mock(
+        return_value=httpx.Response(200, content=(recorded / "aws/region_index.json").read_bytes())
+    )
+    respx.get(USE1_CSV).mock(
+        return_value=httpx.Response(
+            200, content=(recorded / "aws/AmazonEC2-us-east-1.csv").read_bytes()
+        )
+    )
+    with httpx.Client() as client:
+        rows = list(fetcher(client).fetch({"AmazonEC2"}, {"us-east-1"}))
+    # five metadata lines and the header are not rows; the CNY row is dropped
+    assert len(rows) == 7
+    assert {r.provider for r in rows} == {"aws"}
+    assert {r.region for r in rows} == {"us-east-1"}
+    on_demand = next(
+        r
+        for r in rows
+        if r.attributes.get("instanceType") == "x9.fictional" and r.term == "on_demand"
+    )
+    assert on_demand.usd_per_unit == Decimal("0.1000000000")
+    assert on_demand.sku == "FIXSKU0001.JRTCKXETXF"
+    assert on_demand.unit == "Hrs"
+    assert on_demand.attributes["usagetype"] == "BoxUsage:x9.fictional"
+    assert on_demand.attributes["productFamily"] == "Compute Instance"
+    assert on_demand.attributes["vcpu"] == "4"
+    assert on_demand.attributes["preInstalledSw"] == "NA"
+    assert on_demand.attributes["capacitystatus"] == "Used"
+    assert on_demand.attributes["regionCode"] == "us-east-1"
+    assert "Currency" not in on_demand.attributes
+    assert on_demand.effective_from.isoformat() == "2026-12-01"
+    reserved = [r for r in rows if r.term == "reserved"]
+    assert {(r.unit, r.attributes["purchaseOption"]) for r in reserved} == {
+        ("Hrs", "No Upfront"),
+        ("Quantity", "Partial Upfront"),
+    }
+    tiers = sorted((r for r in rows if r.sku.startswith("FIXSKU0003")), key=lambda r: r.tier_start)
+    assert [(r.tier_start, r.tier_end) for r in tiers] == [
+        (0, 10240),
+        (10240, 51200),
+        (51200, None),
+    ]
+
+
+@respx.mock
+def test_aws_region_filter_and_all_regions(recorded):
+    respx.get(INDEX).mock(
+        return_value=httpx.Response(200, content=(recorded / "aws/region_index.json").read_bytes())
+    )
+    body = (recorded / "aws/AmazonEC2-us-east-1.csv").read_bytes()
+    use1 = respx.get(USE1_CSV).mock(return_value=httpx.Response(200, content=body))
+    euw1 = respx.get(EUW1_CSV).mock(return_value=httpx.Response(200, content=body))
+    with httpx.Client() as client:
+        rows = list(fetcher(client).fetch({"AmazonEC2"}, None))
+    assert use1.call_count == 1
+    assert euw1.call_count == 1
+    assert {r.region for r in rows} == {"us-east-1", "eu-west-1"}
+
+
+@respx.mock
+def test_aws_streams_region_csv_without_loading_all(recorded):
+    respx.get(INDEX).mock(
+        return_value=httpx.Response(200, content=(recorded / "aws/region_index.json").read_bytes())
+    )
+    head = (recorded / "aws/AmazonEC2-us-east-1.csv").read_bytes().split(b"\n")
+    preamble = b"\n".join(head[:7]) + b"\n"  # metadata, header and the first price row
+    row = head[6] + b"\n"
+    copies = (8 * 1024 * 1024) // len(row)  # about 8 MiB of rows
+    stream = CountingStream(preamble + row * copies)
+    respx.get(USE1_CSV).mock(return_value=httpx.Response(200, stream=stream))
+    peak = 0
+    consumed_bytes = len(preamble) - len(row)
+    count = 0
+    with httpx.Client() as client:
+        for _ in fetcher(client).fetch({"AmazonEC2"}, {"us-east-1"}):
+            count += 1
+            consumed_bytes += len(row)
+            peak = max(peak, stream.served - consumed_bytes)
+    assert count == copies + 1
+    assert stream.served == len(preamble) + len(row) * copies
+    assert peak < 1024 * 1024
+
+
+@respx.mock
+def test_aws_offer_file_error_status(recorded):
+    respx.get(INDEX).mock(
+        return_value=httpx.Response(200, content=(recorded / "aws/region_index.json").read_bytes())
+    )
+    respx.get(USE1_CSV).mock(return_value=httpx.Response(503))
+    with httpx.Client() as client, pytest.raises(FetchError) as info:
+        list(fetcher(client).fetch({"AmazonEC2"}, {"us-east-1"}))
+    assert info.value.resume_from == "AmazonEC2/us-east-1"
+
+
+@respx.mock
+def test_aws_offer_file_cut_off(recorded):
+    respx.get(INDEX).mock(
+        return_value=httpx.Response(200, content=(recorded / "aws/region_index.json").read_bytes())
+    )
+
+    class Broken(httpx.SyncByteStream):
+        def __iter__(self) -> Iterator[bytes]:
+            yield (recorded / "aws/AmazonEC2-us-east-1.csv").read_bytes()[:2000]
+            raise httpx.ReadError("connection reset")
+
+    respx.get(USE1_CSV).mock(return_value=httpx.Response(200, stream=Broken()))
+    with httpx.Client() as client, pytest.raises(FetchError, match="cut off"):
+        list(fetcher(client).fetch({"AmazonEC2"}, {"us-east-1"}))
+
+
+@respx.mock
+def test_aws_rejects_offer_paths_off_the_api():
+    index = {"regions": {"us-east-1": {"currentVersionUrl": "https://elsewhere.example/x.json"}}}
+    respx.get(INDEX).mock(return_value=httpx.Response(200, json=index))
+    with httpx.Client() as client, pytest.raises(FetchError, match="unexpected offer path"):
+        list(fetcher(client).fetch({"AmazonEC2"}, None))
+
+
+@respx.mock
+@pytest.mark.parametrize("body", [b"not json", b'{"regions": []}', b"{}"])
+def test_aws_bad_region_index(body):
+    respx.get(INDEX).mock(return_value=httpx.Response(200, content=body))
+    with httpx.Client() as client, pytest.raises(FetchError, match="region index"):
+        list(fetcher(client).fetch({"AmazonEC2"}, None))
+
+
+def test_aws_rejects_odd_service_codes():
+    with httpx.Client() as client, pytest.raises(FetchError, match="service code"):
+        list(fetcher(client).fetch({"../etc"}, None))
+
+
+def _parse(text: str) -> list:
+    return list(parse_offer_csv(iter_lines([text]), "AmazonEC2", "us-east-1"))
+
+
+def test_parse_requires_header_and_columns():
+    with pytest.raises(FetchError, match="no SKU header"):
+        _parse('"FormatVersion","v1.0"\n')
+    with pytest.raises(FetchError, match="lacks columns"):
+        _parse('"SKU","Unit"\n"a","Hrs"\n')
+
+
+def test_parse_rejects_short_rows_and_bad_prices():
+    header = '"SKU","OfferTermCode","TermType","EffectiveDate","Unit","PricePerUnit","Currency"\n'
+    with pytest.raises(FetchError, match="columns on line"):
+        _parse(header + '"a","b"\n')
+    with pytest.raises(FetchError, match="unreadable price"):
+        _parse(header + '"a","b","OnDemand","2026-12-01","Hrs","abc","USD"\n')
+    assert _parse(header + '"a","b","Spot","2026-12-01","Hrs","1","USD"\n') == []
+    assert _parse(header + '"a","b","OnDemand","2026-12-01","Hrs","","USD"\n') == []
+
+
+@pytest.mark.parametrize(
+    ("column", "key"),
+    [
+        ("Instance Type", "instanceType"),
+        ("Product Family", "productFamily"),
+        ("Region Code", "regionCode"),
+        ("usageType", "usagetype"),
+        ("operation", "operation"),
+        ("vCPU", "vcpu"),
+        ("---", "---"),
+    ],
+)
+def test_attribute_keys(column, key):
+    assert attribute_key(column) == key
+
+
+def test_iter_lines_caps_line_length():
+    assert list(iter_lines(["a\nb", "c\n", "", "d"])) == ["a\n", "bc\n", "d"]
+    with pytest.raises(FetchError, match="longer than"):
+        list(iter_lines(["x" * 50, "y" * 60], max_line_chars=100))
+
+
+@respx.mock
+def test_aws_offer_file_size_cap(recorded):
+    respx.get(INDEX).mock(
+        return_value=httpx.Response(200, content=(recorded / "aws/region_index.json").read_bytes())
+    )
+    body = (recorded / "aws/AmazonEC2-us-east-1.csv").read_bytes()
+    respx.get(USE1_CSV).mock(return_value=httpx.Response(200, content=body))
+    with httpx.Client() as client:
+        small = AwsBulkFetcher(
+            client, http=PoliteHttp(client, sleep=lambda _: None), max_offer_bytes=100
+        )
+        with pytest.raises(FetchError, match="larger than 100 bytes") as info:
+            list(small.fetch({"AmazonEC2"}, {"us-east-1"}))
+    assert info.value.resume_from == "AmazonEC2/us-east-1"
+
+
+@pytest.mark.parametrize("make", ["aws", "azure", "gcp"])
+def test_fetchers_refuse_plain_http_endpoints(make):
+    from stackweight.pricing.fetchers.azure import AzureRetailFetcher
+    from stackweight.pricing.fetchers.gcp import GcpCatalogFetcher
+
+    with httpx.Client() as client, pytest.raises(FetchError, match="HTTPS"):
+        if make == "aws":
+            AwsBulkFetcher(client, base_url="http://pricing.example.test")
+        elif make == "azure":
+            AzureRetailFetcher(client, url="http://prices.example.test/api")
+        else:
+            GcpCatalogFetcher(client, "key", base_url="http://billing.example.test/v1")

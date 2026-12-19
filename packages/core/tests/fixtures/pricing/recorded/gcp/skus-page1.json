@@ -1,0 +1,59 @@
+{
+  "skus": [
+    {
+      "name": "services/FIX0-0000-0001/skus/FIX1-0000-0001",
+      "skuId": "FIX1-0000-0001",
+      "description": "X9 Fictional Instance Core running in Americas",
+      "category": {
+        "serviceDisplayName": "Compute Engine",
+        "resourceFamily": "Compute",
+        "resourceGroup": "CPU",
+        "usageType": "OnDemand"
+      },
+      "serviceRegions": ["us-central1", "us-east1"],
+      "pricingInfo": [
+        {
+          "summary": "",
+          "pricingExpression": {
+            "usageUnit": "h",
+            "displayQuantity": 1,
+            "tieredRates": [
+              {"startUsageAmount": 0, "unitPrice": {"currencyCode": "USD", "units": "0", "nanos": 31611000}}
+            ],
+            "usageUnitDescription": "hour",
+            "baseUnit": "s",
+            "baseUnitDescription": "second",
+            "baseUnitConversionFactor": 3600
+          },
+          "currencyConversionRate": 1,
+          "effectiveTime": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "serviceProviderName": "Google"
+    },
+    {
+      "name": "services/FIX0-0000-0001/skus/FIX1-0000-0002",
+      "skuId": "FIX1-0000-0002",
+      "description": "Preemptible X9 Fictional Instance Core running in Americas",
+      "category": {
+        "serviceDisplayName": "Compute Engine",
+        "resourceFamily": "Compute",
+        "resourceGroup": "CPU",
+        "usageType": "Preemptible"
+      },
+      "serviceRegions": ["us-central1"],
+      "pricingInfo": [
+        {
+          "pricingExpression": {
+            "usageUnit": "h",
+            "tieredRates": [
+              {"startUsageAmount": 0, "unitPrice": {"currencyCode": "USD", "units": "0", "nanos": 6655000}}
+            ]
+          },
+          "effectiveTime": "2026-12-01T00:00:00.000Z"
+        }
+      ]
+    }
+  ],
+  "nextPageToken": "tok2"
+}

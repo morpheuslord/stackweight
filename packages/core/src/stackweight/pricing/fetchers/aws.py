@@ -1,0 +1,274 @@
+"""AWS prices from the Price List Bulk API, read as per-region CSV offer files.
+
+Format sources (written from AWS's published documentation; the recorded test responses
+under ``tests/fixtures/pricing/recorded/aws/`` follow that layout and have not yet been
+checked against a live download):
+
+- Fetching offer files: https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/using-the-aws-price-list-bulk-api-fetching-price-list-files-manually.html
+- Reading CSV offer files: https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/reading-service-price-list-file-for-services.html
+
+Flow: for each service, read ``/offers/v1.0/aws/<service>/current/region_index.json``; for each
+region listed there (or each requested region), stream the region's offer file in CSV form
+(the ``currentVersionUrl`` with ``.json`` replaced by ``.csv``) and parse it row by row.
+
+The reading page (checked 2026-12-19) states that the first five rows hold metadata and the
+sixth holds the column names, starting with ``SKU``, ``OfferTermCode``, ``RateCode`` and
+``TermType``. A CSV offer file starts with metadata lines (``FormatVersion``, ``Disclaimer``,
+``Publication Date``, ``Version``, ``OfferCode``) before the column header line, which begins
+with ``SKU``. Price columns (``TermType``, ``Unit``, ``PricePerUnit``, ``StartingRange`` and so
+on) are read into the row; every other non-empty column becomes an attribute. Column titles
+are turned into the camel-case keys the JSON offer files use (``Instance Type`` becomes
+``instanceType``), with the few keys the JSON files spell differently (``usagetype``,
+``servicecode``, ``vcpu`` ...) mapped explicitly.
+
+Savings Plans offer files are not read yet; AWS savings plan prices are therefore not in
+snapshots built by this fetcher.
+"""
+
+from __future__ import annotations
+
+import csv
+import re
+from collections.abc import Iterator
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from typing import Final
+
+import httpx
+
+from stackweight.pricing.errors import FetchError
+from stackweight.pricing.fetchers.base import RETRY_STATUSES, PoliteHttp, PriceRow, require_https
+from stackweight.pricing.fetchers.textlines import iter_lines
+from stackweight.pricing.source import Term
+
+DEFAULT_BASE_URL: Final = "https://pricing.us-east-1.amazonaws.com"
+_OFFER_PATH: Final = re.compile(
+    r"^/offers/v1\.0/aws/[A-Za-z0-9_.-]+/[0-9A-Za-z_.-]+/[a-z0-9-]+/index\.json$"
+)
+_SERVICE: Final = re.compile(r"^[A-Za-z0-9_.-]{1,100}$")
+_MAX_METADATA_LINES: Final = 20
+MAX_OFFER_BYTES: Final = 32 * 1024**3
+"""The largest offer file read (32 GiB). Files are streamed, so this bounds time, not memory."""
+
+_PRICE_COLUMNS: Final = frozenset(
+    {
+        "SKU",
+        "OfferTermCode",
+        "RateCode",
+        "TermType",
+        "EffectiveDate",
+        "StartingRange",
+        "EndingRange",
+        "Unit",
+        "PricePerUnit",
+        "Currency",
+        "RelatedTo",
+    }
+)
+_REQUIRED: Final = (
+    "SKU",
+    "OfferTermCode",
+    "TermType",
+    "EffectiveDate",
+    "Unit",
+    "PricePerUnit",
+    "Currency",
+)
+_TERMS: Final[dict[str, Term]] = {"OnDemand": "on_demand", "Reserved": "reserved"}
+_KEY_OVERRIDES: Final = {
+    "serviceCode": "servicecode",
+    "serviceName": "servicename",
+    "usageType": "usagetype",
+    "vCPU": "vcpu",
+    "Capacity Status": "capacitystatus",
+    "Pre Installed S/W": "preInstalledSw",
+}
+_WORD: Final = re.compile(r"[0-9A-Za-z]+")
+
+
+def attribute_key(column: str) -> str:
+    """Turn a CSV column title into the attribute key used in the JSON offer files."""
+    if column in _KEY_OVERRIDES:
+        return _KEY_OVERRIDES[column]
+    words: list[str] = _WORD.findall(column)
+    if not words:
+        return column
+    first = words[0][0].lower() + words[0][1:]
+    return first + "".join(w[0].upper() + w[1:] for w in words[1:])
+
+
+class AwsBulkFetcher:
+    """Streams AWS prices from the Price List Bulk API.
+
+    Args:
+        client: The HTTP client.
+        base_url: The bulk API origin; tests and mirrors may change it.
+        http: Optional pre-built :class:`PoliteHttp` (rate limit and retries) for the index
+            requests; built from ``client`` when omitted.
+        max_offer_bytes: The largest offer file read before giving up.
+
+    Raises:
+        FetchError: When ``base_url`` is not HTTPS.
+    """
+
+    provider: Final = "aws"
+
+    def __init__(
+        self,
+        client: httpx.Client,
+        *,
+        base_url: str = DEFAULT_BASE_URL,
+        http: PoliteHttp | None = None,
+        max_offer_bytes: int = MAX_OFFER_BYTES,
+    ) -> None:
+        """Keep the client; nothing is fetched until :meth:`fetch`."""
+        self._client = client
+        self._base = require_https(base_url).rstrip("/")
+        self._max_offer_bytes = max_offer_bytes
+        self._http = http or PoliteHttp(client)
+
+    def fetch(self, services: set[str], regions: set[str] | None) -> Iterator[PriceRow]:
+        """Yield every USD price row of ``services`` in ``regions`` (all regions when ``None``).
+
+        Raises:
+            FetchError: When an index or offer file cannot be read.
+        """
+        for service in sorted(services):
+            if not _SERVICE.match(service):
+                msg = f"not an AWS service code: {service!r}"
+                raise FetchError(msg)
+            for region, path in self._region_files(service, regions):
+                yield from self._read_region(service, region, path)
+
+    def _region_files(self, service: str, regions: set[str] | None) -> list[tuple[str, str]]:
+        url = f"{self._base}/offers/v1.0/aws/{service}/current/region_index.json"
+        try:
+            index = self._http.get(url).json()
+            entries = index["regions"]
+        except (ValueError, KeyError, TypeError) as exc:
+            msg = f"region index for {service} is not in the expected format"
+            raise FetchError(msg) from exc
+        if not isinstance(entries, dict):
+            msg = f"region index for {service} has no region map"
+            raise FetchError(msg)
+        out: list[tuple[str, str]] = []
+        for region in sorted(entries):
+            if regions is not None and region not in regions:
+                continue
+            path = (
+                entries[region].get("currentVersionUrl")
+                if isinstance(entries[region], dict)
+                else None
+            )
+            if not isinstance(path, str) or not _OFFER_PATH.match(path):
+                msg = f"region index for {service} has an unexpected offer path for {region}"
+                raise FetchError(msg)
+            out.append((region, path.removesuffix(".json") + ".csv"))
+        return out
+
+    def _read_region(self, service: str, region: str, path: str) -> Iterator[PriceRow]:
+        url = f"{self._base}{path}"
+        with self._client.stream("GET", url) as response:
+            if response.status_code != 200:
+                retry = " (try again later)" if response.status_code in RETRY_STATUSES else ""
+                status = response.status_code
+                msg = f"offer file for {service} in {region} answered HTTP {status}{retry}"
+                raise FetchError(msg, resume_from=f"{service}/{region}")
+            try:
+                text = _capped(response.iter_text(), self._max_offer_bytes, service, region)
+                yield from parse_offer_csv(iter_lines(text), service, region)
+            except httpx.TransportError as exc:
+                msg = f"offer file for {service} in {region} was cut off"
+                raise FetchError(msg, resume_from=f"{service}/{region}") from exc
+
+
+def _capped(chunks: Iterator[str], limit: int, service: str, region: str) -> Iterator[str]:
+    """Pass text chunks through, raising once more than ``limit`` characters have arrived."""
+    seen = 0
+    for chunk in chunks:
+        seen += len(chunk)
+        if seen > limit:
+            msg = f"offer file for {service} in {region} is larger than {limit} bytes"
+            raise FetchError(msg, resume_from=f"{service}/{region}")
+        yield chunk
+
+
+def parse_offer_csv(lines: Iterator[str], service: str, region: str) -> Iterator[PriceRow]:
+    """Parse a CSV offer file's lines into rows, skipping the metadata lines first.
+
+    Args:
+        lines: The file's lines, each ending in a newline.
+        service: The service code the file is for.
+        region: The region the file is for.
+
+    Raises:
+        FetchError: When the header is missing or a row cannot be read.
+    """
+    reader = csv.reader(lines)
+    header: list[str] | None = None
+    for _ in range(_MAX_METADATA_LINES):
+        first = next(reader, None)
+        if first is None:
+            break
+        if first and first[0] == "SKU":
+            header = first
+            break
+    if header is None:
+        msg = f"offer file for {service} in {region} has no SKU header line"
+        raise FetchError(msg)
+    index = {name: i for i, name in enumerate(header)}
+    missing = [c for c in _REQUIRED if c not in index]
+    if missing:
+        msg = f"offer file for {service} in {region} lacks columns: {', '.join(missing)}"
+        raise FetchError(msg)
+    attribute_columns = [
+        (i, attribute_key(n)) for i, n in enumerate(header) if n not in _PRICE_COLUMNS
+    ]
+    for row in reader:
+        if len(row) != len(header):
+            msg = (
+                f"offer file for {service} in {region} has {len(row)} columns on line "
+                f"{reader.line_num}; the header has {len(header)}"
+            )
+            raise FetchError(msg)
+        priced = _row(row, index, attribute_columns, service, region, reader.line_num)
+        if priced is not None:
+            yield priced
+
+
+def _row(
+    row: list[str],
+    index: dict[str, int],
+    attribute_columns: list[tuple[int, str]],
+    service: str,
+    region: str,
+    line: int,
+) -> PriceRow | None:
+    def cell(name: str) -> str:
+        i = index.get(name)
+        return row[i].strip() if i is not None else ""
+
+    term = _TERMS.get(cell("TermType"))
+    if term is None or cell("Currency") != "USD" or not cell("PricePerUnit"):
+        return None
+    attributes = {key: row[i] for i, key in attribute_columns if row[i]}
+    if cell("RateCode"):
+        attributes["rateCode"] = cell("RateCode")
+    ending = cell("EndingRange")
+    try:
+        return PriceRow(
+            provider="aws",
+            service=service,
+            sku=f"{cell('SKU')}.{cell('OfferTermCode')}",
+            region=region,
+            unit=cell("Unit"),
+            usd_per_unit=Decimal(cell("PricePerUnit")),
+            tier_start=Decimal(cell("StartingRange") or 0),
+            tier_end=None if ending in ("", "Inf") else Decimal(ending),
+            term=term,
+            attributes=attributes,
+            effective_from=date.fromisoformat(cell("EffectiveDate")[:10]),
+        )
+    except (InvalidOperation, ValueError) as exc:
+        msg = f"offer file for {service} in {region} has an unreadable price on line {line}"
+        raise FetchError(msg) from exc

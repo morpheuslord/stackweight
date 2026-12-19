@@ -32,6 +32,7 @@ dependencies = [
     "pyyaml>=6.0.2,<7",
     "regex>=2024.11.6",
     "typer>=0.29,<1",
+    "httpx>=0.29,<0.30",
 ]
 
 [project.urls]

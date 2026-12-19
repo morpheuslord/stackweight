@@ -1,0 +1,17 @@
+{
+  "services": [
+    {
+      "name": "services/FIX0-0000-0001",
+      "serviceId": "FIX0-0000-0001",
+      "displayName": "Compute Engine",
+      "businessEntityName": "businessEntities/GCP"
+    },
+    {
+      "name": "services/FIX0-0000-0002",
+      "serviceId": "FIX0-0000-0002",
+      "displayName": "Cloud Storage",
+      "businessEntityName": "businessEntities/GCP"
+    }
+  ],
+  "nextPageToken": ""
+}

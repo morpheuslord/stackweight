@@ -1,0 +1,216 @@
+"""GCP prices from the Cloud Billing Catalog API.
+
+Format source (written from Google's published API reference; the recorded test responses
+under ``tests/fixtures/pricing/recorded/gcp/`` follow it and have not yet been checked against
+a live call):
+
+- Services: https://cloud.google.com/billing/docs/reference/rest/v1/services/list
+- SKUs: https://cloud.google.com/billing/docs/reference/rest/v1/services.skus/list
+
+The fetcher lists services (``GET /v1/services``) to map each requested service, given as a
+display name such as ``Compute Engine`` or as a service id, to its id; then pages through
+``GET /v1/services/{id}/skus?currencyCode=USD`` with ``nextPageToken``. The API key goes in
+the ``key`` query parameter and is never written to errors or logs.
+
+SKU fields read: ``skuId``, ``description``, ``category`` (``resourceFamily``,
+``resourceGroup``, ``usageType``), ``serviceRegions``, and the last entry of ``pricingInfo``
+(``effectiveTime`` and ``pricingExpression`` with ``usageUnit`` and ``tieredRates``; a
+rate's price is ``units`` plus ``nanos`` billionths). ``usageType`` ``OnDemand`` becomes
+on-demand and ``Commit1Yr``/``Commit3Yr`` become reserved; other usage types (such as
+``Preemptible``) are skipped. One row is written per region in ``serviceRegions``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from typing import Any, Final
+
+import httpx
+
+from stackweight.pricing.errors import FetchError
+from stackweight.pricing.fetchers.base import PoliteHttp, PriceRow, require_https
+from stackweight.pricing.fetchers.jsonpages import decode_json_object, text
+from stackweight.pricing.source import Term
+
+DEFAULT_BASE_URL: Final = "https://cloudbilling.googleapis.com/v1"
+_NANOS: Final = Decimal(10) ** 9
+_TERMS: Final[dict[str, Term]] = {
+    "OnDemand": "on_demand",
+    "Commit1Yr": "reserved",
+    "Commit3Yr": "reserved",
+}
+
+
+class GcpCatalogFetcher:
+    """Pages through the GCP Cloud Billing Catalog API.
+
+    Args:
+        client: The HTTP client.
+        api_key: A Google Cloud API key allowed to call the Cloud Billing API.
+        base_url: The API base; tests and mirrors may change it.
+        http: Optional pre-built :class:`PoliteHttp`; built from ``client`` when omitted.
+
+    Raises:
+        FetchError: When ``api_key`` is empty or ``base_url`` is not HTTPS.
+    """
+
+    provider: Final = "gcp"
+
+    def __init__(
+        self,
+        client: httpx.Client,
+        api_key: str,
+        *,
+        base_url: str = DEFAULT_BASE_URL,
+        http: PoliteHttp | None = None,
+    ) -> None:
+        """Keep the client and key; nothing is fetched until :meth:`fetch`."""
+        if not api_key.strip():
+            msg = "the GCP price fetcher needs an API key (GCP_PRICING_API_KEY)"
+            raise FetchError(msg)
+        self._key = api_key
+        self._base = require_https(base_url).rstrip("/")
+        self._http = http or PoliteHttp(client)
+
+    def fetch(self, services: set[str], regions: set[str] | None) -> Iterator[PriceRow]:
+        """Yield every USD price row of ``services`` in ``regions`` (all when ``None``).
+
+        Raises:
+            FetchError: When a requested service is not in the catalog, or a page fails after
+                retries (``resume_from`` holds ``<service id>:<page token>``).
+        """
+        ids = self._service_ids(services)
+        for name in sorted(services):
+            yield from self.resume(ids[name], name, regions)
+
+    def resume(
+        self,
+        service_id: str,
+        service: str,
+        regions: set[str] | None,
+        page_token: str = "",
+    ) -> Iterator[PriceRow]:
+        """Yield the rows of one service from ``page_token`` on.
+
+        Raises:
+            FetchError: When a page fails or the page tokens loop.
+        """
+        seen: set[str] = set()
+        token: str | None = page_token
+        while token is not None:
+            if token in seen:
+                msg = "the GCP price list returned a page token it had already returned"
+                raise FetchError(msg)
+            seen.add(token)
+            params = {"key": self._key, "currencyCode": "USD"}
+            if token:
+                params["pageToken"] = token
+            try:
+                page = decode_json_object(
+                    self._http.get(f"{self._base}/services/{service_id}/skus", params),
+                    "GCP SKU page",
+                )
+            except FetchError as exc:
+                raise FetchError(str(exc), resume_from=f"{service_id}:{token}") from exc
+            for sku in _list(page, "skus"):
+                yield from _rows(sku, service, regions)
+            token = text(page.get("nextPageToken")) or None
+
+    def _service_ids(self, services: set[str]) -> dict[str, str]:
+        found: dict[str, str] = {}
+        token = ""
+        seen: set[str] = set()
+        while True:
+            seen.add(token)
+            params = {"key": self._key, "pageSize": "5000"}
+            if token:
+                params["pageToken"] = token
+            page = decode_json_object(
+                self._http.get(f"{self._base}/services", params), "GCP service list"
+            )
+            for entry in _list(page, "services"):
+                service_id = text(entry.get("serviceId"))
+                for name in (text(entry.get("displayName")), service_id):
+                    if name in services and service_id:
+                        found.setdefault(name, service_id)
+            token = text(page.get("nextPageToken"))
+            if not token or token in seen:
+                break
+        missing = sorted(services - found.keys())
+        if missing:
+            msg = f"GCP services not found in the billing catalog: {', '.join(missing)}"
+            raise FetchError(msg)
+        return found
+
+
+def _list(page: dict[str, Any], key: str) -> list[dict[str, Any]]:
+    value = page.get(key, [])
+    if not isinstance(value, list):
+        msg = f"GCP answer has no {key} list"
+        raise FetchError(msg)
+    return [v for v in value if isinstance(v, dict)]
+
+
+def _rows(sku: dict[str, Any], service: str, regions: set[str] | None) -> Iterator[PriceRow]:
+    sku_id = text(sku.get("skuId"))
+    try:
+        category = sku.get("category") or {}
+        term = _TERMS.get(text(category.get("usageType")))
+        infos = sku.get("pricingInfo") or []
+        if term is None or not infos:
+            return
+        info = infos[-1]
+        expression = info["pricingExpression"]
+        effective = date.fromisoformat(text(info.get("effectiveTime"))[:10])
+        tiers = [
+            (_amount(rate.get("startUsageAmount", 0)), _price(rate["unitPrice"]))
+            for rate in expression.get("tieredRates") or []
+        ]
+        attributes = {
+            "skuId": sku_id,
+            "description": text(sku.get("description")),
+            "resourceFamily": text(category.get("resourceFamily")),
+            "resourceGroup": text(category.get("resourceGroup")),
+            "usageType": text(category.get("usageType")),
+            "usageUnitDescription": text(expression.get("usageUnitDescription")),
+        }
+        attributes = {k: v for k, v in attributes.items() if v}
+        rows: list[PriceRow] = []
+        for region in sorted({text(r) for r in sku.get("serviceRegions") or []}):
+            if regions is not None and region not in regions:
+                continue
+            rows.extend(
+                PriceRow(
+                    provider="gcp",
+                    service=service,
+                    sku=sku_id,
+                    region=region,
+                    unit=text(expression.get("usageUnit")),
+                    usd_per_unit=price,
+                    tier_start=start,
+                    term=term,
+                    attributes=attributes,
+                    effective_from=effective,
+                )
+                for start, price in tiers
+            )
+    except (InvalidOperation, ValueError, TypeError, KeyError, AttributeError) as exc:
+        msg = f"GCP SKU {sku_id!r} cannot be read"
+        raise FetchError(msg) from exc
+    yield from rows
+
+
+def _amount(value: object) -> Decimal:
+    if isinstance(value, bool) or not isinstance(value, Decimal | int | str):
+        msg = f"not a number: {value!r}"
+        raise ValueError(msg)
+    return Decimal(value)
+
+
+def _price(unit_price: dict[str, Any]) -> Decimal:
+    if unit_price.get("currencyCode", "USD") != "USD":
+        msg = "price is not in USD"
+        raise ValueError(msg)
+    return _amount(unit_price.get("units", "0")) + _amount(unit_price.get("nanos", 0)) / _NANOS
