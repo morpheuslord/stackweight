@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
@@ -36,4 +37,30 @@ class Parser(Protocol):
 
     def parse(self, root: Path, options: ParseOptions) -> ParsedStack:
         """Parse the stack rooted at ``root``."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class RootParse:
+    """The result of parsing one root of a larger stack.
+
+    Attributes:
+        stack: The parsed root, with addresses as the parser writes them.
+        files_parsed: Files the parser read, relative to the stack root, so the registry can
+            count a file shared by two roots once.
+    """
+
+    stack: ParsedStack
+    files_parsed: frozenset[str]
+
+
+class RootParser(Protocol):
+    """A parser that can parse one root directory inside a larger stack."""
+
+    kind: str
+
+    def parse_root_with_files(
+        self, root_dir: Path, stack_root: Path, options: ParseOptions
+    ) -> RootParse:
+        """Parse the root in ``root_dir`` of the stack extracted to ``stack_root``."""
         ...

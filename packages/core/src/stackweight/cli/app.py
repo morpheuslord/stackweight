@@ -7,6 +7,7 @@ from typing import Annotated
 import typer
 
 from stackweight.cli.catalog_cmd import catalog_app, schema_app
+from stackweight.cli.parse_cmd import parse_cmd
 from stackweight.version import __version__
 
 app = typer.Typer(
@@ -17,6 +18,7 @@ app = typer.Typer(
 )
 app.add_typer(schema_app, name="schema")
 app.add_typer(catalog_app, name="catalog")
+app.command("parse")(parse_cmd)
 
 
 def _version_callback(value: bool) -> None:
@@ -38,13 +40,6 @@ def root(
     ] = False,
 ) -> None:
     """Estimate cost, load and bottlenecks for Terraform and Ansible stacks."""
-
-
-@app.command("parse")
-def parse_cmd() -> None:
-    """Parse a Terraform or Ansible stack into a ParsedStack JSON file."""
-    typer.echo("parse is not available in this version", err=True)
-    raise typer.Exit(code=2)
 
 
 def main() -> None:

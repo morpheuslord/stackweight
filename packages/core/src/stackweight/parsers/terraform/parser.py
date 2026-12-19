@@ -13,7 +13,7 @@ from stackweight.models.parsed_stack import (
     StackWarning,
 )
 from stackweight.models.values import JSONValue
-from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.base import ParseOptions, RootParse
 from stackweight.parsers.terraform.evaluator import TerraformEvaluator
 from stackweight.parsers.terraform.functions import default_registry
 from stackweight.parsers.terraform.module_eval import (
@@ -64,6 +64,22 @@ class TerraformParser:
 
         Files, modules and ``file()`` reads must stay inside ``stack_root``.
         """
+        return self.parse_root_with_files(module_dir, stack_root, options).stack
+
+    def parse_root_with_files(
+        self, root_dir: Path, stack_root: Path, options: ParseOptions
+    ) -> RootParse:
+        """Parse like :meth:`parse_root` and also return the files read.
+
+        Args:
+            root_dir: The root module directory.
+            stack_root: The stack root; nothing outside it is read.
+            options: Variable files, overrides and the workspace.
+
+        Returns:
+            The parsed stack and the files read, relative to ``stack_root``.
+        """
+        module_dir = root_dir
         scan_time = self.clock()
         stack_root, module_dir = stack_root.resolve(), module_dir.resolve()
         evaluator = TerraformEvaluator(default_registry(stack_root, scan_time))
@@ -84,7 +100,7 @@ class TerraformParser:
             providers=ProviderConfigs({}, evaluator),
         )
         ModuleEvaluator(state, call).run()
-        return self._assemble(state, scan_time)
+        return RootParse(self._assemble(state, scan_time), frozenset(state.files_parsed))
 
     def _assemble(self, state: ParseState, scan_time: datetime) -> ParsedStack:
         resources = sorted(state.resources.values(), key=lambda r: r.address)

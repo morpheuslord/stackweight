@@ -1,0 +1,302 @@
+"""The stack registry: detect what a directory holds, parse every root, merge the results.
+
+Addressing rule for stacks with more than one root:
+
+- A stack with one Terraform root keeps Terraform's own addresses (``aws_instance.api[0]``).
+  With several Terraform roots, every address gets the root's path relative to the stack
+  and a colon in front (``envs/prod:aws_instance.api[0]``); a root at the top of the stack
+  is written ``.``.
+- Ansible addresses always start with ``ansible.``. With several Ansible roots, the root's
+  path and a colon follow that prefix (``ansible.deploy/aws:site.create_vpc.aws_vpc``).
+
+So addresses never collide, whatever mix of roots a stack holds. Edges and unknown records
+are renamed the same way.
+
+Variable files: a relative path is looked up from each Terraform root and must resolve,
+after following links, inside the stack. An absolute path outside the stack is used only
+when the caller allows it (the command line does, for files the user names); otherwise it
+is skipped with a warning.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from datetime import UTC, datetime
+from pathlib import Path
+
+from stackweight.ingest.archive import ExtractionResult
+from stackweight.ingest.inventory import StackInventory, detect_stack
+from stackweight.models.graph import Edge
+from stackweight.models.parsed_stack import (
+    SCHEMA_VERSION,
+    InventoryStats,
+    ParsedStack,
+    StackWarning,
+    UnknownRecord,
+)
+from stackweight.models.resource import Resource
+from stackweight.parsers.base import ParseOptions, RootParse, RootParser
+from stackweight.parsers.errors import StackNotFound
+from stackweight.parsers.terraform.parser import TerraformParser
+from stackweight.version import __version__
+
+ANSIBLE_PREFIX = "ansible."
+"""Every Ansible address starts with this."""
+
+_SKIP_MESSAGES = {
+    "symlink": "link not extracted",
+    "nested_archive": "nested archive not extracted",
+    "undecodable_name": "name could not be decoded",
+    "duplicate": "name collides with another entry",
+}
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+class StackParser:
+    """Parses a stack directory with the parser for each root it finds and merges them."""
+
+    def __init__(
+        self,
+        *,
+        terraform: RootParser | None = None,
+        ansible: RootParser | None = None,
+        clock: Callable[[], datetime] = _utc_now,
+    ) -> None:
+        """Create a registry.
+
+        Args:
+            terraform: Parser for Terraform roots; a ``TerraformParser`` on the same clock
+                when not given.
+            ansible: Parser for Ansible roots; when ``None``, Ansible roots are reported in
+                a warning and not parsed.
+            clock: Returns the scan time used for ``created_at``.
+        """
+        self.clock = clock
+        self.terraform = terraform or TerraformParser(clock=clock)
+        self.ansible = ansible
+
+    def parse(
+        self, root: Path, options: ParseOptions, *, allow_external_var_files: bool = False
+    ) -> ParsedStack:
+        """Parse every Terraform and Ansible root under ``root`` into one ``ParsedStack``.
+
+        Args:
+            root: The stack directory, such as an extraction root.
+            options: Variable files, overrides, workspace and Ansible extra vars. They apply
+                to every root.
+            allow_external_var_files: Accept absolute variable files outside ``root``. Only
+                set this for files a person named directly, never for uploaded options.
+
+        Returns:
+            The merged stack.
+
+        Raises:
+            StackNotFound: ``root`` holds neither Terraform nor Ansible files.
+            NotADirectoryError: ``root`` is not a directory.
+        """
+        created_at = self.clock()
+        base = root.resolve()
+        inventory = detect_stack(base)
+        if inventory.kind == "empty":
+            msg = f"no Terraform or Ansible files found in {root}"
+            raise StackNotFound(msg)
+        warnings: list[StackWarning] = []
+        parts: list[RootParse] = []
+        many_tf = len(inventory.terraform_roots) > 1
+        for tf_root in inventory.terraform_roots:
+            tf_options = _terraform_options(
+                base, base / tf_root, options, allow_external_var_files, warnings
+            )
+            part = self.terraform.parse_root_with_files(base / tf_root, base, tf_options)
+            if many_tf:
+                part = RootParse(
+                    _rename(part.stack, _prefixer(f"{tf_root.as_posix()}:")), part.files_parsed
+                )
+            parts.append(part)
+        parts.extend(self._ansible_parts(base, inventory, options, warnings))
+        return _merge(inventory, parts, warnings, created_at)
+
+    def _ansible_parts(
+        self,
+        base: Path,
+        inventory: StackInventory,
+        options: ParseOptions,
+        warnings: list[StackWarning],
+    ) -> Iterable[RootParse]:
+        if self.ansible is None:
+            warnings.extend(
+                StackWarning(
+                    code="ansible_not_parsed",
+                    message=f"Ansible root {r.as_posix()} was found but not parsed",
+                )
+                for r in inventory.ansible_roots
+            )
+            return
+        many = len(inventory.ansible_roots) > 1
+        for an_root in inventory.ansible_roots:
+            part = self.ansible.parse_root_with_files(base / an_root, base, options)
+            if many:
+                infix = f"{ANSIBLE_PREFIX}{an_root.as_posix()}:"
+                part = RootParse(_rename(part.stack, _infixer(infix)), part.files_parsed)
+            yield part
+
+
+def parse_stack(
+    root: Path, options: ParseOptions, *, allow_external_var_files: bool = False
+) -> ParsedStack:
+    """Parse ``root`` with the default parsers. See :meth:`StackParser.parse`."""
+    return StackParser().parse(root, options, allow_external_var_files=allow_external_var_files)
+
+
+def apply_extraction(stack: ParsedStack, extraction: ExtractionResult) -> ParsedStack:
+    """Add what archive extraction recorded to a stack parsed from the extracted tree.
+
+    The file total becomes the archive's entry count, so files that were not written count
+    as skipped, and skipped links, nested archives, undecodable and colliding names become
+    ``archive_entry_skipped`` warnings.
+
+    Args:
+        stack: The stack parsed from ``extraction.root``.
+        extraction: The extraction result for the same archive.
+
+    Returns:
+        A copy of ``stack`` with the inventory and warnings updated.
+    """
+    extra = [
+        StackWarning(code="archive_entry_skipped", message=f"{s.name}: {_SKIP_MESSAGES[s.reason]}")
+        for s in extraction.skipped
+        if s.reason in _SKIP_MESSAGES
+    ]
+    total = max(extraction.files_total, stack.inventory.files_parsed)
+    stats = stack.inventory.model_copy(
+        update={"files_total": total, "files_skipped": total - stack.inventory.files_parsed}
+    )
+    return stack.model_copy(
+        update={"inventory": stats, "warnings": _sorted_warnings([*stack.warnings, *extra])}
+    )
+
+
+def _terraform_options(
+    base: Path,
+    module_dir: Path,
+    options: ParseOptions,
+    allow_external: bool,
+    warnings: list[StackWarning],
+) -> ParseOptions:
+    kept: list[Path] = []
+    for given in options.var_files:
+        candidate = given if given.is_absolute() else module_dir / given
+        resolved = candidate.resolve()
+        inside = resolved.is_relative_to(base)
+        if not inside and not (given.is_absolute() and allow_external):
+            warnings.append(
+                StackWarning(
+                    code="var_file_outside_stack",
+                    message=f"variable file {given.as_posix()} is outside the stack; not used",
+                )
+            )
+        elif not resolved.is_file():
+            warnings.append(
+                StackWarning(
+                    code="var_file_missing",
+                    message=f"variable file {given.as_posix()} was not found",
+                )
+            )
+        else:
+            kept.append(resolved)
+    return options.model_copy(update={"var_files": kept})
+
+
+def _prefixer(prefix: str) -> Callable[[str], str]:
+    def rename(address: str) -> str:
+        return prefix + address
+
+    return rename
+
+
+def _infixer(infix: str) -> Callable[[str], str]:
+    def rename(address: str) -> str:
+        return infix + address.removeprefix(ANSIBLE_PREFIX)
+
+    return rename
+
+
+def _rename(stack: ParsedStack, rename: Callable[[str], str]) -> ParsedStack:
+    resources = [
+        r.model_copy(
+            update={
+                "address": rename(r.address),
+                "derived_from": rename(r.derived_from) if r.derived_from else None,
+            }
+        )
+        for r in stack.resources
+    ]
+    edges = [
+        Edge(source=rename(e.source), target=rename(e.target), kind=e.kind, attribute=e.attribute)
+        for e in stack.edges
+    ]
+    unknowns = [
+        u.model_copy(update={"address": rename(u.address)}) if u.address else u
+        for u in stack.unknowns
+    ]
+    return stack.model_copy(update={"resources": resources, "edges": edges, "unknowns": unknowns})
+
+
+def _merge(
+    inventory: StackInventory,
+    parts: list[RootParse],
+    warnings: list[StackWarning],
+    created_at: datetime,
+) -> ParsedStack:
+    resources: list[Resource] = []
+    edges: dict[tuple[str, str, str, str], Edge] = {}
+    unknowns: dict[str, UnknownRecord] = {}
+    files: set[str] = set()
+    config_tasks = 0
+    for part in parts:
+        resources.extend(part.stack.resources)
+        for e in part.stack.edges:
+            edges[(e.source, e.target, e.kind.value, e.attribute or "")] = e
+        for u in part.stack.unknowns:
+            unknowns[u.model_dump_json()] = u
+        warnings.extend(part.stack.warnings)
+        files.update(part.files_parsed)
+        config_tasks += part.stack.inventory.config_tasks
+    total = max(inventory.files_total, len(files))
+    kind = inventory.kind
+    if kind == "empty":  # pragma: no cover - StackParser.parse raises before merging
+        raise StackNotFound
+    return ParsedStack(
+        schema_version=SCHEMA_VERSION,
+        tool_version=__version__,
+        stack_kind=kind,
+        created_at=created_at,
+        resources=sorted(resources, key=lambda r: r.address),
+        edges=[edges[k] for k in sorted(edges)],
+        unknowns=sorted(
+            unknowns.values(), key=lambda u: (u.address or "", u.attribute or "", u.reason)
+        ),
+        inventory=InventoryStats(
+            files_total=total,
+            files_parsed=len(files),
+            files_skipped=total - len(files),
+            config_tasks=config_tasks,
+        ),
+        warnings=_sorted_warnings(warnings),
+    )
+
+
+def _sorted_warnings(warnings: list[StackWarning]) -> list[StackWarning]:
+    unique = {w.model_dump_json(): w for w in warnings}
+    return sorted(
+        unique.values(),
+        key=lambda w: (
+            w.code,
+            w.origin.file if w.origin else "",
+            (w.origin.line or 0) if w.origin else 0,
+            w.message,
+        ),
+    )
