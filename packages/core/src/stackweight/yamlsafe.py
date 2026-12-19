@@ -1,0 +1,301 @@
+"""A safe YAML loader with limits on size, aliases and nesting.
+
+Every YAML file in an uploaded stack is hostile until proven otherwise. The loader:
+
+- builds only plain data: the standard YAML 1.1 safe tags, plus Ansible's ``!vault``
+  (loaded as :class:`VaultValue`, an ``Unknown``) and ``!unsafe`` (loaded as
+  :class:`UnsafeText`). Any other tag, including every ``!!python/...`` tag, is refused;
+- counts alias references, and the nodes they add, with nested aliases expanded, so an alias
+  bomb such as "billion laughs" fails while composing instead of when a consumer walks the
+  result;
+- refuses recursive aliases, documents over a byte limit and documents nested too deeply.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any, Protocol, cast
+
+import yaml
+from yaml.events import AliasEvent, NodeEvent
+from yaml.nodes import Node
+from yaml.reader import ReaderError
+
+from stackweight.errors import StackweightError
+from stackweight.models.values import Unknown
+
+MAX_YAML_ALIASES = 1000
+"""Most alias references a load may expand, counting aliases inside aliased nodes."""
+
+MAX_YAML_BYTES = 10_485_760
+"""Largest document, in UTF-8 bytes, a load accepts (10 MiB)."""
+
+MAX_YAML_ALIAS_NODES = 100_000
+"""Most nodes that alias references may add to a load once expanded."""
+
+MAX_YAML_DEPTH = 100
+"""Deepest nesting of collections a load accepts."""
+
+VAULT_REASON = "ansible vault encrypted"
+"""The reason carried by every :class:`VaultValue`."""
+
+
+class YamlLoadError(StackweightError):
+    """A YAML document could not be loaded: bad syntax, a refused tag, or a broken limit.
+
+    Messages give the problem and its line and column, never the document's text.
+    """
+
+
+class YamlLimitExceeded(YamlLoadError):
+    """A YAML document broke the size, alias or nesting limit."""
+
+
+@dataclass(frozen=True, slots=True)
+class VaultValue(Unknown):
+    """A value encrypted with Ansible Vault. The ciphertext is not kept."""
+
+    reasons: frozenset[str] = field(default=frozenset({VAULT_REASON}))
+
+
+class UnsafeText(str):
+    """Text marked ``!unsafe`` in Ansible: used as written and never templated."""
+
+    __slots__ = ()
+
+
+@dataclass(frozen=True, slots=True)
+class _Limits:
+    aliases: int
+    alias_nodes: int
+    depth: int
+
+
+@dataclass(slots=True)
+class _Tally:
+    """Alias references and nodes inside a node, with every alias expanded."""
+
+    aliases: int = 0
+    nodes: int = 0
+
+
+class _LimitedLoader(yaml.SafeLoader):
+    """``SafeLoader`` that counts expanded aliases, their size and nesting while composing.
+
+    Aliases share the node they point to, so loading stays cheap, but anything that walks
+    the result visits each alias in full. The counts below bound that walk: the number of
+    alias references and the number of nodes they add, both with nested aliases expanded.
+    Merge keys (``<<: *x``) are aliases too, so the entries they copy are counted.
+    """
+
+    def __init__(self, stream: str, limits: _Limits) -> None:
+        super().__init__(stream)
+        self._limits = limits
+        self._added = _Tally()
+        self._frames: list[_Tally] = []
+        # Expanded size of each anchored node; None while that node is still composing.
+        self._anchored: dict[str, _Tally | None] = {}
+
+    def compose_document(self) -> Node | None:
+        self._anchored = {}
+        node: Node | None = super().compose_document()
+        return node
+
+    def compose_node(self, parent: Node | None, index: Any) -> Node | None:  # noqa: ANN401
+        if self.check_event(AliasEvent):
+            self._count_alias(_peek(self))
+            alias: Node | None = super().compose_node(parent, index)
+            return alias
+        if len(self._frames) >= self._limits.depth:
+            msg = f"document nested more than {self._limits.depth} levels deep"
+            raise YamlLimitExceeded(msg)
+        event = _peek(self)
+        anchor = event.anchor if isinstance(event, NodeEvent) else None
+        if anchor is not None and anchor not in self._anchored:
+            self._anchored[anchor] = None
+        inner = _Tally()
+        self._frames.append(inner)
+        try:
+            node: Node | None = super().compose_node(parent, index)
+        finally:
+            self._frames.pop()
+        size = _Tally(aliases=inner.aliases, nodes=inner.nodes + 1)
+        if anchor is not None:
+            self._anchored[anchor] = size
+        self._add_to_parent(size)
+        return node
+
+    def _add_to_parent(self, size: _Tally) -> None:
+        if self._frames:
+            self._frames[-1].aliases += size.aliases
+            self._frames[-1].nodes += size.nodes
+
+    def _count_alias(self, event: yaml.Event) -> None:
+        anchor = event.anchor if isinstance(event, NodeEvent) else None
+        if anchor is None or anchor not in self._anchored:
+            return  # PyYAML reports the undefined alias
+        target = self._anchored[anchor]
+        if target is None:
+            msg = f"recursive alias at {_where(event.start_mark)}"
+            raise YamlLimitExceeded(msg)
+        cost = _Tally(aliases=1 + target.aliases, nodes=target.nodes)
+        self._added.aliases += cost.aliases
+        self._added.nodes += cost.nodes
+        self._add_to_parent(cost)
+        if self._added.aliases > self._limits.aliases:
+            msg = f"more than {self._limits.aliases} alias references after expansion"
+            raise YamlLimitExceeded(msg)
+        if self._added.nodes > self._limits.alias_nodes:
+            msg = f"aliases expand to more than {self._limits.alias_nodes} nodes"
+            raise YamlLimitExceeded(msg)
+
+
+def _construct_undefined(_loader: yaml.SafeLoader, node: Node) -> None:
+    msg = f"tag not allowed: {node.tag} at {_where(node.start_mark)}"
+    raise YamlLoadError(msg)
+
+
+def _construct_vault(_loader: yaml.SafeLoader, _node: Node) -> VaultValue:
+    return VaultValue()
+
+
+def _construct_unsafe(loader: yaml.SafeLoader, node: Node) -> UnsafeText:
+    if not isinstance(node, yaml.ScalarNode):
+        msg = f"!unsafe needs a plain value at {_where(node.start_mark)}"
+        raise YamlLoadError(msg)
+    return UnsafeText(loader.construct_scalar(node))
+
+
+_LimitedLoader.add_constructor("!vault", _construct_vault)
+_LimitedLoader.add_constructor("!unsafe", _construct_unsafe)
+_LimitedLoader.add_constructor(None, _construct_undefined)
+
+
+class _Mark(Protocol):
+    @property
+    def line(self) -> int: ...
+
+    @property
+    def column(self) -> int: ...
+
+
+def _peek(loader: yaml.SafeLoader) -> yaml.Event:
+    # The PyYAML stubs leave the parser methods unannotated.
+    peek = cast("Callable[[], yaml.Event]", loader.peek_event)
+    return peek()
+
+
+def _where(mark: _Mark | None) -> str:
+    if mark is None:
+        return "unknown position"
+    return f"line {mark.line + 1}, column {mark.column + 1}"
+
+
+def _describe(error: yaml.YAMLError) -> str:
+    if isinstance(error, yaml.MarkedYAMLError):
+        problem = error.problem or error.context or "invalid YAML"
+        return f"{problem} at {_where(error.problem_mark or error.context_mark)}"
+    if isinstance(error, ReaderError):
+        return f"{error.reason} at character {error.position + 1}"
+    return "invalid YAML"  # pragma: no cover - loading raises only marked and reader errors
+
+
+def _check_limits(text: str, limits: _Limits, max_bytes: int) -> None:
+    for name, value in (
+        ("max_aliases", limits.aliases),
+        ("max_alias_nodes", limits.alias_nodes),
+        ("max_depth", limits.depth),
+        ("max_bytes", max_bytes),
+    ):
+        if value <= 0:
+            msg = f"{name} must be positive, got {value}"
+            raise ValueError(msg)
+    if len(text) > max_bytes or len(text.encode("utf-8")) > max_bytes:
+        msg = f"document larger than {max_bytes} bytes"
+        raise YamlLimitExceeded(msg)
+
+
+def _load(text: str, limits: _Limits, *, every: bool) -> Any:  # noqa: ANN401
+    loader: _LimitedLoader | None = None
+    try:
+        loader = _LimitedLoader(text, limits)
+        if every:
+            documents: list[Any] = []
+            more = cast("Callable[[], bool]", loader.check_data)
+            while more():
+                documents.append(loader.get_data())
+            return documents
+        return loader.get_single_data()
+    except yaml.YAMLError as e:
+        raise YamlLoadError(_describe(e)) from None
+    except RecursionError:
+        msg = "document nested too deeply to load"
+        raise YamlLimitExceeded(msg) from None
+    finally:
+        if loader is not None:
+            loader.dispose()
+
+
+def load_yaml(
+    text: str,
+    *,
+    max_aliases: int = MAX_YAML_ALIASES,
+    max_bytes: int = MAX_YAML_BYTES,
+    max_depth: int = MAX_YAML_DEPTH,
+    max_alias_nodes: int = MAX_YAML_ALIAS_NODES,
+) -> Any:  # noqa: ANN401
+    """Load one YAML document as plain data.
+
+    Args:
+        text: The document.
+        max_aliases: Most alias references allowed, counting each alias's expansion.
+        max_bytes: Largest document size in UTF-8 bytes.
+        max_depth: Deepest nesting of collections.
+        max_alias_nodes: Most nodes that aliases may add once expanded.
+
+    Returns:
+        The loaded value; ``None`` for an empty document.
+
+    Raises:
+        YamlLimitExceeded: The document breaks a limit or holds a recursive alias.
+        YamlLoadError: The document is not valid YAML, holds more than one document, or
+            uses a tag that is not allowed.
+        ValueError: A limit is not positive.
+    """
+    limits = _Limits(aliases=max_aliases, alias_nodes=max_alias_nodes, depth=max_depth)
+    _check_limits(text, limits, max_bytes)
+    return _load(text, limits, every=False)
+
+
+def load_yaml_all(
+    text: str,
+    *,
+    max_aliases: int = MAX_YAML_ALIASES,
+    max_bytes: int = MAX_YAML_BYTES,
+    max_depth: int = MAX_YAML_DEPTH,
+    max_alias_nodes: int = MAX_YAML_ALIAS_NODES,
+) -> list[Any]:
+    """Load every document of a YAML stream as plain data.
+
+    The alias limit applies to the whole stream, not to each document.
+
+    Args:
+        text: The stream.
+        max_aliases: Most alias references allowed across the stream.
+        max_bytes: Largest stream size in UTF-8 bytes.
+        max_depth: Deepest nesting of collections.
+        max_alias_nodes: Most nodes that aliases may add once expanded.
+
+    Returns:
+        One value per document, in order; an empty list for an empty stream.
+
+    Raises:
+        YamlLimitExceeded: The stream breaks a limit or holds a recursive alias.
+        YamlLoadError: The stream is not valid YAML or uses a tag that is not allowed.
+        ValueError: A limit is not positive.
+    """
+    limits = _Limits(aliases=max_aliases, alias_nodes=max_alias_nodes, depth=max_depth)
+    _check_limits(text, limits, max_bytes)
+    documents: list[Any] = _load(text, limits, every=True)
+    return documents

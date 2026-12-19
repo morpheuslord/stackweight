@@ -25,6 +25,7 @@ dev = [
     "pytest-cov>=7.0.0",
     "hypothesis>=6.177.1",
     "pre-commit>=4.3.0",
+    "types-pyyaml>=6.0.12.20261217",
 ]
 
 [tool.ruff]
