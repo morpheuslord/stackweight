@@ -1,1 +1,1 @@
-"""Package."""
+"""Audit log of privileged actions."""

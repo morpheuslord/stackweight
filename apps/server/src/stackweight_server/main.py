@@ -9,7 +9,10 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 
 from stackweight_server import __version__
-from stackweight_server.api.v1 import health
+from stackweight_server.api.v1 import auth, health
+from stackweight_server.auth.passwords import PasswordService
+from stackweight_server.auth.ratelimit import RateLimiter
+from stackweight_server.auth.sessions import SessionStore
 from stackweight_server.db.migrate import upgrade_async
 from stackweight_server.db.session import create_engine, create_sessionmaker
 from stackweight_server.logging import configure_logging
@@ -34,6 +37,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     configure_logging(settings)
     metrics = Metrics()
+    passwords = PasswordService()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -47,6 +51,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             sessionmaker=create_sessionmaker(engine),
             redis=redis,
             metrics=metrics,
+            passwords=passwords,
+            sessions=SessionStore(redis, settings),
+            rate_limiter=RateLimiter(redis),
         )
         try:
             yield
@@ -64,6 +71,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     install_problem_handlers(app)
     app.include_router(health.router)
+    app.include_router(auth.router, prefix=API_PREFIX)
     app.add_middleware(MetricsMiddleware, metrics=metrics)
     app.add_middleware(RequestContextMiddleware)
     return app

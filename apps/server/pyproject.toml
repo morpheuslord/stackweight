@@ -30,6 +30,9 @@ dependencies = [
     "uvicorn[standard]>=0.56,<1",
 ]
 
+[project.scripts]
+stackweight-server = "stackweight_server.cli:main"
+
 [tool.hatch.version]
 path = "../../packages/core/src/stackweight/version.py"
 

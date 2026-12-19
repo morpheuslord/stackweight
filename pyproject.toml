@@ -91,6 +91,9 @@ markers = [
 
 [tool.coverage.run]
 branch = true
+# SQLAlchemy's async layer switches greenlets; without this, lines after a database call are
+# reported as missed.
+concurrency = ["thread", "greenlet"]
 source = ["stackweight", "stackweight_server"]
 # Alembic loads migration scripts by path; the round-trip test exercises them.
 omit = ["*/stackweight_server/db/migrations/*"]
