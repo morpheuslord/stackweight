@@ -1,0 +1,469 @@
+# Cases for the Terraform function subset (design Part 1, section 6.2).
+#
+# Each function lists the documentation page its examples come from. Cases marked
+# `derived: true` are not printed on that page; they were added where the page shows fewer
+# than two examples, and follow the behaviour the page describes.
+#
+# `expr` is HCL expression source. `result` is the expected value; `error: true` means
+# Terraform reports an error, which Stackweight turns into an unknown value. `files` are
+# created under the stack root before the case runs (module directory "mod").
+#
+# The documentation host could not be reached from the build environment when this file was
+# written, so the examples were transcribed from the published pages rather than downloaded;
+# check them against the live pages when they change.
+
+doc_base: https://developer.hashicorp.com/terraform/language/functions/
+
+functions:
+  abs:
+    cases:
+      - {expr: "abs(23)", result: 23}
+      - {expr: "abs(0)", result: 0}
+      - {expr: "abs(-12.4)", result: 12.4}
+  ceil:
+    cases:
+      - {expr: "ceil(5)", result: 5}
+      - {expr: "ceil(5.1)", result: 6}
+  floor:
+    cases:
+      - {expr: "floor(5)", result: 5}
+      - {expr: "floor(4.9)", result: 4}
+  max:
+    cases:
+      - {expr: "max(12, 54, 3)", result: 54}
+      - {expr: "max([12, 54, 3]...)", result: 54}
+  min:
+    cases:
+      - {expr: "min(12, 54, 3)", result: 3}
+      - {expr: "min([12, 54, 3]...)", result: 3}
+  parseint:
+    cases:
+      - {expr: 'parseint("100", 10)', result: 100}
+      - {expr: 'parseint("FF", 16)', result: 255}
+      - {expr: 'parseint("-10", 16)', result: -16}
+      - {expr: 'parseint("1011111011101111", 2)', result: 48879}
+      - {expr: 'parseint("aA", 62)', result: 656}
+      - {expr: 'parseint("12", 2)', error: true}
+  pow:
+    cases:
+      - {expr: "pow(3, 2)", result: 9}
+      - {expr: "pow(4, 0)", result: 1}
+  signum:
+    cases:
+      - {expr: "signum(-13)", result: -1}
+      - {expr: "signum(0)", result: 0}
+      - {expr: "signum(344)", result: 1}
+
+  chomp:
+    cases:
+      - {expr: 'chomp("hello\n")', result: "hello"}
+      - {expr: 'chomp("hello\r\n")', result: "hello"}
+      - {expr: 'chomp("hello\n\n")', result: "hello"}
+  format:
+    cases:
+      - {expr: 'format("Hello, %s!", "Ander")', result: "Hello, Ander!"}
+      - {expr: 'format("There are %d lights", 4)', result: "There are 4 lights"}
+      - {expr: 'format("%#v", {a = 1})', result: '{"a":1}'}
+      - {expr: 'format("%.2f %5s|%-4d|%t %x %%", 3.14159, "ab", 7, true, 255)', result: "3.14    ab|7   |true ff %", derived: true}
+      - {expr: 'format("%[2]s %[1]s", "a", "b")', result: "b a", derived: true}
+      - {expr: 'format("%d", "x")', error: true, derived: true}
+  formatlist:
+    cases:
+      - expr: 'formatlist("Hello, %s!", ["Valentina", "Ander", "Olivia", "Sam"])'
+        result: ["Hello, Valentina!", "Hello, Ander!", "Hello, Olivia!", "Hello, Sam!"]
+      - expr: 'formatlist("%s, %s!", "Salutations", ["Valentina", "Ander", "Olivia", "Sam"])'
+        result: ["Salutations, Valentina!", "Salutations, Ander!", "Salutations, Olivia!", "Salutations, Sam!"]
+  indent:
+    cases:
+      - expr: '"  items: ${indent(2, "[\n  foo,\n  bar,\n]\n")}"'
+        result: "  items: [\n    foo,\n    bar,\n  ]\n  "
+      - {expr: 'indent(4, "a\nb")', result: "a\n    b", derived: true}
+  join:
+    cases:
+      - {expr: 'join("-", ["foo", "bar", "baz"])', result: "foo-bar-baz"}
+      - {expr: 'join(", ", ["foo", "bar", "baz"])', result: "foo, bar, baz"}
+      - {expr: 'join(", ", ["foo"])', result: "foo"}
+  lower:
+    cases:
+      - {expr: 'lower("HELLO")', result: "hello"}
+      - {expr: 'lower("АЛЛО!")', result: "алло!"}
+  upper:
+    cases:
+      - {expr: 'upper("hello")', result: "HELLO"}
+      - {expr: 'upper("алло!")', result: "АЛЛО!"}
+  regex:
+    cases:
+      - {expr: 'regex("[a-z]+", "53453453.345345aaabbbccc23454")', result: "aaabbbccc"}
+      - expr: 'regex("(\\d\\d\\d\\d)-(\\d\\d)-(\\d\\d)", "2019-02-01")'
+        result: ["2019", "02", "01"]
+      - expr: 'regex("^(?:(?P<scheme>[^:/?#]+):)?(?://(?P<authority>[^/?#]*))?", "https://terraform.io/docs/")'
+        result: {authority: "terraform.io", scheme: "https"}
+      - {expr: 'regex("[a-z]+", "53453453.34534523454")', error: true}
+  regexall:
+    cases:
+      - {expr: 'regexall("[a-z]+", "1234abcd5678efgh9")', result: ["abcd", "efgh"]}
+      - {expr: 'length(regexall("[a-z]+", "1234abcd5678efgh9"))', result: 2}
+      - {expr: 'length(regexall("[a-z]+", "123456789")) > 0', result: false}
+  replace:
+    cases:
+      - {expr: 'replace("1 + 2 + 3", "+", "-")', result: "1 - 2 - 3"}
+      - {expr: 'replace("hello world", "/w.*d/", "everybody")', result: "hello everybody"}
+      - {expr: 'replace("hello world", "/(w)orld/", "$${1}ide")', result: "hello wide", derived: true}
+      - {expr: 'replace("hello world", "/(w)orld/", "$1ide$$")', result: "hello $", derived: true}
+  split:
+    cases:
+      - {expr: 'split(",", "foo")', result: ["foo"]}
+      - {expr: 'split(",", "foo,bar,baz")', result: ["foo", "bar", "baz"]}
+      - {expr: 'split(",", "")', result: [""]}
+  strrev:
+    cases:
+      - {expr: 'strrev("hello")', result: "olleh"}
+      - {expr: 'strrev("a ☃")', result: "☃ a"}
+  substr:
+    cases:
+      - {expr: 'substr("hello world", 1, 4)', result: "ello"}
+      - {expr: 'substr("🤔🤷", 0, 1)', result: "🤔"}
+      - {expr: 'substr("hello world", -5, -1)', result: "world"}
+      - {expr: 'substr("hello world", 6, 10)', result: "world"}
+  title:
+    cases:
+      - {expr: 'title("hello world")', result: "Hello World"}
+      - {expr: 'title("multiple  spaces-and_more")', result: "Multiple  Spaces-And_more", derived: true}
+  trim:
+    cases:
+      - {expr: 'trim("?!hello?!", "!?")', result: "hello"}
+      - {expr: 'trim("foobar", "far")', result: "oob"}
+      - {expr: 'trim("   hello! world.!  ", "! ")', result: "hello! world."}
+  trimprefix:
+    cases:
+      - {expr: 'trimprefix("helloworld", "hello")', result: "world"}
+      - {expr: 'trimprefix("helloworld", "cat")', result: "helloworld"}
+  trimsuffix:
+    cases:
+      - {expr: 'trimsuffix("helloworld", "world")', result: "hello"}
+      - {expr: 'trimsuffix("helloworld", "cat")', result: "helloworld", derived: true}
+  trimspace:
+    cases:
+      - {expr: 'trimspace("  hello\n\n")', result: "hello"}
+      - {expr: 'trimspace("\t x \r\n")', result: "x", derived: true}
+
+  alltrue:
+    cases:
+      - {expr: 'alltrue(["true", true])', result: true}
+      - {expr: "alltrue([true, false])", result: false}
+      - {expr: "alltrue([])", result: true}
+  anytrue:
+    cases:
+      - {expr: 'anytrue(["true"])', result: true}
+      - {expr: "anytrue([true])", result: true}
+      - {expr: "anytrue([true, false])", result: true}
+      - {expr: "anytrue([])", result: false}
+  chunklist:
+    cases:
+      - {expr: 'chunklist(["a", "b", "c", "d", "e"], 2)', result: [["a", "b"], ["c", "d"], ["e"]]}
+      - {expr: 'chunklist(["a", "b", "c", "d", "e"], 1)', result: [["a"], ["b"], ["c"], ["d"], ["e"]]}
+  coalesce:
+    cases:
+      - {expr: 'coalesce("a", "b")', result: "a"}
+      - {expr: 'coalesce("", "b")', result: "b"}
+      - {expr: "coalesce(1, 2)", result: 1}
+      - {expr: 'coalesce(["", "b"]...)', result: "b"}
+      - {expr: 'coalesce(null, "")', error: true, derived: true}
+  coalescelist:
+    cases:
+      - {expr: 'coalescelist(["a", "b"], ["c", "d"])', result: ["a", "b"]}
+      - {expr: 'coalescelist([], ["c", "d"])', result: ["c", "d"]}
+      - {expr: 'coalescelist([[], ["c", "d"]]...)', result: ["c", "d"]}
+  compact:
+    cases:
+      - {expr: 'compact(["a", "", "b", null, "c"])', result: ["a", "b", "c"]}
+      - {expr: 'compact(["", null])', result: [], derived: true}
+  concat:
+    cases:
+      - {expr: 'concat(["a", ""], ["b", "c"])', result: ["a", "", "b", "c"]}
+      - {expr: "concat([], [1])", result: [1], derived: true}
+  contains:
+    cases:
+      - {expr: 'contains(["a", "b", "c"], "a")', result: true}
+      - {expr: 'contains(["a", "b", "c"], "d")', result: false}
+  distinct:
+    cases:
+      - {expr: 'distinct(["a", "b", "a", "c", "d", "b"])', result: ["a", "b", "c", "d"]}
+      - {expr: "distinct([1, 1, 2])", result: [1, 2], derived: true}
+  element:
+    cases:
+      - {expr: 'element(["a", "b", "c"], 1)', result: "b"}
+      - {expr: 'element(["a", "b", "c"], 3)', result: "a"}
+      - {expr: 'element(["a", "b", "c"], length(["a", "b", "c"])-1)', result: "c"}
+      - {expr: "element([], 0)", error: true, derived: true}
+  flatten:
+    cases:
+      - {expr: 'flatten([["a", "b"], [], ["c"]])', result: ["a", "b", "c"]}
+      - {expr: 'flatten([[["a", "b"], []], ["c"]])', result: ["a", "b", "c"]}
+  index:
+    cases:
+      - {expr: 'index(["a", "b", "c"], "b")', result: 1}
+      - {expr: 'index(["a", "b", "c"], "z")', error: true, derived: true}
+  keys:
+    cases:
+      - {expr: "keys({a=1, c=2, d=3})", result: ["a", "c", "d"]}
+      - {expr: "keys({d=1, a=2})", result: ["a", "d"], derived: true}
+  length:
+    cases:
+      - {expr: "length([])", result: 0}
+      - {expr: 'length(["a", "b"])', result: 2}
+      - {expr: 'length({"a" = "b"})', result: 1}
+      - {expr: 'length("hello")', result: 5}
+      - {expr: 'length("👾🕹️")', result: 2}
+  lookup:
+    cases:
+      - {expr: 'lookup({a="ay", b="bee"}, "a", "what?")', result: "ay"}
+      - {expr: 'lookup({a="ay", b="bee"}, "c", "what?")', result: "what?"}
+      - {expr: 'lookup({a="ay"}, "c")', error: true, derived: true}
+  matchkeys:
+    cases:
+      - expr: 'matchkeys(["i-123", "i-abc", "i-def"], ["us-west", "us-east", "us-east"], ["us-east"])'
+        result: ["i-abc", "i-def"]
+      - expr: 'matchkeys(["a", "b"], ["x", "y"], ["z"])'
+        result: []
+        derived: true
+  merge:
+    cases:
+      - expr: 'merge({a="b", c="d"}, {e="f", c="z"})'
+        result: {a: "b", c: "z", e: "f"}
+      - expr: 'merge({a="b"}, {a=[1,2], c="z"}, {d=3})'
+        result: {a: [1, 2], c: "z", d: 3}
+      - {expr: 'merge([{a="b", c="d"}, {}, {e="f", c="z"}]...)', result: {a: "b", c: "z", e: "f"}}
+  one:
+    cases:
+      - {expr: "one([])", result: null}
+      - {expr: 'one(["hello"])', result: "hello"}
+      - {expr: 'one(["hello", "goodbye"])', error: true}
+  range:
+    cases:
+      - {expr: "range(3)", result: [0, 1, 2]}
+      - {expr: "range(1, 4)", result: [1, 2, 3]}
+      - {expr: "range(1, 8, 2)", result: [1, 3, 5, 7]}
+      - {expr: "range(1, 4, 0.5)", result: [1, 1.5, 2, 2.5, 3, 3.5]}
+      - {expr: "range(4, 1)", result: [4, 3, 2]}
+      - {expr: "range(10, 5, -2)", result: [10, 8, 6]}
+      - {expr: "range(0, 5000)", error: true, derived: true}
+  reverse:
+    cases:
+      - {expr: "reverse([1, 2, 3])", result: [3, 2, 1]}
+      - {expr: "reverse([])", result: [], derived: true}
+  setintersection:
+    cases:
+      - {expr: 'setintersection(["a", "b"], ["b", "c"], ["b", "d"])', result: ["b"]}
+      - {expr: 'setintersection(["a"], ["b"])', result: [], derived: true}
+  setproduct:
+    cases:
+      - expr: 'setproduct(["development", "staging", "production"], ["app1", "app2"])'
+        result:
+          - ["development", "app1"]
+          - ["development", "app2"]
+          - ["staging", "app1"]
+          - ["staging", "app2"]
+          - ["production", "app1"]
+          - ["production", "app2"]
+      - expr: 'setproduct(["staging", "production"], ["a", "b", "c"])'
+        result:
+          - ["staging", "a"]
+          - ["staging", "b"]
+          - ["staging", "c"]
+          - ["production", "a"]
+          - ["production", "b"]
+          - ["production", "c"]
+  setsubtract:
+    cases:
+      - {expr: 'setsubtract(["a", "b", "c"], ["a", "c"])', result: ["b"]}
+      - {expr: 'setsubtract(["a", "b", "c"], ["a", "b", "c"])', result: [], derived: true}
+  setunion:
+    cases:
+      - {expr: 'setunion(["a", "b"], ["b", "c"], ["d"])', result: ["a", "b", "c", "d"]}
+      - {expr: 'setunion(["b"], [])', result: ["b"], derived: true}
+  slice:
+    cases:
+      - {expr: 'slice(["a", "b", "c", "d"], 1, 3)', result: ["b", "c"]}
+      - {expr: 'slice(["a", "b"], 1, 5)', error: true, derived: true}
+  sort:
+    cases:
+      - {expr: 'sort(["e", "d", "a", "x"])', result: ["a", "d", "e", "x"]}
+      - {expr: 'sort(["b", "B", "a"])', result: ["B", "a", "b"], derived: true}
+  sum:
+    cases:
+      - {expr: "sum([10, 13, 6, 4.5])", result: 33.5}
+      - {expr: "sum([])", error: true, derived: true}
+  transpose:
+    cases:
+      - expr: 'transpose({"a" = ["1", "2"], "b" = ["2", "3"]})'
+        result: {"1": ["a"], "2": ["a", "b"], "3": ["b"]}
+      - {expr: "transpose({})", result: {}, derived: true}
+  values:
+    cases:
+      - {expr: "values({a=3, c=2, d=1})", result: [3, 2, 1]}
+      - {expr: "values({b=1, a=2})", result: [2, 1], derived: true}
+  zipmap:
+    cases:
+      - {expr: 'zipmap(["a", "b"], [1, 2])', result: {a: 1, b: 2}}
+      - {expr: 'zipmap(["a"], [1, 2])', error: true, derived: true}
+
+  base64decode:
+    cases:
+      - {expr: 'base64decode("SGVsbG8gV29ybGQ=")', result: "Hello World"}
+      - {expr: 'base64decode("not base64!")', error: true, derived: true}
+  base64encode:
+    cases:
+      - {expr: 'base64encode("Hello World")', result: "SGVsbG8gV29ybGQ="}
+      - {expr: 'base64encode("")', result: "", derived: true}
+  csvdecode:
+    cases:
+      - expr: 'csvdecode("a,b,c\n1,2,3\n4,5,6")'
+        result: [{a: "1", b: "2", c: "3"}, {a: "4", b: "5", c: "6"}]
+      - {expr: 'csvdecode("a,b\n1,2,3")', error: true, derived: true}
+  jsondecode:
+    cases:
+      - {expr: 'jsondecode("{\"hello\": \"world\"}")', result: {hello: "world"}}
+      - {expr: 'jsondecode("true")', result: true}
+      - {expr: 'jsondecode("{")', error: true, derived: true}
+  jsonencode:
+    cases:
+      - {expr: 'jsonencode({"hello"="world"})', result: '{"hello":"world"}'}
+      - {expr: 'jsonencode({b = [1, true, null], a = "<&>"})', result: '{"a":"\u003c\u0026\u003e","b":[1,true,null]}', derived: true}
+  urlencode:
+    cases:
+      - {expr: 'urlencode("Hello World!")', result: "Hello+World%21"}
+      - {expr: 'urlencode("☃")', result: "%E2%98%83"}
+      - {expr: 'urlencode("foo:bar@localhost?foo=bar&bar=baz")', result: "foo%3Abar%40localhost%3Ffoo%3Dbar%26bar%3Dbaz"}
+  yamldecode:
+    cases:
+      - {expr: 'yamldecode("hello: world")', result: {hello: "world"}}
+      - {expr: 'yamldecode("true")', result: true}
+      - {expr: 'yamldecode("{a: &foo [1, 2, 3], b: *foo}")', result: {a: [1, 2, 3], b: [1, 2, 3]}}
+      - {expr: 'yamldecode("d: 2026-01-01")', result: {d: "2026-01-01"}, derived: true}
+      - {expr: 'yamldecode("a: [")', error: true, derived: true}
+  yamlencode:
+    cases:
+      - {expr: 'yamlencode({"a":"b", "c":"d"})', result: "\"a\": \"b\"\n\"c\": \"d\"\n"}
+      - {expr: 'yamlencode({"foo":[1, 2, 3], "bar": "baz"})', result: "\"bar\": \"baz\"\n\"foo\":\n- 1\n- 2\n- 3\n"}
+      - expr: 'yamlencode({"foo":[1, {"a":"b","c":"d"}, 3], "bar": "baz"})'
+        result: "\"bar\": \"baz\"\n\"foo\":\n- 1\n- \"a\": \"b\"\n  \"c\": \"d\"\n- 3\n"
+
+  can:
+    cases:
+      - {expr: 'can(regex("^ami-", "ami-123"))', result: true}
+      - {expr: 'can(regex("^ami-", "img-123"))', result: false}
+  try:
+    cases:
+      - {expr: 'try(jsondecode("{"), "fallback")', result: "fallback"}
+      - {expr: 'try(tonumber("x"), 0)', result: 0}
+  tobool:
+    cases:
+      - {expr: "tobool(true)", result: true}
+      - {expr: 'tobool("true")', result: true}
+      - {expr: "tobool(null)", result: null}
+      - {expr: 'tobool("no")', error: true}
+      - {expr: "tobool(1)", error: true}
+  tolist:
+    cases:
+      - {expr: 'tolist(["a", "b", "c"])', result: ["a", "b", "c"]}
+      - {expr: 'tolist(["a", "b", 3])', result: ["a", "b", "3"]}
+  tomap:
+    cases:
+      - {expr: 'tomap({"a" = 1, "b" = 2})', result: {a: 1, b: 2}}
+      - {expr: 'tomap({"a" = "foo", "b" = true})', result: {a: "foo", b: "true"}}
+  tonumber:
+    cases:
+      - {expr: "tonumber(1)", result: 1}
+      - {expr: 'tonumber("1")', result: 1}
+      - {expr: "tonumber(null)", result: null}
+      - {expr: 'tonumber("no")', error: true}
+  toset:
+    cases:
+      - {expr: 'toset(["a", "b", "c"])', result: ["a", "b", "c"]}
+      - {expr: 'toset(["a", "b", 3])', result: ["3", "a", "b"]}
+      - {expr: 'toset(["c", "b", "b"])', result: ["b", "c"]}
+  tostring:
+    cases:
+      - {expr: 'tostring("hello")', result: "hello"}
+      - {expr: "tostring(1)", result: "1"}
+      - {expr: "tostring(true)", result: "true"}
+      - {expr: "tostring(null)", result: null}
+      - {expr: "tostring([])", error: true}
+  type:
+    cases:
+      - {expr: 'type("hello")', result: "string", derived: true}
+      - {expr: "type([1])", result: "tuple", derived: true}
+
+  cidrhost:
+    cases:
+      - {expr: 'cidrhost("10.12.112.0/20", 16)', result: "10.12.112.16"}
+      - {expr: 'cidrhost("10.12.112.0/20", 268)', result: "10.12.113.12"}
+      - {expr: 'cidrhost("fd00:fd12:3456:7890:00a2::/72", 34)', result: "fd00:fd12:3456:7890::22"}
+      - {expr: 'cidrhost("10.0.0.0/24", -1)', result: "10.0.0.255", derived: true}
+      - {expr: 'cidrhost("10.0.0.0/30", 9)', error: true, derived: true}
+  cidrnetmask:
+    cases:
+      - {expr: 'cidrnetmask("172.16.0.0/12")', result: "255.240.0.0"}
+      - {expr: 'cidrnetmask("10.0.0.0/8")', result: "255.0.0.0", derived: true}
+      - {expr: 'cidrnetmask("fd00::/8")', error: true, derived: true}
+  cidrsubnet:
+    cases:
+      - {expr: 'cidrsubnet("172.16.0.0/12", 4, 2)', result: "172.18.0.0/16"}
+      - {expr: 'cidrsubnet("10.1.2.0/24", 4, 15)', result: "10.1.2.240/28"}
+      - {expr: 'cidrsubnet("fd00:fd12:3456:7890::/56", 16, 162)', result: "fd00:fd12:3456:7800:a200::/72"}
+      - {expr: 'cidrsubnet("10.0.0.0/30", 4, 0)', error: true, derived: true}
+      - {expr: 'cidrsubnet("10.0.0.0/16", 4, 16)', error: true, derived: true}
+  cidrsubnets:
+    cases:
+      - expr: 'cidrsubnets("10.1.0.0/16", 4, 4, 8, 4)'
+        result: ["10.1.0.0/20", "10.1.16.0/20", "10.1.32.0/24", "10.1.48.0/20"]
+      - expr: 'cidrsubnets("fd00:fd12:3456:7890::/56", 16, 16, 16, 32)'
+        result:
+          - "fd00:fd12:3456:7800::/72"
+          - "fd00:fd12:3456:7800:100::/72"
+          - "fd00:fd12:3456:7800:200::/72"
+          - "fd00:fd12:3456:7800:300::/88"
+
+  md5:
+    cases:
+      - {expr: 'md5("hello world")', result: "5eb63bbbe01eeed093cb22bb8f5acdc3"}
+      - {expr: 'md5("")', result: "d41d8cd98f00b204e9800998ecf8427e", derived: true}
+  sha1:
+    cases:
+      - {expr: 'sha1("hello world")', result: "2aae6c35c94fcfb415dbe95f408b9ce91ee846ed"}
+      - {expr: 'sha1("")', result: "da39a3ee5e6b4b0d3255bfef95601890afd80709", derived: true}
+  sha256:
+    cases:
+      - {expr: 'sha256("hello world")', result: "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"}
+      - {expr: 'sha256("")', result: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", derived: true}
+  uuid:
+    cases:
+      - {expr: "uuid()", result: "00000000-0000-0000-0000-000000000000", derived: true, assumed: true}
+      - {expr: "length(uuid())", result: 36, derived: true, assumed: true}
+  timestamp:
+    cases:
+      - {expr: "timestamp()", result: "2026-12-01T12:00:00Z", derived: true, assumed: true}
+      - {expr: 'substr(timestamp(), 0, 4)', result: "2026", derived: true, assumed: true}
+
+  file:
+    cases:
+      - expr: 'file("${path.module}/hello.txt")'
+        files: {"mod/hello.txt": "Hello World"}
+        result: "Hello World"
+      - {expr: 'file("/etc/passwd")', unknown: "path outside stack", derived: true}
+  fileexists:
+    cases:
+      - expr: 'fileexists("${path.module}/hello.txt")'
+        files: {"mod/hello.txt": "Hello World"}
+        result: true
+      - {expr: 'fileexists("${path.module}/missing.txt")', result: false, derived: true}
+  templatefile:
+    cases:
+      - expr: 'templatefile("${path.module}/backends.tftpl", { port = 8080, ip_addrs = ["10.0.0.1", "10.0.0.2"] })'
+        files: {"mod/backends.tftpl": "%{ for addr in ip_addrs ~}\nbackend ${addr}:${port}\n%{ endfor ~}\n"}
+        result: "backend 10.0.0.1:8080\nbackend 10.0.0.2:8080\n"
+      - expr: 'templatefile("${path.module}/config.tftpl", { config = { "x" = "y", "foo" = "bar", "key" = "value" } })'
+        files: {"mod/config.tftpl": "%{ for config_key, config_value in config }\nset ${config_key} = ${config_value}\n%{ endfor ~}\n"}
+        result: "\nset foo = bar\n\nset key = value\n\nset x = y\n"
+        derived: true

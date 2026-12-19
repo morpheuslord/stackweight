@@ -94,7 +94,7 @@ def test_file_functions_stay_in_sandbox(tmp_path):
     (tmp_path / "mod" / "user_data.sh").write_text("echo ${name} %{ if on }on%{ endif } \\n")
     (tmp_path / "bin").write_bytes(b"\xff\xfe")
     ev = _ev(tmp_path)
-    scope = Scope(path={"module": "mod", "root": ".", "cwd": "."})
+    scope = Scope(path={"module": "mod", "root": ".", "cwd": "mod"})
     assert ev.evaluate('file("user_data.sh")', scope).startswith("echo ${name}")
     assert ev.evaluate('fileexists("user_data.sh")', scope) is True
     assert ev.evaluate('fileexists("nope")', scope) is False

@@ -14,8 +14,11 @@ from pathlib import Path
 from stackweight.parsers.terraform import (
     fn_collection,
     fn_encoding,
+    fn_format,
+    fn_network,
     fn_numeric,
     fn_string,
+    fn_types,
 )
 from stackweight.parsers.terraform.fn_filesystem import FILE_FUNCTIONS, Sandbox, clock_functions
 from stackweight.parsers.terraform.fnbase import HclFunction
@@ -62,7 +65,15 @@ def default_registry(sandbox_root: Path, scan_time: datetime) -> FunctionRegistr
         scan_time: the value ``timestamp()`` returns, marked as assumed.
     """
     registry = FunctionRegistry(sandbox=Sandbox(sandbox_root))
-    for module in (fn_numeric, fn_string, fn_collection, fn_encoding):
+    for module in (
+        fn_numeric,
+        fn_string,
+        fn_format,
+        fn_collection,
+        fn_types,
+        fn_encoding,
+        fn_network,
+    ):
         for function in module.FUNCTIONS:
             registry.register(function)
     for function in clock_functions(scan_time):

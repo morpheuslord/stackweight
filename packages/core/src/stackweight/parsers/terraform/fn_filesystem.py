@@ -1,8 +1,9 @@
 """File access confined to the stack directory, and the clock-based functions.
 
 ``file``, ``fileexists`` and ``templatefile`` are evaluated by the evaluator itself because
-they resolve paths against the calling module's directory; this module holds the sandbox they
-read through. ``uuid`` and ``timestamp`` return values marked as assumed.
+they need the scope: as in Terraform, relative paths resolve against the root module
+directory (``path.cwd``), so ``file("${path.module}/x")`` works from any module. This module
+holds the sandbox they read through. ``uuid`` and ``timestamp`` return values marked as assumed.
 """
 
 from __future__ import annotations

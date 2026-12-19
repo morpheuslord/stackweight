@@ -362,7 +362,7 @@ class TerraformEvaluator:
             return unknown
         if not args or not isinstance(args[0], str):
             raise EvalError(f"{name}: first argument must be a path string")
-        base = sandbox.root / str(scope.path.get("module", "."))
+        base = sandbox.root / str(scope.path.get("cwd", "."))
         if name == "fileexists":
             return sandbox.exists(args[0], base)
         text = sandbox.read_text(args[0], base)
