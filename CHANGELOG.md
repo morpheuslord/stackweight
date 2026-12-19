@@ -38,3 +38,21 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   uploads and agent setup, the scan workspace (diagram, lenses, inspector, drivers, charts,
   coverage and unknowns drawer), the definitions editor, project access and agent keys,
   light and dark themes, and a `web` CI job.
+- Documentation site built with MkDocs Material and deployed to GitHub Pages
+  (`.github/workflows/pages.yml`), with install, Terraform parsing, architecture, security
+  model and OpenSSF pages.
+- Governance file, code owners, issue templates (bug, feature, catalog entry) with private
+  security reporting linked, and a pull request template.
+- Seven-day dependency cooldown for uv, npm, pnpm and Dependabot, and Dependabot updates for
+  the web app.
+
+### Fixed
+
+- The web app's coverage and unknowns drawer was missing from the repository because an
+  ignore rule matched every `coverage` folder; the components are restored with tests.
+- `chomp` in the Terraform function library no longer uses a regular expression that can
+  backtrack on long runs of newlines (CodeQL alert).
+
+### Security
+
+- Security policy states supported versions, response and fix times, disclosure and scope.

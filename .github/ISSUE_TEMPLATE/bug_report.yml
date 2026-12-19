@@ -1,0 +1,60 @@
+name: Bug report
+description: Something does not work as documented.
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. For security problems, use private vulnerability
+        reporting instead (see SECURITY.md). Do not attach real infrastructure code, keys or
+        account IDs; reduce the stack to a small example.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Commands you ran and a minimal stack or input that shows the problem.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Stackweight version or commit
+      placeholder: "output of `stackweight --version`, or a commit hash"
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Terraform parser
+        - Ansible parser
+        - Ingestion (zip, YAML)
+        - Catalog or pricing
+        - Load engine
+        - Server
+        - Web app
+        - Agent or CLI
+        - Deployment
+        - Documentation
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: "OS, Python version, browser"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output
+      description: Error messages or logs. Remove secrets first.
+      render: text

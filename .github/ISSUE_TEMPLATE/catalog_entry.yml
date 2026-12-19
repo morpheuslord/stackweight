@@ -1,0 +1,24 @@
+name: Catalog or benchmark entry
+description: A missing or wrong cost model, provider default, hidden-cost rule or benchmark.
+labels: ["catalog", "triage"]
+body:
+  - type: input
+    id: type
+    attributes:
+      label: Resource type
+      placeholder: "aws_nat_gateway"
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What is missing or wrong
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source URL
+      description: Every catalog and benchmark entry needs a public source.
+    validations:
+      required: true
