@@ -38,6 +38,12 @@ export interface ApiSource {
   project(org: string, slug: string): Promise<Project>;
   scans(projectId: string): Promise<ScanSummary[]>;
   uploadProgress(projectId: string): Promise<UploadProgress | null>;
+  /** Uploads a zip and reports byte progress, then the scan's stage events, until done. */
+  upload(
+    projectId: string,
+    file: File,
+    onProgress: (p: UploadProgress) => void,
+  ): Promise<UploadProgress>;
   graph(scanId: string): Promise<GraphView>;
   scenarios(scanId: string): Promise<Scenario[]>;
   evaluate(scanId: string, scenarioId: string, input: ScenarioInput): Promise<Evaluation>;

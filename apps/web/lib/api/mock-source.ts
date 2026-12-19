@@ -20,7 +20,14 @@ import { mockScenarios } from "../mocks/scenarios";
 import { mockUnknowns } from "../mocks/unknowns";
 import { ApiError } from "./errors";
 import type { ApiSource } from "./source";
-import type { AgentKey, CreatedAgentKey, Diagnostic, Grant, ScenarioInput } from "./types";
+import type {
+  AgentKey,
+  CreatedAgentKey,
+  Diagnostic,
+  Grant,
+  ScenarioInput,
+  UploadProgress,
+} from "./types";
 
 const LATENCY = process.env.NODE_ENV === "test" ? 0 : 140;
 const delay = <T>(value: T, ms = LATENCY): Promise<T> =>
@@ -121,6 +128,46 @@ export const mockSource: ApiSource = {
   },
   scans: (projectId) => delay(projectId === "prj_7f3a" ? mockScans : []),
   uploadProgress: (projectId) => delay(projectId === "prj_7f3a" ? mockUpload : null),
+  upload: async (_projectId, file, onProgress) => {
+    const LIMIT = 200 * 1024 * 1024;
+    if (file.size > LIMIT) {
+      throw new ApiError({
+        type: "about:blank",
+        title: "Content too large",
+        status: 413,
+        detail: `This archive is ${String(Math.ceil(file.size / 1024 / 1024))} MiB and the limit is 200 MiB. Leave out build output and vendored modules, then upload again.`,
+      });
+    }
+    const p: UploadProgress = {
+      file_name: file.name,
+      size_bytes: file.size,
+      uploaded_bytes: 0,
+      scan_number: 16,
+      started_at: new Date().toISOString(),
+      stages: [
+        { id: "uploaded", label: "Uploaded", state: "active" },
+        { id: "extracted", label: "Extracted", state: "waiting" },
+        { id: "parsing", label: "Parsing", state: "waiting" },
+        { id: "graph", label: "Building graph", state: "waiting" },
+        { id: "evaluating", label: "Evaluating", state: "waiting" },
+      ],
+    };
+    const step = LATENCY ? 90 : 0;
+    for (let i = 1; i <= 8; i++) {
+      await delay(null, step);
+      onProgress({ ...p, uploaded_bytes: Math.round((file.size * i) / 8) });
+    }
+    p.uploaded_bytes = file.size;
+    for (let i = 0; i < p.stages.length; i++) {
+      p.stages = p.stages.map((s, j) => ({
+        ...s,
+        state: j <= i ? "done" : j === i + 1 ? "active" : "waiting",
+      }));
+      onProgress(structuredClone(p));
+      await delay(null, step * 5);
+    }
+    return structuredClone(p);
+  },
   graph: (scanId) =>
     scanId === mockGraph.scan_id ? delay(mockGraph) : Promise.reject(notFound("The scan")),
   scenarios: () => delay(mockScenarios),
