@@ -1,0 +1,14 @@
+# The same names as the Terraform root, which must not collide.
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: api
+      amazon.aws.ec2_instance:
+        name: api
+        instance_type: t3.small
+        image_id: ami-0123456789abcdef0
+        region: eu-west-1
+    - name: jobs
+      amazon.aws.s3_bucket:
+        name: jobs
+        region: eu-west-1

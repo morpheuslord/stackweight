@@ -1,0 +1,62 @@
+- name: Compute
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/aws:
+      region: "{{ region }}"
+  roles:
+    - role: log_groups
+      retention_days: 30
+      log_names: [api, alb]
+  tasks:
+    - name: Find Ubuntu image
+      amazon.aws.ec2_ami_info:
+        owners: [amazon]
+        filters:
+          name: ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*
+      register: ubuntu
+
+    - name: API servers
+      amazon.aws.ec2_instance:
+        name: "{{ name }}-api-{{ item }}"
+        image_id: "{{ (ubuntu.images | last).image_id }}"
+        instance_type: "{{ api_instance_type }}"
+        vpc_subnet_id: "{{ subnet_results.results[2 + item % 2].subnet.id }}"
+        security_groups:
+          - "{{ api_sg.group_id }}"
+        volumes:
+          - device_name: /dev/sda1
+            ebs:
+              volume_size: 30
+              volume_type: gp3
+        tags:
+          Name: "{{ name }}-api-{{ item }}"
+      loop: "{{ range(api_count) | list }}"
+      register: api
+
+    - name: API target group
+      community.aws.elb_target_group:
+        name: "{{ name }}-api"
+        protocol: HTTP
+        port: 8080
+        vpc_id: "{{ vpc.vpc.id }}"
+        health_check_path: /healthz
+        targets:
+          - {Id: "{{ api.results[0].instance_ids[0] }}", Port: 8080}
+          - {Id: "{{ api.results[1].instance_ids[0] }}", Port: 8080}
+          - {Id: "{{ api.results[2].instance_ids[0] }}", Port: 8080}
+
+    - name: API load balancer
+      amazon.aws.elb_application_lb:
+        name: "{{ name }}-alb"
+        subnets:
+          - "{{ subnet_results.results[0].subnet.id }}"
+          - "{{ subnet_results.results[1].subnet.id }}"
+        security_groups:
+          - "{{ alb_sg.group_id }}"
+        listeners:
+          - Protocol: HTTP
+            Port: 80
+            DefaultActions:
+              - Type: forward
+                TargetGroupName: "{{ name }}-api"

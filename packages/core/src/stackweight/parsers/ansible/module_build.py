@@ -96,10 +96,12 @@ class TaskBuild:
     ) -> MappedTask:
         """Build the resources at addresses starting with ``prefix``."""
         conditional = False
+        state_unknown: list[tuple[str, Unknown]] = []
         for arg, values in self.spec.skip_when.items():
             value = get_path(self.args, arg)
             if isinstance(value, Unknown):
                 conditional = True
+                state_unknown.append((arg, value))
             elif value is not _ABSENT and str(value).lower() in values:
                 self.out.skipped = True
                 return self.out
@@ -116,6 +118,10 @@ class TaskBuild:
         for position in positions:
             address = f"{prefix}.{type_}{_suffix(position)}"
             self._resource(address, type_, name, conditional, prefix, position, item)
+        for resource in list(self.out.resources):
+            for arg, unknown in state_unknown:
+                raw = get_path(self.raw, arg)
+                self.out.unknowns.append(self._record(resource.address, arg, unknown, raw))
         return self.out
 
     def _type(self) -> str:

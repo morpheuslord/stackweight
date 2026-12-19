@@ -8,6 +8,7 @@ resource and marks it ``conditional``; a false one skips it.
 
 from __future__ import annotations
 
+import re
 from collections import ChainMap
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -37,7 +38,7 @@ CONTROL_MODULES = frozenset(
 )  # fmt: skip
 """Modules that steer the run; they are neither resources nor configuration tasks."""
 
-_TRUE = ("true", "yes", "on", "1")
+_BARE_VAR = re.compile(r"^\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}$")
 _FALSE = ("false", "no", "off", "0", "", "none")
 
 
@@ -128,7 +129,9 @@ class TaskRunner:
                 registered.append(Unknown.of(f"runtime result of task: {name}"))
                 continue
             mapped_any = mapped_any or not mapped.skipped
-            self._collect(outcome, mapped, condition is None, loop_unknown)
+            when = condition if isinstance(condition, Unknown) else None
+            bare = _BARE_VAR.match(task.loop) if isinstance(task.loop, str) else None
+            self._collect(outcome, mapped, when, loop_unknown, bare.group(1) if bare else None)
             registered.append(_registered(mapped))
         if mapped_any:
             outcome.kind = "resource"
@@ -194,9 +197,9 @@ class TaskRunner:
             loop[task.index_var] = position
         return ChainMap(loop, dict(variables))
 
-    def _condition(self, task: Task, scope: Mapping[str, Any]) -> bool | None:
-        """True when every condition holds, False when one fails, None when unknown."""
-        known = True
+    def _condition(self, task: Task, scope: Mapping[str, Any]) -> bool | Unknown:
+        """True when every condition holds, False when one fails, else why it is unknown."""
+        unknown: Unknown | None = None
         for condition in task.when:
             value: Rendered = condition
             if isinstance(condition, str):
@@ -204,9 +207,9 @@ class TaskRunner:
             result = _truth(value)
             if result is False:
                 return False
-            if result is None:
-                known = False
-        return True if known else None
+            if isinstance(result, Unknown):
+                unknown = result if unknown is None else unknown.merge(result)
+        return True if unknown is None else unknown
 
     def _raw_args(self, task: Task) -> dict[str, Any]:
         merged: dict[str, Any] = {}
@@ -226,24 +229,32 @@ class TaskRunner:
         return {k: v for k, v in rendered.items() if v != OMIT}
 
     def _collect(
-        self, outcome: TaskOutcome, mapped: MappedTask, unknown_when: bool, loop: Unknown | None
+        self,
+        outcome: TaskOutcome,
+        mapped: MappedTask,
+        when: Unknown | None,
+        loop: Unknown | None,
+        loop_variable: str | None = None,
     ) -> None:
         resources = mapped.resources
-        if unknown_when:
+        if when is not None:
             resources = [r.model_copy(update={"conditional": True}) for r in resources]
         outcome.resources.extend(resources)
         outcome.unknowns.extend(mapped.unknowns)
         outcome.names.update(mapped.names)
         outcome.references.extend(mapped.references)
-        if loop is not None:
-            for resource in resources:
-                if resource.address.endswith("[*]"):
-                    outcome.unknowns.append(_count_record(resource.address, loop))
+        for resource in resources:
+            if when is not None:
+                outcome.unknowns.append(_record(resource.address, "when", when))
+            if loop is not None and resource.address.endswith("[*]"):
+                record = _record(resource.address, "count", loop)
+                outcome.unknowns.append(record.model_copy(update={"variable": loop_variable}))
 
 
-def _truth(value: Rendered) -> bool | None:
-    if isinstance(value, Unknown) or find_unknown(value) is not None:
-        return None
+def _truth(value: Rendered) -> bool | Unknown:
+    unknown = find_unknown(value)
+    if unknown is not None:
+        return unknown
     if isinstance(value, str):
         text = value.strip().lower()
         return text not in _FALSE
@@ -270,13 +281,13 @@ def _merge(values: list[Rendered]) -> Rendered:
     return found if found is not None else Unknown.of("task did not run")  # pragma: no cover
 
 
-def _count_record(address: str, unknown: Unknown) -> UnknownRecord:
+def _record(address: str, attribute: str, unknown: Unknown) -> UnknownRecord:
     undefined = sorted(
         r.removeprefix(UNDEFINED) for r in unknown.reasons if r.startswith(UNDEFINED)
     )
     return UnknownRecord(
         address=address,
-        attribute="count",
+        attribute=attribute,
         reason=unknown.reason_text(),
         fillable=all(r.startswith(UNDEFINED) for r in unknown.reasons),
         depends_on_vars=undefined,

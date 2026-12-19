@@ -1,0 +1,30 @@
+- hosts: localhost
+  gather_facts: false
+  vars:
+    vaulted_value: !vault |
+      $ANSIBLE_VAULT;1.1;AES256
+      3061626364
+    literal: !unsafe "{{ not_templated }}"
+  module_defaults:
+    group/aws: {region: us-west-2}
+  tasks:
+    - name: Reads the host
+      amazon.aws.s3_bucket:
+        name: "{{ lookup('pipe', 'id -un') }}"
+        tags:
+          home: "{{ lookup('env', 'HOME') }}"
+          file: "{{ query('file', '/etc/passwd') | first }}"
+    - name: Escapes the sandbox
+      amazon.aws.s3_bucket:
+        name: "{{ ''.__class__.__mro__[1].__subclasses__() }}"
+        tags:
+          big: "{{ 'x' * 100000000 }}"
+          range: "{{ range(100000000) | list | length }}"
+          macro: "{% macro m() %}{{ m() }}{% endmacro %}{{ m() }}"
+    - name: Secrets and unsafe text
+      amazon.aws.s3_bucket:
+        name: "{{ literal }}"
+        tags:
+          key: "{{ vaulted_value }}"
+    - name: Leaves the stack
+      ansible.builtin.import_tasks: ../../../../../../etc/hosts

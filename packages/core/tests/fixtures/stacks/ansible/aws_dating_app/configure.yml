@@ -1,0 +1,22 @@
+- name: Configure API servers
+  hosts: api
+  become: true
+  tasks:
+    - name: Install nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+    - name: Proxy config
+      ansible.builtin.template:
+        src: proxy.conf.j2
+        dest: /etc/nginx/conf.d/api.conf
+      notify: reload nginx
+    - name: Start nginx
+      ansible.builtin.service:
+        name: nginx
+        state: started
+  handlers:
+    - name: reload nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded

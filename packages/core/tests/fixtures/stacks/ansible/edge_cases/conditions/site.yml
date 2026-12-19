@@ -1,0 +1,37 @@
+- hosts: localhost
+  gather_facts: false
+  vars:
+    environment: prod
+    create_cache: false
+  module_defaults:
+    group/aws: {region: eu-central-1}
+  tasks:
+    - name: Check the account
+      ansible.builtin.command: aws sts get-caller-identity
+      register: account
+      changed_when: false
+    - name: Only in prod
+      amazon.aws.s3_bucket:
+        name: prod-only
+      when: environment == 'prod'
+    - name: Only in dev
+      amazon.aws.s3_bucket:
+        name: dev-only
+      when: environment == 'dev'
+    - name: Depends on a runtime result
+      amazon.aws.s3_bucket:
+        name: maybe
+      when: account.rc == 0
+    - name: Depends on a variable nobody set
+      amazon.aws.ec2_instance:
+        name: cache
+        instance_type: t3.micro
+      when: create_cache_override | bool
+    - name: Old bucket removed
+      amazon.aws.s3_bucket:
+        name: retired
+        state: absent
+    - name: State from a variable
+      amazon.aws.s3_bucket:
+        name: toggled
+        state: "{{ bucket_state }}"

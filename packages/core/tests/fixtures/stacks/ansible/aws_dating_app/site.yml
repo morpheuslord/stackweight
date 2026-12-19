@@ -1,0 +1,5 @@
+# The dating app from the Terraform fixture, provisioned with amazon.aws modules.
+- import_playbook: network.yml
+- import_playbook: data.yml
+- import_playbook: compute.yml
+- import_playbook: configure.yml

@@ -233,7 +233,7 @@ class FakeAnsible:
 def test_ansible_root_without_parser_is_reported(tmp_path: Path) -> None:
     queue_root(tmp_path / "tf")
     write(tmp_path / "play" / "site.yml", PLAYBOOK)
-    stack = StackParser(terraform=TerraformParser(), ansible=None).parse(tmp_path, ParseOptions())
+    stack = StackParser(parse_ansible=False).parse(tmp_path, ParseOptions())
     assert stack.stack_kind == "mixed"
     assert [w.code for w in stack.warnings] == ["ansible_not_parsed"]
 

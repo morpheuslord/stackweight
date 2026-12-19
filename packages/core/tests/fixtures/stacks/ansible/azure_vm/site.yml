@@ -1,0 +1,97 @@
+- name: Azure web tier
+  hosts: localhost
+  gather_facts: false
+  collections:
+    - azure.azcollection
+  tasks:
+    - name: Resource group
+      azure_rm_resourcegroup:
+        name: "{{ rg }}"
+        location: "{{ location }}"
+
+    - name: Virtual network
+      azure_rm_virtualnetwork:
+        resource_group: "{{ rg }}"
+        name: "vnet-{{ name }}"
+        address_prefixes_cidr: [10.30.0.0/16]
+
+    - name: Web security group
+      azure_rm_securitygroup:
+        resource_group: "{{ rg }}"
+        name: "nsg-{{ name }}"
+        rules:
+          - name: web
+            protocol: Tcp
+            destination_port_range: "{{ web_ports }}"
+            access: Allow
+            priority: 100
+
+    - name: Web subnet
+      azure_rm_subnet:
+        resource_group: "{{ rg }}"
+        virtual_network_name: "vnet-{{ name }}"
+        name: web
+        address_prefix_cidr: 10.30.1.0/24
+        security_group: "nsg-{{ name }}"
+
+    - name: Public address
+      azure_rm_publicipaddress:
+        resource_group: "{{ rg }}"
+        name: "pip-{{ name }}"
+        allocation_method: Static
+        sku: Standard
+
+    - name: Load balancer
+      azure_rm_loadbalancer:
+        resource_group: "{{ rg }}"
+        name: "lb-{{ name }}"
+        sku: Standard
+        frontend_ip_configurations:
+          - name: frontend
+            public_ip_address: "pip-{{ name }}"
+
+    - name: Web servers
+      azure_rm_virtualmachine:
+        resource_group: "{{ rg }}"
+        name: "vm-{{ name }}-{{ item }}"
+        vm_size: "{{ vm_size }}"
+        admin_username: azureuser
+        ssh_password_enabled: false
+        ssh_public_keys:
+          - path: /home/azureuser/.ssh/authorized_keys
+            key_data: "{{ ssh_public_key }}"
+        image:
+          offer: ubuntu-24_04-lts
+          publisher: Canonical
+          sku: server
+          version: latest
+        managed_disk_type: Premium_LRS
+        os_disk_size_gb: 64
+        virtual_network_name: "vnet-{{ name }}"
+        subnet_name: web
+        zones: ["{{ item }}"]
+      loop: ["1", "2"]
+
+    - name: Assets storage
+      azure_rm_storageaccount:
+        resource_group: "{{ rg }}"
+        name: "webassets{{ environment }}"
+        account_type: Standard_LRS
+        kind: StorageV2
+
+    - name: Database
+      azure_rm_postgresqlflexibleserver:
+        resource_group: "{{ rg }}"
+        name: "psql-{{ name }}"
+        sku:
+          name: Standard_D2s_v3
+          tier: GeneralPurpose
+        storage:
+          storage_size_gb: 64
+        version: "16"
+        administrator_login: pgadmin
+        administrator_login_password: "{{ db_admin_password }}"
+        backup:
+          backup_retention_days: 7
+        availability_zone: "1"
+      when: create_database | default(true) | bool

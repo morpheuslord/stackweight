@@ -1,0 +1,1031 @@
+{
+  "created_at": "2026-12-01T00:00:00Z",
+  "edges": [
+    {
+      "attribute": "resource_group_name",
+      "from": "ansible.site.assets_storage.azurerm_storage_account",
+      "kind": "reference",
+      "to": "ansible.site.resource_group.azurerm_resource_group"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "ansible.site.database.azurerm_postgresql_flexible_server",
+      "kind": "reference",
+      "to": "ansible.site.resource_group.azurerm_resource_group"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "ansible.site.load_balancer.azurerm_lb",
+      "kind": "reference",
+      "to": "ansible.site.resource_group.azurerm_resource_group"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "ansible.site.public_address.azurerm_public_ip",
+      "kind": "reference",
+      "to": "ansible.site.resource_group.azurerm_resource_group"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "ansible.site.virtual_network.azurerm_virtual_network",
+      "kind": "reference",
+      "to": "ansible.site.resource_group.azurerm_resource_group"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "ansible.site.web_security_group.azurerm_network_security_group",
+      "kind": "reference",
+      "to": "ansible.site.resource_group.azurerm_resource_group"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "ansible.site.web_servers.azurerm_linux_virtual_machine[0]",
+      "kind": "reference",
+      "to": "ansible.site.resource_group.azurerm_resource_group"
+    },
+    {
+      "attribute": "virtual_network_name",
+      "from": "ansible.site.web_servers.azurerm_linux_virtual_machine[0]",
+      "kind": "reference",
+      "to": "ansible.site.virtual_network.azurerm_virtual_network"
+    },
+    {
+      "attribute": "subnet_name",
+      "from": "ansible.site.web_servers.azurerm_linux_virtual_machine[0]",
+      "kind": "reference",
+      "to": "ansible.site.web_subnet.azurerm_subnet"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "ansible.site.web_servers.azurerm_linux_virtual_machine[1]",
+      "kind": "reference",
+      "to": "ansible.site.resource_group.azurerm_resource_group"
+    },
+    {
+      "attribute": "virtual_network_name",
+      "from": "ansible.site.web_servers.azurerm_linux_virtual_machine[1]",
+      "kind": "reference",
+      "to": "ansible.site.virtual_network.azurerm_virtual_network"
+    },
+    {
+      "attribute": "subnet_name",
+      "from": "ansible.site.web_servers.azurerm_linux_virtual_machine[1]",
+      "kind": "reference",
+      "to": "ansible.site.web_subnet.azurerm_subnet"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "ansible.site.web_subnet.azurerm_subnet",
+      "kind": "reference",
+      "to": "ansible.site.resource_group.azurerm_resource_group"
+    },
+    {
+      "attribute": "virtual_network_name",
+      "from": "ansible.site.web_subnet.azurerm_subnet",
+      "kind": "reference",
+      "to": "ansible.site.virtual_network.azurerm_virtual_network"
+    },
+    {
+      "attribute": "network_security_group",
+      "from": "ansible.site.web_subnet.azurerm_subnet",
+      "kind": "reference",
+      "to": "ansible.site.web_security_group.azurerm_network_security_group"
+    }
+  ],
+  "inventory": {
+    "config_tasks": 0,
+    "files_parsed": 3,
+    "files_skipped": 0,
+    "files_total": 3
+  },
+  "resources": [
+    {
+      "address": "ansible.site.assets_storage.azurerm_storage_account",
+      "attributes": {
+        "account_kind": {
+          "origin": {
+            "file": "site.yml",
+            "line": 75
+          },
+          "reason": null,
+          "source": "code",
+          "value": "StorageV2"
+        },
+        "account_replication_type": {
+          "origin": {
+            "file": "site.yml",
+            "line": 75
+          },
+          "reason": null,
+          "source": "code",
+          "value": "LRS"
+        },
+        "account_tier": {
+          "origin": {
+            "file": "site.yml",
+            "line": 75
+          },
+          "reason": null,
+          "source": "code",
+          "value": "Standard"
+        },
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 75
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "webassetsprod"
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 75
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "rg-web-prod"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "assets_storage",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 75
+      },
+      "type": "azurerm_storage_account"
+    },
+    {
+      "address": "ansible.site.database.azurerm_postgresql_flexible_server",
+      "attributes": {
+        "administrator_login": {
+          "origin": {
+            "file": "site.yml",
+            "line": 82
+          },
+          "reason": null,
+          "source": "code",
+          "value": "pgadmin"
+        },
+        "backup_retention_days": {
+          "origin": {
+            "file": "site.yml",
+            "line": 82
+          },
+          "reason": null,
+          "source": "code",
+          "value": 7
+        },
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 82
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "psql-web-prod"
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 82
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "rg-web-prod"
+        },
+        "sku_name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 82
+          },
+          "reason": null,
+          "source": "code",
+          "value": "Standard_D2s_v3"
+        },
+        "storage_mb": {
+          "origin": {
+            "file": "site.yml",
+            "line": 82
+          },
+          "reason": null,
+          "source": "code",
+          "value": 65536
+        },
+        "version": {
+          "origin": {
+            "file": "site.yml",
+            "line": 82
+          },
+          "reason": null,
+          "source": "code",
+          "value": "16"
+        },
+        "zone": {
+          "origin": {
+            "file": "site.yml",
+            "line": 82
+          },
+          "reason": null,
+          "source": "code",
+          "value": "1"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "database",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": {
+            "file": "site.yml",
+            "line": 82
+          },
+          "reason": null,
+          "source": "code",
+          "value": "1"
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 82
+      },
+      "type": "azurerm_postgresql_flexible_server"
+    },
+    {
+      "address": "ansible.site.load_balancer.azurerm_lb",
+      "attributes": {
+        "frontend_ip_configuration": {
+          "origin": {
+            "file": "site.yml",
+            "line": 44
+          },
+          "reason": null,
+          "source": "variable",
+          "value": [
+            {
+              "name": "frontend",
+              "public_ip_address": "pip-web-prod"
+            }
+          ]
+        },
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 44
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "lb-web-prod"
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 44
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "rg-web-prod"
+        },
+        "sku": {
+          "origin": {
+            "file": "site.yml",
+            "line": 44
+          },
+          "reason": null,
+          "source": "code",
+          "value": "Standard"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "load_balancer",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 44
+      },
+      "type": "azurerm_lb"
+    },
+    {
+      "address": "ansible.site.public_address.azurerm_public_ip",
+      "attributes": {
+        "allocation_method": {
+          "origin": {
+            "file": "site.yml",
+            "line": 37
+          },
+          "reason": null,
+          "source": "code",
+          "value": "Static"
+        },
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 37
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "pip-web-prod"
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 37
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "rg-web-prod"
+        },
+        "sku": {
+          "origin": {
+            "file": "site.yml",
+            "line": 37
+          },
+          "reason": null,
+          "source": "code",
+          "value": "Standard"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "public_address",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 37
+      },
+      "type": "azurerm_public_ip"
+    },
+    {
+      "address": "ansible.site.resource_group.azurerm_resource_group",
+      "attributes": {
+        "location": {
+          "origin": {
+            "file": "site.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "westeurope"
+        },
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "rg-web-prod"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "resource_group",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 7
+      },
+      "type": "azurerm_resource_group"
+    },
+    {
+      "address": "ansible.site.virtual_network.azurerm_virtual_network",
+      "attributes": {
+        "address_space": {
+          "origin": {
+            "file": "site.yml",
+            "line": 12
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            "10.30.0.0/16"
+          ]
+        },
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 12
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "vnet-web-prod"
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 12
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "rg-web-prod"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "virtual_network",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 12
+      },
+      "type": "azurerm_virtual_network"
+    },
+    {
+      "address": "ansible.site.web_security_group.azurerm_network_security_group",
+      "attributes": {
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 18
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "nsg-web-prod"
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 18
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "rg-web-prod"
+        },
+        "security_rule": {
+          "origin": {
+            "file": "site.yml",
+            "line": 18
+          },
+          "reason": null,
+          "source": "variable",
+          "value": [
+            {
+              "access": "Allow",
+              "destination_port_range": [
+                80,
+                443
+              ],
+              "name": "web",
+              "priority": 100,
+              "protocol": "Tcp"
+            }
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "web_security_group",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 18
+      },
+      "type": "azurerm_network_security_group"
+    },
+    {
+      "address": "ansible.site.web_servers.azurerm_linux_virtual_machine[0]",
+      "attributes": {
+        "admin_username": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "code",
+          "value": "azureuser"
+        },
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "vm-web-prod-1"
+        },
+        "os_disk": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "code",
+          "value": {
+            "disk_size_gb": 64,
+            "storage_account_type": "Premium_LRS"
+          }
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "rg-web-prod"
+        },
+        "size": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "Standard_B2s"
+        },
+        "source_image_reference": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "code",
+          "value": {
+            "offer": "ubuntu-24_04-lts",
+            "publisher": "Canonical",
+            "sku": "server",
+            "version": "latest"
+          }
+        },
+        "zone": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "1"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "web_servers",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.virtual_network.azurerm_virtual_network"
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.web_subnet.azurerm_subnet"
+        },
+        "zone": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "1"
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 53
+      },
+      "type": "azurerm_linux_virtual_machine"
+    },
+    {
+      "address": "ansible.site.web_servers.azurerm_linux_virtual_machine[1]",
+      "attributes": {
+        "admin_username": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "code",
+          "value": "azureuser"
+        },
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "vm-web-prod-2"
+        },
+        "os_disk": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "code",
+          "value": {
+            "disk_size_gb": 64,
+            "storage_account_type": "Premium_LRS"
+          }
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "rg-web-prod"
+        },
+        "size": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "Standard_B2s"
+        },
+        "source_image_reference": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "code",
+          "value": {
+            "offer": "ubuntu-24_04-lts",
+            "publisher": "Canonical",
+            "sku": "server",
+            "version": "latest"
+          }
+        },
+        "zone": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "2"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "web_servers",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.virtual_network.azurerm_virtual_network"
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.web_subnet.azurerm_subnet"
+        },
+        "zone": {
+          "origin": {
+            "file": "site.yml",
+            "line": 53
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "2"
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 53
+      },
+      "type": "azurerm_linux_virtual_machine"
+    },
+    {
+      "address": "ansible.site.web_subnet.azurerm_subnet",
+      "attributes": {
+        "address_prefixes": {
+          "origin": {
+            "file": "site.yml",
+            "line": 29
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            "10.30.1.0/24"
+          ]
+        },
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 29
+          },
+          "reason": null,
+          "source": "code",
+          "value": "web"
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 29
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "rg-web-prod"
+        },
+        "virtual_network_name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 29
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "vnet-web-prod"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "web_subnet",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "site.yml",
+            "line": 29
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.virtual_network.azurerm_virtual_network"
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 29
+      },
+      "type": "azurerm_subnet"
+    }
+  ],
+  "schema_version": "1.0",
+  "stack_kind": "ansible",
+  "tool_version": "test",
+  "unknowns": [],
+  "warnings": []
+}

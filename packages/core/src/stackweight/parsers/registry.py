@@ -35,6 +35,7 @@ from stackweight.models.parsed_stack import (
     UnknownRecord,
 )
 from stackweight.models.resource import Resource
+from stackweight.parsers.ansible.parser import AnsibleParser
 from stackweight.parsers.base import ParseOptions, RootParse, RootParser
 from stackweight.parsers.errors import StackNotFound
 from stackweight.parsers.terraform.parser import TerraformParser
@@ -63,6 +64,7 @@ class StackParser:
         *,
         terraform: RootParser | None = None,
         ansible: RootParser | None = None,
+        parse_ansible: bool = True,
         clock: Callable[[], datetime] = _utc_now,
     ) -> None:
         """Create a registry.
@@ -70,13 +72,15 @@ class StackParser:
         Args:
             terraform: Parser for Terraform roots; a ``TerraformParser`` on the same clock
                 when not given.
-            ansible: Parser for Ansible roots; when ``None``, Ansible roots are reported in
-                a warning and not parsed.
+            ansible: Parser for Ansible roots; an ``AnsibleParser`` on the same clock when not
+                given.
+            parse_ansible: When ``False``, Ansible roots are reported in a warning and not
+                parsed.
             clock: Returns the scan time used for ``created_at``.
         """
         self.clock = clock
         self.terraform = terraform or TerraformParser(clock=clock)
-        self.ansible = ansible
+        self.ansible = (ansible or AnsibleParser(clock=clock)) if parse_ansible else None
 
     def parse(
         self, root: Path, options: ParseOptions, *, allow_external_var_files: bool = False

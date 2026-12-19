@@ -1,0 +1,83 @@
+- name: GCP shop
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - vars/main.yml
+  module_defaults:
+    group/gcp:
+      project: "{{ project }}"
+      auth_kind: application
+  tasks:
+    - name: Network
+      google.cloud.gcp_compute_network:
+        name: "{{ name }}-net"
+        auto_create_subnetworks: false
+      register: network
+
+    - name: Subnet
+      google.cloud.gcp_compute_subnetwork:
+        name: "{{ name }}-subnet"
+        region: "{{ region }}"
+        network: "{{ network }}"
+        ip_cidr_range: 10.40.0.0/20
+        secondary_ip_ranges:
+          - {range_name: pods, ip_cidr_range: 10.48.0.0/14}
+      register: subnet
+
+    - name: Static address
+      google.cloud.gcp_compute_address:
+        name: "{{ name }}-ip"
+        region: "{{ region }}"
+
+    - name: Bastion
+      google.cloud.gcp_compute_instance:
+        name: "{{ name }}-bastion"
+        machine_type: e2-small
+        zone: "{{ zone }}"
+        disks:
+          - auto_delete: true
+            boot: true
+            initialize_params:
+              disk_size_gb: 20
+              source_image: projects/debian-cloud/global/images/family/debian-12
+        network_interfaces:
+          - network: "{{ network }}"
+            subnetwork: "{{ subnet }}"
+
+    - name: Cluster
+      google.cloud.gcp_container_cluster:
+        name: "{{ name }}-gke"
+        location: "{{ region }}"
+        initial_node_count: 1
+        network: "{{ network.name }}"
+        subnetwork: "{{ subnet.name }}"
+      register: cluster
+
+    - name: Node pool
+      google.cloud.gcp_container_node_pool:
+        name: default
+        cluster: "{{ cluster }}"
+        location: "{{ region }}"
+        initial_node_count: "{{ node_count | default(2) }}"
+        config:
+          machine_type: e2-standard-4
+          disk_size_gb: 100
+        autoscaling:
+          enabled: true
+          min_node_count: 1
+          max_node_count: 5
+
+    - name: Database
+      google.cloud.gcp_sql_instance:
+        name: "{{ name }}-db"
+        region: "{{ region }}"
+        database_version: POSTGRES_16
+        settings:
+          tier: db-custom-2-7680
+          availability_type: REGIONAL
+
+    - name: Assets bucket
+      google.cloud.gcp_storage_bucket:
+        name: "{{ project }}-{{ name }}-assets"
+        location: EU
+        storage_class: STANDARD

@@ -1,0 +1,380 @@
+"""The Ansible parser: run every playbook statically and assemble a ``ParsedStack``.
+
+Plays run in order: pre_tasks, roles (dependencies first, each role once per play), tasks,
+post_tasks. Facts from ``set_fact`` and results bound by ``register`` carry over to later
+tasks of the same host. Addresses are ``ansible.<playbook>.<task>.<type>[<index>]``, where
+``<playbook>`` and ``<task>`` are slugs of the playbook file name and the task name.
+
+Edges cannot come from a live run, so they come from what is known statically: a value read
+from another task's registered result points at that task's resources, and an argument whose
+value is the name of another resource (Azure modules name their resource group and network)
+points at that resource. See :mod:`.linking`.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from stackweight.models.parsed_stack import (
+    SCHEMA_VERSION,
+    InventoryStats,
+    ParsedStack,
+    StackWarning,
+    UnknownRecord,
+)
+from stackweight.models.resource import Resource
+from stackweight.models.values import Origin
+from stackweight.parsers.ansible.files import walk_files
+from stackweight.parsers.ansible.linking import Linker
+from stackweight.parsers.ansible.loader import load_project, load_vars_file
+from stackweight.parsers.ansible.models import AnsibleProject, Play, Role, RoleRef, Task
+from stackweight.parsers.ansible.modules_map import UNDEFINED, ModuleMapper, PendingReference
+from stackweight.parsers.ansible.runner import TaskRunner
+from stackweight.parsers.ansible.templating import Rendered, is_template
+from stackweight.parsers.ansible.variables import resolve_host, task_variables
+from stackweight.parsers.base import ParseOptions, RootParse
+from stackweight.version import __version__
+
+ADDRESS_PREFIX = "ansible."
+"""Every Ansible address starts with this."""
+
+MAX_ROLE_DEPTH = 20
+"""Deepest chain of roles including roles."""
+
+_SLUG = re.compile(r"[^a-z0-9]+")
+_ROLE_TASKS = frozenset({"include_role", "import_role"})
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def slug(text: str, fallback: str = "task") -> str:
+    """Lower-case ``text`` with runs of other characters turned into ``_``."""
+    value = _SLUG.sub("_", text.lower()).strip("_")[:64].strip("_")
+    return value or fallback
+
+
+class AnsibleParser:
+    """Parses an Ansible root into a ``ParsedStack``."""
+
+    kind = "ansible"
+
+    def __init__(
+        self,
+        *,
+        mapper: ModuleMapper | None = None,
+        clock: Callable[[], datetime] = _utc_now,
+    ) -> None:
+        """Create a parser.
+
+        Args:
+            mapper: Module mappings; the built-in ones when not given.
+            clock: Returns the scan time used for ``created_at``.
+        """
+        self.mapper = mapper or ModuleMapper.load_builtin()
+        self.runner = TaskRunner(self.mapper)
+        self.clock = clock
+
+    def parse(self, root: Path, options: ParseOptions) -> ParsedStack:
+        """Parse the Ansible root at ``root``; nothing outside it is read."""
+        return self.parse_root_with_files(root, root, options).stack
+
+    def parse_root_with_files(
+        self, root_dir: Path, stack_root: Path, options: ParseOptions
+    ) -> RootParse:
+        """Parse the Ansible root in ``root_dir`` of the stack in ``stack_root``.
+
+        Args:
+            root_dir: The Ansible root.
+            stack_root: The stack root; nothing outside it is read.
+            options: ``extra_vars`` apply to every play.
+
+        Returns:
+            The parsed stack and the files read, relative to ``stack_root``.
+        """
+        created_at = self.clock()
+        project = load_project(
+            root_dir, stack_root=stack_root, known_modules=self.mapper.known_modules
+        )
+        run = _Run(self, project, stack_root.resolve(), options)
+        run.all_playbooks()
+        stack = run.assemble(created_at, root_dir)
+        return RootParse(stack, frozenset(project.files_parsed))
+
+
+class _Run:
+    def __init__(
+        self,
+        parser: AnsibleParser,
+        project: AnsibleProject,
+        stack_root: Path,
+        options: ParseOptions,
+    ) -> None:
+        self.parser = parser
+        self.runner = parser.runner
+        self.templar = parser.runner.templar
+        self.project = project
+        self.stack_root = stack_root
+        self.extra_vars = dict(options.extra_vars)
+        self.resources: dict[str, Resource] = {}
+        self.unknowns: list[UnknownRecord] = []
+        self.names: dict[str, str] = {}
+        self.references: list[PendingReference] = []
+        self.region_via: dict[str, str] = {}
+        self.warnings: list[StackWarning] = list(project.warnings)
+        self.config_tasks = 0
+        self.stems: dict[str, str] = {}
+        self.slugs: dict[str, int] = {}
+
+    # running
+
+    def all_playbooks(self) -> None:
+        for book in self.project.playbooks:
+            facts: dict[str, dict[str, Any]] = {}
+            stem = self._stem(book.path)
+            for play in book.plays:
+                self._play(stem, play, facts)
+
+    def _stem(self, path: str) -> str:
+        base = slug(Path(path).name.removesuffix(Path(path).suffix), "playbook")
+        if path in self.stems:  # pragma: no cover - each playbook runs once
+            return self.stems[path]
+        taken = set(self.stems.values())
+        stem, n = base, 1
+        while stem in taken:
+            n += 1
+            stem = f"{base}_{n}"
+        self.stems[path] = stem
+        return stem
+
+    def _play(self, stem: str, play: Play, facts: dict[str, dict[str, Any]]) -> None:
+        host = resolve_host(self.project, play.hosts)
+        host_facts = facts.setdefault(host, {})
+        ctx = _PlayContext(stem, play, host, host_facts, self._vars_files(play, host))
+        sections = {"pre_tasks": [], "tasks": [], "post_tasks": []}  # type: dict[str, list[Task]]
+        for task in play.tasks:
+            sections.setdefault(task.section, []).append(task)
+        self._tasks(ctx, sections["pre_tasks"], None, 0)
+        for ref in play.roles:
+            self._role(ctx, ref, 0)
+        self._tasks(ctx, sections["tasks"], None, 0)
+        self._tasks(ctx, sections["post_tasks"], None, 0)
+
+    def _vars_files(self, play: Play, host: str) -> list[Mapping[str, Any]]:
+        loaded: list[Mapping[str, Any]] = []
+        probe = Task(module="ansible.builtin.debug", origin=play.origin)
+        for entry in play.vars_files:
+            name: Rendered = entry
+            if is_template(entry):
+                variables = task_variables(self.project, play, probe, host, self.extra_vars)
+                name = self.templar.render(entry, variables)
+                if isinstance(name, str):
+                    name = (Path(play.origin.file).parent / name).as_posix()
+            data = (
+                load_vars_file(self.project, self.stack_root, name)
+                if isinstance(name, str)
+                else None
+            )
+            if data is None:
+                self._warn(
+                    "ansible_vars_file_missing", f"vars file {entry} was not read", play.origin
+                )
+                continue
+            loaded.append(data)
+        self.warnings.extend(w for w in self.project.warnings if w not in self.warnings)
+        return loaded
+
+    def _role(self, ctx: _PlayContext, ref: RoleRef, depth: int) -> None:
+        role = self.project.roles.get(ref.name)
+        if role is None or ref.name in ctx.roles_run or depth > MAX_ROLE_DEPTH:
+            return
+        ctx.roles_run.add(ref.name)
+        for dep in role.dependencies:
+            self._role(ctx, dep, depth + 1)
+        params = dict(ref.params)
+        tasks = role.tasks
+        if ref.when:
+            tasks = [t.model_copy(update={"when": [*ref.when, *t.when]}) for t in tasks]
+        self._tasks(ctx, tasks, params, depth)
+
+    def _tasks(
+        self, ctx: _PlayContext, tasks: list[Task], params: dict[str, Any] | None, depth: int
+    ) -> None:
+        for task in tasks:
+            self._task(ctx, task, params, depth)
+
+    def _task(
+        self, ctx: _PlayContext, task: Task, params: dict[str, Any] | None, depth: int
+    ) -> None:
+        if task.role is not None and ctx.play.module_defaults:
+            defaults = {**ctx.play.module_defaults, **task.module_defaults}
+            task = task.model_copy(update={"module_defaults": defaults})
+        variables = task_variables(
+            self.project,
+            ctx.play,
+            task,
+            ctx.host,
+            self.extra_vars,
+            vars_files=ctx.vars_files,
+            facts=ctx.facts,
+            role_params=params,
+        )
+        short = task.module.rsplit(".", 1)[-1]
+        if short in _ROLE_TASKS:
+            self._include_role(ctx, task, variables, depth)
+            return
+        name = self._slug(ctx.stem, task)
+        prefix = f"{ADDRESS_PREFIX}{ctx.stem}.{name}"
+        outcome = self.runner.run(task, variables, address_prefix=prefix, name=name)
+        for resource in outcome.resources:
+            self.resources[resource.address] = resource
+            spec = self.parser.mapper.mapping(task.module)
+            if spec is not None and spec.placement.region_via:
+                self.region_via[resource.address] = spec.placement.region_via
+        self.unknowns.extend(outcome.unknowns)
+        self.names.update(outcome.names)
+        self.references.extend(outcome.references)
+        if outcome.kind == "config":
+            self.config_tasks += 1
+        if outcome.unmapped:
+            self._warn(
+                "ansible_module_not_mapped",
+                f"module {task.module} is not mapped to a resource type; counted as a "
+                "configuration task",
+                task.origin,
+            )
+        if short == "include_vars":
+            self._include_vars(ctx, task, outcome.args)
+        ctx.facts.update(outcome.facts)
+        if task.register_as and outcome.registered is not None:
+            ctx.facts[task.register_as] = outcome.registered
+
+    def _slug(self, stem: str, task: Task) -> str:
+        base = slug(task.name or task.module.rsplit(".", 1)[-1])
+        key = f"{stem}.{base}"
+        self.slugs[key] = self.slugs.get(key, 0) + 1
+        count = self.slugs[key]
+        return base if count == 1 else f"{base}_{count}"
+
+    def _include_role(
+        self, ctx: _PlayContext, task: Task, variables: Mapping[str, Any], depth: int
+    ) -> None:
+        name = self.templar.render(task.args.get("name"), variables)
+        role: Role | None = self.project.roles.get(name) if isinstance(name, str) else None
+        if role is None or not isinstance(name, str) or depth >= MAX_ROLE_DEPTH:
+            message = f"role {task.args.get('name')} not run"
+            self._warn("ansible_role_skipped", message, task.origin)
+            return
+        tasks = [
+            t.model_copy(
+                update={
+                    "when": [*task.when, *t.when],
+                    "block_vars": {**task.block_vars, **t.block_vars},
+                }
+            )
+            for t in role.tasks
+        ]
+        for dep in role.dependencies:
+            self._role(ctx, dep, depth + 1)
+        self._tasks(ctx, tasks, dict(task.vars), depth + 1)
+
+    def _include_vars(self, ctx: _PlayContext, task: Task, args: Mapping[str, Rendered]) -> None:
+        name = args.get("file", args.get("_raw_params"))
+        if not isinstance(name, str):
+            self._warn("ansible_vars_file_missing", "include_vars file not known", task.origin)
+            return
+        base = Path(task.origin.file).parent
+        for candidate in (base / name, base.parent / "vars" / name, base / "vars" / name):
+            data = load_vars_file(self.project, self.stack_root, candidate.as_posix())
+            if data is not None:
+                ctx.facts.update(data)
+                return
+        self._warn(
+            "ansible_vars_file_missing", f"include_vars file {name} was not read", task.origin
+        )
+
+    def _warn(self, code: str, message: str, origin: Origin | None) -> None:
+        self.warnings.append(StackWarning(code=code, message=message, origin=origin))
+
+    # assembly
+
+    def assemble(self, created_at: datetime, root_dir: Path) -> ParsedStack:
+        linker = Linker(self.resources, self.names, self.region_via)
+        edges = linker.link(self.references)
+        resources = sorted(linker.resources.values(), key=lambda r: r.address)
+        unknowns = {u.model_dump_json(): u for u in [*self.unknowns, *self._variable_records()]}
+        total = len(walk_files(root_dir.resolve(), skip={".git"}))
+        parsed = len(self.project.files_parsed)
+        warnings = {w.model_dump_json(): w for w in [*self.warnings, *self.project.warnings]}
+        return ParsedStack(
+            schema_version=SCHEMA_VERSION,
+            tool_version=__version__,
+            stack_kind="ansible",
+            created_at=created_at,
+            resources=resources,
+            edges=edges,
+            unknowns=sorted(
+                unknowns.values(), key=lambda u: (u.address or "", u.attribute or "", u.reason)
+            ),
+            inventory=InventoryStats(
+                files_total=max(total, parsed),
+                files_parsed=parsed,
+                files_skipped=max(total - parsed, 0),
+                config_tasks=self.config_tasks,
+            ),
+            warnings=sorted(
+                warnings.values(),
+                key=lambda w: (
+                    w.code,
+                    w.origin.file if w.origin else "",
+                    (w.origin.line or 0) if w.origin else 0,
+                    w.message,
+                ),
+            ),
+        )
+
+    def _variable_records(self) -> list[UnknownRecord]:
+        names: set[str] = set()
+        for record in self.unknowns:
+            names.update(record.depends_on_vars)
+        for resource in self.resources.values():
+            for value in resource.attributes.values():
+                if value.is_unknown and value.reason:
+                    names.update(
+                        r.removeprefix(UNDEFINED)
+                        for r in value.reason.split("; ")
+                        if r.startswith(UNDEFINED)
+                    )
+        return [
+            UnknownRecord(
+                address=None,
+                attribute=None,
+                reason=f"{UNDEFINED}{name}",
+                fillable=True,
+                variable=name,
+                depends_on_vars=[name],
+            )
+            for name in sorted(names)
+        ]
+
+
+class _PlayContext:
+    def __init__(
+        self,
+        stem: str,
+        play: Play,
+        host: str,
+        facts: dict[str, Any],
+        vars_files: list[Mapping[str, Any]],
+    ) -> None:
+        self.stem = stem
+        self.play = play
+        self.host = host
+        self.facts = facts
+        self.vars_files = vars_files
+        self.roles_run: set[str] = set()

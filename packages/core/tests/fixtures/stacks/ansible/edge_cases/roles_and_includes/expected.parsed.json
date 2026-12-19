@@ -1,0 +1,357 @@
+{
+  "created_at": "2026-12-01T00:00:00Z",
+  "edges": [],
+  "inventory": {
+    "config_tasks": 0,
+    "files_parsed": 12,
+    "files_skipped": 0,
+    "files_total": 12
+  },
+  "resources": [
+    {
+      "address": "ansible.site.app_server.aws_instance",
+      "attributes": {
+        "instance_type": {
+          "origin": {
+            "file": "roles/app/tasks/main.yml",
+            "line": 1
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "m5.large"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "app_server",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "roles/app/tasks/main.yml",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "roles/app/tasks/main.yml",
+        "line": 1
+      },
+      "type": "aws_instance"
+    },
+    {
+      "address": "ansible.site.app_server_2.aws_instance",
+      "attributes": {
+        "instance_type": {
+          "origin": {
+            "file": "roles/app/tasks/main.yml",
+            "line": 1
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "c5.xlarge"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "app_server_2",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "roles/app/tasks/main.yml",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "roles/app/tasks/main.yml",
+        "line": 1
+      },
+      "type": "aws_instance"
+    },
+    {
+      "address": "ansible.site.base_log_group.aws_cloudwatch_log_group",
+      "attributes": {
+        "name": {
+          "origin": {
+            "file": "roles/base/tasks/main.yml",
+            "line": 1
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "/base-from-role-vars"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "base_log_group",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "roles/base/tasks/main.yml",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "roles/base/tasks/main.yml",
+        "line": 1
+      },
+      "type": "aws_cloudwatch_log_group"
+    },
+    {
+      "address": "ansible.site.bucket_from_a_fact.aws_s3_bucket",
+      "attributes": {
+        "bucket": {
+          "origin": {
+            "file": "site.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "fact-prod"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "bucket_from_a_fact",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "code",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 19
+      },
+      "type": "aws_s3_bucket"
+    },
+    {
+      "address": "ansible.site.bucket_from_include_vars.aws_s3_bucket",
+      "attributes": {
+        "bucket": {
+          "origin": {
+            "file": "site.yml",
+            "line": 16
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "from-include-vars"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "bucket_from_include_vars",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 16
+          },
+          "reason": null,
+          "source": "code",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 16
+      },
+      "type": "aws_s3_bucket"
+    },
+    {
+      "address": "ansible.site.included_bucket.aws_s3_bucket",
+      "attributes": {
+        "bucket": {
+          "origin": {
+            "file": "tasks/storage.yml",
+            "line": 1
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "prod-from-vars-file"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "included_bucket",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "tasks/storage.yml",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "tasks/storage.yml",
+        "line": 1
+      },
+      "type": "aws_s3_bucket"
+    }
+  ],
+  "schema_version": "1.0",
+  "stack_kind": "ansible",
+  "tool_version": "test",
+  "unknowns": [],
+  "warnings": [
+    {
+      "code": "ansible_role_missing",
+      "message": "role missing_role is not in the stack",
+      "origin": null
+    },
+    {
+      "code": "ansible_role_skipped",
+      "message": "role missing_role not run",
+      "origin": {
+        "file": "site.yml",
+        "line": 27
+      }
+    },
+    {
+      "code": "ansible_vars_file_missing",
+      "message": "vars file vars/missing.yml was not read",
+      "origin": {
+        "file": "site.yml",
+        "line": 1
+      }
+    }
+  ]
+}

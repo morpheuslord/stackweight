@@ -12,6 +12,7 @@ from stackweight.cli.app import app
 from stackweight.models.parsed_stack import ParsedStack
 
 FIX = Path(__file__).parents[1] / "fixtures" / "stacks" / "terraform"
+ANSIBLE = Path(__file__).parents[1] / "fixtures" / "stacks" / "ansible"
 
 MAIN_TF = (
     'provider "aws" {\n  region = "us-east-1"\n}\n'
@@ -158,3 +159,40 @@ def test_cli_missing_absolute_var_file_is_usage_error(tmp_path: Path) -> None:
     missing = tmp_path / "missing.tfvars"
     r = run(str(stack_dir(tmp_path)), "--var-file", str(missing), "--out", str(tmp_path / "o"))
     assert r.exit_code == 2
+
+
+def test_cli_parses_ansible_with_extra_vars(tmp_path: Path) -> None:
+    out = tmp_path / "out.json"
+    r = run(
+        str(ANSIBLE / "aws_dating_app"),
+        "--extra-var",
+        "environment=dev",
+        "--extra-var",
+        "media_retention_days=90",
+        "--out",
+        str(out),
+    )
+    assert r.exit_code == 0, r.output
+    stack = read(out)
+    assert stack.stack_kind == "ansible"
+    bucket = stack.resource("ansible.site.media_bucket.aws_s3_bucket")
+    assert bucket.attributes["bucket"].value == "dating-dev-media"
+    assert stack.inventory.config_tasks == 3
+
+
+def test_cli_parses_mixed_zip(tmp_path: Path) -> None:
+    archive = tmp_path / "mixed.zip"
+    base = ANSIBLE / "edge_cases" / "mixed"
+    with zipfile.ZipFile(archive, "w") as zf:
+        for path in sorted(base.rglob("*")):
+            if path.is_file() and path.name != "expected.parsed.json":
+                zf.write(path, path.relative_to(base).as_posix())
+    out = tmp_path / "out.json"
+    r = run(str(archive), "--out", str(out))
+    assert r.exit_code == 0, r.output
+    stack = read(out)
+    assert stack.stack_kind == "mixed"
+    assert {r.address for r in stack.resources} >= {
+        "aws_instance.api",
+        "ansible.site.api.aws_instance",
+    }

@@ -1,0 +1,262 @@
+{
+  "created_at": "2026-12-01T00:00:00Z",
+  "edges": [],
+  "inventory": {
+    "config_tasks": 0,
+    "files_parsed": 1,
+    "files_skipped": 0,
+    "files_total": 1
+  },
+  "resources": [
+    {
+      "address": "ansible.site.escapes_the_sandbox.aws_s3_bucket",
+      "attributes": {
+        "bucket": {
+          "origin": {
+            "file": "site.yml",
+            "line": 17
+          },
+          "reason": "template blocked: unsafe attribute __class__ of str",
+          "source": "unknown",
+          "value": null
+        },
+        "tags": {
+          "origin": {
+            "file": "site.yml",
+            "line": 17
+          },
+          "reason": "template blocked: macro not allowed; template blocked: number argument too large; template blocked: value larger than 1048576",
+          "source": "unknown",
+          "value": {
+            "big": null,
+            "macro": null,
+            "range": null
+          }
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "escapes_the_sandbox",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 17
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-west-2"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 17
+      },
+      "type": "aws_s3_bucket"
+    },
+    {
+      "address": "ansible.site.reads_the_host.aws_s3_bucket",
+      "attributes": {
+        "bucket": {
+          "origin": {
+            "file": "site.yml",
+            "line": 11
+          },
+          "reason": "lookup not evaluated: pipe",
+          "source": "unknown",
+          "value": null
+        },
+        "tags": {
+          "origin": {
+            "file": "site.yml",
+            "line": 11
+          },
+          "reason": "lookup not evaluated: env; lookup not evaluated: file",
+          "source": "unknown",
+          "value": {
+            "file": null,
+            "home": null
+          }
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "reads_the_host",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 11
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-west-2"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 11
+      },
+      "type": "aws_s3_bucket"
+    },
+    {
+      "address": "ansible.site.secrets_and_unsafe_text.aws_s3_bucket",
+      "attributes": {
+        "bucket": {
+          "origin": {
+            "file": "site.yml",
+            "line": 24
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "{{ not_templated }}"
+        },
+        "tags": {
+          "origin": {
+            "file": "site.yml",
+            "line": 24
+          },
+          "reason": "ansible vault encrypted",
+          "source": "unknown",
+          "value": {
+            "key": null
+          }
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "secrets_and_unsafe_text",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 24
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-west-2"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 24
+      },
+      "type": "aws_s3_bucket"
+    }
+  ],
+  "schema_version": "1.0",
+  "stack_kind": "ansible",
+  "tool_version": "test",
+  "unknowns": [
+    {
+      "address": "ansible.site.escapes_the_sandbox.aws_s3_bucket",
+      "attribute": "bucket",
+      "depends_on_vars": [],
+      "fillable": false,
+      "reason": "template blocked: unsafe attribute __class__ of str",
+      "variable": null
+    },
+    {
+      "address": "ansible.site.escapes_the_sandbox.aws_s3_bucket",
+      "attribute": "tags",
+      "depends_on_vars": [],
+      "fillable": false,
+      "reason": "template blocked: macro not allowed; template blocked: number argument too large; template blocked: value larger than 1048576",
+      "variable": null
+    },
+    {
+      "address": "ansible.site.reads_the_host.aws_s3_bucket",
+      "attribute": "bucket",
+      "depends_on_vars": [],
+      "fillable": false,
+      "reason": "lookup not evaluated: pipe",
+      "variable": null
+    },
+    {
+      "address": "ansible.site.reads_the_host.aws_s3_bucket",
+      "attribute": "tags",
+      "depends_on_vars": [],
+      "fillable": false,
+      "reason": "lookup not evaluated: env; lookup not evaluated: file",
+      "variable": null
+    },
+    {
+      "address": "ansible.site.secrets_and_unsafe_text.aws_s3_bucket",
+      "attribute": "tags",
+      "depends_on_vars": [],
+      "fillable": false,
+      "reason": "ansible vault encrypted",
+      "variable": null
+    }
+  ],
+  "warnings": [
+    {
+      "code": "ansible_task_skipped",
+      "message": "included task file not read: ../../../../../../etc/hosts",
+      "origin": {
+        "file": "site.yml",
+        "line": 29
+      }
+    }
+  ]
+}

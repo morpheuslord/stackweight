@@ -1,0 +1,56 @@
+- name: Data stores
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/aws:
+      region: "{{ region }}"
+  tasks:
+    - name: DB subnet group
+      amazon.aws.rds_subnet_group:
+        name: "{{ name }}-db"
+        description: Private subnets
+        subnets:
+          - "{{ subnet_results.results[2].subnet.id }}"
+          - "{{ subnet_results.results[3].subnet.id }}"
+
+    - name: Database
+      amazon.aws.rds_instance:
+        id: "{{ name }}-db"
+        engine: postgres
+        engine_version: "{{ db.engine_version }}"
+        db_instance_class: "{{ db.instance_class }}"
+        allocated_storage: "{{ db.allocated_storage }}"
+        storage_type: gp3
+        multi_az: true
+        db_subnet_group_name: "{{ name }}-db"
+        vpc_security_group_ids:
+          - "{{ db_sg.group_id }}"
+        master_username: app
+        master_user_password: "{{ db_password }}"
+        backup_retention_period: 7
+
+    - name: Media bucket
+      amazon.aws.s3_bucket:
+        name: "{{ name }}-media"
+
+    - name: Archive old media
+      community.aws.s3_lifecycle:
+        name: "{{ name }}-media"
+        rule_id: archive-old-media
+        status: enabled
+        transitions:
+          - transition_days: "{{ media_retention_days }}"
+            storage_class: STANDARD_IA
+
+    - name: Media CDN
+      community.aws.cloudfront_distribution:
+        enabled: true
+        price_class: PriceClass_100
+        origins:
+          - id: media
+            domain_name: "{{ name }}-media.s3.{{ region }}.amazonaws.com"
+        default_cache_behavior:
+          target_origin_id: media
+          viewer_protocol_policy: redirect-to-https
+          allowed_methods:
+            items: [GET, HEAD]

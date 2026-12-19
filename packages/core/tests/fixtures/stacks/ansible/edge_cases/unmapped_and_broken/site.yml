@@ -1,0 +1,20 @@
+- hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/aws: {region: eu-north-1}
+  tasks:
+    - name: Key pair
+      amazon.aws.ec2_key:
+        name: deploy
+    - name: Look up instances
+      amazon.aws.ec2_instance_info:
+        filters: {"tag:app": shop}
+    - name: Install packages
+      ansible.builtin.package:
+        name: [git, curl]
+    - name: Two modules in one task
+      ansible.builtin.debug: msg=a
+      ansible.builtin.copy: src=a dest=b
+    - name: Bucket
+      amazon.aws.s3_bucket:
+        name: shop-assets

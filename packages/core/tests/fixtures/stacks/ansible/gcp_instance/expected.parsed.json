@@ -1,0 +1,739 @@
+{
+  "created_at": "2026-12-01T00:00:00Z",
+  "edges": [
+    {
+      "attribute": "network_interface",
+      "from": "ansible.site.bastion.google_compute_instance",
+      "kind": "reference",
+      "to": "ansible.site.network.google_compute_network"
+    },
+    {
+      "attribute": "network_interface",
+      "from": "ansible.site.bastion.google_compute_instance",
+      "kind": "reference",
+      "to": "ansible.site.subnet.google_compute_subnetwork"
+    },
+    {
+      "attribute": "network",
+      "from": "ansible.site.cluster.google_container_cluster",
+      "kind": "reference",
+      "to": "ansible.site.network.google_compute_network"
+    },
+    {
+      "attribute": "subnetwork",
+      "from": "ansible.site.cluster.google_container_cluster",
+      "kind": "reference",
+      "to": "ansible.site.subnet.google_compute_subnetwork"
+    },
+    {
+      "attribute": "cluster",
+      "from": "ansible.site.node_pool.google_container_node_pool",
+      "kind": "reference",
+      "to": "ansible.site.cluster.google_container_cluster"
+    },
+    {
+      "attribute": "network",
+      "from": "ansible.site.subnet.google_compute_subnetwork",
+      "kind": "reference",
+      "to": "ansible.site.network.google_compute_network"
+    }
+  ],
+  "inventory": {
+    "config_tasks": 0,
+    "files_parsed": 2,
+    "files_skipped": 0,
+    "files_total": 2
+  },
+  "resources": [
+    {
+      "address": "ansible.site.assets_bucket.google_storage_bucket",
+      "attributes": {
+        "location": {
+          "origin": {
+            "file": "site.yml",
+            "line": 79
+          },
+          "reason": null,
+          "source": "code",
+          "value": "EU"
+        },
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 79
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "example-project-shop-assets"
+        },
+        "storage_class": {
+          "origin": {
+            "file": "site.yml",
+            "line": 79
+          },
+          "reason": null,
+          "source": "code",
+          "value": "STANDARD"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "assets_bucket",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 79
+          },
+          "reason": null,
+          "source": "code",
+          "value": "EU"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "gcp",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 79
+      },
+      "type": "google_storage_bucket"
+    },
+    {
+      "address": "ansible.site.bastion.google_compute_instance",
+      "attributes": {
+        "boot_disk": {
+          "origin": {
+            "file": "site.yml",
+            "line": 32
+          },
+          "reason": null,
+          "source": "code",
+          "value": {
+            "auto_delete": true,
+            "boot": true,
+            "initialize_params": {
+              "disk_size_gb": 20,
+              "source_image": "projects/debian-cloud/global/images/family/debian-12"
+            }
+          }
+        },
+        "machine_type": {
+          "origin": {
+            "file": "site.yml",
+            "line": 32
+          },
+          "reason": null,
+          "source": "code",
+          "value": "e2-small"
+        },
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 32
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "shop-bastion"
+        },
+        "network_interface": {
+          "origin": {
+            "file": "site.yml",
+            "line": 32
+          },
+          "reason": "known after apply: ansible.site.network.google_compute_network; known after apply: ansible.site.subnet.google_compute_subnetwork",
+          "source": "unknown",
+          "value": [
+            {
+              "network": null,
+              "subnetwork": null
+            }
+          ]
+        },
+        "zone": {
+          "origin": {
+            "file": "site.yml",
+            "line": 32
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "europe-west1-b"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "bastion",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "site.yml",
+            "line": 32
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.network.google_compute_network"
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 32
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "europe-west1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "site.yml",
+            "line": 32
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.subnet.google_compute_subnetwork"
+        },
+        "zone": {
+          "origin": {
+            "file": "site.yml",
+            "line": 32
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "europe-west1-b"
+        }
+      },
+      "provider": "gcp",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 32
+      },
+      "type": "google_compute_instance"
+    },
+    {
+      "address": "ansible.site.cluster.google_container_cluster",
+      "attributes": {
+        "initial_node_count": {
+          "origin": {
+            "file": "site.yml",
+            "line": 47
+          },
+          "reason": null,
+          "source": "code",
+          "value": 1
+        },
+        "location": {
+          "origin": {
+            "file": "site.yml",
+            "line": 47
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "europe-west1"
+        },
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 47
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "shop-gke"
+        },
+        "network": {
+          "origin": {
+            "file": "site.yml",
+            "line": 47
+          },
+          "reason": "known after apply: ansible.site.network.google_compute_network",
+          "source": "unknown",
+          "value": null
+        },
+        "subnetwork": {
+          "origin": {
+            "file": "site.yml",
+            "line": 47
+          },
+          "reason": "known after apply: ansible.site.subnet.google_compute_subnetwork",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "cluster",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "site.yml",
+            "line": 47
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.network.google_compute_network"
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 47
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "europe-west1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "site.yml",
+            "line": 47
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.subnet.google_compute_subnetwork"
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "gcp",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 47
+      },
+      "type": "google_container_cluster"
+    },
+    {
+      "address": "ansible.site.database.google_sql_database_instance",
+      "attributes": {
+        "database_version": {
+          "origin": {
+            "file": "site.yml",
+            "line": 70
+          },
+          "reason": null,
+          "source": "code",
+          "value": "POSTGRES_16"
+        },
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 70
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "shop-db"
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 70
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "europe-west1"
+        },
+        "settings": {
+          "origin": {
+            "file": "site.yml",
+            "line": 70
+          },
+          "reason": null,
+          "source": "code",
+          "value": {
+            "availability_type": "REGIONAL",
+            "tier": "db-custom-2-7680"
+          }
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "database",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 70
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "europe-west1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "gcp",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 70
+      },
+      "type": "google_sql_database_instance"
+    },
+    {
+      "address": "ansible.site.network.google_compute_network",
+      "attributes": {
+        "auto_create_subnetworks": {
+          "origin": {
+            "file": "site.yml",
+            "line": 11
+          },
+          "reason": null,
+          "source": "code",
+          "value": false
+        },
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 11
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "shop-net"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "network",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 11
+          },
+          "reason": "region not set in the task",
+          "source": "unknown",
+          "value": null
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "gcp",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 11
+      },
+      "type": "google_compute_network"
+    },
+    {
+      "address": "ansible.site.node_pool.google_container_node_pool",
+      "attributes": {
+        "autoscaling": {
+          "origin": {
+            "file": "site.yml",
+            "line": 56
+          },
+          "reason": null,
+          "source": "code",
+          "value": {
+            "enabled": true,
+            "max_node_count": 5,
+            "min_node_count": 1
+          }
+        },
+        "cluster": {
+          "origin": {
+            "file": "site.yml",
+            "line": 56
+          },
+          "reason": "known after apply: ansible.site.cluster.google_container_cluster",
+          "source": "unknown",
+          "value": null
+        },
+        "location": {
+          "origin": {
+            "file": "site.yml",
+            "line": 56
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "europe-west1"
+        },
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 56
+          },
+          "reason": null,
+          "source": "code",
+          "value": "default"
+        },
+        "node_config": {
+          "origin": {
+            "file": "site.yml",
+            "line": 56
+          },
+          "reason": null,
+          "source": "code",
+          "value": {
+            "disk_size_gb": 100,
+            "machine_type": "e2-standard-4"
+          }
+        },
+        "node_count": {
+          "origin": {
+            "file": "site.yml",
+            "line": 56
+          },
+          "reason": null,
+          "source": "variable",
+          "value": 2
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "node_pool",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 56
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "europe-west1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "gcp",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 56
+      },
+      "type": "google_container_node_pool"
+    },
+    {
+      "address": "ansible.site.static_address.google_compute_address",
+      "attributes": {
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 27
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "shop-ip"
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 27
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "europe-west1"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "static_address",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 27
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "europe-west1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "gcp",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 27
+      },
+      "type": "google_compute_address"
+    },
+    {
+      "address": "ansible.site.subnet.google_compute_subnetwork",
+      "attributes": {
+        "ip_cidr_range": {
+          "origin": {
+            "file": "site.yml",
+            "line": 17
+          },
+          "reason": null,
+          "source": "code",
+          "value": "10.40.0.0/20"
+        },
+        "name": {
+          "origin": {
+            "file": "site.yml",
+            "line": 17
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "shop-subnet"
+        },
+        "network": {
+          "origin": {
+            "file": "site.yml",
+            "line": 17
+          },
+          "reason": "known after apply: ansible.site.network.google_compute_network",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 17
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "europe-west1"
+        },
+        "secondary_ip_range": {
+          "origin": {
+            "file": "site.yml",
+            "line": 17
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "ip_cidr_range": "10.48.0.0/14",
+              "range_name": "pods"
+            }
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "subnet",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "site.yml",
+            "line": 17
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.network.google_compute_network"
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 17
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "europe-west1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "gcp",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 17
+      },
+      "type": "google_compute_subnetwork"
+    }
+  ],
+  "schema_version": "1.0",
+  "stack_kind": "ansible",
+  "tool_version": "test",
+  "unknowns": [],
+  "warnings": []
+}

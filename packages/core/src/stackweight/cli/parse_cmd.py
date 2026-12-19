@@ -81,12 +81,17 @@ def parse_cmd(
     workspace: Annotated[
         str, typer.Option("--workspace", help="Value of terraform.workspace.")
     ] = "default",
+    extra_var: Annotated[
+        list[str] | None,
+        typer.Option("--extra-var", help="Ansible extra var as key=value; wins over every file."),
+    ] = None,
 ) -> None:
     """Parse a Terraform or Ansible stack into a ParsedStack JSON file."""
     options = ParseOptions(
         var_files=[_var_file(f) for f in var_file or []],
         var_overrides=dict(parse_assignment(v) for v in var or []),
         workspace=workspace,
+        extra_vars=dict(parse_assignment(v) for v in extra_var or []),
     )
     try:
         stack = _parse(path, options)

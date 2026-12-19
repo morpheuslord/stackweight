@@ -1,0 +1,84 @@
+- name: Network
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/aws:
+      region: "{{ region }}"
+  tasks:
+    - name: Create VPC
+      amazon.aws.ec2_vpc_net:
+        name: "{{ name }}-vpc"
+        cidr_block: "{{ vpc_cidr }}"
+        dns_hostnames: true
+        tags: "{{ tags }}"
+      register: vpc
+
+    - name: Create subnets
+      amazon.aws.ec2_vpc_subnet:
+        vpc_id: "{{ vpc.vpc.id }}"
+        cidr: "{{ item.cidr }}"
+        az: "{{ item.az }}"
+        map_public: "{{ item.public }}"
+        tags:
+          Name: "{{ name }}-{{ item.name }}"
+      loop: "{{ subnets }}"
+      register: subnet_results
+
+    - name: Create internet gateway
+      amazon.aws.ec2_vpc_igw:
+        vpc_id: "{{ vpc.vpc.id }}"
+
+    - name: Allocate NAT address
+      amazon.aws.ec2_eip:
+        in_vpc: true
+      register: nat_eip
+
+    # One NAT gateway in zone a serves both private subnets.
+    - name: Create NAT gateway
+      amazon.aws.ec2_vpc_nat_gateway:
+        subnet_id: "{{ subnet_results.results[0].subnet.id }}"
+        allocation_id: "{{ nat_eip.allocation_id }}"
+      register: nat
+
+    - name: Private route table
+      amazon.aws.ec2_vpc_route_table:
+        vpc_id: "{{ vpc.vpc.id }}"
+        routes:
+          - dest: 0.0.0.0/0
+            nat_gateway_id: "{{ nat.nat_gateway_id }}"
+        subnets:
+          - "{{ subnet_results.results[2].subnet.id }}"
+          - "{{ subnet_results.results[3].subnet.id }}"
+
+    - name: ALB security group
+      amazon.aws.ec2_security_group:
+        name: "{{ name }}-alb"
+        description: Load balancer
+        vpc_id: "{{ vpc.vpc.id }}"
+        rules:
+          - proto: tcp
+            ports: "{{ alb_ports }}"
+            cidr_ip: 0.0.0.0/0
+      register: alb_sg
+
+    - name: API security group
+      amazon.aws.ec2_security_group:
+        name: "{{ name }}-api"
+        description: API servers
+        vpc_id: "{{ vpc.vpc.id }}"
+        rules:
+          - proto: tcp
+            ports: [8080]
+            group_id: "{{ alb_sg.group_id }}"
+      register: api_sg
+
+    - name: DB security group
+      amazon.aws.ec2_security_group:
+        name: "{{ name }}-db"
+        description: Database
+        vpc_id: "{{ vpc.vpc.id }}"
+        rules:
+          - proto: tcp
+            ports: [5432]
+            group_id: "{{ api_sg.group_id }}"
+      register: db_sg

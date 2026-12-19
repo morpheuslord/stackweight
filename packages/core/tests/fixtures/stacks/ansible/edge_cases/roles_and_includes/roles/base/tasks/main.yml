@@ -1,0 +1,3 @@
+- name: Base log group
+  amazon.aws.cloudwatchlogs_log_group:
+    log_group_name: "/{{ base_name }}"

@@ -1,0 +1,6 @@
+location: westeurope
+environment: prod
+name: "web-{{ environment }}"
+rg: "rg-{{ name }}"
+vm_size: Standard_B2s
+web_ports: [80, 443]

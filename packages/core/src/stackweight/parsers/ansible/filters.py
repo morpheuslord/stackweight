@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+import posixpath
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
@@ -280,6 +281,8 @@ ANSIBLE_FILTERS: dict[str, Callable[..., Any]] = {
     "symmetric_difference": _symmetric_difference,
     "zip": _zip,
     "flatten": _flatten,
+    "basename": lambda value: posixpath.basename(str(value)),
+    "dirname": lambda value: posixpath.dirname(str(value)),
 }
 """Filters reimplemented from Ansible, by name."""
 

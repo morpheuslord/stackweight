@@ -1,0 +1,103 @@
+{
+  "created_at": "2026-12-01T00:00:00Z",
+  "edges": [],
+  "inventory": {
+    "config_tasks": 3,
+    "files_parsed": 2,
+    "files_skipped": 1,
+    "files_total": 3
+  },
+  "resources": [
+    {
+      "address": "ansible.site.bucket.aws_s3_bucket",
+      "attributes": {
+        "bucket": {
+          "origin": {
+            "file": "site.yml",
+            "line": 18
+          },
+          "reason": null,
+          "source": "code",
+          "value": "shop-assets"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "bucket",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 18
+          },
+          "reason": null,
+          "source": "code",
+          "value": "eu-north-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 18
+      },
+      "type": "aws_s3_bucket"
+    }
+  ],
+  "schema_version": "1.0",
+  "stack_kind": "ansible",
+  "tool_version": "test",
+  "unknowns": [],
+  "warnings": [
+    {
+      "code": "ansible_file_unreadable",
+      "message": "latin1.yml: not UTF-8 text",
+      "origin": {
+        "file": "latin1.yml",
+        "line": null
+      }
+    },
+    {
+      "code": "ansible_module_not_mapped",
+      "message": "module amazon.aws.ec2_key is not mapped to a resource type; counted as a configuration task",
+      "origin": {
+        "file": "site.yml",
+        "line": 6
+      }
+    },
+    {
+      "code": "ansible_task_skipped",
+      "message": "task has no single module: ['ansible.builtin.copy', 'ansible.builtin.debug', 'name']",
+      "origin": {
+        "file": "site.yml",
+        "line": 15
+      }
+    },
+    {
+      "code": "ansible_yaml_error",
+      "message": "broken.yml: expected the node content, but found '<stream end>' at line 3, column 1",
+      "origin": {
+        "file": "broken.yml",
+        "line": null
+      }
+    }
+  ]
+}

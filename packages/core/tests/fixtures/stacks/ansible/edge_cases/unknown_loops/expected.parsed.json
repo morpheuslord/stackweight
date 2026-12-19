@@ -1,0 +1,349 @@
+{
+  "created_at": "2026-12-01T00:00:00Z",
+  "edges": [],
+  "inventory": {
+    "config_tasks": 0,
+    "files_parsed": 1,
+    "files_skipped": 0,
+    "files_total": 1
+  },
+  "resources": [
+    {
+      "address": "ansible.site.buckets_from_an_undefined_list.aws_s3_bucket[*]",
+      "attributes": {
+        "bucket": {
+          "origin": {
+            "file": "site.yml",
+            "line": 6
+          },
+          "reason": "undefined variable: bucket_names",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "buckets_from_an_undefined_list",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 6
+      },
+      "type": "aws_s3_bucket"
+    },
+    {
+      "address": "ansible.site.buckets_from_files_on_the_control_host.aws_s3_bucket[*]",
+      "attributes": {
+        "bucket": {
+          "origin": {
+            "file": "site.yml",
+            "line": 15
+          },
+          "reason": "lookup not evaluated: fileglob",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "buckets_from_files_on_the_control_host",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 15
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 15
+      },
+      "type": "aws_s3_bucket"
+    },
+    {
+      "address": "ansible.site.queues_keyed_by_name.aws_s3_bucket[\"images\"]",
+      "attributes": {
+        "bucket": {
+          "origin": {
+            "file": "site.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "shop-images"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "queues_keyed_by_name",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 19
+      },
+      "type": "aws_s3_bucket"
+    },
+    {
+      "address": "ansible.site.queues_keyed_by_name.aws_s3_bucket[\"videos\"]",
+      "attributes": {
+        "bucket": {
+          "origin": {
+            "file": "site.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "shop-videos"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "queues_keyed_by_name",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 19
+      },
+      "type": "aws_s3_bucket"
+    },
+    {
+      "address": "ansible.site.workers_with_an_unknown_count.aws_instance[*]",
+      "attributes": {
+        "instance_type": {
+          "origin": {
+            "file": "site.yml",
+            "line": 10
+          },
+          "reason": null,
+          "source": "code",
+          "value": "t3.small"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "workers_with_an_unknown_count",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "site.yml",
+            "line": 10
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "site.yml",
+        "line": 10
+      },
+      "type": "aws_instance"
+    }
+  ],
+  "schema_version": "1.0",
+  "stack_kind": "ansible",
+  "tool_version": "test",
+  "unknowns": [
+    {
+      "address": null,
+      "attribute": null,
+      "depends_on_vars": [
+        "bucket_names"
+      ],
+      "fillable": true,
+      "reason": "undefined variable: bucket_names",
+      "variable": "bucket_names"
+    },
+    {
+      "address": null,
+      "attribute": null,
+      "depends_on_vars": [
+        "worker_count"
+      ],
+      "fillable": true,
+      "reason": "undefined variable: worker_count",
+      "variable": "worker_count"
+    },
+    {
+      "address": "ansible.site.buckets_from_an_undefined_list.aws_s3_bucket[*]",
+      "attribute": "bucket",
+      "depends_on_vars": [
+        "bucket_names"
+      ],
+      "fillable": true,
+      "reason": "undefined variable: bucket_names",
+      "variable": null
+    },
+    {
+      "address": "ansible.site.buckets_from_an_undefined_list.aws_s3_bucket[*]",
+      "attribute": "count",
+      "depends_on_vars": [
+        "bucket_names"
+      ],
+      "fillable": true,
+      "reason": "undefined variable: bucket_names",
+      "variable": "bucket_names"
+    },
+    {
+      "address": "ansible.site.buckets_from_files_on_the_control_host.aws_s3_bucket[*]",
+      "attribute": "bucket",
+      "depends_on_vars": [],
+      "fillable": false,
+      "reason": "lookup not evaluated: fileglob",
+      "variable": null
+    },
+    {
+      "address": "ansible.site.buckets_from_files_on_the_control_host.aws_s3_bucket[*]",
+      "attribute": "count",
+      "depends_on_vars": [],
+      "fillable": false,
+      "reason": "lookup not evaluated: fileglob",
+      "variable": null
+    },
+    {
+      "address": "ansible.site.workers_with_an_unknown_count.aws_instance[*]",
+      "attribute": "count",
+      "depends_on_vars": [
+        "worker_count"
+      ],
+      "fillable": true,
+      "reason": "undefined variable: worker_count",
+      "variable": "worker_count"
+    }
+  ],
+  "warnings": []
+}

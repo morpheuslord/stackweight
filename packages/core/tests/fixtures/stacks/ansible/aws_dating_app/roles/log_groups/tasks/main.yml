@@ -1,0 +1,5 @@
+- name: Log groups
+  amazon.aws.cloudwatchlogs_log_group:
+    log_group_name: "/{{ name }}/{{ item }}"
+    retention: "{{ retention_days }}"
+  loop: "{{ log_names }}"

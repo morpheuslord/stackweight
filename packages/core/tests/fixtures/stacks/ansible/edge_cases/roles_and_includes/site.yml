@@ -1,0 +1,28 @@
+- hosts: prod
+  gather_facts: false
+  vars_files:
+    - "vars/{{ env }}.yml"
+    - vars/missing.yml
+  module_defaults:
+    group/aws: {region: ap-south-1}
+  roles:
+    - app
+  tasks:
+    - ansible.builtin.include_tasks: tasks/storage.yml
+    - ansible.builtin.include_vars: extra.yml
+    - name: Name from a fact
+      ansible.builtin.set_fact:
+        fact_bucket: "fact-{{ env }}"
+    - name: Bucket from include_vars
+      amazon.aws.s3_bucket:
+        name: "{{ extra_bucket }}"
+    - name: Bucket from a fact
+      amazon.aws.s3_bucket:
+        name: "{{ fact_bucket }}"
+    - name: Run the app role again for another size
+      ansible.builtin.include_role:
+        name: app
+      vars:
+        instance_size: c5.xlarge
+    - ansible.builtin.include_role:
+        name: missing_role
