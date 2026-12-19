@@ -1,0 +1,185 @@
+"""The operation vocabulary and the capacity dimensions operations put demand on.
+
+An operation is a unit of infrastructure work that an action causes, such as ``db_write``.
+Every operation has an amount kind, which says how amounts are written in a definition:
+
+- ``count``: a plain number per event (``db_write: 2``);
+- ``bytes``: a size literal or a number of bytes (``bytes_in: 2KiB``);
+- ``ms``: a duration literal or a number of milliseconds (``cpu_ms: 40``).
+
+Each operation turns into demand on one capacity dimension (design section 10.2): rate
+operations on ``<op>_per_s``, ``bytes_in`` and ``bytes_out`` on ``network_bps``, ``cpu_ms`` on
+``cpu_ms_per_s``, ``memory_mb`` on ``memory_mb`` and ``db_connection`` on ``connections``
+(both through concurrency), and ``bytes_stored`` on ``storage_bytes``.
+
+Custom operations are written ``custom:<name>``; they are counts and put demand on the
+dimension ``custom:<name>_per_s``, which is a plain string rather than a :class:`Dimension`.
+"""
+
+from __future__ import annotations
+
+import re
+from enum import StrEnum
+from typing import Final, Literal
+
+__all__ = [
+    "CONCURRENCY_OPERATIONS",
+    "CUSTOM_PREFIX",
+    "DIMENSION_UNITS",
+    "AmountKind",
+    "Dimension",
+    "Operation",
+    "amount_kind",
+    "dimension_of",
+    "is_operation",
+]
+
+type AmountKind = Literal["count", "bytes", "ms"]
+
+CUSTOM_PREFIX: Final = "custom:"
+_CUSTOM_NAME: Final = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
+
+
+class Operation(StrEnum):
+    """Infrastructure operations an action can cause (design section 10.1)."""
+
+    API_REQUEST = "api_request"
+    DB_READ = "db_read"
+    DB_WRITE = "db_write"
+    DB_CONNECTION = "db_connection"
+    CACHE_READ = "cache_read"
+    CACHE_WRITE = "cache_write"
+    OBJECT_PUT = "object_put"
+    OBJECT_GET = "object_get"
+    BYTES_IN = "bytes_in"
+    BYTES_OUT = "bytes_out"
+    BYTES_STORED = "bytes_stored"
+    QUEUE_MESSAGE = "queue_message"
+    FUNCTION_INVOCATION = "function_invocation"
+    FUNCTION_MS = "function_ms"
+    CPU_MS = "cpu_ms"
+    MEMORY_MB = "memory_mb"
+    PUSH_NOTIFICATION = "push_notification"
+    LOG_BYTES = "log_bytes"
+
+    @staticmethod
+    def custom(name: str) -> str:
+        """Return the operation name for the custom operation ``name``.
+
+        Args:
+            name: Lower case letters, digits and underscores, starting with a letter.
+
+        Returns:
+            ``custom:<name>``.
+
+        Raises:
+            ValueError: When ``name`` is not a valid custom operation name.
+        """
+        if not _CUSTOM_NAME.match(name):
+            msg = (
+                f"custom operation name {name!r} must be lower case letters, digits and "
+                "underscores, starting with a letter"
+            )
+            raise ValueError(msg)
+        return f"{CUSTOM_PREFIX}{name}"
+
+
+class Dimension(StrEnum):
+    """Capacity dimensions that operations put demand on and benchmarks give capacity for."""
+
+    API_REQUEST_PER_S = "api_request_per_s"
+    DB_READ_PER_S = "db_read_per_s"
+    DB_WRITE_PER_S = "db_write_per_s"
+    CACHE_READ_PER_S = "cache_read_per_s"
+    CACHE_WRITE_PER_S = "cache_write_per_s"
+    OBJECT_PUT_PER_S = "object_put_per_s"
+    OBJECT_GET_PER_S = "object_get_per_s"
+    QUEUE_MESSAGE_PER_S = "queue_message_per_s"
+    FUNCTION_INVOCATION_PER_S = "function_invocation_per_s"
+    FUNCTION_MS_PER_S = "function_ms_per_s"
+    PUSH_NOTIFICATION_PER_S = "push_notification_per_s"
+    LOG_BYTES_PER_S = "log_bytes_per_s"
+    NETWORK_BPS = "network_bps"
+    CPU_MS_PER_S = "cpu_ms_per_s"
+    MEMORY_MB = "memory_mb"
+    CONNECTIONS = "connections"
+    STORAGE_BYTES = "storage_bytes"
+
+
+_BYTE_OPERATIONS: Final = frozenset(
+    {Operation.BYTES_IN, Operation.BYTES_OUT, Operation.BYTES_STORED, Operation.LOG_BYTES}
+)
+_MS_OPERATIONS: Final = frozenset({Operation.FUNCTION_MS, Operation.CPU_MS})
+
+CONCURRENCY_OPERATIONS: Final = frozenset({Operation.MEMORY_MB, Operation.DB_CONNECTION})
+"""Operations whose demand is concurrency (rate x latency) rather than a rate."""
+
+_SPECIAL_DIMENSIONS: Final[dict[Operation, Dimension]] = {
+    Operation.BYTES_IN: Dimension.NETWORK_BPS,
+    Operation.BYTES_OUT: Dimension.NETWORK_BPS,
+    Operation.BYTES_STORED: Dimension.STORAGE_BYTES,
+    Operation.CPU_MS: Dimension.CPU_MS_PER_S,
+    Operation.MEMORY_MB: Dimension.MEMORY_MB,
+    Operation.DB_CONNECTION: Dimension.CONNECTIONS,
+}
+
+DIMENSION_UNITS: Final[dict[Dimension, str]] = {
+    **{d: "ops/s" for d in Dimension if d.value.endswith("_per_s")},
+    Dimension.FUNCTION_MS_PER_S: "ms/s",
+    Dimension.LOG_BYTES_PER_S: "B/s",
+    Dimension.NETWORK_BPS: "B/s",
+    Dimension.CPU_MS_PER_S: "ms/s",
+    Dimension.MEMORY_MB: "MB",
+    Dimension.CONNECTIONS: "connections",
+    Dimension.STORAGE_BYTES: "B/month",
+}
+"""The unit demand and capacity use on each dimension.
+
+``network_bps`` is measured in bytes per second, like every byte amount in a definition;
+a benchmark that cites bits per second converts in its ``formula``. ``storage_bytes`` is
+growth per month.
+"""
+
+
+def is_operation(name: str) -> bool:
+    """Return whether ``name`` is a known operation or a well-formed custom operation."""
+    if name.startswith(CUSTOM_PREFIX):
+        return bool(_CUSTOM_NAME.match(name.removeprefix(CUSTOM_PREFIX)))
+    return name in Operation.__members__.values()
+
+
+def amount_kind(operation: str) -> AmountKind:
+    """Return how amounts of ``operation`` are written.
+
+    Raises:
+        ValueError: When ``operation`` is not an operation.
+    """
+    if not is_operation(operation):
+        msg = f"unknown operation {operation!r}"
+        raise ValueError(msg)
+    if operation in _BYTE_OPERATIONS:
+        return "bytes"
+    if operation in _MS_OPERATIONS:
+        return "ms"
+    return "count"
+
+
+def dimension_of(operation: str) -> Dimension | str:
+    """Return the capacity dimension that ``operation`` puts demand on.
+
+    Returns:
+        A :class:`Dimension`, or ``custom:<name>_per_s`` for a custom operation.
+
+    Raises:
+        ValueError: When ``operation`` is not an operation.
+    """
+    if not is_operation(operation):
+        msg = f"unknown operation {operation!r}"
+        raise ValueError(msg)
+    if operation.startswith(CUSTOM_PREFIX):
+        return f"{operation}_per_s"
+    op = Operation(operation)
+    special = _SPECIAL_DIMENSIONS.get(op)
+    if special is not None:
+        return special
+    return Dimension(f"{op.value}_per_s")

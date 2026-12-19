@@ -1,0 +1,294 @@
+"""Compiling and validating definition sets (design sections 10.2 and 10.5).
+
+:func:`compile_definitions` turns definition YAML into :class:`CompiledDefinitions`: the
+document, the compiled rate expressions and every amount converted to plain numbers (bytes
+as bytes, durations as milliseconds). It checks the YAML shape, CEL compilation and limits,
+driver references, operation names, unit consistency and relation cycles, and raises
+:class:`DefinitionError` listing every error it found.
+
+:func:`validate_against_graph` checks a compiled set against a scanned stack: targets that
+match nothing are warnings (definitions should survive stack changes), and cycles between
+matched resources are errors.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Any
+
+from pydantic import ValidationError
+
+from stackweight.expr import Expression, ExpressionError, ExprLimits, compile_expression
+from stackweight.expr.limits import DEFAULT_LIMITS
+from stackweight.load.operations import (
+    CONCURRENCY_OPERATIONS,
+    AmountKind,
+    Dimension,
+    Operation,
+    amount_kind,
+    is_operation,
+)
+from stackweight.load.relations import cycle_errors, relation_targets, validate_against_graph
+from stackweight.load.schema import (
+    NAME_PATTERN,
+    PEAK_FACTOR_DRIVER,
+    DefinitionDoc,
+    DefinitionError,
+    Diagnostic,
+)
+from stackweight.load.targets import target_key
+from stackweight.units import UnitError, parse_ms, parse_size
+from stackweight.yamlsafe import YamlLoadError, load_yaml
+
+__all__ = [
+    "CompiledDefinitions",
+    "DefinitionError",
+    "Diagnostic",
+    "Dimension",
+    "Operation",
+    "compile_definitions",
+    "relation_targets",
+    "validate_against_graph",
+]
+
+
+@dataclass(frozen=True, slots=True)
+class CompiledDefinitions:
+    """A checked definition set, ready for the load engine.
+
+    Attributes:
+        doc: The parsed document.
+        source: The YAML text it was compiled from.
+        rates: Each action's compiled ``rate`` expression.
+        amounts: Each action's operation amounts per event: counts as numbers, byte
+            operations in bytes, ``*_ms`` operations in milliseconds.
+        latency_ms: Each action's ``latency_ms`` in milliseconds, or None when not given.
+        bytes_each: Each relation's ``bytes_each`` in bytes, by relation index, where set.
+        warnings: Problems that did not stop compilation.
+    """
+
+    doc: DefinitionDoc
+    source: str
+    rates: dict[str, Expression]
+    amounts: dict[str, dict[str, float]]
+    latency_ms: dict[str, float | None] = field(default_factory=dict)
+    bytes_each: dict[int, float] = field(default_factory=dict)
+    warnings: list[Diagnostic] = field(default_factory=list)
+
+
+class _Collector:
+    def __init__(self) -> None:
+        self.items: list[Diagnostic] = []
+
+    def error(self, path: str, message: str) -> None:
+        self.items.append(Diagnostic(level="error", path=path, message=message))
+
+    def warning(self, path: str, message: str) -> None:
+        self.items.append(Diagnostic(level="warning", path=path, message=message))
+
+    @property
+    def errors(self) -> list[Diagnostic]:
+        return [d for d in self.items if d.level == "error"]
+
+
+def _schema_path(data: Any, loc: tuple[int | str, ...], missing: bool) -> str:  # noqa: ANN401
+    parts: list[str] = []
+    current = data
+    for part in loc:
+        if isinstance(current, dict) and part in current:
+            parts.append(f".{part}")
+            current = current[part]
+        elif isinstance(current, list) and isinstance(part, int) and 0 <= part < len(current):
+            parts.append(f"[{part}]")
+            current = current[part]
+    if missing and loc:
+        parts.append(f".{loc[-1]}")
+    return "".join(parts).lstrip(".")
+
+
+def _schema_diagnostics(data: Any, error: ValidationError) -> list[Diagnostic]:  # noqa: ANN401
+    seen: dict[str, Diagnostic] = {}
+    for item in error.errors(include_url=False):
+        path = _schema_path(data, tuple(item["loc"]), item["type"] == "missing")
+        if item["type"] == "extra_forbidden":
+            message = "unknown field"
+        elif item["type"] == "missing":
+            message = "required field is missing"
+        else:
+            message = str(item["msg"]).removeprefix("Value error, ")
+        seen.setdefault(path, Diagnostic(level="error", path=path, message=message))
+    return list(seen.values())
+
+
+def _amount(kind: AmountKind, value: int | float | str, op: str) -> float:
+    """Convert one operation amount; raise ``ValueError`` with a plain message."""
+    if kind == "bytes":
+        try:
+            return float(parse_size(value))
+        except UnitError:
+            msg = f"{op} is a byte operation; give a size such as 2KiB, got {value!r}"
+            raise ValueError(msg) from None
+    if kind == "ms":
+        try:
+            return parse_ms(value)
+        except UnitError:
+            msg = f"{op} is a duration operation; give milliseconds such as 40ms, got {value!r}"
+            raise ValueError(msg) from None
+    if isinstance(value, str):
+        try:
+            parse_size(value)
+        except UnitError:
+            msg = f"{op} counts events; give a number, got {value!r}"
+        else:
+            msg = f"{op} counts events; a size such as {value!r} cannot be used as a count"
+        raise ValueError(msg)
+    if isinstance(value, bool) or not math.isfinite(value) or value < 0:
+        msg = f"{op} counts events; give a number of zero or more, got {value!r}"
+        raise ValueError(msg)
+    return float(value)
+
+
+def _check_drivers(doc: DefinitionDoc, out: _Collector) -> None:
+    for name, driver in doc.drivers.items():
+        path = f"drivers.{name}"
+        if not NAME_PATTERN.match(name):
+            out.error(path, "driver names are lower case letters, digits and underscores")
+        if driver.per is None:
+            continue
+        target = doc.drivers.get(driver.per)
+        if target is None:
+            out.error(f"{path}.per", f"no driver named {driver.per!r}")
+        elif target.kind != "count" or driver.per == name:
+            out.error(f"{path}.per", f"{driver.per!r} must be a count driver")
+    peak = doc.drivers.get(PEAK_FACTOR_DRIVER)
+    if peak is not None and peak.kind != "count":
+        out.error(f"drivers.{PEAK_FACTOR_DRIVER}", "the peak factor driver must be a count")
+
+
+def _compile_rate(
+    doc: DefinitionDoc, name: str, source: str, limits: ExprLimits, out: _Collector
+) -> Expression | None:
+    path = f"actions.{name}.rate"
+    try:
+        expression = compile_expression(source, limits)
+    except ExpressionError as e:
+        out.error(path, e.message)
+        return None
+    ok = True
+    for ref in sorted(expression.references):
+        parts = ref.split(".")
+        if parts[0] != "drivers":
+            out.error(path, f"rates may only read drivers; {ref!r} is not a driver")
+            ok = False
+        elif len(parts) != 2:
+            out.error(path, f"read drivers by name, such as drivers.users; got {ref!r}")
+            ok = False
+        elif parts[1] not in doc.drivers:
+            out.error(path, f"no driver named {parts[1]!r}")
+            ok = False
+    return expression if ok else None
+
+
+def _check_actions(
+    doc: DefinitionDoc, limits: ExprLimits, out: _Collector
+) -> tuple[dict[str, Expression], dict[str, dict[str, float]], dict[str, float | None]]:
+    rates: dict[str, Expression] = {}
+    amounts: dict[str, dict[str, float]] = {}
+    latency: dict[str, float | None] = {}
+    for name, action in doc.actions.items():
+        path = f"actions.{name}"
+        if not NAME_PATTERN.match(name):
+            out.error(path, "action names are lower case letters, digits and underscores")
+        expression = _compile_rate(doc, name, action.rate, limits, out)
+        if expression is not None:
+            rates[name] = expression
+        converted: dict[str, float] = {}
+        for op, value in action.ops.items():
+            if not is_operation(op):
+                out.error(f"{path}.ops.{op}", f"unknown operation {op!r}")
+                continue
+            try:
+                converted[op] = _amount(amount_kind(op), value, op)
+            except ValueError as e:
+                out.error(f"{path}.ops.{op}", str(e))
+        amounts[name] = converted
+        latency[name] = None
+        if action.latency_ms is not None:
+            try:
+                latency[name] = parse_ms(action.latency_ms)
+            except UnitError:
+                message = f"give a duration such as 40ms, got {action.latency_ms!r}"
+                out.error(f"{path}.latency_ms", message)
+        elif CONCURRENCY_OPERATIONS & converted.keys():
+            out.warning(
+                f"{path}.latency_ms",
+                "memory_mb and db_connection need latency_ms; they get no demand without it",
+            )
+    return rates, amounts, latency
+
+
+def _check_relations(doc: DefinitionDoc, out: _Collector) -> dict[int, float]:
+    used = {op for action in doc.actions.values() for op in action.ops}
+    bytes_each: dict[int, float] = {}
+    for i, relation in enumerate(doc.relations):
+        path = f"relations[{i}]"
+        if not is_operation(relation.op):
+            out.error(f"{path}.op", f"unknown operation {relation.op!r}")
+            continue
+        if relation.op not in used:
+            out.warning(f"{path}.op", f"no action causes {relation.op}")
+        if relation.bytes_each is None:
+            continue
+        if not relation.vias():
+            out.error(f"{path}.bytes_each", "bytes_each needs 'via'")
+        elif amount_kind(relation.op) == "bytes":
+            out.error(f"{path}.bytes_each", f"{relation.op} already carries bytes")
+        else:
+            try:
+                bytes_each[i] = _amount("bytes", relation.bytes_each, "bytes_each")
+            except ValueError as e:
+                out.error(f"{path}.bytes_each", str(e))
+    out.items += cycle_errors(doc.relations, lambda t: [target_key(t)], "relations")
+    return bytes_each
+
+
+def compile_definitions(yaml_text: str, limits: ExprLimits = DEFAULT_LIMITS) -> CompiledDefinitions:
+    """Parse, check and compile a definition set.
+
+    Args:
+        yaml_text: The definition file.
+        limits: Limits for the rate expressions.
+
+    Returns:
+        The compiled definitions; warnings are in ``warnings``.
+
+    Raises:
+        DefinitionError: With every error found, and the warnings.
+    """
+    out = _Collector()
+    try:
+        data = load_yaml(yaml_text)
+    except YamlLoadError as e:
+        raise DefinitionError([Diagnostic(level="error", path="", message=str(e))]) from None
+    if not isinstance(data, dict):
+        message = "a definition file is a mapping with version, drivers, actions and relations"
+        raise DefinitionError([Diagnostic(level="error", path="", message=message)])
+    try:
+        doc = DefinitionDoc.model_validate(data)
+    except ValidationError as e:
+        raise DefinitionError(_schema_diagnostics(data, e)) from None
+    _check_drivers(doc, out)
+    rates, amounts, latency = _check_actions(doc, limits, out)
+    bytes_each = _check_relations(doc, out)
+    if out.errors:
+        raise DefinitionError(out.items)
+    return CompiledDefinitions(
+        doc=doc,
+        source=yaml_text,
+        rates=rates,
+        amounts=amounts,
+        latency_ms=latency,
+        bytes_each=bytes_each,
+        warnings=out.items,
+    )

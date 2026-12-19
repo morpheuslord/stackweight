@@ -1,0 +1,150 @@
+"""Relation structure: the targets a relation names, cycles, and checks against a scan."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from typing import TYPE_CHECKING
+
+from stackweight.load.schema import Diagnostic, HopDef, RelationDef, Target
+from stackweight.load.targets import ResourceGraph, resolve_target, target_key
+
+if TYPE_CHECKING:
+    from stackweight.load.definitions import CompiledDefinitions
+
+__all__ = ["cycle_errors", "relation_targets", "validate_against_graph"]
+
+
+def _hops(first: Target, then: HopDef | None, path: str) -> Iterator[tuple[Target, str]]:
+    yield first, f"{path}.to"
+    hop_path = f"{path}.then"
+    while then is not None:
+        yield then.to, f"{hop_path}.to"
+        then, hop_path = then.then, f"{hop_path}.then"
+
+
+def relation_targets(relation: RelationDef, index: int) -> Iterator[tuple[Target, str]]:
+    """Yield every target a relation names, with its diagnostic path.
+
+    Args:
+        relation: The relation.
+        index: Its position in ``relations``.
+
+    Yields:
+        ``(target, path)`` for ``to`` and each ``then`` hop, each replica, ``miss_to`` and
+        each ``via``.
+    """
+    base = f"relations[{index}]"
+    if relation.to is not None:
+        yield from _hops(relation.to, relation.then, base)
+    single = not isinstance(relation.replicate_to, list)
+    for j, replica in enumerate(relation.replicas()):
+        yield replica, f"{base}.replicate_to" + ("" if single else f"[{j}]")
+    if relation.miss_to is not None:
+        yield relation.miss_to, f"{base}.miss_to"
+    single = isinstance(relation.via, str)
+    for j, via in enumerate(relation.vias()):
+        yield via, f"{base}.via" + ("" if single else f"[{j}]")
+
+
+def _chain_edges(relation: RelationDef) -> list[tuple[Target, Target]]:
+    """Return the hop-to-hop steps an operation takes along one relation."""
+    if relation.to is None:
+        return []
+    edges: list[tuple[Target, Target]] = []
+    current, then = relation.to, relation.then
+    while then is not None:
+        edges.append((current, then.to))
+        current, then = then.to, then.then
+    if relation.miss_to is not None:
+        edges.append((relation.to, relation.miss_to))
+    return edges
+
+
+def _find_cycle(edges: Mapping[str, set[str]]) -> list[str] | None:
+    state: dict[str, int] = {}
+    stack: list[str] = []
+
+    def visit(node: str) -> list[str] | None:
+        state[node] = 1
+        stack.append(node)
+        for nxt in sorted(edges.get(node, ())):
+            if state.get(nxt) == 1:
+                return [*stack[stack.index(nxt) :], nxt]
+            if nxt not in state and (found := visit(nxt)) is not None:
+                return found
+        stack.pop()
+        state[node] = 2
+        return None
+
+    for start in sorted(edges):
+        if start not in state and (found := visit(start)) is not None:
+            return found
+    return None
+
+
+def cycle_errors(
+    relations: Sequence[RelationDef], keys: Callable[[Target], Iterable[str]], what: str
+) -> list[Diagnostic]:
+    """Return an error for each operation whose relations route around a cycle.
+
+    Args:
+        relations: The definition's relations.
+        keys: Maps a target to the node names it stands for (its text, or matched addresses).
+        what: The plural noun used in messages, such as ``relations``.
+
+    Returns:
+        One error per operation with a cycle, naming the cycle.
+    """
+    found: list[Diagnostic] = []
+    by_op: dict[str, list[int]] = {}
+    for i, relation in enumerate(relations):
+        by_op.setdefault(relation.op, []).append(i)
+    for op, indexes in sorted(by_op.items()):
+        edges: dict[str, set[str]] = {}
+        owner: dict[tuple[str, str], int] = {}
+        for i in indexes:
+            for a, b in _chain_edges(relations[i]):
+                for x in keys(a):
+                    for y in keys(b):
+                        edges.setdefault(x, set()).add(y)
+                        owner.setdefault((x, y), i)
+        cycle = _find_cycle(edges)
+        if cycle is not None:
+            index = owner[cycle[-2], cycle[-1]]
+            message = f"{what} for {op} form a cycle: {' -> '.join(cycle)}"
+            found.append(Diagnostic(level="error", path=f"relations[{index}]", message=message))
+    return found
+
+
+def validate_against_graph(defs: CompiledDefinitions, graph: ResourceGraph) -> list[Diagnostic]:
+    """Check a compiled set against a scanned stack.
+
+    Args:
+        defs: The compiled definitions.
+        graph: The stack's resources by address.
+
+    Returns:
+        A warning for every target or weight that matches no resource, and an error for each
+        operation whose relations route around a cycle of resources.
+    """
+    out: list[Diagnostic] = []
+    resources = graph.resources
+    for i, relation in enumerate(defs.doc.relations):
+        for target, path in relation_targets(relation, i):
+            if not resolve_target(target, resources):
+                message = f"{target_key(target)} matches no resource in this scan"
+                out.append(Diagnostic(level="warning", path=path, message=message))
+        hops: list[tuple[Target, dict[str, float] | None, str]] = []
+        if relation.to is not None:
+            hops.append((relation.to, relation.weights, f"relations[{i}]"))
+        then, hop_path = relation.then, f"relations[{i}].then"
+        while then is not None:
+            hops.append((then.to, then.weights, hop_path))
+            then, hop_path = then.then, f"{hop_path}.then"
+        for target, weights, path in hops:
+            matched = set(resolve_target(target, resources))
+            for address in sorted((weights or {}).keys() - matched):
+                message = f"{address} is not one of the matched targets"
+                out.append(Diagnostic(level="warning", path=f"{path}.weights", message=message))
+    out += cycle_errors(defs.doc.relations, lambda t: resolve_target(t, resources), "targets")
+    return out

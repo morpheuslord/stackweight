@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pytest
+
+from stackweight.load.definitions import CompiledDefinitions, compile_definitions
+from stackweight.models.parsed_stack import ParsedStack
+from stackweight.models.resource import Resource
+
+FIXTURES = Path(__file__).parent.parent / "fixtures"
+
+
+@dataclass
+class SimpleGraph:
+    """Resources by address; enough of a graph for target resolution."""
+
+    resources: dict[str, Resource] = field(default_factory=dict)
+
+
+@pytest.fixture(scope="session")
+def dating_yaml() -> str:
+    return (FIXTURES / "definitions" / "dating_app.yaml").read_text()
+
+
+@pytest.fixture(scope="session")
+def dating_defs(dating_yaml: str) -> CompiledDefinitions:
+    return compile_definitions(dating_yaml)
+
+
+@pytest.fixture(scope="session")
+def dating_stack() -> ParsedStack:
+    path = FIXTURES / "stacks" / "terraform" / "aws_dating_app" / "expected.parsed.json"
+    return ParsedStack.model_validate_json(path.read_text())
+
+
+@pytest.fixture
+def graph(dating_stack: ParsedStack) -> SimpleGraph:
+    return SimpleGraph({r.address: r for r in dating_stack.resources})
