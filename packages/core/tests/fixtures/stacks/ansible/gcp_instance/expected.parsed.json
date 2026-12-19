@@ -126,14 +126,17 @@
           },
           "reason": null,
           "source": "code",
-          "value": {
-            "auto_delete": true,
-            "boot": true,
-            "initialize_params": {
-              "disk_size_gb": 20,
-              "source_image": "projects/debian-cloud/global/images/family/debian-12"
+          "value": [
+            {
+              "initialize_params": [
+                {
+                  "image": "projects/debian-cloud/global/images/family/debian-12",
+                  "size": 20,
+                  "type": null
+                }
+              ]
             }
-          }
+          ]
         },
         "machine_type": {
           "origin": {
@@ -358,10 +361,12 @@
           },
           "reason": null,
           "source": "code",
-          "value": {
-            "availability_type": "REGIONAL",
-            "tier": "db-custom-2-7680"
-          }
+          "value": [
+            {
+              "availability_type": "REGIONAL",
+              "tier": "db-custom-2-7680"
+            }
+          ]
         }
       },
       "conditional": false,
@@ -476,11 +481,13 @@
           },
           "reason": null,
           "source": "code",
-          "value": {
-            "enabled": true,
-            "max_node_count": 5,
-            "min_node_count": 1
-          }
+          "value": [
+            {
+              "enabled": true,
+              "max_node_count": 5,
+              "min_node_count": 1
+            }
+          ]
         },
         "cluster": {
           "origin": {
@@ -516,10 +523,12 @@
           },
           "reason": null,
           "source": "code",
-          "value": {
-            "disk_size_gb": 100,
-            "machine_type": "e2-standard-4"
-          }
+          "value": [
+            {
+              "disk_size_gb": 100,
+              "machine_type": "e2-standard-4"
+            }
+          ]
         },
         "node_count": {
           "origin": {

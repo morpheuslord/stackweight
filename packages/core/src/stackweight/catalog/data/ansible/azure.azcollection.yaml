@@ -147,7 +147,7 @@ modules:
       size: vm_size
       admin_username: admin_username
       source_image_reference: image
-      os_disk: "{{ {'storage_account_type': args.managed_disk_type | default('Standard_LRS'), 'disk_size_gb': args.os_disk_size_gb | default(none)} }}"
+      os_disk: "{{ [{'storage_account_type': args.managed_disk_type | default('Standard_LRS'), 'disk_size_gb': args.os_disk_size_gb | default(none)}] }}"
       zone: "{{ args.zones | first if args.zones is defined and args.zones else omit }}"
       location: location
     skip_when: {state: [absent]}

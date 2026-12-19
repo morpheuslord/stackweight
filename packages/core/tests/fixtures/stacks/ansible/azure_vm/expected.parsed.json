@@ -717,10 +717,12 @@
           },
           "reason": null,
           "source": "code",
-          "value": {
-            "disk_size_gb": 64,
-            "storage_account_type": "Premium_LRS"
-          }
+          "value": [
+            {
+              "disk_size_gb": 64,
+              "storage_account_type": "Premium_LRS"
+            }
+          ]
         },
         "resource_group_name": {
           "origin": {
@@ -841,10 +843,12 @@
           },
           "reason": null,
           "source": "code",
-          "value": {
-            "disk_size_gb": 64,
-            "storage_account_type": "Premium_LRS"
-          }
+          "value": [
+            {
+              "disk_size_gb": 64,
+              "storage_account_type": "Premium_LRS"
+            }
+          ]
         },
         "resource_group_name": {
           "origin": {

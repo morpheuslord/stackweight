@@ -47,7 +47,8 @@ modules:
       name: name
       machine_type: machine_type
       zone: zone
-      boot_disk: "{{ args.disks | selectattr('boot', 'defined') | selectattr('boot') | list | first | default(omit) if args.disks is defined else omit }}"
+      # Terraform's shape: boot_disk[0].initialize_params[0].{size,type,image}.
+      boot_disk: "{{ [{'initialize_params': [{'size': (args.disks | selectattr('boot', 'defined') | selectattr('boot') | list | first).initialize_params.disk_size_gb | default(none), 'type': (args.disks | selectattr('boot', 'defined') | selectattr('boot') | list | first).initialize_params.disk_type | default(none), 'image': (args.disks | selectattr('boot', 'defined') | selectattr('boot') | list | first).initialize_params.source_image | default(none)}]}] if args.disks is defined and (args.disks | selectattr('boot', 'defined') | selectattr('boot') | list) else omit }}"
       network_interface: network_interfaces
     skip_when: {state: [absent]}
     placement:
@@ -63,7 +64,7 @@ modules:
       name: name
       region: region
       database_version: database_version
-      settings: settings
+      settings: "{{ [args.settings] if args.settings is defined else omit }}"
     skip_when: {state: [absent]}
     placement:
       region: [region]
@@ -89,7 +90,7 @@ modules:
       initial_node_count: initial_node_count
       network: network
       subnetwork: subnetwork
-      node_config: node_config
+      node_config: "{{ [args.node_config] if args.node_config is defined else omit }}"
     skip_when: {state: [absent]}
     placement:
       zone: [location]
@@ -105,8 +106,8 @@ modules:
       cluster: cluster
       location: location
       node_count: initial_node_count
-      node_config: config
-      autoscaling: autoscaling
+      node_config: "{{ [args.config] if args.config is defined else omit }}"
+      autoscaling: "{{ [args.autoscaling] if args.autoscaling is defined else omit }}"
     skip_when: {state: [absent]}
     placement:
       zone: [location]
