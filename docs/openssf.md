@@ -1,71 +1,84 @@
 # OpenSSF Best Practices
 
-This page maps the OpenSSF Best Practices badge criteria at the **passing** level to where
-this repository meets them. It is kept up to date with the project.
+Stackweight holds the OpenSSF Best Practices **passing** badge:
+[project 18398](https://www.bestpractices.dev/projects/18398).
+
+This page records, criterion by criterion, how the repository meets each passing criterion.
+It is updated when the evidence changes. "No release yet" notes apply until the first
+tagged release.
 
 ## Basics
 
-| Criterion | Where it is met |
-|---|---|
-| Description of what the software does | `README.md`, documentation home page |
-| How to obtain, give feedback and contribute | `README.md`, `CONTRIBUTING.md`, issue templates in `.github/ISSUE_TEMPLATE/` |
-| Contribution requirements | `CONTRIBUTING.md` (coding rules, tests, commit format), pull request template |
-| FLOSS licence, in a standard location | Apache-2.0 in `LICENSE`; `THIRD_PARTY_NOTICES.md` |
-| Basic documentation and interface documentation | Documentation site (`docs/`, built by `.github/workflows/pages.yml`); docstrings on public APIs; `ParsedStack` JSON Schema |
-| Project sites use HTTPS | github.com and github.io |
-| Discussion mechanism | GitHub issues and pull requests (searchable, URL-addressable) |
-| Documentation in English | All documentation |
-| Maintained | Active commits on `main`; `GOVERNANCE.md` |
+| Criterion | Status | Evidence |
+|---|---|---|
+| `description_good` | Met | `README.md`; documentation home page |
+| `interact` | Met | `README.md` (install, issues, contributing); `CONTRIBUTING.md`; issue templates |
+| `contribution` | Met | `CONTRIBUTING.md` (pull requests, review, CI) |
+| `contribution_requirements` | Met | `CONTRIBUTING.md` "Rules for every change"; pull request template |
+| `floss_license`, `floss_license_osi` | Met | Apache-2.0 |
+| `license_location` | Met | `LICENSE` at the repository root |
+| `documentation_basics` | Met | Documentation site: install, Terraform parsing, architecture |
+| `documentation_interface` | Met | Reference pages: command line, Python API, ParsedStack format with the JSON Schema |
+| `sites_https` | Met | github.com, github.io and PyPI over HTTPS only |
+| `discussion` | Met | GitHub issues and pull requests |
+| `english` | Met | All documentation and issue templates are in English |
+| `maintained` | Met | Active commits on `main`; `GOVERNANCE.md` |
 
 ## Change control
 
-| Criterion | Where it is met |
-|---|---|
-| Public version-controlled repository with history | github.com/morpheuslord/stackweight (git) |
-| Interim versions, not only releases | Every change is committed to `main` |
-| Unique version numbers, semantic versioning | `packages/core/src/stackweight/version.py`; SemVer per `docs/RELEASING.md` |
-| Releases tagged | Signed `vX.Y.Z` tags per `docs/RELEASING.md` |
-| Release notes, including fixed vulnerabilities | `CHANGELOG.md` (Keep a Changelog); release workflow; `SECURITY.md` disclosure section |
+| Criterion | Status | Evidence |
+|---|---|---|
+| `repo_public`, `repo_track`, `repo_distributed` | Met | Public git repository on GitHub |
+| `repo_interim` | Met | Every change lands on `main` between releases |
+| `version_unique` | Met | Single version in `packages/core/src/stackweight/version.py`; the release workflow refuses a tag that does not match it |
+| `version_semver` | Met | Semantic Versioning (`docs/RELEASING.md`) |
+| `version_tags` | Met from the first release | Releases are signed `vX.Y.Z` tags (`docs/RELEASING.md`); no release yet |
+| `release_notes` | Met | `CHANGELOG.md` (Keep a Changelog, human written); the release workflow refuses to release without a changelog section and uses it as the GitHub release notes |
+| `release_notes_vulns` | N/A until a vulnerability is fixed | `docs/RELEASING.md` requires fixed vulnerabilities with their advisory or CVE id under "Security" |
 
 ## Reporting
 
-| Criterion | Where it is met |
-|---|---|
-| Bug report process and tracker | GitHub issues with the bug report template |
-| Responses to bug reports and enhancement requests | Maintainer triage; `GOVERNANCE.md` |
-| Publicly archived reports | GitHub issues |
-| Vulnerability report process, private reporting | `SECURITY.md` (GitHub private vulnerability reporting, email fallback); issue template config links it |
-| Initial response to vulnerability reports within 14 days | `SECURITY.md` commits to 7 days |
+| Criterion | Status | Evidence |
+|---|---|---|
+| `report_process` | Met | https://github.com/morpheuslord/stackweight/issues with the bug report form |
+| `report_tracker` | Met | GitHub issues |
+| `report_responses`, `enhancement_responses` | Met | No bug reports or enhancement requests have been filed yet; the maintainer triages new ones (`GOVERNANCE.md`) |
+| `report_archive` | Met | https://github.com/morpheuslord/stackweight/issues?q=is%3Aissue |
+| `vulnerability_report_process` | Met | `SECURITY.md` |
+| `vulnerability_report_private` | Met | GitHub private vulnerability reporting, email fallback (`SECURITY.md`) |
+| `vulnerability_report_response` | Met | `SECURITY.md` commits to acknowledgement within 7 days |
 
 ## Quality
 
-| Criterion | Where it is met |
-|---|---|
-| Working build system using common FLOSS tools | uv and hatchling for Python, pnpm and Next.js for the web app |
-| Automated test suite, documented how to run | pytest, Vitest; `CONTRIBUTING.md` "Development setup" |
-| Tests cover most of the code | Coverage floor 90 percent for `packages/core`, enforced in CI |
-| Continuous integration | `.github/workflows/ci.yml` on every push and pull request |
-| Policy that new functionality gets tests | `CONTRIBUTING.md` "Tests"; pull request template checklist |
-| Evidence tests are added | Test-first commit history; tests next to every module |
-| Compiler and linter warnings enabled and fixed | ruff (strict rule set), mypy `--strict`, ESLint strict type-checked, TypeScript `strict`; CI fails on warnings |
+| Criterion | Status | Evidence |
+|---|---|---|
+| `build`, `build_common_tools`, `build_floss_tools` | Met | `uv build` (hatchling) for Python, `pnpm build` (Next.js) for the web app; all FLOSS |
+| `test`, `test_invocation` | Met | `uv run pytest`, `pnpm test` (Vitest); documented in `CONTRIBUTING.md` |
+| `test_most` | Met | Core line coverage above 90 percent, enforced in CI |
+| `test_continuous_integration` | Met | `.github/workflows/ci.yml` on every push and pull request |
+| `test_policy`, `tests_documented_added` | Met | `CONTRIBUTING.md` "Tests" (test first); pull request template checklist |
+| `tests_are_added` | Met | Every feature commit adds tests beside the code (see the git history) |
+| `warnings`, `warnings_fixed`, `warnings_strict` | Met | ruff with a wide rule set, mypy `--strict`, TypeScript `strict`, ESLint strict type-checked, `--max-warnings 0`; CI fails on any warning |
 
 ## Security
 
-| Criterion | Where it is met |
-|---|---|
-| Secure design knowledge | `docs/security-model.md` |
-| Common errors avoided | Safe extraction, safe YAML, sandboxed expressions, input limits (`docs/security-model.md`) |
-| Cryptography | Only published algorithms from maintained libraries (planned server: Argon2id, Fernet through `cryptography`, `secrets` for tokens); no home-made cryptography |
-| Delivery protected against MITM | GitHub over HTTPS; PyPI Trusted Publishing; signed commits and tags |
-| Vulnerabilities fixed within 60 days | `SECURITY.md` "What to expect" |
-| No leaked credentials | Gitleaks in pre-commit and CI; `.gitignore` excludes env files and keys |
+| Criterion | Status | Evidence |
+|---|---|---|
+| `know_secure_design`, `know_common_errors` | Met | The maintainer is a security engineer (CEH, CND); `docs/security-model.md` lists the threats and controls |
+| `crypto_published`, `crypto_call`, `crypto_floss`, `crypto_keylength`, `crypto_working`, `crypto_weaknesses`, `crypto_pfs`, `crypto_password_storage`, `crypto_random` | N/A today | The software released so far stores no passwords, makes no keys or tokens and uses no cryptography for security. The planned server will use Argon2id (`argon2-cffi`) for passwords, Fernet (`cryptography`) for secrets at rest and `secrets` for tokens; these become Met when it lands |
+| `delivery_mitm` | Met | Source, docs and packages are delivered only over HTTPS; commits and tags are signed |
+| `delivery_unsigned` | Met | No hash is fetched over HTTP anywhere. CI tools are installed from hash-pinned requirement files (`tools/ci/`) with `--require-hashes`; the Gitleaks image is pinned by digest; actions are pinned by commit SHA. Releases ship `SHA256SUMS` only next to Sigstore build provenance and PyPI attestations (`docs/verifying-releases.md`) |
+| `vulnerabilities_fixed_60_days`, `vulnerabilities_critical_fixed` | Met | No open vulnerabilities; `SECURITY.md` commits to fixes within 60 days; pip-audit, `pnpm audit` and Dependabot run continuously |
+| `no_leaked_credentials` | Met | Gitleaks in pre-commit and CI over the full history; `.gitignore` excludes env files and keys |
 
 ## Analysis
 
-| Criterion | Where it is met |
-|---|---|
-| Static analysis before release, looking for vulnerabilities | CodeQL (`codeql.yml`), Semgrep with `p/python` and `p/owasp-top-ten`, ruff security rules (`S`), mypy |
-| Static analysis findings fixed | CI fails on findings; alerts are fixed on `main` |
-| Dynamic analysis | Hypothesis property-based and fuzz tests on the archive extractor, YAML loader, expression engine and units |
-| Dependency vulnerability scanning | pip-audit and `pnpm audit` in CI; Dependabot with a 7-day cooldown |
-| Supply chain posture | OpenSSF Scorecard (`scorecard.yml`); actions pinned by commit SHA |
+| Criterion | Status | Evidence |
+|---|---|---|
+| `static_analysis`, `static_analysis_common_vulnerabilities` | Met | CodeQL (`codeql.yml`), Semgrep with `p/python` and `p/owasp-top-ten`, ruff security rules (`S`), mypy `--strict` |
+| `static_analysis_fixed` | Met | Findings are fixed on `main` (for example the CodeQL regular expression alert) |
+| `static_analysis_often` | Met | On every push to `main`, every pull request, and weekly |
+| `dynamic_analysis` | Met | Hypothesis property-based and fuzz tests on the archive extractor, YAML loader, expression engine and units |
+| `dynamic_analysis_unsafe` | N/A | The project's code is Python and TypeScript |
+| `dynamic_analysis_enable_assertions` | Met | Tests run with Python assertions enabled and Hypothesis health checks on |
+| `dynamic_analysis_fixed` | Met | Fuzz findings are fixed before commit (for example the extractor's header-offset errors) |

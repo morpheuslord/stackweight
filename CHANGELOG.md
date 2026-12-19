@@ -46,7 +46,17 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - Seven-day dependency cooldown for uv, npm, pnpm and Dependabot, and Dependabot updates for
   the web app.
 
+- Reference documentation for the command line, the Python API and the ParsedStack format,
+  and a page on verifying releases.
+- Release workflow: `SHA256SUMS`, Sigstore build provenance attestations, a GitHub release
+  with notes taken from this changelog, and PEP 740 attestations on PyPI.
+- OpenSSF Best Practices passing badge (project 18398) with criterion-by-criterion evidence
+  in `docs/openssf.md`.
+
 ### Fixed
+
+- The pip-audit job exported an empty requirements file and so audited nothing; it now
+  audits every workspace package and dependency group with hashes.
 
 - The web app's coverage and unknowns drawer was missing from the repository because an
   ignore rule matched every `coverage` folder; the components are restored with tests.
@@ -54,5 +64,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   backtrack on long runs of newlines (CodeQL alert).
 
 ### Security
+
+- CI tools (Semgrep, pip-audit, twine) are installed from hash-pinned requirement files with
+  `--require-hashes`, and the Gitleaks image is pinned by digest.
 
 - Security policy states supported versions, response and fix times, disclosure and scope.

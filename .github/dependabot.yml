@@ -27,3 +27,12 @@ updates:
     groups:
       web:
         patterns: ["*"]
+  - package-ecosystem: pip
+    directory: /tools/ci
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      ci-tools:
+        patterns: ["*"]

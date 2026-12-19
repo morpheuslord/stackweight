@@ -17,7 +17,10 @@ PyPI uploads use Trusted Publishing.
 
 ## Cutting a release
 
-1. Set the version in `packages/core/src/stackweight/version.py` and commit it to `main`.
+1. Set the version in `packages/core/src/stackweight/version.py`, rename the
+   `## [Unreleased]` heading in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD` (list any fixed
+   vulnerabilities with their advisory or CVE id under `### Security`), add a fresh
+   `## [Unreleased]` heading above it, and commit both to `main`.
 2. Wait for CI on that commit to pass.
 3. Create and push a signed tag that matches the version:
 
@@ -28,6 +31,11 @@ PyPI uploads use Trusted Publishing.
 
 4. Approve the `pypi` environment deployment when the workflow asks.
 5. Check the result: `pip install stackweight==0.0.1a1 && stackweight --version`.
+
+The workflow verifies the tag and the changelog section, runs the tests, builds the wheel and
+sdist, writes `SHA256SUMS`, creates a Sigstore build provenance attestation, publishes a
+GitHub release with the changelog section as its notes, and then publishes to PyPI with
+PEP 740 attestations. How users verify each artifact is in `docs/verifying-releases.md`.
 
 The workflow stops at the first failing job. A tag that does not match the package version
 fails the `verify` job before anything is built.

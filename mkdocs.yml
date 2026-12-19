@@ -50,6 +50,10 @@ nav:
       - Install and try it: getting-started/install.md
       - Parse a Terraform stack: getting-started/terraform.md
       - Web app (mock mode): getting-started/web.md
+  - Reference:
+      - Command line: reference/cli.md
+      - Python API: reference/python-api.md
+      - ParsedStack format: reference/parsed-stack.md
   - Concepts:
       - Architecture: architecture.md
       - Security model: security-model.md
@@ -59,6 +63,7 @@ nav:
       - Code of conduct: project/code-of-conduct.md
       - Security policy: project/security.md
       - Releasing: RELEASING.md
+      - Verifying releases: verifying-releases.md
       - OpenSSF Best Practices: openssf.md
       - Changelog: project/changelog.md
   - Decisions:

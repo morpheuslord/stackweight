@@ -80,17 +80,24 @@ jobs:
           python-version: "3.13"
       - name: Gitleaks
         run: >
-          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1
+          docker run --rm -v "$PWD:/repo"
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
           git /repo --redact --verbose --exit-code 1
+      - name: Install scanners from hash-pinned requirements
+        run: |
+          uv venv --python 3.13 "$RUNNER_TEMP/semgrep"
+          uv pip install --python "$RUNNER_TEMP/semgrep" --require-hashes -r tools/ci/semgrep.txt
+          uv venv --python 3.13 "$RUNNER_TEMP/pip-audit"
+          uv pip install --python "$RUNNER_TEMP/pip-audit" --require-hashes -r tools/ci/pip-audit.txt
       - name: Semgrep
         run: >
-          uvx --from semgrep==1.190.0 semgrep scan
+          "$RUNNER_TEMP/semgrep/bin/semgrep" scan
           --config p/python --config p/owasp-top-ten
           --error --metrics off --exclude apps/web/node_modules
       - name: pip-audit
         run: |
-          uv export --no-dev --no-emit-workspace --no-hashes --format requirements-txt > requirements-audit.txt
-          uvx pip-audit==2.10.1 --strict --disable-pip --no-deps -r requirements-audit.txt
+          uv export --all-packages --all-groups --no-emit-workspace --format requirements-txt > requirements-audit.txt
+          "$RUNNER_TEMP/pip-audit/bin/pip-audit" --strict --disable-pip -r requirements-audit.txt
 
   web:
     name: Web app
