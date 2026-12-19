@@ -6,7 +6,7 @@ from typing import Annotated
 
 import typer
 
-from stackweight.cli.catalog_cmd import schema_app
+from stackweight.cli.catalog_cmd import catalog_app, schema_app
 from stackweight.version import __version__
 
 app = typer.Typer(
@@ -16,6 +16,7 @@ app = typer.Typer(
     add_completion=False,
 )
 app.add_typer(schema_app, name="schema")
+app.add_typer(catalog_app, name="catalog")
 
 
 def _version_callback(value: bool) -> None:

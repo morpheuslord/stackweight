@@ -1,0 +1,216 @@
+"""Cross-file checks over loaded catalog content."""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Iterator
+from pathlib import PurePosixPath
+from typing import Final
+
+from stackweight.catalog.content import CatalogContent, CatalogIssue, Located
+from stackweight.catalog.filters import cached_expression, filter_problem, template_sources
+from stackweight.catalog.schema import PROVIDER_PREFIXES, CostComponent
+from stackweight.expr import ExpressionError
+
+COMPONENT_ROOTS: Final = frozenset({"attrs", "usage", "unit_bytes", "region", "zone", "spec"})
+"""Names a cost model component's CEL may read."""
+HIDDEN_RESOURCE_ROOTS: Final = frozenset({"resource", "usage", "unit_bytes"})
+"""Names a resource-scope hidden rule's CEL may read."""
+HIDDEN_FLOW_ROOTS: Final = frozenset({"flow", "unit_bytes"})
+"""Names a flow-scope hidden rule's CEL may read."""
+DEFAULT_ROOTS: Final = frozenset({"attrs", "region"})
+"""Names a default rule's ``when`` may read."""
+EXPANSION_ROOTS: Final = frozenset({"attrs", "region", "zone"})
+"""Names an expansion rule's ``when`` may read."""
+
+
+def validate_content(content: CatalogContent) -> list[CatalogIssue]:
+    """Return every cross-file problem in ``content``; schema problems are found at load."""
+    issues: list[CatalogIssue] = []
+    issues += _check_cost_models(content)
+    issues += _check_hidden(content)
+    issues += _check_rules(content)
+    issues += _check_usage_keys(content)
+    return issues
+
+
+def _prefix_ok(provider: str, type_name: str) -> bool:
+    return type_name.startswith(PROVIDER_PREFIXES.get(provider, ()))
+
+
+def _type_issue(located: Located[object], type_name: str) -> list[CatalogIssue]:
+    if _prefix_ok(located.provider, type_name):
+        return []
+    return [CatalogIssue(located.path, f"type {type_name} does not belong to {located.provider}")]
+
+
+def _cel(path: str, where: str, source: str, roots: frozenset[str]) -> Iterator[CatalogIssue]:
+    try:
+        expression = cached_expression(source)
+    except ExpressionError as e:
+        yield CatalogIssue(path, f"{where}: {e.message}")
+        return
+    for ref in sorted(expression.references):
+        root = ref.split(".", 1)[0]
+        if root not in roots:
+            allowed = ", ".join(sorted(roots))
+            yield CatalogIssue(path, f"{where}: reads {root!r}; it may read only {allowed}")
+
+
+def _component(
+    path: str, owner: str, component: CostComponent, roots: frozenset[str]
+) -> Iterator[CatalogIssue]:
+    where = f"{owner} component {component.id}"
+    sources = [("quantity", component.quantity)]
+    if component.when is not None:
+        sources.append(("when", component.when))
+    for key, value in sorted(component.price.filters.items()):
+        problem = filter_problem(value)
+        if problem is not None:
+            yield CatalogIssue(path, f"{where}: filter {key}: {problem}")
+            continue
+        sources.extend((f"filter {key}", s) for s in template_sources(value))
+    for label, source in sources:
+        yield from _cel(path, f"{where} {label}", source, roots)
+        yield from _usage_refs(path, f"{where} {label}", source, component)
+
+
+def _usage_refs(
+    path: str, where: str, source: str, component: CostComponent
+) -> Iterator[CatalogIssue]:
+    try:
+        refs = cached_expression(source).references
+    except ExpressionError:
+        return
+    for ref in sorted(refs):
+        parts = ref.split(".")
+        if parts[0] == "usage" and len(parts) > 1 and parts[1] not in component.usage_keys:
+            yield CatalogIssue(path, f"{where}: reads usage.{parts[1]}, not in usage_keys")
+
+
+def _check_cost_models(content: CatalogContent) -> list[CatalogIssue]:
+    issues: list[CatalogIssue] = []
+    counts = Counter(c.item.type for c in content.cost_models)
+    free = {t for f in content.free for t in f.item.types}
+    for located in content.cost_models:
+        model = located.item
+        if PurePosixPath(located.path).stem != model.type:
+            issues.append(CatalogIssue(located.path, f"file name must be {model.type}.yaml"))
+        if model.provider != located.provider:
+            msg = f"provider {model.provider} is in the {located.provider} folder"
+            issues.append(CatalogIssue(located.path, msg))
+        issues += _type_issue(located, model.type)
+        if counts[model.type] > 1:
+            issues.append(CatalogIssue(located.path, f"more than one cost model for {model.type}"))
+        if model.type in free:
+            msg = f"{model.type} has a cost model and is also listed as free"
+            issues.append(CatalogIssue(located.path, msg))
+        for component in model.components:
+            issues += _component(located.path, model.type, component, COMPONENT_ROOTS)
+    return issues
+
+
+def _check_hidden(content: CatalogContent) -> list[CatalogIssue]:
+    issues: list[CatalogIssue] = []
+    counts = Counter(h.item.id for h in content.hidden)
+    for located in content.hidden:
+        rule = located.item
+        if counts[rule.id] > 1:
+            issues.append(CatalogIssue(located.path, f"rule id {rule.id} is used more than once"))
+        if rule.provider != located.provider:
+            msg = f"rule {rule.id} is for {rule.provider} but sits in {located.provider}"
+            issues.append(CatalogIssue(located.path, msg))
+        for type_name in rule.applies_to:
+            if not (rule.scope == "flow" and type_name == "*"):
+                issues += _type_issue(located, type_name)
+        roots = HIDDEN_FLOW_ROOTS if rule.scope == "flow" else HIDDEN_RESOURCE_ROOTS
+        issues += _cel(located.path, f"rule {rule.id} when", rule.when, roots)
+        for component in rule.components:
+            issues += _component(located.path, f"rule {rule.id}", component, roots)
+    return issues
+
+
+def _check_rules(content: CatalogContent) -> list[CatalogIssue]:
+    issues: list[CatalogIssue] = []
+    seen: set[tuple[object, ...]] = set()
+
+    def once(path: str, key: tuple[object, ...], label: str) -> None:
+        if key in seen:
+            issues.append(CatalogIssue(path, f"{label} is declared more than once"))
+        seen.add(key)
+
+    expansion_ids = Counter(e.item.id for e in content.expansions)
+    for exp in content.expansions:
+        rule = exp.item
+        if expansion_ids[rule.id] > 1:
+            issues.append(CatalogIssue(exp.path, f"rule id {rule.id} is used more than once"))
+        issues += _type_issue(exp, rule.type) + _type_issue(exp, rule.derived_type)
+        issues += _cel(exp.path, f"expansion {rule.id} when", rule.when, EXPANSION_ROOTS)
+        once(
+            exp.path, ("expansion", rule.type, rule.name_suffix), f"{rule.type}#{rule.name_suffix}"
+        )
+    for default in content.defaults:
+        d = default.item
+        issues += _type_issue(default, d.type)
+        if d.when is not None:
+            where = f"default {d.type}.{d.attribute} when"
+            issues += _cel(default.path, where, d.when, DEFAULT_ROOTS)
+        once(
+            default.path,
+            ("default", d.type, d.attribute, d.when),
+            f"default {d.type}.{d.attribute}",
+        )
+    for edge in content.edges:
+        e = edge.item
+        issues += _type_issue(edge, e.type)
+        once(edge.path, ("edge", e.type, e.attribute), f"edge rule {e.type}.{e.attribute}")
+    for mapping in content.usage_maps:
+        m = mapping.item
+        issues += _type_issue(mapping, m.type)
+        key = ("usage", m.type, m.dimension, m.usage_key)
+        once(mapping.path, key, f"usage mapping {m.type} {m.dimension} to {m.usage_key}")
+    for assumption in content.assumptions:
+        a = assumption.item
+        issues += _type_issue(assumption, a.type)
+        once(assumption.path, ("assumption", a.type), f"assumption for {a.type}")
+    for free in content.free:
+        for type_name in free.item.types:
+            issues += _type_issue(free, type_name)
+            once(free.path, ("free", type_name), f"free type {type_name}")
+    for manual in content.manual_keys:
+        once(manual.path, ("manual", manual.item.key), f"manual usage key {manual.item.key}")
+    return issues
+
+
+def _check_usage_keys(content: CatalogContent) -> list[CatalogIssue]:
+    """Every usage key a type reads needs a mapping for that type or a manual entry."""
+    issues: list[CatalogIssue] = []
+    manual = {m.item.key for m in content.manual_keys}
+    mapped = {(m.item.type, m.item.usage_key) for m in content.usage_maps}
+    read: set[tuple[str, str]] = set()
+    for located in content.cost_models:
+        for component in located.item.components:
+            for key in component.usage_keys:
+                read.add((located.item.type, key))
+                if key not in manual and (located.item.type, key) not in mapped:
+                    msg = (
+                        f"usage key {key} has no usage mapping for {located.item.type} "
+                        "and is not in manual_usage_keys.yaml"
+                    )
+                    issues.append(CatalogIssue(located.path, msg))
+    for hidden in content.hidden:
+        rule = hidden.item
+        for component in rule.components:
+            for key in component.usage_keys:
+                types = [t for t in rule.applies_to if t != "*"]
+                read.update((t, key) for t in types)
+                missing = [t for t in types if (t, key) not in mapped]
+                if key not in manual and (missing or not types):
+                    msg = f"rule {rule.id}: usage key {key} has no usage mapping or manual entry"
+                    issues.append(CatalogIssue(hidden.path, msg))
+    for mapping in content.usage_maps:
+        m = mapping.item
+        if (m.type, m.usage_key) not in read:
+            msg = f"usage mapping for {m.type} fills {m.usage_key}, which nothing reads"
+            issues.append(CatalogIssue(mapping.path, msg))
+    return issues

@@ -1,0 +1,4 @@
+# Usage keys that users enter by hand, or that come from somewhere other than a usage
+# mapping. Every usage key a cost model reads needs a usage mapping for its type or an
+# entry here.
+[]

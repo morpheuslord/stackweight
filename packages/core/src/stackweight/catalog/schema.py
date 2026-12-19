@@ -1,0 +1,330 @@
+"""The catalog's data model: cost models, defaults, expansions, hidden-cost rules and more.
+
+Every model forbids unknown keys, so a typo in a catalog file is an error instead of a silent
+no-op. CEL strings are kept as text here; :meth:`stackweight.catalog.loader.Catalog.validate`
+compiles them.
+
+Evaluation contexts (the names a CEL string may read):
+
+- cost component ``quantity``, ``when`` and price filter templates: ``attrs`` (the resource's
+  attributes as plain values), ``usage`` (monthly usage figures named in ``usage_keys``),
+  ``unit_bytes``, ``region``, ``zone`` and ``spec`` (the instance specification from the
+  price source: ``vcpu``, ``memory_gib``);
+- hidden rule with ``scope: resource``: ``resource`` (``type``, ``attrs``, ``zone``,
+  ``region``), ``usage`` and ``unit_bytes``;
+- hidden rule with ``scope: flow``: ``flow`` (``bytes_per_month``, ``source_zone``,
+  ``target_zone``, ``source_type``, ``target_type``, ``via_type``, ``crosses_zone``,
+  ``leaves_provider``) and ``unit_bytes``;
+- default rule ``when``: ``attrs`` and ``region``;
+- expansion rule ``when``: ``attrs``, ``region`` and ``zone``.
+
+Numbers read from these names reach CEL as doubles; see :mod:`stackweight.expr.expression`.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+from typing import Annotated, Final, Literal, Self
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    HttpUrl,
+    field_validator,
+    model_validator,
+)
+
+from stackweight.models.graph import EdgeKind
+from stackweight.models.values import JSONValue
+from stackweight.pricing.selector import PriceSelector
+from stackweight.units import HOURS_PER_MONTH, SECONDS_PER_MONTH
+
+__all__ = [
+    "PROVIDER_PREFIXES",
+    "CostComponent",
+    "CostModel",
+    "DataSourceAssumption",
+    "DefaultRule",
+    "EdgeRule",
+    "ExpansionRule",
+    "FreeTypes",
+    "HiddenRule",
+    "ManualUsageKey",
+    "PriceSelector",
+    "ProviderName",
+    "UsageMapping",
+]
+
+type ProviderName = Literal["aws", "azure", "gcp"]
+
+PROVIDER_PREFIXES: Final[dict[str, tuple[str, ...]]] = {
+    "aws": ("aws_",),
+    "azure": ("azurerm_", "azapi_"),
+    "gcp": ("google_",),
+}
+"""Resource type prefixes that belong to each provider."""
+
+_ID: Final = re.compile(r"^[a-z0-9][a-z0-9_.\-]*$")
+_KEY: Final = re.compile(r"^[a-z][a-z0-9_]*$")
+_NAMED_FACTORS: Final[dict[str, float]] = {
+    "SECONDS_PER_MONTH": float(SECONDS_PER_MONTH),
+    "HOURS_PER_MONTH": float(HOURS_PER_MONTH),
+}
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+def _check_id(value: str) -> str:
+    if not _ID.match(value):
+        msg = f"{value!r} must be lower case letters, digits, '_', '.' or '-'"
+        raise ValueError(msg)
+    return value
+
+
+def _check_key(value: str) -> str:
+    if not _KEY.match(value):
+        msg = f"{value!r} must be a lower case identifier"
+        raise ValueError(msg)
+    return value
+
+
+type RuleId = Annotated[str, AfterValidator(_check_id)]
+type Key = Annotated[str, AfterValidator(_check_key)]
+
+
+class CostComponent(_Model):
+    """One priced part of a resource, such as instance hours or data processed.
+
+    Attributes:
+        id: Unique within its cost model or hidden rule.
+        unit: The unit of ``quantity`` as shown to users (``hour``, ``GB``, ``request``).
+        unit_bytes: Bytes in one unit, for byte quantities; exposed to CEL as ``unit_bytes``.
+        quantity: CEL giving the monthly quantity in ``unit``.
+        usage_keys: Usage figures the quantity reads; a component with any is a usage cost.
+        price: How to find the unit price in a price snapshot.
+        when: CEL condition; the component is skipped when it is false.
+        filters_checked: The day the price filters were last checked against a live price
+            list. Components without it are listed for checking in the coverage report.
+    """
+
+    id: RuleId
+    unit: str
+    unit_bytes: int | None = Field(default=None, gt=0)
+    quantity: str
+    usage_keys: list[Key] = []
+    price: PriceSelector
+    when: str | None = None
+    filters_checked: date | None = None
+
+    @field_validator("usage_keys")
+    @classmethod
+    def _keys(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            msg = "usage_keys has a repeated key"
+            raise ValueError(msg)
+        return value
+
+    @property
+    def category(self) -> Literal["fixed", "usage"]:
+        """``usage`` when the quantity depends on usage figures, otherwise ``fixed``."""
+        return "usage" if self.usage_keys else "fixed"
+
+
+def _unique_component_ids(components: list[CostComponent]) -> list[CostComponent]:
+    seen: set[str] = set()
+    for component in components:
+        if component.id in seen:
+            msg = f"component id {component.id!r} is used more than once"
+            raise ValueError(msg)
+        seen.add(component.id)
+    return components
+
+
+type Components = Annotated[
+    list[CostComponent], Field(min_length=1), AfterValidator(_unique_component_ids)
+]
+
+
+class CostModel(_Model):
+    """How to price one resource type.
+
+    Attributes:
+        type: The canonical (Terraform) resource type.
+        provider: The cloud provider.
+        references: The provider's pricing or documentation pages the model was written from.
+        derived_from_infracost: Whether the model follows an Infracost cost model.
+        components: The priced parts.
+    """
+
+    type: str
+    provider: ProviderName
+    references: list[HttpUrl] = Field(min_length=1)
+    derived_from_infracost: bool = False
+    components: Components
+
+
+class DefaultRule(_Model):
+    """A value the provider uses when the code leaves an attribute unset.
+
+    Attributes:
+        type: The resource type.
+        attribute: Attribute name, or a dotted path into the first nested block
+            (``root_block_device.volume_size``).
+        value: The value applied.
+        source: ``default`` for a documented provider default; ``assumed`` when the real
+            value depends on something the code cannot show.
+        reason: Why the value is assumed; required for ``assumed``.
+        reference: The provider page that documents the default.
+        when: CEL condition; the default applies only when it is true.
+    """
+
+    type: str
+    attribute: str
+    value: JSONValue
+    source: Literal["default", "assumed"]
+    reason: str | None = None
+    reference: HttpUrl
+    when: str | None = None
+
+    @model_validator(mode="after")
+    def _reason_when_assumed(self) -> Self:
+        if self.source == "assumed" and not self.reason:
+            msg = "reason is required when source is assumed"
+            raise ValueError(msg)
+        return self
+
+
+class ExpansionRule(_Model):
+    """A derived resource that a configuration implies, such as a database standby.
+
+    Attributes:
+        id: Unique rule id.
+        type: The parent resource type.
+        when: CEL condition over the parent.
+        derived_type: The derived resource's type.
+        name_suffix: Appended to the parent address after ``#``.
+        placement: ``other_zone`` (one node in a zone other than the parent's),
+            ``per_subnet_zone`` (one node per zone of the parent's subnets) or ``same``.
+        cost: ``parent`` when the parent's cost model already prices the node, ``self``
+            when the derived node is priced by its own cost model.
+        reference: The provider page that documents the implied resource.
+    """
+
+    id: RuleId
+    type: str
+    when: str
+    derived_type: str
+    name_suffix: Key
+    placement: Literal["other_zone", "per_subnet_zone", "same"]
+    cost: Literal["parent", "self"] = "parent"
+    reference: HttpUrl
+
+
+class HiddenRule(_Model):
+    """Extra line items that configuration or topology implies.
+
+    Attributes:
+        id: Unique rule id, such as ``aws.public_ipv4``.
+        provider: The cloud provider.
+        scope: ``resource`` rules run per resource; ``flow`` rules run per data flow.
+        applies_to: Resource types; for ``flow`` scope, source types or ``"*"``.
+        when: CEL condition; the rule fires when it is true.
+        components: The line items the rule adds.
+        explanation: Plain words shown in the UI.
+        reference: The provider page that documents the charge.
+    """
+
+    id: RuleId
+    provider: ProviderName
+    scope: Literal["resource", "flow"]
+    applies_to: list[str] = Field(min_length=1)
+    when: str
+    components: Components
+    explanation: str = Field(min_length=1)
+    reference: HttpUrl
+
+
+class EdgeRule(_Model):
+    """A network relationship a type declares through one of its attributes.
+
+    Attributes:
+        type: The resource type holding the attribute.
+        attribute: The attribute whose references become edges (``subnet_id``).
+        kind: The edge kind to add.
+        placement_from: An attribute of the target that gives this resource's zone, such as
+            ``availability_zone``.
+    """
+
+    type: str
+    attribute: str
+    kind: EdgeKind
+    placement_from: str | None = None
+
+
+class UsageMapping(_Model):
+    """Turns a load engine demand dimension into a monthly usage figure.
+
+    Attributes:
+        type: The resource type.
+        dimension: The demand dimension, such as ``object_put_per_s``.
+        usage_key: The cost model usage key it fills.
+        factor: Multiplier from the dimension's unit to the monthly quantity. The names
+            ``SECONDS_PER_MONTH`` and ``HOURS_PER_MONTH`` are accepted.
+    """
+
+    type: str
+    dimension: Key
+    usage_key: Key
+    factor: float = Field(gt=0)
+
+    @field_validator("factor", mode="before")
+    @classmethod
+    def _named_factor(cls, value: object) -> object:
+        if isinstance(value, str) and value in _NAMED_FACTORS:
+            return _NAMED_FACTORS[value]
+        return value
+
+
+class DataSourceAssumption(_Model):
+    """Values assumed for a data source that would otherwise need a live lookup.
+
+    Attributes:
+        type: The data source type, such as ``aws_availability_zones``.
+        attributes: The assumed attribute values.
+        reason: Why the values are assumed, shown with every use.
+        reference: The provider page the assumption follows.
+    """
+
+    type: str
+    attributes: dict[str, JSONValue]
+    reason: str = Field(min_length=1)
+    reference: HttpUrl
+
+
+class FreeTypes(_Model):
+    """Resource types that cost nothing by themselves.
+
+    Attributes:
+        references: Provider pages stating the types carry no charge.
+        types: The resource types.
+    """
+
+    references: list[HttpUrl] = Field(min_length=1)
+    types: list[str]
+
+
+class ManualUsageKey(_Model):
+    """A usage key that users enter by hand or that comes from somewhere other than a mapping.
+
+    Attributes:
+        key: The usage key.
+        description: What the figure is and its unit, shown next to the input field.
+    """
+
+    key: Key
+    description: str = Field(min_length=1)

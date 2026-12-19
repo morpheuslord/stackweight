@@ -1,0 +1,261 @@
+"""Load catalog files from a directory and answer lookups by resource type.
+
+Layout of a catalog directory::
+
+    manual_usage_keys.yaml          usage keys entered by hand (list of ManualUsageKey)
+    <provider>/                     aws, azure or gcp; other directories are ignored
+        costmodels/<type>.yaml      one CostModel per file, named after its type
+        defaults/*.yaml             lists of DefaultRule
+        expansions/*.yaml           lists of ExpansionRule
+        hidden/*.yaml               lists of HiddenRule
+        free.yaml                   FreeTypes
+        edges.yaml                  list of EdgeRule
+        usage_map.yaml              list of UsageMapping
+        assumptions.yaml            list of DataSourceAssumption
+
+Loading never raises for a bad file: the problem is kept and reported by
+:meth:`Catalog.validate`, so one command lists every problem at once.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Iterable
+from pathlib import Path
+from typing import Any, Final, get_args
+
+from pydantic import BaseModel, ValidationError
+
+from stackweight.catalog.content import CatalogContent, CatalogIssue, Located
+from stackweight.catalog.schema import (
+    CostModel,
+    DataSourceAssumption,
+    DefaultRule,
+    EdgeRule,
+    ExpansionRule,
+    FreeTypes,
+    HiddenRule,
+    ManualUsageKey,
+    ProviderName,
+    UsageMapping,
+)
+from stackweight.catalog.validate import validate_content
+from stackweight.errors import StackweightError
+from stackweight.yamlsafe import load_yaml
+
+BUILTIN_DIR: Final = Path(__file__).with_name("data")
+PROVIDERS: Final[tuple[str, ...]] = get_args(ProviderName.__value__)
+_LIST_DIRS: Final[dict[str, type[BaseModel]]] = {
+    "defaults": DefaultRule,
+    "expansions": ExpansionRule,
+    "hidden": HiddenRule,
+}
+_LIST_FILES: Final[dict[str, type[BaseModel]]] = {
+    "edges.yaml": EdgeRule,
+    "usage_map.yaml": UsageMapping,
+    "assumptions.yaml": DataSourceAssumption,
+}
+
+
+class Catalog:
+    """Cost models and rules keyed by canonical resource type.
+
+    Build with :meth:`load_builtin` or :meth:`load_dir`.
+    """
+
+    def __init__(self, content: CatalogContent) -> None:
+        """Index loaded content; use :meth:`load_builtin` or :meth:`load_dir` instead."""
+        self._content = content
+        self._cost_models = {c.item.type: c.item for c in content.cost_models}
+        self._defaults = _by_type(content.defaults)
+        self._expansions = _by_type(content.expansions)
+        self._edges = _by_type(content.edges)
+        self._usage_maps = _by_type(content.usage_maps)
+        self._assumptions = {a.item.type: a.item for a in content.assumptions}
+        self._free = frozenset(t for f in content.free for t in f.item.types)
+        self._hidden = sorted((h.item for h in content.hidden), key=lambda r: r.id)
+
+    @classmethod
+    def load_builtin(cls) -> Catalog:
+        """Load the catalog shipped with the package."""
+        return cls.load_dir(BUILTIN_DIR)
+
+    @classmethod
+    def load_dir(cls, path: Path) -> Catalog:
+        """Load a catalog directory; see the module docstring for its layout.
+
+        Raises:
+            StackweightError: When ``path`` is not a directory.
+        """
+        if not path.is_dir():
+            msg = f"catalog directory not found: {path}"
+            raise StackweightError(msg)
+        content = CatalogContent()
+        manual = path / "manual_usage_keys.yaml"
+        if manual.is_file():
+            content.manual_keys.extend(_read_list(path, manual, "", ManualUsageKey, content))
+        for provider in PROVIDERS:
+            if (path / provider).is_dir():
+                _load_provider(path, provider, content)
+        return cls(content)
+
+    @property
+    def content(self) -> CatalogContent:
+        """Everything loaded, with file paths; used by validation and reports."""
+        return self._content
+
+    def cost_model(self, type: str) -> CostModel | None:
+        """Return the cost model for ``type``, or ``None``."""
+        return self._cost_models.get(type)
+
+    def cost_models(self) -> list[CostModel]:
+        """Return every cost model, sorted by type."""
+        return [self._cost_models[t] for t in sorted(self._cost_models)]
+
+    def defaults(self, type: str) -> list[DefaultRule]:
+        """Return the provider defaults for ``type``, in file order."""
+        return list(self._defaults.get(type, ()))
+
+    def expansions(self, type: str) -> list[ExpansionRule]:
+        """Return the expansion rules for parent ``type``."""
+        return list(self._expansions.get(type, ()))
+
+    def hidden_rules(self, provider: str | None = None) -> list[HiddenRule]:
+        """Return hidden-cost rules sorted by id, optionally for one provider."""
+        return [r for r in self._hidden if provider is None or r.provider == provider]
+
+    def edge_rules(self, type: str) -> list[EdgeRule]:
+        """Return the edge rules declared for ``type``."""
+        return list(self._edges.get(type, ()))
+
+    def usage_mappings(self, type: str) -> list[UsageMapping]:
+        """Return the usage mappings declared for ``type``."""
+        return list(self._usage_maps.get(type, ()))
+
+    def is_free(self, type: str) -> bool:
+        """Whether ``type`` is listed as costing nothing by itself."""
+        return type in self._free
+
+    def free_types(self) -> frozenset[str]:
+        """Return every free type."""
+        return self._free
+
+    def data_source_assumption(self, type: str) -> DataSourceAssumption | None:
+        """Return the assumed values for data source ``type``, or ``None``."""
+        return self._assumptions.get(type)
+
+    def manual_usage_keys(self) -> list[ManualUsageKey]:
+        """Return the usage keys documented as manual input, in file order."""
+        return [m.item for m in self._content.manual_keys]
+
+    def known_types(self) -> frozenset[str]:
+        """Return every type with a cost model or listed as free."""
+        return frozenset(self._cost_models) | self._free
+
+    def validate(self) -> list[CatalogIssue]:
+        """Check the whole catalog and return every problem, sorted by file.
+
+        Checks: files load and match the schema, every CEL string compiles and reads only
+        the names its context provides, ids are unique, types match their provider, and
+        every usage key has a usage mapping or is documented as manual input.
+        """
+        issues = list(self._content.issues) + validate_content(self._content)
+        return sorted(set(issues), key=lambda i: (i.path, i.message))
+
+
+def _by_type[T: (DefaultRule, ExpansionRule, EdgeRule, UsageMapping)](
+    items: Iterable[Located[T]],
+) -> dict[str, list[T]]:
+    out: dict[str, list[T]] = defaultdict(list)
+    for located in items:
+        out[located.item.type].append(located.item)
+    return dict(out)
+
+
+def _load_provider(root: Path, provider: str, content: CatalogContent) -> None:
+    base = root / provider
+    expected = {"costmodels", "free.yaml", *_LIST_DIRS, *_LIST_FILES}
+    for entry in sorted(base.iterdir()):
+        if entry.name not in expected:
+            content.issues.append(CatalogIssue(_rel(root, entry), "unexpected file or folder"))
+    for path in _yaml_files(base / "costmodels", root, content):
+        model = _read_one(root, path, CostModel, content)
+        if model is not None:
+            content.cost_models.append(Located(_rel(root, path), provider, model))
+    for name, model_type in _LIST_DIRS.items():
+        for path in _yaml_files(base / name, root, content):
+            items = _read_list(root, path, provider, model_type, content)
+            getattr(content, "hidden" if name == "hidden" else name).extend(items)
+    for name, model_type in _LIST_FILES.items():
+        if (base / name).is_file():
+            items = _read_list(root, base / name, provider, model_type, content)
+            attr = {"edges.yaml": "edges", "usage_map.yaml": "usage_maps"}.get(name, "assumptions")
+            getattr(content, attr).extend(items)
+    if (base / "free.yaml").is_file():
+        free = _read_one(root, base / "free.yaml", FreeTypes, content)
+        if free is not None:
+            content.free.append(Located(_rel(root, base / "free.yaml"), provider, free))
+
+
+def _yaml_files(folder: Path, root: Path, content: CatalogContent) -> list[Path]:
+    if not folder.is_dir():
+        return []
+    files = []
+    for path in sorted(folder.iterdir()):
+        if path.suffix == ".yaml" and path.is_file():
+            files.append(path)
+        else:
+            content.issues.append(CatalogIssue(_rel(root, path), "expected a .yaml file"))
+    return files
+
+
+def _rel(root: Path, path: Path) -> str:
+    return path.relative_to(root).as_posix()
+
+
+def _parse_file(root: Path, path: Path, content: CatalogContent) -> Any:  # noqa: ANN401
+    try:
+        return load_yaml(path.read_text(encoding="utf-8"))
+    except (StackweightError, UnicodeDecodeError) as e:
+        content.issues.append(CatalogIssue(_rel(root, path), f"cannot load: {e}"))
+        return None
+
+
+def _read_one[M: BaseModel](
+    root: Path, path: Path, model: type[M], content: CatalogContent
+) -> M | None:
+    data = _parse_file(root, path, content)
+    if data is None:
+        return None
+    try:
+        return model.model_validate(data)
+    except ValidationError as e:
+        content.issues.extend(_schema_issues(_rel(root, path), e))
+        return None
+
+
+def _read_list[M: BaseModel](
+    root: Path, path: Path, provider: str, model: type[M], content: CatalogContent
+) -> list[Located[M]]:
+    data = _parse_file(root, path, content)
+    rel = _rel(root, path)
+    if data is None:
+        return []
+    if not isinstance(data, list):
+        content.issues.append(CatalogIssue(rel, "expected a list of entries"))
+        return []
+    out: list[Located[M]] = []
+    for index, entry in enumerate(data):
+        try:
+            out.append(Located(rel, provider, model.model_validate(entry)))
+        except ValidationError as e:
+            content.issues.extend(_schema_issues(rel, e, prefix=f"entry {index + 1}: "))
+    return out
+
+
+def _schema_issues(rel: str, error: ValidationError, prefix: str = "") -> list[CatalogIssue]:
+    issues = []
+    for item in error.errors(include_url=False, include_input=False):
+        where = ".".join(str(p) for p in item["loc"]) or "file"
+        issues.append(CatalogIssue(rel, f"{prefix}{where}: {item['msg']}"))
+    return issues
