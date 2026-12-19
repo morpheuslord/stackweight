@@ -332,8 +332,9 @@ function estimateMock(
         reason: cost === null ? (s.reason ?? null) : null,
       });
     }
+    // A missing usage figure leaves the resource priced on an assumption; any other gap leaves it unpriced.
     const state: PricingState =
-      unpriced && monthly === 0
+      unpriced && unpriced !== "usage_not_provided"
         ? "unpriced"
         : ASSUMED.has(r.address) || unpriced
           ? "priced_with_assumptions"

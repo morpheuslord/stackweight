@@ -44,8 +44,8 @@ export interface FlowEdgeData extends Record<string, unknown> {
 export type FlowEdge = Edge<FlowEdgeData>;
 
 export const NODE_SIZE = {
-  resource: { width: 184, height: 68 },
-  derived: { width: 184, height: 68 },
+  resource: { width: 188, height: 84 },
+  derived: { width: 188, height: 84 },
   external: { width: 132, height: 52 },
   chip: { width: 168, height: 40 },
 } as const;

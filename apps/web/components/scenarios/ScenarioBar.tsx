@@ -1,0 +1,144 @@
+"use client";
+
+import { BandSwatch } from "@/components/ui/BandSwatch";
+import { Button } from "@/components/ui/Button";
+import { Select } from "@/components/ui/Field";
+import { RangeRule } from "@/components/ui/RangeRule";
+import { Ring } from "@/components/ui/Ring";
+import type { Evaluation, GraphView, Scenario } from "@/lib/api/types";
+import { cn } from "@/lib/cn";
+import { count, money, percent } from "@/lib/format";
+import { bandOf } from "@/lib/lenses/bands";
+import { CompareToggle } from "./CompareToggle";
+
+interface ScenarioBarProps {
+  scenarios: Scenario[];
+  scenarioId: string;
+  onScenario: (id: string) => void;
+  compareWith: string | null;
+  onCompare: (id: string | null) => void;
+  evaluation: Evaluation | undefined;
+  view: GraphView | undefined;
+  pending: boolean;
+  dirty: boolean;
+  canSave: boolean;
+  unknownCount: number;
+  onOpenCoverage: () => void;
+  onSaveAs: () => void;
+  onReset: () => void;
+}
+
+/** Scenario selection, compare, and the three readouts: total with range, coverage, first bottleneck. */
+export function ScenarioBar(p: ScenarioBarProps) {
+  const est = p.evaluation?.estimate;
+  const first = p.evaluation?.load.bottlenecks[0];
+  const firstLabel = first
+    ? (p.view?.resources.find((r) => r.address === first.address)?.label ?? first.address)
+    : null;
+  return (
+    <div className="flex flex-wrap items-stretch gap-x-6 gap-y-3 border-b border-line bg-surface px-4 py-2.5">
+      <div className="flex items-end gap-3">
+        <div className="flex flex-col gap-1">
+          <label htmlFor="scenario" className="text-caption text-ink-3">
+            Scenario
+          </label>
+          <Select
+            id="scenario"
+            value={p.scenarioId}
+            onChange={(e) => {
+              p.onScenario(e.target.value);
+            }}
+            className="w-[220px]"
+          >
+            {p.scenarios.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <CompareToggle
+          scenarios={p.scenarios.filter((s) => s.id !== p.scenarioId)}
+          value={p.compareWith}
+          onChange={p.onCompare}
+        />
+      </div>
+      <div
+        className={cn("flex items-stretch gap-6 transition-opacity", p.pending && "opacity-55")}
+        aria-busy={p.pending}
+      >
+        <div className="border-l border-line pl-6">
+          <span className="text-caption text-ink-3">Monthly</span>
+          <span className="type-figure block text-h1" data-testid="monthly-total">
+            {est ? money(est.total_monthly) : "…"}
+          </span>
+          {est ? (
+            <RangeRule
+              low={est.range.low}
+              expected={est.total_monthly}
+              high={est.range.high}
+              className="block w-[140px]"
+            />
+          ) : null}
+        </div>
+        <button
+          type="button"
+          onClick={p.onOpenCoverage}
+          className="flex items-center gap-2.5 rounded-control border-l border-line pr-2 pl-6 text-left hover:bg-surface-2"
+        >
+          {est ? (
+            <Ring
+              value={est.coverage.score}
+              size={42}
+              label={`Coverage ${percent(est.coverage.score)}`}
+            />
+          ) : null}
+          <span>
+            <span className="block text-caption text-ink-3">Coverage</span>
+            <span className="block text-caption font-medium text-accent underline underline-offset-4">
+              {p.unknownCount} {p.unknownCount === 1 ? "item" : "items"} to review
+            </span>
+          </span>
+        </button>
+        <div className="border-l border-line pl-6">
+          <span className="text-caption text-ink-3">First bottleneck</span>
+          {first && firstLabel ? (
+            <>
+              <span
+                className={cn(
+                  "type-figure flex items-center gap-1.5 text-h3",
+                  first.utilisation > 0.9 ? "text-band-high" : "text-ink",
+                )}
+              >
+                <BandSwatch band={bandOf(first.utilisation)} />
+                {firstLabel} {first.dimension}, {percent(first.utilisation)}
+              </span>
+              <span className="text-caption text-ink-2">
+                {first.saturation_driver_value !== null
+                  ? `saturates at ${count(first.saturation_driver_value)} users`
+                  : "does not saturate in the sweep"}
+              </span>
+            </>
+          ) : (
+            <span className="block text-caption text-ink-2">None assessable</span>
+          )}
+        </div>
+      </div>
+      <div className="ml-auto flex items-center gap-2">
+        <span role="status" className="text-caption text-ink-3">
+          {p.pending ? "Updating" : ""}
+        </span>
+        {p.dirty ? (
+          <Button size="sm" variant="ghost" onClick={p.onReset}>
+            Discard changes
+          </Button>
+        ) : null}
+        {p.canSave ? (
+          <Button size="sm" variant={p.dirty ? "primary" : "secondary"} onClick={p.onSaveAs}>
+            Save as scenario
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
