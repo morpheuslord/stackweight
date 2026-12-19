@@ -11,13 +11,24 @@ interface MeterProps {
   name: string;
   className?: string;
   ticks?: boolean;
+  /** Recede the bar (not the printed figure), for faded diagram nodes. */
+  muted?: boolean;
 }
 
 /**
  * The gauge used across the app. Bands are told apart three ways: colour, the hatch
  * (solid, single, cross) and the printed percentage.
  */
-export function Meter({ value, band, segments, label, name, className, ticks = true }: MeterProps) {
+export function Meter({
+  value,
+  band,
+  segments,
+  label,
+  name,
+  className,
+  ticks = true,
+  muted = false,
+}: MeterProps) {
   const width = `${String(Math.min(1, Math.max(0, value)) * 100)}%`;
   return (
     <div className={cn("flex items-center gap-2", className)}>
@@ -28,7 +39,10 @@ export function Meter({ value, band, segments, label, name, className, ticks = t
         aria-valuemax={100}
         aria-valuenow={Math.round(Math.min(value, 1) * 100)}
         aria-valuetext={label}
-        className="relative h-[7px] flex-1 overflow-hidden rounded-[2px] bg-surface-3"
+        className={cn(
+          "relative h-[7px] flex-1 overflow-hidden rounded-[2px] bg-surface-3",
+          muted && "opacity-40 grayscale",
+        )}
       >
         {segments?.length ? (
           <div className="flex h-full" style={{ width }}>

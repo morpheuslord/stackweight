@@ -64,7 +64,7 @@ export function ScenarioBar(p: ScenarioBarProps) {
         />
       </div>
       <div
-        className={cn("flex items-stretch gap-6 transition-opacity", p.pending && "opacity-55")}
+        className={cn("flex items-stretch gap-6 transition-opacity", p.pending && "opacity-70")}
         aria-busy={p.pending}
       >
         <div className="border-l border-line pl-6">

@@ -98,6 +98,8 @@ Accessibility
 - Visible 2 px focus ring in the accent colour on every interactive element.
 - Bands use colour, hatch pattern and a printed percentage. Chart series use ECharts decal
   patterns and every chart has a visually hidden data table linked by aria-describedby.
+- Faded diagram nodes (Bottlenecks lens) recede through a quieter frame and a muted
+  meter, never through text opacity, so their names and figures keep AA contrast.
 - The diagram is operable by keyboard: arrow keys move the selection between resources,
   Enter opens the inspector, Escape clears it, and the search box jumps to a resource.
 - Tabs follow the WAI-ARIA pattern (arrow keys, Home, End); the drawer is a native modal

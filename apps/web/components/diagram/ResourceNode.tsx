@@ -32,7 +32,8 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
         derived ? "border-dashed border-line-strong" : "border-line-strong",
         style.outline && "outline-2 outline-offset-2 outline-band-high",
         selected && "ring-2 ring-accent ring-offset-2 ring-offset-canvas",
-        (style.faded || excluded) && "opacity-40",
+        // Faded nodes recede through a quieter frame and muted meter, while their text keeps AA contrast.
+        (style.faded || excluded) && "border-line bg-surface-2 shadow-none",
       )}
     >
       <Handle
@@ -42,7 +43,14 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
         isConnectable={false}
       />
       <div className="flex items-baseline justify-between gap-2">
-        <span className="type-heading truncate text-body text-ink">{r.label}</span>
+        <span
+          className={cn(
+            "type-heading truncate text-body",
+            style.faded || excluded ? "text-ink-3" : "text-ink",
+          )}
+        >
+          {r.label}
+        </span>
         {style.rank ? (
           <span
             className="rounded-chip bg-band-high px-1 text-micro font-bold text-surface"
@@ -62,6 +70,7 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
       </div>
       {style.bar ? (
         <Meter
+          muted={Boolean(style.faded)}
           value={style.bar.value}
           band={style.bar.band}
           segments={style.bar.segments}
