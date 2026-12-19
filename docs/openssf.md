@@ -67,7 +67,7 @@ tagged release.
 | `know_secure_design`, `know_common_errors` | Met | The maintainer is a security engineer (CEH, CND); `docs/security-model.md` lists the threats and controls |
 | `crypto_published`, `crypto_call`, `crypto_floss`, `crypto_keylength`, `crypto_working`, `crypto_weaknesses`, `crypto_pfs`, `crypto_password_storage`, `crypto_random` | N/A today | The software released so far stores no passwords, makes no keys or tokens and uses no cryptography for security. The planned server will use Argon2id (`argon2-cffi`) for passwords, Fernet (`cryptography`) for secrets at rest and `secrets` for tokens; these become Met when it lands |
 | `delivery_mitm` | Met | Source, docs and packages are delivered only over HTTPS; commits and tags are signed |
-| `delivery_unsigned` | Met | No hash is fetched over HTTP anywhere. CI tools are installed from hash-pinned requirement files (`tools/ci/`) with `--require-hashes`; the Gitleaks image is pinned by digest; actions are pinned by commit SHA. Releases ship `SHA256SUMS` only next to Sigstore build provenance and PyPI attestations (`docs/verifying-releases.md`) |
+| `delivery_unsigned` | Met | No hash is fetched over HTTP anywhere. CI tools are installed from hash-pinned requirement files (`tools/ci/`) with `--require-hashes`; the Gitleaks image is pinned by digest; actions are pinned by commit SHA. Releases ship `SHA256SUMS` only next to Sigstore signature bundles, build provenance and PyPI attestations (`docs/verifying-releases.md`) |
 | `vulnerabilities_fixed_60_days`, `vulnerabilities_critical_fixed` | Met | No open vulnerabilities; `SECURITY.md` commits to fixes within 60 days; pip-audit, `pnpm audit` and Dependabot run continuously |
 | `no_leaked_credentials` | Met | Gitleaks in pre-commit and CI over the full history; `.gitignore` excludes env files and keys |
 
@@ -78,7 +78,7 @@ tagged release.
 | `static_analysis`, `static_analysis_common_vulnerabilities` | Met | CodeQL (`codeql.yml`), Semgrep with `p/python` and `p/owasp-top-ten`, ruff security rules (`S`), mypy `--strict` |
 | `static_analysis_fixed` | Met | Findings are fixed on `main` (for example the CodeQL regular expression alert) |
 | `static_analysis_often` | Met | On every push to `main`, every pull request, and weekly |
-| `dynamic_analysis` | Met | Hypothesis property-based and fuzz tests on the archive extractor, YAML loader, expression engine and units |
+| `dynamic_analysis` | Met | Coverage-guided Atheris fuzzing of the archive extractor, YAML loader, expression engine and Terraform parser (`fuzz/`, `.github/workflows/fuzz.yml`: every change to the core and weekly), plus Hypothesis property-based tests |
 | `dynamic_analysis_unsafe` | N/A | The project's code is Python and TypeScript |
 | `dynamic_analysis_enable_assertions` | Met | Tests run with Python assertions enabled and Hypothesis health checks on |
 | `dynamic_analysis_fixed` | Met | Fuzz findings are fixed before commit (for example the extractor's header-offset errors) |

@@ -19,6 +19,8 @@ ones planned for the server.
   is not kept.
 - **Sandboxed expressions.** CEL expressions have limits on source length, nesting and
   evaluation cost, and only an allow-listed set of functions with no I/O.
+- **Fuzzing.** Atheris fuzz targets exercise the extractor, YAML loader, expression engine
+  and Terraform parser on every core change and weekly.
 - **Supply chain.** CI pins every action by commit SHA and runs Gitleaks, Semgrep,
   pip-audit, CodeQL and OpenSSF Scorecard. New dependency versions wait 7 days before they
   are used. Commits are signed.

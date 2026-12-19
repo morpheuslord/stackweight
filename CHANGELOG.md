@@ -53,6 +53,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - OpenSSF Best Practices passing badge (project 18398) with criterion-by-criterion evidence
   in `docs/openssf.md`.
 
+- Atheris fuzz targets for the archive extractor, YAML loader, expression engine and
+  Terraform parser, run on every core change and weekly (`fuzz/`).
+- Release assets are signed with Sigstore (`*.sigstore.json` bundles).
+
 ### Fixed
 
 - The pip-audit job exported an empty requirements file and so audited nothing; it now

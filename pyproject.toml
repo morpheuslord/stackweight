@@ -54,6 +54,7 @@ convention = "google"
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101", "D", "ANN", "S603", "S607", "S108", "S311"]
 "tests/**" = ["S101", "D", "ANN", "S603", "S607"]
+"fuzz/**" = ["S101", "N802"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["stackweight", "stackweight_server"]

@@ -1,0 +1,54 @@
+name: Fuzz
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "packages/core/src/**"
+      - "fuzz/**"
+      - ".github/workflows/fuzz.yml"
+  push:
+    branches: [main]
+    paths:
+      - "packages/core/src/**"
+      - "fuzz/**"
+      - ".github/workflows/fuzz.yml"
+  schedule:
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: Fuzz ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [archive, yaml, expression, terraform]
+    env:
+      SECONDS_PER_TARGET: ${{ github.event_name == 'schedule' && '600' || '60' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv sync --frozen
+      - name: Install Atheris (hash-pinned)
+        run: uv pip install --require-hashes -r tools/ci/atheris.txt
+      - name: Run fuzz target
+        run: |
+          mkdir -p crashes
+          uv run --frozen python "fuzz/fuzz_${{ matrix.target }}.py" \
+            -max_total_time="$SECONDS_PER_TARGET" -rss_limit_mb=2048 \
+            -artifact_prefix=crashes/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: crashes-${{ matrix.target }}
+          path: crashes/
+          retention-days: 30

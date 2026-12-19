@@ -8,7 +8,7 @@ is built on a developer machine. Each artifact can be verified before you use it
 | Artifact | Where | How to verify |
 |---|---|---|
 | Wheel and sdist | PyPI (`stackweight`) | PEP 740 attestations from Trusted Publishing |
-| Wheel, sdist and `SHA256SUMS` | GitHub release assets | Sigstore build provenance attestation, then checksums |
+| Wheel, sdist and `SHA256SUMS` | GitHub release assets | Sigstore signature bundles (`*.sigstore.json`) and build provenance attestations, then checksums |
 | Source | Signed git tag `vX.Y.Z` | `git tag -v` |
 
 Checksums alone are never treated as proof: `SHA256SUMS` is only trusted after the files it
@@ -27,6 +27,15 @@ sha256sum --check SHA256SUMS
 
 `gh attestation verify` checks the Sigstore signature and that the file was built by this
 repository's release workflow.
+
+Each asset also has a `.sigstore.json` bundle next to it. To verify one without the GitHub CLI:
+
+```sh
+python -m pip install sigstore
+python -m sigstore verify github stackweight-0.0.1a1-py3-none-any.whl \
+  --cert-identity "https://github.com/morpheuslord/stackweight/.github/workflows/release.yml@refs/tags/v0.0.1a1" \
+  --repository morpheuslord/stackweight
+```
 
 ## Verify the PyPI package
 
