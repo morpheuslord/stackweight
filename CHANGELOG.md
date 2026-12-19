@@ -40,6 +40,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   checked for unit mistakes, unknown drivers, relation cycles and targets missing from a scan.
 - Load drivers and action rates: per-entity rates normalised to per second, scenario driver
   values, a driver scale and an hourly time profile, with a derivation trace for every figure.
+- Benchmark entries with a cited source and retrieval date, matched to resources by the most
+  specific configuration, with project results layered over the library, capacity formulas
+  from instance specifications, and importers for pgbench, sysbench, k6 and JMeter output.
 - Web app on mock data: sign-in with TOTP and SSO variants, projects list, project home with
   uploads and agent setup, the scan workspace (diagram, lenses, inspector, drivers, charts,
   coverage and unknowns drawer), the definitions editor, project access and agent keys,

@@ -1,0 +1,4 @@
+Label,# Samples,Average,Min,Max,Std. Dev.,Error %,Throughput,Received KB/sec,Sent KB/sec,Avg. Bytes
+GET /messages,40000,32,4,900,20.11,0.10%,666.7/sec,320.5,80.1,492.0
+POST /messages,20000,45,6,1200,31.02,0.50%,333.3/sec,30.2,95.4,92.0
+TOTAL,60000,36,4,1200,25.71,0.23%,1000.0/sec,350.7,175.5,358.6

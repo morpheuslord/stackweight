@@ -1,0 +1,11 @@
+starting vacuum...end.
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: prepared
+number of clients: 8
+number of threads: 2
+duration: 30 s
+number of transactions actually processed: 600000
+latency average = 0.400 ms
+tps = 19950.000000 (including connections establishing)
+tps = 20000.000000 (excluding connections establishing)

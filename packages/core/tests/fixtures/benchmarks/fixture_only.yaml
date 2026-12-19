@@ -1,0 +1,37 @@
+# fixture-only: made-up capacities for tests. These numbers come from no benchmark and never ship.
+- id: fixture-only.aws.db.writes.generic
+  match: {provider: aws, type: aws_db_instance}
+  dimension: db_write_per_s
+  capacity: 1000
+  unit: ops/s
+  method: measured_public
+  source: {title: "fixture-only generic", url: "https://example.com/fixture", retrieved: 2026-01-01}
+- id: fixture-only.aws.db.writes.t3-medium
+  match: {provider: aws, type: aws_db_instance, instance_class: db.t3.medium}
+  dimension: db_write_per_s
+  capacity: 400
+  unit: ops/s
+  method: measured_public
+  source: {title: "fixture-only t3.medium", url: "https://example.com/fixture", retrieved: 2025-01-01}
+- id: fixture-only.aws.db.writes.t3-medium-newer
+  match: {provider: aws, type: aws_db_instance, instance_class: db.t3.medium}
+  dimension: db_write_per_s
+  capacity: 450
+  unit: ops/s
+  method: measured_public
+  source: {title: "fixture-only t3.medium newer", url: "https://example.com/fixture", retrieved: 2026-02-01}
+- id: fixture-only.aws.ec2.cpu
+  match: {provider: aws, type: aws_instance}
+  dimension: cpu_ms_per_s
+  formula: "spec.vcpu * 1000 * 0.8"
+  unit: ms/s
+  method: derived
+  source: {title: "fixture-only cpu", url: "https://example.com/fixture", retrieved: 2026-01-01}
+- id: fixture-only.aws.s3.puts
+  match: {provider: aws, type: aws_s3_bucket}
+  dimension: object_put_per_s
+  capacity: 3500
+  unit: ops/s
+  scope: per_prefix
+  method: vendor_documented
+  source: {title: "fixture-only s3", url: "https://example.com/fixture", retrieved: 2026-01-01}

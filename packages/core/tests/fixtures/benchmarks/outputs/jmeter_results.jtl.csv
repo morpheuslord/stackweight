@@ -1,0 +1,5 @@
+timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
+1734600000000,100,GET /messages,200,OK,Users 1-1,text,true,,512,120,4,4,http://api.test/messages,95,0,3
+1734600000500,200,GET /messages,200,OK,Users 1-2,text,true,,512,120,4,4,http://api.test/messages,190,0,2
+1734600001000,150,POST /messages,500,Server Error,Users 1-3,text,false,,64,300,4,4,http://api.test/messages,140,0,2
+1734600001500,500,GET /messages,200,OK,Users 1-4,text,true,,512,120,4,4,http://api.test/messages,480,0,2
