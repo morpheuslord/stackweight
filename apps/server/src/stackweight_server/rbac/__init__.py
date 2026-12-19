@@ -1,1 +1,1 @@
-"""Role-based access control: permissions, policy and the authoriser."""
+"""Role-based access control: permissions, the role policy and the authoriser."""

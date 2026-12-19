@@ -139,3 +139,15 @@ async def session(app: object) -> AsyncIterator[AsyncSession]:
     factory = app.state.services.sessionmaker  # type: ignore[attr-defined]
     async with factory() as db:
         yield db
+
+
+@pytest.fixture
+async def db(database_url: str) -> AsyncIterator[AsyncSession]:
+    """A session on a fresh migrated database, without the application."""
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    engine = create_async_engine(database_url.replace("postgresql://", "postgresql+asyncpg://", 1))
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with factory() as session:
+        yield session
+    await engine.dispose()

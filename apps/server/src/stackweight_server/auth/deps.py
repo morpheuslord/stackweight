@@ -16,6 +16,7 @@ from stackweight_server.auth.sessions import SessionData
 from stackweight_server.db.models import User
 from stackweight_server.db.session import get_session
 from stackweight_server.problems import ForbiddenProblem, UnauthorizedProblem
+from stackweight_server.rbac.authorizer import Authorizer
 from stackweight_server.repositories.users import UserRepository
 from stackweight_server.state import AppServices
 
@@ -172,3 +173,11 @@ CurrentUser = Annotated[User, Depends(current_user)]
 EnrollingUser = Annotated[User, Depends(current_user_enrolling)]
 AuthDep = Annotated[Authentication, Depends(full_authentication)]
 EnrollingAuth = Annotated[Authentication, Depends(enrolling_authentication)]
+
+
+def get_authorizer(db: DbSession) -> Authorizer:
+    """Return an authoriser for this request; its permission lookups are cached."""
+    return Authorizer(db)
+
+
+AuthorizerDep = Annotated[Authorizer, Depends(get_authorizer)]

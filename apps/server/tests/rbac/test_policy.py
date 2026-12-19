@@ -1,0 +1,43 @@
+from pathlib import Path
+
+from server_support.markdown import read_markdown_table
+
+from stackweight_server.rbac.permissions import OrgRole, Permission, ProjectRole
+from stackweight_server.rbac.policy import (
+    AGENT_KEY_PERMISSIONS,
+    ORG_ROLE_PERMISSIONS,
+    PROJECT_PERMISSIONS,
+    PROJECT_ROLE_PERMISSIONS,
+    SUPERADMIN_PERMISSIONS,
+)
+
+SPEC_PATH = Path(__file__).parents[1] / "fixtures" / "permissions.md"
+
+
+def test_permission_matrix_matches_spec() -> None:
+    rows = read_markdown_table(SPEC_PATH, heading="3.4 Permissions")
+    assert len(rows) == 19
+    for row in rows:
+        perm = Permission(row["Permission"].strip("`"))
+        for role in ("owner", "admin", "member"):
+            if row[role] == "setting":
+                continue  # covered by test_member_project_create_setting
+            expected = row[role] == "yes"
+            assert (perm in ORG_ROLE_PERMISSIONS[OrgRole(role)]) is expected, (perm, role)
+        for role in ("maintainer", "editor", "viewer"):
+            expected = row[role] == "yes"
+            assert (perm in PROJECT_ROLE_PERMISSIONS[ProjectRole(role)]) is expected, (perm, role)
+    listed = {Permission(r["Permission"].strip("`")) for r in rows}
+    assert listed | SUPERADMIN_PERMISSIONS | AGENT_KEY_PERMISSIONS == set(Permission)
+
+
+def test_special_permission_sets() -> None:
+    assert {Permission.SCAN_SUBMIT} == AGENT_KEY_PERMISSIONS
+    assert {p.value for p in SUPERADMIN_PERMISSIONS} == {
+        "instance.pricing.refresh",
+        "instance.settings.update",
+        "instance.orgs.create",
+        "instance.users.manage",
+    }
+    for perms in PROJECT_ROLE_PERMISSIONS.values():
+        assert perms <= PROJECT_PERMISSIONS
