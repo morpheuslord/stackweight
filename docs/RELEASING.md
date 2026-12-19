@@ -1,0 +1,33 @@
+# Releasing Stackweight
+
+Releases are cut by the maintainer by pushing a signed tag. The release workflow
+(`.github/workflows/release.yml`) does everything else. No API tokens are stored anywhere:
+PyPI uploads use Trusted Publishing.
+
+## One-time setup (maintainer only)
+
+1. On pypi.org, add a pending trusted publisher for the project `stackweight`:
+   - owner `morpheuslord`, repository `stackweight`
+   - workflow `release.yml`
+   - environment `pypi`
+2. In the GitHub repository settings, create the environment `pypi` and add yourself as a
+   required reviewer, so every PyPI upload waits for your approval.
+3. Cut the first release (below) with version `0.0.1a1`. The first upload is what claims the
+   name on PyPI; the pending publisher alone does not.
+
+## Cutting a release
+
+1. Set the version in `packages/core/src/stackweight/version.py` and commit it to `main`.
+2. Wait for CI on that commit to pass.
+3. Create and push a signed tag that matches the version:
+
+   ```sh
+   git tag -s v0.0.1a1 -m "v0.0.1a1"
+   git push origin v0.0.1a1
+   ```
+
+4. Approve the `pypi` environment deployment when the workflow asks.
+5. Check the result: `pip install stackweight==0.0.1a1 && stackweight --version`.
+
+The workflow stops at the first failing job. A tag that does not match the package version
+fails the `verify` job before anything is built.
