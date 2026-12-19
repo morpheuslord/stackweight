@@ -1,0 +1,171 @@
+"""Stack kind detection: find the Terraform and Ansible roots in a directory tree.
+
+Detection reads files but never runs anything. Terraform module calls are found with a light
+scan for local ``source`` paths; full parsing happens in the Terraform parser. Symbolic links
+are never followed, so an extracted upload or a scanned directory cannot point detection at
+files outside its root.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from collections.abc import Iterable
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from stackweight.yamlsafe import MAX_YAML_BYTES, YamlLoadError, load_yaml
+
+_SKIPPED_DIRS = frozenset({".git", ".hg", ".svn"})
+_TERRAFORM_SUFFIXES = (".tf", ".tf.json")
+_YAML_SUFFIXES = (".yml", ".yaml")
+_DOWNLOADED_MODULES = ".terraform"
+_IMPORT_KEYS = frozenset({"import_playbook", "ansible.builtin.import_playbook"})
+_VAULT_HEADER = "$ANSIBLE_VAULT"
+# `source = "./x"` in HCL or `"source": "./x"` in JSON, for local paths only.
+_LOCAL_SOURCE = re.compile(r'(?:\bsource\s*=|"source"\s*:)\s*"(\.{1,2}(?:[/\\][^"\n]*)?)"')
+
+type StackKind = Literal["terraform", "ansible", "mixed", "empty"]
+
+
+class StackInventory(BaseModel):
+    """What a directory tree holds.
+
+    Attributes:
+        kind: ``terraform``, ``ansible``, ``mixed`` (both) or ``empty`` (neither).
+        terraform_roots: Directories with Terraform files that no other Terraform directory
+            calls as a local module, relative to the scanned root and sorted. Directories
+            under ``.terraform`` (downloaded modules) are never roots.
+        ansible_roots: Directories holding a playbook or an ``ansible.cfg``, relative to the
+            scanned root and sorted. A root inside another Ansible root is folded into it.
+        files_total: Regular files seen, linked files and version control metadata excluded.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kind: StackKind
+    terraform_roots: list[Path]
+    ansible_roots: list[Path]
+    files_total: int
+
+
+def detect_stack(root: Path) -> StackInventory:
+    """Detect the kind of stack under ``root`` and where its roots are.
+
+    Args:
+        root: The directory to scan, such as an extraction root or a local checkout.
+
+    Returns:
+        The stack kind, its Terraform and Ansible roots, and the file count.
+
+    Raises:
+        NotADirectoryError: ``root`` is not a directory.
+    """
+    base = root.resolve()
+    if not base.is_dir():
+        msg = f"not a directory: {root}"
+        raise NotADirectoryError(msg)
+    terraform: dict[Path, list[Path]] = {}
+    ansible: set[Path] = set()
+    files_total = 0
+    for directory, files in _walk(base):
+        files_total += len(files)
+        rel = directory.relative_to(base)
+        downloaded = _DOWNLOADED_MODULES in rel.parts
+        for path in files:
+            name = path.name
+            if name.endswith(_TERRAFORM_SUFFIXES) and not downloaded:
+                terraform.setdefault(rel, []).append(path)
+            elif name == "ansible.cfg" or (name.endswith(_YAML_SUFFIXES) and _is_playbook(path)):
+                ansible.add(rel)
+    terraform_roots = _terraform_roots(base, terraform)
+    ansible_roots = _outermost(ansible)
+    return StackInventory(
+        kind=_kind(bool(terraform_roots), bool(ansible_roots)),
+        terraform_roots=terraform_roots,
+        ansible_roots=ansible_roots,
+        files_total=files_total,
+    )
+
+
+def _walk(base: Path) -> Iterable[tuple[Path, list[Path]]]:
+    """Yield each directory with its regular files, never following links."""
+    for dirpath, dirnames, filenames in os.walk(base):  # followlinks is False by default
+        directory = Path(dirpath)
+        dirnames[:] = sorted(d for d in dirnames if d not in _SKIPPED_DIRS)
+        files = [directory / name for name in sorted(filenames)]
+        yield directory, [f for f in files if not f.is_symlink() and f.is_file()]
+
+
+def _terraform_roots(base: Path, dirs: dict[Path, list[Path]]) -> list[Path]:
+    calls: dict[Path, set[Path]] = {
+        d: _local_module_calls(base, d, files) & dirs.keys() for d, files in dirs.items()
+    }
+    called = {target for targets in calls.values() for target in targets}
+    roots = {d for d in dirs if d not in called}
+    reached = set(roots)
+    pending = list(roots)
+    while pending:
+        for target in calls[pending.pop()]:
+            if target not in reached:
+                reached.add(target)
+                pending.append(target)
+    # Directories reached from no root only call each other in a cycle; keep them visible.
+    return sorted(roots | (dirs.keys() - reached), key=Path.as_posix)
+
+
+def _local_module_calls(base: Path, directory: Path, files: list[Path]) -> set[Path]:
+    targets: set[Path] = set()
+    for path in files:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for match in _LOCAL_SOURCE.finditer(text):
+            source = match.group(1).replace("\\", "/")
+            target = Path(os.path.normpath(base / directory / source))
+            if target.is_relative_to(base) and (rel := target.relative_to(base)) != directory:
+                targets.add(rel)
+    return targets
+
+
+def _is_playbook(path: Path) -> bool:
+    """Whether ``path`` is a list of plays (each has ``hosts``) or playbook imports."""
+    if path.stat().st_size > MAX_YAML_BYTES:
+        return False
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return False
+    if text.lstrip().startswith(_VAULT_HEADER):
+        return False
+    try:
+        data: Any = load_yaml(text)
+    except YamlLoadError:
+        return False
+    return (
+        isinstance(data, list)
+        and bool(data)
+        and all(isinstance(play, dict) and _is_play(play) for play in data)
+    )
+
+
+def _is_play(play: dict[Any, Any]) -> bool:
+    return "hosts" in play or any(key in play for key in _IMPORT_KEYS)
+
+
+def _outermost(dirs: set[Path]) -> list[Path]:
+    kept: list[Path] = []
+    for d in sorted(dirs, key=lambda p: (len(p.parts), p.as_posix())):
+        if not any(d.is_relative_to(k) for k in kept):
+            kept.append(d)
+    return sorted(kept, key=Path.as_posix)
+
+
+def _kind(has_terraform: bool, has_ansible: bool) -> StackKind:
+    if has_terraform and has_ansible:
+        return "mixed"
+    if has_terraform:
+        return "terraform"
+    if has_ansible:
+        return "ansible"
+    return "empty"
