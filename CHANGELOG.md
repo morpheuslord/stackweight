@@ -105,6 +105,19 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - Atheris fuzz target for the Ansible parser.
 - Release assets are signed with Sigstore (`*.sigstore.json` bundles).
 
+- Server database layer: SQLAlchemy models for every table, the initial Alembic migration,
+  UUIDv7 keys (ADR-0003) and one repository per aggregate.
+- Server sign-in: email and password, sessions, sign-out, password change, and the
+  `stackweight-server migrate` and `stackweight-server create-superadmin` commands.
+- TOTP second factor with recovery codes, and an organisation setting that requires it.
+- Single sign-on through OpenID Connect, linking accounts by provider identity or verified
+  email, with sign-up only for organisations that allow it.
+- Role-based access control: the permission table from the design, organisation roles,
+  project grants to users and teams, agent keys limited to scan submission.
+- Organisation, member, invitation, team and audit log endpoints. Invitation links are
+  emailed when SMTP is configured, otherwise returned to the admin.
+- Project, access grant and agent key endpoints, and `GET /agent/whoami`.
+
 ### Fixed
 
 - The pip-audit job exported an empty requirements file and so audited nothing; it now
@@ -121,3 +134,15 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   `--require-hashes`, and the Gitleaks image is pinned by digest.
 
 - Security policy states supported versions, response and fix times, disclosure and scope.
+
+- Passwords are hashed with Argon2id (64 MiB, 3 iterations, 4 lanes) and rehashed on sign-in
+  when the parameters change.
+- Session, invitation and second-factor challenge tokens are 256-bit random values; only
+  their SHA-256 is stored. Session cookies are `HttpOnly`, `Secure` and `SameSite=Lax`, expire after
+  12 hours idle or 7 days, and end on sign-out and password change.
+- Unsafe cookie-authenticated requests need a CSRF token that matches both the cookie and the
+  session.
+- Sign-in, second factor, password change and invitation acceptance are rate limited.
+- TOTP secrets are encrypted at rest with Fernet keys from `SECRET_KEY_ENCRYPTION`; each code
+  works once.
+- Agent keys are stored as a prefix and a SHA-256 hash and compared in constant time.

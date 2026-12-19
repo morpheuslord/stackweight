@@ -2,7 +2,7 @@
 
 Stackweight reads infrastructure code that may come from anyone who can upload to it, so it
 treats every input as hostile. This page describes the controls that exist today and the
-ones planned for the server.
+ones still planned.
 
 ## In place today
 
@@ -32,15 +32,104 @@ ones planned for the server.
   pip-audit, CodeQL and OpenSSF Scorecard. New dependency versions wait 7 days before they
   are used. Commits are signed.
 
+## In the server (on main, not released yet)
+
+### Secrets and configuration
+
+- Secrets come from environment variables or from files named by `<NAME>_FILE` (Docker and
+  Kubernetes secrets). Setting both is refused. Logs redact fields named like passwords,
+  secrets, tokens, keys, cookies and authorization headers, and any agent key in a string.
+- `SECRET_KEY_ENCRYPTION` holds one or more Fernet keys, separated by commas. Values are
+  sealed with the first key and opened with any of them, so a key can be rotated by putting
+  the new one first.
+
+### Passwords
+
+- Argon2id through `argon2-cffi` with 64 MiB of memory, 3 iterations and 4 lanes (above the
+  OWASP minimum of 19 MiB, 2 iterations, 1 lane, checked on 2026-12-19). A stored hash with
+  weaker parameters is replaced at the next sign-in.
+- Passwords are 12 to 1024 characters. A wrong password and an unknown email get the same
+  answer and take the same time.
+
+### Sessions and cookies
+
+- A session token is 256 random bits. Redis keeps only its SHA-256, with the user, the
+  address and user agent at sign-in, and a CSRF token.
+- The `sw_session` cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/`. A session
+  ends after 12 hours without use or 7 days after sign-in (`SESSION_IDLE_HOURS`,
+  `SESSION_ABSOLUTE_DAYS`), at sign-out, and when the password changes (every session of the
+  user ends).
+- A disabled user's sessions stop working at their next request.
+
+### CSRF
+
+- Double-submit token bound to the session: every `POST`, `PUT`, `PATCH` and `DELETE` made
+  with the session cookie must send an `X-CSRF-Token` header equal to the `sw_csrf` cookie
+  and to the token stored with the session. Comparisons run in constant time. Requests with
+  an agent key need no CSRF token because they carry no cookie.
+
+### Rate limits
+
+Counters live in Redis in fixed windows of 15 minutes (`LOGIN_WINDOW_SECONDS`):
+
+| What | Limit |
+|---|---|
+| Sign-in | 10 attempts per email and client address (`LOGIN_ATTEMPTS_PER_WINDOW`) |
+| Second factor | 5 codes per challenge, 10 per user |
+| Password change | 10 per user |
+| Invitation acceptance | 20 per client address |
+
+Keys are hashed before they reach Redis, so emails and addresses are not stored there.
+
+### Second factor
+
+- TOTP secrets are encrypted with Fernet before they are stored. A code is accepted once:
+  its 30-second step is recorded in Redis. Ten recovery codes are shown once and stored as
+  SHA-256 hashes; each works once.
+- After the password, a user with TOTP gets a challenge token valid for 5 minutes
+  (`MFA_TOKEN_MINUTES`) instead of a session.
+- An organisation can set `require_mfa`. Members without TOTP then get a session that can
+  only enrol a second factor, and the organisation answers 403 until they do.
+
+### Single sign-on
+
+- OpenID Connect authorisation code flow with PKCE (S256), a single-use `state` and a
+  `nonce`, all kept in Redis for 10 minutes. A `sw_oidc` cookie binds the attempt to the
+  browser that started it.
+- The ID token signature is checked against the provider's published keys with asymmetric
+  algorithms only, then the issuer, audience, authorised party, expiry and nonce. The
+  provider must mark the email as verified.
+- Accounts are matched by provider identity, then by verified email. A new account is made
+  only when an organisation turns on `allow_sso_signup`, and it joins those organisations as
+  a member.
+
+### Agent keys
+
+- Format `swk_<project short id>_<52 base32 characters>` (32 random bytes). The server keeps
+  the visible prefix and a SHA-256 of the key, compares hashes in constant time, and records
+  the last use and address. Keys expire after 90 days by default, 365 at most, and can be
+  revoked. The plaintext is shown once.
+
+### Access control
+
+- Permissions, not role names, are checked in the service layer. The role table is tested
+  row by row against the design.
+- A caller who cannot read an organisation or project gets 404; one who can read it but lacks
+  the action gets 403. Project grants count only while the user is a member of the
+  organisation; removing a member removes their team memberships and direct grants.
+- Agent keys hold `scan.submit` on their own project and nothing else. Superadmins hold only
+  instance permissions.
+- Every change to organisations, members, invitations, teams, projects, grants, agent keys,
+  passwords and second factors writes an audit event with the actor, address and user agent.
+
 ## Planned for the server
 
-- Argon2id password hashing, sessions in Redis with only token hashes stored, CSRF
-  protection, TOTP and OpenID Connect.
-- Role-based access control checked in the service layer, returning 404 for objects the
-  caller cannot read.
 - Parse workers with no internet access, a read-only root filesystem, memory and time
   limits.
-- Strict validation and size limits on agent payloads, and an audit log of privileged
-  actions.
+- Strict validation and size limits on uploads and agent payloads, and per-key limits on
+  agent submissions.
+- Security headers (Content Security Policy with nonces, HSTS and the rest) on the web app.
+- A Compose file with Caddy in front of the server to terminate TLS. The server sets
+  `Secure` cookies, so it must be reached over HTTPS.
 
 To report a vulnerability, see the [security policy](project/security.md).
