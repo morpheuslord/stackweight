@@ -1,0 +1,509 @@
+/**
+ * TypeScript shapes for the Stackweight HTTP API (spec sections 6.4, 9, 10.4, 11, 13).
+ *
+ * These are written by hand until the server publishes its OpenAPI document; then the
+ * generated types (openapi-typescript) replace this file and the mock query functions in
+ * lib/api/source.ts are swapped for openapi-fetch calls.
+ */
+
+export type JSONValue =
+  string | number | boolean | null | JSONValue[] | { [key: string]: JSONValue };
+
+export type Provider = "aws" | "azure" | "gcp";
+
+/** Where a value came from. Every attribute shown in the UI carries one. */
+export type Source =
+  "code" | "variable" | "default" | "assumed" | "hidden" | "usage" | "override" | "unknown";
+
+export interface Origin {
+  file: string;
+  line: number;
+}
+
+export interface AttrValue {
+  value: JSONValue;
+  source: Source;
+  /** Required for assumed and unknown. */
+  reason: string | null;
+  origin: Origin | null;
+}
+
+export interface Placement {
+  region: AttrValue;
+  zone: AttrValue;
+  network_id: AttrValue;
+  subnet_id: AttrValue;
+}
+
+export interface Resource {
+  address: string;
+  provider: Provider;
+  type: string;
+  name: string;
+  mode: "managed" | "data";
+  attributes: Record<string, AttrValue>;
+  placement: Placement;
+  conditional: boolean;
+  source_ref: Origin | null;
+}
+
+export type EdgeKind = "reference" | "network" | "placement" | "security_group" | "data_flow";
+
+export interface Edge {
+  from: string;
+  to: string;
+  kind: EdgeKind;
+  attribute: string | null;
+}
+
+export interface UnknownRecord {
+  address: string | null;
+  attribute: string | null;
+  reason: string;
+  fillable: boolean;
+  variable: string | null;
+  depends_on_vars: string[];
+}
+
+export interface ParsedStack {
+  schema_version: "1.0";
+  tool_version: string;
+  stack_kind: StackKind;
+  created_at: string;
+  resources: Resource[];
+  edges: Edge[];
+  unknowns: UnknownRecord[];
+}
+
+export type StackKind = "terraform" | "ansible" | "mixed";
+
+/* ---------- Graph view (GET /scans/{scan_id}/graph) ---------- */
+
+export interface GraphResource extends Resource {
+  /** Short display name, for example "api-1". */
+  label: string;
+  /** Set for nodes added by catalog expansion rules (standby, per-zone nodes). */
+  derived: { parent: string; rule_id: string } | null;
+  /** Free types are collapsed into a chip until expanded. */
+  free: boolean;
+  security_groups: string[];
+}
+
+export interface GraphEdge extends Edge {
+  id: string;
+  /** Billable network path, priced by hidden-cost rules. */
+  billable: "cross_zone" | "nat" | "egress" | null;
+  crosses_zone: boolean;
+}
+
+export interface SecurityGroup {
+  address: string;
+  label: string;
+  members: string[];
+}
+
+/** Something outside the stack that sends or receives load (people, third-party APIs). */
+export interface ExternalNode {
+  id: string;
+  label: string;
+  kind: "actor" | "service";
+}
+
+export interface GraphView {
+  scan_id: string;
+  resources: GraphResource[];
+  edges: GraphEdge[];
+  security_groups: SecurityGroup[];
+  externals: ExternalNode[];
+  /** Display names for network ids, zone ids and regions. */
+  labels: Record<string, string>;
+}
+
+/* ---------- Estimate (section 9) ---------- */
+
+export type PricingState = "priced" | "priced_with_assumptions" | "free" | "excluded" | "unpriced";
+
+export interface LineItem {
+  address: string;
+  component_id: string;
+  description: string;
+  quantity: number | null;
+  unit: string;
+  unit_price: number | null;
+  monthly: number | null;
+  category: "fixed" | "usage" | "hidden";
+  sku: string | null;
+  snapshot_id: string | null;
+  sources: Record<string, Source>;
+  rule_id: string | null;
+  state: PricingState;
+  reason: string | null;
+}
+
+export interface ResourceCost {
+  state: PricingState;
+  monthly: number;
+  reason: string | null;
+}
+
+export interface Coverage {
+  priced: number;
+  priced_with_assumptions: number;
+  free: number;
+  excluded: number;
+  unpriced: number;
+  total: number;
+  /** (priced + priced_with_assumptions + free) / (total - excluded) */
+  score: number;
+}
+
+export interface HiddenCost {
+  rule_id: string;
+  title: string;
+  detail: string;
+  monthly: number | null;
+  /** Set when the cost is already inside another resource's line items. */
+  included_in: string | null;
+}
+
+export interface Estimate {
+  currency: string;
+  total_monthly: number;
+  range: { low: number; high: number };
+  totals_by_provider: Record<string, number>;
+  resources: Record<string, ResourceCost>;
+  line_items: LineItem[];
+  coverage: Coverage;
+  hidden: HiddenCost[];
+}
+
+/* ---------- Load (section 10.4) ---------- */
+
+export interface TraceNode {
+  label: string;
+  value: number | null;
+  unit: string;
+  expression: string | null;
+  source: { label: string; url: string | null } | null;
+  children: TraceNode[];
+}
+
+export interface Benchmark {
+  id: string;
+  label: string;
+  url: string | null;
+}
+
+export interface DimensionLoad {
+  dimension: string;
+  unit: string;
+  demand_expected: number;
+  demand_peak: number;
+  capacity: number | null;
+  utilisation: number | null;
+  benchmark: Benchmark | null;
+  /** Why utilisation cannot be assessed, when it cannot. */
+  reason: string | null;
+  trace: TraceNode | null;
+}
+
+export interface ResourceLoad {
+  address: string;
+  dimensions: DimensionLoad[];
+  /** Highest utilisation at peak across dimensions, null when none is assessable. */
+  peak_utilisation: number | null;
+}
+
+export interface EdgeLoad {
+  edge_id: string;
+  operation: string;
+  ops_per_second: number;
+  by_action: Record<string, number>;
+  monthly_cost: number | null;
+  label: string;
+}
+
+export interface Bottleneck {
+  rank: number;
+  address: string;
+  dimension: string;
+  utilisation: number;
+  /** Driver multiplier where utilisation reaches 1.0, null if it never does in the sweep. */
+  saturation_scale: number | null;
+  saturation_driver_value: number | null;
+}
+
+export interface DivisionLink {
+  driver: string;
+  action: string;
+  resource: string;
+  ops_per_second: number;
+  monthly_cost: number;
+}
+
+export interface Division {
+  drivers: string[];
+  actions: string[];
+  resources: string[];
+  links: DivisionLink[];
+}
+
+export interface SweepSeries {
+  address: string;
+  dimension: string;
+  utilisation: number[];
+}
+
+export interface Sweep {
+  driver: string;
+  base_value: number;
+  scales: number[];
+  series: SweepSeries[];
+  monthly_cost: number[];
+}
+
+export interface DriverValue {
+  name: string;
+  kind: "count" | "rate";
+  value: number;
+  unit: string;
+  per: string | null;
+  every: "second" | "minute" | "hour" | "day" | null;
+  per_second: number | null;
+}
+
+export interface LoadResult {
+  drivers: DriverValue[];
+  actions: Record<string, number>;
+  peak_factor: number;
+  resources: Record<string, ResourceLoad>;
+  edges: Record<string, EdgeLoad>;
+  bottlenecks: Bottleneck[];
+  division: Division;
+  sweep: Sweep | null;
+  time_profile: { hour: number; factor: number }[] | null;
+}
+
+export interface Evaluation {
+  id: string;
+  scenario_id: string;
+  computed_at: string;
+  duration_ms: number;
+  sweep_status: "pending" | "done";
+  estimate: Estimate;
+  load: LoadResult;
+}
+
+/* ---------- Scenarios (section 11) ---------- */
+
+export interface LoadInputs {
+  drivers: Record<string, number>;
+  peak_factor: number;
+  definition_set_version_id: string | null;
+  time_profile: string | null;
+}
+
+export interface Scenario {
+  id: string;
+  scan_id: string;
+  name: string;
+  is_baseline: boolean;
+  /** Opaque version used with If-Match on PATCH. */
+  version: string;
+  overrides: Record<string, Record<string, JSONValue>>;
+  toggles: Record<string, boolean>;
+  added_resources: Resource[];
+  unknown_fills: {
+    attributes: Record<string, Record<string, JSONValue>>;
+    variables: Record<string, JSONValue>;
+  };
+  load_inputs: LoadInputs;
+  pricing_adjustments: Record<string, JSONValue> | null;
+}
+
+/** Body of POST /scans/{scan_id}/evaluate. */
+export type ScenarioInput = Omit<Scenario, "id" | "version" | "is_baseline" | "scan_id">;
+
+export interface ResourceDelta {
+  address: string;
+  cost_delta: number;
+  utilisation_delta: number | null;
+}
+
+export interface Comparison {
+  base: { scenario_id: string; name: string; total_monthly: number };
+  other: { scenario_id: string; name: string; total_monthly: number };
+  resources: ResourceDelta[];
+}
+
+/* ---------- Unknowns (GET /scans/{scan_id}/unknowns) ---------- */
+
+export type UnknownGroupReason =
+  "variable_without_value" | "usage_not_provided" | "not_priced" | "assumption";
+
+export interface UnknownItem {
+  id: string;
+  group: UnknownGroupReason;
+  address: string | null;
+  attribute: string | null;
+  variable: string | null;
+  depends_on_vars: string[];
+  title: string;
+  detail: string;
+  fill: { label: string; unit: string | null; kind: "number" | "text" | "count" } | null;
+  rescan_hint: string | null;
+}
+
+export interface UnknownsView {
+  scan_id: string;
+  items: UnknownItem[];
+}
+
+/* ---------- Projects, scans and access (section 13) ---------- */
+
+export type Permission =
+  | "project.read"
+  | "project.settings.update"
+  | "project.access.manage"
+  | "scan.create"
+  | "scan.read"
+  | "scan.delete"
+  | "scenario.write"
+  | "definitions.write"
+  | "agentkey.manage"
+  | "benchmarks.import";
+
+export type ProjectRole = "maintainer" | "editor" | "viewer";
+
+export interface Org {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+export interface Me {
+  id: string;
+  email: string;
+  name: string;
+  initials: string;
+  orgs: Org[];
+}
+
+export interface ScanSummary {
+  id: string;
+  number: number;
+  source: "upload" | "agent";
+  status: "queued" | "parsing" | "evaluating" | "done" | "failed";
+  stack_kind: StackKind;
+  resource_count: number | null;
+  monthly: number | null;
+  coverage: number | null;
+  first_bottleneck: { label: string; at: string } | null;
+  error: string | null;
+  created_at: string;
+  created_by: string;
+}
+
+export interface Project {
+  id: string;
+  org_id: string;
+  slug: string;
+  name: string;
+  summary: string;
+  my_role: ProjectRole;
+  my_permissions: Permission[];
+  latest_scan: ScanSummary | null;
+  baseline: {
+    monthly: number;
+    range: { low: number; high: number };
+    coverage: number;
+    unpriced: number;
+    assumed: number;
+    first_bottleneck: { label: string; detail: string } | null;
+    hidden_monthly: number;
+  } | null;
+  last_agent_contact: { key_name: string; at: string; scan_number: number } | null;
+}
+
+export interface UploadProgress {
+  file_name: string;
+  size_bytes: number;
+  uploaded_bytes: number;
+  scan_number: number;
+  started_at: string;
+  stages: { id: string; label: string; state: "done" | "active" | "waiting" }[];
+}
+
+export interface Grant {
+  id: string;
+  subject_type: "user" | "team" | "org_role";
+  label: string;
+  detail: string;
+  role: ProjectRole;
+  implicit: boolean;
+  granted_at: string | null;
+  granted_by: string | null;
+}
+
+export interface AgentKey {
+  id: string;
+  name: string;
+  prefix: string;
+  expires_at: string;
+  revoked_at: string | null;
+  last_used_at: string | null;
+  last_used_ip: string | null;
+  created_by: string;
+}
+
+/** Returned once by POST /projects/{id}/agent-keys. The server keeps only a hash. */
+export interface CreatedAgentKey extends AgentKey {
+  key: string;
+}
+
+export interface AuditEvent {
+  id: string;
+  action: string;
+  target: string;
+  actor: string;
+  at: string;
+}
+
+/* ---------- Definitions ---------- */
+
+export interface DefinitionVersion {
+  id: string;
+  version: number;
+  created_at: string;
+  created_by: string;
+}
+
+export interface DefinitionSet {
+  id: string;
+  name: string;
+  description: string;
+  versions: DefinitionVersion[];
+  source_yaml: string;
+}
+
+export interface Diagnostic {
+  path: string;
+  severity: "error" | "warning";
+  message: string;
+}
+
+/* ---------- Auth ---------- */
+
+export interface AuthConfig {
+  oidc: { enabled: boolean; label: string };
+}
+
+export type LoginResult = { status: "ok" } | { status: "totp_required"; challenge: string };
+
+/** RFC 9457 problem details. */
+export interface Problem {
+  type: string;
+  title: string;
+  status: number;
+  detail?: string;
+}

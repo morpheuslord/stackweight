@@ -1,0 +1,198 @@
+/*
+ * Stackweight design tokens. DESIGN.md explains the choices.
+ * Light values sit on :root; dark values apply when the system prefers dark
+ * (unless the person picked light) or when data-theme="dark" is set.
+ * tests/unit/tokens.test.ts checks the text and control contrast pairs.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces: cool drafting film, white sheets on top. */
+  --paper: #eef1f4;
+  --surface: #ffffff;
+  --surface-2: #f5f7f9;
+  --surface-3: #e7ecf1;
+  --canvas: #f4f6f8;
+  --canvas-dot: #c5cfd9;
+
+  /* Ink: a blue-black drafting ink, never pure black. */
+  --ink: #14212e;
+  --ink-2: #3b4a5a;
+  --ink-3: #566677;
+  --line: #d6dde4;
+  --line-strong: #7f8d9c;
+
+  /* One interactive colour: ultramarine. */
+  --accent: #2f44d0;
+  --accent-hover: #2537b4;
+  --accent-weak: #e5e8fb;
+  --on-accent: #ffffff;
+  --focus: #2f44d0;
+
+  /* Load bands. Never used alone: meters add a hatch and a percentage. */
+  --band-low: #0e7552;
+  --band-mid: #935700;
+  --band-high: #be1d34;
+  --band-low-weak: #e1f3ea;
+  --band-mid-weak: #fbefd9;
+  --band-high-weak: #fbe4e7;
+
+  /* Provenance of a value (source badges). */
+  --src-code: #3b4a5a;
+  --src-variable: #6b3fc2;
+  --src-default: #0e6c70;
+  --src-assumed: #935700;
+  --src-hidden: #9c3a00;
+  --src-usage: #2f44d0;
+  --src-override: #a3206e;
+  --src-unknown: #566677;
+
+  /* Categorical series for drivers, actions and charts. */
+  --series-1: #3b4fe0;
+  --series-2: #0b8086;
+  --series-3: #8a3dc2;
+  --series-4: #c0357f;
+  --series-5: #687a10;
+  --series-6: #4d6884;
+
+  --code-bg: #142030;
+  --code-ink: #dbe4ee;
+  --code-muted: #8fa1b5;
+  --code-key: #9fb0ff;
+  --code-string: #8fdcb7;
+
+  /* Type */
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --text-micro: 0.6875rem; /* 11 */
+  --text-caption: 0.75rem; /* 12 */
+  --text-body: 0.875rem; /* 14 */
+  --text-lead: 1rem; /* 16 */
+  --text-h3: 1.125rem; /* 18 */
+  --text-h2: 1.3125rem; /* 21 */
+  --text-h1: 1.5rem; /* 24 */
+  --text-display: 2.25rem; /* 36 */
+  --leading-tight: 1.15;
+  --leading-body: 1.45;
+  --stretch-condensed: 78%;
+  --stretch-semi: 88%;
+
+  /* Space, 4 px base */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* Radius by role, not one radius for everything. */
+  --radius-chip: 3px;
+  --radius-control: 6px;
+  --radius-node: 7px;
+  --radius-panel: 10px;
+  --radius-sheet: 14px;
+
+  /* Elevation only for things that float above the page. */
+  --shadow-float: 0 1px 2px rgb(20 33 46 / 0.06), 0 8px 24px -6px rgb(20 33 46 / 0.18);
+  --shadow-node: 0 1px 0 rgb(20 33 46 / 0.05);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.6, 0, 0.3, 1);
+  --dur-quick: 120ms;
+  --dur-meter: 240ms;
+  --dur-sheet: 320ms;
+
+  /* Hatching for band meters: mid is a single diagonal, high is a cross-hatch. */
+  --hatch-gap: 3px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #0c1520;
+    --surface: #131e2b;
+    --surface-2: #192636;
+    --surface-3: #213043;
+    --canvas: #0f1925;
+    --canvas-dot: #283a50;
+    --ink: #e8eef5;
+    --ink-2: #b7c3d0;
+    --ink-3: #93a2b3;
+    --line: #26364a;
+    --line-strong: #6a7f97;
+    --accent: #95a3ff;
+    --accent-hover: #b0bbff;
+    --accent-weak: #1f2a58;
+    --on-accent: #0c1520;
+    --focus: #b0bbff;
+    --band-low: #4cd6a0;
+    --band-mid: #f2b648;
+    --band-high: #ff7b8c;
+    --band-low-weak: #10332a;
+    --band-mid-weak: #39290b;
+    --band-high-weak: #401822;
+    --src-code: #b7c3d0;
+    --src-variable: #c3a6ff;
+    --src-default: #6fd3d7;
+    --src-assumed: #f2b648;
+    --src-hidden: #ff9e66;
+    --src-usage: #95a3ff;
+    --src-override: #ff8fcb;
+    --src-unknown: #93a2b3;
+    --series-1: #8f9dff;
+    --series-2: #4cc9cf;
+    --series-3: #c99bff;
+    --series-4: #ff8ac4;
+    --series-5: #b9cf4a;
+    --series-6: #8fb0d3;
+    --code-bg: #0a121c;
+    --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -8px rgb(0 0 0 / 0.6);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0c1520;
+  --surface: #131e2b;
+  --surface-2: #192636;
+  --surface-3: #213043;
+  --canvas: #0f1925;
+  --canvas-dot: #283a50;
+  --ink: #e8eef5;
+  --ink-2: #b7c3d0;
+  --ink-3: #93a2b3;
+  --line: #26364a;
+  --line-strong: #6a7f97;
+  --accent: #95a3ff;
+  --accent-hover: #b0bbff;
+  --accent-weak: #1f2a58;
+  --on-accent: #0c1520;
+  --focus: #b0bbff;
+  --band-low: #4cd6a0;
+  --band-mid: #f2b648;
+  --band-high: #ff7b8c;
+  --band-low-weak: #10332a;
+  --band-mid-weak: #39290b;
+  --band-high-weak: #401822;
+  --src-code: #b7c3d0;
+  --src-variable: #c3a6ff;
+  --src-default: #6fd3d7;
+  --src-assumed: #f2b648;
+  --src-hidden: #ff9e66;
+  --src-usage: #95a3ff;
+  --src-override: #ff8fcb;
+  --src-unknown: #93a2b3;
+  --series-1: #8f9dff;
+  --series-2: #4cc9cf;
+  --series-3: #c99bff;
+  --series-4: #ff8ac4;
+  --series-5: #b9cf4a;
+  --series-6: #8fb0d3;
+  --code-bg: #0a121c;
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -8px rgb(0 0 0 / 0.6);
+}

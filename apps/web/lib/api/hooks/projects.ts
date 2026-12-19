@@ -1,0 +1,27 @@
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../source";
+import { qk } from "./keys";
+
+export function useProjects(org: string) {
+  return useQuery({ queryKey: qk.projects(org), queryFn: () => api.projects(org) });
+}
+
+export function useProject(org: string, slug: string) {
+  return useQuery({ queryKey: qk.project(org, slug), queryFn: () => api.project(org, slug) });
+}
+
+export function useScans(projectId: string | undefined) {
+  return useQuery({
+    queryKey: qk.scans(projectId ?? ""),
+    queryFn: () => api.scans(projectId ?? ""),
+    enabled: Boolean(projectId),
+  });
+}
+
+export function useUploadProgress(projectId: string | undefined) {
+  return useQuery({
+    queryKey: qk.upload(projectId ?? ""),
+    queryFn: () => api.uploadProgress(projectId ?? ""),
+    enabled: Boolean(projectId),
+  });
+}

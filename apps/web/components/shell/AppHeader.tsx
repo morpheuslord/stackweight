@@ -1,0 +1,120 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, usePathname, useRouter } from "next/navigation";
+import { LogoMark } from "@/components/ui/Logo";
+import { MockBadge } from "@/components/ui/MockBadge";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { useMe } from "@/lib/api/hooks/auth";
+import { cn } from "@/lib/cn";
+
+type Params = { org?: string; project?: string; scan?: string };
+
+export function AppHeader() {
+  const params = useParams<Params>();
+  const pathname = usePathname();
+  const router = useRouter();
+  const me = useMe();
+  const org = params.org ?? "atlas-team";
+  const projectBase = params.project ? `/${org}/p/${params.project}` : null;
+  const tabs = projectBase
+    ? [
+        {
+          href: projectBase,
+          label: "Scans",
+          active: pathname === projectBase || pathname.includes("/scans/"),
+        },
+        {
+          href: `${projectBase}/definitions`,
+          label: "Definitions",
+          active: pathname.endsWith("/definitions"),
+        },
+        {
+          href: `${projectBase}/settings`,
+          label: "Settings",
+          active: pathname.endsWith("/settings"),
+        },
+      ]
+    : [];
+
+  return (
+    <header className="sticky top-0 z-30 flex h-[52px] items-center gap-4 border-b border-line bg-surface px-4">
+      <Link href={`/${org}/projects`} aria-label="Stackweight projects" className="text-ink">
+        <LogoMark />
+      </Link>
+      <nav aria-label="Location" className="flex min-w-0 items-center gap-1.5 text-caption">
+        <label className="sr-only" htmlFor="org-switch">
+          Organisation
+        </label>
+        <select
+          id="org-switch"
+          value={org}
+          onChange={(e) => {
+            router.push(`/${e.target.value}/projects`);
+          }}
+          className="h-7 rounded-control border border-transparent bg-transparent px-1.5 font-medium text-ink hover:border-line"
+        >
+          {(me.data?.orgs ?? [{ slug: org, name: org, id: org }]).map((o) => (
+            <option key={o.slug} value={o.slug}>
+              {o.name}
+            </option>
+          ))}
+        </select>
+        {params.project ? (
+          <>
+            <span aria-hidden className="text-ink-3">
+              /
+            </span>
+            <Link
+              href={projectBase ?? "#"}
+              className="truncate font-medium text-ink hover:underline"
+            >
+              {params.project}
+            </Link>
+          </>
+        ) : null}
+        {params.scan ? (
+          <>
+            <span aria-hidden className="text-ink-3">
+              /
+            </span>
+            <span className="truncate text-ink-2" aria-current="page">
+              Scan {params.scan.replace(/^scan_/, "")}
+            </span>
+          </>
+        ) : null}
+      </nav>
+      {tabs.length ? (
+        <nav aria-label="Project" className="ml-2 hidden items-center gap-0.5 md:flex">
+          {tabs.map((t) => (
+            <Link
+              key={t.href}
+              href={t.href}
+              aria-current={t.active ? "page" : undefined}
+              className={cn(
+                "rounded-control px-2.5 py-1.5 text-caption font-medium",
+                t.active
+                  ? "bg-accent-weak text-accent"
+                  : "text-ink-2 hover:bg-surface-3 hover:text-ink",
+              )}
+            >
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
+      <div className="ml-auto flex items-center gap-2">
+        <MockBadge />
+        <ThemeToggle />
+        <Link
+          href="/sign-in"
+          title={me.data ? `${me.data.name}, ${me.data.email}. Sign out` : "Sign out"}
+          aria-label="Sign out"
+          className="grid size-8 place-items-center rounded-full bg-accent-weak text-micro font-semibold text-accent"
+        >
+          {me.data?.initials ?? ""}
+        </Link>
+      </div>
+    </header>
+  );
+}
