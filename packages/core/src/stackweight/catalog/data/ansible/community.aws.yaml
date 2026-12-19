@@ -1,0 +1,51 @@
+# Ansible community.aws modules mapped to canonical (Terraform) resource types.
+collection: community.aws
+provider: aws
+docs: https://docs.ansible.com/ansible/latest/collections/community/aws/index.html
+module_defaults_groups: [aws]
+modules:
+  community.aws.elb_target_group:
+    docs: https://docs.ansible.com/ansible/latest/collections/community/aws/elb_target_group_module.html
+    type: aws_lb_target_group
+    name_from: [name]
+    attributes:
+      name: name
+      protocol: protocol
+      port: port
+      vpc_id: vpc_id
+      target_type: target_type
+      health_check: "{{ {'path': args.health_check_path, 'protocol': args.health_check_protocol | default(args.protocol | default('HTTP'))} if args.health_check_path is defined else omit }}"
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+      network: [vpc_id]
+    children:
+      - type: aws_lb_target_group_attachment
+        each: targets
+        link: target_group_arn
+        attributes:
+          target_id: Id
+          port: Port
+  community.aws.cloudfront_distribution:
+    docs: https://docs.ansible.com/ansible/latest/collections/community/aws/cloudfront_distribution_module.html
+    type: aws_cloudfront_distribution
+    attributes:
+      enabled: enabled
+      origin: origins
+      default_cache_behavior: default_cache_behavior
+      price_class: price_class
+      aliases: aliases
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+  community.aws.s3_lifecycle:
+    docs: https://docs.ansible.com/ansible/latest/collections/community/aws/s3_lifecycle_module.html
+    type: aws_s3_bucket_lifecycle_configuration
+    attributes:
+      bucket: name
+      rule: "{{ [{'id': args.rule_id | default('rule'), 'status': args.status | default('enabled'), 'prefix': args.prefix | default(''), 'expiration_days': args.expiration_days | default(none), 'transitions': args.transitions | default([])}] }}"
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+    references:
+      - {arg: name, type: aws_s3_bucket, attribute: bucket}

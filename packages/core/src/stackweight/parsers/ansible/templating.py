@@ -22,36 +22,49 @@ import math
 import re
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from functools import wraps
-from typing import Any, NoReturn, cast
+from typing import Any, cast
 
 from jinja2 import nodes
 from jinja2.exceptions import SecurityError, TemplateError, TemplateSyntaxError
-from jinja2.runtime import StrictUndefined, Undefined
-from jinja2.sandbox import ImmutableSandboxedEnvironment
-from jinja2.utils import missing
+from jinja2.runtime import Undefined
 
 from stackweight.models.values import JSONValue, Unknown
-from stackweight.parsers.ansible.filters import (
-    ANSIBLE_FILTERS,
-    JINJA_FILTERS,
-    LAZY_FILTERS,
-    FilterBlocked,
-    checked_join,
-    checked_replace,
+from stackweight.parsers.ansible.sandbox import (
+    CONCAT_FILTER,
+    MAX_RANGE,
+    MAX_RENDER_CHARS,
+    OMIT,
+    SandboxEnvironment,
+    TemplateBlocked,
+    UnknownUsed,
+    UnknownValue,
+    limit_size,
+    to_jinja,
 )
 from stackweight.yamlsafe import UnsafeText
+
+__all__ = [
+    "MAX_RANGE",
+    "MAX_RENDER_CHARS",
+    "OMIT",
+    "Rendered",
+    "Templar",
+    "UnknownValue",
+    "find_unknown",
+    "is_template",
+    "strip_unknown",
+    "to_jinja",
+]
 
 type Rendered = JSONValue | Unknown | list[Rendered] | dict[str, Rendered]
 """A rendered value: plain data, with ``Unknown`` wherever a part could not be known."""
 
-OMIT = "__stackweight_omit_placeholder__"
-"""The value of Ansible's ``omit``; arguments equal to it are dropped by the caller."""
-
 MAX_TEMPLATE_CHARS = 65_536
-MAX_RENDER_CHARS = 1_048_576
-MAX_RANGE = 10_000
+"""Longest template text compiled."""
+
 MAX_VARIABLE_DEPTH = 50
+"""Deepest chain of variables that refer to other variables."""
+
 RENDER_SECONDS = 2.0
 """Time budget for one top-level render, including the variables it reads."""
 
@@ -64,259 +77,7 @@ _BLOCKED_NODES: dict[type[nodes.Node], str] = {
     nodes.Extends: "extends",
 }
 _MISSING_FILTER = re.compile(r"No (filter|test) named '([^']+)'")
-_WIDE_FORMAT = re.compile(r"[%{][^%{}]*\d{5,}")
 _RESULT = "__stackweight_result"
-_CONCAT = "__stackweight_concat"
-_STR_METHODS = frozenset(
-    {
-        "capitalize", "count", "endswith", "find", "format", "index", "isalnum", "isalpha",
-        "isdigit", "islower", "isspace", "isupper", "join", "lower", "lstrip", "partition",
-        "replace", "rfind", "rpartition", "rsplit", "rstrip", "split", "splitlines",
-        "startswith", "strip", "title", "upper",
-    }
-)  # fmt: skip
-
-
-class _UnknownUsed(Exception):
-    def __init__(self, unknown: Unknown) -> None:
-        super().__init__(unknown.reason_text())
-        self.unknown = unknown
-
-
-class _Blocked(Exception):
-    pass
-
-
-class _Missing(StrictUndefined):
-    """An undefined name: ``default`` replaces it, any other use makes the value unknown."""
-
-    def _fail_with_undefined_error(self, *_args: Any, **_kwargs: Any) -> NoReturn:  # noqa: ANN401
-        if self._undefined_exception is SecurityError:
-            raise _Blocked(f"template blocked: {self._undefined_hint}")
-        name = str(self._undefined_name)
-        if self._undefined_obj is not missing:
-            raise _UnknownUsed(Unknown.of(f"undefined attribute: {name}"))
-        if name.startswith("ansible_") or name in ("hostvars", "groups"):
-            raise _UnknownUsed(Unknown.of(f"runtime fact not available: {name}"))
-        raise _UnknownUsed(Unknown.of(f"undefined variable: {name}"))
-
-    def __getattr__(self, name: str) -> Any:  # noqa: ANN401
-        if name.startswith("__"):
-            raise AttributeError(name)
-        return self
-
-    def __getitem__(self, _key: object) -> Any:  # noqa: ANN401
-        return self
-
-    def _fail(self, *_args: object, **_kwargs: object) -> NoReturn:
-        self._fail_with_undefined_error()
-
-    # Jinja binds these to the base class's error method; send them through ours.
-    __str__ = __iter__ = __len__ = __bool__ = __int__ = __float__ = _fail
-    __eq__ = __ne__ = __lt__ = __le__ = __gt__ = __ge__ = __contains__ = _fail
-    __add__ = __radd__ = __sub__ = __rsub__ = __mul__ = __rmul__ = _fail
-    __truediv__ = __rtruediv__ = __floordiv__ = __rfloordiv__ = __mod__ = __rmod__ = _fail
-    __pow__ = __rpow__ = __neg__ = __pos__ = __call__ = __complex__ = __abs__ = _fail
-    __hash__ = None  # type: ignore[assignment]
-
-
-class UnknownValue:
-    """A defined value that cannot be known; any use makes the rendered value unknown."""
-
-    __slots__ = ("unknown",)
-
-    def __init__(self, unknown: Unknown) -> None:
-        """Wrap ``unknown``."""
-        self.unknown = unknown
-
-    def _fail(self, *_args: object, **_kwargs: object) -> NoReturn:
-        raise _UnknownUsed(self.unknown)
-
-    def __getattr__(self, name: str) -> UnknownValue:
-        """Return the same unknown for any attribute, so chains stay unknown."""
-        if name.startswith("__"):
-            raise AttributeError(name)
-        return self
-
-    def __getitem__(self, _key: object) -> UnknownValue:
-        """Return the same unknown for any item, so chains stay unknown."""
-        return self
-
-    __str__ = __iter__ = __len__ = __bool__ = __int__ = __float__ = _fail
-    __eq__ = __ne__ = __lt__ = __le__ = __gt__ = __ge__ = __contains__ = _fail
-    __add__ = __radd__ = __sub__ = __rsub__ = __mul__ = __rmul__ = _fail
-    __truediv__ = __rtruediv__ = __floordiv__ = __mod__ = __rmod__ = __pow__ = _fail
-    __neg__ = __pos__ = __call__ = __format__ = _fail
-    __hash__ = None  # type: ignore[assignment]
-
-
-def _lookup(name: object = "?", *_args: object, **_kwargs: object) -> UnknownValue:
-    return UnknownValue(Unknown.of(f"lookup not evaluated: {name}"))
-
-
-class _Environment(ImmutableSandboxedEnvironment):
-    intercepted_binops = frozenset({"*", "**", "+", "%"})
-
-    def __init__(self) -> None:
-        # The optimiser folds constants at compile time, outside the limits below; keep it off.
-        super().__init__(
-            undefined=_Missing, autoescape=False, keep_trailing_newline=True, optimized=False
-        )
-        self.deadline = math.inf
-        self.globals.clear()
-        self.globals.update(
-            {
-                "range": self._range,
-                "dict": dict,
-                "lookup": _lookup,
-                "query": _lookup,
-                "q": _lookup,
-                "omit": OMIT,
-                "true": True,
-                "false": False,
-            }
-        )
-        kept = {k: v for k, v in self.filters.items() if k in JINJA_FILTERS}
-        kept["mandatory"] = lambda value, _msg=None: value
-        kept[_CONCAT] = _concat
-        self.filters = {
-            name: self._guard(name, f) for name, f in {**kept, **ANSIBLE_FILTERS}.items()
-        }
-
-    def tick(self) -> None:
-        if time.monotonic() > self.deadline:
-            msg = "template blocked: render took longer than the time budget"
-            raise _Blocked(msg)
-
-    def _range(self, *args: int) -> range:
-        self.tick()
-        result = range(*args)
-        if len(result) > MAX_RANGE:
-            msg = f"template blocked: range longer than {MAX_RANGE}"
-            raise _Blocked(msg)
-        return result
-
-    def _guard(self, name: str, func: Callable[..., Any]) -> Callable[..., Any]:
-        lazy = name in LAZY_FILTERS
-
-        @wraps(func)
-        def guarded(*args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
-            self.tick()
-            if not lazy:
-                for arg in (*args, *kwargs.values()):
-                    _raise_if_unknown(arg)
-            try:
-                return to_jinja(func(*args, **kwargs))
-            except FilterBlocked as exc:
-                raise _Blocked(f"template blocked: {name}: {exc}") from None
-
-        return guarded  # wraps() keeps Jinja's pass_context and pass_environment marks
-
-    def call_binop(self, context: Any, operator: str, left: Any, right: Any) -> Any:  # noqa: ANN401
-        self.tick()
-        _raise_if_unknown(left)
-        _raise_if_unknown(right)
-        if operator == "*":
-            sized = left if isinstance(left, str | list) else right
-            times = right if sized is left else left
-            if isinstance(sized, str | list) and isinstance(times, int):
-                _limit(len(sized) * times)
-        elif operator == "**" and isinstance(right, int | float) and abs(right) > 1024:
-            msg = "template blocked: exponent too large"
-            raise _Blocked(msg)
-        elif operator == "+" and isinstance(left, str | list) and isinstance(right, str | list):
-            _limit(len(left) + len(right))
-        elif operator == "%" and isinstance(left, str) and _WIDE_FORMAT.search(left):
-            msg = "template blocked: format width too large"
-            raise _Blocked(msg)
-        return super().call_binop(context, operator, left, right)
-
-    def getattr(self, obj: Any, attribute: str) -> Any:  # noqa: ANN401
-        self.tick()
-        return super().getattr(obj, attribute)
-
-    def getitem(self, obj: Any, argument: Any) -> Any:  # noqa: ANN401
-        self.tick()
-        return super().getitem(obj, argument)
-
-    def call(__self, __context: Any, __obj: Any, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
-        __self.tick()
-        owner = getattr(__obj, "__self__", None)
-        if isinstance(owner, str | bytes) and getattr(__obj, "__name__", "") not in _STR_METHODS:
-            msg = f"template blocked: str.{getattr(__obj, '__name__', '?')} not allowed"
-            raise _Blocked(msg)
-        for arg in (*args, *kwargs.values()):
-            _raise_if_unknown(arg)
-            if isinstance(arg, int) and abs(arg) > MAX_RENDER_CHARS:
-                msg = "template blocked: number argument too large"
-                raise _Blocked(msg)
-        try:
-            if isinstance(owner, str) and __obj.__name__ == "replace":
-                return checked_replace(owner, *args, **kwargs)
-            if isinstance(owner, str) and __obj.__name__ == "join":
-                return checked_join(args[0] if args else (), owner)
-        except FilterBlocked as exc:
-            raise _Blocked(f"template blocked: str.{__obj.__name__}: {exc}") from None
-        result = super().call(__context, __obj, *args, **kwargs)
-        if isinstance(result, str | list):
-            _limit(len(result))
-        return result
-
-    def wrap_str_format(self, value: Any) -> Callable[..., str] | None:  # noqa: ANN401
-        wrapped = super().wrap_str_format(value)
-        if wrapped is None:
-            return None
-        if _WIDE_FORMAT.search(str(value.__self__)):
-            msg = "template blocked: format width too large"
-            raise _Blocked(msg)
-        return wrapped
-
-    def unsafe_undefined(self, obj: Any, attribute: str) -> Undefined:  # noqa: ANN401
-        msg = f"template blocked: unsafe attribute {attribute} of {type(obj).__name__}"
-        raise _Blocked(msg)
-
-
-def _concat(parts: list[Any]) -> str:
-    texts: list[str] = []
-    size = 0
-    for part in parts:
-        text = str(part)
-        size += len(text)
-        _limit(size)
-        texts.append(text)
-    return "".join(texts)
-
-
-def _limit(size: int) -> None:
-    if size > MAX_RENDER_CHARS:
-        msg = f"template blocked: value larger than {MAX_RENDER_CHARS}"
-        raise _Blocked(msg)
-
-
-def _raise_if_unknown(value: object, depth: int = 0) -> None:
-    if isinstance(value, UnknownValue):
-        raise _UnknownUsed(value.unknown)
-    if isinstance(value, Undefined):
-        value._fail_with_undefined_error()
-    if depth > 20:
-        return
-    if isinstance(value, dict):
-        for item in value.values():
-            _raise_if_unknown(item, depth + 1)
-    elif isinstance(value, list | tuple):
-        for item in value:
-            _raise_if_unknown(item, depth + 1)
-
-
-def to_jinja(value: object) -> Any:  # noqa: ANN401
-    """Turn a rendered value into what templates see: ``Unknown`` becomes an unknown proxy."""
-    if isinstance(value, Unknown):
-        return UnknownValue(value)
-    if isinstance(value, dict):
-        return {k: to_jinja(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [to_jinja(v) for v in value]
-    return value
 
 
 def is_template(value: object) -> bool:
@@ -339,9 +100,9 @@ class Templar:
                 :data:`~stackweight.parsers.ansible.filters.ANSIBLE_FILTERS` plus Jinja's safe
                 filters.
         """
-        self.env = _Environment()
+        self.env = SandboxEnvironment()
         for name, func in (filters or {}).items():
-            self.env.filters[name] = self.env._guard(name, func)
+            self.env.filters[name] = self.env.guard(name, func)
         self._compiled: dict[str, Any] = {}
 
     def render(self, value: object, variables: Mapping[str, Any]) -> Rendered:
@@ -376,10 +137,10 @@ class Templar:
             return cached  # type: ignore[no-any-return]
         if len(source) > MAX_TEMPLATE_CHARS:
             msg = f"template blocked: template longer than {MAX_TEMPLATE_CHARS} characters"
-            raise _Blocked(msg)
+            raise TemplateBlocked(msg)
         tree = self.env.parse(source)
         _check_tree(tree)
-        _guard_concat(tree)
+        _guardconcat_checked(tree)
         expression = _single_expression(tree)
         if expression is not None:
             body = [nodes.Assign(nodes.Name(_RESULT, "store"), expression, lineno=1)]
@@ -395,17 +156,17 @@ class Templar:
 def _check_tree(tree: nodes.Template) -> None:
     for node in tree.find_all(tuple(_BLOCKED_NODES)):
         msg = f"template blocked: {_BLOCKED_NODES[type(node)]} not allowed"
-        raise _Blocked(msg)
+        raise TemplateBlocked(msg)
     for loop in tree.find_all(nodes.For):
         if loop.recursive or any(True for _ in loop.find_all(nodes.For)):
             msg = "template blocked: nested or recursive loops not allowed"
-            raise _Blocked(msg)
+            raise TemplateBlocked(msg)
 
 
-def _guard_concat(tree: nodes.Node) -> None:
+def _guardconcat_checked(tree: nodes.Node) -> None:
     """Send every ``~`` through a size-checked filter; Jinja joins them unchecked."""
     for node in tree.iter_child_nodes():
-        _guard_concat(node)
+        _guardconcat_checked(node)
     for field in node_fields(tree):
         value = getattr(tree, field)
         if isinstance(value, nodes.Concat):
@@ -425,7 +186,13 @@ def node_fields(node: nodes.Node) -> tuple[str, ...]:
 
 def _concat_filter(node: nodes.Concat) -> nodes.Filter:
     return nodes.Filter(
-        nodes.List(node.nodes, lineno=node.lineno), _CONCAT, [], [], None, None, lineno=node.lineno
+        nodes.List(node.nodes, lineno=node.lineno),
+        CONCAT_FILTER,
+        [],
+        [],
+        None,
+        None,
+        lineno=node.lineno,
     )
 
 
@@ -501,12 +268,12 @@ class _Scope(Mapping[str, Any]):
             for chunk in template.root_render_func(context):
                 self.env.tick()
                 size += len(chunk)
-                _limit(size)
+                limit_size(size)
                 out.append(chunk)
             return "".join(out)
-        except _UnknownUsed as exc:
+        except UnknownUsed as exc:
             return exc.unknown
-        except _Blocked as exc:
+        except TemplateBlocked as exc:
             return Unknown.of(str(exc))
         except SecurityError as exc:
             return Unknown.of(f"template blocked: {exc}")
@@ -541,12 +308,12 @@ def _from_native(value: object, depth: int = 0) -> Rendered:
     if isinstance(value, Undefined):
         try:
             value._fail_with_undefined_error()
-        except _UnknownUsed as exc:
+        except UnknownUsed as exc:
             return exc.unknown
     if depth > 100:
         return Unknown.of("template result nested too deeply")
     if isinstance(value, str):
-        _limit(len(value))
+        limit_size(len(value))
         return str(value)
     if value is None or isinstance(value, bool | int | float):
         return _plain(value)
@@ -556,7 +323,7 @@ def _from_native(value: object, depth: int = 0) -> Rendered:
         items: list[Rendered] = []
         for item in cast("Iterable[object]", value):
             items.append(_from_native(item, depth + 1))
-            _limit(len(items))
+            limit_size(len(items))
         return items
     return Unknown.of(f"template result is not data: {type(value).__name__}")
 

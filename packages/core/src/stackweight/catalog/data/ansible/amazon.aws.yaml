@@ -1,0 +1,230 @@
+# Ansible amazon.aws modules mapped to canonical (Terraform) resource types.
+# Argument names follow each module's documentation, linked under docs.
+collection: amazon.aws
+provider: aws
+docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/index.html
+module_defaults_groups: [aws]
+modules:
+  amazon.aws.ec2_instance:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_instance_module.html
+    type: aws_instance
+    name_from: [name]
+    attributes:
+      instance_type: instance_type
+      ami: [image_id, image.id]
+      subnet_id: vpc_subnet_id
+      vpc_security_group_ids: [security_groups, security_group]
+      tags: tags
+      ebs_optimized: ebs_optimized
+      root_block_device: "{{ [args.volumes[0].ebs] if args.volumes is defined and args.volumes and args.volumes[0].ebs is defined else omit }}"
+    count_from: [exact_count, count]
+    skip_when: {state: [absent, terminated]}
+    placement:
+      region: [region, aws_region, ec2_region]
+      zone: [availability_zone]
+      subnet: [vpc_subnet_id]
+      region_from_zone: true
+    references:
+      - {arg: vpc_subnet_id, type: aws_subnet, attribute: subnet_id}
+      - {arg: security_groups, type: aws_security_group, attribute: vpc_security_group_ids}
+      - {arg: security_group, type: aws_security_group, attribute: vpc_security_group_ids}
+  amazon.aws.ec2_vpc_net:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_vpc_net_module.html
+    type: aws_vpc
+    name_from: [name]
+    attributes:
+      cidr_block: "{{ args.cidr_block if args.cidr_block is string else args.cidr_block | first }}"
+      enable_dns_hostnames: dns_hostnames
+      enable_dns_support: dns_support
+      tags: "{{ {'Name': args.name} | combine(args.tags | default({})) }}"
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+  amazon.aws.ec2_vpc_subnet:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_vpc_subnet_module.html
+    type: aws_subnet
+    name_from: [tags.Name]
+    attributes:
+      vpc_id: vpc_id
+      cidr_block: cidr
+      availability_zone: az
+      map_public_ip_on_launch: map_public
+      tags: tags
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+      zone: [az]
+      network: [vpc_id]
+      region_from_zone: true
+  amazon.aws.ec2_security_group:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_security_group_module.html
+    type: aws_security_group
+    name_from: [name]
+    attributes:
+      name: name
+      description: description
+      vpc_id: vpc_id
+      ingress: rules
+      egress: rules_egress
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+      network: [vpc_id]
+  amazon.aws.ec2_vpc_nat_gateway:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_vpc_nat_gateway_module.html
+    type: aws_nat_gateway
+    attributes:
+      subnet_id: subnet_id
+      allocation_id: allocation_id
+      connectivity_type: connectivity_type
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+      subnet: [subnet_id]
+    references:
+      - {arg: subnet_id, type: aws_subnet}
+  amazon.aws.ec2_vpc_igw:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_vpc_igw_module.html
+    type: aws_internet_gateway
+    attributes:
+      vpc_id: vpc_id
+      tags: tags
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+      network: [vpc_id]
+  amazon.aws.ec2_vpc_route_table:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_vpc_route_table_module.html
+    type: aws_route_table
+    attributes:
+      vpc_id: vpc_id
+      route: routes
+      tags: tags
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+      network: [vpc_id]
+    children:
+      - type: aws_route_table_association
+        each: subnets
+        link: route_table_id
+        attributes:
+          subnet_id: "."
+        placement:
+          subnet: ["."]
+        references:
+          - {arg: ".", type: aws_subnet, attribute: subnet_id}
+  amazon.aws.ec2_eip:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_eip_module.html
+    type: aws_eip
+    attributes:
+      domain: "{{ 'vpc' if args.in_vpc | default(true) else 'standard' }}"
+      instance: device_id
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+  amazon.aws.elb_application_lb:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/elb_application_lb_module.html
+    type: aws_lb
+    name_from: [name]
+    attributes:
+      name: name
+      load_balancer_type: {value: application}
+      internal: "{{ args.scheme | default('internet-facing') == 'internal' }}"
+      subnets: subnets
+      security_groups: security_groups
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+    references:
+      - {arg: subnets, type: aws_subnet}
+      - {arg: security_groups, type: aws_security_group}
+    children:
+      - type: aws_lb_listener
+        each: listeners
+        link: load_balancer_arn
+        attributes:
+          port: Port
+          protocol: Protocol
+          default_action: DefaultActions
+  amazon.aws.rds_instance:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/rds_instance_module.html
+    type: aws_db_instance
+    name_from: [db_instance_identifier, id]
+    attributes:
+      identifier: [db_instance_identifier, id]
+      instance_class: db_instance_class
+      engine: engine
+      engine_version: engine_version
+      allocated_storage: allocated_storage
+      storage_type: storage_type
+      multi_az: multi_az
+      db_subnet_group_name: db_subnet_group_name
+      vpc_security_group_ids: vpc_security_group_ids
+      username: master_username
+      backup_retention_period: backup_retention_period
+    skip_when: {state: [absent, deleted]}
+    placement:
+      region: [region, aws_region, ec2_region]
+      zone: [availability_zone]
+      region_from_zone: true
+    references:
+      - {arg: db_subnet_group_name, type: aws_db_subnet_group}
+      - {arg: vpc_security_group_ids, type: aws_security_group}
+  amazon.aws.rds_subnet_group:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/rds_subnet_group_module.html
+    type: aws_db_subnet_group
+    name_from: [name]
+    attributes:
+      name: name
+      subnet_ids: subnets
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+    references:
+      - {arg: subnets, type: aws_subnet, attribute: subnet_ids}
+  amazon.aws.s3_bucket:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/s3_bucket_module.html
+    type: aws_s3_bucket
+    name_from: [name]
+    attributes:
+      bucket: name
+      tags: tags
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+  amazon.aws.lambda:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/lambda_module.html
+    type: aws_lambda_function
+    name_from: [name]
+    attributes:
+      function_name: name
+      runtime: runtime
+      handler: handler
+      role: role
+      memory_size: memory_size
+      timeout: timeout
+      architectures: architecture
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+  amazon.aws.cloudwatchlogs_log_group:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/cloudwatchlogs_log_group_module.html
+    type: aws_cloudwatch_log_group
+    name_from: [log_group_name]
+    attributes:
+      name: log_group_name
+      retention_in_days: retention
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+  amazon.aws.ec2_ami_info:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_ami_info_module.html
+    type: aws_ami
+    mode: data
+    attributes:
+      owners: owners
+      filter: filters
+      image_ids: image_ids
+    placement:
+      region: [region, aws_region, ec2_region]

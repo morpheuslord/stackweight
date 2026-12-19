@@ -1,0 +1,113 @@
+# Ansible google.cloud modules mapped to canonical (Terraform) resource types.
+# These modules link resources by passing registered results, so most references come
+# from those results.
+collection: google.cloud
+provider: gcp
+docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/index.html
+module_defaults_groups: [gcp]
+modules:
+  google.cloud.gcp_compute_network:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_network_module.html
+    type: google_compute_network
+    name_from: [name]
+    attributes:
+      name: name
+      auto_create_subnetworks: auto_create_subnetworks
+    skip_when: {state: [absent]}
+  google.cloud.gcp_compute_subnetwork:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_subnetwork_module.html
+    type: google_compute_subnetwork
+    name_from: [name]
+    attributes:
+      name: name
+      network: network
+      ip_cidr_range: ip_cidr_range
+      region: region
+      secondary_ip_range: secondary_ip_ranges
+    skip_when: {state: [absent]}
+    placement:
+      region: [region]
+      network: [network]
+  google.cloud.gcp_compute_address:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_address_module.html
+    type: google_compute_address
+    name_from: [name]
+    attributes:
+      name: name
+      region: region
+      address_type: address_type
+    skip_when: {state: [absent]}
+    placement:
+      region: [region]
+  google.cloud.gcp_compute_instance:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_instance_module.html
+    type: google_compute_instance
+    name_from: [name]
+    attributes:
+      name: name
+      machine_type: machine_type
+      zone: zone
+      boot_disk: "{{ args.disks | selectattr('boot', 'defined') | selectattr('boot') | list | first | default(omit) if args.disks is defined else omit }}"
+      network_interface: network_interfaces
+    skip_when: {state: [absent]}
+    placement:
+      zone: [zone]
+      network: [network_interfaces.0.network]
+      subnet: [network_interfaces.0.subnetwork]
+      region_from_zone: true
+  google.cloud.gcp_sql_instance:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_sql_instance_module.html
+    type: google_sql_database_instance
+    name_from: [name]
+    attributes:
+      name: name
+      region: region
+      database_version: database_version
+      settings: settings
+    skip_when: {state: [absent]}
+    placement:
+      region: [region]
+  google.cloud.gcp_storage_bucket:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_storage_bucket_module.html
+    type: google_storage_bucket
+    name_from: [name]
+    attributes:
+      name: name
+      location: location
+      storage_class: storage_class
+      lifecycle_rule: lifecycle.rule
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+  google.cloud.gcp_container_cluster:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_container_cluster_module.html
+    type: google_container_cluster
+    name_from: [name]
+    attributes:
+      name: name
+      location: location
+      initial_node_count: initial_node_count
+      network: network
+      subnetwork: subnetwork
+      node_config: node_config
+    skip_when: {state: [absent]}
+    placement:
+      zone: [location]
+      network: [network]
+      subnet: [subnetwork]
+      region_from_zone: true
+  google.cloud.gcp_container_node_pool:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_container_node_pool_module.html
+    type: google_container_node_pool
+    name_from: [name]
+    attributes:
+      name: name
+      cluster: cluster
+      location: location
+      node_count: initial_node_count
+      node_config: config
+      autoscaling: autoscaling
+    skip_when: {state: [absent]}
+    placement:
+      zone: [location]
+      region_from_zone: true

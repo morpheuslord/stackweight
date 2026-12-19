@@ -1,0 +1,163 @@
+# Ansible azure.azcollection modules mapped to canonical (Terraform) resource types.
+# Azure modules name related resources by name; references match those names.
+collection: azure.azcollection
+provider: azure
+docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/index.html
+module_defaults_groups: [azure]
+modules:
+  azure.azcollection.azure_rm_resourcegroup:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_resourcegroup_module.html
+    type: azurerm_resource_group
+    name_from: [name]
+    attributes:
+      name: name
+      location: location
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+  azure.azcollection.azure_rm_virtualnetwork:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_virtualnetwork_module.html
+    type: azurerm_virtual_network
+    name_from: [name]
+    attributes:
+      name: name
+      resource_group_name: resource_group
+      address_space: address_prefixes_cidr
+      location: location
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+      region_via: resource_group_name
+    references:
+      - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
+  azure.azcollection.azure_rm_subnet:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_subnet_module.html
+    type: azurerm_subnet
+    name_from: [name]
+    attributes:
+      name: name
+      resource_group_name: resource_group
+      virtual_network_name: [virtual_network_name, virtual_network]
+      address_prefixes: "{{ [args.address_prefix_cidr] if args.address_prefix_cidr is defined else args.address_prefixes_cidr | default(omit) }}"
+    skip_when: {state: [absent]}
+    placement:
+      network: [virtual_network_name, virtual_network]
+      region_via: virtual_network_name
+    references:
+      - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
+      - {arg: virtual_network_name, type: azurerm_virtual_network}
+      - {arg: virtual_network, type: azurerm_virtual_network, attribute: virtual_network_name}
+      - {arg: security_group, type: azurerm_network_security_group, attribute: network_security_group}
+  azure.azcollection.azure_rm_securitygroup:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_securitygroup_module.html
+    type: azurerm_network_security_group
+    name_from: [name]
+    attributes:
+      name: name
+      resource_group_name: resource_group
+      security_rule: rules
+      location: location
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+      region_via: resource_group_name
+    references:
+      - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
+  azure.azcollection.azure_rm_publicipaddress:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_publicipaddress_module.html
+    type: azurerm_public_ip
+    name_from: [name]
+    attributes:
+      name: name
+      resource_group_name: resource_group
+      allocation_method: allocation_method
+      sku: sku
+      location: location
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+      region_via: resource_group_name
+    references:
+      - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
+  azure.azcollection.azure_rm_storageaccount:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_storageaccount_module.html
+    type: azurerm_storage_account
+    name_from: [name]
+    attributes:
+      name: name
+      resource_group_name: resource_group
+      account_tier: "{{ args.account_type.split('_')[0] if args.account_type is defined else omit }}"
+      account_replication_type: "{{ args.account_type.split('_')[1] if args.account_type is defined else omit }}"
+      account_kind: kind
+      access_tier: access_tier
+      location: location
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+      region_via: resource_group_name
+    references:
+      - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
+  azure.azcollection.azure_rm_postgresqlflexibleserver:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_postgresqlflexibleserver_module.html
+    type: azurerm_postgresql_flexible_server
+    name_from: [name]
+    attributes:
+      name: name
+      resource_group_name: resource_group
+      sku_name: sku.name
+      storage_mb: "{{ args.storage.storage_size_gb * 1024 if args.storage is defined and args.storage.storage_size_gb is defined else omit }}"
+      version: version
+      administrator_login: administrator_login
+      backup_retention_days: backup.backup_retention_days
+      zone: availability_zone
+      location: location
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+      zone: [availability_zone]
+      region_via: resource_group_name
+    references:
+      - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
+  azure.azcollection.azure_rm_loadbalancer:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_loadbalancer_module.html
+    type: azurerm_lb
+    name_from: [name]
+    attributes:
+      name: name
+      resource_group_name: resource_group
+      sku: sku
+      frontend_ip_configuration: frontend_ip_configurations
+      location: location
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+      region_via: resource_group_name
+    references:
+      - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
+  azure.azcollection.azure_rm_virtualmachine:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_virtualmachine_module.html
+    type: azurerm_linux_virtual_machine
+    type_choice:
+      arg: os_type
+      values: {Windows: azurerm_windows_virtual_machine}
+    name_from: [name]
+    attributes:
+      name: name
+      resource_group_name: resource_group
+      size: vm_size
+      admin_username: admin_username
+      source_image_reference: image
+      os_disk: "{{ {'storage_account_type': args.managed_disk_type | default('Standard_LRS'), 'disk_size_gb': args.os_disk_size_gb | default(none)} }}"
+      zone: "{{ args.zones | first if args.zones is defined and args.zones else omit }}"
+      location: location
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+      zone: [zones.0]
+      network: [virtual_network_name]
+      subnet: [subnet_name]
+      region_via: resource_group_name
+    references:
+      - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
+      - {arg: virtual_network_name, type: azurerm_virtual_network}
+      - {arg: subnet_name, type: azurerm_subnet}

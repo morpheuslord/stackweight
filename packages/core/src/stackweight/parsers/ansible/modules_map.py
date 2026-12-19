@@ -1,0 +1,130 @@
+"""Map cloud module tasks to canonical resources.
+
+The mapping files in ``catalog/data/ansible`` say which modules create which canonical
+(Terraform) resource types and how their arguments become attributes; see
+:mod:`.mapping_schema`. Tasks whose module has no mapping are configuration tasks.
+
+Values the parser could not know stay unknown with their reason. A value read from a
+registered result carries the reason ``known after apply: <address>``, which the parser
+turns into a reference edge, as the Terraform parser does for ``aws_subnet.a.id``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any, Final
+
+from stackweight.parsers.ansible.mapping_schema import CollectionMapping, ModuleMapping
+from stackweight.parsers.ansible.models import Task
+from stackweight.parsers.ansible.module_build import (
+    AFTER_APPLY,
+    MAX_INSTANCES,
+    UNDEFINED,
+    MappedTask,
+    PendingReference,
+    TaskBuild,
+    get_path,
+    is_absent,
+)
+from stackweight.parsers.ansible.templating import Rendered, Templar
+from stackweight.yamlsafe import load_yaml
+
+__all__ = [
+    "AFTER_APPLY",
+    "MAPPING_DIR",
+    "MAX_INSTANCES",
+    "UNDEFINED",
+    "MappedTask",
+    "ModuleMapper",
+    "PendingReference",
+    "get_path",
+    "is_absent",
+]
+
+MAPPING_DIR: Final = Path(__file__).parents[2] / "catalog" / "data" / "ansible"
+"""Where the built-in mapping files live."""
+
+
+class ModuleMapper:
+    """Maps tasks of known cloud modules to canonical resources."""
+
+    def __init__(
+        self, collections: Sequence[CollectionMapping], templar: Templar | None = None
+    ) -> None:
+        """Create a mapper from loaded mapping files."""
+        self.collections = list(collections)
+        self.templar = templar or Templar()
+        self._modules: dict[str, tuple[CollectionMapping, ModuleMapping]] = {}
+        for collection in self.collections:
+            for name, spec in collection.modules.items():
+                self._modules[name] = (collection, spec)
+
+    @classmethod
+    def load_dir(cls, path: Path) -> ModuleMapper:
+        """Load every ``*.yaml`` mapping file in ``path``."""
+        collections = [
+            CollectionMapping.model_validate(load_yaml(p.read_text(encoding="utf-8")))
+            for p in sorted(path.glob("*.yaml"))
+        ]
+        return cls(collections)
+
+    @classmethod
+    def load_builtin(cls) -> ModuleMapper:
+        """Load the mapping files shipped with the package."""
+        return cls.load_dir(MAPPING_DIR)
+
+    @property
+    def known_modules(self) -> frozenset[str]:
+        """Every mapped module name."""
+        return frozenset(self._modules)
+
+    def mapping(self, module: str) -> ModuleMapping | None:
+        """Return the mapping for ``module``, or ``None`` when it is not a cloud module."""
+        found = self._modules.get(module)
+        return found[1] if found else None
+
+    def defaults_groups(self, module: str) -> list[str]:
+        """``module_defaults`` group names that apply to ``module`` (``group/aws``)."""
+        names = [f"group/{module.rsplit('.', 1)[0]}"]
+        for collection in self.collections:
+            if module.startswith(collection.collection + "."):
+                names.extend(f"group/{g}" for g in collection.module_defaults_groups)
+        return names
+
+    def in_mapped_collection(self, module: str) -> bool:
+        """Whether ``module`` belongs to a collection with a mapping file."""
+        return any(module.startswith(c.collection + ".") for c in self.collections)
+
+    def map_task(
+        self,
+        task: Task,
+        rendered_args: Mapping[str, Rendered],
+        loop_item: Rendered | None = None,
+        *,
+        address_prefix: str = "ansible.task",
+        name: str = "task",
+        index: Sequence[int | str] = (),
+        raw_args: Mapping[str, Any] | None = None,
+    ) -> MappedTask | None:
+        """Map one task, for one loop item, to resources.
+
+        Args:
+            task: The task.
+            rendered_args: Its arguments, templated, with module defaults merged.
+            loop_item: The loop item, used by child attributes.
+            address_prefix: Address up to the canonical type, such as ``ansible.site.vpc``.
+            name: The resource name, usually the task name as a slug.
+            index: Loop position (an int) or key (a string) for the address.
+            raw_args: Arguments before templating, to tell code from variables.
+
+        Returns:
+            The resources, or ``None`` when the module is not a mapped cloud module.
+        """
+        found = self._modules.get(task.module)
+        if found is None:
+            return None
+        collection, spec = found
+        raw = raw_args or task.args
+        build = TaskBuild(self.templar, task, collection.provider, spec, rendered_args, raw)
+        return build.run(address_prefix, name, list(index), loop_item)
