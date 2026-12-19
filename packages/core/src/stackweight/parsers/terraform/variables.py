@@ -1,0 +1,169 @@
+"""Resolve input variable values with Terraform's precedence, and record unknown values.
+
+Later sources win: the declared default, ``terraform.tfvars``, ``terraform.tfvars.json``,
+``*.auto.tfvars`` and ``*.auto.tfvars.json`` in lexical order, the user's var files in the
+order given, then per-scan overrides.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from lark.exceptions import LarkError
+
+from stackweight.models.parsed_stack import UnknownRecord
+from stackweight.models.values import AttrValue, JSONValue, Origin, Source, Unknown
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.terraform.evaluator import Evaluation, TerraformEvaluator
+from stackweight.parsers.terraform.grammar import ExpressionSyntaxError, parse_expression
+from stackweight.parsers.terraform.hclvalues import EvalError, HclValue, find_unknown
+from stackweight.parsers.terraform.hclvalues import to_json_value as plain
+from stackweight.parsers.terraform.loader import BlockKind, ModuleConfig, load_tfvars
+from stackweight.parsers.terraform.references import reference_keys
+from stackweight.parsers.terraform.scope import Scope
+from stackweight.parsers.terraform.syntax import GetAttr, Name
+from stackweight.parsers.terraform.vartypes import TypeConverter
+
+NO_VALUE = "variable has no value: "
+
+
+def resolve_variables(
+    module: ModuleConfig, root: Path, options: ParseOptions, evaluator: TerraformEvaluator
+) -> dict[str, AttrValue]:
+    """Return the value of every variable declared in ``module``, the root module.
+
+    Args:
+        module: the loaded root module.
+        root: the stack root, used to make origins relative.
+        options: var files and overrides chosen by the user.
+        evaluator: evaluates tfvars expressions and ``optional()`` defaults.
+
+    A variable with no value anywhere becomes ``AttrValue.unknown("variable has no value: x")``.
+    A value that does not match the declared type becomes unknown with the reason.
+    """
+    declared = {b.labels[0]: b for b in module.blocks if b.kind is BlockKind.VARIABLE}
+    values: dict[str, tuple[HclValue, Source, Origin | None]] = {}
+    for name, block in declared.items():
+        if "default" in block.body:
+            default = evaluator.evaluate(block.body["default"], Scope())
+            values[name] = (default, Source.DEFAULT, block.origin)
+    for path in _value_files(module.path, options):
+        assignments = _read_tfvars(path)
+        file_origin = Origin(file=_relative(path, root))
+        for name, expr in assignments.items():
+            if name in declared:
+                values[name] = (evaluator.evaluate(expr, Scope()), Source.VARIABLE, file_origin)
+    for name, override in options.var_overrides.items():
+        if name in declared:
+            values[name] = (_from_json(override), Source.OVERRIDE, None)
+    converter = TypeConverter(lambda node: evaluator.evaluate_node(node, Scope()))
+    out: dict[str, AttrValue] = {}
+    for name, block in declared.items():
+        if name not in values:
+            out[name] = AttrValue.unknown(NO_VALUE + name, origin=block.origin)
+            continue
+        value, source, origin = values[name]
+        out[name] = _typed(name, value, source, origin, block.body.get("type"), converter)
+    return out
+
+
+def _typed(
+    name: str,
+    value: HclValue,
+    source: Source,
+    origin: Origin | None,
+    type_expr: object,
+    converter: TypeConverter,
+) -> AttrValue:
+    try:
+        value = converter.convert(value, type_expr)
+    except (EvalError, ExpressionSyntaxError) as exc:
+        return AttrValue.unknown(f"variable {name}: {exc}", origin=origin)
+    unknown = find_unknown(value)
+    if unknown is not None:
+        return AttrValue.unknown(f"variable {name}: {unknown.reason_text()}", origin=origin)
+    return AttrValue(value=plain(value), source=source, origin=origin)
+
+
+def _value_files(module_dir: Path, options: ParseOptions) -> list[Path]:
+    files = [module_dir / "terraform.tfvars", module_dir / "terraform.tfvars.json"]
+    auto = [
+        p
+        for p in module_dir.iterdir()
+        if p.is_file() and p.name.endswith((".auto.tfvars", ".auto.tfvars.json"))
+    ]
+    files.extend(sorted(auto, key=lambda p: p.name))
+    files.extend(p if p.is_absolute() else module_dir / p for p in options.var_files)
+    return [p for p in files if p.is_file()]
+
+
+def _read_tfvars(path: Path) -> dict[str, object]:
+    try:
+        return load_tfvars(path)
+    except (LarkError, ValueError, OSError):
+        return {}
+
+
+def _relative(path: Path, root: Path) -> str:
+    try:
+        return path.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return path.name
+
+
+def _from_json(value: JSONValue) -> HclValue:
+    if isinstance(value, list):
+        return [_from_json(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _from_json(v) for k, v in value.items()}
+    return value
+
+
+def variable_unknown_records(values: dict[str, AttrValue]) -> list[UnknownRecord]:
+    """Return a fillable record for every variable that has no value."""
+    return [
+        UnknownRecord(
+            address=None,
+            attribute=None,
+            reason=value.reason or NO_VALUE + name,
+            fillable=True,
+            variable=name,
+            depends_on_vars=[name],
+        )
+        for name, value in sorted(values.items())
+        if value.is_unknown and (value.reason or "").startswith(NO_VALUE)
+    ]
+
+
+def unknown_record_for(
+    address: str | None, attribute: str | None, expr: object, evaluation: Evaluation
+) -> UnknownRecord:
+    """Describe an unknown attribute value for the unknowns list.
+
+    ``variable`` is set when ``expr`` is exactly ``var.<name>``; ``depends_on_vars`` lists every
+    variable the expression reads directly or through locals. The record is fillable when every
+    reason is a variable without a value.
+    """
+    unknown = find_unknown(evaluation.value) or Unknown.of("value is unknown")
+    direct = {k.removeprefix("var.") for k in reference_keys(expr) if k.startswith("var.")}
+    depends = sorted(direct | set(evaluation.variables))
+    return UnknownRecord(
+        address=address,
+        attribute=attribute,
+        reason=unknown.reason_text(),
+        fillable=all(r.startswith(NO_VALUE) for r in unknown.reasons),
+        variable=_bare_variable(expr),
+        depends_on_vars=depends,
+    )
+
+
+def _bare_variable(expr: object) -> str | None:
+    if not isinstance(expr, str):
+        return None
+    try:
+        node = parse_expression(expr)
+    except ExpressionSyntaxError:
+        return None
+    if isinstance(node, GetAttr) and node.obj == Name("var"):
+        return node.name
+    return None

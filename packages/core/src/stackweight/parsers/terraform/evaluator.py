@@ -117,6 +117,13 @@ class TerraformEvaluator:
         value = self._value(expr, scope, ctx)
         return Evaluation(value, ctx.provenance)
 
+    def evaluate_node(self, node: Node, scope: Scope) -> HclValue:
+        """Evaluate a parsed node; failures become ``Unknown``."""
+        try:
+            return self.eval_node(node, scope, _Context())
+        except EvalError as exc:
+            return Unknown.of(str(exc))
+
     def references(self, expr: object) -> set[str]:
         """Return the references in ``expr`` (``aws_subnet.a.id`` gives ``aws_subnet.a``)."""
         return reference_keys(expr)
