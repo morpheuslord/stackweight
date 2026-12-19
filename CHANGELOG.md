@@ -34,6 +34,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   subset, variable precedence, `count`, `for_each` and `dynamic` expansion, local and
   vendored modules, provider regions and data sources, reference edges, and golden test
   fixtures for AWS, Azure and GCP stacks.
+- Price source interface, price selection with catalog tie-break rules and tiered pricing.
+  Prices are `Decimal` and a lookup never uses another region's price.
 - Web app on mock data: sign-in with TOTP and SSO variants, projects list, project home with
   uploads and agent setup, the scan workspace (diagram, lenses, inspector, drivers, charts,
   coverage and unknowns drawer), the definitions editor, project access and agent keys,

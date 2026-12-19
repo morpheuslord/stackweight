@@ -75,6 +75,8 @@ warn_required_dynamic_aliases = true
 [tool.pytest.ini_options]
 testpaths = ["packages/core/tests", "apps/server/tests", "tests"]
 addopts = "-ra --strict-markers --import-mode=importlib"
+# Shared test helpers (tests/support) are imported as the top-level package "support".
+pythonpath = ["packages/core/tests"]
 markers = [
     "perf: performance tests with a time budget",
     "integration: tests that need PostgreSQL or Redis containers",

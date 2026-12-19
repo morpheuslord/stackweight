@@ -1,4 +1,4 @@
-"""How a cost component names the price it needs from a price snapshot."""
+"""How a cost component names the price it needs."""
 
 from __future__ import annotations
 
@@ -8,15 +8,21 @@ from pydantic import BaseModel, ConfigDict
 
 
 class PriceSelector(BaseModel):
-    """The price-list attributes that identify one price.
+    """The price a cost component needs, as written in the catalog.
+
+    The region is not part of the selector: it always comes from the resource, and the price
+    source never answers with another region's prices.
 
     Attributes:
-        service: The provider's service code, such as ``AmazonEC2``.
-        filters: Price-list attribute names and the values they must have.
-        unit: The provider's unit for the price, such as ``Hrs``; ``None`` accepts any.
-        term: On-demand, reserved or savings plan pricing.
-        tie_break: Attribute names used in order to pick one price when several match; the
-            lowest value wins.
+        service: The provider's service code, such as ``AmazonEC2`` or ``Virtual Machines``.
+        filters: Price attributes that must match. A key such as ``usagetype_suffix`` or
+            ``usagetype_prefix`` matches the end or start of the ``usagetype`` attribute
+            when no attribute has that exact name (see
+            :func:`stackweight.pricing.matcher.filters_match`).
+        unit: The provider's unit the price must be in, such as ``Hrs``; ``None`` accepts any.
+        term: The purchase term.
+        tie_break: Attribute names used in order when several SKUs match; the lowest value
+            wins.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)

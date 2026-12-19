@@ -1,1 +1,1 @@
-"""Price lookups: selectors, price sources and the matcher."""
+"""Price lookups: selectors, price sources, matching, fetchers and snapshot files."""
