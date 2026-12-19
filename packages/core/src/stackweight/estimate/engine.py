@@ -8,6 +8,9 @@ with no cost model is ``free`` when the catalog lists it as free and ``unpriced`
 component is, ``priced_with_assumptions`` when a priced component read an assumed input, and
 ``priced`` otherwise. Data sources are not resources that cost money and are left out.
 
+Hidden-cost rules (:mod:`stackweight.estimate.hidden`) then add their line items. They do
+not change resource states: a resource's state describes its own cost model.
+
 The engine is pure and deterministic: the same inputs and price snapshot give the same
 output, byte for byte, when serialised with sorted keys.
 """
@@ -27,6 +30,7 @@ from stackweight.estimate.components import (
     price_component,
 )
 from stackweight.estimate.coverage import compute_coverage, compute_totals
+from stackweight.estimate.hidden import hidden_components
 from stackweight.estimate.inputs import (
     EstimateGraph,
     attribute_activation,
@@ -104,6 +108,9 @@ class EstimateEngine:
             if reason is not None:
                 reasons[address] = reason
             components.extend(priced)
+        components.extend(
+            hidden_components(graph, usage, flows, self._catalog, self._prices, excluded)
+        )
         components.sort(key=_order)
         snapshot_ids = {
             pc.provider: pc.item.snapshot_id for pc in components if pc.item.snapshot_id is not None

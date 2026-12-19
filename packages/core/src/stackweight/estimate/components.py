@@ -21,7 +21,13 @@ from stackweight.pricing.matcher import select_price, tiered_cost
 from stackweight.pricing.selector import PriceSelector
 from stackweight.pricing.source import PricePoint, PriceQuery, PriceSource
 
-__all__ = ["ComponentRequest", "PricedComponent", "component_references", "price_component"]
+__all__ = [
+    "ComponentRequest",
+    "PricedComponent",
+    "component_references",
+    "price_component",
+    "unpriced_component",
+]
 
 type Category = Literal["fixed", "usage", "hidden"]
 
@@ -118,13 +124,12 @@ def price_component(
         The priced (or unpriced) component, or ``None`` when its ``when`` is false.
     """
     service = component.price.service
-    scalable = bool(component.usage_keys) or request.flow is not None
+    scalable = _scalable(component, request)
 
     def unpriced(
         code: UnpricedReason, detail: str, quantity: Decimal | None = None
     ) -> PricedComponent:
-        item = _item(component, request, quantity, None, None, reason=f"{code.value}: {detail}")
-        return PricedComponent(item, request.provider, service, scalable=scalable)
+        return unpriced_component(component, request, f"{code.value}: {detail}", quantity)
 
     try:
         if component.when:
@@ -186,6 +191,23 @@ def price_component(
         tiers=selection.tiers,
         scalable=scalable,
     )
+
+
+def unpriced_component(
+    component: CostComponent,
+    request: ComponentRequest,
+    reason: str,
+    quantity: Decimal | None = None,
+) -> PricedComponent:
+    """Return an unpriced line item for ``component`` with ``reason``."""
+    item = _item(component, request, quantity, None, None, reason=reason)
+    return PricedComponent(
+        item, request.provider, component.price.service, scalable=_scalable(component, request)
+    )
+
+
+def _scalable(component: CostComponent, request: ComponentRequest) -> bool:
+    return bool(component.usage_keys) or request.flow is not None
 
 
 def _item(
