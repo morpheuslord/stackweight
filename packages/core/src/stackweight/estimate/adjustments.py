@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from stackweight.pricing.money import NonNegativeAmount
 
-__all__ = ["Commitment", "DisplayCurrency", "PricingAdjustments"]
+__all__ = ["Commitment", "DisplayCurrency", "PricingAdjustments", "multiplier"]
 
 _CURRENCY = re.compile(r"^[A-Z]{3}$")
 _HUNDRED = Decimal(100)
@@ -117,9 +117,19 @@ class PricingAdjustments(BaseModel):
             msg = "range_low must not be greater than range_high"
             raise ValueError(msg)
         seen: set[tuple[str, str]] = set()
+        covered: dict[str, Decimal] = {}
         for c in self.commitments:
             if (c.provider, c.kind) in seen:
                 msg = f"more than one {c.kind} commitment for {c.provider}"
                 raise ValueError(msg)
             seen.add((c.provider, c.kind))
+            covered[c.provider] = covered.get(c.provider, Decimal(0)) + c.coverage_pct
+            if covered[c.provider] > _HUNDRED:
+                msg = f"commitments for {c.provider} cover more than 100 percent"
+                raise ValueError(msg)
         return self
+
+
+def multiplier(value: float) -> Decimal:
+    """Return a range multiplier as an exact ``Decimal`` of its shortest decimal form."""
+    return Decimal(repr(value))

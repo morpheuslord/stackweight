@@ -9,7 +9,9 @@ component is, ``priced_with_assumptions`` when a priced component read an assume
 ``priced`` otherwise. Data sources are not resources that cost money and are left out.
 
 Hidden-cost rules (:mod:`stackweight.estimate.hidden`) then add their line items. They do
-not change resource states: a resource's state describes its own cost model.
+not change resource states: a resource's state describes its own cost model. Commitments
+(:mod:`stackweight.estimate.commitments`) and discounts (:mod:`stackweight.estimate.settle`)
+follow as line items of their own; the range and the display-currency total come last.
 
 The engine is pure and deterministic: the same inputs and price snapshot give the same
 output, byte for byte, when serialised with sorted keys.
@@ -23,6 +25,7 @@ from typing import Any
 from stackweight.catalog import Catalog
 from stackweight.catalog.schema import CostModel
 from stackweight.estimate.adjustments import PricingAdjustments
+from stackweight.estimate.commitments import commitment_components
 from stackweight.estimate.components import (
     ComponentRequest,
     PricedComponent,
@@ -46,6 +49,7 @@ from stackweight.estimate.model import (
     UnpricedReason,
     UsageMap,
 )
+from stackweight.estimate.settle import cost_range, discount_components, display_total
 from stackweight.expr import ExpressionError
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, Source, Unknown
@@ -111,7 +115,16 @@ class EstimateEngine:
         components.extend(
             hidden_components(graph, usage, flows, self._catalog, self._prices, excluded)
         )
+        components.extend(commitment_components(components, adjustments.commitments, self._prices))
+        components.extend(discount_components(components, adjustments.discount_pct))
         components.sort(key=_order)
+        totals = compute_totals(components)
+        usd_range = cost_range(components, adjustments)
+        display = (
+            display_total(totals.total_usd, usd_range, adjustments.display)
+            if adjustments.display is not None
+            else None
+        )
         snapshot_ids = {
             pc.provider: pc.item.snapshot_id for pc in components if pc.item.snapshot_id is not None
         }
@@ -119,10 +132,11 @@ class EstimateEngine:
             line_items=[pc.item for pc in components],
             resource_states=states,
             resource_reasons=reasons,
-            totals=compute_totals(components),
+            totals=totals,
             coverage=compute_coverage(states, reasons),
-            range_usd=None,
+            range_usd=usd_range,
             snapshot_ids=dict(sorted(snapshot_ids.items())),
+            display=display,
         )
 
     def _resource(
@@ -239,12 +253,13 @@ def _not_text(value: object) -> Unknown:
     return Unknown.of(f"region is not a name: {value!r}")
 
 
-def _order(pc: PricedComponent) -> tuple[str, int, str, str, str]:
+def _order(pc: PricedComponent) -> tuple[str, bool, int, str, str, str]:
     item: LineItem = pc.item
     flow = item.flow
     flow_key = f"{flow.source}>{flow.target}>{flow.via or ''}" if flow is not None else ""
     return (
         item.address,
+        item.component_id.startswith("adjustment:"),
         _CATEGORY_ORDER[item.category],
         item.rule_id or "",
         item.component_id,
