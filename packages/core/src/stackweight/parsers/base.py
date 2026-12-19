@@ -1,0 +1,39 @@
+"""The parser interface shared by the Terraform and Ansible parsers."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Protocol
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from stackweight.models.parsed_stack import ParsedStack
+from stackweight.models.values import JSONValue
+
+
+class ParseOptions(BaseModel):
+    """Options a user can set for one parse.
+
+    Attributes:
+        var_files: extra Terraform variable files, applied in order after the auto files.
+        var_overrides: per-scan variable values that win over every file.
+        workspace: value of ``terraform.workspace``.
+        extra_vars: Ansible extra vars.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    var_files: list[Path] = Field(default_factory=list)
+    var_overrides: dict[str, JSONValue] = Field(default_factory=dict)
+    workspace: str = "default"
+    extra_vars: dict[str, JSONValue] = Field(default_factory=dict)
+
+
+class Parser(Protocol):
+    """Turns a stack directory into a ``ParsedStack``."""
+
+    kind: str
+
+    def parse(self, root: Path, options: ParseOptions) -> ParsedStack:
+        """Parse the stack rooted at ``root``."""
+        ...
