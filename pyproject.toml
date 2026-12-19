@@ -7,6 +7,10 @@ license = "Apache-2.0"
 
 [tool.uv]
 package = false
+# Dependency cooldown: never resolve a package version published in the last 7 days.
+exclude-newer = "7 days"
+# python-hcl2 8.3 is required by the Terraform loader (block line metadata); exempt from the cooldown.
+exclude-newer-package = { python-hcl2 = false }
 
 [tool.uv.workspace]
 members = ["packages/core", "apps/server"]
@@ -19,14 +23,14 @@ stackweight-server = { workspace = true }
 dev = [
     "stackweight",
     "stackweight-server",
-    "ruff>=0.17.8",
-    "mypy>=2.5.0",
+    "ruff>=0.17",
+    "mypy>=2.4",
     "pytest>=9.2.0",
     "pytest-cov>=7.0.0",
-    "hypothesis>=6.177.1",
+    "hypothesis>=6.170",
     "pre-commit>=4.3.0",
-    "types-pyyaml>=6.0.12.20261217",
-    "types-regex>=2026.12.10.20261216",
+    "types-pyyaml>=6.0.12",
+    "types-regex>=2024.11.6",
 ]
 
 [tool.ruff]
