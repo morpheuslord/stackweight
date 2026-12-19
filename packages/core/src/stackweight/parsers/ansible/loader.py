@@ -1,0 +1,382 @@
+"""Load an Ansible root: playbooks, roles, inventory, ``group_vars`` and ``host_vars``.
+
+Every file goes through :class:`~stackweight.parsers.ansible.files.FileReader`, so nothing
+outside the stack root is read and a file that cannot be loaded becomes a warning while the
+rest of the project still loads.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Iterable
+from pathlib import Path
+from typing import Any
+
+from stackweight.models.values import Origin
+from stackweight.parsers.ansible.files import FileReader, read_config, walk_files
+from stackweight.parsers.ansible.inventory import InventoryBuilder
+from stackweight.parsers.ansible.models import (
+    AnsibleProject,
+    Play,
+    Playbook,
+    Role,
+    RoleRef,
+    Section,
+    Task,
+)
+from stackweight.parsers.ansible.tasks import TaskContext, TaskFlattener
+from stackweight.yamlsafe import MAX_YAML_BYTES
+
+_YAML = (".yml", ".yaml")
+_VARS_SUFFIXES = ("", ".yml", ".yaml", ".json")
+_NOT_PLAYBOOK_DIRS = frozenset(
+    {
+        "roles", "group_vars", "host_vars", "collections", "vars", "defaults", "tasks",
+        "handlers", "templates", "files", "meta", "molecule", "inventory", "inventories",
+        ".git", ".github", "library", "filter_plugins", "plugins",
+    }
+)  # fmt: skip
+_INVENTORY_NAMES = (
+    "inventory", "inventory.ini", "inventory.yml", "inventory.yaml",
+    "hosts", "hosts.ini", "hosts.yml", "hosts.yaml", "inventories",
+)  # fmt: skip
+_IMPORT_PLAYBOOK = frozenset({"import_playbook", "ansible.builtin.import_playbook"})
+_ROLE_MODULES = frozenset({"ansible.builtin.include_role", "ansible.builtin.import_role"})
+_ROLE_KEYWORDS = frozenset({"role", "name", "when", "tags", "vars", "become", "become_user"})
+MAX_PLAYBOOK_DEPTH = 20
+"""Deepest chain of ``import_playbook`` followed."""
+
+
+def load_project(
+    root: Path, *, stack_root: Path | None = None, known_modules: Iterable[str] = ()
+) -> AnsibleProject:
+    """Load the Ansible project in ``root``.
+
+    Args:
+        root: The Ansible root directory.
+        stack_root: The whole stack; nothing outside it is read. Defaults to ``root``.
+        known_modules: Fully qualified names of the modules the parser maps, used to
+            resolve short module names.
+
+    Returns:
+        The loaded project.
+    """
+    base = (stack_root or root).resolve()
+    here = root.resolve()
+    project = AnsibleProject(root=here.relative_to(base).as_posix() or ".")
+    loader = _ProjectLoader(here, FileReader(base, project), frozenset(known_modules))
+    loader.run()
+    project.warnings.extend(loader.flattener.warnings)
+    return project
+
+
+class _ProjectLoader:
+    def __init__(self, root: Path, reader: FileReader, known: frozenset[str]) -> None:
+        self.root = root
+        self.reader = reader
+        self.project = reader.project
+        self.flattener = TaskFlattener(known, self._include)
+        self.reached: set[Path] = set()
+        self.config = read_config(root / "ansible.cfg", reader)
+        self.role_dirs: list[Path] = [root / "roles"]
+        roles_path = self.config.get("roles_path")
+        if roles_path:
+            self.role_dirs[:0] = [root / p for p in roles_path.split(os.pathsep) if p]
+
+    def run(self) -> None:
+        self._inventory()
+        self._vars_dirs(self.root)
+        playbooks = self._find_playbooks()
+        imported = {t for path, data in playbooks.items() for t in self._imports(path, data)}
+        ordered = sorted(playbooks, key=self.reader.rel)
+        # Playbooks only imported by others run through them; a ring of playbooks that
+        # import each other still runs once, from its first file.
+        for path in [p for p in ordered if p not in imported] + ordered:
+            if path in self.reached:
+                continue
+            self.reached.add(path)
+            book = Playbook(path=self.reader.rel(path))
+            book.plays = self._plays(path, playbooks[path], 0, {path})
+            self.project.playbooks.append(book)
+
+    # inventory and variables
+
+    def _inventory(self) -> None:
+        builder = InventoryBuilder()
+        sources: list[Path] = []
+        configured = self.config.get("inventory")
+        if configured:
+            sources = [self.root / p.strip() for p in configured.split(",") if p.strip()]
+        else:
+            sources = [self.root / n for n in _INVENTORY_NAMES if (self.root / n).exists()]
+        for source in sources:
+            resolved = self.reader.inside(source)
+            if resolved is None:
+                self.reader.warn("ansible_outside_stack", f"inventory {source.name} is outside")
+                continue
+            if resolved.is_dir():
+                for path in walk_files(resolved, skip={"group_vars", "host_vars"}):
+                    self._inventory_file(path, builder)
+                self._vars_dirs(resolved)
+            elif resolved.is_file():
+                self._inventory_file(resolved, builder)
+                self._vars_dirs(resolved.parent)
+        self.project.inventory = builder.finish()
+        self.project.warnings.extend(builder.warnings)
+
+    def _inventory_file(self, path: Path, builder: InventoryBuilder) -> None:
+        if path.suffix in _YAML:
+            builder.read_yaml(self.reader.load(path), self.reader.rel(path))
+            return
+        if path.suffix not in ("", ".ini", ".cfg") or path.stat().st_size > MAX_YAML_BYTES:
+            return
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            return
+        self.project.files_parsed.add(self.reader.rel(path))
+        builder.read_ini(text, self.reader.rel(path))
+
+    def _vars_dirs(self, directory: Path) -> None:
+        for kind, target in (
+            ("group_vars", self.project.group_vars),
+            ("host_vars", self.project.host_vars),
+        ):
+            folder = directory / kind
+            if not folder.is_dir() or self.reader.inside(folder) is None:
+                continue
+            for entry in sorted(folder.iterdir()):
+                name = entry.name.removesuffix(entry.suffix) if entry.is_file() else entry.name
+                if entry.is_file() and entry.suffix not in _VARS_SUFFIXES:
+                    continue
+                files = walk_files(entry, skip=set()) if entry.is_dir() else [entry]
+                merged = target.setdefault(name, {})
+                for path in files:
+                    data = self.reader.load(path)
+                    if isinstance(data, dict):
+                        merged.update(data)
+
+    # playbooks
+
+    def _find_playbooks(self) -> dict[Path, list[Any]]:
+        found: dict[Path, list[Any]] = {}
+        for path in walk_files(self.root, skip=_NOT_PLAYBOOK_DIRS):
+            if path.suffix not in _YAML:
+                continue
+            data = self.reader.load(path)
+            if _is_playbook(data):
+                found[path] = data
+        return found
+
+    def _imports(self, path: Path, data: list[Any]) -> list[Path]:
+        """Playbooks that ``data`` imports; they run only through the importing playbook."""
+        targets: list[Path] = []
+        for item in data:
+            target = next((item[k] for k in _IMPORT_PLAYBOOK if k in item), None)
+            if isinstance(target, str) and "{{" not in target:
+                resolved = self.reader.inside(path.parent / target)
+                if resolved is not None and resolved != path:
+                    targets.append(resolved)
+        return targets
+
+    def _plays(self, path: Path, data: list[Any], depth: int, seen: set[Path]) -> list[Play]:
+        rel = self.reader.rel(path)
+        plays: list[Play] = []
+        for item in data:
+            target = next((item[k] for k in _IMPORT_PLAYBOOK if k in item), None)
+            if target is not None:
+                plays.extend(self._import(path, str(target), depth, seen))
+                continue
+            plays.append(self._play(path, rel, item))
+        return plays
+
+    def _import(self, path: Path, target: str, depth: int, seen: set[Path]) -> list[Play]:
+        rel = self.reader.rel(path)
+        if "{{" in target:
+            self.reader.warn(
+                "ansible_import_skipped", f"templated import {target!r} not followed", rel
+            )
+            return []
+        resolved = self.reader.inside(path.parent / target)
+        if resolved is None:
+            self.reader.warn("ansible_outside_stack", f"import {target} is outside the stack", rel)
+            return []
+        if resolved in seen or depth >= MAX_PLAYBOOK_DEPTH:
+            self.reader.warn(
+                "ansible_import_skipped", f"import {target} repeats or is too deep", rel
+            )
+            return []
+        self.reached.add(resolved)
+        data = self.reader.load(resolved)
+        if not _is_playbook(data):
+            self.reader.warn("ansible_import_skipped", f"import {target} is not a playbook", rel)
+            return []
+        return self._plays(resolved, data, depth + 1, seen | {resolved})
+
+    def _play(self, path: Path, rel: str, item: dict[str, Any]) -> Play:
+        line = getattr(item, "line", None)
+        hosts = item.get("hosts", "localhost")
+        if isinstance(hosts, list):
+            hosts = ",".join(str(h) for h in hosts)
+        collections = tuple(str(c) for c in item.get("collections") or [] if isinstance(c, str))
+        raw_defaults = item.get("module_defaults")
+        defaults: dict[str, Any] = dict(raw_defaults) if isinstance(raw_defaults, dict) else {}
+        tasks: list[Task] = []
+        sections: tuple[Section, ...] = ("pre_tasks", "tasks", "post_tasks")
+        for section in sections:
+            ctx = TaskContext(
+                file=rel, section=section, collections=collections, module_defaults=defaults
+            )
+            tasks.extend(self.flattener.flatten(item.get(section), ctx))
+        roles = [r for r in (_role_ref(e) for e in item.get("roles") or []) if r is not None]
+        for ref in roles:
+            self._role(ref.name, path.parent)
+        for task in tasks:
+            self._task_roles(task.module, task.args, path.parent)
+        vars_files = [
+            str(f) if "{{" in str(f) else _join(rel, str(f))
+            for f in _as_list(item.get("vars_files"))
+        ]
+        return Play(
+            name=str(item["name"]) if item.get("name") else None,
+            hosts=str(hosts),
+            vars=dict(item["vars"]) if isinstance(item.get("vars"), dict) else {},
+            vars_files=vars_files,
+            roles=roles,
+            tasks=tasks,
+            collections=list(collections),
+            module_defaults=dict(defaults),
+            origin=Origin(file=rel, line=line),
+        )
+
+    # roles and includes
+
+    def _task_roles(self, module: str, args: dict[str, Any], base: Path) -> None:
+        if module in _ROLE_MODULES and isinstance(args.get("name"), str):
+            self._role(args["name"], base)
+
+    def _role(self, name: str, base: Path) -> Role | None:
+        if name in self.project.roles:
+            return self.project.roles[name]
+        directory = self._find_role(name, base)
+        if directory is None:
+            self.reader.warn("ansible_role_missing", f"role {name} is not in the stack")
+            return None
+        role = Role(name=name, path=self.reader.rel(directory))
+        self.project.roles[name] = role
+        role.defaults = self._role_vars(directory / "defaults")
+        role.vars = self._role_vars(directory / "vars")
+        meta = self.reader.load(directory / "meta" / "main.yml") or self.reader.load(
+            directory / "meta" / "main.yaml"
+        )
+        if isinstance(meta, dict):
+            deps = [_role_ref(d) for d in meta.get("dependencies") or []]
+            role.dependencies = [d for d in deps if d is not None]
+        for main in ("main.yml", "main.yaml"):
+            data = self.reader.load(directory / "tasks" / main)
+            if data is not None:
+                ctx = TaskContext(
+                    file=self.reader.rel(directory / "tasks" / main), section="roles", role=name
+                )
+                role.tasks = self.flattener.flatten(data, ctx)
+                break
+        for dep in role.dependencies:
+            self._role(dep.name, base)
+        for task in role.tasks:
+            self._task_roles(task.module, task.args, base)
+        return role
+
+    def _find_role(self, name: str, base: Path) -> Path | None:
+        candidates = [base / name] if "/" in name else []
+        short = name.rsplit(".", 1)[-1] if name.count(".") >= 2 else name
+        for folder in [base / "roles", *self.role_dirs]:
+            candidates += [folder / name, folder / short]
+        for candidate in candidates:
+            resolved = self.reader.inside(candidate)
+            if resolved is not None and resolved.is_dir():
+                return resolved
+        return None
+
+    def _role_vars(self, folder: Path) -> dict[str, Any]:
+        merged: dict[str, Any] = {}
+        for name in ("main.yml", "main.yaml", "main"):
+            path = folder / name
+            files = walk_files(path, skip=set()) if path.is_dir() else [path]
+            for file in files:
+                data = self.reader.load(file)
+                if isinstance(data, dict):
+                    merged.update(data)
+        return merged
+
+    def _include(self, including: str, name: str) -> tuple[str, list[Any]] | None:
+        resolved = self.reader.inside(self.reader.stack_root / including)
+        if resolved is None:
+            return None  # pragma: no cover - including files are always inside
+        for folder in (resolved.parent, resolved.parent.parent / "tasks"):
+            target = self.reader.inside(folder / name)
+            if target is not None and target.is_file():
+                data = self.reader.load(target)
+                return self.reader.rel(target), data if isinstance(data, list) else []
+        return None
+
+
+def load_vars_file(project: AnsibleProject, stack_root: Path, rel: str) -> dict[str, Any] | None:
+    """Read a play's ``vars_files`` entry once its name is known.
+
+    Args:
+        project: The project; read files and warnings are recorded on it.
+        stack_root: The stack root.
+        rel: The file, relative to the stack root.
+
+    Returns:
+        The file's variables, or ``None`` when it is missing, outside the stack or not a
+        mapping.
+    """
+    if rel in project.vars_files:
+        return project.vars_files[rel]
+    reader = FileReader(stack_root.resolve(), project)
+    data = reader.load(reader.stack_root / rel)
+    if not isinstance(data, dict):
+        return None
+    project.vars_files[rel] = data
+    return data
+
+
+def _is_playbook(data: object) -> bool:
+    return (
+        isinstance(data, list)
+        and bool(data)
+        and all(
+            isinstance(p, dict) and ("hosts" in p or any(k in p for k in _IMPORT_PLAYBOOK))
+            for p in data
+        )
+    )
+
+
+def _role_ref(entry: object) -> RoleRef | None:
+    if isinstance(entry, str):
+        return RoleRef(name=entry)
+    if not isinstance(entry, dict):
+        return None
+    name = entry.get("role", entry.get("name"))
+    if not isinstance(name, str):
+        return None
+    params = {str(k): v for k, v in entry.items() if k not in _ROLE_KEYWORDS}
+    if isinstance(entry.get("vars"), dict):
+        params.update(entry["vars"])
+    when = entry.get("when")
+    return RoleRef(
+        name=name,
+        params=params,
+        when=when if isinstance(when, list) else [when] if when is not None else [],
+    )
+
+
+def _as_list(value: object) -> list[Any]:
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
+def _join(including: str, name: str) -> str:
+    return os.path.normpath(Path(including).parent / name).replace(os.sep, "/")
