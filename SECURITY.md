@@ -12,7 +12,9 @@ Stackweight is in alpha. Security fixes go into the latest release only.
 ## Reporting a vulnerability
 
 Report vulnerabilities through GitHub private vulnerability reporting:
-open the repository's **Security** tab and choose **Report a vulnerability**.
+https://github.com/morpheuslord/stackweight/security/advisories/new
+(or open the repository's **Security** tab and choose **Report a vulnerability**).
+If you cannot use GitHub, email morpheuslord@protonmail.com.
 Do not open a public issue for a security problem.
 
 Include what you found, the affected version or commit, and steps to reproduce.
