@@ -1,0 +1,189 @@
+"""The estimate engine's inputs and outputs.
+
+Money is ``Decimal`` in USD everywhere; quantities are ``Decimal`` too, so a line item's
+monthly cost is exactly its quantity times its unit price (or its tiered cost).
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+from enum import StrEnum
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from stackweight.models.values import Source, Unknown
+from stackweight.pricing.money import Amount
+
+__all__ = [
+    "Coverage",
+    "DisplayTotal",
+    "Estimate",
+    "Flow",
+    "LineItem",
+    "ResourceState",
+    "Totals",
+    "UnpricedReason",
+    "UsageMap",
+]
+
+type UsageMap = dict[str, dict[str, float | Unknown]]
+"""Monthly usage figures: resource address to usage key to quantity (or ``Unknown``)."""
+
+
+class ResourceState(StrEnum):
+    """How completely a resource is priced."""
+
+    PRICED = "priced"
+    PRICED_WITH_ASSUMPTIONS = "priced_with_assumptions"
+    FREE = "free"
+    EXCLUDED = "excluded"
+    UNPRICED = "unpriced"
+
+
+class UnpricedReason(StrEnum):
+    """Why a component or resource has no price. Line item reasons start with one of these."""
+
+    NO_COST_MODEL = "no_cost_model"
+    UNKNOWN_INPUT = "unknown_input"
+    REGION_UNKNOWN = "region_unknown"
+    PRICE_NOT_FOUND = "price_not_found"
+    INVALID_QUANTITY = "invalid_quantity"
+    EXPRESSION_FAILED = "expression_failed"
+    PRICE_TIERS = "price_tiers"
+    COMMITMENT_PRICE_NOT_FOUND = "commitment_price_not_found"
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Flow(_Model):
+    """Data moving between two resources in a month, from the load engine.
+
+    Attributes:
+        source: The sending resource's address.
+        target: The receiving resource's address, or a name outside the stack such as
+            ``internet``.
+        bytes_per_month: Bytes sent in an average month.
+        via: The address of a resource the data passes through (a NAT gateway), if any.
+    """
+
+    source: str
+    target: str
+    bytes_per_month: float = Field(ge=0)
+    via: str | None = None
+
+
+class LineItem(_Model):
+    """One priced (or unpriced) part of the estimate.
+
+    Attributes:
+        address: The resource address, or ``adjustment.<provider>`` for adjustments that
+            belong to no one resource.
+        component_id: The cost component id; ``adjustment:<kind>`` for adjustments.
+        category: ``fixed``, ``usage`` or ``hidden``.
+        quantity: The monthly quantity in ``unit``; ``None`` when it is not known.
+        unit: The quantity's unit.
+        unit_price_usd: The price per unit; for a tiered price, the average over the
+            quantity. ``None`` when unpriced.
+        monthly_usd: The monthly cost; negative for savings; ``None`` when unpriced.
+        priced: Whether the item has a cost.
+        reason: Why it is unpriced, starting with an :class:`UnpricedReason` value.
+        price_skus: The SKUs of the price used.
+        alternatives: Other SKUs that matched and were not chosen.
+        snapshot_id: The price snapshot the price came from.
+        input_sources: Where each input the item read came from, by input name (attribute
+            name, ``usage.<key>``, ``region``, ``zone``).
+        rule_id: The hidden-cost rule that produced the item.
+        flow: The data flow a flow-scope hidden rule priced.
+    """
+
+    address: str
+    component_id: str
+    category: Literal["fixed", "usage", "hidden"]
+    quantity: Amount | None
+    unit: str
+    unit_price_usd: Amount | None
+    monthly_usd: Amount | None
+    priced: bool
+    reason: str | None = None
+    price_skus: list[str] = []
+    alternatives: list[str] = []
+    snapshot_id: str | None = None
+    input_sources: dict[str, Source] = {}
+    rule_id: str | None = None
+    flow: Flow | None = None
+
+
+class Coverage(_Model):
+    """How much of the stack is priced.
+
+    Attributes:
+        counts: Resources per state; every state is present.
+        unpriced_reasons: Unpriced resources per :class:`UnpricedReason` value.
+        score: ``(priced + priced_with_assumptions + free) / (total - excluded)``; 1.0 when
+            every resource is excluded or there are none.
+    """
+
+    counts: dict[ResourceState, int]
+    unpriced_reasons: dict[str, int]
+    score: float
+
+
+class Totals(_Model):
+    """Monthly totals in USD, over priced line items only."""
+
+    total_usd: Amount
+    by_provider: dict[str, Amount]
+    by_category: dict[str, Amount]
+    by_service: dict[str, Amount]
+
+
+class DisplayTotal(_Model):
+    """The expected total converted to the organisation's display currency.
+
+    Attributes:
+        code: ISO 4217 currency code.
+        total: The expected monthly total in that currency.
+        range: The low and high totals in that currency.
+        usd_rate: Units of the currency per US dollar.
+        rate_date: The day the rate was set.
+        note: ``converted at <rate> on <date>``, shown next to converted figures.
+    """
+
+    code: str
+    total: Amount
+    range: tuple[Amount, Amount]
+    usd_rate: Amount
+    rate_date: date
+    note: str
+
+
+class Estimate(_Model):
+    """The result of one estimate run.
+
+    Attributes:
+        line_items: Every line item, sorted by address, category and component.
+        resource_states: State per managed resource address.
+        resource_reasons: Why a resource is unpriced, free by derivation, or excluded.
+        totals: The expected monthly totals.
+        coverage: Coverage counts and score.
+        range_usd: Totals at the low and high usage multipliers, or ``None`` when not
+            computed.
+        snapshot_ids: The price snapshot used per provider.
+        display: The total in the display currency, when one is set.
+    """
+
+    line_items: list[LineItem]
+    resource_states: dict[str, ResourceState]
+    resource_reasons: dict[str, str] = {}
+    totals: Totals
+    coverage: Coverage
+    range_usd: tuple[Amount, Amount] | None = None
+    snapshot_ids: dict[str, str]
+    display: DisplayTotal | None = None
+
+
+ZERO = Decimal(0)

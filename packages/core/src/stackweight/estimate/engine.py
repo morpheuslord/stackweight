@@ -1,0 +1,245 @@
+"""The estimate engine: line items with provenance, totals and coverage.
+
+For each managed resource, in address order: an excluded resource gets state ``excluded``
+and no line items; a derived node whose cost is carried by its parent is ``free``; a type
+with no cost model is ``free`` when the catalog lists it as free and ``unpriced``
+(``no_cost_model``) otherwise. Every other resource has each cost component priced by
+:func:`~stackweight.estimate.components.price_component`. A resource is ``unpriced`` when any
+component is, ``priced_with_assumptions`` when a priced component read an assumed input, and
+``priced`` otherwise. Data sources are not resources that cost money and are left out.
+
+The engine is pure and deterministic: the same inputs and price snapshot give the same
+output, byte for byte, when serialised with sorted keys.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from stackweight.catalog import Catalog
+from stackweight.catalog.schema import CostModel
+from stackweight.estimate.adjustments import PricingAdjustments
+from stackweight.estimate.components import (
+    ComponentRequest,
+    PricedComponent,
+    component_references,
+    price_component,
+)
+from stackweight.estimate.coverage import compute_coverage, compute_totals
+from stackweight.estimate.inputs import (
+    EstimateGraph,
+    attribute_activation,
+    input_sources,
+    plain_value,
+    usage_activation,
+)
+from stackweight.estimate.model import (
+    Estimate,
+    Flow,
+    LineItem,
+    ResourceState,
+    UnpricedReason,
+    UsageMap,
+)
+from stackweight.expr import ExpressionError
+from stackweight.models.resource import Resource
+from stackweight.models.values import AttrValue, Source, Unknown
+from stackweight.pricing.source import PriceSource
+
+__all__ = ["INSTANCE_TYPE_ATTRIBUTES", "EstimateEngine"]
+
+INSTANCE_TYPE_ATTRIBUTES: Mapping[str, tuple[str, ...]] = {
+    "aws": ("instance_type",),
+    "azure": ("size", "sku", "vm_size"),
+    "gcp": ("machine_type",),
+}
+"""Attributes that name a machine type, read to look up ``spec`` for component expressions."""
+
+_CATEGORY_ORDER = {"fixed": 0, "usage": 1, "hidden": 2}
+
+
+class EstimateEngine:
+    """Prices a stack graph with a catalog and a price source.
+
+    Args:
+        catalog: Cost models, free types, expansions and hidden-cost rules.
+        prices: Where prices come from.
+    """
+
+    def __init__(self, catalog: Catalog, prices: PriceSource) -> None:
+        """Keep the collaborators; the engine holds no other state."""
+        self._catalog = catalog
+        self._prices = prices
+
+    def estimate(
+        self,
+        graph: EstimateGraph,
+        usage: UsageMap,
+        adjustments: PricingAdjustments,
+        flows: Sequence[Flow] = (),
+        excluded: frozenset[str] = frozenset(),
+    ) -> Estimate:
+        """Estimate the monthly cost of ``graph``.
+
+        Args:
+            graph: The stack graph (resources and placement).
+            usage: Monthly usage figures per resource address.
+            adjustments: The project's discounts, commitments, range and display currency.
+            flows: Data flows from the load engine, for flow-scope hidden-cost rules.
+            excluded: Addresses toggled off in the scenario.
+
+        Returns:
+            The estimate.
+        """
+        components: list[PricedComponent] = []
+        states: dict[str, ResourceState] = {}
+        reasons: dict[str, str] = {}
+        for address in sorted(graph.resources):
+            resource = graph.resources[address]
+            if resource.mode == "data":
+                continue
+            state, reason, priced = self._resource(resource, graph, usage, excluded)
+            states[address] = state
+            if reason is not None:
+                reasons[address] = reason
+            components.extend(priced)
+        components.sort(key=_order)
+        snapshot_ids = {
+            pc.provider: pc.item.snapshot_id for pc in components if pc.item.snapshot_id is not None
+        }
+        return Estimate(
+            line_items=[pc.item for pc in components],
+            resource_states=states,
+            resource_reasons=reasons,
+            totals=compute_totals(components),
+            coverage=compute_coverage(states, reasons),
+            range_usd=None,
+            snapshot_ids=dict(sorted(snapshot_ids.items())),
+        )
+
+    def _resource(
+        self,
+        resource: Resource,
+        graph: EstimateGraph,
+        usage: UsageMap,
+        excluded: frozenset[str],
+    ) -> tuple[ResourceState, str | None, list[PricedComponent]]:
+        if resource.address in excluded:
+            return ResourceState.EXCLUDED, "excluded in this scenario", []
+        carrier = self._cost_carrier(resource, graph)
+        if carrier is not None:
+            return ResourceState.FREE, f"cost carried by parent {carrier}", []
+        model = self._catalog.cost_model(resource.type)
+        if model is None:
+            if self._catalog.is_free(resource.type):
+                return ResourceState.FREE, None, []
+            code = UnpricedReason.NO_COST_MODEL.value
+            return ResourceState.UNPRICED, f"{code}: {resource.type}", []
+        priced = self._price_model(model, resource, graph, usage.get(resource.address, {}))
+        unpriced = [pc.item.reason for pc in priced if not pc.item.priced]
+        if unpriced:
+            return ResourceState.UNPRICED, unpriced[0], priced
+        assumed = any(
+            src is Source.ASSUMED for pc in priced for src in pc.item.input_sources.values()
+        )
+        state = ResourceState.PRICED_WITH_ASSUMPTIONS if assumed else ResourceState.PRICED
+        return state, None, priced
+
+    def _cost_carrier(self, resource: Resource, graph: EstimateGraph) -> str | None:
+        """Return the parent address when an expansion says the parent prices this node."""
+        parent_address = resource.derived_from
+        if parent_address is None:
+            return None
+        parent = graph.resources.get(parent_address)
+        if parent is None:
+            return None
+        for rule in self._catalog.expansions(parent.type):
+            if (
+                rule.derived_type == resource.type
+                and resource.address.endswith(f"#{rule.name_suffix}")
+                and rule.cost == "parent"
+            ):
+                return parent_address
+        return None
+
+    def _price_model(
+        self,
+        model: CostModel,
+        resource: Resource,
+        graph: EstimateGraph,
+        figures: Mapping[str, float | Unknown],
+    ) -> list[PricedComponent]:
+        region = _placement(graph.region_of(resource.address), resource.placement.region)
+        zone = _placement(graph.zone_of(resource.address), resource.placement.zone)
+        attrs = attribute_activation(resource.attributes)
+        keys = sorted({k for c in model.components for k in c.usage_keys})
+        base: dict[str, Any] = {
+            "attrs": attrs,
+            "usage": usage_activation(figures, keys, resource.address),
+            "region": region,
+            "zone": zone,
+        }
+        out: list[PricedComponent] = []
+        for component in model.components:
+            try:
+                refs = component_references(component)
+            except ExpressionError:  # reported as an unpriced item by price_component
+                refs = frozenset()
+            activation = dict(base)
+            if component.unit_bytes is not None:
+                activation["unit_bytes"] = component.unit_bytes
+            if any(r == "spec" or r.startswith("spec.") for r in refs):
+                activation["spec"] = self._spec(resource, attrs, region)
+            request = ComponentRequest(
+                address=resource.address,
+                provider=resource.provider,
+                region=region if isinstance(region, str | Unknown) else _not_text(region),
+                activation=activation,
+                sources=input_sources(refs, resource),
+                category="fixed",
+            )
+            priced = price_component(component, request, self._prices)
+            if priced is not None:
+                out.append(priced)
+        return out
+
+    def _spec(
+        self, resource: Resource, attrs: Mapping[str, Any], region: object
+    ) -> dict[str, Any] | Unknown:
+        if not isinstance(region, str):
+            return region if isinstance(region, Unknown) else Unknown.of("region not known")
+        for name in INSTANCE_TYPE_ATTRIBUTES.get(resource.provider, ()):
+            value = attrs.get(name)
+            if isinstance(value, Unknown):
+                return value
+            if isinstance(value, str):
+                spec = self._prices.instance_spec(resource.provider, value, region)
+                if spec is None:
+                    return Unknown.of(f"no published size for {value} in {region}")
+                return spec.model_dump()
+        return Unknown.of(f"{resource.type} names no machine type")
+
+
+def _placement(value: str | None, attr: AttrValue) -> object:
+    if value is not None:
+        return value
+    plain = plain_value(attr)
+    return plain if plain is not None else Unknown.of("not set")
+
+
+def _not_text(value: object) -> Unknown:
+    return Unknown.of(f"region is not a name: {value!r}")
+
+
+def _order(pc: PricedComponent) -> tuple[str, int, str, str, str]:
+    item: LineItem = pc.item
+    flow = item.flow
+    flow_key = f"{flow.source}>{flow.target}>{flow.via or ''}" if flow is not None else ""
+    return (
+        item.address,
+        _CATEGORY_ORDER[item.category],
+        item.rule_id or "",
+        item.component_id,
+        flow_key,
+    )

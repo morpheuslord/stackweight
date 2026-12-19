@@ -375,3 +375,21 @@ def test_not_contains_filter_excludes_variants():
     assert not filters_match(windows, linux)
     assert not filters_match(spot, linux)
     assert not filters_match({}, {"skuName_not_contains": "Spot"})
+
+
+@pytest.mark.parametrize(
+    ("pattern", "actual", "expected"),
+    [
+        ("*NatGateway-Hours", "EU-NatGateway-Hours", True),
+        ("*NatGateway-Hours", "NatGateway-Bytes", False),
+        ("BoxUsage:*", "BoxUsage:t3.micro", True),
+        ("BoxUsage:*", "EU-BoxUsage:t3.micro", False),
+        ("*Usage*", "EU-BoxUsage:t3", True),
+        ("*Usage*", "EU-Box", False),
+        ("exact", "exact", True),
+        ("exact", "exactly", False),
+        ("*", "anything", True),
+    ],
+)
+def test_wildcard_filter_values(pattern, actual, expected):
+    assert filters_match({"usagetype": actual}, {"usagetype": pattern}) is expected

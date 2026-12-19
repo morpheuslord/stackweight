@@ -14,7 +14,14 @@ from stackweight.pricing.errors import TierError
 from stackweight.pricing.selector import PriceSelector
 from stackweight.pricing.source import PricePoint, PriceSelection
 
-__all__ = ["TierError", "filters_match", "normalise_tiers", "select_price", "tiered_cost"]
+__all__ = [
+    "TierError",
+    "filters_match",
+    "normalise_tiers",
+    "select_price",
+    "tiered_cost",
+    "wildcard_match",
+]
 
 _OPERATORS: Final = ("_not_contains", "_suffix", "_prefix", "_contains")
 
@@ -22,10 +29,12 @@ _OPERATORS: Final = ("_not_contains", "_suffix", "_prefix", "_contains")
 def filters_match(attributes: Mapping[str, str], filters: Mapping[str, str]) -> bool:
     """Return whether ``attributes`` satisfy every filter.
 
-    A filter key that names an attribute matches its value exactly. Otherwise a key ending in
-    ``_suffix``, ``_prefix`` or ``_contains`` matches the end, start or any part of the
-    attribute named by the rest of the key (``usagetype_suffix`` reads ``usagetype``), and a
-    key ending in ``_not_contains`` matches when that attribute does not hold the text, so a
+    A filter key that names an attribute matches its value exactly, except that a ``*`` at
+    the start or end of the wanted value matches any text there (``*-NatGateway-Hours``
+    matches ``EU-NatGateway-Hours``), as catalog filter values are written. Otherwise a key
+    ending in ``_suffix``, ``_prefix`` or ``_contains`` matches the end, start or any part of
+    the attribute named by the rest of the key (``usagetype_suffix`` reads ``usagetype``), and
+    a key ending in ``_not_contains`` matches when that attribute does not hold the text, so a
     catalog can leave out variants such as spot prices. Any other filter on a missing
     attribute fails, ``_not_contains`` included.
 
@@ -38,12 +47,26 @@ def filters_match(attributes: Mapping[str, str], filters: Mapping[str, str]) -> 
     """
     for key, wanted in filters.items():
         if key in attributes:
-            if attributes[key] != wanted:
+            if not wildcard_match(wanted, attributes[key]):
                 return False
             continue
         if not _operator_match(attributes, key, wanted):
             return False
     return True
+
+
+def wildcard_match(pattern: str, actual: str) -> bool:
+    """Whether ``actual`` matches ``pattern``, where ``*`` at either end matches any text."""
+    starts = pattern.startswith("*")
+    ends = pattern.endswith("*") and len(pattern) > 1
+    core = pattern[1 if starts else 0 : -1 if ends else None]
+    if starts and ends:
+        return core in actual
+    if starts:
+        return actual.endswith(core)
+    if ends:
+        return actual.startswith(core)
+    return actual == pattern
 
 
 def _operator_match(attributes: Mapping[str, str], key: str, wanted: str) -> bool:
