@@ -9,11 +9,16 @@ Every YAML file in an uploaded stack is hostile until proven otherwise. The load
   bomb such as "billion laughs" fails while composing instead of when a consumer walks the
   result;
 - refuses recursive aliases, documents over a byte limit and documents nested too deeply.
+
+Two options change what a load returns. ``timestamps_as_text`` keeps dates and times as the
+text written, as Terraform's ``yamldecode`` and JSON output need. ``track_lines`` loads every
+mapping as a :class:`MarkedDict` that records the line it starts on, so parsers can point at
+the source of each item.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol, cast
 
@@ -63,6 +68,21 @@ class UnsafeText(str):
     """Text marked ``!unsafe`` in Ansible: used as written and never templated."""
 
     __slots__ = ()
+
+
+class MarkedDict(dict[Any, Any]):
+    """A mapping loaded with ``track_lines``: a plain ``dict`` with the line it starts on.
+
+    Attributes:
+        line: One-based line of the mapping's first key, or ``None`` when built in code.
+    """
+
+    __slots__ = ("line",)
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401
+        """Build the mapping as ``dict`` does, with no line."""
+        super().__init__(*args, **kwargs)
+        self.line: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,6 +191,46 @@ _LimitedLoader.add_constructor("!vault", _construct_vault)
 _LimitedLoader.add_constructor("!unsafe", _construct_unsafe)
 _LimitedLoader.add_constructor(None, _construct_undefined)
 
+_TIMESTAMP_TAG = "tag:yaml.org,2002:timestamp"
+
+
+class _TextTimestampLoader(_LimitedLoader):
+    """Loader that leaves timestamps as the text written."""
+
+
+_TextTimestampLoader.yaml_implicit_resolvers = {
+    first: [r for r in resolvers if r[0] != _TIMESTAMP_TAG]
+    for first, resolvers in _LimitedLoader.yaml_implicit_resolvers.items()
+}
+
+
+def _construct_marked_map(loader: yaml.SafeLoader, node: Node) -> Iterator[MarkedDict]:
+    data = MarkedDict()
+    data.line = node.start_mark.line + 1
+    yield data
+    if not isinstance(node, yaml.MappingNode):  # pragma: no cover - the tag is for mappings
+        return
+    data.update(loader.construct_mapping(node))
+
+
+class _MarkedLoader(_LimitedLoader):
+    """Loader that records the line of every mapping."""
+
+
+class _MarkedTextTimestampLoader(_TextTimestampLoader):
+    """Loader that records mapping lines and leaves timestamps as text."""
+
+
+for _marked in (_MarkedLoader, _MarkedTextTimestampLoader):
+    _marked.add_constructor("tag:yaml.org,2002:map", _construct_marked_map)
+
+_LOADERS: dict[tuple[bool, bool], type[_LimitedLoader]] = {
+    (False, False): _LimitedLoader,
+    (True, False): _TextTimestampLoader,
+    (False, True): _MarkedLoader,
+    (True, True): _MarkedTextTimestampLoader,
+}
+
 
 class _Mark(Protocol):
     @property
@@ -216,10 +276,10 @@ def _check_limits(text: str, limits: _Limits, max_bytes: int) -> None:
         raise YamlLimitExceeded(msg)
 
 
-def _load(text: str, limits: _Limits, *, every: bool) -> Any:  # noqa: ANN401
+def _load(text: str, limits: _Limits, *, every: bool, loader_class: type[_LimitedLoader]) -> Any:  # noqa: ANN401
     loader: _LimitedLoader | None = None
     try:
-        loader = _LimitedLoader(text, limits)
+        loader = loader_class(text, limits)
         if every:
             documents: list[Any] = []
             more = cast("Callable[[], bool]", loader.check_data)
@@ -244,6 +304,8 @@ def load_yaml(
     max_bytes: int = MAX_YAML_BYTES,
     max_depth: int = MAX_YAML_DEPTH,
     max_alias_nodes: int = MAX_YAML_ALIAS_NODES,
+    timestamps_as_text: bool = False,
+    track_lines: bool = False,
 ) -> Any:  # noqa: ANN401
     """Load one YAML document as plain data.
 
@@ -253,6 +315,8 @@ def load_yaml(
         max_bytes: Largest document size in UTF-8 bytes.
         max_depth: Deepest nesting of collections.
         max_alias_nodes: Most nodes that aliases may add once expanded.
+        timestamps_as_text: Keep dates and times as the text written.
+        track_lines: Load mappings as :class:`MarkedDict` with their line.
 
     Returns:
         The loaded value; ``None`` for an empty document.
@@ -265,7 +329,8 @@ def load_yaml(
     """
     limits = _Limits(aliases=max_aliases, alias_nodes=max_alias_nodes, depth=max_depth)
     _check_limits(text, limits, max_bytes)
-    return _load(text, limits, every=False)
+    loader_class = _LOADERS[timestamps_as_text, track_lines]
+    return _load(text, limits, every=False, loader_class=loader_class)
 
 
 def load_yaml_all(
@@ -275,6 +340,8 @@ def load_yaml_all(
     max_bytes: int = MAX_YAML_BYTES,
     max_depth: int = MAX_YAML_DEPTH,
     max_alias_nodes: int = MAX_YAML_ALIAS_NODES,
+    timestamps_as_text: bool = False,
+    track_lines: bool = False,
 ) -> list[Any]:
     """Load every document of a YAML stream as plain data.
 
@@ -286,6 +353,8 @@ def load_yaml_all(
         max_bytes: Largest stream size in UTF-8 bytes.
         max_depth: Deepest nesting of collections.
         max_alias_nodes: Most nodes that aliases may add once expanded.
+        timestamps_as_text: Keep dates and times as the text written.
+        track_lines: Load mappings as :class:`MarkedDict` with their line.
 
     Returns:
         One value per document, in order; an empty list for an empty stream.
@@ -297,5 +366,6 @@ def load_yaml_all(
     """
     limits = _Limits(aliases=max_aliases, alias_nodes=max_alias_nodes, depth=max_depth)
     _check_limits(text, limits, max_bytes)
-    documents: list[Any] = _load(text, limits, every=True)
+    loader_class = _LOADERS[timestamps_as_text, track_lines]
+    documents: list[Any] = _load(text, limits, every=True, loader_class=loader_class)
     return documents

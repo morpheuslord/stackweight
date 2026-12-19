@@ -1,9 +1,8 @@
 """Encoding and hashing functions.
 
-``yamldecode`` reads untrusted text, so it counts alias events first and refuses documents
-with more than ``MAX_YAML_ALIASES`` aliases (an alias bomb otherwise expands without bound),
-and it does not turn timestamps into date objects, matching Terraform, which keeps them as
-strings.
+``yamldecode`` reads untrusted text, so it goes through :mod:`stackweight.yamlsafe`, which
+limits aliases, their expansion, nesting and size and refuses unsafe tags. It does not turn
+timestamps into date objects, matching Terraform, which keeps them as strings.
 """
 
 from __future__ import annotations
@@ -17,8 +16,6 @@ import json
 import math
 from urllib.parse import quote_plus
 
-import yaml
-
 from stackweight.parsers.terraform.fnbase import HclFunction, arity, fn
 from stackweight.parsers.terraform.hclvalues import (
     EvalError,
@@ -27,19 +24,9 @@ from stackweight.parsers.terraform.hclvalues import (
     to_json_value,
     to_string,
 )
+from stackweight.yamlsafe import YamlLoadError, load_yaml
 
-MAX_YAML_ALIASES = 1000
 _HTML_ESCAPES = {"<": "\\u003c", ">": "\\u003e", "&": "\\u0026", "\u2028": "\\u2028"}
-
-
-class _YamlLoader(yaml.SafeLoader):
-    """Safe loader that leaves timestamps as strings."""
-
-
-_YamlLoader.yaml_implicit_resolvers = {
-    first: [r for r in resolvers if r[0] != "tag:yaml.org,2002:timestamp"]
-    for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
-}
 
 
 @fn("base64decode")
@@ -133,18 +120,11 @@ def _key(key: object) -> str:
 @fn("yamldecode")
 def _yamldecode(*args: HclValue) -> HclValue:
     arity("yamldecode", args, 1)
-    text = to_string(args[0])
     try:
-        aliases = sum(isinstance(e, yaml.AliasEvent) for e in yaml.parse(text, Loader=_YamlLoader))
-        if aliases > MAX_YAML_ALIASES:
-            raise EvalError(f"yamldecode: more than {MAX_YAML_ALIASES} aliases")
-        loader = _YamlLoader(text)
-        try:
-            return _plain(loader.get_single_data())
-        finally:
-            loader.dispose()
-    except yaml.YAMLError as exc:
-        raise EvalError(f"yamldecode: {str(exc).splitlines()[0]}") from exc
+        data = load_yaml(to_string(args[0]), timestamps_as_text=True)
+    except YamlLoadError as exc:
+        raise EvalError(f"yamldecode: {exc}") from exc
+    return _plain(data)
 
 
 def _yaml_scalar(value: object) -> str:

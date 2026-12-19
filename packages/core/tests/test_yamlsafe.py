@@ -14,6 +14,7 @@ from stackweight.yamlsafe import (
     MAX_YAML_ALIASES,
     MAX_YAML_BYTES,
     VAULT_REASON,
+    MarkedDict,
     UnsafeText,
     VaultValue,
     YamlLimitExceeded,
@@ -300,3 +301,33 @@ def test_arbitrary_text_raises_only_yaml_load_error(text: str) -> None:
 def test_any_unicode_text_raises_only_yaml_load_error(text: str) -> None:
     with contextlib.suppress(YamlLoadError):
         load_yaml_all(text)
+
+
+def test_timestamps_as_text_keeps_dates_as_written() -> None:
+    doc = "d: 2026-01-01\nt: 2001-12-14t21:59:43.10-05:00\nn: 3\n"
+    data = load_yaml(doc, timestamps_as_text=True)
+    assert data == {"d": "2026-01-01", "t": "2001-12-14t21:59:43.10-05:00", "n": 3}
+    assert load_yaml_all("a: 2026-01-01\n", timestamps_as_text=True) == [{"a": "2026-01-01"}]
+    assert not isinstance(load_yaml("d: 2026-01-01\n")["d"], str)
+
+
+def test_track_lines_marks_mappings_with_their_line() -> None:
+    doc = "- name: one\n  x: 1\n\n- name: two\n  nested:\n    a: 1\n"
+    data = load_yaml(doc, track_lines=True)
+    assert data == [{"name": "one", "x": 1}, {"name": "two", "nested": {"a": 1}}]
+    assert isinstance(data[0], MarkedDict)
+    assert [item.line for item in data] == [1, 4]
+    assert data[1]["nested"].line == 6
+
+
+def test_track_lines_keeps_merges_and_limits() -> None:
+    data = load_yaml("base: &b {a: 1}\nother:\n  <<: *b\n  c: 2\n", track_lines=True)
+    assert data["other"] == {"a": 1, "c": 2} and data["other"].line == 3
+    with pytest.raises(YamlLimitExceeded):
+        load_yaml(billion_laughs(9), track_lines=True, timestamps_as_text=True)
+    with pytest.raises(YamlLoadError):
+        load_yaml("!!python/object:os.system {}", track_lines=True)
+
+
+def test_marked_dict_line_defaults_to_none() -> None:
+    assert MarkedDict(a=1).line is None
