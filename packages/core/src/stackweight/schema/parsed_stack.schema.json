@@ -1,0 +1,470 @@
+{
+  "$defs": {
+    "AttrValue": {
+      "additionalProperties": false,
+      "description": "One attribute value with the source it came from.\n\n``reason`` is required when the value is assumed or unknown, so every guess is visible.",
+      "properties": {
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/JSONValue"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "title": "AttrValue",
+      "type": "object"
+    },
+    "Edge": {
+      "additionalProperties": false,
+      "description": "A directed edge between two resource addresses.\n\nIn JSON the endpoints are named ``from`` and ``to``; in Python they are ``source`` and\n``target`` because ``from`` is a keyword.",
+      "properties": {
+        "attribute": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attribute"
+        },
+        "from": {
+          "title": "From",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/EdgeKind"
+        },
+        "to": {
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "kind"
+      ],
+      "title": "Edge",
+      "type": "object"
+    },
+    "EdgeKind": {
+      "description": "Why two resources are connected.",
+      "enum": [
+        "reference",
+        "network",
+        "placement",
+        "security_group",
+        "data_flow",
+        "derived"
+      ],
+      "title": "EdgeKind",
+      "type": "string"
+    },
+    "InventoryStats": {
+      "additionalProperties": false,
+      "description": "File counts for the scanned stack.",
+      "properties": {
+        "config_tasks": {
+          "default": 0,
+          "title": "Config Tasks",
+          "type": "integer"
+        },
+        "files_parsed": {
+          "title": "Files Parsed",
+          "type": "integer"
+        },
+        "files_skipped": {
+          "title": "Files Skipped",
+          "type": "integer"
+        },
+        "files_total": {
+          "title": "Files Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "files_total",
+        "files_parsed",
+        "files_skipped"
+      ],
+      "title": "InventoryStats",
+      "type": "object"
+    },
+    "JSONValue": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JSONValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JSONValue"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "Origin": {
+      "additionalProperties": false,
+      "description": "A position in the stack's source files.",
+      "properties": {
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "line": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line"
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "title": "Origin",
+      "type": "object"
+    },
+    "Placement": {
+      "additionalProperties": false,
+      "description": "Where a resource runs: region, zone, network and subnet, each with provenance.",
+      "properties": {
+        "network_id": {
+          "$ref": "#/$defs/AttrValue"
+        },
+        "region": {
+          "$ref": "#/$defs/AttrValue"
+        },
+        "subnet_id": {
+          "$ref": "#/$defs/AttrValue"
+        },
+        "zone": {
+          "$ref": "#/$defs/AttrValue"
+        }
+      },
+      "title": "Placement",
+      "type": "object"
+    },
+    "ProviderName": {
+      "enum": [
+        "aws",
+        "azure",
+        "gcp"
+      ],
+      "type": "string"
+    },
+    "Resource": {
+      "additionalProperties": false,
+      "description": "One resource instance in the canonical vocabulary (Terraform type names).\n\n``address`` is unique within a stack, for example ``module.app.aws_instance.api[0]``.",
+      "properties": {
+        "address": {
+          "title": "Address",
+          "type": "string"
+        },
+        "attributes": {
+          "additionalProperties": {
+            "$ref": "#/$defs/AttrValue"
+          },
+          "title": "Attributes",
+          "type": "object"
+        },
+        "conditional": {
+          "default": false,
+          "title": "Conditional",
+          "type": "boolean"
+        },
+        "derived_from": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Derived From"
+        },
+        "mode": {
+          "default": "managed",
+          "enum": [
+            "managed",
+            "data"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "placement": {
+          "$ref": "#/$defs/Placement"
+        },
+        "provider": {
+          "$ref": "#/$defs/ProviderName"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "address",
+        "provider",
+        "type",
+        "name",
+        "attributes"
+      ],
+      "title": "Resource",
+      "type": "object"
+    },
+    "Source": {
+      "description": "Where an attribute's value came from.",
+      "enum": [
+        "code",
+        "variable",
+        "default",
+        "assumed",
+        "hidden",
+        "usage",
+        "override",
+        "unknown",
+        "derived"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "StackWarning": {
+      "additionalProperties": false,
+      "description": "A problem that did not stop the parse, such as a syntax error in one file.",
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "StackWarning",
+      "type": "object"
+    },
+    "UnknownRecord": {
+      "additionalProperties": false,
+      "description": "A value the parser could not determine, listed so the user can see or fill it.\n\n``attribute`` is ``\"count\"`` for an unknown instance count. ``variable`` is set when the\nattribute's expression was exactly ``var.<name>``; ``depends_on_vars`` lists every\nvariable the expression read.",
+      "properties": {
+        "address": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Address"
+        },
+        "attribute": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attribute"
+        },
+        "depends_on_vars": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Depends On Vars",
+          "type": "array"
+        },
+        "fillable": {
+          "title": "Fillable",
+          "type": "boolean"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "variable": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Variable"
+        }
+      },
+      "required": [
+        "address",
+        "attribute",
+        "reason",
+        "fillable"
+      ],
+      "title": "UnknownRecord",
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/morpheuslord/stackweight/schemas/parsed_stack.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Stackweight ParsedStack, schema version 1.0.",
+  "properties": {
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "edges": {
+      "items": {
+        "$ref": "#/$defs/Edge"
+      },
+      "title": "Edges",
+      "type": "array"
+    },
+    "inventory": {
+      "$ref": "#/$defs/InventoryStats"
+    },
+    "resources": {
+      "items": {
+        "$ref": "#/$defs/Resource"
+      },
+      "title": "Resources",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "stack_kind": {
+      "enum": [
+        "terraform",
+        "ansible",
+        "mixed"
+      ],
+      "title": "Stack Kind",
+      "type": "string"
+    },
+    "tool_version": {
+      "title": "Tool Version",
+      "type": "string"
+    },
+    "unknowns": {
+      "items": {
+        "$ref": "#/$defs/UnknownRecord"
+      },
+      "title": "Unknowns",
+      "type": "array"
+    },
+    "warnings": {
+      "items": {
+        "$ref": "#/$defs/StackWarning"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "tool_version",
+    "stack_kind",
+    "created_at",
+    "resources",
+    "edges",
+    "unknowns",
+    "inventory",
+    "warnings"
+  ],
+  "title": "ParsedStack",
+  "type": "object"
+}
