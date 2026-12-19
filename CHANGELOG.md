@@ -54,6 +54,16 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   defaults, edge rules, usage mappings, the 20 hidden-cost rules of the design and expansion
   rules, each citing the provider pages it was written from.
 - Catalog format reference, a catalog contribution guide and a generated coverage page.
+- Price fetchers for the AWS Price List Bulk API, the Azure Retail Prices API and the GCP
+  Cloud Billing Catalog API, with streaming, rate limits, retries and resume points, and
+  price snapshot files (gzip JSON Lines) checked against their row count and SHA-256.
+- Estimate engine: line items with quantity, unit price, monthly cost, price SKU, snapshot
+  id and the source of every input; unpriced items with a reason; resource states, totals
+  by provider, category and service, and the coverage score.
+- Hidden-cost rules for resources and data flows, shown as their own line items.
+- Discounts and savings plan or reserved commitments as separate negative line items, a
+  low and high cost range, and totals in a display currency at a manual rate.
+- Catalog price filters accept `*` at the start or end of a value.
 - Web app on mock data: sign-in with TOTP and SSO variants, projects list, project home with
   uploads and agent setup, the scan workspace (diagram, lenses, inspector, drivers, charts,
   coverage and unknowns drawer), the definitions editor, project access and agent keys,
