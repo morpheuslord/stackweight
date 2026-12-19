@@ -73,3 +73,4 @@ nav:
   - Decisions:
       - ADR-0001 Record architecture decisions: adr/0001-record-architecture-decisions.md
       - ADR-0002 Expression language: adr/0002-expression-language.md
+      - ADR-0003 UUIDv7 primary keys: adr/0003-uuidv7-primary-keys.md
