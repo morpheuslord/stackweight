@@ -131,6 +131,26 @@ class GrantRepository:
             .where(ProjectGrant.id == grant_id)
         )
 
+    async def delete_for_subject(self, subject_type: SubjectType, subject_id: uuid.UUID) -> None:
+        """Delete every grant held by one user or team."""
+        await self.session.execute(
+            delete(ProjectGrant)
+            .execution_options(synchronize_session="fetch")
+            .where(ProjectGrant.subject_type == subject_type, ProjectGrant.subject_id == subject_id)
+        )
+
+    async def delete_user_grants_in_org(self, org_id: uuid.UUID, user_id: uuid.UUID) -> None:
+        """Delete a user's direct grants on every project of one organisation."""
+        await self.session.execute(
+            delete(ProjectGrant)
+            .execution_options(synchronize_session="fetch")
+            .where(
+                ProjectGrant.subject_type == SubjectType.USER,
+                ProjectGrant.subject_id == user_id,
+                ProjectGrant.project_id.in_(select(Project.id).where(Project.org_id == org_id)),
+            )
+        )
+
     async def roles_for_user(self, project_id: uuid.UUID, user_id: uuid.UUID) -> set[ProjectRole]:
         """Return every project role that reaches a user, directly or through a team."""
         result = await self.session.execute(

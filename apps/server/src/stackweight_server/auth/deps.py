@@ -181,3 +181,22 @@ def get_authorizer(db: DbSession) -> Authorizer:
 
 
 AuthorizerDep = Annotated[Authorizer, Depends(get_authorizer)]
+
+
+async def optional_authentication(
+    request: Request, services: Services, db: DbSession
+) -> Authentication | None:
+    """Authenticate when credentials are present; a missing or stale session gives ``None``.
+
+    Raises:
+        UnauthorizedProblem: A bearer token is present and not valid.
+        ForbiddenProblem: A valid session without a matching CSRF token on an unsafe request.
+    """
+    if request.headers.get("authorization") is None:
+        token = request.cookies.get(SESSION_COOKIE)
+        if not token or await services.sessions.get(token) is None:
+            return None
+    return await authentication(request, services, db)
+
+
+OptionalAuth = Annotated[Authentication | None, Depends(optional_authentication)]

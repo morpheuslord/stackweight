@@ -177,7 +177,7 @@ async def test_oidc_user_with_totp_gets_second_step(
     claims = {"sub": "ada", "email": "ada@example.com", "email_verified": True}
     async with client_for(oidc_app) as http:
         response = await _sign_in(http, oidc_provider, claims)
-        assert response.headers["location"] == "https://sw.test/login?step=mfa"
+        assert response.headers["location"] == "https://sw.test/sign-in/totp"
         assert (await http.get("/api/v1/auth/me")).status_code == 401
         done = await http.post(
             "/api/v1/auth/mfa/totp/verify", json={"code": pyotp.TOTP(secret).now()}

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from stackweight_server.api.v1.schemas import StrictModel, UserOut
+from stackweight_server.api.v1.schemas import Email, StrictModel, UserOut
 from stackweight_server.audit.service import AuditService
 from stackweight_server.auth.cookies import clear_session_cookies, set_session_cookies
 from stackweight_server.auth.deps import (
@@ -33,7 +33,6 @@ _log = structlog.get_logger(__name__)
 _BAD_CREDENTIALS = "The email or password is not correct."
 _PASSWORD_WINDOW_LIMIT = 10
 
-Email = Annotated[str, Field(min_length=3, max_length=320, pattern=r"^[^@\s]+@[^@\s]+$")]
 LoginPassword = Annotated[str, Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)]
 NewPassword = Annotated[str, Field(min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH)]
 

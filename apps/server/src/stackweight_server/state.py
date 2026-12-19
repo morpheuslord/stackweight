@@ -15,6 +15,7 @@ from stackweight_server.auth.passwords import PasswordService
 from stackweight_server.auth.ratelimit import RateLimiter
 from stackweight_server.auth.sessions import SessionStore
 from stackweight_server.metrics import Metrics
+from stackweight_server.services.mailer import Mailer
 from stackweight_server.settings import Settings
 
 
@@ -34,3 +35,4 @@ class AppServices:
     mfa: MfaChallenges
     http: httpx.AsyncClient
     oidc: OidcService | None
+    mailer: Mailer

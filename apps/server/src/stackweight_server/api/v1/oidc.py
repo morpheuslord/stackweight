@@ -77,13 +77,13 @@ async def callback(
         await db.rollback()
         _log.info("sso_failed", reason=exc.code, detail=str(exc))
         failed = RedirectResponse(
-            _web_url(services, "/login?" + urlencode({"sso_error": exc.code})), status_code=302
+            _web_url(services, "/sign-in?" + urlencode({"sso_error": exc.code})), status_code=302
         )
         failed.delete_cookie(STATE_COOKIE, path=COOKIE_PATH, secure=True, httponly=True)
         return failed
     await db.commit()
     if user.totp_enabled:
-        response = RedirectResponse(_web_url(services, "/login?step=mfa"), status_code=302)
+        response = RedirectResponse(_web_url(services, "/sign-in/totp"), status_code=302)
         set_mfa_cookie(response, await services.mfa.issue(user.id), services.mfa.ttl_seconds)
     else:
         response = RedirectResponse(_web_url(services, "/"), status_code=302)

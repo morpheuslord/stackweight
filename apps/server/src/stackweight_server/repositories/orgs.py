@@ -9,7 +9,14 @@ from typing import Any
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from stackweight_server.db.models import Invite, Organisation, OrgMember, Team, TeamMember
+from stackweight_server.db.models import (
+    Invite,
+    Organisation,
+    OrgMember,
+    Team,
+    TeamMember,
+    User,
+)
 from stackweight_server.rbac.permissions import OrgRole
 
 
@@ -37,6 +44,24 @@ class OrgRepository:
         self.session.add(org)
         await self.session.flush()
         return org
+
+    async def delete(self, org_id: uuid.UUID) -> None:
+        """Delete an organisation and, through cascades, everything in it."""
+        await self.session.execute(
+            delete(Organisation)
+            .execution_options(synchronize_session="fetch")
+            .where(Organisation.id == org_id)
+        )
+
+    async def list_members_with_users(self, org_id: uuid.UUID) -> list[tuple[OrgMember, User]]:
+        """Return an organisation's members with their user rows, by email."""
+        result = await self.session.execute(
+            select(OrgMember, User)
+            .join(User, User.id == OrgMember.user_id)
+            .where(OrgMember.org_id == org_id)
+            .order_by(User.email)
+        )
+        return [(member, user) for member, user in result.all()]
 
     async def get_member(self, org_id: uuid.UUID, user_id: uuid.UUID) -> OrgMember | None:
         """Return a user's membership of an organisation."""
@@ -148,6 +173,36 @@ class TeamRepository:
             .execution_options(synchronize_session="fetch")
             .where(TeamMember.team_id == team_id, TeamMember.user_id == user_id)
         )
+
+    async def delete(self, team_id: uuid.UUID) -> None:
+        """Delete a team and its memberships."""
+        await self.session.execute(
+            delete(Team).execution_options(synchronize_session="fetch").where(Team.id == team_id)
+        )
+
+    async def remove_user_from_org_teams(self, org_id: uuid.UUID, user_id: uuid.UUID) -> None:
+        """Remove a user from every team of one organisation."""
+        await self.session.execute(
+            delete(TeamMember)
+            .execution_options(synchronize_session="fetch")
+            .where(
+                TeamMember.user_id == user_id,
+                TeamMember.team_id.in_(select(Team.id).where(Team.org_id == org_id)),
+            )
+        )
+
+    async def member_ids_by_team(self, org_id: uuid.UUID) -> dict[uuid.UUID, list[uuid.UUID]]:
+        """Return the user ids of every team in an organisation, keyed by team id."""
+        result = await self.session.execute(
+            select(TeamMember.team_id, TeamMember.user_id)
+            .join(Team, Team.id == TeamMember.team_id)
+            .where(Team.org_id == org_id)
+            .order_by(TeamMember.id)
+        )
+        members: dict[uuid.UUID, list[uuid.UUID]] = {}
+        for team_id, user_id in result.all():
+            members.setdefault(team_id, []).append(user_id)
+        return members
 
     async def list_member_ids(self, team_id: uuid.UUID) -> list[uuid.UUID]:
         """Return the user ids in a team, oldest membership first."""

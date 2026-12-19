@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 
 from stackweight_server import __version__
-from stackweight_server.api.v1 import auth, health, mfa, oidc
+from stackweight_server.api.v1 import auth, health, invites, mfa, oidc, orgs, teams
 from stackweight_server.auth.crypto import SecretBox
 from stackweight_server.auth.mfa import MfaChallenges
 from stackweight_server.auth.oidc import OidcService
@@ -23,6 +23,7 @@ from stackweight_server.logging import configure_logging
 from stackweight_server.metrics import Metrics, MetricsMiddleware
 from stackweight_server.middleware import RequestContextMiddleware
 from stackweight_server.problems import install_problem_handlers
+from stackweight_server.services.mailer import create_mailer
 from stackweight_server.settings import Settings
 from stackweight_server.state import AppServices
 
@@ -70,6 +71,7 @@ def create_app(
             mfa=MfaChallenges(redis, settings.mfa_token_minutes * 60),
             http=http,
             oidc=OidcService(settings, redis, http) if settings.oidc_enabled else None,
+            mailer=create_mailer(settings),
         )
         try:
             yield
@@ -91,6 +93,9 @@ def create_app(
     app.include_router(auth.router, prefix=API_PREFIX)
     app.include_router(mfa.router, prefix=API_PREFIX)
     app.include_router(oidc.router, prefix=API_PREFIX)
+    app.include_router(orgs.router, prefix=API_PREFIX)
+    app.include_router(invites.router, prefix=API_PREFIX)
+    app.include_router(teams.router, prefix=API_PREFIX)
     app.add_middleware(MetricsMiddleware, metrics=metrics)
     app.add_middleware(RequestContextMiddleware)
     return app
