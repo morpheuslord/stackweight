@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from stackweight.parsers.terraform.grammar import ExpressionSyntaxError, parse_expression
 from stackweight.parsers.terraform.loader import BLOCK_MARKER, LABELS_KEY
+from stackweight.parsers.terraform.scope import Preevaluated
 from stackweight.parsers.terraform.syntax import (
     Binary,
     Call,
@@ -76,6 +77,10 @@ def _walk_value(expr: object, out: list[Reference]) -> None:
     elif isinstance(expr, list):
         for item in expr:
             _walk_value(item, out)
+    elif isinstance(expr, Preevaluated):
+        _walk_value(expr.source, out)
+    elif isinstance(expr, dict) and expr.get(LABELS_KEY) and "content" in expr:
+        _walk_dynamic(expr, out)
     elif isinstance(expr, dict):
         for key, value in expr.items():
             if key in (BLOCK_MARKER, LABELS_KEY):
@@ -83,6 +88,20 @@ def _walk_value(expr: object, out: list[Reference]) -> None:
             if key.startswith("${") and key.endswith("}"):
                 _walk_value(key[2:-1], out)
             _walk_value(value, out)
+
+
+def _walk_dynamic(spec: dict[str, object], out: list[Reference]) -> None:
+    """Walk a ``dynamic`` block, leaving out references to its own iterator."""
+    labels = spec.get(LABELS_KEY)
+    label = labels[0] if isinstance(labels, list) and labels else ""
+    iterator = spec.get("iterator")
+    name = iterator if isinstance(iterator, str) else label
+    _walk_value(spec.get("for_each"), out)
+    inner: list[Reference] = []
+    for key, value in spec.items():
+        if key not in ("for_each", "iterator", BLOCK_MARKER, LABELS_KEY):
+            _walk_value(value, inner)
+    out.extend(r for r in inner if not r.key.startswith(f"{name}."))
 
 
 def _walk(node: Node, bound: frozenset[str], out: list[Reference], parent: Node | None) -> None:

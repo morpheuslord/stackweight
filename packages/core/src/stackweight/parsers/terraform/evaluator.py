@@ -34,7 +34,7 @@ from stackweight.parsers.terraform.hclvalues import (
 )
 from stackweight.parsers.terraform.loader import BLOCK_MARKER, LABELS_KEY
 from stackweight.parsers.terraform.references import reference_keys
-from stackweight.parsers.terraform.scope import Provenance, Scope
+from stackweight.parsers.terraform.scope import Preevaluated, Provenance, Scope
 from stackweight.parsers.terraform.syntax import (
     Binary,
     Call,
@@ -129,6 +129,9 @@ class TerraformEvaluator:
         return reference_keys(expr)
 
     def _value(self, expr: object, scope: Scope, ctx: _Context) -> HclValue:
+        if isinstance(expr, Preevaluated):
+            ctx.add(expr.provenance)
+            return expr.value
         if isinstance(expr, str):
             try:
                 return self.eval_node(parse_expression(expr), scope, ctx)
