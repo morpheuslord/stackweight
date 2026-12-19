@@ -1,0 +1,213 @@
+"""Providers, regions and data sources.
+
+Region rules:
+
+- AWS: the resource's own ``region`` argument, else the region of its provider configuration
+  (the default one, or the alias named by ``provider = aws.<alias>``).
+- Azure: the resource's ``location``; resources without one stay unknown here and the parser
+  may derive the location from a resource they reference.
+- GCP: the resource's ``region``, else its ``zone`` or ``location`` (a zone gives its region,
+  marked derived), else the provider's ``region``, else the provider's ``zone``.
+
+A provider without a region gives ``Unknown("provider region not set")``.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+from stackweight.models.values import AttrValue, JSONValue, Origin, Source
+from stackweight.parsers.terraform.evaluator import Evaluation, TerraformEvaluator
+from stackweight.parsers.terraform.grammar import ExpressionSyntaxError, parse_expression
+from stackweight.parsers.terraform.hclvalues import find_unknown, to_json_value
+from stackweight.parsers.terraform.loader import RawBlock
+from stackweight.parsers.terraform.scope import Scope
+from stackweight.parsers.terraform.syntax import GetAttr, Name
+
+type ProviderName = Literal["aws", "azure", "gcp"]
+
+DATA_LOOKUP_REASON = "data source requires live lookup: {type}"
+_PREFIXES: tuple[tuple[str, ProviderName], ...] = (
+    ("aws_", "aws"),
+    ("azurerm_", "azure"),
+    ("google_", "gcp"),
+)
+_PROVIDER_LOCAL_NAMES = {"aws": "aws", "azure": "azurerm", "gcp": "google"}
+_ZONE = re.compile(r"^([a-z]+-[a-z]+\d+)-[a-z]$")
+_SOURCE_ORDER = (Source.OVERRIDE, Source.VARIABLE, Source.DEFAULT)
+
+
+def provider_of(resource_type: str) -> ProviderName | None:
+    """Return the cloud a resource type belongs to, from its prefix, or ``None``."""
+    for prefix, name in _PREFIXES:
+        if resource_type.startswith(prefix):
+            return name
+    return None
+
+
+def attr_value(evaluation: Evaluation, origin: Origin | None) -> AttrValue:
+    """Turn an evaluation into an ``AttrValue`` with the strongest source it read.
+
+    Unknown parts make the whole value unknown (known parts are kept, unknown ones become
+    null); assumptions make it assumed; otherwise override, variable and default win over code.
+    """
+    unknown = find_unknown(evaluation.value)
+    value = to_json_value(evaluation.value)
+    if unknown is not None:
+        return AttrValue(
+            value=value, source=Source.UNKNOWN, reason=unknown.reason_text(), origin=origin
+        )
+    if evaluation.assumptions:
+        reason = "; ".join(sorted(evaluation.assumptions))
+        return AttrValue(value=value, source=Source.ASSUMED, reason=reason, origin=origin)
+    source = next((s for s in _SOURCE_ORDER if s in evaluation.sources), Source.CODE)
+    return AttrValue(value=value, source=source, origin=origin)
+
+
+@dataclass(frozen=True, slots=True)
+class ProviderConfig:
+    """One evaluated provider block."""
+
+    region: AttrValue | None = None
+    zone: AttrValue | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ProviderConfigs:
+    """Provider configurations visible to one module, keyed by ``name`` or ``name.alias``."""
+
+    configs: Mapping[str, ProviderConfig] = field(default_factory=dict)
+    evaluator: TerraformEvaluator | None = None
+
+    @classmethod
+    def from_blocks(
+        cls, blocks: list[RawBlock], scope: Scope, evaluator: TerraformEvaluator
+    ) -> ProviderConfigs:
+        """Evaluate ``provider`` blocks, including aliased ones."""
+        configs: dict[str, ProviderConfig] = {}
+        for block in blocks:
+            name = block.labels[0]
+            alias = evaluator.evaluate(block.body.get("alias"), scope)
+            key = f"{name}.{alias}" if isinstance(alias, str) else name
+            configs[key] = ProviderConfig(
+                region=_optional(block.body, "region", scope, evaluator, block.origin),
+                zone=_optional(block.body, "zone", scope, evaluator, block.origin),
+            )
+        return cls(configs, evaluator)
+
+    def for_module(self, mapping: Mapping[str, Any] | None) -> ProviderConfigs:
+        """Return the configurations a child module sees.
+
+        Default configurations are inherited; ``providers = { aws = aws.west }`` maps a
+        child's name to one of this module's configurations.
+        """
+        inherited = {k: v for k, v in self.configs.items() if "." not in k}
+        for child_name, parent_expr in (mapping or {}).items():
+            parent = _reference_name(parent_expr)
+            if parent is not None and parent in self.configs:
+                inherited[child_name] = self.configs[parent]
+        return ProviderConfigs(inherited, self.evaluator)
+
+    def with_own(self, own: ProviderConfigs) -> ProviderConfigs:
+        """Return these configurations with a module's own provider blocks taking precedence."""
+        return ProviderConfigs({**self.configs, **own.configs}, self.evaluator or own.evaluator)
+
+    def region_for(
+        self, resource_type: str, resource_body: Mapping[str, Any], scope: Scope
+    ) -> AttrValue:
+        """Return the region of a resource, with its source and the reason when unknown."""
+        cloud = provider_of(resource_type)
+        if cloud is None:
+            return AttrValue.unknown(f"not a supported cloud resource: {resource_type}")
+        config = self._config(cloud, resource_body)
+        if isinstance(config, AttrValue):
+            return config
+        if cloud == "azure":
+            return self._own(resource_body, "location", scope) or AttrValue.unknown(
+                "location not set on resource"
+            )
+        own = self._own(resource_body, "region", scope)
+        if own is not None:
+            return own
+        if cloud == "gcp":
+            for key in ("zone", "location"):
+                located = self._own(resource_body, key, scope)
+                if located is not None:
+                    return region_of_zone(located)
+        if config is not None and config.region is not None:
+            return config.region
+        if cloud == "gcp" and config is not None and config.zone is not None:
+            return region_of_zone(config.zone)
+        return AttrValue.unknown("provider region not set")
+
+    def _config(
+        self, cloud: ProviderName, body: Mapping[str, Any]
+    ) -> ProviderConfig | AttrValue | None:
+        local = _PROVIDER_LOCAL_NAMES[cloud]
+        chosen = _reference_name(body.get("provider")) or local
+        if chosen not in self.configs and chosen != local:
+            return AttrValue.unknown(f"provider configuration not found: {chosen}")
+        return self.configs.get(chosen)
+
+    def _own(self, body: Mapping[str, Any], key: str, scope: Scope) -> AttrValue | None:
+        if key not in body or self.evaluator is None:
+            return None
+        return attr_value(self.evaluator.evaluate_detailed(body[key], scope), None)
+
+
+def region_of_zone(value: AttrValue) -> AttrValue:
+    """Turn a GCP zone such as ``us-east1-c`` into its region; regions pass through."""
+    if isinstance(value.value, str):
+        match = _ZONE.match(value.value)
+        if match:
+            return AttrValue(value=match.group(1), source=Source.DERIVED, origin=value.origin)
+    return value
+
+
+def _optional(
+    body: Mapping[str, Any], key: str, scope: Scope, evaluator: TerraformEvaluator, origin: Origin
+) -> AttrValue | None:
+    if key not in body:
+        return None
+    return attr_value(evaluator.evaluate_detailed(body[key], scope), origin)
+
+
+def _reference_name(expr: object) -> str | None:
+    """Return ``aws`` or ``aws.west`` for a provider reference expression."""
+    if not isinstance(expr, str):
+        return None
+    try:
+        node = parse_expression(expr)
+    except ExpressionSyntaxError:
+        return None
+    if isinstance(node, Name):
+        return node.name
+    if isinstance(node, GetAttr) and isinstance(node.obj, Name):
+        return f"{node.obj.name}.{node.name}"
+    return None
+
+
+def evaluate_data_source(
+    type: str,  # name fixed by the plan's interface
+    body: Mapping[str, AttrValue],
+    catalog_assumptions: Mapping[str, JSONValue],
+) -> dict[str, AttrValue]:
+    """Return the attributes of a data source without calling the cloud.
+
+    Arguments set in configuration keep their values. A data source the catalog lists gets its
+    assumed attribute values, marked ``assumed``. Any other data source gets an unknown ``id``
+    with the reason ``data source requires live lookup: <type>``; the parser gives the same
+    reason to every attribute read from it.
+    """
+    attrs = dict(body)
+    assumed = catalog_assumptions.get(type)
+    if isinstance(assumed, dict):
+        reason = f"assumed by the catalog for data source {type}"
+        for name, value in assumed.items():
+            attrs[name] = AttrValue(value=value, source=Source.ASSUMED, reason=reason)
+        return attrs
+    attrs.setdefault("id", AttrValue.unknown(DATA_LOOKUP_REASON.format(type=type)))
+    return attrs
