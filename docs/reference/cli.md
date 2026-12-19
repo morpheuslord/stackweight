@@ -68,9 +68,48 @@ Exit code 0 on success, 1 when a schema file cannot be read, 2 for a malformed o
 
 ## `stackweight parse`
 
-Not available in this version. It prints `parse is not available in this version` on
-standard error and exits with code 2. Parsing is available from Python; see the
-[Python API](python-api.md).
+```text
+stackweight parse PATH --out FILE [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]...
+```
+
+Parses a Terraform stack, an Ansible project, or a stack holding both, and writes the
+result as [`ParsedStack`](parsed-stack.md) JSON. Nothing in the stack is run: Terraform is
+evaluated by Stackweight's own HCL evaluator and Ansible templates by a sandboxed Jinja
+environment with no lookups.
+
+| Argument or option | Required | Meaning |
+|---|---|---|
+| `PATH` | yes | A stack directory or a `.zip` archive. A zip is checked and extracted into a temporary directory that is removed afterwards |
+| `--out FILE` | yes | File to write the JSON to. Its directory must exist; an existing file is replaced |
+| `--var-file F` | no | Terraform variable file. A path that exists from the current directory is used as given; otherwise it is looked up from each Terraform root inside the stack and must stay inside it. Repeat for several files, applied in order |
+| `--var KEY=VALUE` | no | Terraform variable that wins over every file. A value starting with `[` or `{` is read as JSON; anything else is a string |
+| `--workspace W` | no | Value of `terraform.workspace`; default `default` |
+| `--extra-var KEY=VALUE` | no | Ansible extra var that wins over every other Ansible variable. Values are read the same way as `--var` |
+
+Every Terraform root and every Ansible root in the stack is parsed and merged into one
+graph. `stack_kind` is `terraform`, `ansible` or `mixed`. Addresses never collide:
+
+- a stack with one Terraform root keeps Terraform's addresses (`aws_instance.api[0]`);
+  with several roots each address starts with the root's path and a colon
+  (`envs/prod:aws_instance.api[0]`);
+- Ansible addresses start with `ansible.` and follow
+  `ansible.<playbook>.<task>.<type>[<index>]`, for example
+  `ansible.site.create_subnets.aws_subnet[2]`; with several Ansible roots the root's path
+  and a colon follow the prefix (`ansible.deploy/aws:site.create_vpc.aws_vpc`).
+
+Problems inside the stack do not stop the parse. Syntax errors, unreadable or
+vault-encrypted files, unmapped cloud modules and skipped archive entries become
+`warnings`; values that cannot be known become `unknowns`, and the ones a variable or extra
+var can fill are marked `fillable`.
+
+Output: the JSON file, and a line such as
+`wrote out.json: 31 resources, 5 unknowns, 1 warnings` on standard output.
+
+| Exit code | When |
+|---|---|
+| 0 | The file was written |
+| 1 | No Terraform or Ansible files were found, the zip was rejected (the reason is printed, for example `archive rejected: path_traversal`), `PATH` is a file that is not a zip, or the output could not be written |
+| 2 | Usage error: `PATH` does not exist, `--out` is missing, an assignment has no `=` or holds invalid JSON, or an absolute `--var-file` does not exist |
 
 ## Exit codes
 
@@ -78,4 +117,4 @@ standard error and exits with code 2. Parsing is available from Python; see the
 |---|---|
 | 0 | Success |
 | Other non-zero | An error occurred; the message is on standard error |
-| 2 | Usage error, or a command that is not available in this version |
+| 2 | Usage error |

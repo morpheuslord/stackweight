@@ -40,6 +40,16 @@ runs on your own hardware.
   provider regions and aliases. Nothing is executed. A value the parser cannot know becomes
   an `Unknown` with a reason instead of a guess, and an unknown instance count shows up as a
   single `name[*]` placeholder that a user can fill in later.
+- **Ansible parsing.** Playbooks with imports, roles with defaults, vars and dependencies,
+  blocks, static task includes, INI and YAML inventories, `group_vars` and `host_vars`, with
+  Ansible's variable precedence. Templates render in a Jinja sandbox with no lookups and with
+  size and time limits. Cloud modules from `amazon.aws`, `community.aws`,
+  `azure.azcollection` and `google.cloud` map to the same resource types as Terraform; loops,
+  `when` conditions, `state: absent` and instance counts are handled, and other tasks count
+  as configuration tasks.
+- **`stackweight parse`.** Parses a directory or a zip holding Terraform, Ansible or both
+  into one `ParsedStack` file, with Ansible addresses under an `ansible.` prefix so they
+  never collide with Terraform ones.
 - **Resource graph model.** Every parse produces a `ParsedStack`: resources with the source
   of every attribute (code, variable, default, assumed, unknown...), reference edges,
   fillable unknowns and warnings. It has a published JSON Schema.
@@ -64,8 +74,13 @@ uv run stackweight --version
 uv run stackweight schema export parsed_stack.schema.json
 ```
 
-The `stackweight parse` command is not wired up yet (it exits with code 2 and says so).
-Until it is, call the Terraform parser from Python:
+Parse a stack (a directory or a zip; Terraform, Ansible or both) into `ParsedStack` JSON:
+
+```sh
+uv run stackweight parse packages/core/tests/fixtures/stacks/ansible/aws_dating_app --out stack.json
+```
+
+Or call a parser from Python:
 
 ```python
 from pathlib import Path
@@ -105,7 +120,6 @@ Sign in with any email and the password `correct horse battery staple`. See
 
 These are designed but not built yet:
 
-- Ansible parsing into the same resource graph, and `stackweight parse` for both formats.
 - The catalog: cost models, provider defaults, derived resources (database standbys,
   load balancer nodes, root volumes) and hidden-cost rules such as cross-zone transfer,
   public IPv4 addresses and NAT data processing, each with a source.

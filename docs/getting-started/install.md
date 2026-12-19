@@ -23,7 +23,7 @@ uv run stackweight --version
 |---|---|
 | `stackweight --version` | Prints the version |
 | `stackweight schema export PATH` | Writes the `ParsedStack` JSON Schema to `PATH` |
-| `stackweight parse` | Not available yet; exits with code 2 and says so |
+| `stackweight parse PATH --out FILE` | Parses a Terraform, Ansible or mixed stack (a directory or a zip) into `ParsedStack` JSON |
 
-Parsing works from Python until the `parse` command is wired up. See
-[Parse a Terraform stack](terraform.md).
+See the [command-line reference](../reference/cli.md#stackweight-parse) for every option, and
+[Parse a Terraform stack](terraform.md) for parsing from Python.

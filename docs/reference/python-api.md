@@ -17,7 +17,7 @@ from stackweight.parsers.terraform.parser import TerraformParser
 | `var_files` | `list[Path]` | `[]` | Extra `.tfvars` or `.tfvars.json` files, applied in order after the auto files |
 | `var_overrides` | `dict[str, JSONValue]` | `{}` | Variable values that win over every file |
 | `workspace` | `str` | `"default"` | Value of `terraform.workspace` |
-| `extra_vars` | `dict[str, JSONValue]` | `{}` | Ansible extra vars (used once the Ansible parser lands) |
+| `extra_vars` | `dict[str, JSONValue]` | `{}` | Ansible extra vars; they win over every other Ansible variable |
 
 Unknown fields are rejected.
 

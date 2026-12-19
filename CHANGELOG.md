@@ -85,6 +85,24 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 
 - Atheris fuzz targets for the archive extractor, YAML loader, expression engine and
   Terraform parser, run on every core change and weekly (`fuzz/`).
+- `stackweight parse PATH --out FILE` parses a directory or zip holding Terraform, Ansible
+  or both into one `ParsedStack` file, with `--var-file`, `--var`, `--workspace` and
+  `--extra-var`.
+- Stacks with several Terraform or Ansible roots merge into one graph; addresses get the
+  root's path when needed and Ansible addresses start with `ansible.`.
+- Ansible project loading: playbooks with imports, plays, blocks, static task includes,
+  roles with defaults, vars and dependencies, INI and YAML inventories, `group_vars` and
+  `host_vars`, and Ansible Vault files and values marked as unknown.
+- Sandboxed Ansible templating with Ansible's common filters; lookups, undefined variables,
+  vault values and blocked templates become unknowns with a reason.
+- Ansible variable precedence from role defaults to extra vars, with `set_fact` and
+  registered results carried between tasks.
+- Mapping files for `amazon.aws`, `community.aws`, `azure.azcollection` and `google.cloud`
+  modules to canonical resource types, with loops, `when` conditions, `state: absent`,
+  instance counts and `module_defaults`.
+- Ansible resources linked by reference edges from registered results and resource names,
+  with subnet, network, zone and region derived from linked resources.
+- Atheris fuzz target for the Ansible parser.
 - Release assets are signed with Sigstore (`*.sigstore.json` bundles).
 
 ### Fixed
