@@ -1,0 +1,64 @@
+site_name: Stackweight
+site_description: Cost, load and bottleneck estimation for Terraform and Ansible stacks.
+site_url: https://morpheuslord.github.io/stackweight/
+repo_url: https://github.com/morpheuslord/stackweight
+repo_name: morpheuslord/stackweight
+edit_uri: edit/main/docs/
+copyright: Copyright 2026 morpheuslord. Apache License 2.0.
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.superfences
+  - pymdownx.highlight
+  - pymdownx.details
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Install and try it: getting-started/install.md
+      - Parse a Terraform stack: getting-started/terraform.md
+      - Web app (mock mode): getting-started/web.md
+  - Concepts:
+      - Architecture: architecture.md
+      - Security model: security-model.md
+  - Project:
+      - Contributing: project/contributing.md
+      - Governance: project/governance.md
+      - Code of conduct: project/code-of-conduct.md
+      - Security policy: project/security.md
+      - Releasing: RELEASING.md
+      - OpenSSF Best Practices: openssf.md
+      - Changelog: project/changelog.md
+  - Decisions:
+      - ADR-0001 Record architecture decisions: adr/0001-record-architecture-decisions.md
+      - ADR-0002 Expression language: adr/0002-expression-language.md

@@ -106,4 +106,4 @@ Web app (from `apps/web`): `pnpm install`, `pnpm lint`, `pnpm typecheck`, `pnpm 
 
 ## Code of conduct
 
-Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
+Everyone taking part follows the [code of conduct](https://github.com/morpheuslord/stackweight/blob/main/CODE_OF_CONDUCT.md).

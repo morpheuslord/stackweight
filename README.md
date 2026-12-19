@@ -103,6 +103,11 @@ These are designed but not built yet:
 - A Docker Compose deployment for homelabs and small servers, signed images, and a
   documentation site.
 
+## Documentation
+
+The documentation site is at https://morpheuslord.github.io/stackweight/ (built from
+`docs/` on every push to `main`).
+
 ## Contributing and security
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup, the rules every change
@@ -110,6 +115,7 @@ These are designed but not built yet:
 - Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 - Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 - Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+- How the project is run: [GOVERNANCE.md](GOVERNANCE.md).
 
 ## Licence
 
