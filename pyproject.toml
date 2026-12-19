@@ -78,3 +78,8 @@ source = ["stackweight", "stackweight_server"]
 show_missing = true
 skip_covered = true
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "@overload", "\\.\\.\\."]
+
+[[tool.mypy.overrides]]
+# cel-expr-python ships a .pyi stub but no py.typed marker.
+module = ["cel_expr_python", "cel_expr_python.*"]
+follow_untyped_imports = true

@@ -25,6 +25,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
+    "cel-expr-python>=0.1.4,<0.2",
     "pydantic>=2.14,<3",
     "pyyaml>=6.0.5,<7",
     "typer>=0.29,<1",

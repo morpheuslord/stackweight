@@ -1,0 +1,157 @@
+"""Moving values between Python and the evaluator: activation pruning and result checks."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any, Final
+
+from stackweight.expr.errors import ExpressionError
+from stackweight.models.values import JSONValue, Unknown
+
+# Deepest nesting of lists and maps accepted in an activation or a result.
+MAX_VALUE_DEPTH: Final = 64
+
+
+@dataclass(slots=True)
+class Prepared:
+    """The activation as the evaluator receives it, and what was found while building it.
+
+    Attributes:
+        data: Only the referenced parts of the activation, numbers converted to floats.
+        unknown: The merge of every ``Unknown`` met, or None.
+        missing: Activation names the expression reads that are absent.
+        largest: The length of the largest list or map included.
+    """
+
+    data: dict[str, Any] = field(default_factory=dict)
+    unknown: Unknown | None = None
+    missing: list[str] = field(default_factory=list)
+    largest: int = 0
+
+
+class ActivationBuilder:
+    """Builds the evaluator's activation from the paths an expression reads.
+
+    Only the values at those paths are copied, which keeps conversion cheap for wide inputs
+    and means the evaluator cannot read anything the expression did not reference.
+
+    Args:
+        source: The expression source, for error messages.
+        paths: The dotted paths the expression reads.
+    """
+
+    __slots__ = ("_paths", "_source")
+
+    def __init__(self, source: str, paths: frozenset[str]) -> None:
+        """Keep the shortest paths: ``attrs`` covers ``attrs.size_gb``."""
+        self._source = source
+        kept: list[tuple[str, ...]] = []
+        for path in sorted(paths, key=lambda p: (p.count("."), p)):
+            parts = tuple(path.split("."))
+            if not any(parts[: len(k)] == k for k in kept):
+                kept.append(parts)
+        self._paths = tuple(kept)
+
+    def build(self, activation: Mapping[str, Any]) -> Prepared:
+        """Copy and convert the referenced values out of ``activation``.
+
+        Raises:
+            ExpressionError: When a referenced value is not a JSON value.
+        """
+        out = Prepared()
+        for parts in self._paths:
+            root = parts[0]
+            if root not in activation:
+                out.missing.append(root)
+                continue
+            dest: dict[str, Any] = out.data
+            key, current = root, activation[root]
+            for segment in parts[1:]:
+                if isinstance(current, Unknown) or not isinstance(current, Mapping):
+                    break
+                dest = dest.setdefault(key, {})
+                if segment not in current:
+                    key = ""
+                    break
+                key, current = segment, current[segment]
+            if key:
+                dest[key] = self._convert(current, out, 0)
+        return out
+
+    def _convert(self, value: object, out: Prepared, depth: int) -> object:
+        if isinstance(value, Unknown):
+            out.unknown = value if out.unknown is None else out.unknown.merge(value)
+            return None
+        if value is None or isinstance(value, bool | str):
+            return value
+        if isinstance(value, int | float):
+            try:
+                number = float(value)
+            except OverflowError:
+                number = math.inf
+            if not math.isfinite(number):
+                raise ExpressionError(self._source, f"input {value!r} is not a finite number")
+            return number
+        if depth >= MAX_VALUE_DEPTH:
+            raise ExpressionError(
+                self._source, f"input is nested deeper than {MAX_VALUE_DEPTH} levels"
+            )
+        if isinstance(value, Mapping):
+            out.largest = max(out.largest, len(value))
+            converted: dict[str, Any] = {}
+            for key, item in value.items():
+                if not isinstance(key, str):
+                    raise ExpressionError(self._source, f"input map key {key!r} is not a string")
+                converted[key] = self._convert(item, out, depth + 1)
+            return converted
+        if isinstance(value, list | tuple):
+            out.largest = max(out.largest, len(value))
+            return [self._convert(item, out, depth + 1) for item in value]
+        raise ExpressionError(
+            self._source, f"input of type {type(value).__name__} is not a JSON value"
+        )
+
+
+def size_at(activation: Mapping[str, Any], path: str) -> int | None:
+    """Return the length of the list, map or string at ``path``, or None if there is none."""
+    current: Any = activation
+    for segment in path.split("."):
+        if not isinstance(current, Mapping) or segment not in current:
+            return None
+        current = current[segment]
+    if isinstance(current, Mapping | list | tuple | str):
+        return len(current)
+    return None
+
+
+def to_json(source: str, value: object, max_items: int, depth: int = 0) -> JSONValue:
+    """Check that an evaluator result is a JSON value and return it as plain Python types.
+
+    Raises:
+        ExpressionError: For bytes, timestamps, durations, types, non-finite numbers, maps
+            with non-string keys, deep nesting, or lists and maps over ``max_items``.
+    """
+    if value is None or isinstance(value, bool | int | str):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ExpressionError(source, f"result {value!r} is not a finite number")
+        return value
+    if depth >= MAX_VALUE_DEPTH:
+        raise ExpressionError(source, f"result is nested deeper than {MAX_VALUE_DEPTH} levels")
+    if isinstance(value, list | dict) and len(value) > max_items:
+        raise ExpressionError(
+            source, f"result list or map has {len(value)} items; the limit is {max_items}"
+        )
+    if isinstance(value, list):
+        return [to_json(source, item, max_items, depth + 1) for item in value]
+    if isinstance(value, dict):
+        result: dict[str, JSONValue] = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ExpressionError(source, f"result map key {key!r} is not a string")
+            result[key] = to_json(source, item, max_items, depth + 1)
+        return result
+    raise ExpressionError(source, f"result of type {type(value).__name__} is not supported")

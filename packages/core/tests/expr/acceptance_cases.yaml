@@ -1,0 +1,239 @@
+# Acceptance set for the expression language (ADR-0002).
+#
+# Each case has a name, a source and an activation, and either a result or an error.
+# `error` names the failure: a substring that must appear in the ExpressionError message.
+# Two generators keep large inputs out of this file:
+#   source: {left: "(", body: "1", right: ")", times: 64}  ->  "(" * 64 + "1" + ")" * 64
+#   {$range: 5}  (anywhere in an activation)              ->  [0, 1, 2, 3, 4]
+
+# Arithmetic with ints and doubles
+- name: int_arithmetic
+  source: attrs.count * 2 + 1
+  activation: {attrs: {count: 3}}
+  result: 7
+- name: int_division_truncates
+  source: 7 / 2
+  result: 3
+- name: int_modulo
+  source: 7 % 3
+  result: 1
+- name: double_arithmetic
+  source: attrs.price * 2.0 - 0.5
+  activation: {attrs: {price: 1.25}}
+  result: 2.0
+- name: double_division
+  source: 7.0 / 2.0
+  result: 3.5
+- name: mixed_int_times_double
+  source: attrs.size_gb * 0.08
+  activation: {attrs: {size_gb: 100}}
+  result: 8.0
+- name: mixed_double_plus_int
+  source: usage.hours + 1
+  activation: {usage: {hours: 729.5}}
+  result: 730.5
+- name: unary_minus
+  source: -attrs.count + 10
+  activation: {attrs: {count: 3}}
+  result: 7
+- name: int_division_by_zero
+  source: int(attrs.count) / 0
+  activation: {attrs: {count: 3}}
+  error: by zero
+- name: double_division_by_zero
+  source: attrs.count / 0
+  activation: {attrs: {count: 3}}
+  error: finite
+- name: driver_rate
+  source: drivers.users * 0.25
+  activation: {drivers: {users: 2}}
+  result: 0.5
+
+# Comparison and logic
+- name: comparison_and_logic
+  source: attrs.count >= 2 && (attrs.size_gb < 50 || attrs.encrypted)
+  activation: {attrs: {count: 3, size_gb: 100, encrypted: true}}
+  result: true
+- name: mixed_comparison
+  source: attrs.count < 3.5
+  activation: {attrs: {count: 3}}
+  result: true
+- name: in_list
+  source: region in ["us-east-1", "eu-west-1"]
+  activation: {region: eu-west-1}
+  result: true
+- name: in_map_keys
+  source: '"env" in attrs.tags'
+  activation: {attrs: {tags: {env: prod}}}
+  result: true
+
+# Ternary
+- name: ternary_true
+  source: 'attrs.multi_az ? 2 : 1'
+  activation: {attrs: {multi_az: true}}
+  result: 2
+- name: ternary_false
+  source: 'attrs.multi_az ? 2 : 1'
+  activation: {attrs: {multi_az: false}}
+  result: 1
+
+# has() and size()
+- name: has_present
+  source: has(attrs.tags)
+  activation: {attrs: {tags: {}}}
+  result: true
+- name: has_absent
+  source: has(attrs.tags)
+  activation: {attrs: {count: 1}}
+  result: false
+- name: has_guards_missing_field
+  source: 'has(attrs.iops) ? attrs.iops : 3000'
+  activation: {attrs: {}}
+  result: 3000
+- name: size_list
+  source: size(attrs.subnets)
+  activation: {attrs: {subnets: [a, b, c]}}
+  result: 3
+- name: size_string_method
+  source: attrs.name.size()
+  activation: {attrs: {name: abcd}}
+  result: 4
+- name: size_map
+  source: size(attrs.tags)
+  activation: {attrs: {tags: {env: prod, team: core}}}
+  result: 2
+
+# Strings
+- name: starts_with
+  source: attrs.instance_type.startsWith("t3.")
+  activation: {attrs: {instance_type: t3.micro}}
+  result: true
+- name: contains
+  source: attrs.instance_type.contains("micro")
+  activation: {attrs: {instance_type: t3.micro}}
+  result: true
+- name: ends_with
+  source: attrs.instance_type.endsWith(".large")
+  activation: {attrs: {instance_type: t3.micro}}
+  result: false
+- name: matches
+  source: attrs.instance_type.matches("^[a-z][0-9][a-z]*\\.")
+  activation: {attrs: {instance_type: m5d.xlarge}}
+  result: true
+- name: string_concat
+  source: attrs.family + "." + attrs.size
+  activation: {attrs: {family: m5, size: large}}
+  result: m5.large
+
+# Map and list indexing
+- name: list_index
+  source: attrs.subnets[1]
+  activation: {attrs: {subnets: [a, b, c]}}
+  result: b
+- name: map_index
+  source: attrs.tags["env"]
+  activation: {attrs: {tags: {env: prod}}}
+  result: prod
+- name: nested_select
+  source: attrs.root_block_device.volume_size
+  activation: {attrs: {root_block_device: {volume_size: 30}}}
+  result: 30
+- name: list_index_out_of_range
+  source: attrs.subnets[5]
+  activation: {attrs: {subnets: [a]}}
+  error: index
+- name: list_and_map_literals
+  source: '{"a": [1, 2], "b": {"c": true}}'
+  result: {a: [1, 2], b: {c: true}}
+- name: null_value
+  source: attrs.kms_key == null
+  activation: {attrs: {kms_key: null}}
+  result: true
+
+# Macros
+- name: macro_map
+  source: attrs.sizes.map(x, x * 2)
+  activation: {attrs: {sizes: [1, 2, 3]}}
+  result: [2, 4, 6]
+- name: macro_filter
+  source: attrs.sizes.filter(x, x > 1)
+  activation: {attrs: {sizes: [1, 2, 3]}}
+  result: [2, 3]
+- name: macro_all
+  source: attrs.sizes.all(x, x > 0)
+  activation: {attrs: {sizes: [1, 2, 3]}}
+  result: true
+- name: macro_exists
+  source: attrs.sizes.exists(x, x == 2)
+  activation: {attrs: {sizes: [1, 2, 3]}}
+  result: true
+- name: macro_exists_one
+  source: attrs.sizes.exists_one(x, x > 2)
+  activation: {attrs: {sizes: [1, 2, 3]}}
+  result: true
+- name: macro_over_objects
+  source: attrs.disks.map(d, d.size_gb).filter(s, s >= 100)
+  activation: {attrs: {disks: [{size_gb: 50}, {size_gb: 100}, {size_gb: 200}]}}
+  result: [100, 200]
+- name: macro_over_map_keys
+  source: attrs.tags.all(k, k.startsWith("x-"))
+  activation: {attrs: {tags: {x-a: "1", x-b: "2"}}}
+  result: true
+
+# Conversions
+- name: int_from_double
+  source: int(attrs.ratio * 10.0)
+  activation: {attrs: {ratio: 2.5}}
+  result: 25
+- name: double_from_int
+  source: double(attrs.count) / 2.0
+  activation: {attrs: {count: 3}}
+  result: 1.5
+- name: int_from_string
+  source: int("42") + 1
+  result: 43
+- name: string_from_int
+  source: string(attrs.count) + "x"
+  activation: {attrs: {count: 3}}
+  result: 3x
+
+# Errors
+- name: missing_field
+  source: attrs.nope
+  activation: {attrs: {count: 1}}
+  error: nope
+- name: missing_variable
+  source: usage.hours * 2
+  activation: {attrs: {count: 1}}
+  error: usage
+- name: syntax_error
+  source: attrs.count +
+  activation: {attrs: {count: 1}}
+  error: syntax
+- name: unknown_function
+  source: open("/etc/passwd")
+  error: open
+- name: over_max_source_chars
+  source: {left: "", body: "1", right: " + 1", times: 1100}
+  error: characters
+- name: nesting_bomb_parentheses
+  source: {left: "(", body: "1", right: ")", times: 64}
+  error: nesting
+- name: nesting_bomb_lists
+  source: {left: "[", body: "1", right: "]", times: 64}
+  error: nesting
+- name: nesting_bomb_unary
+  source: {left: "!", body: "true", right: "", times: 64}
+  error: nesting
+- name: comprehension_over_large_list
+  source: attrs.items.map(x, x + 1).size()
+  activation: {attrs: {items: {$range: 100000}}}
+  error: cost
+- name: nested_comprehension_cost
+  source: attrs.items.all(x, attrs.items.exists(y, y == x))
+  activation: {attrs: {items: {$range: 1000}}}
+  error: cost
+- name: list_over_max_size
+  source: size(attrs.items)
+  activation: {attrs: {items: {$range: 20000}}}
+  error: list
