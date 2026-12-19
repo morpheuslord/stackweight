@@ -18,7 +18,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   pip-audit), CodeQL, OpenSSF Scorecard and Dependabot. Every action is pinned by commit SHA.
 - Release workflow that builds the wheel and sdist and publishes to PyPI through Trusted
   Publishing, and `docs/RELEASING.md`.
-- `stackweight --version`, and a `parse` command that reports it is not available yet.
+- `stackweight --version`.
 - Attribute values that record where each value came from, and an `Unknown` marker that
   carries reasons through every calculation.
 - Resource, edge and `ParsedStack` models with a published JSON Schema, and
@@ -75,14 +75,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   security reporting linked, and a pull request template.
 - Seven-day dependency cooldown for uv, npm, pnpm and Dependabot, and Dependabot updates for
   the web app.
-
 - Reference documentation for the command line, the Python API and the ParsedStack format,
   and a page on verifying releases.
 - Release workflow: `SHA256SUMS`, Sigstore build provenance attestations, a GitHub release
   with notes taken from this changelog, and PEP 740 attestations on PyPI.
 - OpenSSF Best Practices passing badge (project 18398) with criterion-by-criterion evidence
   in `docs/openssf.md`.
-
 - Atheris fuzz targets for the archive extractor, YAML loader, expression engine and
   Terraform parser, run on every core change and weekly (`fuzz/`).
 - `stackweight parse PATH --out FILE` parses a directory or zip holding Terraform, Ansible
@@ -104,7 +102,6 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   with subnet, network, zone and region derived from linked resources.
 - Atheris fuzz target for the Ansible parser.
 - Release assets are signed with Sigstore (`*.sigstore.json` bundles).
-
 - Server database layer: SQLAlchemy models for every table, the initial Alembic migration,
   UUIDv7 keys (ADR-0003) and one repository per aggregate.
 - Server sign-in: email and password, sessions, sign-out, password change, and the
@@ -122,7 +119,6 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 
 - The pip-audit job exported an empty requirements file and so audited nothing; it now
   audits every workspace package and dependency group with hashes.
-
 - The web app's coverage and unknowns drawer was missing from the repository because an
   ignore rule matched every `coverage` folder; the components are restored with tests.
 - `chomp` in the Terraform function library no longer uses a regular expression that can
@@ -132,9 +128,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 
 - CI tools (Semgrep, pip-audit, twine) are installed from hash-pinned requirement files with
   `--require-hashes`, and the Gitleaks image is pinned by digest.
-
 - Security policy states supported versions, response and fix times, disclosure and scope.
-
 - Passwords are hashed with Argon2id (64 MiB, 3 iterations, 4 lanes) and rehashed on sign-in
   when the parameters change.
 - Session, invitation and second-factor challenge tokens are 256-bit random values; only
