@@ -4,9 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import httpx
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from stackweight_server.auth.crypto import SecretBox
+from stackweight_server.auth.mfa import MfaChallenges
+from stackweight_server.auth.oidc import OidcService
 from stackweight_server.auth.passwords import PasswordService
 from stackweight_server.auth.ratelimit import RateLimiter
 from stackweight_server.auth.sessions import SessionStore
@@ -26,3 +30,7 @@ class AppServices:
     passwords: PasswordService
     sessions: SessionStore
     rate_limiter: RateLimiter
+    secret_box: SecretBox
+    mfa: MfaChallenges
+    http: httpx.AsyncClient
+    oidc: OidcService | None

@@ -86,6 +86,28 @@ class OrgRepository:
         )
         return [(org, role) for org, role in result.all()]
 
+    async def any_requires_mfa(self, user_id: uuid.UUID) -> bool:
+        """Return whether an organisation the user belongs to requires a second factor."""
+        result = await self.session.execute(
+            select(func.count())
+            .select_from(OrgMember)
+            .join(Organisation, Organisation.id == OrgMember.org_id)
+            .where(
+                OrgMember.user_id == user_id,
+                Organisation.settings["require_mfa"].as_boolean().is_(True),
+            )
+        )
+        return int(result.scalar_one()) > 0
+
+    async def list_allowing_sso_signup(self) -> list[Organisation]:
+        """Return the organisations whose setting lets single sign-on create accounts."""
+        result = await self.session.execute(
+            select(Organisation)
+            .where(Organisation.settings["allow_sso_signup"].as_boolean().is_(True))
+            .order_by(Organisation.id)
+        )
+        return list(result.scalars())
+
 
 class TeamRepository:
     """Reads and writes teams and their members."""

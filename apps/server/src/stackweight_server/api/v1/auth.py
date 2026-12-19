@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 import structlog
 from fastapi import APIRouter, Request, Response
 from pydantic import Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight_server.api.v1.schemas import StrictModel, UserOut
 from stackweight_server.audit.service import AuditService
@@ -22,6 +23,7 @@ from stackweight_server.auth.deps import (
 from stackweight_server.auth.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from stackweight_server.db.models import User
 from stackweight_server.problems import TooManyRequestsProblem, UnauthorizedProblem
+from stackweight_server.repositories.orgs import OrgRepository
 from stackweight_server.repositories.users import UserRepository
 from stackweight_server.state import AppServices
 
@@ -98,6 +100,20 @@ async def start_session(
     )
 
 
+async def complete_sign_in(
+    services: AppServices, db: AsyncSession, request: Request, response: Response, user: User
+) -> SessionOut | MfaChallengeOut:
+    """Finish a sign-in whose first factor passed.
+
+    Users with TOTP get a challenge instead of a session. Users without it, in an organisation
+    that requires a second factor, get a session that can only enrol one.
+    """
+    if user.totp_enabled:
+        return MfaChallengeOut(mfa_token=await services.mfa.issue(user.id))
+    required = await OrgRepository(db).any_requires_mfa(user.id)
+    return await start_session(services, request, response, user, mfa_enrolment_required=required)
+
+
 @router.post(
     "/login",
     summary="Sign in with email and password",
@@ -127,8 +143,8 @@ async def login(
     if services.passwords.needs_rehash(user.password_hash):
         user.password_hash = services.passwords.hash(body.password)
         await db.commit()
-    _log.info("login_succeeded", user_id=str(user.id))
-    return await start_session(services, request, response, user)
+    _log.info("password_accepted", user_id=str(user.id))
+    return await complete_sign_in(services, db, request, response, user)
 
 
 @router.post("/logout", status_code=204, summary="Sign out")

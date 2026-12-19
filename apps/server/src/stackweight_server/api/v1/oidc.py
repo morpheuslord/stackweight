@@ -1,0 +1,94 @@
+"""Single sign-on through OpenID Connect."""
+
+from __future__ import annotations
+
+from typing import Annotated
+from urllib.parse import urlencode
+
+import structlog
+from fastapi import APIRouter, Cookie, Query, Request
+from fastapi.responses import RedirectResponse
+
+from stackweight_server.api.v1.auth import start_session
+from stackweight_server.api.v1.mfa import set_mfa_cookie
+from stackweight_server.auth.deps import DbSession, Services
+from stackweight_server.auth.oidc import (
+    COOKIE_PATH,
+    STATE_COOKIE,
+    STATE_TTL_SECONDS,
+    OidcError,
+    OidcService,
+)
+from stackweight_server.problems import NotFoundProblem
+from stackweight_server.repositories.orgs import OrgRepository
+from stackweight_server.state import AppServices
+
+router = APIRouter(prefix="/auth/oidc", tags=["auth"])
+_log = structlog.get_logger(__name__)
+
+QueryValue = Annotated[str | None, Query(max_length=2048)]
+
+
+def _service(services: AppServices) -> OidcService:
+    if services.oidc is None:
+        raise NotFoundProblem("Single sign-on is not configured on this server.")
+    return services.oidc
+
+
+def _web_url(services: AppServices, path: str) -> str:
+    return str(services.settings.public_base_url).rstrip("/") + path
+
+
+@router.get("/login", status_code=302, summary="Start single sign-on")
+async def login(services: Services) -> RedirectResponse:
+    """Redirect to the identity provider with state, nonce and a PKCE challenge."""
+    start = await _service(services).start()
+    response = RedirectResponse(start.url, status_code=302)
+    response.set_cookie(
+        STATE_COOKIE,
+        start.browser_secret,
+        max_age=STATE_TTL_SECONDS,
+        path=COOKIE_PATH,
+        secure=True,
+        httponly=True,
+        samesite="lax",
+    )
+    return response
+
+
+@router.get("/callback", status_code=302, summary="Finish single sign-on")
+async def callback(
+    request: Request,
+    services: Services,
+    db: DbSession,
+    state: QueryValue = None,
+    code: QueryValue = None,
+    error: QueryValue = None,
+    sw_oidc: Annotated[str | None, Cookie()] = None,
+) -> RedirectResponse:
+    """Check the provider's answer, sign the user in and send the browser to the web app.
+
+    Failures redirect to the sign-in page with ``sso_error`` set to a short reason.
+    """
+    oidc = _service(services)
+    try:
+        user = await oidc.finish(db, state=state, code=code, error=error, browser_secret=sw_oidc)
+    except OidcError as exc:
+        await db.rollback()
+        _log.info("sso_failed", reason=exc.code, detail=str(exc))
+        failed = RedirectResponse(
+            _web_url(services, "/login?" + urlencode({"sso_error": exc.code})), status_code=302
+        )
+        failed.delete_cookie(STATE_COOKIE, path=COOKIE_PATH, secure=True, httponly=True)
+        return failed
+    await db.commit()
+    if user.totp_enabled:
+        response = RedirectResponse(_web_url(services, "/login?step=mfa"), status_code=302)
+        set_mfa_cookie(response, await services.mfa.issue(user.id), services.mfa.ttl_seconds)
+    else:
+        response = RedirectResponse(_web_url(services, "/"), status_code=302)
+        required = await OrgRepository(db).any_requires_mfa(user.id)
+        await start_session(services, request, response, user, mfa_enrolment_required=required)
+    response.delete_cookie(STATE_COOKIE, path=COOKIE_PATH, secure=True, httponly=True)
+    _log.info("sso_succeeded", user_id=str(user.id))
+    return response
