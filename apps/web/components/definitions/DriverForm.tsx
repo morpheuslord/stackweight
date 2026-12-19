@@ -1,0 +1,86 @@
+"use client";
+
+import { Button } from "@/components/ui/Button";
+import { Select } from "@/components/ui/Field";
+import { NumberField } from "@/components/ui/NumberField";
+import { Panel } from "@/components/ui/Panel";
+import type { DriverDef } from "@/lib/definitions/yamlDoc";
+
+interface DriverFormProps {
+  drivers: DriverDef[];
+  onField: (
+    name: string,
+    field: "kind" | "value" | "per" | "every",
+    value: string | number,
+  ) => void;
+  onAdd: () => void;
+}
+
+/** Drivers as rows. Each change edits that node of the YAML document. */
+export function DriverForm({ drivers, onField, onAdd }: DriverFormProps) {
+  return (
+    <Panel
+      title="Drivers"
+      actions={
+        <Button size="sm" onClick={onAdd}>
+          Add driver
+        </Button>
+      }
+    >
+      <table className="w-full text-caption">
+        <caption className="sr-only">Drivers</caption>
+        <thead>
+          <tr className="text-left text-ink-3">
+            <th scope="col" className="pb-1 font-medium">
+              Name
+            </th>
+            <th scope="col" className="pb-1 font-medium">
+              Kind
+            </th>
+            <th scope="col" className="pb-1 font-medium">
+              Value
+            </th>
+            <th scope="col" className="pb-1 font-medium">
+              Per, every
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {drivers.map((d) => (
+            <tr key={d.name} className="border-t border-line">
+              <th scope="row" className="py-1.5 pr-2 text-left font-mono font-normal text-ink">
+                {d.name}
+              </th>
+              <td className="py-1.5 pr-2">
+                <Select
+                  aria-label={`${d.name} kind`}
+                  value={d.kind}
+                  onChange={(e) => {
+                    onField(d.name, "kind", e.target.value);
+                  }}
+                  className="h-8 text-caption"
+                >
+                  <option value="count">count</option>
+                  <option value="rate">rate</option>
+                </Select>
+              </td>
+              <td className="w-[110px] py-1.5 pr-2">
+                <NumberField
+                  aria-label={`${d.name} value`}
+                  value={d.value}
+                  onCommit={(v) => {
+                    onField(d.name, "value", v);
+                  }}
+                  className="h-8 text-body"
+                />
+              </td>
+              <td className="py-1.5 text-ink-2">
+                {d.kind === "rate" ? `per ${d.per ?? "?"}, every ${d.every ?? "?"}` : "n/a"}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Panel>
+  );
+}

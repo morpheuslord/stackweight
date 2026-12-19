@@ -52,6 +52,8 @@ export interface ApiSource {
   catalogOptions(type: string, attribute: string): Promise<string[]>;
   definitionSet(projectId: string): Promise<DefinitionSet>;
   validateDefinitions(yaml: string): Promise<Diagnostic[]>;
+  /** PUT /definition-sets/{id}: saves the script as a new version. */
+  saveDefinitions(setId: string, yaml: string): Promise<DefinitionSet>;
   grants(projectId: string): Promise<Grant[]>;
   addGrant(projectId: string, subjectId: string, role: ProjectRole): Promise<Grant>;
   directory(

@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../source";
 import { qk } from "./keys";
 
@@ -17,5 +17,15 @@ export function useDefinitionDiagnostics(yaml: string | undefined) {
     queryFn: () => api.validateDefinitions(yaml ?? ""),
     enabled: yaml !== undefined,
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useSaveDefinitions(projectId: string, setId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (yaml: string) => api.saveDefinitions(setId, yaml),
+    onSuccess: (saved) => {
+      client.setQueryData(qk.definitionSet(projectId), saved);
+    },
   });
 }

@@ -47,6 +47,7 @@ const notFound = (what: string): ApiError =>
 
 const keys: AgentKey[] = [...mockAgentKeys];
 const grants: Grant[] = [...mockGrants];
+let definitionSet = mockDefinitionSet;
 
 const CATALOG_OPTIONS: Record<string, string[]> = {
   "aws_db_instance.instance_class": ["db.t3.medium", "db.m6g.large", "db.r6g.large"],
@@ -182,8 +183,25 @@ export const mockSource: ApiSource = {
     ),
   unknowns: () => delay(mockUnknowns),
   catalogOptions: (type, attribute) => delay(CATALOG_OPTIONS[`${type}.${attribute}`] ?? []),
-  definitionSet: () => delay(mockDefinitionSet),
+  definitionSet: () => delay(definitionSet),
   validateDefinitions: (yaml) => delay(validate(yaml)),
+  saveDefinitions: (_setId, yaml) => {
+    const next = (definitionSet.versions[0]?.version ?? 0) + 1;
+    definitionSet = {
+      ...definitionSet,
+      source_yaml: yaml,
+      versions: [
+        {
+          id: `dsv_${String(next)}`,
+          version: next,
+          created_at: new Date().toISOString(),
+          created_by: "CJ",
+        },
+        ...definitionSet.versions,
+      ],
+    };
+    return delay(definitionSet);
+  },
   grants: () => delay(grants),
   addGrant: async (_projectId, subjectId, role) => {
     const subject = mockDirectory.find((d) => d.id === subjectId);
