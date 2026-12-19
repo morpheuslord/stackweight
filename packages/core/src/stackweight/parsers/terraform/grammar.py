@@ -140,6 +140,8 @@ def parse_expression(source: str) -> Node:
     except (LarkError, UnbalancedBraces) as exc:
         first = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
         raise ExpressionSyntaxError(f"syntax error in expression: {first}") from exc
+    except RecursionError as exc:
+        raise ExpressionSyntaxError("syntax error in expression: nested too deeply") from exc
 
 
 def _cut_templates(source: str) -> tuple[str, list[Template]]:

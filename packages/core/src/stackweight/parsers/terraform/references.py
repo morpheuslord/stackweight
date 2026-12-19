@@ -6,9 +6,11 @@ this walk over the syntax tree.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from stackweight.parsers.terraform.grammar import ExpressionSyntaxError, parse_expression
+from stackweight.parsers.terraform.hclvalues import HclValue
 from stackweight.parsers.terraform.loader import BLOCK_MARKER, LABELS_KEY
 from stackweight.parsers.terraform.scope import Preevaluated
 from stackweight.parsers.terraform.syntax import (
@@ -31,8 +33,10 @@ from stackweight.parsers.terraform.syntax import (
 )
 
 # Root names that never refer to another object in the module.
-_CONTEXT_ROOTS = frozenset({"count", "each", "path", "terraform", "self"})
+_CONTEXT_ROOTS = frozenset({"count", "path", "terraform", "self"})
 _NAMESPACES = frozenset({"var", "local", "module"})
+
+type Pruner = Callable[[Node], HclValue]
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,25 +44,29 @@ class Reference:
     """One reference found in an expression.
 
     Attributes:
-        key: ``var.x``, ``local.y``, ``module.m``, ``data.type.name`` or ``type.name``.
+        key: ``var.x``, ``local.y``, ``module.m``, ``data.type.name``, ``type.name``, or
+            ``each.value`` (resolved by the caller to the current ``for_each`` entry).
         index: the index expression right after a resource or data name, as in
             ``aws_subnet.private[count.index]``, used to pick the referenced instance.
         splat: whether the reference is followed by a splat (``aws_instance.api[*]``).
+        output: for ``module.m.out``, the output name.
     """
 
     key: str
     index: Node | None = None
     splat: bool = False
+    output: str | None = None
 
 
-def find_references(expr: object) -> list[Reference]:
+def find_references(expr: object, prune: Pruner | None = None) -> list[Reference]:
     """Return every reference in ``expr``, in source order, without duplicates removed.
 
     ``expr`` is HCL expression source or a normalised body (dicts and lists of sources).
-    Invalid source yields no references.
+    Invalid source yields no references. With ``prune``, a conditional whose condition
+    ``prune`` evaluates to a known bool contributes only the branch it takes.
     """
     out: list[Reference] = []
-    _walk_value(expr, out)
+    _walk_value(expr, out, prune)
     return out
 
 
@@ -67,44 +75,56 @@ def reference_keys(expr: object) -> set[str]:
     return {ref.key for ref in find_references(expr)}
 
 
-def _walk_value(expr: object, out: list[Reference]) -> None:
+def _walk_value(expr: object, out: list[Reference], prune: Pruner | None = None) -> None:
     if isinstance(expr, str):
         try:
             node = parse_expression(expr)
         except ExpressionSyntaxError:
             return
-        _walk(node, frozenset(), out, parent=None)
+        _walk(node, frozenset(), out, None, prune)
     elif isinstance(expr, list):
         for item in expr:
-            _walk_value(item, out)
+            _walk_value(item, out, prune)
     elif isinstance(expr, Preevaluated):
-        _walk_value(expr.source, out)
+        _walk_value(expr.source, out, prune)
     elif isinstance(expr, dict) and expr.get(LABELS_KEY) and "content" in expr:
-        _walk_dynamic(expr, out)
+        _walk_dynamic(expr, out, prune)
     elif isinstance(expr, dict):
         for key, value in expr.items():
             if key in (BLOCK_MARKER, LABELS_KEY):
                 continue
             if key.startswith("${") and key.endswith("}"):
-                _walk_value(key[2:-1], out)
-            _walk_value(value, out)
+                _walk_value(key[2:-1], out, prune)
+            _walk_value(value, out, prune)
 
 
-def _walk_dynamic(spec: dict[str, object], out: list[Reference]) -> None:
+def _walk_dynamic(spec: dict[str, object], out: list[Reference], prune: Pruner | None) -> None:
     """Walk a ``dynamic`` block, leaving out references to its own iterator."""
     labels = spec.get(LABELS_KEY)
     label = labels[0] if isinstance(labels, list) and labels else ""
     iterator = spec.get("iterator")
     name = iterator if isinstance(iterator, str) else label
-    _walk_value(spec.get("for_each"), out)
+    _walk_value(spec.get("for_each"), out, prune)
     inner: list[Reference] = []
     for key, value in spec.items():
         if key not in ("for_each", "iterator", BLOCK_MARKER, LABELS_KEY):
-            _walk_value(value, inner)
+            _walk_value(value, inner, prune)
     out.extend(r for r in inner if not r.key.startswith(f"{name}."))
 
 
-def _walk(node: Node, bound: frozenset[str], out: list[Reference], parent: Node | None) -> None:
+def _walk(
+    node: Node,
+    bound: frozenset[str],
+    out: list[Reference],
+    parent: Node | None,
+    prune: Pruner | None,
+) -> None:
+    if prune is not None and not bound and isinstance(node, Conditional):
+        flag = prune(node.cond)
+        if isinstance(flag, bool):
+            _walk(node.cond, bound, out, node, prune)
+            _walk(node.then if flag else node.other, bound, out, node, prune)
+            return
     match node:
         case GetAttr(obj=Name(name=root), name=attr) if root not in bound:
             ref = _root_reference(root, attr, node, parent)
@@ -118,10 +138,15 @@ def _walk(node: Node, bound: frozenset[str], out: list[Reference], parent: Node 
         case _:
             pass
     for child, extra in _children(node):
-        _walk(child, bound | extra, out, parent=node)
+        _walk(child, bound | extra, out, node, prune)
 
 
 def _root_reference(root: str, attr: str, node: Node, parent: Node | None) -> Reference | None:
+    if root == "module":
+        output = parent.name if isinstance(parent, GetAttr) and parent.obj is node else None
+        return Reference(f"module.{attr}", output=output)
+    if root == "each":
+        return Reference("each.value") if attr == "value" else None
     if root in _NAMESPACES:
         return Reference(f"{root}.{attr}")
     if root in _CONTEXT_ROOTS or root == "data":

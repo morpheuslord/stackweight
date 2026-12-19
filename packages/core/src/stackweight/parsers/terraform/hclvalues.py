@@ -47,6 +47,7 @@ class ComputedObject(dict[str, HclValue]):
         attrs: Mapping[str, HclValue],
         address: str,
         missing_reason: str | None = None,
+        provenance: Mapping[str, object] | None = None,
     ) -> None:
         """Wrap ``attrs`` for the instance at ``address``.
 
@@ -55,10 +56,13 @@ class ComputedObject(dict[str, HclValue]):
             address: the instance address, used in reasons.
             missing_reason: reason for unset attributes, where ``{name}`` is replaced by the
                 attribute name; defaults to "known after apply".
+            provenance: per attribute, what its value was computed from (a ``Provenance``),
+                so reading the attribute elsewhere keeps its source.
         """
         super().__init__(attrs)
         self.address = address
         self.missing_reason = missing_reason
+        self.provenance = dict(provenance or {})
 
     def missing(self, name: str) -> Unknown:
         """Return the unknown value for an attribute that is not set."""
@@ -195,3 +199,12 @@ def equal(left: HclValue, right: HclValue) -> bool:
 def _short(value: HclValue) -> str:
     text = json.dumps(to_json_value(value), default=str)
     return text if len(text) <= 40 else text[:37] + "..."
+
+
+def from_json_value(value: JSONValue) -> HclValue:
+    """Copy plain JSON data into evaluator values."""
+    if isinstance(value, list):
+        return [from_json_value(v) for v in value]
+    if isinstance(value, dict):
+        return {k: from_json_value(v) for k, v in value.items()}
+    return value

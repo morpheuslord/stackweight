@@ -1,0 +1,892 @@
+{
+  "created_at": "2026-12-01T00:00:00Z",
+  "edges": [
+    {
+      "attribute": "network",
+      "from": "google_compute_global_address.sql_peering",
+      "kind": "reference",
+      "to": "google_compute_network.main"
+    },
+    {
+      "attribute": "network",
+      "from": "google_compute_subnetwork.gke",
+      "kind": "reference",
+      "to": "google_compute_network.main"
+    },
+    {
+      "attribute": "network",
+      "from": "google_container_cluster.main",
+      "kind": "reference",
+      "to": "google_compute_network.main"
+    },
+    {
+      "attribute": "subnetwork",
+      "from": "google_container_cluster.main",
+      "kind": "reference",
+      "to": "google_compute_subnetwork.gke"
+    },
+    {
+      "attribute": "cluster",
+      "from": "google_container_node_pool.general",
+      "kind": "reference",
+      "to": "google_container_cluster.main"
+    },
+    {
+      "attribute": "reserved_peering_ranges",
+      "from": "google_service_networking_connection.sql",
+      "kind": "reference",
+      "to": "google_compute_global_address.sql_peering"
+    },
+    {
+      "attribute": "network",
+      "from": "google_service_networking_connection.sql",
+      "kind": "reference",
+      "to": "google_compute_network.main"
+    },
+    {
+      "attribute": "settings",
+      "from": "google_sql_database_instance.main",
+      "kind": "reference",
+      "to": "google_compute_network.main"
+    },
+    {
+      "attribute": "depends_on",
+      "from": "google_sql_database_instance.main",
+      "kind": "reference",
+      "to": "google_service_networking_connection.sql"
+    }
+  ],
+  "inventory": {
+    "config_tasks": 0,
+    "files_parsed": 4,
+    "files_skipped": 0,
+    "files_total": 4
+  },
+  "resources": [
+    {
+      "address": "google_compute_address.ingress",
+      "attributes": {
+        "name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 23
+          },
+          "reason": null,
+          "source": "code",
+          "value": "ingress"
+        },
+        "region": {
+          "origin": {
+            "file": "network.tf",
+            "line": 23
+          },
+          "reason": null,
+          "source": "default",
+          "value": "europe-west1"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "ingress",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "default",
+          "value": "europe-west1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "gcp",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 23
+      },
+      "type": "google_compute_address"
+    },
+    {
+      "address": "google_compute_global_address.sql_peering",
+      "attributes": {
+        "address_type": {
+          "origin": {
+            "file": "network.tf",
+            "line": 28
+          },
+          "reason": null,
+          "source": "code",
+          "value": "INTERNAL"
+        },
+        "name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 28
+          },
+          "reason": null,
+          "source": "code",
+          "value": "sql-peering"
+        },
+        "network": {
+          "origin": {
+            "file": "network.tf",
+            "line": 28
+          },
+          "reason": "known after apply: google_compute_network.main.id",
+          "source": "unknown",
+          "value": null
+        },
+        "prefix_length": {
+          "origin": {
+            "file": "network.tf",
+            "line": 28
+          },
+          "reason": null,
+          "source": "code",
+          "value": 16
+        },
+        "purpose": {
+          "origin": {
+            "file": "network.tf",
+            "line": 28
+          },
+          "reason": null,
+          "source": "code",
+          "value": "VPC_PEERING"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "sql_peering",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 28
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "google_compute_network.main"
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 10
+          },
+          "reason": null,
+          "source": "default",
+          "value": "europe-west1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "gcp",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 28
+      },
+      "type": "google_compute_global_address"
+    },
+    {
+      "address": "google_compute_network.main",
+      "attributes": {
+        "auto_create_subnetworks": {
+          "origin": {
+            "file": "network.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": false
+        },
+        "name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "gke-net"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "main",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 10
+          },
+          "reason": null,
+          "source": "default",
+          "value": "europe-west1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "gcp",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 1
+      },
+      "type": "google_compute_network"
+    },
+    {
+      "address": "google_compute_subnetwork.gke",
+      "attributes": {
+        "ip_cidr_range": {
+          "origin": {
+            "file": "network.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": "10.40.0.0/20"
+        },
+        "name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": "gke-nodes"
+        },
+        "network": {
+          "origin": {
+            "file": "network.tf",
+            "line": 6
+          },
+          "reason": "known after apply: google_compute_network.main.id",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "network.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "default",
+          "value": "europe-west1"
+        },
+        "secondary_ip_range": {
+          "origin": {
+            "file": "network.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "ip_cidr_range": "10.44.0.0/14",
+              "range_name": "pods"
+            },
+            {
+              "ip_cidr_range": "10.48.0.0/20",
+              "range_name": "services"
+            }
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "gke",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "google_compute_network.main"
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "default",
+          "value": "europe-west1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "gcp",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 6
+      },
+      "type": "google_compute_subnetwork"
+    },
+    {
+      "address": "google_container_cluster.main",
+      "attributes": {
+        "deletion_protection": {
+          "origin": {
+            "file": "gke.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": false
+        },
+        "initial_node_count": {
+          "origin": {
+            "file": "gke.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": 1
+        },
+        "ip_allocation_policy": {
+          "origin": {
+            "file": "gke.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "cluster_secondary_range_name": "pods",
+              "services_secondary_range_name": "services"
+            }
+          ]
+        },
+        "location": {
+          "origin": {
+            "file": "gke.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "europe-west1"
+        },
+        "name": {
+          "origin": {
+            "file": "gke.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "app"
+        },
+        "network": {
+          "origin": {
+            "file": "gke.tf",
+            "line": 1
+          },
+          "reason": "known after apply: google_compute_network.main.id",
+          "source": "unknown",
+          "value": null
+        },
+        "remove_default_node_pool": {
+          "origin": {
+            "file": "gke.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": true
+        },
+        "subnetwork": {
+          "origin": {
+            "file": "gke.tf",
+            "line": 1
+          },
+          "reason": "known after apply: google_compute_subnetwork.gke.id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "main",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "gke.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "google_compute_network.main"
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "default",
+          "value": "europe-west1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "gke.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "google_compute_subnetwork.gke"
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "gcp",
+      "source_ref": {
+        "file": "gke.tf",
+        "line": 1
+      },
+      "type": "google_container_cluster"
+    },
+    {
+      "address": "google_container_node_pool.general",
+      "attributes": {
+        "autoscaling": {
+          "origin": {
+            "file": "gke.tf",
+            "line": 16
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "max_node_count": 5,
+              "min_node_count": 1
+            }
+          ]
+        },
+        "cluster": {
+          "origin": {
+            "file": "gke.tf",
+            "line": 16
+          },
+          "reason": "known after apply: google_container_cluster.main.id",
+          "source": "unknown",
+          "value": null
+        },
+        "location": {
+          "origin": {
+            "file": "gke.tf",
+            "line": 16
+          },
+          "reason": null,
+          "source": "default",
+          "value": "europe-west1"
+        },
+        "name": {
+          "origin": {
+            "file": "gke.tf",
+            "line": 16
+          },
+          "reason": null,
+          "source": "code",
+          "value": "general"
+        },
+        "node_config": {
+          "origin": {
+            "file": "gke.tf",
+            "line": 16
+          },
+          "reason": null,
+          "source": "default",
+          "value": [
+            {
+              "disk_size_gb": 100,
+              "disk_type": "pd-balanced",
+              "machine_type": "e2-standard-4",
+              "oauth_scopes": [
+                "https://www.googleapis.com/auth/cloud-platform"
+              ]
+            }
+          ]
+        },
+        "node_count": {
+          "origin": {
+            "file": "gke.tf",
+            "line": 16
+          },
+          "reason": null,
+          "source": "default",
+          "value": 3
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "general",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "default",
+          "value": "europe-west1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "gcp",
+      "source_ref": {
+        "file": "gke.tf",
+        "line": 16
+      },
+      "type": "google_container_node_pool"
+    },
+    {
+      "address": "google_service_networking_connection.sql",
+      "attributes": {
+        "network": {
+          "origin": {
+            "file": "network.tf",
+            "line": 36
+          },
+          "reason": "known after apply: google_compute_network.main.id",
+          "source": "unknown",
+          "value": null
+        },
+        "reserved_peering_ranges": {
+          "origin": {
+            "file": "network.tf",
+            "line": 36
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            "sql-peering"
+          ]
+        },
+        "service": {
+          "origin": {
+            "file": "network.tf",
+            "line": 36
+          },
+          "reason": null,
+          "source": "code",
+          "value": "servicenetworking.googleapis.com"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "sql",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 36
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "google_compute_network.main"
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 10
+          },
+          "reason": null,
+          "source": "default",
+          "value": "europe-west1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "gcp",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 36
+      },
+      "type": "google_service_networking_connection"
+    },
+    {
+      "address": "google_sql_database_instance.main",
+      "attributes": {
+        "database_version": {
+          "origin": {
+            "file": "data.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "POSTGRES_16"
+        },
+        "deletion_protection": {
+          "origin": {
+            "file": "data.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": false
+        },
+        "name": {
+          "origin": {
+            "file": "data.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "app-db"
+        },
+        "region": {
+          "origin": {
+            "file": "data.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "europe-west1"
+        },
+        "settings": {
+          "origin": {
+            "file": "data.tf",
+            "line": 1
+          },
+          "reason": "known after apply: google_compute_network.main.id",
+          "source": "unknown",
+          "value": [
+            {
+              "availability_type": "REGIONAL",
+              "disk_size": 50,
+              "ip_configuration": [
+                {
+                  "ipv4_enabled": false,
+                  "private_network": null
+                }
+              ],
+              "tier": "db-custom-2-7680"
+            }
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "main",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "data.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "google_compute_network.main"
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "default",
+          "value": "europe-west1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "gcp",
+      "source_ref": {
+        "file": "data.tf",
+        "line": 1
+      },
+      "type": "google_sql_database_instance"
+    },
+    {
+      "address": "google_storage_bucket.assets",
+      "attributes": {
+        "lifecycle_rule": {
+          "origin": {
+            "file": "data.tf",
+            "line": 20
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "action": [
+                {
+                  "type": "Delete"
+                }
+              ],
+              "condition": [
+                {
+                  "age": 90
+                }
+              ]
+            }
+          ]
+        },
+        "location": {
+          "origin": {
+            "file": "data.tf",
+            "line": 20
+          },
+          "reason": null,
+          "source": "code",
+          "value": "EU"
+        },
+        "name": {
+          "origin": {
+            "file": "data.tf",
+            "line": 20
+          },
+          "reason": null,
+          "source": "default",
+          "value": "example-project-assets"
+        },
+        "storage_class": {
+          "origin": {
+            "file": "data.tf",
+            "line": 20
+          },
+          "reason": null,
+          "source": "code",
+          "value": "STANDARD"
+        },
+        "uniform_bucket_level_access": {
+          "origin": {
+            "file": "data.tf",
+            "line": 20
+          },
+          "reason": null,
+          "source": "code",
+          "value": true
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "assets",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "code",
+          "value": "EU"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "gcp",
+      "source_ref": {
+        "file": "data.tf",
+        "line": 20
+      },
+      "type": "google_storage_bucket"
+    }
+  ],
+  "schema_version": "1.0",
+  "stack_kind": "terraform",
+  "tool_version": "test",
+  "unknowns": [],
+  "warnings": []
+}

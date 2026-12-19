@@ -155,13 +155,23 @@ def _load_file(file: Path, rel: str, config: ModuleConfig) -> list[RawBlock] | N
         if file.name.endswith(".json"):
             return _blocks_from_json(json.loads(text), rel)
         return _blocks_from_hcl(hcl2.loads(text, serialization_options=_HCL_OPTIONS), rel)
-    except (LarkError, ValueError) as exc:
+    except (LarkError, ValueError, RecursionError) as exc:
         line = exc.line if isinstance(exc, UnexpectedInput) else getattr(exc, "lineno", None)
-        message = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
+        message = _syntax_message(exc)
         config.warnings.append(
             StackWarning(code="hcl_syntax", message=message, origin=Origin(file=rel, line=line))
         )
         return None
+
+
+def _syntax_message(exc: Exception) -> str:
+    if isinstance(exc, UnexpectedInput):
+        return f"could not parse file: unexpected input at line {exc.line}, column {exc.column}"
+    if isinstance(exc, RecursionError):
+        return "could not parse file: nested too deeply"
+    if isinstance(exc, json.JSONDecodeError):
+        return f"could not parse file: {exc.msg} at line {exc.lineno}, column {exc.colno}"
+    return f"could not parse file: {exc}"
 
 
 def _blocks_from_hcl(data: dict[str, Any], rel: str) -> list[RawBlock]:

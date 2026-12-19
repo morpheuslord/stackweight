@@ -1,0 +1,26 @@
+{
+  "provider": {
+    "aws": {
+      "region": "ap-southeast-2"
+    }
+  },
+  "variable": {
+    "size": {
+      "default": "t3.large"
+    }
+  },
+  "resource": {
+    "aws_instance": {
+      "app": {
+        "ami": "ami-0123456789abcdef0",
+        "instance_type": "${var.size}",
+        "tags": {
+          "Name": "app"
+        },
+        "root_block_device": {
+          "volume_size": 40
+        }
+      }
+    }
+  }
+}

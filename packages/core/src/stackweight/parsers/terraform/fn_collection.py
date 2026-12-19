@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import math
 
 from stackweight.parsers.terraform.fn_string import graphemes
 from stackweight.parsers.terraform.fnbase import HclFunction, arity, fn
@@ -25,6 +26,7 @@ from stackweight.parsers.terraform.hclvalues import (
 )
 
 MAX_RANGE_ELEMENTS = 1024
+MAX_PRODUCT_ELEMENTS = 100_000
 
 
 def as_list(name: str, value: HclValue) -> list[HclValue]:
@@ -261,6 +263,8 @@ def _setproduct(*args: HclValue) -> HclValue:
     if len(args) < 2:
         raise EvalError("setproduct: needs at least two sets")
     lists = [as_list("setproduct", a) for a in args]
+    if math.prod(len(items) for items in lists) > MAX_PRODUCT_ELEMENTS:
+        raise EvalError(f"setproduct: more than {MAX_PRODUCT_ELEMENTS} combinations")
     return [list(combo) for combo in itertools.product(*lists)]
 
 

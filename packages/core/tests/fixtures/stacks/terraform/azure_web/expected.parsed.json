@@ -1,0 +1,1501 @@
+{
+  "created_at": "2026-12-01T00:00:00Z",
+  "edges": [
+    {
+      "attribute": "frontend_ip_configuration",
+      "from": "azurerm_lb.web",
+      "kind": "reference",
+      "to": "azurerm_public_ip.lb"
+    },
+    {
+      "attribute": "location",
+      "from": "azurerm_lb.web",
+      "kind": "reference",
+      "to": "azurerm_resource_group.main"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "azurerm_lb.web",
+      "kind": "reference",
+      "to": "azurerm_resource_group.main"
+    },
+    {
+      "attribute": "loadbalancer_id",
+      "from": "azurerm_lb_backend_address_pool.web",
+      "kind": "reference",
+      "to": "azurerm_lb.web"
+    },
+    {
+      "attribute": "network_interface",
+      "from": "azurerm_linux_virtual_machine_scale_set.web",
+      "kind": "reference",
+      "to": "azurerm_lb_backend_address_pool.web"
+    },
+    {
+      "attribute": "location",
+      "from": "azurerm_linux_virtual_machine_scale_set.web",
+      "kind": "reference",
+      "to": "azurerm_resource_group.main"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "azurerm_linux_virtual_machine_scale_set.web",
+      "kind": "reference",
+      "to": "azurerm_resource_group.main"
+    },
+    {
+      "attribute": "network_interface",
+      "from": "azurerm_linux_virtual_machine_scale_set.web",
+      "kind": "reference",
+      "to": "azurerm_subnet.web"
+    },
+    {
+      "attribute": "location",
+      "from": "azurerm_network_security_group.web",
+      "kind": "reference",
+      "to": "azurerm_resource_group.main"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "azurerm_network_security_group.web",
+      "kind": "reference",
+      "to": "azurerm_resource_group.main"
+    },
+    {
+      "attribute": "private_dns_zone_id",
+      "from": "azurerm_postgresql_flexible_server.main",
+      "kind": "reference",
+      "to": "azurerm_private_dns_zone.postgres"
+    },
+    {
+      "attribute": "location",
+      "from": "azurerm_postgresql_flexible_server.main",
+      "kind": "reference",
+      "to": "azurerm_resource_group.main"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "azurerm_postgresql_flexible_server.main",
+      "kind": "reference",
+      "to": "azurerm_resource_group.main"
+    },
+    {
+      "attribute": "delegated_subnet_id",
+      "from": "azurerm_postgresql_flexible_server.main",
+      "kind": "reference",
+      "to": "azurerm_subnet.db"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "azurerm_private_dns_zone.postgres",
+      "kind": "reference",
+      "to": "azurerm_resource_group.main"
+    },
+    {
+      "attribute": "location",
+      "from": "azurerm_public_ip.lb",
+      "kind": "reference",
+      "to": "azurerm_resource_group.main"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "azurerm_public_ip.lb",
+      "kind": "reference",
+      "to": "azurerm_resource_group.main"
+    },
+    {
+      "attribute": "location",
+      "from": "azurerm_storage_account.assets",
+      "kind": "reference",
+      "to": "azurerm_resource_group.main"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "azurerm_storage_account.assets",
+      "kind": "reference",
+      "to": "azurerm_resource_group.main"
+    },
+    {
+      "attribute": "storage_account_id",
+      "from": "azurerm_storage_container.assets",
+      "kind": "reference",
+      "to": "azurerm_storage_account.assets"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "azurerm_subnet.db",
+      "kind": "reference",
+      "to": "azurerm_resource_group.main"
+    },
+    {
+      "attribute": "virtual_network_name",
+      "from": "azurerm_subnet.db",
+      "kind": "reference",
+      "to": "azurerm_virtual_network.main"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "azurerm_subnet.web",
+      "kind": "reference",
+      "to": "azurerm_resource_group.main"
+    },
+    {
+      "attribute": "virtual_network_name",
+      "from": "azurerm_subnet.web",
+      "kind": "reference",
+      "to": "azurerm_virtual_network.main"
+    },
+    {
+      "attribute": "network_security_group_id",
+      "from": "azurerm_subnet_network_security_group_association.web",
+      "kind": "reference",
+      "to": "azurerm_network_security_group.web"
+    },
+    {
+      "attribute": "subnet_id",
+      "from": "azurerm_subnet_network_security_group_association.web",
+      "kind": "reference",
+      "to": "azurerm_subnet.web"
+    },
+    {
+      "attribute": "location",
+      "from": "azurerm_virtual_network.main",
+      "kind": "reference",
+      "to": "azurerm_resource_group.main"
+    },
+    {
+      "attribute": "resource_group_name",
+      "from": "azurerm_virtual_network.main",
+      "kind": "reference",
+      "to": "azurerm_resource_group.main"
+    }
+  ],
+  "inventory": {
+    "config_tasks": 0,
+    "files_parsed": 4,
+    "files_skipped": 0,
+    "files_total": 4
+  },
+  "resources": [
+    {
+      "address": "azurerm_lb.web",
+      "attributes": {
+        "frontend_ip_configuration": {
+          "origin": {
+            "file": "network.tf",
+            "line": 64
+          },
+          "reason": "known after apply: azurerm_public_ip.lb.id",
+          "source": "unknown",
+          "value": [
+            {
+              "name": "public",
+              "public_ip_address_id": null
+            }
+          ]
+        },
+        "location": {
+          "origin": {
+            "file": "network.tf",
+            "line": 64
+          },
+          "reason": null,
+          "source": "default",
+          "value": "westeurope"
+        },
+        "name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 64
+          },
+          "reason": null,
+          "source": "default",
+          "value": "lb-web-prod"
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 64
+          },
+          "reason": null,
+          "source": "default",
+          "value": "rg-web-prod"
+        },
+        "sku": {
+          "origin": {
+            "file": "network.tf",
+            "line": 64
+          },
+          "reason": null,
+          "source": "code",
+          "value": "Standard"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "web",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "default",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 64
+      },
+      "type": "azurerm_lb"
+    },
+    {
+      "address": "azurerm_lb_backend_address_pool.web",
+      "attributes": {
+        "loadbalancer_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 76
+          },
+          "reason": "known after apply: azurerm_lb.web.id",
+          "source": "unknown",
+          "value": null
+        },
+        "name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 76
+          },
+          "reason": null,
+          "source": "code",
+          "value": "web"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "web",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "derived",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 76
+      },
+      "type": "azurerm_lb_backend_address_pool"
+    },
+    {
+      "address": "azurerm_linux_virtual_machine_scale_set.web",
+      "attributes": {
+        "admin_ssh_key": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 1
+          },
+          "reason": "variable has no value: ssh_public_key",
+          "source": "unknown",
+          "value": [
+            {
+              "public_key": null,
+              "username": "azureuser"
+            }
+          ]
+        },
+        "admin_username": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "azureuser"
+        },
+        "instances": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": 2
+        },
+        "location": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "westeurope"
+        },
+        "name": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "vmss-web-prod"
+        },
+        "network_interface": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 1
+          },
+          "reason": "known after apply: azurerm_lb_backend_address_pool.web.id; known after apply: azurerm_subnet.web.id",
+          "source": "unknown",
+          "value": [
+            {
+              "ip_configuration": [
+                {
+                  "load_balancer_backend_address_pool_ids": [
+                    null
+                  ],
+                  "name": "internal",
+                  "primary": true,
+                  "subnet_id": null
+                }
+              ],
+              "name": "nic",
+              "primary": true
+            }
+          ]
+        },
+        "os_disk": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "caching": "ReadWrite",
+              "disk_size_gb": 64,
+              "storage_account_type": "Premium_LRS"
+            }
+          ]
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "rg-web-prod"
+        },
+        "sku": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "Standard_B2s"
+        },
+        "source_image_reference": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "offer": "ubuntu-24_04-lts",
+              "publisher": "Canonical",
+              "sku": "server",
+              "version": "latest"
+            }
+          ]
+        },
+        "zones": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            "1",
+            "2"
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "web",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 8
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "azurerm_virtual_network.main"
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "default",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "azurerm_subnet.web"
+        },
+        "zone": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            "1",
+            "2"
+          ]
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "compute.tf",
+        "line": 1
+      },
+      "type": "azurerm_linux_virtual_machine_scale_set"
+    },
+    {
+      "address": "azurerm_network_security_group.web",
+      "attributes": {
+        "location": {
+          "origin": {
+            "file": "network.tf",
+            "line": 30
+          },
+          "reason": null,
+          "source": "default",
+          "value": "westeurope"
+        },
+        "name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 30
+          },
+          "reason": null,
+          "source": "code",
+          "value": "nsg-web"
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 30
+          },
+          "reason": null,
+          "source": "default",
+          "value": "rg-web-prod"
+        },
+        "security_rule": {
+          "origin": {
+            "file": "network.tf",
+            "line": 30
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "access": "Allow",
+              "destination_address_prefix": "*",
+              "destination_port_range": "80",
+              "direction": "Inbound",
+              "name": "allow-80",
+              "priority": 100,
+              "protocol": "Tcp",
+              "source_address_prefix": "Internet",
+              "source_port_range": "*"
+            },
+            {
+              "access": "Allow",
+              "destination_address_prefix": "*",
+              "destination_port_range": "443",
+              "direction": "Inbound",
+              "name": "allow-443",
+              "priority": 101,
+              "protocol": "Tcp",
+              "source_address_prefix": "Internet",
+              "source_port_range": "*"
+            }
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "web",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "default",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 30
+      },
+      "type": "azurerm_network_security_group"
+    },
+    {
+      "address": "azurerm_postgresql_flexible_server.main",
+      "attributes": {
+        "administrator_login": {
+          "origin": {
+            "file": "data.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": "pgadmin"
+        },
+        "administrator_password": {
+          "origin": {
+            "file": "data.tf",
+            "line": 6
+          },
+          "reason": "variable has no value: db_admin_password",
+          "source": "unknown",
+          "value": null
+        },
+        "backup_retention_days": {
+          "origin": {
+            "file": "data.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": 7
+        },
+        "delegated_subnet_id": {
+          "origin": {
+            "file": "data.tf",
+            "line": 6
+          },
+          "reason": "known after apply: azurerm_subnet.db.id",
+          "source": "unknown",
+          "value": null
+        },
+        "location": {
+          "origin": {
+            "file": "data.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "default",
+          "value": "westeurope"
+        },
+        "name": {
+          "origin": {
+            "file": "data.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "default",
+          "value": "psql-web-prod"
+        },
+        "private_dns_zone_id": {
+          "origin": {
+            "file": "data.tf",
+            "line": 6
+          },
+          "reason": "known after apply: azurerm_private_dns_zone.postgres.id",
+          "source": "unknown",
+          "value": null
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "data.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "default",
+          "value": "rg-web-prod"
+        },
+        "sku_name": {
+          "origin": {
+            "file": "data.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": "GP_Standard_D2s_v3"
+        },
+        "storage_mb": {
+          "origin": {
+            "file": "data.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": 65536
+        },
+        "version": {
+          "origin": {
+            "file": "data.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": "16"
+        },
+        "zone": {
+          "origin": {
+            "file": "data.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": "1"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "main",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 15
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "azurerm_virtual_network.main"
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "default",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "data.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "azurerm_subnet.db"
+        },
+        "zone": {
+          "origin": {
+            "file": "data.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": "1"
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "data.tf",
+        "line": 6
+      },
+      "type": "azurerm_postgresql_flexible_server"
+    },
+    {
+      "address": "azurerm_private_dns_zone.postgres",
+      "attributes": {
+        "name": {
+          "origin": {
+            "file": "data.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "web-prod.postgres.database.azure.com"
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "data.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "rg-web-prod"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "postgres",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "derived",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "data.tf",
+        "line": 1
+      },
+      "type": "azurerm_private_dns_zone"
+    },
+    {
+      "address": "azurerm_public_ip.lb",
+      "attributes": {
+        "allocation_method": {
+          "origin": {
+            "file": "network.tf",
+            "line": 56
+          },
+          "reason": null,
+          "source": "code",
+          "value": "Static"
+        },
+        "location": {
+          "origin": {
+            "file": "network.tf",
+            "line": 56
+          },
+          "reason": null,
+          "source": "default",
+          "value": "westeurope"
+        },
+        "name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 56
+          },
+          "reason": null,
+          "source": "default",
+          "value": "pip-web-prod"
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 56
+          },
+          "reason": null,
+          "source": "default",
+          "value": "rg-web-prod"
+        },
+        "sku": {
+          "origin": {
+            "file": "network.tf",
+            "line": 56
+          },
+          "reason": null,
+          "source": "code",
+          "value": "Standard"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "lb",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "default",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 56
+      },
+      "type": "azurerm_public_ip"
+    },
+    {
+      "address": "azurerm_resource_group.main",
+      "attributes": {
+        "location": {
+          "origin": {
+            "file": "main.tf",
+            "line": 44
+          },
+          "reason": null,
+          "source": "default",
+          "value": "westeurope"
+        },
+        "name": {
+          "origin": {
+            "file": "main.tf",
+            "line": 44
+          },
+          "reason": null,
+          "source": "default",
+          "value": "rg-web-prod"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "main",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "default",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "main.tf",
+        "line": 44
+      },
+      "type": "azurerm_resource_group"
+    },
+    {
+      "address": "azurerm_storage_account.assets",
+      "attributes": {
+        "account_replication_type": {
+          "origin": {
+            "file": "data.tf",
+            "line": 21
+          },
+          "reason": null,
+          "source": "code",
+          "value": "LRS"
+        },
+        "account_tier": {
+          "origin": {
+            "file": "data.tf",
+            "line": 21
+          },
+          "reason": null,
+          "source": "code",
+          "value": "Standard"
+        },
+        "location": {
+          "origin": {
+            "file": "data.tf",
+            "line": 21
+          },
+          "reason": null,
+          "source": "default",
+          "value": "westeurope"
+        },
+        "name": {
+          "origin": {
+            "file": "data.tf",
+            "line": 21
+          },
+          "reason": null,
+          "source": "default",
+          "value": "webassetsprod"
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "data.tf",
+            "line": 21
+          },
+          "reason": null,
+          "source": "default",
+          "value": "rg-web-prod"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "assets",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "default",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "data.tf",
+        "line": 21
+      },
+      "type": "azurerm_storage_account"
+    },
+    {
+      "address": "azurerm_storage_container.assets",
+      "attributes": {
+        "name": {
+          "origin": {
+            "file": "data.tf",
+            "line": 29
+          },
+          "reason": null,
+          "source": "code",
+          "value": "assets"
+        },
+        "storage_account_id": {
+          "origin": {
+            "file": "data.tf",
+            "line": 29
+          },
+          "reason": "known after apply: azurerm_storage_account.assets.id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "assets",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "derived",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "data.tf",
+        "line": 29
+      },
+      "type": "azurerm_storage_container"
+    },
+    {
+      "address": "azurerm_subnet.db",
+      "attributes": {
+        "address_prefixes": {
+          "origin": {
+            "file": "network.tf",
+            "line": 15
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            "10.30.2.0/24"
+          ]
+        },
+        "delegation": {
+          "origin": {
+            "file": "network.tf",
+            "line": 15
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "name": "postgres",
+              "service_delegation": [
+                {
+                  "actions": [
+                    "Microsoft.Network/virtualNetworks/subnets/join/action"
+                  ],
+                  "name": "Microsoft.DBforPostgreSQL/flexibleServers"
+                }
+              ]
+            }
+          ]
+        },
+        "name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 15
+          },
+          "reason": null,
+          "source": "code",
+          "value": "snet-db"
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 15
+          },
+          "reason": null,
+          "source": "default",
+          "value": "rg-web-prod"
+        },
+        "virtual_network_name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 15
+          },
+          "reason": null,
+          "source": "default",
+          "value": "vnet-web-prod"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "db",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 15
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "azurerm_virtual_network.main"
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "derived",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 15
+      },
+      "type": "azurerm_subnet"
+    },
+    {
+      "address": "azurerm_subnet.web",
+      "attributes": {
+        "address_prefixes": {
+          "origin": {
+            "file": "network.tf",
+            "line": 8
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            "10.30.1.0/24"
+          ]
+        },
+        "name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 8
+          },
+          "reason": null,
+          "source": "code",
+          "value": "snet-web"
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 8
+          },
+          "reason": null,
+          "source": "default",
+          "value": "rg-web-prod"
+        },
+        "virtual_network_name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 8
+          },
+          "reason": null,
+          "source": "default",
+          "value": "vnet-web-prod"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "web",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 8
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "azurerm_virtual_network.main"
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "derived",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 8
+      },
+      "type": "azurerm_subnet"
+    },
+    {
+      "address": "azurerm_subnet_network_security_group_association.web",
+      "attributes": {
+        "network_security_group_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 51
+          },
+          "reason": "known after apply: azurerm_network_security_group.web.id",
+          "source": "unknown",
+          "value": null
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 51
+          },
+          "reason": "known after apply: azurerm_subnet.web.id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "web",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 8
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "azurerm_virtual_network.main"
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "derived",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 51
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "azurerm_subnet.web"
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 51
+      },
+      "type": "azurerm_subnet_network_security_group_association"
+    },
+    {
+      "address": "azurerm_virtual_network.main",
+      "attributes": {
+        "address_space": {
+          "origin": {
+            "file": "network.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            "10.30.0.0/16"
+          ]
+        },
+        "location": {
+          "origin": {
+            "file": "network.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "westeurope"
+        },
+        "name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "vnet-web-prod"
+        },
+        "resource_group_name": {
+          "origin": {
+            "file": "network.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "rg-web-prod"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "main",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": null,
+          "reason": null,
+          "source": "default",
+          "value": "westeurope"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "azure",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 1
+      },
+      "type": "azurerm_virtual_network"
+    }
+  ],
+  "schema_version": "1.0",
+  "stack_kind": "terraform",
+  "tool_version": "test",
+  "unknowns": [
+    {
+      "address": null,
+      "attribute": null,
+      "depends_on_vars": [
+        "db_admin_password"
+      ],
+      "fillable": true,
+      "reason": "variable has no value: db_admin_password",
+      "variable": "db_admin_password"
+    },
+    {
+      "address": null,
+      "attribute": null,
+      "depends_on_vars": [
+        "ssh_public_key"
+      ],
+      "fillable": true,
+      "reason": "variable has no value: ssh_public_key",
+      "variable": "ssh_public_key"
+    },
+    {
+      "address": "azurerm_linux_virtual_machine_scale_set.web",
+      "attribute": "admin_ssh_key",
+      "depends_on_vars": [
+        "ssh_public_key"
+      ],
+      "fillable": true,
+      "reason": "variable has no value: ssh_public_key",
+      "variable": null
+    },
+    {
+      "address": "azurerm_postgresql_flexible_server.main",
+      "attribute": "administrator_password",
+      "depends_on_vars": [
+        "db_admin_password"
+      ],
+      "fillable": true,
+      "reason": "variable has no value: db_admin_password",
+      "variable": "db_admin_password"
+    }
+  ],
+  "warnings": []
+}

@@ -1,0 +1,3032 @@
+{
+  "created_at": "2026-12-01T00:00:00Z",
+  "edges": [
+    {
+      "attribute": "origin",
+      "from": "aws_cloudfront_distribution.media",
+      "kind": "reference",
+      "to": "aws_cloudfront_origin_access_control.media"
+    },
+    {
+      "attribute": "origin",
+      "from": "aws_cloudfront_distribution.media",
+      "kind": "reference",
+      "to": "aws_s3_bucket.media"
+    },
+    {
+      "attribute": "db_subnet_group_name",
+      "from": "aws_db_instance.main",
+      "kind": "reference",
+      "to": "aws_db_subnet_group.main"
+    },
+    {
+      "attribute": "vpc_security_group_ids",
+      "from": "aws_db_instance.main",
+      "kind": "reference",
+      "to": "aws_security_group.db"
+    },
+    {
+      "attribute": "subnet_ids",
+      "from": "aws_db_subnet_group.main",
+      "kind": "reference",
+      "to": "aws_subnet.private_a"
+    },
+    {
+      "attribute": "subnet_ids",
+      "from": "aws_db_subnet_group.main",
+      "kind": "reference",
+      "to": "aws_subnet.private_b"
+    },
+    {
+      "attribute": "vpc_security_group_ids",
+      "from": "aws_instance.api[0]",
+      "kind": "reference",
+      "to": "aws_security_group.api"
+    },
+    {
+      "attribute": "subnet_id",
+      "from": "aws_instance.api[0]",
+      "kind": "reference",
+      "to": "aws_subnet.private_a"
+    },
+    {
+      "attribute": "ami",
+      "from": "aws_instance.api[0]",
+      "kind": "reference",
+      "to": "data.aws_ami.ubuntu"
+    },
+    {
+      "attribute": "vpc_security_group_ids",
+      "from": "aws_instance.api[1]",
+      "kind": "reference",
+      "to": "aws_security_group.api"
+    },
+    {
+      "attribute": "subnet_id",
+      "from": "aws_instance.api[1]",
+      "kind": "reference",
+      "to": "aws_subnet.private_b"
+    },
+    {
+      "attribute": "ami",
+      "from": "aws_instance.api[1]",
+      "kind": "reference",
+      "to": "data.aws_ami.ubuntu"
+    },
+    {
+      "attribute": "vpc_security_group_ids",
+      "from": "aws_instance.api[2]",
+      "kind": "reference",
+      "to": "aws_security_group.api"
+    },
+    {
+      "attribute": "subnet_id",
+      "from": "aws_instance.api[2]",
+      "kind": "reference",
+      "to": "aws_subnet.private_a"
+    },
+    {
+      "attribute": "ami",
+      "from": "aws_instance.api[2]",
+      "kind": "reference",
+      "to": "data.aws_ami.ubuntu"
+    },
+    {
+      "attribute": "vpc_id",
+      "from": "aws_internet_gateway.main",
+      "kind": "reference",
+      "to": "aws_vpc.main"
+    },
+    {
+      "attribute": "security_groups",
+      "from": "aws_lb.api",
+      "kind": "reference",
+      "to": "aws_security_group.alb"
+    },
+    {
+      "attribute": "subnets",
+      "from": "aws_lb.api",
+      "kind": "reference",
+      "to": "aws_subnet.public_a"
+    },
+    {
+      "attribute": "subnets",
+      "from": "aws_lb.api",
+      "kind": "reference",
+      "to": "aws_subnet.public_b"
+    },
+    {
+      "attribute": "load_balancer_arn",
+      "from": "aws_lb_listener.http",
+      "kind": "reference",
+      "to": "aws_lb.api"
+    },
+    {
+      "attribute": "default_action",
+      "from": "aws_lb_listener.http",
+      "kind": "reference",
+      "to": "aws_lb_target_group.api"
+    },
+    {
+      "attribute": "vpc_id",
+      "from": "aws_lb_target_group.api",
+      "kind": "reference",
+      "to": "aws_vpc.main"
+    },
+    {
+      "attribute": "target_id",
+      "from": "aws_lb_target_group_attachment.api[0]",
+      "kind": "reference",
+      "to": "aws_instance.api[0]"
+    },
+    {
+      "attribute": "target_group_arn",
+      "from": "aws_lb_target_group_attachment.api[0]",
+      "kind": "reference",
+      "to": "aws_lb_target_group.api"
+    },
+    {
+      "attribute": "target_id",
+      "from": "aws_lb_target_group_attachment.api[1]",
+      "kind": "reference",
+      "to": "aws_instance.api[1]"
+    },
+    {
+      "attribute": "target_group_arn",
+      "from": "aws_lb_target_group_attachment.api[1]",
+      "kind": "reference",
+      "to": "aws_lb_target_group.api"
+    },
+    {
+      "attribute": "target_id",
+      "from": "aws_lb_target_group_attachment.api[2]",
+      "kind": "reference",
+      "to": "aws_instance.api[2]"
+    },
+    {
+      "attribute": "target_group_arn",
+      "from": "aws_lb_target_group_attachment.api[2]",
+      "kind": "reference",
+      "to": "aws_lb_target_group.api"
+    },
+    {
+      "attribute": "allocation_id",
+      "from": "aws_nat_gateway.a",
+      "kind": "reference",
+      "to": "aws_eip.nat"
+    },
+    {
+      "attribute": "subnet_id",
+      "from": "aws_nat_gateway.a",
+      "kind": "reference",
+      "to": "aws_subnet.public_a"
+    },
+    {
+      "attribute": "route",
+      "from": "aws_route_table.private",
+      "kind": "reference",
+      "to": "aws_nat_gateway.a"
+    },
+    {
+      "attribute": "vpc_id",
+      "from": "aws_route_table.private",
+      "kind": "reference",
+      "to": "aws_vpc.main"
+    },
+    {
+      "attribute": "route_table_id",
+      "from": "aws_route_table_association.private[\"a\"]",
+      "kind": "reference",
+      "to": "aws_route_table.private"
+    },
+    {
+      "attribute": "for_each",
+      "from": "aws_route_table_association.private[\"a\"]",
+      "kind": "reference",
+      "to": "aws_subnet.private_a"
+    },
+    {
+      "attribute": "subnet_id",
+      "from": "aws_route_table_association.private[\"a\"]",
+      "kind": "reference",
+      "to": "aws_subnet.private_a"
+    },
+    {
+      "attribute": "route_table_id",
+      "from": "aws_route_table_association.private[\"b\"]",
+      "kind": "reference",
+      "to": "aws_route_table.private"
+    },
+    {
+      "attribute": "for_each",
+      "from": "aws_route_table_association.private[\"b\"]",
+      "kind": "reference",
+      "to": "aws_subnet.private_b"
+    },
+    {
+      "attribute": "subnet_id",
+      "from": "aws_route_table_association.private[\"b\"]",
+      "kind": "reference",
+      "to": "aws_subnet.private_b"
+    },
+    {
+      "attribute": "bucket",
+      "from": "aws_s3_bucket_lifecycle_configuration.media",
+      "kind": "reference",
+      "to": "aws_s3_bucket.media"
+    },
+    {
+      "attribute": "vpc_id",
+      "from": "aws_security_group.alb",
+      "kind": "reference",
+      "to": "aws_vpc.main"
+    },
+    {
+      "attribute": "ingress",
+      "from": "aws_security_group.api",
+      "kind": "reference",
+      "to": "aws_security_group.alb"
+    },
+    {
+      "attribute": "vpc_id",
+      "from": "aws_security_group.api",
+      "kind": "reference",
+      "to": "aws_vpc.main"
+    },
+    {
+      "attribute": "ingress",
+      "from": "aws_security_group.db",
+      "kind": "reference",
+      "to": "aws_security_group.api"
+    },
+    {
+      "attribute": "vpc_id",
+      "from": "aws_security_group.db",
+      "kind": "reference",
+      "to": "aws_vpc.main"
+    },
+    {
+      "attribute": "vpc_id",
+      "from": "aws_subnet.private_a",
+      "kind": "reference",
+      "to": "aws_vpc.main"
+    },
+    {
+      "attribute": "vpc_id",
+      "from": "aws_subnet.private_b",
+      "kind": "reference",
+      "to": "aws_vpc.main"
+    },
+    {
+      "attribute": "vpc_id",
+      "from": "aws_subnet.public_a",
+      "kind": "reference",
+      "to": "aws_vpc.main"
+    },
+    {
+      "attribute": "vpc_id",
+      "from": "aws_subnet.public_b",
+      "kind": "reference",
+      "to": "aws_vpc.main"
+    }
+  ],
+  "inventory": {
+    "config_tasks": 0,
+    "files_parsed": 13,
+    "files_skipped": 0,
+    "files_total": 13
+  },
+  "resources": [
+    {
+      "address": "aws_cloudfront_distribution.media",
+      "attributes": {
+        "default_cache_behavior": {
+          "origin": {
+            "file": "storage.tf",
+            "line": 28
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "allowed_methods": [
+                "GET",
+                "HEAD"
+              ],
+              "cached_methods": [
+                "GET",
+                "HEAD"
+              ],
+              "target_origin_id": "media",
+              "viewer_protocol_policy": "redirect-to-https"
+            }
+          ]
+        },
+        "enabled": {
+          "origin": {
+            "file": "storage.tf",
+            "line": 28
+          },
+          "reason": null,
+          "source": "code",
+          "value": true
+        },
+        "origin": {
+          "origin": {
+            "file": "storage.tf",
+            "line": 28
+          },
+          "reason": "known after apply: aws_cloudfront_origin_access_control.media.id; known after apply: aws_s3_bucket.media.bucket_regional_domain_name",
+          "source": "unknown",
+          "value": [
+            {
+              "domain_name": null,
+              "origin_access_control_id": null,
+              "origin_id": "media"
+            }
+          ]
+        },
+        "price_class": {
+          "origin": {
+            "file": "storage.tf",
+            "line": 28
+          },
+          "reason": null,
+          "source": "code",
+          "value": "PriceClass_100"
+        },
+        "restrictions": {
+          "origin": {
+            "file": "storage.tf",
+            "line": 28
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "geo_restriction": [
+                {
+                  "restriction_type": "none"
+                }
+              ]
+            }
+          ]
+        },
+        "viewer_certificate": {
+          "origin": {
+            "file": "storage.tf",
+            "line": 28
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "cloudfront_default_certificate": true
+            }
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "media",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "storage.tf",
+        "line": 28
+      },
+      "type": "aws_cloudfront_distribution"
+    },
+    {
+      "address": "aws_cloudfront_origin_access_control.media",
+      "attributes": {
+        "name": {
+          "origin": {
+            "file": "storage.tf",
+            "line": 21
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "dating-prod-media"
+        },
+        "origin_access_control_origin_type": {
+          "origin": {
+            "file": "storage.tf",
+            "line": 21
+          },
+          "reason": null,
+          "source": "code",
+          "value": "s3"
+        },
+        "signing_behavior": {
+          "origin": {
+            "file": "storage.tf",
+            "line": 21
+          },
+          "reason": null,
+          "source": "code",
+          "value": "always"
+        },
+        "signing_protocol": {
+          "origin": {
+            "file": "storage.tf",
+            "line": 21
+          },
+          "reason": null,
+          "source": "code",
+          "value": "sigv4"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "media",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "storage.tf",
+        "line": 21
+      },
+      "type": "aws_cloudfront_origin_access_control"
+    },
+    {
+      "address": "aws_db_instance.main",
+      "attributes": {
+        "allocated_storage": {
+          "origin": {
+            "file": "database.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "variable",
+          "value": 100
+        },
+        "backup_retention_period": {
+          "origin": {
+            "file": "database.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": 7
+        },
+        "db_subnet_group_name": {
+          "origin": {
+            "file": "database.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "dating-prod-db"
+        },
+        "engine": {
+          "origin": {
+            "file": "database.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": "postgres"
+        },
+        "engine_version": {
+          "origin": {
+            "file": "database.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "16.4"
+        },
+        "identifier": {
+          "origin": {
+            "file": "database.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "dating-prod-db"
+        },
+        "instance_class": {
+          "origin": {
+            "file": "database.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "db.t3.medium"
+        },
+        "manage_master_user_password": {
+          "origin": {
+            "file": "database.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": true
+        },
+        "multi_az": {
+          "origin": {
+            "file": "database.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": true
+        },
+        "skip_final_snapshot": {
+          "origin": {
+            "file": "database.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": false
+        },
+        "storage_type": {
+          "origin": {
+            "file": "database.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": "gp3"
+        },
+        "username": {
+          "origin": {
+            "file": "database.tf",
+            "line": 6
+          },
+          "reason": null,
+          "source": "code",
+          "value": "app"
+        },
+        "vpc_security_group_ids": {
+          "origin": {
+            "file": "database.tf",
+            "line": 6
+          },
+          "reason": "known after apply: aws_security_group.db.id",
+          "source": "unknown",
+          "value": [
+            null
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "main",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "database.tf",
+        "line": 6
+      },
+      "type": "aws_db_instance"
+    },
+    {
+      "address": "aws_db_subnet_group.main",
+      "attributes": {
+        "name": {
+          "origin": {
+            "file": "database.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "dating-prod-db"
+        },
+        "subnet_ids": {
+          "origin": {
+            "file": "database.tf",
+            "line": 1
+          },
+          "reason": "known after apply: aws_subnet.private_a.id; known after apply: aws_subnet.private_b.id",
+          "source": "unknown",
+          "value": [
+            null,
+            null
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "main",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 24
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "database.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "derived",
+          "value": [
+            "aws_subnet.private_a",
+            "aws_subnet.private_b"
+          ]
+        },
+        "zone": {
+          "origin": {
+            "file": "network.tf",
+            "line": 24
+          },
+          "reason": null,
+          "source": "derived",
+          "value": [
+            "eu-west-1a",
+            "eu-west-1b"
+          ]
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "database.tf",
+        "line": 1
+      },
+      "type": "aws_db_subnet_group"
+    },
+    {
+      "address": "aws_eip.nat",
+      "attributes": {
+        "domain": {
+          "origin": {
+            "file": "network.tf",
+            "line": 40
+          },
+          "reason": null,
+          "source": "code",
+          "value": "vpc"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "nat",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 40
+      },
+      "type": "aws_eip"
+    },
+    {
+      "address": "aws_instance.api[0]",
+      "attributes": {
+        "ami": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": "data source requires live lookup: aws_ami",
+          "source": "unknown",
+          "value": null
+        },
+        "instance_type": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "t3.medium"
+        },
+        "root_block_device": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "volume_size": 30,
+              "volume_type": "gp3"
+            }
+          ]
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": "known after apply: aws_subnet.private_a.id",
+          "source": "unknown",
+          "value": null
+        },
+        "tags": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": null,
+          "source": "variable",
+          "value": {
+            "Name": "dating-prod-api-0"
+          }
+        },
+        "vpc_security_group_ids": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": "known after apply: aws_security_group.api.id",
+          "source": "unknown",
+          "value": [
+            null
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "api",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 24
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_subnet.private_a"
+        },
+        "zone": {
+          "origin": {
+            "file": "network.tf",
+            "line": 24
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "eu-west-1a"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.tf",
+        "line": 40
+      },
+      "type": "aws_instance"
+    },
+    {
+      "address": "aws_instance.api[1]",
+      "attributes": {
+        "ami": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": "data source requires live lookup: aws_ami",
+          "source": "unknown",
+          "value": null
+        },
+        "instance_type": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "t3.medium"
+        },
+        "root_block_device": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "volume_size": 30,
+              "volume_type": "gp3"
+            }
+          ]
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": "known after apply: aws_subnet.private_b.id",
+          "source": "unknown",
+          "value": null
+        },
+        "tags": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": null,
+          "source": "variable",
+          "value": {
+            "Name": "dating-prod-api-1"
+          }
+        },
+        "vpc_security_group_ids": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": "known after apply: aws_security_group.api.id",
+          "source": "unknown",
+          "value": [
+            null
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "api",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 30
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_subnet.private_b"
+        },
+        "zone": {
+          "origin": {
+            "file": "network.tf",
+            "line": 30
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "eu-west-1b"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.tf",
+        "line": 40
+      },
+      "type": "aws_instance"
+    },
+    {
+      "address": "aws_instance.api[2]",
+      "attributes": {
+        "ami": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": "data source requires live lookup: aws_ami",
+          "source": "unknown",
+          "value": null
+        },
+        "instance_type": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "t3.medium"
+        },
+        "root_block_device": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "volume_size": 30,
+              "volume_type": "gp3"
+            }
+          ]
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": "known after apply: aws_subnet.private_a.id",
+          "source": "unknown",
+          "value": null
+        },
+        "tags": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": null,
+          "source": "variable",
+          "value": {
+            "Name": "dating-prod-api-2"
+          }
+        },
+        "vpc_security_group_ids": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": "known after apply: aws_security_group.api.id",
+          "source": "unknown",
+          "value": [
+            null
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "api",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 24
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 40
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_subnet.private_a"
+        },
+        "zone": {
+          "origin": {
+            "file": "network.tf",
+            "line": 24
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "eu-west-1a"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.tf",
+        "line": 40
+      },
+      "type": "aws_instance"
+    },
+    {
+      "address": "aws_internet_gateway.main",
+      "attributes": {
+        "vpc_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 36
+          },
+          "reason": "known after apply: aws_vpc.main.id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "main",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 36
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 36
+      },
+      "type": "aws_internet_gateway"
+    },
+    {
+      "address": "aws_lb.api",
+      "attributes": {
+        "load_balancer_type": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 11
+          },
+          "reason": null,
+          "source": "code",
+          "value": "application"
+        },
+        "name": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 11
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "dating-prod-alb"
+        },
+        "security_groups": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 11
+          },
+          "reason": "known after apply: aws_security_group.alb.id",
+          "source": "unknown",
+          "value": [
+            null
+          ]
+        },
+        "subnets": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 11
+          },
+          "reason": "known after apply: aws_subnet.public_a.id; known after apply: aws_subnet.public_b.id",
+          "source": "unknown",
+          "value": [
+            null,
+            null
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "api",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 10
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 11
+          },
+          "reason": null,
+          "source": "derived",
+          "value": [
+            "aws_subnet.public_a",
+            "aws_subnet.public_b"
+          ]
+        },
+        "zone": {
+          "origin": {
+            "file": "network.tf",
+            "line": 10
+          },
+          "reason": null,
+          "source": "derived",
+          "value": [
+            "eu-west-1a",
+            "eu-west-1b"
+          ]
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.tf",
+        "line": 11
+      },
+      "type": "aws_lb"
+    },
+    {
+      "address": "aws_lb_listener.http",
+      "attributes": {
+        "default_action": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 29
+          },
+          "reason": "known after apply: aws_lb_target_group.api.arn",
+          "source": "unknown",
+          "value": [
+            {
+              "target_group_arn": null,
+              "type": "forward"
+            }
+          ]
+        },
+        "load_balancer_arn": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 29
+          },
+          "reason": "known after apply: aws_lb.api.arn",
+          "source": "unknown",
+          "value": null
+        },
+        "port": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 29
+          },
+          "reason": null,
+          "source": "code",
+          "value": 80
+        },
+        "protocol": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 29
+          },
+          "reason": null,
+          "source": "code",
+          "value": "HTTP"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "http",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.tf",
+        "line": 29
+      },
+      "type": "aws_lb_listener"
+    },
+    {
+      "address": "aws_lb_target_group.api",
+      "attributes": {
+        "health_check": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 18
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "path": "/healthz"
+            }
+          ]
+        },
+        "name": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 18
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "dating-prod-api"
+        },
+        "port": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 18
+          },
+          "reason": null,
+          "source": "code",
+          "value": 8080
+        },
+        "protocol": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 18
+          },
+          "reason": null,
+          "source": "code",
+          "value": "HTTP"
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 18
+          },
+          "reason": "known after apply: aws_vpc.main.id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "api",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 18
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.tf",
+        "line": 18
+      },
+      "type": "aws_lb_target_group"
+    },
+    {
+      "address": "aws_lb_target_group_attachment.api[0]",
+      "attributes": {
+        "port": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 58
+          },
+          "reason": null,
+          "source": "code",
+          "value": 8080
+        },
+        "target_group_arn": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 58
+          },
+          "reason": "known after apply: aws_lb_target_group.api.arn",
+          "source": "unknown",
+          "value": null
+        },
+        "target_id": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 58
+          },
+          "reason": "known after apply: aws_instance.api[0].id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "api",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.tf",
+        "line": 58
+      },
+      "type": "aws_lb_target_group_attachment"
+    },
+    {
+      "address": "aws_lb_target_group_attachment.api[1]",
+      "attributes": {
+        "port": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 58
+          },
+          "reason": null,
+          "source": "code",
+          "value": 8080
+        },
+        "target_group_arn": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 58
+          },
+          "reason": "known after apply: aws_lb_target_group.api.arn",
+          "source": "unknown",
+          "value": null
+        },
+        "target_id": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 58
+          },
+          "reason": "known after apply: aws_instance.api[1].id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "api",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.tf",
+        "line": 58
+      },
+      "type": "aws_lb_target_group_attachment"
+    },
+    {
+      "address": "aws_lb_target_group_attachment.api[2]",
+      "attributes": {
+        "port": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 58
+          },
+          "reason": null,
+          "source": "code",
+          "value": 8080
+        },
+        "target_group_arn": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 58
+          },
+          "reason": "known after apply: aws_lb_target_group.api.arn",
+          "source": "unknown",
+          "value": null
+        },
+        "target_id": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 58
+          },
+          "reason": "known after apply: aws_instance.api[2].id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "api",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.tf",
+        "line": 58
+      },
+      "type": "aws_lb_target_group_attachment"
+    },
+    {
+      "address": "aws_nat_gateway.a",
+      "attributes": {
+        "allocation_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 45
+          },
+          "reason": "known after apply: aws_eip.nat.id",
+          "source": "unknown",
+          "value": null
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 45
+          },
+          "reason": "known after apply: aws_subnet.public_a.id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "a",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 10
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 45
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_subnet.public_a"
+        },
+        "zone": {
+          "origin": {
+            "file": "network.tf",
+            "line": 10
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "eu-west-1a"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 45
+      },
+      "type": "aws_nat_gateway"
+    },
+    {
+      "address": "aws_route_table.private",
+      "attributes": {
+        "route": {
+          "origin": {
+            "file": "network.tf",
+            "line": 50
+          },
+          "reason": "known after apply: aws_nat_gateway.a.id",
+          "source": "unknown",
+          "value": [
+            {
+              "cidr_block": "0.0.0.0/0",
+              "nat_gateway_id": null
+            }
+          ]
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 50
+          },
+          "reason": "known after apply: aws_vpc.main.id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "private",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 50
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 50
+      },
+      "type": "aws_route_table"
+    },
+    {
+      "address": "aws_route_table_association.private[\"a\"]",
+      "attributes": {
+        "route_table_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 59
+          },
+          "reason": "known after apply: aws_route_table.private.id",
+          "source": "unknown",
+          "value": null
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 59
+          },
+          "reason": "known after apply: aws_subnet.private_a.id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "private",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 24
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 59
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_subnet.private_a"
+        },
+        "zone": {
+          "origin": {
+            "file": "network.tf",
+            "line": 24
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "eu-west-1a"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 59
+      },
+      "type": "aws_route_table_association"
+    },
+    {
+      "address": "aws_route_table_association.private[\"b\"]",
+      "attributes": {
+        "route_table_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 59
+          },
+          "reason": "known after apply: aws_route_table.private.id",
+          "source": "unknown",
+          "value": null
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 59
+          },
+          "reason": "known after apply: aws_subnet.private_b.id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "private",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 30
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 59
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_subnet.private_b"
+        },
+        "zone": {
+          "origin": {
+            "file": "network.tf",
+            "line": 30
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "eu-west-1b"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 59
+      },
+      "type": "aws_route_table_association"
+    },
+    {
+      "address": "aws_s3_bucket.media",
+      "attributes": {
+        "bucket": {
+          "origin": {
+            "file": "storage.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "dating-prod-media"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "media",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "storage.tf",
+        "line": 1
+      },
+      "type": "aws_s3_bucket"
+    },
+    {
+      "address": "aws_s3_bucket_lifecycle_configuration.media",
+      "attributes": {
+        "bucket": {
+          "origin": {
+            "file": "storage.tf",
+            "line": 5
+          },
+          "reason": "known after apply: aws_s3_bucket.media.id",
+          "source": "unknown",
+          "value": null
+        },
+        "rule": {
+          "origin": {
+            "file": "storage.tf",
+            "line": 5
+          },
+          "reason": "variable has no value: media_retention_days",
+          "source": "unknown",
+          "value": [
+            {
+              "filter": [
+                {}
+              ],
+              "id": "archive-old-media",
+              "status": "Enabled",
+              "transition": [
+                {
+                  "days": null,
+                  "storage_class": "STANDARD_IA"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "media",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "storage.tf",
+        "line": 5
+      },
+      "type": "aws_s3_bucket_lifecycle_configuration"
+    },
+    {
+      "address": "aws_security_group.alb",
+      "attributes": {
+        "ingress": {
+          "origin": {
+            "file": "security.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "cidr_blocks": [
+                "0.0.0.0/0"
+              ],
+              "from_port": 80,
+              "protocol": "tcp",
+              "to_port": 80
+            },
+            {
+              "cidr_blocks": [
+                "0.0.0.0/0"
+              ],
+              "from_port": 443,
+              "protocol": "tcp",
+              "to_port": 443
+            }
+          ]
+        },
+        "name": {
+          "origin": {
+            "file": "security.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "dating-prod-alb"
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "security.tf",
+            "line": 1
+          },
+          "reason": "known after apply: aws_vpc.main.id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "alb",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "security.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "security.tf",
+        "line": 1
+      },
+      "type": "aws_security_group"
+    },
+    {
+      "address": "aws_security_group.api",
+      "attributes": {
+        "ingress": {
+          "origin": {
+            "file": "security.tf",
+            "line": 16
+          },
+          "reason": "known after apply: aws_security_group.alb.id",
+          "source": "unknown",
+          "value": [
+            {
+              "from_port": 8080,
+              "protocol": "tcp",
+              "security_groups": [
+                null
+              ],
+              "to_port": 8080
+            }
+          ]
+        },
+        "name": {
+          "origin": {
+            "file": "security.tf",
+            "line": 16
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "dating-prod-api"
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "security.tf",
+            "line": 16
+          },
+          "reason": "known after apply: aws_vpc.main.id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "api",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "security.tf",
+            "line": 16
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "security.tf",
+        "line": 16
+      },
+      "type": "aws_security_group"
+    },
+    {
+      "address": "aws_security_group.db",
+      "attributes": {
+        "ingress": {
+          "origin": {
+            "file": "security.tf",
+            "line": 28
+          },
+          "reason": "known after apply: aws_security_group.api.id",
+          "source": "unknown",
+          "value": [
+            {
+              "from_port": 5432,
+              "protocol": "tcp",
+              "security_groups": [
+                null
+              ],
+              "to_port": 5432
+            }
+          ]
+        },
+        "name": {
+          "origin": {
+            "file": "security.tf",
+            "line": 28
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "dating-prod-db"
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "security.tf",
+            "line": 28
+          },
+          "reason": "known after apply: aws_vpc.main.id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "db",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "security.tf",
+            "line": 28
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "security.tf",
+        "line": 28
+      },
+      "type": "aws_security_group"
+    },
+    {
+      "address": "aws_subnet.private_a",
+      "attributes": {
+        "availability_zone": {
+          "origin": {
+            "file": "network.tf",
+            "line": 24
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1a"
+        },
+        "cidr_block": {
+          "origin": {
+            "file": "network.tf",
+            "line": 24
+          },
+          "reason": null,
+          "source": "code",
+          "value": "10.20.10.0/24"
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 24
+          },
+          "reason": "known after apply: aws_vpc.main.id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "private_a",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 24
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": {
+            "file": "network.tf",
+            "line": 24
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1a"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 24
+      },
+      "type": "aws_subnet"
+    },
+    {
+      "address": "aws_subnet.private_b",
+      "attributes": {
+        "availability_zone": {
+          "origin": {
+            "file": "network.tf",
+            "line": 30
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1b"
+        },
+        "cidr_block": {
+          "origin": {
+            "file": "network.tf",
+            "line": 30
+          },
+          "reason": null,
+          "source": "code",
+          "value": "10.20.11.0/24"
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 30
+          },
+          "reason": "known after apply: aws_vpc.main.id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "private_b",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 30
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": {
+            "file": "network.tf",
+            "line": 30
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1b"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 30
+      },
+      "type": "aws_subnet"
+    },
+    {
+      "address": "aws_subnet.public_a",
+      "attributes": {
+        "availability_zone": {
+          "origin": {
+            "file": "network.tf",
+            "line": 10
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1a"
+        },
+        "cidr_block": {
+          "origin": {
+            "file": "network.tf",
+            "line": 10
+          },
+          "reason": null,
+          "source": "code",
+          "value": "10.20.0.0/24"
+        },
+        "map_public_ip_on_launch": {
+          "origin": {
+            "file": "network.tf",
+            "line": 10
+          },
+          "reason": null,
+          "source": "code",
+          "value": true
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 10
+          },
+          "reason": "known after apply: aws_vpc.main.id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "public_a",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 10
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": {
+            "file": "network.tf",
+            "line": 10
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1a"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 10
+      },
+      "type": "aws_subnet"
+    },
+    {
+      "address": "aws_subnet.public_b",
+      "attributes": {
+        "availability_zone": {
+          "origin": {
+            "file": "network.tf",
+            "line": 17
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1b"
+        },
+        "cidr_block": {
+          "origin": {
+            "file": "network.tf",
+            "line": 17
+          },
+          "reason": null,
+          "source": "code",
+          "value": "10.20.1.0/24"
+        },
+        "map_public_ip_on_launch": {
+          "origin": {
+            "file": "network.tf",
+            "line": 17
+          },
+          "reason": null,
+          "source": "code",
+          "value": true
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 17
+          },
+          "reason": "known after apply: aws_vpc.main.id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "public_b",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.tf",
+            "line": 17
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "aws_vpc.main"
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": {
+            "file": "network.tf",
+            "line": 17
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1b"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 17
+      },
+      "type": "aws_subnet"
+    },
+    {
+      "address": "aws_vpc.main",
+      "attributes": {
+        "cidr_block": {
+          "origin": {
+            "file": "network.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "10.20.0.0/16"
+        },
+        "enable_dns_hostnames": {
+          "origin": {
+            "file": "network.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": true
+        },
+        "tags": {
+          "origin": {
+            "file": "network.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "variable",
+          "value": {
+            "Name": "dating-prod-vpc"
+          }
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "main",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.tf",
+        "line": 1
+      },
+      "type": "aws_vpc"
+    },
+    {
+      "address": "data.aws_ami.ubuntu",
+      "attributes": {
+        "filter": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "name": "name",
+              "values": [
+                "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"
+              ]
+            }
+          ]
+        },
+        "id": {
+          "origin": null,
+          "reason": "data source requires live lookup: aws_ami",
+          "source": "unknown",
+          "value": null
+        },
+        "most_recent": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": true
+        },
+        "owners": {
+          "origin": {
+            "file": "compute.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            "amazon"
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "data",
+      "name": "ubuntu",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.tf",
+        "line": 1
+      },
+      "type": "aws_ami"
+    },
+    {
+      "address": "module.logs.aws_cloudwatch_log_group.this[\"alb\"]",
+      "attributes": {
+        "name": {
+          "origin": {
+            "file": "modules/log_groups/main.tf",
+            "line": 14
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "/dating-prod/alb"
+        },
+        "retention_in_days": {
+          "origin": {
+            "file": "modules/log_groups/main.tf",
+            "line": 14
+          },
+          "reason": null,
+          "source": "code",
+          "value": 30
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "this",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "modules/log_groups/main.tf",
+        "line": 14
+      },
+      "type": "aws_cloudwatch_log_group"
+    },
+    {
+      "address": "module.logs.aws_cloudwatch_log_group.this[\"api\"]",
+      "attributes": {
+        "name": {
+          "origin": {
+            "file": "modules/log_groups/main.tf",
+            "line": 14
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "/dating-prod/api"
+        },
+        "retention_in_days": {
+          "origin": {
+            "file": "modules/log_groups/main.tf",
+            "line": 14
+          },
+          "reason": null,
+          "source": "code",
+          "value": 30
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "this",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "providers.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "default",
+          "value": "eu-west-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "modules/log_groups/main.tf",
+        "line": 14
+      },
+      "type": "aws_cloudwatch_log_group"
+    }
+  ],
+  "schema_version": "1.0",
+  "stack_kind": "terraform",
+  "tool_version": "test",
+  "unknowns": [
+    {
+      "address": null,
+      "attribute": null,
+      "depends_on_vars": [
+        "media_retention_days"
+      ],
+      "fillable": true,
+      "reason": "variable has no value: media_retention_days",
+      "variable": "media_retention_days"
+    },
+    {
+      "address": "aws_instance.api[0]",
+      "attribute": "ami",
+      "depends_on_vars": [],
+      "fillable": false,
+      "reason": "data source requires live lookup: aws_ami",
+      "variable": null
+    },
+    {
+      "address": "aws_instance.api[1]",
+      "attribute": "ami",
+      "depends_on_vars": [],
+      "fillable": false,
+      "reason": "data source requires live lookup: aws_ami",
+      "variable": null
+    },
+    {
+      "address": "aws_instance.api[2]",
+      "attribute": "ami",
+      "depends_on_vars": [],
+      "fillable": false,
+      "reason": "data source requires live lookup: aws_ami",
+      "variable": null
+    },
+    {
+      "address": "aws_s3_bucket_lifecycle_configuration.media",
+      "attribute": "rule",
+      "depends_on_vars": [
+        "media_retention_days"
+      ],
+      "fillable": true,
+      "reason": "variable has no value: media_retention_days",
+      "variable": null
+    }
+  ],
+  "warnings": []
+}

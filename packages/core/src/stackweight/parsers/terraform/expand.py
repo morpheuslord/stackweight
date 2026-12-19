@@ -12,6 +12,7 @@ expression for reference extraction.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
@@ -30,6 +31,7 @@ from stackweight.parsers.terraform.loader import BLOCK_MARKER, LABELS_KEY, Block
 from stackweight.parsers.terraform.scope import Preevaluated, Scope
 
 _EXPANSION_KEYS = ("count", "for_each")
+MAX_INSTANCES = 10_000
 
 
 class ExpandedInstance(BaseModel):
@@ -43,6 +45,8 @@ class ExpandedInstance(BaseModel):
         count_unknown: set on the ``[*]`` placeholder when the instance count is unknown.
         count_attribute: ``"count"`` or ``"for_each"`` when the block used one.
         count_expression: the source of that meta-argument.
+        each_source: for ``for_each`` over a literal map, the source of this key's value, so
+            references through ``each.value`` point at the right resource.
     """
 
     model_config = ConfigDict(arbitrary_types_allowed=True, extra="forbid")
@@ -54,6 +58,7 @@ class ExpandedInstance(BaseModel):
     count_unknown: Unknown | None = None
     count_attribute: str | None = None
     count_expression: Any = None
+    each_source: Any = None
 
 
 def instance_key(key: int | str | None) -> str:
@@ -93,12 +98,15 @@ def expand_resource(
     if attribute is None:
         return [_instance(address, None, scope, body, evaluator)]
     expr = block.body[attribute]
-    keys = _keys(attribute, evaluator.evaluate(expr, scope))
+    detail = evaluator.evaluate_detailed(expr, scope)
+    keys = _keys(attribute, detail.value)
     if isinstance(keys, Unknown):
         placeholder = scope.child(
             count={"index": keys} if attribute == "count" else None,
             each={"key": keys, "value": keys} if attribute == "for_each" else None,
         )
+        provenance = {**placeholder.provenance, attribute: detail.provenance}
+        placeholder = replace(placeholder, provenance=provenance)
         inst = _instance(f"{address}[*]", None, placeholder, body, evaluator)
         return [inst.model_copy(update=_count_info(attribute, expr, keys))]
     out: list[ExpandedInstance] = []
@@ -109,7 +117,10 @@ def expand_resource(
             else scope.child(each={"key": key, "value": value})
         )
         inst = _instance(address + instance_key(key), key, bound, body, evaluator)
-        out.append(inst.model_copy(update=_count_info(attribute, expr, None)))
+        info = _count_info(attribute, expr, None)
+        if attribute == "for_each" and isinstance(expr, dict) and isinstance(key, str):
+            info["each_source"] = expr.get(key)
+        out.append(inst.model_copy(update=info))
     return out
 
 
@@ -140,7 +151,11 @@ def _keys(attribute: str, value: HclValue) -> list[tuple[int | str, HclValue]] |
             return Unknown.of(f"count must be a whole number, got {type_name(value)}")
         if value < 0 or int(value) != value:
             return Unknown.of(f"count must be a whole number of zero or more, got {value}")
+        if value > MAX_INSTANCES:
+            return Unknown.of(f"count of {int(value)} is over the limit of {MAX_INSTANCES}")
         return [(i, i) for i in range(int(value))]
+    if isinstance(value, dict | list) and len(value) > MAX_INSTANCES:
+        return Unknown.of(f"for_each of {len(value)} items is over the limit of {MAX_INSTANCES}")
     if isinstance(value, dict):
         return [(k, value[k]) for k in sorted(value)]
     if isinstance(value, list) and all(isinstance(v, str) for v in value):

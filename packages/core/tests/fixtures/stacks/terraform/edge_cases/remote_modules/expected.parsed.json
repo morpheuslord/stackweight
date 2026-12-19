@@ -1,0 +1,255 @@
+{
+  "created_at": "2026-12-01T00:00:00Z",
+  "edges": [
+    {
+      "attribute": "subnet_id",
+      "from": "aws_instance.app",
+      "kind": "reference",
+      "to": "module.cache.aws_subnet.cache"
+    }
+  ],
+  "inventory": {
+    "config_tasks": 0,
+    "files_parsed": 2,
+    "files_skipped": 1,
+    "files_total": 3
+  },
+  "resources": [
+    {
+      "address": "aws_instance.app",
+      "attributes": {
+        "ami": {
+          "origin": {
+            "file": "main.tf",
+            "line": 15
+          },
+          "reason": null,
+          "source": "code",
+          "value": "ami-0123456789abcdef0"
+        },
+        "instance_type": {
+          "origin": {
+            "file": "main.tf",
+            "line": 15
+          },
+          "reason": null,
+          "source": "code",
+          "value": "t3.small"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "main.tf",
+            "line": 15
+          },
+          "reason": "known after apply: module.cache.aws_subnet.cache.id",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "app",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": ".terraform/modules/cache/main.tf",
+            "line": 5
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "vpc-0123456789abcdef0"
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "main.tf",
+            "line": 15
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "module.cache.aws_subnet.cache"
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "main.tf",
+        "line": 15
+      },
+      "type": "aws_instance"
+    },
+    {
+      "address": "module.cache.aws_elasticache_cluster.this",
+      "attributes": {
+        "cluster_id": {
+          "origin": {
+            "file": ".terraform/modules/cache/main.tf",
+            "line": 10
+          },
+          "reason": null,
+          "source": "code",
+          "value": "cache"
+        },
+        "engine": {
+          "origin": {
+            "file": ".terraform/modules/cache/main.tf",
+            "line": 10
+          },
+          "reason": null,
+          "source": "code",
+          "value": "redis"
+        },
+        "node_type": {
+          "origin": {
+            "file": ".terraform/modules/cache/main.tf",
+            "line": 10
+          },
+          "reason": null,
+          "source": "code",
+          "value": "cache.t3.micro"
+        },
+        "num_cache_nodes": {
+          "origin": {
+            "file": ".terraform/modules/cache/main.tf",
+            "line": 10
+          },
+          "reason": null,
+          "source": "code",
+          "value": 1
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "this",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": ".terraform/modules/cache/main.tf",
+        "line": 10
+      },
+      "type": "aws_elasticache_cluster"
+    },
+    {
+      "address": "module.cache.aws_subnet.cache",
+      "attributes": {
+        "cidr_block": {
+          "origin": {
+            "file": ".terraform/modules/cache/main.tf",
+            "line": 5
+          },
+          "reason": null,
+          "source": "code",
+          "value": "10.0.9.0/24"
+        },
+        "vpc_id": {
+          "origin": {
+            "file": ".terraform/modules/cache/main.tf",
+            "line": 5
+          },
+          "reason": null,
+          "source": "code",
+          "value": "vpc-0123456789abcdef0"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "cache",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": ".terraform/modules/cache/main.tf",
+            "line": 5
+          },
+          "reason": null,
+          "source": "code",
+          "value": "vpc-0123456789abcdef0"
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": ".terraform/modules/cache/main.tf",
+        "line": 5
+      },
+      "type": "aws_subnet"
+    }
+  ],
+  "schema_version": "1.0",
+  "stack_kind": "terraform",
+  "tool_version": "test",
+  "unknowns": [
+    {
+      "address": "module.vpc",
+      "attribute": "source",
+      "depends_on_vars": [],
+      "fillable": false,
+      "reason": "module source not included: terraform-aws-modules/vpc/aws",
+      "variable": null
+    }
+  ],
+  "warnings": []
+}

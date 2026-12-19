@@ -12,11 +12,16 @@ from pathlib import Path
 from lark.exceptions import LarkError
 
 from stackweight.models.parsed_stack import UnknownRecord
-from stackweight.models.values import AttrValue, JSONValue, Origin, Source, Unknown
+from stackweight.models.values import AttrValue, Origin, Source, Unknown
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.terraform.evaluator import Evaluation, TerraformEvaluator
 from stackweight.parsers.terraform.grammar import ExpressionSyntaxError, parse_expression
-from stackweight.parsers.terraform.hclvalues import EvalError, HclValue, find_unknown
+from stackweight.parsers.terraform.hclvalues import (
+    EvalError,
+    HclValue,
+    find_unknown,
+    from_json_value,
+)
 from stackweight.parsers.terraform.hclvalues import to_json_value as plain
 from stackweight.parsers.terraform.loader import BlockKind, ModuleConfig, load_tfvars
 from stackweight.parsers.terraform.references import reference_keys
@@ -47,7 +52,7 @@ def resolve_variables(
         if "default" in block.body:
             default = evaluator.evaluate(block.body["default"], Scope())
             values[name] = (default, Source.DEFAULT, block.origin)
-    for path in _value_files(module.path, options):
+    for path in value_files(module.path, options):
         assignments = _read_tfvars(path)
         file_origin = Origin(file=_relative(path, root))
         for name, expr in assignments.items():
@@ -55,7 +60,7 @@ def resolve_variables(
                 values[name] = (evaluator.evaluate(expr, Scope()), Source.VARIABLE, file_origin)
     for name, override in options.var_overrides.items():
         if name in declared:
-            values[name] = (_from_json(override), Source.OVERRIDE, None)
+            values[name] = (from_json_value(override), Source.OVERRIDE, None)
     converter = TypeConverter(lambda node: evaluator.evaluate_node(node, Scope()))
     out: dict[str, AttrValue] = {}
     for name, block in declared.items():
@@ -85,7 +90,8 @@ def _typed(
     return AttrValue(value=plain(value), source=source, origin=origin)
 
 
-def _value_files(module_dir: Path, options: ParseOptions) -> list[Path]:
+def value_files(module_dir: Path, options: ParseOptions) -> list[Path]:
+    """Return the variable files that exist, in precedence order (later wins)."""
     files = [module_dir / "terraform.tfvars", module_dir / "terraform.tfvars.json"]
     auto = [
         p
@@ -111,14 +117,6 @@ def _relative(path: Path, root: Path) -> str:
         return path.name
 
 
-def _from_json(value: JSONValue) -> HclValue:
-    if isinstance(value, list):
-        return [_from_json(v) for v in value]
-    if isinstance(value, dict):
-        return {k: _from_json(v) for k, v in value.items()}
-    return value
-
-
 def variable_unknown_records(values: dict[str, AttrValue]) -> list[UnknownRecord]:
     """Return a fillable record for every variable that has no value."""
     return [
@@ -136,23 +134,31 @@ def variable_unknown_records(values: dict[str, AttrValue]) -> list[UnknownRecord
 
 
 def unknown_record_for(
-    address: str | None, attribute: str | None, expr: object, evaluation: Evaluation
+    address: str | None,
+    attribute: str | None,
+    expr: object,
+    evaluation: Evaluation,
+    *,
+    static_vars: bool = True,
 ) -> UnknownRecord:
     """Describe an unknown attribute value for the unknowns list.
 
-    ``variable`` is set when ``expr`` is exactly ``var.<name>``; ``depends_on_vars`` lists every
-    variable the expression reads directly or through locals. The record is fillable when every
-    reason is a variable without a value.
+    ``variable`` is set when ``expr`` is exactly ``var.<name>`` in the root module;
+    ``depends_on_vars`` lists every root variable the expression reads, directly or through
+    locals and module inputs. The record is fillable when every reason is a variable without a
+    value. Pass ``static_vars=False`` in child modules, where ``var.*`` names are module inputs.
     """
     unknown = find_unknown(evaluation.value) or Unknown.of("value is unknown")
-    direct = {k.removeprefix("var.") for k in reference_keys(expr) if k.startswith("var.")}
+    direct: set[str] = set()
+    if static_vars:
+        direct = {k.removeprefix("var.") for k in reference_keys(expr) if k.startswith("var.")}
     depends = sorted(direct | set(evaluation.variables))
     return UnknownRecord(
         address=address,
         attribute=attribute,
         reason=unknown.reason_text(),
         fillable=all(r.startswith(NO_VALUE) for r in unknown.reasons),
-        variable=_bare_variable(expr),
+        variable=_bare_variable(expr) if static_vars else None,
         depends_on_vars=depends,
     )
 

@@ -35,7 +35,7 @@ _PREFIXES: tuple[tuple[str, ProviderName], ...] = (
     ("azurerm_", "azure"),
     ("google_", "gcp"),
 )
-_PROVIDER_LOCAL_NAMES = {"aws": "aws", "azure": "azurerm", "gcp": "google"}
+PROVIDER_LOCAL_NAMES = {"aws": "aws", "azure": "azurerm", "gcp": "google"}
 _ZONE = re.compile(r"^([a-z]+-[a-z]+\d+)-[a-z]$")
 _SOURCE_ORDER = (Source.OVERRIDE, Source.VARIABLE, Source.DEFAULT)
 
@@ -146,7 +146,7 @@ class ProviderConfigs:
     def _config(
         self, cloud: ProviderName, body: Mapping[str, Any]
     ) -> ProviderConfig | AttrValue | None:
-        local = _PROVIDER_LOCAL_NAMES[cloud]
+        local = PROVIDER_LOCAL_NAMES[cloud]
         chosen = _reference_name(body.get("provider")) or local
         if chosen not in self.configs and chosen != local:
             return AttrValue.unknown(f"provider configuration not found: {chosen}")

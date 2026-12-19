@@ -1,0 +1,14 @@
+{
+  "Modules": [
+    {
+      "Key": "",
+      "Source": "",
+      "Dir": "."
+    },
+    {
+      "Key": "cache",
+      "Source": "git::https://example.com/modules/cache.git?ref=v1.2.0",
+      "Dir": ".terraform/modules/cache"
+    }
+  ]
+}

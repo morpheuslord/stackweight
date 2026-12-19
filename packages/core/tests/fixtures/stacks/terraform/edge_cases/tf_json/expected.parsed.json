@@ -1,0 +1,103 @@
+{
+  "created_at": "2026-12-01T00:00:00Z",
+  "edges": [],
+  "inventory": {
+    "config_tasks": 0,
+    "files_parsed": 1,
+    "files_skipped": 0,
+    "files_total": 1
+  },
+  "resources": [
+    {
+      "address": "aws_instance.app",
+      "attributes": {
+        "ami": {
+          "origin": {
+            "file": "main.tf.json",
+            "line": null
+          },
+          "reason": null,
+          "source": "code",
+          "value": "ami-0123456789abcdef0"
+        },
+        "instance_type": {
+          "origin": {
+            "file": "main.tf.json",
+            "line": null
+          },
+          "reason": null,
+          "source": "default",
+          "value": "t3.large"
+        },
+        "root_block_device": {
+          "origin": {
+            "file": "main.tf.json",
+            "line": null
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "volume_size": 40
+            }
+          ]
+        },
+        "tags": {
+          "origin": {
+            "file": "main.tf.json",
+            "line": null
+          },
+          "reason": null,
+          "source": "code",
+          "value": {
+            "Name": "app"
+          }
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "app",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf.json",
+            "line": null
+          },
+          "reason": null,
+          "source": "code",
+          "value": "ap-southeast-2"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "main.tf.json",
+        "line": null
+      },
+      "type": "aws_instance"
+    }
+  ],
+  "schema_version": "1.0",
+  "stack_kind": "terraform",
+  "tool_version": "test",
+  "unknowns": [],
+  "warnings": []
+}

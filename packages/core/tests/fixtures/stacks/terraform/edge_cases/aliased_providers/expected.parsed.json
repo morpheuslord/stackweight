@@ -1,0 +1,176 @@
+{
+  "created_at": "2026-12-01T00:00:00Z",
+  "edges": [],
+  "inventory": {
+    "config_tasks": 0,
+    "files_parsed": 2,
+    "files_skipped": 0,
+    "files_total": 2
+  },
+  "resources": [
+    {
+      "address": "aws_s3_bucket.primary",
+      "attributes": {
+        "bucket": {
+          "origin": {
+            "file": "main.tf",
+            "line": 9
+          },
+          "reason": null,
+          "source": "code",
+          "value": "primary-data"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "primary",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "main.tf",
+        "line": 9
+      },
+      "type": "aws_s3_bucket"
+    },
+    {
+      "address": "aws_s3_bucket.replica",
+      "attributes": {
+        "bucket": {
+          "origin": {
+            "file": "main.tf",
+            "line": 13
+          },
+          "reason": null,
+          "source": "code",
+          "value": "replica-data"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "replica",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 4
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-west-2"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "main.tf",
+        "line": 13
+      },
+      "type": "aws_s3_bucket"
+    },
+    {
+      "address": "module.dr.aws_sqs_queue.dr",
+      "attributes": {
+        "name": {
+          "origin": {
+            "file": "modules/dr/main.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "dr-events"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "dr",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 4
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-west-2"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "modules/dr/main.tf",
+        "line": 1
+      },
+      "type": "aws_sqs_queue"
+    }
+  ],
+  "schema_version": "1.0",
+  "stack_kind": "terraform",
+  "tool_version": "test",
+  "unknowns": [],
+  "warnings": []
+}

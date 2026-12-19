@@ -1,0 +1,129 @@
+"""``TerraformParser``: turn a Terraform root module into a ``ParsedStack``."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
+from pathlib import Path
+
+from stackweight.models.parsed_stack import (
+    SCHEMA_VERSION,
+    InventoryStats,
+    ParsedStack,
+    StackWarning,
+)
+from stackweight.models.values import JSONValue
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.terraform.evaluator import TerraformEvaluator
+from stackweight.parsers.terraform.functions import default_registry
+from stackweight.parsers.terraform.module_eval import (
+    ModuleCall,
+    ModuleEvaluator,
+    ParseState,
+)
+from stackweight.parsers.terraform.modules import ModuleResolver
+from stackweight.parsers.terraform.providers import ProviderConfigs
+from stackweight.version import __version__
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+class TerraformParser:
+    """Parses a Terraform configuration without running Terraform or calling any cloud.
+
+    Every value the parser cannot know statically is recorded as unknown with a reason; one bad
+    expression or file never fails the whole parse.
+    """
+
+    kind = "terraform"
+
+    def __init__(
+        self,
+        *,
+        clock: Callable[[], datetime] = _utc_now,
+        catalog_assumptions: Mapping[str, JSONValue] | None = None,
+    ) -> None:
+        """Create a parser.
+
+        Args:
+            clock: returns the scan time (``created_at`` and ``timestamp()``).
+            catalog_assumptions: assumed attribute values per data source type, from the
+                catalog; data sources not listed need a live lookup and stay unknown.
+        """
+        self.clock = clock
+        self.catalog_assumptions = dict(catalog_assumptions or {})
+
+    def parse(self, root: Path, options: ParseOptions) -> ParsedStack:
+        """Parse the root module in ``root``; no file outside ``root`` is read."""
+        return self.parse_root(root, root, options)
+
+    def parse_root(self, module_dir: Path, stack_root: Path, options: ParseOptions) -> ParsedStack:
+        """Parse the root module in ``module_dir`` of a stack extracted to ``stack_root``.
+
+        Files, modules and ``file()`` reads must stay inside ``stack_root``.
+        """
+        scan_time = self.clock()
+        stack_root, module_dir = stack_root.resolve(), module_dir.resolve()
+        evaluator = TerraformEvaluator(default_registry(stack_root, scan_time))
+        state = ParseState(
+            root=stack_root,
+            root_module=module_dir,
+            options=options,
+            evaluator=evaluator,
+            resolver=ModuleResolver(stack_root, module_dir),
+            catalog_assumptions=self.catalog_assumptions,
+        )
+        config = state.load(module_dir)
+        call = ModuleCall(
+            config=config,
+            prefix="",
+            call_names=[],
+            call_stack=[module_dir],
+            providers=ProviderConfigs({}, evaluator),
+        )
+        ModuleEvaluator(state, call).run()
+        return self._assemble(state, scan_time)
+
+    def _assemble(self, state: ParseState, scan_time: datetime) -> ParsedStack:
+        resources = sorted(state.resources.values(), key=lambda r: r.address)
+        known = set(state.resources)
+        edges = sorted(
+            (e for e in state.edges.values() if e.source in known and e.target in known),
+            key=lambda e: (e.source, e.target, e.kind.value, e.attribute or ""),
+        )
+        warnings = list(state.warnings) + [
+            StackWarning(
+                code="unsupported_provider",
+                message=f"resources of type {t} are not part of the graph: provider not supported",
+            )
+            for t in sorted(state.unsupported)
+        ]
+        unknowns = sorted(
+            {u.model_dump_json(): u for u in state.unknowns}.values(),
+            key=lambda u: (u.address or "", u.attribute or "", u.reason),
+        )
+        total = sum(1 for p in state.root.rglob("*") if p.is_file())
+        parsed = len(state.files_parsed)
+        return ParsedStack(
+            schema_version=SCHEMA_VERSION,
+            tool_version=__version__,
+            stack_kind="terraform",
+            created_at=scan_time,
+            resources=resources,
+            edges=edges,
+            unknowns=unknowns,
+            inventory=InventoryStats(
+                files_total=total, files_parsed=parsed, files_skipped=total - parsed
+            ),
+            warnings=sorted(
+                warnings,
+                key=lambda w: (
+                    w.code,
+                    w.origin.file if w.origin else "",
+                    (w.origin.line or 0) if w.origin else 0,
+                    w.message,
+                ),
+            ),
+        )

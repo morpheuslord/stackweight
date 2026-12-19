@@ -1,0 +1,269 @@
+{
+  "created_at": "2026-12-01T00:00:00Z",
+  "edges": [],
+  "inventory": {
+    "config_tasks": 0,
+    "files_parsed": 3,
+    "files_skipped": 0,
+    "files_total": 3
+  },
+  "resources": [
+    {
+      "address": "module.queue[\"emails\"].aws_sqs_queue.this",
+      "attributes": {
+        "name": {
+          "origin": {
+            "file": "modules/queue/main.tf",
+            "line": 5
+          },
+          "reason": null,
+          "source": "code",
+          "value": "emails"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "this",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "modules/queue/main.tf",
+        "line": 5
+      },
+      "type": "aws_sqs_queue"
+    },
+    {
+      "address": "module.queue[\"orders\"].aws_sqs_queue.this",
+      "attributes": {
+        "name": {
+          "origin": {
+            "file": "modules/queue/main.tf",
+            "line": 5
+          },
+          "reason": null,
+          "source": "code",
+          "value": "orders"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "this",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "modules/queue/main.tf",
+        "line": 5
+      },
+      "type": "aws_sqs_queue"
+    },
+    {
+      "address": "module.worker[0].aws_instance.this",
+      "attributes": {
+        "ami": {
+          "origin": {
+            "file": "modules/worker/main.tf",
+            "line": 5
+          },
+          "reason": null,
+          "source": "code",
+          "value": "ami-0123456789abcdef0"
+        },
+        "instance_type": {
+          "origin": {
+            "file": "modules/worker/main.tf",
+            "line": 5
+          },
+          "reason": null,
+          "source": "code",
+          "value": "t3.small"
+        },
+        "tags": {
+          "origin": {
+            "file": "modules/worker/main.tf",
+            "line": 5
+          },
+          "reason": null,
+          "source": "code",
+          "value": {
+            "Name": "worker-0"
+          }
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "this",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "modules/worker/main.tf",
+        "line": 5
+      },
+      "type": "aws_instance"
+    },
+    {
+      "address": "module.worker[1].aws_instance.this",
+      "attributes": {
+        "ami": {
+          "origin": {
+            "file": "modules/worker/main.tf",
+            "line": 5
+          },
+          "reason": null,
+          "source": "code",
+          "value": "ami-0123456789abcdef0"
+        },
+        "instance_type": {
+          "origin": {
+            "file": "modules/worker/main.tf",
+            "line": 5
+          },
+          "reason": null,
+          "source": "code",
+          "value": "t3.small"
+        },
+        "tags": {
+          "origin": {
+            "file": "modules/worker/main.tf",
+            "line": 5
+          },
+          "reason": null,
+          "source": "code",
+          "value": {
+            "Name": "worker-1"
+          }
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "this",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "modules/worker/main.tf",
+        "line": 5
+      },
+      "type": "aws_instance"
+    }
+  ],
+  "schema_version": "1.0",
+  "stack_kind": "terraform",
+  "tool_version": "test",
+  "unknowns": [],
+  "warnings": []
+}

@@ -93,6 +93,13 @@ class _Context:
         if other is not None:
             self.provenance = self.provenance.merge(other)
 
+    def trace(self, target: HclValue, key: HclValue) -> None:
+        """Add the provenance of a resource attribute being read."""
+        if isinstance(target, ComputedObject) and isinstance(key, str):
+            found = target.provenance.get(key)
+            if isinstance(found, Provenance):
+                self.add(found)
+
     def assume(self, value: HclValue) -> HclValue:
         if isinstance(value, Assumed):
             self.add(Provenance(assumptions=frozenset({value.reason})))
@@ -137,6 +144,8 @@ class TerraformEvaluator:
                 return self.eval_node(parse_expression(expr), scope, ctx)
             except EvalError as exc:
                 return Unknown.of(str(exc))
+            except RecursionError:
+                return Unknown.of("expression nested too deeply")
         if isinstance(expr, list):
             return [self._value(item, scope, ctx) for item in expr]
         if isinstance(expr, dict):
@@ -175,10 +184,14 @@ class TerraformEvaluator:
             case GetAttr(obj=Name(name=root), name=attr) if root not in scope.names:
                 return ctx.assume(self._root_attr(root, attr, scope, ctx))
             case GetAttr(obj=obj, name=attr):
-                return ctx.assume(get_attr(self.eval_node(obj, scope, ctx), attr))
+                target = self.eval_node(obj, scope, ctx)
+                ctx.trace(target, attr)
+                return ctx.assume(get_attr(target, attr))
             case Index(obj=obj, key=key):
                 target = self.eval_node(obj, scope, ctx)
-                return ctx.assume(index_value(target, self.eval_node(key, scope, ctx)))
+                index = self.eval_node(key, scope, ctx)
+                ctx.trace(target, index)
+                return ctx.assume(index_value(target, index))
             case SplatItem():
                 return scope.names.get(_SPLAT)
             case Splat(source=source, body=body):
@@ -210,7 +223,9 @@ class TerraformEvaluator:
                 return render(node, lambda n, s: self.eval_node(n, s, ctx), scope)
             case TemplateIf() | TemplateFor():
                 return render(Template((node,)), lambda n, s: self.eval_node(n, s, ctx), scope)
-        raise EvalError(f"unsupported expression: {type(node).__name__}")  # pragma: no cover
+        raise EvalError(
+            f"unsupported expression: {type(node).__name__}"
+        )  # pragma: no cover  # every node type is matched
 
     def _name(self, name: str, scope: Scope) -> HclValue:
         if name in scope.names:
@@ -230,8 +245,6 @@ class TerraformEvaluator:
         if root in ("var", "local", "module"):
             table = {"var": scope.var, "local": scope.local, "module": scope.module}[root]
             ctx.add(scope.provenance.get(f"{root}.{attr}"))
-            if root == "var":
-                ctx.add(Provenance(variables=frozenset({attr})))
             if attr in table:
                 return table[attr]
             return Unknown.of(missing_reason(root, attr))
@@ -244,6 +257,7 @@ class TerraformEvaluator:
         if root in ("path", "terraform"):
             return get_attr(dict(scope.path if root == "path" else scope.terraform), attr)
         if root in ("count", "each"):
+            ctx.add(scope.provenance.get("count" if root == "count" else "for_each"))
             return get_attr(self._name(root, scope), attr)
         if root == "self":
             return get_attr(scope.self_value, attr)

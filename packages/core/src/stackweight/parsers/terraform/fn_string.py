@@ -1,8 +1,10 @@
 r"""String functions.
 
 Lengths and offsets count grapheme clusters, as Terraform does, using the ``regex`` module's
-``\\X`` pattern. Regular expressions use Python's ``re``, which accepts the RE2 syntax that
-Terraform configurations use in practice (including ``(?P<name>...)`` groups).
+``\X`` pattern. Regular expressions also use ``regex``, which accepts the RE2 syntax that
+Terraform configurations use in practice (including ``(?P<name>...)`` groups). Terraform's RE2
+runs in linear time and Python's engines backtrack, so every match runs with a time limit
+(``REGEX_TIMEOUT_SECONDS``) and a pattern that hits it becomes an error, not a hang.
 """
 
 from __future__ import annotations
@@ -19,6 +21,9 @@ from stackweight.parsers.terraform.hclvalues import (
     to_string,
     type_name,
 )
+
+REGEX_TIMEOUT_SECONDS = 1.0
+MAX_INDENT = 4096
 
 
 def graphemes(text: str) -> list[str]:
@@ -48,7 +53,10 @@ def _chomp(*args: HclValue) -> HclValue:
 @fn("indent")
 def _indent(*args: HclValue) -> HclValue:
     arity("indent", args, 2)
-    pad = " " * _int("indent", args[0])
+    width = _int("indent", args[0])
+    if not 0 <= width <= MAX_INDENT:
+        raise EvalError(f"indent: width must be between 0 and {MAX_INDENT}")
+    pad = " " * width
     return _text("indent", args[1]).replace("\n", "\n" + pad)
 
 
@@ -77,14 +85,14 @@ def _upper(*args: HclValue) -> HclValue:
     return _text("upper", args[0]).upper()
 
 
-def _compile(name: str, pattern: HclValue) -> re.Pattern[str]:
+def _compile(name: str, pattern: HclValue) -> regex.Pattern[str]:
     try:
-        return re.compile(_text(name, pattern))
-    except re.error as exc:
+        return regex.compile(_text(name, pattern))
+    except regex.error as exc:
         raise EvalError(f"{name}: invalid regular expression: {exc}") from exc
 
 
-def _match_value(compiled: re.Pattern[str], match: re.Match[str]) -> HclValue:
+def _match_value(compiled: regex.Pattern[str], match: regex.Match[str]) -> HclValue:
     if compiled.groupindex:
         return {k: match.group(k) or "" for k in compiled.groupindex}
     if compiled.groups:
@@ -96,7 +104,10 @@ def _match_value(compiled: re.Pattern[str], match: re.Match[str]) -> HclValue:
 def _regex(*args: HclValue) -> HclValue:
     arity("regex", args, 2)
     compiled = _compile("regex", args[0])
-    match = compiled.search(_text("regex", args[1]))
+    try:
+        match = compiled.search(_text("regex", args[1]), timeout=REGEX_TIMEOUT_SECONDS)
+    except TimeoutError as exc:
+        raise EvalError("regex: pattern took too long to match") from exc
     if match is None:
         raise EvalError("regex: pattern did not match")
     return _match_value(compiled, match)
@@ -106,13 +117,18 @@ def _regex(*args: HclValue) -> HclValue:
 def _regexall(*args: HclValue) -> HclValue:
     arity("regexall", args, 2)
     compiled = _compile("regexall", args[0])
-    return [_match_value(compiled, m) for m in compiled.finditer(_text("regexall", args[1]))]
+    text = _text("regexall", args[1])
+    try:
+        matches = list(compiled.finditer(text, timeout=REGEX_TIMEOUT_SECONDS))
+    except TimeoutError as exc:
+        raise EvalError("regexall: pattern took too long to match") from exc
+    return [_match_value(compiled, m) for m in matches]
 
 
 _GO_GROUP = re.compile(r"\$(\$|\{(\w+)\}|(\w+))")
 
 
-def _go_replacement(template: str, compiled: re.Pattern[str]) -> str:
+def _go_replacement(template: str, compiled: regex.Pattern[str]) -> str:
     r"""Translate Go's ``$1`` / ``${name}`` replacement syntax to Python's ``\g<...>``.
 
     As in Go, ``$name`` takes the longest run of letters, digits and underscores, and a group
@@ -138,10 +154,11 @@ def _replace(*args: HclValue) -> HclValue:
     text, search, replacement = (_text("replace", a) for a in args)
     if len(search) > 1 and search.startswith("/") and search.endswith("/"):
         compiled = _compile("replace", search[1:-1])
+        template = _go_replacement(replacement, compiled)
         try:
-            return compiled.sub(_go_replacement(replacement, compiled), text)
-        except re.error as exc:  # pragma: no cover  # groups are checked above
-            raise EvalError(f"replace: invalid replacement: {exc}") from exc
+            return compiled.sub(template, text, timeout=REGEX_TIMEOUT_SECONDS)
+        except TimeoutError as exc:
+            raise EvalError("replace: pattern took too long to match") from exc
     return text.replace(search, replacement)
 
 

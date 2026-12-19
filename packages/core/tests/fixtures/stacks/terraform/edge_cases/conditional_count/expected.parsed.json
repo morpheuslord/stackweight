@@ -1,0 +1,97 @@
+{
+  "created_at": "2026-12-01T00:00:00Z",
+  "edges": [],
+  "inventory": {
+    "config_tasks": 0,
+    "files_parsed": 1,
+    "files_skipped": 0,
+    "files_total": 1
+  },
+  "resources": [
+    {
+      "address": "aws_elasticache_cluster.cache[0]",
+      "attributes": {
+        "cluster_id": {
+          "origin": {
+            "file": "main.tf",
+            "line": 20
+          },
+          "reason": null,
+          "source": "code",
+          "value": "cache"
+        },
+        "engine": {
+          "origin": {
+            "file": "main.tf",
+            "line": 20
+          },
+          "reason": null,
+          "source": "code",
+          "value": "redis"
+        },
+        "node_type": {
+          "origin": {
+            "file": "main.tf",
+            "line": 20
+          },
+          "reason": null,
+          "source": "code",
+          "value": "cache.t3.micro"
+        },
+        "num_cache_nodes": {
+          "origin": {
+            "file": "main.tf",
+            "line": 20
+          },
+          "reason": null,
+          "source": "code",
+          "value": 1
+        }
+      },
+      "conditional": true,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "cache",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "main.tf",
+        "line": 20
+      },
+      "type": "aws_elasticache_cluster"
+    }
+  ],
+  "schema_version": "1.0",
+  "stack_kind": "terraform",
+  "tool_version": "test",
+  "unknowns": [],
+  "warnings": []
+}

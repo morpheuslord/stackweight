@@ -31,7 +31,10 @@ def scope() -> Scope:
         "flag": True,
         "k": "dyn",
     }
-    prov = {f"var.{k}": Provenance(sources=frozenset({Source.VARIABLE})) for k in var}
+    prov = {
+        f"var.{k}": Provenance(sources=frozenset({Source.VARIABLE}), variables=frozenset({k}))
+        for k in var
+    }
     return Scope(
         var=var,
         local={"cidrs": ["10.0.0.0/24", "10.0.1.0/24"], "base": 10},

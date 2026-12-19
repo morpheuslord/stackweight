@@ -12,7 +12,7 @@ from stackweight.models.graph import Edge
 from stackweight.models.resource import Resource
 from stackweight.models.values import Origin
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION: Literal["1.0"] = "1.0"
 
 
 class UnknownRecord(BaseModel):

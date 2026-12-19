@@ -20,6 +20,7 @@ from stackweight.parsers.terraform.hclvalues import (
     to_string,
 )
 
+MAX_FORMAT_WIDTH = 4096
 _VERB = re.compile(r"%([-+# 0]*)(?:\[(\d+)\])?(\d+)?(?:\.(\d+))?([a-zA-Z%])")
 
 
@@ -35,6 +36,8 @@ def format_string(template: str, args: list[HclValue]) -> str:
         out.append(template[position : match.start()])
         position = match.end()
         flags, index, width, precision, verb = match.groups()
+        if max(int(width or 0), int(precision or 0)) > MAX_FORMAT_WIDTH:
+            raise EvalError(f"format: width and precision may not exceed {MAX_FORMAT_WIDTH}")
         if verb == "%":
             out.append("%")
             continue
