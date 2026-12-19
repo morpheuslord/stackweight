@@ -47,7 +47,9 @@ def _int(name: str, value: HclValue) -> int:
 @fn("chomp")
 def _chomp(*args: HclValue) -> HclValue:
     arity("chomp", args, 1)
-    return re.sub(r"(?:\r\n|\r|\n)+\Z", "", _text("chomp", args[0]))
+    # Strip trailing newlines without a regex: a pattern like (\r\n|\r|\n)+\Z backtracks
+    # polynomially on long runs of newlines that are not at the end of the string.
+    return _text("chomp", args[0]).rstrip("\r\n")
 
 
 @fn("indent")
