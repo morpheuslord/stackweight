@@ -10,7 +10,17 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 
 from stackweight_server import __version__
-from stackweight_server.api.v1 import auth, health, invites, mfa, oidc, orgs, teams
+from stackweight_server.api.v1 import (
+    agent_keys,
+    auth,
+    health,
+    invites,
+    mfa,
+    oidc,
+    orgs,
+    projects,
+    teams,
+)
 from stackweight_server.auth.crypto import SecretBox
 from stackweight_server.auth.mfa import MfaChallenges
 from stackweight_server.auth.oidc import OidcService
@@ -96,6 +106,8 @@ def create_app(
     app.include_router(orgs.router, prefix=API_PREFIX)
     app.include_router(invites.router, prefix=API_PREFIX)
     app.include_router(teams.router, prefix=API_PREFIX)
+    app.include_router(projects.router, prefix=API_PREFIX)
+    app.include_router(agent_keys.router, prefix=API_PREFIX)
     app.add_middleware(MetricsMiddleware, metrics=metrics)
     app.add_middleware(RequestContextMiddleware)
     return app
