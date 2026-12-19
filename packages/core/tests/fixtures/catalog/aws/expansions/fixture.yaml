@@ -1,0 +1,23 @@
+# Test fixture rules; not provider data.
+- id: fixture.rds_standby
+  type: aws_db_instance
+  when: "has(attrs.multi_az) && attrs.multi_az"
+  derived_type: aws_db_instance
+  name_suffix: standby
+  placement: other_zone
+  reference: https://example.com/docs/rds-multi-az
+- id: fixture.lb_nodes
+  type: aws_lb
+  when: "true"
+  derived_type: aws_lb
+  name_suffix: node
+  placement: per_subnet_zone
+  reference: https://example.com/docs/elb
+- id: fixture.root_volume
+  type: aws_instance
+  when: "true"
+  derived_type: aws_ebs_volume
+  name_suffix: root_volume
+  placement: same
+  cost: self
+  reference: https://example.com/docs/root-volume

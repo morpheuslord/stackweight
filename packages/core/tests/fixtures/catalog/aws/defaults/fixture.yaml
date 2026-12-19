@@ -1,0 +1,40 @@
+# Test fixture rules; not provider data.
+- type: aws_instance
+  attribute: tenancy
+  value: default
+  source: default
+  reference: https://example.com/docs/aws_instance
+- type: aws_instance
+  attribute: root_block_device.volume_type
+  value: gp3
+  source: default
+  reference: https://example.com/docs/aws_instance
+- type: aws_instance
+  attribute: root_block_device.volume_size
+  value: 8
+  source: assumed
+  reason: the root volume size comes from the image, which needs a live lookup
+  reference: https://example.com/docs/aws_instance
+- type: aws_db_instance
+  attribute: multi_az
+  value: false
+  source: default
+  reference: https://example.com/docs/aws_db_instance
+- type: aws_db_instance
+  attribute: storage_type
+  value: io1
+  source: default
+  when: "has(attrs.iops)"
+  reference: https://example.com/docs/aws_db_instance
+- type: aws_db_instance
+  attribute: storage_type
+  value: gp2
+  source: default
+  when: "!has(attrs.iops)"
+  reference: https://example.com/docs/aws_db_instance
+- type: aws_db_instance
+  attribute: port
+  value: 5432
+  source: default
+  when: "attrs.engine == 'postgres'"
+  reference: https://example.com/docs/aws_db_instance

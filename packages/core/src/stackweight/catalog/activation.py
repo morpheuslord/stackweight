@@ -1,0 +1,75 @@
+"""Turn a resource into the plain values that catalog expressions read.
+
+A resource's attributes carry provenance (:class:`~stackweight.models.values.AttrValue`). CEL
+needs plain values, so this module strips provenance and turns every unknown attribute into
+an :class:`~stackweight.models.values.Unknown` carrying its reason; an expression that reads it
+then returns that unknown instead of guessing.
+
+Defaults for nested blocks are stored under dotted names (``root_block_device.volume_type``)
+so their provenance stays separate from the block written in code. :func:`plain_attributes`
+merges them into the first block, which is where Terraform's nested blocks keep their
+arguments: ``attrs.root_block_device[0].volume_type``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from stackweight.models.resource import Resource
+from stackweight.models.values import AttrValue, JSONValue, Unknown
+
+
+def plain_value(value: AttrValue) -> JSONValue | Unknown:
+    """Return the attribute's value, or an ``Unknown`` with its reason when it is unknown."""
+    if value.is_unknown:
+        return Unknown.of(value.reason or "unknown")
+    return value.value
+
+
+def plain_attributes(attributes: Mapping[str, AttrValue]) -> dict[str, Any]:
+    """Return attribute values by name with dotted defaults merged into their blocks."""
+    out: dict[str, Any] = {}
+    dotted: list[tuple[list[str], JSONValue | Unknown]] = []
+    for name, attr in attributes.items():
+        if "." in name:
+            dotted.append((name.split("."), plain_value(attr)))
+        else:
+            out[name] = plain_value(attr)
+    for path, value in sorted(dotted, key=lambda item: len(item[0])):
+        out[path[0]] = _merge(out.get(path[0]), path[1:], value)
+    return out
+
+
+def _merge(container: Any, path: list[str], value: Any) -> Any:  # noqa: ANN401
+    if isinstance(container, Unknown):
+        return container
+    key, rest = path[0], path[1:]
+    if isinstance(container, dict):
+        block = dict(container)
+        if rest:
+            block[key] = _merge(block.get(key), rest, value)
+        elif key not in block:
+            block[key] = value
+        return block
+    if isinstance(container, list) and container and isinstance(container[0], dict):
+        return [_merge(container[0], path, value), *container[1:]]
+    if container is None or container == []:
+        return [_merge({}, path, value)]
+    return container
+
+
+def placement_values(resource: Resource) -> dict[str, Any]:
+    """Return ``region`` and ``zone`` as plain values or unknowns."""
+    return {
+        "region": plain_value(resource.placement.region),
+        "zone": plain_value(resource.placement.zone),
+    }
+
+
+def resource_activation(resource: Resource) -> dict[str, Any]:
+    """Return the activation for default and expansion conditions.
+
+    The names are ``attrs``, ``region`` and ``zone``.
+    """
+    return {"attrs": plain_attributes(resource.attributes), **placement_values(resource)}
