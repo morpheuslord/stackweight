@@ -1,0 +1,197 @@
+"""Runtime values used while evaluating Terraform expressions, and conversions between them.
+
+Values are plain Python data (``None``, ``bool``, ``int``, ``float``, ``str``, ``list``,
+``dict``) that may contain :class:`~stackweight.models.values.Unknown` at any depth, plus
+:class:`Assumed` for values the parser filled in itself (such as ``uuid()``).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from stackweight.errors import StackweightError
+from stackweight.models.values import JSONValue, Unknown
+
+type HclValue = (
+    bool | int | float | str | list[HclValue] | dict[str, HclValue] | Unknown | Assumed | None
+)
+
+
+class EvalError(StackweightError):
+    """An expression failed in a way Terraform reports as an error.
+
+    The evaluator turns it into an ``Unknown`` at the top level; ``try`` and ``can`` catch it.
+    """
+
+
+@dataclass(frozen=True, slots=True)
+class Assumed:
+    """A value Stackweight filled in itself, with the reason it is an assumption."""
+
+    value: HclValue
+    reason: str
+
+
+class ComputedObject(dict[str, HclValue]):
+    """A resource or data source instance whose missing attributes are computed later.
+
+    Reading an attribute that is not set in configuration gives
+    ``Unknown("known after apply: <address>.<name>")`` instead of an error.
+    """
+
+    def __init__(
+        self,
+        attrs: Mapping[str, HclValue],
+        address: str,
+        missing_reason: str | None = None,
+    ) -> None:
+        """Wrap ``attrs`` for the instance at ``address``.
+
+        Args:
+            attrs: attribute values set in configuration.
+            address: the instance address, used in reasons.
+            missing_reason: reason for unset attributes, where ``{name}`` is replaced by the
+                attribute name; defaults to "known after apply".
+        """
+        super().__init__(attrs)
+        self.address = address
+        self.missing_reason = missing_reason
+
+    def missing(self, name: str) -> Unknown:
+        """Return the unknown value for an attribute that is not set."""
+        if self.missing_reason:
+            return Unknown.of(self.missing_reason.replace("{name}", name))
+        return Unknown.of(f"known after apply: {self.address}.{name}")
+
+
+def normalise_number(value: int | float) -> int | float:
+    """Return ``value`` as an ``int`` when it is a whole number, as Terraform prints it."""
+    if isinstance(value, float) and value.is_integer() and math.isfinite(value):
+        return int(value)
+    return value
+
+
+def to_number(value: HclValue) -> int | float:
+    """Convert to a number the way Terraform does (strings are parsed).
+
+    Raises:
+        EvalError: when the value is not a number or a numeric string.
+    """
+    if isinstance(value, bool) or value is None:
+        raise EvalError(f"cannot convert {type_name(value)} to number")
+    if isinstance(value, int | float):
+        return value
+    if isinstance(value, str):
+        try:
+            return normalise_number(float(value)) if _looks_float(value) else int(value)
+        except ValueError:
+            pass
+    raise EvalError(f"cannot convert {type_name(value)} to number: {_short(value)}")
+
+
+def _looks_float(text: str) -> bool:
+    return any(c in text for c in ".eE")
+
+
+def to_bool(value: HclValue) -> bool:
+    """Convert to a bool; accepts ``"true"`` and ``"false"`` strings.
+
+    Raises:
+        EvalError: for any other value.
+    """
+    if isinstance(value, bool):
+        return value
+    if value in ("true", "false"):
+        return value == "true"
+    raise EvalError(f"cannot convert {type_name(value)} to bool: {_short(value)}")
+
+
+def to_string(value: HclValue) -> str:
+    """Convert a primitive to its Terraform string form.
+
+    Raises:
+        EvalError: for null or collections.
+    """
+    if isinstance(value, str):
+        return value
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int | float):
+        return format_number(value)
+    if value is None:
+        raise EvalError("cannot use a null value in a string")
+    raise EvalError(f"cannot convert {type_name(value)} to string")
+
+
+def format_number(value: int | float) -> str:
+    """Format a number as Terraform does: whole numbers without a decimal point."""
+    value = normalise_number(value)
+    if isinstance(value, int):
+        return str(value)
+    return repr(value)
+
+
+def type_name(value: HclValue) -> str:
+    """Return the Terraform type name of ``value``."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "bool"
+    if isinstance(value, int | float):
+        return "number"
+    if isinstance(value, str):
+        return "string"
+    if isinstance(value, list):
+        return "tuple"
+    if isinstance(value, dict):
+        return "object"
+    return "unknown"
+
+
+def find_unknown(value: HclValue) -> Unknown | None:
+    """Return the merge of every ``Unknown`` anywhere inside ``value``, or ``None``."""
+    if isinstance(value, Unknown):
+        return value
+    found: Unknown | None = None
+    children: list[HclValue] = []
+    if isinstance(value, list):
+        children = value
+    elif isinstance(value, dict):
+        children = list(value.values())
+    for child in children:
+        inner = find_unknown(child)
+        if inner is not None:
+            found = inner if found is None else found.merge(inner)
+    return found
+
+
+def to_json_value(value: HclValue) -> JSONValue:
+    """Convert to plain JSON data, replacing unknowns with ``None`` and unwrapping assumptions."""
+    if isinstance(value, Unknown):
+        return None
+    if isinstance(value, Assumed):
+        return to_json_value(value.value)
+    if isinstance(value, list):
+        return [to_json_value(v) for v in value]
+    if isinstance(value, dict):
+        return {k: to_json_value(v) for k, v in value.items()}
+    return value
+
+
+def equal(left: HclValue, right: HclValue) -> bool:
+    """Terraform equality: values of different types are never equal."""
+    if isinstance(left, bool) != isinstance(right, bool):
+        return False
+    if isinstance(left, int | float) and isinstance(right, int | float):
+        return left == right
+    if type_name(left) != type_name(right):
+        return False
+    return left == right
+
+
+def _short(value: HclValue) -> str:
+    text = json.dumps(to_json_value(value), default=str)
+    return text if len(text) <= 40 else text[:37] + "..."
