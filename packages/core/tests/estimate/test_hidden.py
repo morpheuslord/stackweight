@@ -696,3 +696,25 @@ def test_engine_adds_hidden_items_without_changing_states():
     assert item.category == "hidden"
     assert est.totals.by_category == {"hidden": Decimal("7.300")}
     assert est.totals.by_service == {"Hidden": Decimal("7.300")}
+
+
+def test_derived_nodes_carried_by_parent_get_no_resource_rules():
+    catalog = make_catalog(
+        hidden=[hidden_rule({"id": "aws.public_ipv4", **RULES["aws.public_ipv4"]})],
+        expansions=[
+            {
+                "id": "aws.lb_nodes",
+                "type": "aws_lb",
+                "when": "true",
+                "derived_type": "aws_lb",
+                "name_suffix": "node",
+                "placement": "per_subnet_zone",
+            }
+        ],
+    )
+    items = [
+        res("aws_lb.l", {"subnets": ["a", "b"]}),
+        res('aws_lb.l#node["us-east-1a"]', {"subnets": ["a", "b"]}, derived_from="aws_lb.l"),
+    ]
+    out = hidden_line_items(SimpleGraph(items), {}, [], catalog, prices())
+    assert [i.address for i in out] == ["aws_lb.l"]

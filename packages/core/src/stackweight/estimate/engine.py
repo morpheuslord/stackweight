@@ -23,6 +23,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from stackweight.catalog import Catalog
+from stackweight.catalog.expansions import cost_carrier
 from stackweight.catalog.schema import CostModel
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.commitments import commitment_components
@@ -148,7 +149,7 @@ class EstimateEngine:
     ) -> tuple[ResourceState, str | None, list[PricedComponent]]:
         if resource.address in excluded:
             return ResourceState.EXCLUDED, "excluded in this scenario", []
-        carrier = self._cost_carrier(resource, graph)
+        carrier = cost_carrier(resource, graph.resources, self._catalog)
         if carrier is not None:
             return ResourceState.FREE, f"cost carried by parent {carrier}", []
         model = self._catalog.cost_model(resource.type)
@@ -166,23 +167,6 @@ class EstimateEngine:
         )
         state = ResourceState.PRICED_WITH_ASSUMPTIONS if assumed else ResourceState.PRICED
         return state, None, priced
-
-    def _cost_carrier(self, resource: Resource, graph: EstimateGraph) -> str | None:
-        """Return the parent address when an expansion says the parent prices this node."""
-        parent_address = resource.derived_from
-        if parent_address is None:
-            return None
-        parent = graph.resources.get(parent_address)
-        if parent is None:
-            return None
-        for rule in self._catalog.expansions(parent.type):
-            if (
-                rule.derived_type == resource.type
-                and resource.address.endswith(f"#{rule.name_suffix}")
-                and rule.cost == "parent"
-            ):
-                return parent_address
-        return None
 
     def _price_model(
         self,

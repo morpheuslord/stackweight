@@ -324,6 +324,25 @@ def test_derived_node_with_parent_cost_is_free():
     assert [i.address for i in est.line_items] == ["aws_db_instance.main"]
 
 
+LB_NODES = {
+    "id": "aws.lb_nodes",
+    "type": "aws_lb",
+    "when": "true",
+    "derived_type": "aws_lb",
+    "name_suffix": "node",
+    "placement": "per_subnet_zone",
+}
+
+
+def test_per_zone_derived_node_with_parent_cost_is_free():
+    lb = resource("aws_lb.api")
+    node = resource('aws_lb.api#node["us-east-1a"]', "aws_lb", derived_from="aws_lb.api")
+    model = cost_model("aws_lb", component("hours", "730"))
+    est = run([lb, node], models=[model], expansions=[LB_NODES])
+    assert est.resource_states['aws_lb.api#node["us-east-1a"]'] is ResourceState.FREE
+    assert [i.address for i in est.line_items] == ["aws_lb.api"]
+
+
 def test_derived_node_with_own_cost_is_priced():
     parent = resource("aws_instance.web", attrs={"instance_type": "t9.fictional"})
     disk = resource("aws_instance.web#root", "aws_ebs_volume", derived_from="aws_instance.web")

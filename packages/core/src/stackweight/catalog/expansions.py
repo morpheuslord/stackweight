@@ -27,7 +27,7 @@ from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.resource import Placement, Resource
 from stackweight.models.values import AttrValue, JSONValue, Source, Unknown
 
-__all__ = ["COST_CARRIED_BY_PARENT", "apply_expansions", "expansion_rule_for"]
+__all__ = ["COST_CARRIED_BY_PARENT", "apply_expansions", "cost_carrier", "expansion_rule_for"]
 
 COST_CARRIED_BY_PARENT: Final = "cost carried by parent"
 """Reason given for a derived resource whose rule sets ``cost: parent``."""
@@ -82,6 +82,35 @@ def expansion_rule_for(resource: Resource, catalog: Catalog) -> ExpansionRule | 
         rule = located.item
         if rule.derived_type == resource.type and rule.name_suffix == suffix:
             return rule
+    return None
+
+
+def cost_carrier(
+    resource: Resource, resources: Mapping[str, Resource], catalog: Catalog
+) -> str | None:
+    """Return the parent's address when the parent's cost model prices ``resource``.
+
+    That is the case for a derived resource whose expansion rule, found from the parent's
+    type, the derived type and the name suffix, sets ``cost: parent``. Per-zone nodes
+    (``<parent>#node["eu-west-1a"]``) match their rule by the suffix before the zone key.
+
+    Args:
+        resource: Any resource.
+        resources: Every resource of the graph by address, to find the parent.
+        catalog: The catalog holding the expansion rules.
+
+    Returns:
+        The parent address, or ``None`` when the resource is priced on its own.
+    """
+    if resource.derived_from is None or "#" not in resource.address:
+        return None
+    parent = resources.get(resource.derived_from)
+    if parent is None:
+        return None
+    suffix = resource.address.rsplit("#", 1)[1].split("[", 1)[0]
+    for rule in catalog.expansions(parent.type):
+        if rule.derived_type == resource.type and rule.name_suffix == suffix:
+            return parent.address if rule.cost == "parent" else None
     return None
 
 

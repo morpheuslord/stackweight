@@ -1,6 +1,7 @@
 """Hidden-cost rules: line items that configuration or topology implies.
 
-Resource-scope rules run once per managed resource whose type the rule names. Their
+Resource-scope rules run once per managed resource whose type the rule names, except
+derived resources whose cost the parent carries: the parent's rules already count them. Their
 expressions read ``resource`` (``type``, ``attrs`` as plain values, ``zone``, ``region``),
 ``usage`` (the resource's usage figures) and ``unit_bytes``.
 
@@ -22,6 +23,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from stackweight.catalog import Catalog
+from stackweight.catalog.expansions import cost_carrier
 from stackweight.catalog.filters import cached_expression
 from stackweight.catalog.schema import HiddenRule
 from stackweight.estimate.components import (
@@ -81,6 +83,8 @@ def hidden_components(
     for address in sorted(graph.resources):
         resource = graph.resources[address]
         if resource.mode == "data" or address in excluded:
+            continue
+        if cost_carrier(resource, graph.resources, catalog) is not None:
             continue
         for rule in catalog.hidden_rules(resource.provider):
             if rule.scope == "resource" and _applies(rule, resource.type):
