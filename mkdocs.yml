@@ -54,6 +54,10 @@ nav:
       - Command line: reference/cli.md
       - Python API: reference/python-api.md
       - ParsedStack format: reference/parsed-stack.md
+      - Catalog format: reference/catalog.md
+  - Catalog:
+      - Contributing to the catalog: catalog/CONTRIBUTING-CATALOG.md
+      - Coverage: catalog/coverage.md
   - Concepts:
       - Architecture: architecture.md
       - Security model: security-model.md

@@ -4,7 +4,7 @@ Stackweight is one repository with three parts that share one version number.
 
 | Part | Path | What it does | Status |
 |---|---|---|---|
-| Core engine | `packages/core` | Ingestion, parsers, resource graph, expressions, catalog, estimate and load engines, CLI and agent. Published to PyPI as `stackweight`. | Ingestion, Terraform parser, models and expressions built |
+| Core engine | `packages/core` | Ingestion, parsers, resource graph, expressions, catalog, estimate and load engines, CLI and agent. Published to PyPI as `stackweight`. | Ingestion, Terraform parser, models, expressions, catalog and resource graph built |
 | Server | `apps/server` | FastAPI API, authentication, RBAC, PostgreSQL, Redis, background jobs | Planned |
 | Web app | `apps/web` | Next.js workspace with the infrastructure diagram and charts | Built on mock data |
 

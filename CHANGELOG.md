@@ -43,6 +43,17 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - Benchmark entries with a cited source and retrieval date, matched to resources by the most
   specific configuration, with project results layered over the library, capacity formulas
   from instance specifications, and importers for pgbench, sysbench, k6 and JMeter output.
+- Price filters can leave out a variant with a `_not_contains` key, such as spot prices.
+- Provider defaults fill attributes the code leaves unset, marked `default` or `assumed` with
+  a reason, and never replace values from code, variables or overrides.
+- Derived resources that a configuration implies, such as a multi-AZ database standby, one
+  load balancer node per zone and instance root volumes.
+- Resource graph building: catalog edges, zones worked out through subnets, and the diagram's
+  provider, region, network, zone and subnet groups with security group hulls.
+- Seed catalog for AWS, Azure and Google Cloud: 76 cost models, free types, provider
+  defaults, edge rules, usage mappings, the 20 hidden-cost rules of the design and expansion
+  rules, each citing the provider pages it was written from.
+- Catalog format reference, a catalog contribution guide and a generated coverage page.
 - Web app on mock data: sign-in with TOTP and SSO variants, projects list, project home with
   uploads and agent setup, the scan workspace (diagram, lenses, inspector, drivers, charts,
   coverage and unknowns drawer), the definitions editor, project access and agent keys,

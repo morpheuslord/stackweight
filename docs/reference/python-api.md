@@ -64,6 +64,28 @@ from stackweight.expr import compile_expression, ExpressionError, ExprLimits
 reads) and `.evaluate(activation)`, which returns a JSON value or an `Unknown` when any
 referenced input is unknown. Errors raise `ExpressionError` with `.source` and `.message`.
 
+## Catalog and resource graph
+
+```python
+from stackweight.catalog import Catalog
+from stackweight.catalog.defaults import apply_defaults
+from stackweight.catalog.expansions import apply_expansions, expansion_rule_for
+from stackweight.graph import build_graph, group_tree, security_group_hulls
+```
+
+`Catalog.load_builtin()` loads the shipped catalog and `Catalog.load_dir(path)` another one;
+`catalog.validate()` lists every problem (see [catalog format](catalog.md)).
+
+`build_graph(stack, catalog)` returns a `StackGraph` with `resources` (by address) and
+`edges`. It fills provider defaults, adds the catalog's edges, works out zones through
+placement edges (an instance takes its subnet's zone) and adds derived resources such as a
+database standby. `graph.zone_of(address)`, `graph.zones_of(address)`,
+`graph.region_of(address)` and `graph.neighbours(address, kind)` answer lookups.
+
+`group_tree(graph)` returns the diagram's containment groups (provider, region, network,
+zone, subnet) as `GroupNode` trees; every resource is a member of exactly one group.
+`security_group_hulls(graph)` maps each security group to its members.
+
 ## Units
 
 ```python

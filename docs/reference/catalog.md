@@ -1,0 +1,239 @@
+# Catalog format
+
+The catalog tells Stackweight how to price each resource type, which values a provider uses
+when the code leaves them unset, which resources a configuration implies, and which charges
+hide behind configuration and topology. It is data, not code: YAML files shipped inside the
+`stackweight` package under `stackweight/catalog/data/`. Adding a type or a rule needs no
+code change.
+
+Check a catalog with `stackweight catalog validate` and list what it covers with
+`stackweight catalog coverage` (see [Command line](cli.md)). The current coverage is on the
+[catalog coverage](../catalog/coverage.md) page.
+
+## Layout
+
+```text
+manual_usage_keys.yaml        usage figures entered by hand
+<provider>/                   aws, azure or gcp
+    costmodels/<type>.yaml    one cost model per file, named after its type
+    defaults/*.yaml           provider defaults
+    expansions/*.yaml         derived resources
+    hidden/*.yaml             hidden-cost rules
+    free.yaml                 types with no charge of their own
+    edges.yaml                network relationships declared through attributes
+    usage_map.yaml            load dimensions turned into usage figures
+    assumptions.yaml          assumed values for data sources (optional)
+```
+
+Types use Terraform resource type names for all three providers (`aws_instance`,
+`azurerm_linux_virtual_machine`, `google_compute_instance`). A type must sit in the folder of
+its provider: `aws_` types under `aws/`, `azurerm_` and `azapi_` types under `azure/`,
+`google_` types under `gcp/`.
+
+Every file says where its content comes from: cost models list provider pricing pages in
+`references`, and every rule has a `reference`. A file written from an Infracost cost model
+says so in its header comment and sets `derived_from_infracost: true`.
+
+## Expressions
+
+Quantities, conditions and price filter templates are CEL expressions (see
+[ADR-0002](../adr/0002-expression-language.md)). Numbers read from resources reach CEL as
+doubles. An expression that reads an unknown value returns that unknown with its reason
+instead of a guess, and the line item shows the reason.
+
+Read optional attributes with `has()`: `has(attrs.multi_az) && attrs.multi_az`. Reading a
+missing key is an error. Nested blocks are lists, so their arguments are read through the
+first block: `attrs.root_block_device[0].volume_size`.
+
+What an expression may read depends on where it is:
+
+| Where | Names |
+|---|---|
+| Cost model component | `attrs`, `usage`, `unit_bytes`, `region`, `zone`, `spec` |
+| Hidden rule, `scope: resource` | `resource` (`type`, `attrs`, `zone`, `region`), `usage`, `unit_bytes`, `spec` |
+| Hidden rule, `scope: flow` | `flow` (`bytes_per_month`, `source_zone`, `target_zone`, `source_type`, `target_type`, `via_type`, `crosses_zone`, `leaves_provider`), `unit_bytes` |
+| Default rule `when` | `attrs`, `region` |
+| Expansion rule `when` | `attrs`, `region`, `zone` |
+
+`spec` is the published size of the resource's machine type (`vcpu`, `memory_gib`), taken
+from the price source.
+
+## Cost models
+
+```yaml
+type: aws_nat_gateway
+provider: aws
+references:
+  - https://aws.amazon.com/vpc/pricing/
+components:
+  - id: hours
+    unit: hour
+    quantity: "730"
+    price:
+      service: AmazonEC2
+      filters: {productFamily: NAT Gateway, usagetype_suffix: NatGateway-Hours}
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique within the model |
+| `unit` | The unit of the quantity as shown to users |
+| `unit_bytes` | Bytes in one unit, for byte quantities; readable as `unit_bytes` |
+| `quantity` | CEL giving the monthly quantity. The month is 730 hours |
+| `usage_keys` | Usage figures the quantity reads. A component with any is a usage cost, otherwise a fixed cost |
+| `when` | CEL; the component is skipped when it is false |
+| `price` | How to find the unit price, see below |
+| `filters_checked` | The day the filters were checked against a live price list |
+
+A catalog file never holds a price. `price` is a selector into a price snapshot:
+
+| Field | Meaning |
+|---|---|
+| `service` | The provider's service: an AWS service code (`AmazonEC2`), an Azure `serviceName` (`Virtual Machines`) or a Google Cloud service name (`Compute Engine`) |
+| `filters` | Price attributes that must match |
+| `unit` | The provider's unit the price must be in; any when unset |
+| `term` | `on_demand` (default), `reserved` or `savings_plan` |
+| `tie_break` | Attribute names used in order when several prices match; the lowest value wins |
+
+The region always comes from the resource. A price from another region is never used.
+
+### Filters
+
+A filter key names a price attribute and must match its value exactly. When no attribute
+has that exact name, a key ending in an operator matches part of the attribute named by the
+rest of the key:
+
+| Key ending | Matches when the attribute |
+|---|---|
+| `_prefix` | starts with the value |
+| `_suffix` | ends with the value (AWS usage types carry a region prefix such as `EU-`) |
+| `_contains` | holds the value |
+| `_not_contains` | does not hold the value, used to leave out variants such as spot prices |
+
+A value may hold `${...}` templates, which are CEL filled from the component's names:
+`instanceType: "${attrs.instance_type}"`. A template must give text or a whole number.
+
+Attribute names per provider:
+
+| Provider | Attributes |
+|---|---|
+| AWS | The attributes of the Price List API offer files: `productFamily`, `usagetype`, `instanceType`, `operatingSystem`, `tenancy`, `volumeApiName`, `databaseEngine`, `deploymentOption`, `group` and so on |
+| Azure | The fields of the Retail Prices API: `productName`, `skuName`, `meterName`, `armSkuName` |
+| Google Cloud | The SKU fields of the Cloud Billing Catalog API: `description`, `resource_family`, `resource_group` and `usage_type` (from `category.resourceFamily`, `category.resourceGroup` and `category.usageType`) |
+
+A filter that matches nothing leaves the component unpriced with reason `price_not_found`;
+it never produces a wrong price. Filters without `filters_checked` are listed on the
+coverage page for checking against a live price snapshot.
+
+### Avoiding double counts
+
+Each charge is priced in one place:
+
+- a charge that belongs to a declared resource is in that resource's cost model;
+- a charge the code implies without declaring it (a root volume, an implicit public address,
+  log ingestion from a function) is a hidden-cost rule on the resource that implies it;
+- a charge per byte moved between resources is a `flow` hidden-cost rule.
+
+So the NAT gateway cost model prices hours and `aws.nat_data_processing` prices the bytes,
+and log groups price stored logs while `aws.cloudwatch_logs` prices ingestion where the logs
+come from.
+
+## Usage
+
+A usage key is a monthly figure the quantity needs, such as `stored_bytes` or
+`requests_per_month`. Each key a type reads has a usage mapping for that type or an entry in
+`manual_usage_keys.yaml`, whose description is shown next to the input field.
+
+A usage mapping turns a load demand dimension into the figure:
+
+```yaml
+- type: aws_sqs_queue
+  dimension: requests_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+```
+
+`factor` is a number, or `SECONDS_PER_MONTH` or `HOURS_PER_MONTH`. Dimension names in the
+shipped catalog end in `_per_s` for rates (`requests_per_s`, `bytes_per_s`,
+`invocations_per_s`, `reads_per_s`, `writes_per_s`).
+
+## Provider defaults
+
+```yaml
+- type: aws_instance
+  attribute: root_block_device.volume_size
+  value: 8
+  source: assumed
+  reason: the root volume size comes from the AMI, which needs a live lookup; 8 GiB assumed
+  reference: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/RootDeviceStorage.html
+```
+
+A default fills an attribute only when the code leaves it out. It never replaces a value
+from code, a variable or an override, and an attribute that is present but unknown stays
+unknown. `source: default` is a documented provider default; `source: assumed` is a value the
+code cannot show and needs a `reason`. A dotted `attribute` names an argument inside the
+first nested block. With `when`, the first rule for an attribute whose condition is true
+applies; when the condition depends on an unknown value, the attribute becomes unknown with
+that reason.
+
+## Expansion rules
+
+```yaml
+- id: aws.rds_multi_az_standby
+  type: aws_db_instance
+  when: "has(attrs.multi_az) && attrs.multi_az == true"
+  derived_type: aws_db_instance
+  name_suffix: standby
+  placement: other_zone
+  cost: parent
+  reference: https://aws.amazon.com/rds/features/multi-az/
+```
+
+A rule adds a derived resource at `<parent>#<name_suffix>`, linked to its parent by a
+`derived` edge, with the parent's attributes. `placement` is `same` (the parent's zone),
+`other_zone` (a zone of the region other than the parent's) or `per_subnet_zone` (one node per
+zone of the parent's subnets, at `<parent>#<name_suffix>["<zone>"]`). With `cost: parent` the
+parent's cost model or a hidden-cost rule on the parent already prices the node, so the node
+adds no cost of its own; with `cost: self` the node is priced by its own cost model. When the
+condition cannot be decided, the node is added and marked conditional.
+
+## Hidden-cost rules
+
+```yaml
+- id: aws.ebs_root_volumes
+  provider: aws
+  scope: resource
+  applies_to: [aws_instance]
+  when: "true"
+  components: [...]
+  explanation: Every instance has an EBS root volume that is charged like any other volume.
+  reference: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/RootDeviceStorage.html
+```
+
+`scope: resource` rules run for each resource of a type in `applies_to`. `scope: flow` rules
+run for each data flow between resources; `applies_to` lists source types or `"*"`.
+Components have the same fields as cost model components. `explanation` is the plain text
+shown to users next to the line items.
+
+## Free types, edges and data source assumptions
+
+`free.yaml` lists types that cost nothing by themselves, with the pages that say so. They
+count as covered with state `free` and still appear on the diagram.
+
+`edges.yaml` declares the relationships a type holds through an attribute:
+
+```yaml
+- type: aws_instance
+  attribute: subnet_id
+  kind: placement
+  placement_from: availability_zone
+```
+
+Each reference through the attribute also becomes an edge of `kind` (`network`,
+`placement` or `security_group`). With `placement_from`, a resource whose zone is unknown
+takes the zone of the resources it references: their `placement_from` attribute, or their
+own zone when they have no such attribute. Security group edges draw the hulls around
+their members on the diagram.
+
+`assumptions.yaml` gives assumed attribute values for data sources that would otherwise need
+a live lookup. Every use is marked `assumed` with the reason.
