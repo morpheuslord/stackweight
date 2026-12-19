@@ -10,7 +10,24 @@ requires-python = ">=3.12"
 license = "Apache-2.0"
 authors = [{ name = "morpheuslord", email = "morpheuslord@protonmail.com" }]
 dependencies = [
+    "alembic>=1.20,<2",
+    "argon2-cffi>=25.1,<26",
+    "asyncpg>=0.32,<0.33",
+    "authlib>=1.9.11,<2",
+    "cryptography>=51.0,<52",
+    "fastapi>=0.168,<0.169",
+    "httpx>=0.29,<0.30",
+    "joserfc>=1.8,<2",
+    "prometheus-client>=0.26,<0.28",
+    "pydantic-settings>=2.16,<3",
+    "pyotp>=2.12,<3",
+    "redis>=8.2,<9",
+    "sqlalchemy[asyncio]>=2.1.10,<2.2",
     "stackweight",
+    "structlog>=26.1,<27",
+    "typer>=0.29,<1",
+    "uuid6>=2025.0.1",
+    "uvicorn[standard]>=0.56,<1",
 ]
 
 [tool.hatch.version]

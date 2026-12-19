@@ -1,0 +1,57 @@
+"""Permissions and roles. Code checks permissions, never role names."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+
+class Permission(StrEnum):
+    """Every permission the server checks."""
+
+    ORG_DELETE = "org.delete"
+    ORG_OWNERS_MANAGE = "org.owners.manage"
+    ORG_SETTINGS_UPDATE = "org.settings.update"
+    ORG_MEMBERS_MANAGE = "org.members.manage"
+    ORG_TEAMS_MANAGE = "org.teams.manage"
+    ORG_AUDIT_READ = "org.audit.read"
+    ORG_READ = "org.read"
+    PROJECT_CREATE = "project.create"
+    PROJECT_DELETE = "project.delete"
+    PROJECT_SETTINGS_UPDATE = "project.settings.update"
+    PROJECT_ACCESS_MANAGE = "project.access.manage"
+    PROJECT_READ = "project.read"
+    AGENTKEY_MANAGE = "agentkey.manage"
+    SCAN_CREATE = "scan.create"
+    SCAN_DELETE = "scan.delete"
+    SCAN_READ = "scan.read"
+    SCENARIO_WRITE = "scenario.write"
+    DEFINITIONS_WRITE = "definitions.write"
+    BENCHMARKS_IMPORT = "benchmarks.import"
+    SCAN_SUBMIT = "scan.submit"
+    INSTANCE_PRICING_REFRESH = "instance.pricing.refresh"
+    INSTANCE_SETTINGS_UPDATE = "instance.settings.update"
+    INSTANCE_ORGS_CREATE = "instance.orgs.create"
+    INSTANCE_USERS_MANAGE = "instance.users.manage"
+
+
+class OrgRole(StrEnum):
+    """Organisation roles, one per member."""
+
+    OWNER = "owner"
+    ADMIN = "admin"
+    MEMBER = "member"
+
+
+class ProjectRole(StrEnum):
+    """Project roles, granted to a user or a team."""
+
+    MAINTAINER = "maintainer"
+    EDITOR = "editor"
+    VIEWER = "viewer"
+
+
+class SubjectType(StrEnum):
+    """Who a project grant is for."""
+
+    USER = "user"
+    TEAM = "team"

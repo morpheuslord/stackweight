@@ -31,6 +31,9 @@ dev = [
     "pre-commit>=4.3.0",
     "types-pyyaml>=6.0.12",
     "types-regex>=2024.11.6",
+    "testcontainers[postgres,redis]>=4.15,<5",
+    "time-machine>=3.6,<4",
+    "pytest-asyncio>=1.5,<2",
 ]
 docs = [
     "mkdocs>=1.6.1,<2",
@@ -52,7 +55,7 @@ ignore = [
 convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S101", "D", "ANN", "S603", "S607", "S108", "S311"]
+"**/tests/**" = ["S101", "S105", "S106", "D", "ANN", "S603", "S607", "S108", "S311"]
 "tests/**" = ["S101", "D", "ANN", "S603", "S607"]
 "fuzz/**" = ["S101", "N802"]
 
@@ -75,8 +78,11 @@ warn_required_dynamic_aliases = true
 [tool.pytest.ini_options]
 testpaths = ["packages/core/tests", "apps/server/tests", "tests"]
 addopts = "-ra --strict-markers --import-mode=importlib"
-# Shared test helpers (tests/support) are imported as the top-level package "support".
-pythonpath = ["packages/core/tests"]
+# Shared test helpers: packages/core/tests/support is "support"; apps/server/tests holds server helpers.
+pythonpath = ["packages/core/tests", "apps/server/tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+asyncio_default_test_loop_scope = "function"
 markers = [
     "perf: performance tests with a time budget",
     "integration: tests that need PostgreSQL or Redis containers",
@@ -85,11 +91,18 @@ markers = [
 [tool.coverage.run]
 branch = true
 source = ["stackweight", "stackweight_server"]
+# Alembic loads migration scripts by path; the round-trip test exercises them.
+omit = ["*/stackweight_server/db/migrations/*"]
 
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "@overload", "\\.\\.\\."]
+
+[[tool.mypy.overrides]]
+# authlib ships no type information.
+module = ["authlib", "authlib.*"]
+ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # cel-expr-python ships a .pyi stub but no py.typed marker.
