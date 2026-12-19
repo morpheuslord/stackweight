@@ -1,0 +1,59 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+
+# Node
+node_modules/
+.next/
+.turbo/
+*.tsbuildinfo
+apps/web/test-results/
+apps/web/playwright-report/
+
+# Docs build
+site/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editor and OS files
+.idea/
+.vscode/
+.DS_Store
+
+# Agent working folders, planning notes and session files (never committed)
+.superpowers/
+superpowers/
+.superpower/
+superpower/
+docs/superpowers/
+.claude/
+.cursor/
+.aider*
+.codex/
+.agents/
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.plan/
+plans/
+*.plan.md
+*-plan.md
+PROGRESS.md
+.task-notes/

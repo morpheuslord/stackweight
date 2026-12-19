@@ -1,0 +1,25 @@
+# Third-party notices
+
+Stackweight is licensed under the Apache License 2.0 (see `LICENSE`).
+
+## Infracost
+
+Some catalog cost model files under `packages/core/src/stackweight/catalog/data/` were written
+using the cost models in Infracost (https://github.com/infracost/infracost) as a reference.
+Each such file says so in a header comment and sets `derived_from_infracost: true`.
+
+Infracost is licensed under the Apache License 2.0:
+
+    Copyright 2021 Infracost Inc.
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.

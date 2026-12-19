@@ -1,0 +1,23 @@
+#!/bin/sh
+# Rejects commit messages that carry co-author trailers or tool attribution,
+# and messages whose first line is not a conventional commit header.
+msg_file="$1"
+if [ -z "$msg_file" ] || [ ! -f "$msg_file" ]; then
+    echo "commit-msg: message file not found" >&2
+    exit 1
+fi
+
+# Ignore comment lines that git adds to the editor template.
+body=$(grep -v '^#' "$msg_file")
+
+if printf '%s\n' "$body" | grep -Eiq 'co-authored-by|generated with|noreply@anthropic\.com|claude'; then
+    echo "commit-msg: remove co-author trailers and tool attribution from the message" >&2
+    exit 1
+fi
+
+first_line=$(printf '%s\n' "$body" | sed -n '/./{p;q;}')
+if ! printf '%s\n' "$first_line" | grep -Eq '^(feat|fix|test|refactor|docs|build|ci|chore|perf|revert|style)(\([a-z0-9._/-]+\))?!?: .+'; then
+    echo "commit-msg: first line must be a conventional commit header, for example 'feat(core): add value model'" >&2
+    exit 1
+fi
+exit 0

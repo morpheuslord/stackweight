@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "stackweight"
+dynamic = ["version"]
+description = "Cost, load and bottleneck estimation for Terraform and Ansible stacks, with a scan agent."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+authors = [{ name = "morpheuslord", email = "morpheuslord@protonmail.com" }]
+keywords = ["terraform", "ansible", "cloud", "cost", "finops", "capacity-planning"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: System :: Systems Administration",
+    "Typing :: Typed",
+]
+dependencies = [
+    "pydantic>=2.14,<3",
+    "typer>=0.29,<1",
+]
+
+[project.urls]
+Homepage = "https://github.com/morpheuslord/stackweight"
+Documentation = "https://morpheuslord.github.io/stackweight/"
+Issues = "https://github.com/morpheuslord/stackweight/issues"
+Source = "https://github.com/morpheuslord/stackweight"
+
+[project.scripts]
+stackweight = "stackweight.cli.app:main"
+
+[tool.hatch.version]
+path = "src/stackweight/version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/stackweight"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/stackweight", "tests", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"]
