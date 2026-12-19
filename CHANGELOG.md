@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
+uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has been released yet.
+
+## [Unreleased]
+
+### Added
+
+- Workspace layout: the `stackweight` core package, the server package, uv workspace, ruff,
+  mypy in strict mode, pytest with coverage, pre-commit hooks and a commit message check.
+- Project files: Apache 2.0 licence, security policy, contributing guide, code of conduct,
+  third-party notices and the first architecture decision record.
+- Continuous integration: lint and type checks, core tests on Python 3.12 and 3.13 with a
+  90 percent coverage floor, a ParsedStack schema check, security scans (Gitleaks, Semgrep,
+  pip-audit), CodeQL, OpenSSF Scorecard and Dependabot. Every action is pinned by commit SHA.
+- Release workflow that builds the wheel and sdist and publishes to PyPI through Trusted
+  Publishing, and `docs/RELEASING.md`.
+- `stackweight --version`, and a `parse` command that reports it is not available yet.
+- Attribute values that record where each value came from, and an `Unknown` marker that
+  carries reasons through every calculation.
+- Resource, edge and `ParsedStack` models with a published JSON Schema, and
+  `stackweight schema export`.
+- Safe zip extraction with path traversal, symlink, encryption, nested archive, entry
+  count, streamed size and compression ratio checks.
+- Stack detection for Terraform roots, Ansible roots and mixed stacks.
+- Alias-limited safe YAML loader with Ansible Vault and `!unsafe` handling.
+- Size and duration units and the 730-hour month.
+- CEL expression wrapper with source, nesting and cost limits, reference listing and unknown
+  propagation, on `cel-expr-python` (ADR-0002 records the comparison with other libraries).
+- Terraform parser: file and override loading, expression evaluation, a built-in function
+  subset, variable precedence, `count`, `for_each` and `dynamic` expansion, local and
+  vendored modules, provider regions and data sources, reference edges, and golden test
+  fixtures for AWS, Azure and GCP stacks.
+- Web app on mock data: sign-in with TOTP and SSO variants, projects list, project home with
+  uploads and agent setup, the scan workspace (diagram, lenses, inspector, drivers, charts,
+  coverage and unknowns drawer), the definitions editor, project access and agent keys,
+  light and dark themes, and a `web` CI job.

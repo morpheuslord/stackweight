@@ -2,26 +2,114 @@
 
 Stackweight estimates what a Terraform or Ansible stack will cost per month on AWS, Azure
 and GCP, how much load each component carries for a given amount of business activity, and
-which component saturates first. It runs on your own hardware.
+which component saturates first. It reads your infrastructure code without running it and
+runs on your own hardware.
 
-> Status: early development. This README describes what works today; planned features are
-> labelled as planned.
+> **Status: early development (0.0.1a1, unreleased).** This README describes what is on
+> `main` today. Anything not yet built is listed under [Planned](#planned). There is no
+> release on PyPI or GHCR yet.
 
 ## What works today
 
-- The `stackweight` Python package with a `stackweight --version` command.
+- **Safe ingestion.** A zip extractor that rejects path traversal, symlinks, encrypted
+  entries, nested archives and zip bombs (entry count, streamed size and compression ratio
+  limits), and a stack detector that finds Terraform roots, Ansible roots and mixed stacks.
+- **Safe YAML loading.** An alias-limited loader that refuses billion-laughs documents and
+  Python object tags, and turns Ansible Vault values into explicit unknowns.
+- **Terraform parsing.** `.tf`, `.tf.json` and override files; variables with Terraform's
+  precedence (defaults, `terraform.tfvars`, `*.auto.tfvars`, var files, overrides); locals,
+  expressions, splats, `for` expressions and a built-in function subset; `count`, `for_each`
+  and `dynamic` blocks; local modules and modules vendored through `.terraform/modules`;
+  provider regions and aliases. Nothing is executed. A value the parser cannot know becomes
+  an `Unknown` with a reason instead of a guess, and an unknown instance count shows up as a
+  single `name[*]` placeholder that a user can fill in later.
+- **Resource graph model.** Every parse produces a `ParsedStack`: resources with the source
+  of every attribute (code, variable, default, assumed, unknown...), reference edges,
+  fillable unknowns and warnings. It has a published JSON Schema.
+- **Expression engine.** A CEL wrapper with source length, nesting and cost limits, no I/O
+  functions, and unknown propagation. Cost models and load definitions will use it.
+- **Units.** Size and duration literals (`2KiB`, `500ms`) and the 730-hour month.
+- **Web app (mock data only).** Sign-in, projects, project home with uploads and agent
+  setup, the scan workspace (infrastructure diagram with nested zones and security group
+  hulls, load, cost, bottleneck and division lenses, inspector, drivers panel, charts dock),
+  the coverage and unknowns drawer, the definitions editor, and project access settings. It
+  is not connected to a server yet; every screen runs on fixture data and says so.
+
+## Try it
+
+You need Python 3.12 or newer and [uv](https://docs.astral.sh/uv/).
+
+```sh
+git clone https://github.com/morpheuslord/stackweight
+cd stackweight
+uv sync
+uv run stackweight --version
+uv run stackweight schema export parsed_stack.schema.json
+```
+
+The `stackweight parse` command is not wired up yet (it exits with code 2 and says so).
+Until it is, call the Terraform parser from Python:
+
+```python
+from pathlib import Path
+
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.terraform.parser import TerraformParser
+
+stack = TerraformParser().parse(
+    Path("packages/core/tests/fixtures/stacks/terraform/aws_dating_app"), ParseOptions()
+)
+print(stack.stack_kind, len(stack.resources), "resources,", len(stack.unknowns), "unknowns")
+print(stack.to_canonical_json()[:200])
+```
+
+The web app in mock mode (Node.js 22 and pnpm 10):
+
+```sh
+cd apps/web
+pnpm install --frozen-lockfile
+NEXT_PUBLIC_STACKWEIGHT_MOCK=1 pnpm dev
+```
+
+Sign in with any email and the password `correct horse battery staple`. See
+[apps/web/README.md](apps/web/README.md) for the rest.
+
+## Repository layout
+
+| Path | What it is |
+|---|---|
+| `packages/core` | The `stackweight` Python package: ingestion, parsers, models, expressions, CLI |
+| `apps/server` | The server package (placeholder today; the API comes in a later phase) |
+| `apps/web` | The Next.js web app ([design notes](apps/web/DESIGN.md)) |
+| `docs/adr` | Architecture decision records |
+| `docs/RELEASING.md` | How releases are cut |
 
 ## Planned
 
-- Terraform and Ansible parsing into one resource graph, without running either tool.
-- Monthly cost estimates where every resource is priced, priced on a visible assumption,
-  known free, or unpriced with a reason, including hidden costs such as cross-zone transfer
-  and public IPv4 addresses.
-- A load engine that turns business inputs (users, messages per second, uploads) into
-  per-resource demand, utilisation and bottlenecks, with the working shown for every number.
-- A web workspace centred on an infrastructure diagram, team access control, and a scan agent
-  that parses locally and uploads only the parsed result.
-- A Docker Compose deployment for homelabs and small servers.
+These are designed but not built yet:
+
+- Ansible parsing into the same resource graph, and `stackweight parse` for both formats.
+- The catalog: cost models, provider defaults, derived resources (database standbys,
+  load balancer nodes, root volumes) and hidden-cost rules such as cross-zone transfer,
+  public IPv4 addresses and NAT data processing, each with a source.
+- Pricing from the AWS, Azure and GCP public price lists, stored as dated snapshots, and an
+  estimate engine where every resource ends up priced, priced on a visible assumption, free,
+  or unpriced with a reason.
+- The load engine: business inputs (users, messages per second, uploads) turned into
+  per-resource demand, utilisation, bottlenecks and saturation points, with the working
+  behind every number, and a benchmark library with sources.
+- The server: FastAPI API with organisations, teams, projects and role-based access,
+  background jobs, and a scan agent that parses on your machine and uploads only the result.
+- A Docker Compose deployment for homelabs and small servers, signed images, and a
+  documentation site.
+
+## Contributing and security
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup, the rules every change
+  follows and the commit conventions.
+- Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+- Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
+- Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 
