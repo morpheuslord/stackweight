@@ -27,7 +27,14 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from stackweight.pricing.errors import SnapshotCorrupt
 from stackweight.pricing.fetchers.base import PriceRow
 
-__all__ = ["MAX_LINE_BYTES", "SnapshotCorrupt", "SnapshotHeader", "read_snapshot", "write_snapshot"]
+__all__ = [
+    "MAX_LINE_BYTES",
+    "SnapshotCorrupt",
+    "SnapshotHeader",
+    "read_row_lines",
+    "read_snapshot",
+    "write_snapshot",
+]
 
 MAX_LINE_BYTES: Final = 1 << 20
 """The longest line accepted when reading a snapshot (1 MiB)."""
@@ -175,3 +182,43 @@ def _rows(stream: gzip.GzipFile, header: SnapshotHeader, name: str) -> Iterator[
     if digest.hexdigest() != header.sha256_of_rows:
         msg = f"{name} rows do not match the header's SHA-256"
         raise SnapshotCorrupt(msg)
+
+
+def read_row_lines(path: Path) -> Iterator[PriceRow]:
+    """Read a plain JSON Lines file of price rows, as written in a snapshot's body.
+
+    Used to build a snapshot from rows prepared by hand or by another tool. Blank lines are
+    skipped. Every row must be for the same provider.
+
+    Args:
+        path: The rows file (not gzip-compressed).
+
+    Yields:
+        The rows in file order.
+
+    Raises:
+        SnapshotCorrupt: When a line is too long or not a valid price row, or the rows name
+            more than one provider.
+    """
+    provider: str | None = None
+    with path.open("rb") as stream:
+        number = 0
+        while line := stream.readline(MAX_LINE_BYTES + 1):
+            number += 1
+            if len(line) > MAX_LINE_BYTES:
+                msg = f"{path.name} line {number} is longer than {MAX_LINE_BYTES} bytes"
+                raise SnapshotCorrupt(msg)
+            if not line.strip():
+                continue
+            try:
+                row = PriceRow.model_validate_json(line)
+            except ValidationError as exc:
+                msg = f"{path.name} line {number} is not a valid price row"
+                raise SnapshotCorrupt(msg) from exc
+            provider = provider or row.provider
+            if row.provider != provider:
+                msg = (
+                    f"{path.name} line {number} is for {row.provider}, earlier rows for {provider}"
+                )
+                raise SnapshotCorrupt(msg)
+            yield row

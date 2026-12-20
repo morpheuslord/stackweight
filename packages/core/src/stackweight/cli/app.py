@@ -8,6 +8,7 @@ import typer
 
 from stackweight.cli.catalog_cmd import catalog_app, schema_app
 from stackweight.cli.parse_cmd import parse_cmd
+from stackweight.cli.prices_cmd import prices_app
 from stackweight.version import __version__
 
 app = typer.Typer(
@@ -19,6 +20,7 @@ app = typer.Typer(
 app.add_typer(schema_app, name="schema")
 app.add_typer(catalog_app, name="catalog")
 app.command("parse")(parse_cmd)
+app.add_typer(prices_app, name="prices")
 
 
 def _version_callback(value: bool) -> None:
