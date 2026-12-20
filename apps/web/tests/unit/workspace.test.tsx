@@ -5,6 +5,7 @@ import { ChartsDock } from "@/components/charts/ChartsDock";
 import { DriversPanel } from "@/components/drivers/DriversPanel";
 import { Inspector } from "@/components/inspector/Inspector";
 import { Workspace } from "@/components/workspace/Workspace";
+import { api } from "@/lib/api/source";
 import { parse, readDrivers } from "@/lib/definitions/yamlDoc";
 import { mockDefinitionYaml } from "@/lib/mocks/definitions";
 import { baseline, evaluate, evaluation, graph } from "../fixtures";
@@ -228,5 +229,64 @@ describe("workspace", () => {
       await screen.findByText("Changes are not saved. You have view access."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save as scenario" })).not.toBeInTheDocument();
+  });
+
+  it("a save refused because someone else saved first offers both versions", async () => {
+    const user = userEvent.setup();
+    renderWithClient(<Workspace org="atlas-team" slug="dating-app" scanId="scan_14" />);
+    const picker = await screen.findByRole("combobox", { name: "Scenario" }, { timeout: 3000 });
+    await screen.findByRole("option", { name: "db.r6g.large" }, { timeout: 3000 });
+    await user.selectOptions(picker, "scn_r6g");
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Delete scenario" })).toBeInTheDocument();
+    });
+
+    // Someone else saves the same scenario while this page holds the older version.
+    const theirs = (await api.scenarios("scan_14")).find((s) => s.id === "scn_r6g");
+    if (!theirs) throw new Error("fixture scenario missing");
+    await api.saveScenario(theirs, { ...theirs, name: "db.r6g.large (Asha)" });
+
+    const peak = await screen.findByLabelText("Peak factor", {}, { timeout: 3000 });
+    await user.clear(peak);
+    await user.type(peak, "3");
+    await user.click(await screen.findByRole("button", { name: "Save changes" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Someone else saved");
+    expect(alert).toHaveTextContent("db.r6g.large (Asha)");
+
+    await user.click(within(alert).getByRole("button", { name: "Save mine over it" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+    expect(screen.queryByRole("button", { name: "Discard changes" })).not.toBeInTheDocument();
+    const stored = (await api.scenarios("scan_14")).find((s) => s.id === "scn_r6g");
+    expect(stored?.load_inputs.peak_factor).toBe(3);
+  });
+
+  it("keeping their version drops the local edits", async () => {
+    const user = userEvent.setup();
+    renderWithClient(<Workspace org="atlas-team" slug="dating-app" scanId="scan_14" />);
+    const picker = await screen.findByRole("combobox", { name: "Scenario" }, { timeout: 3000 });
+    await screen.findByRole("option", { name: "Launch week, 5,000 users" }, { timeout: 3000 });
+    await user.selectOptions(picker, "scn_launch");
+    await screen.findByRole("button", { name: "Delete scenario" });
+
+    const theirs = (await api.scenarios("scan_14")).find((s) => s.id === "scn_launch");
+    if (!theirs) throw new Error("fixture scenario missing");
+    await api.saveScenario(theirs, { ...theirs, name: "Launch week (edited)" });
+
+    const peak = await screen.findByLabelText("Peak factor", {}, { timeout: 3000 });
+    await user.clear(peak);
+    await user.type(peak, "4");
+    await user.click(await screen.findByRole("button", { name: "Save changes" }));
+    const alert = await screen.findByRole("alert");
+    await user.click(within(alert).getByRole("button", { name: "Keep their version" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+    expect(screen.queryByRole("button", { name: "Discard changes" })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Launch week (edited)" })).toBeInTheDocument();
   });
 });

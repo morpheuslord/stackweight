@@ -167,7 +167,7 @@ export function toGraph(scanId: string, g: ServerGraph): GraphView {
     edges,
     security_groups: Object.entries(g.security_group_hulls).map(([address, members]) => ({
       address,
-      label: labelOf(address, address),
+      label: address.split(".").at(-1) ?? address,
       members,
     })),
     externals: [],

@@ -1,0 +1,182 @@
+import { describe, expect, it } from "vitest";
+import {
+  diffEvaluations,
+  emptyLoad,
+  num,
+  toComparison,
+  toEvaluation,
+  toGraph,
+  toLoad,
+  toScans,
+  toScenario,
+  toSpec,
+  toUnknowns,
+} from "@/lib/api/adapters";
+import { evaluationOut, GRAPH, scanOut, scenarioOut, UNKNOWNS } from "./server-fixtures";
+
+describe("scans", () => {
+  it("numbers scans by age and lists the newest first", () => {
+    const rows = toScans([
+      scanOut("b", "2026-12-02T00:00:00Z"),
+      scanOut("c", "2026-12-03T00:00:00Z", "parsing"),
+      scanOut("a", "2026-12-01T00:00:00Z"),
+    ]);
+    expect(rows.map((r) => [r.id, r.number])).toEqual([
+      ["c", 3],
+      ["b", 2],
+      ["a", 1],
+    ]);
+    expect(rows[0]).toMatchObject({ status: "parsing", resource_count: 3, monthly: null });
+  });
+});
+
+describe("graph", () => {
+  const view = toGraph("scan-1", GRAPH);
+
+  it("fills placement gaps with unknown values", () => {
+    const db = view.resources.find((r) => r.address === "aws_db_instance.main");
+    expect(db?.placement.subnet_id).toEqual({
+      value: null,
+      source: "unknown",
+      reason: null,
+      origin: null,
+    });
+    expect(db?.attributes.instance_class?.source).toBe("variable");
+  });
+
+  it("marks derived and free resources and keeps count labels", () => {
+    const standby = view.resources.find((r) => r.address === "aws_db_instance.main_standby");
+    expect(standby?.derived).toEqual({ parent: "aws_db_instance.main", rule_id: "" });
+    expect(standby?.free).toBe(true);
+    expect(view.resources[0]?.label).toBe("api[0]");
+  });
+
+  it("gives every edge a unique id and flags edges between zones", () => {
+    const ids = view.edges.map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(view.edges[0]?.crosses_zone).toBe(true);
+    expect(view.edges[2]?.crosses_zone).toBe(false);
+  });
+
+  it("turns hulls into security groups and groups into labels", () => {
+    expect(view.security_groups).toEqual([
+      { address: "aws_security_group.api", label: "api", members: ["aws_instance.api[0]"] },
+    ]);
+    expect(view.labels["aws_vpc.main"]).toBe("main VPC");
+    expect(view.labels["ap-south-1"]).toBe("Mumbai (ap-south-1)");
+  });
+});
+
+describe("unknowns", () => {
+  it("makes fillable variables fillable and lists warnings as not priced", () => {
+    const { items } = toUnknowns("scan-1", UNKNOWNS);
+    expect(items[0]).toMatchObject({
+      group: "variable_without_value",
+      variable: "db_class",
+      title: "var.db_class",
+      fill: { label: "db_class", kind: "text" },
+    });
+    expect(items[1]).toMatchObject({ title: "aws_instance.api[0].ami", fill: null });
+    expect(items[2]).toMatchObject({ group: "not_priced", rescan_hint: "x.tf:9" });
+  });
+});
+
+describe("scenarios", () => {
+  it("maps a server scenario and back to the same spec", () => {
+    const out = scenarioOut("scn-r6g", 4, {
+      "aws_db_instance.main": { instance_class: "db.r6g.large" },
+    });
+    const scenario = toScenario(out);
+    expect(scenario).toMatchObject({
+      version: "4",
+      is_baseline: false,
+      unknown_fills: { variables: { db_class: "db.m6g.large" }, attributes: {} },
+      load_inputs: { drivers: { users: 1000 }, peak_factor: 2, time_profile: null },
+    });
+    expect(toSpec(scenario)).toEqual(out.spec);
+  });
+
+  it("defaults a missing peak factor to 1 and drops drivers that are not numbers", () => {
+    const out = scenarioOut("scn-base", 1);
+    out.spec.load_inputs = { drivers: { users: "many" } };
+    expect(toScenario(out).load_inputs).toMatchObject({
+      drivers: {},
+      peak_factor: 1,
+    });
+  });
+});
+
+describe("evaluation", () => {
+  const evaluation = toEvaluation(evaluationOut("120.50", "73"), "scn-base", 2, "now");
+
+  it("turns decimal strings into numbers and sums cost per resource", () => {
+    expect(evaluation.estimate.total_monthly).toBe(120.5);
+    expect(evaluation.estimate.range).toEqual({ low: 108.45, high: 144.6 });
+    expect(evaluation.estimate.resources["aws_db_instance.main"]).toEqual({
+      state: "priced_with_assumptions",
+      monthly: 73,
+      reason: null,
+    });
+    expect(evaluation.estimate.line_items[1]).toMatchObject({ state: "unpriced", monthly: null });
+  });
+
+  it("counts coverage and lists hidden costs", () => {
+    expect(evaluation.estimate.coverage).toMatchObject({ unpriced: 1, total: 2, score: 0.5 });
+    expect(evaluation.estimate.hidden).toEqual([
+      expect.objectContaining({ rule_id: "nat_processing", monthly: null }),
+    ]);
+  });
+
+  it("keeps an empty load result when the load engine did not run", () => {
+    expect(evaluation.load).toEqual(emptyLoad(2));
+    expect(evaluation.sweep_status).toBe("done");
+    expect(toLoad({ unexpected: true }, 1)).toEqual(emptyLoad(1));
+  });
+
+  it("passes through a load result in the view's shape", () => {
+    const load = {
+      ...emptyLoad(3),
+      bottlenecks: [],
+      resources: { a: { address: "a", dimensions: [], peak_utilisation: 0.4 } },
+    };
+    expect(toLoad(load, 1).resources.a?.peak_utilisation).toBe(0.4);
+  });
+
+  it("reads numbers defensively", () => {
+    expect(num("1.5")).toBe(1.5);
+    expect(num("abc")).toBeNull();
+    expect(num(null)).toBeNull();
+  });
+});
+
+describe("compare", () => {
+  it("maps the server's comparison of two saved scenarios", () => {
+    const c = toComparison(
+      {
+        base_scenario_id: "a",
+        other_scenario_id: "b",
+        total: { key: "total", base_usd: "100", other_usd: "150", delta_usd: "50" },
+        by_category: [],
+        by_resource: [
+          { key: "aws_db_instance.main", base_usd: "70", other_usd: "120", delta_usd: "50" },
+        ],
+        state_changes: {},
+      },
+      { base: "Baseline", other: "Bigger database" },
+    );
+    expect(c.other.total_monthly).toBe(150);
+    expect(c.resources).toEqual([
+      { address: "aws_db_instance.main", cost_delta: 50, utilisation_delta: null },
+    ]);
+  });
+
+  it("diffs two evaluations when a scenario has unsaved edits", () => {
+    const a = toEvaluation(evaluationOut("100", "70"), "a", 1);
+    const b = toEvaluation(evaluationOut("150", "120"), "b", 1);
+    const c = diffEvaluations(a, b, { base: "A", other: "B" });
+    expect(c.base.total_monthly).toBe(100);
+    expect(c.resources).toEqual([
+      { address: "aws_db_instance.main", cost_delta: 50, utilisation_delta: null },
+    ]);
+  });
+});

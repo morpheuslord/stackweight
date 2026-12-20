@@ -232,11 +232,12 @@ export const mockSource: ApiSource = {
   exportScenario: async (scenarioId, format) => {
     const scenario = scenarios.find((s) => s.id === scenarioId);
     if (!scenario) throw notFound("The scenario");
-    if (format === "csv") return delay(new Blob([exportCsv(scenario)], { type: "text/csv" }));
+    await delay(null);
+    if (format === "csv") return new Blob([exportCsv(scenario)], { type: "text/csv" });
     const evaluation = evaluateMock(scenario, scenario.id, mockGraph);
-    return delay(
-      new Blob([JSON.stringify({ scenario, evaluation }, null, 2)], { type: "application/json" }),
-    );
+    return new Blob([JSON.stringify({ scenario, evaluation }, null, 2)], {
+      type: "application/json",
+    });
   },
   evaluate: (_scanId, scenarioId, input: ScenarioInput) =>
     delay(evaluateMock(input, scenarioId, mockGraph), LATENCY * 2),
