@@ -4,12 +4,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
+from support.estimating import MemoryPrices
 
+from stackweight.benchmarks.source import LibraryBenchmarks
 from stackweight.catalog import Catalog
 from stackweight.graph.build import StackGraph, build_graph
 from stackweight.load.definitions import CompiledDefinitions, compile_definitions
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Resource
+from stackweight.pricing.source import InstanceSpec
 
 FIXTURES = Path(__file__).parent.parent / "fixtures"
 
@@ -51,3 +54,19 @@ def fixture_catalog() -> Catalog:
 def stack_graph(dating_stack: ParsedStack, fixture_catalog: Catalog) -> StackGraph:
     """The dating-app graph after the fixture catalog's expansion rules (adds the standby)."""
     return build_graph(dating_stack, fixture_catalog)
+
+
+@pytest.fixture(scope="session")
+def fixture_benchmarks() -> LibraryBenchmarks:
+    """Made-up capacities from ``fixtures/benchmarks`` (fixture-only, never shipped)."""
+    return LibraryBenchmarks.load_dir(FIXTURES / "benchmarks")
+
+
+@pytest.fixture(scope="session")
+def spec_prices() -> MemoryPrices:
+    """A price source with one made-up instance size: t3.medium in eu-west-1, 2 vCPU."""
+    prices = MemoryPrices()
+    prices.specs[("aws", "t3.medium", "eu-west-1")] = InstanceSpec(
+        vcpu=2, memory_gib=4, network_gbps=5, ebs_mbps=2085
+    )
+    return prices

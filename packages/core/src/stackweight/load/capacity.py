@@ -1,0 +1,239 @@
+"""Capacity and utilisation per resource and dimension (design section 10.4).
+
+For every ``(address, dimension)`` with demand, the benchmark source gives a capacity and
+utilisation is demand over capacity, at average and at peak load. A pair is
+``not_assessable`` when no capacity applies: no benchmark entry matches, a formula entry
+lacks an input (an instance size that is not published, an attribute that is not known), the
+entry's unit is not the dimension's unit, or the dimension is a custom one. The reason is
+kept on the figure; nothing is guessed.
+
+Utilisation too large to hold as a finite number is stored as None with the ``high`` band.
+
+Bands follow the global constraints: under 0.60 is ``low``, 0.60 to 0.90 inclusive is
+``mid``, above 0.90 is ``high``.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+from typing import Final, Literal, Protocol, runtime_checkable
+
+from pydantic import BaseModel, ConfigDict
+
+from stackweight.benchmarks.model import CapacityFigure
+from stackweight.benchmarks.source import BenchmarkSource
+from stackweight.estimate.engine import INSTANCE_TYPE_ATTRIBUTES
+from stackweight.load.operations import DIMENSION_UNITS, Dimension
+from stackweight.load.routing import DemandFigure, RoutingResult
+from stackweight.load.trace import TraceStore
+from stackweight.models.resource import Resource
+from stackweight.models.values import Unknown
+from stackweight.pricing.source import InstanceSpec, PriceSource
+
+__all__ = [
+    "BAND_LOW_BELOW",
+    "BAND_MID_UP_TO",
+    "Band",
+    "CapacityGraph",
+    "Utilisation",
+    "band_of",
+    "instance_spec_of",
+    "utilisation",
+]
+
+type Band = Literal["low", "mid", "high", "not_assessable"]
+
+BAND_LOW_BELOW: Final = 0.60
+"""Utilisation below this is ``low``."""
+BAND_MID_UP_TO: Final = 0.90
+"""Utilisation up to and including this is ``mid``; above it is ``high``."""
+
+
+class CapacityGraph(Protocol):
+    """What capacity lookups need from a graph. ``StackGraph`` satisfies it."""
+
+    @property
+    def resources(self) -> Mapping[str, Resource]:
+        """Resources by address."""
+        ...
+
+    def region_of(self, address: str) -> str | None:
+        """Return the resource's known region, or None."""
+        ...
+
+
+@runtime_checkable
+class _Explains(Protocol):
+    def lookup(
+        self, resource: Resource, dimension: Dimension, spec: InstanceSpec | None
+    ) -> CapacityFigure | Unknown: ...
+
+
+class Utilisation(BaseModel):
+    """Demand against capacity for one resource and dimension.
+
+    Attributes:
+        address: The resource address.
+        dimension: The capacity dimension.
+        demand: The demand figure from routing.
+        capacity: The capacity found, or None when the pair is not assessable.
+        util_avg: Utilisation at average load; None when not assessable or unbounded.
+        util_peak: Utilisation at peak load; None when not assessable or unbounded.
+        band: ``low``, ``mid``, ``high`` or ``not_assessable``.
+        reason: Why the pair is not assessable, or why utilisation is unbounded.
+        trace_id: The trace node of the peak utilisation, when there is a capacity.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    address: str
+    dimension: str
+    demand: DemandFigure
+    capacity: CapacityFigure | None
+    util_avg: float | None
+    util_peak: float | None
+    band: Band
+    reason: str | None = None
+    trace_id: str | None = None
+
+    @property
+    def assessable(self) -> bool:
+        """Whether a capacity applies to this pair."""
+        return self.band != "not_assessable"
+
+
+def band_of(util_peak: float | None, *, assessable: bool = True) -> Band:
+    """Return the band for a peak utilisation; None (unbounded) is ``high``."""
+    if not assessable:
+        return "not_assessable"
+    if util_peak is None or util_peak > BAND_MID_UP_TO:
+        return "high"
+    return "low" if util_peak < BAND_LOW_BELOW else "mid"
+
+
+def instance_spec_of(
+    resource: Resource, region: str | None, prices: PriceSource
+) -> InstanceSpec | None:
+    """Return the published size of the machine type ``resource`` names, if known."""
+    if region is None:
+        return None
+    for name in INSTANCE_TYPE_ATTRIBUTES.get(resource.provider, ()):
+        attr = resource.attributes.get(name)
+        if attr is not None and not attr.is_unknown and isinstance(attr.value, str):
+            return prices.instance_spec(resource.provider, attr.value, region)
+    return None
+
+
+def _ratio(demand: float, capacity: float) -> float | None:
+    value = demand / capacity
+    return value if math.isfinite(value) else None
+
+
+class _Lookup:
+    """Capacity lookups for one graph, caching instance sizes per address."""
+
+    def __init__(
+        self, graph: CapacityGraph, benchmarks: BenchmarkSource, prices: PriceSource
+    ) -> None:
+        self.graph = graph
+        self.benchmarks = benchmarks
+        self.prices = prices
+        self.specs: dict[str, InstanceSpec | None] = {}
+
+    def find(self, address: str, dimension: str) -> CapacityFigure | str:
+        """Return the capacity, or the reason there is none."""
+        resource = self.graph.resources.get(address)
+        if resource is None:
+            return f"{address} is not in the graph"
+        if dimension not in Dimension.__members__.values():
+            return f"no benchmarks for the custom dimension {dimension}"
+        dim = Dimension(dimension)
+        if dim is Dimension.STORAGE_BYTES:
+            return "storage growth per month is not compared with a capacity"
+        if address not in self.specs:
+            region = self.graph.region_of(address)
+            self.specs[address] = instance_spec_of(resource, region, self.prices)
+        spec = self.specs[address]
+        if isinstance(self.benchmarks, _Explains):
+            found = self.benchmarks.lookup(resource, dim, spec)
+        else:
+            found = self.benchmarks.capacity(resource, dim, spec) or Unknown.of(
+                f"no benchmark for {resource.type} on {dim.value}"
+            )
+        if isinstance(found, Unknown):
+            return found.reason_text()
+        expected = DIMENSION_UNITS[dim]
+        if found.unit != expected:
+            return f"benchmark {found.entry_id} is in {found.unit}; demand is in {expected}"
+        return found
+
+
+def utilisation(
+    routing: RoutingResult,
+    graph: CapacityGraph,
+    benchmarks: BenchmarkSource,
+    prices: PriceSource,
+    trace: TraceStore,
+) -> list[Utilisation]:
+    """Compare every demand figure with its capacity.
+
+    Args:
+        routing: The routing result.
+        graph: The stack graph, for resources and regions.
+        benchmarks: Where capacities come from.
+        prices: Used only for published instance sizes (``spec`` in formula entries).
+        trace: Where capacity and utilisation nodes are added.
+
+    Returns:
+        One figure per demand pair, sorted by address and dimension.
+    """
+    lookup = _Lookup(graph, benchmarks, prices)
+    out: list[Utilisation] = []
+    for (address, dimension), demand in sorted(routing.demand.items()):
+        found = lookup.find(address, dimension)
+        if isinstance(found, str):
+            out.append(
+                Utilisation(
+                    address=address,
+                    dimension=dimension,
+                    demand=demand,
+                    capacity=None,
+                    util_avg=None,
+                    util_peak=None,
+                    band="not_assessable",
+                    reason=f"not assessable: {found}",
+                )
+            )
+            continue
+        cap_node = trace.add(
+            f"{dimension} capacity of {address}",
+            found.value,
+            found.unit,
+            expression=f"benchmark {found.entry_id} ({found.method}, {found.scope})",
+            ref=found.entry_id,
+        )
+        util_avg = _ratio(demand.per_s_avg, found.value)
+        util_peak = _ratio(demand.per_s_peak, found.value)
+        node = trace.add(
+            f"{dimension} utilisation of {address} (peak)",
+            util_peak,
+            "ratio",
+            expression="peak demand / capacity",
+            children=(demand.trace_id, cap_node),
+            ref=address,
+        )
+        out.append(
+            Utilisation(
+                address=address,
+                dimension=dimension,
+                demand=demand,
+                capacity=found,
+                util_avg=util_avg,
+                util_peak=util_peak,
+                band=band_of(util_peak),
+                reason=None if util_peak is not None else "utilisation is unbounded",
+                trace_id=node,
+            )
+        )
+    return out
