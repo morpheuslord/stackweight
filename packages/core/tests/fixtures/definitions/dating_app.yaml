@@ -35,3 +35,14 @@ relations:
   - op: push_notification
     via: "aws_nat_gateway.a"
     bytes_each: 4KiB
+  - op: bytes_in
+    to: "aws_lb.api"
+    then: {to: "aws_instance.api[*]", split: even}
+  - op: bytes_out
+    to: "aws_cloudfront_distribution.media"
+    miss_ratio: 0.05
+    miss_to: "aws_s3_bucket.media"
+  - op: cpu_ms
+    to: "aws_instance.api[*]"
+  - op: bytes_stored
+    to: "aws_db_instance.main"

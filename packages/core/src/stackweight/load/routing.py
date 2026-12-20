@@ -1,0 +1,440 @@
+"""Routing operations to resources (design section 10.2).
+
+Each action's operations are multiplied by the action's rate and walked along the relations
+for that operation (:mod:`stackweight.load.walk`). Every relation for an operation receives
+the operation's full rate. The result is demand per resource per dimension, the data flows
+the estimate engine prices (NAT processing, cross-zone transfer, internet egress), data-flow
+edges for the diagram, and the demand nobody serves.
+
+Where a relation's units start:
+
+- ``api_request`` and actions without API requests start outside the stack (``internet``);
+- other operations of an action that makes API requests start at the resources that handle
+  those requests (the last hop of the ``api_request`` relations), unless the relation's
+  first hop is on the API request route itself (``bytes_in`` to the load balancer).
+
+Dimensions: rate operations give ``<op>_per_s``; ``bytes_in`` and ``bytes_out`` give
+``network_bps`` on every resource that handles them and on every ``via`` resource;
+``memory_mb`` and ``db_connection`` give a concurrency (rate x ``latency_ms``, Little's law);
+``bytes_stored`` gives ``storage_bytes`` as growth per month. Peak demand is average demand
+times the peak factor, except storage growth, which is a monthly figure.
+
+Flows: byte operations move along each hop (``bytes_out`` in the reverse direction, towards
+the source); an operation with ``bytes_each`` moves those bytes through its ``via``. A
+relation with only ``via`` sends its bytes from the source to ``internet`` through the via
+resource (``bytes_in`` comes the other way); when the source and the via resource are not
+known to share a zone, a second flow from the source to the via resource carries the same
+bytes, so cross-zone transfer to the gateway is priced. ``bytes_stored`` makes no flow.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Final, Literal, Protocol
+
+from pydantic import BaseModel, ConfigDict, Field, field_serializer
+
+from stackweight.estimate.model import Flow
+from stackweight.load.definitions import CompiledDefinitions
+from stackweight.load.keys import PairDict, text_keys
+from stackweight.load.operations import (
+    CONCURRENCY_OPERATIONS,
+    DIMENSION_UNITS,
+    Dimension,
+    Operation,
+    amount_kind,
+    dimension_of,
+)
+from stackweight.load.schema import Diagnostic, RelationDef
+from stackweight.load.trace import TraceStore
+from stackweight.load.walk import EXTERNAL, Reason, TargetResolver, Walk, walk_relation
+from stackweight.models.graph import Edge, EdgeKind
+from stackweight.models.resource import Resource
+from stackweight.units import SECONDS_PER_MONTH
+
+__all__ = ["DemandFigure", "Router", "RoutingGraph", "RoutingResult", "Unserved"]
+
+_FLOW_BYTE_OPS: Final = frozenset({Operation.BYTES_IN, Operation.BYTES_OUT, Operation.LOG_BYTES})
+_NETWORK_OPS: Final = frozenset({Operation.BYTES_IN, Operation.BYTES_OUT})
+_MAX_TERMS: Final = 8
+
+
+class RoutingGraph(Protocol):
+    """What routing needs from a graph. ``StackGraph`` satisfies it."""
+
+    @property
+    def resources(self) -> Mapping[str, Resource]:
+        """Resources by address."""
+        ...
+
+    def zone_of(self, address: str) -> str | None:
+        """Return the single known zone of ``address``, or None."""
+        ...
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+
+class DemandFigure(_Model):
+    """Demand on one resource and dimension.
+
+    Attributes:
+        per_s_avg: Demand at average load, in the dimension's unit (``DIMENSION_UNITS``).
+        per_s_peak: Demand at peak load.
+        trace_id: The trace node of the average figure.
+        by_action: Each action's share of the average figure.
+    """
+
+    per_s_avg: float = Field(ge=0)
+    per_s_peak: float = Field(ge=0)
+    trace_id: str
+    by_action: dict[str, float]
+
+
+class Unserved(_Model):
+    """Demand that no resource serves.
+
+    Attributes:
+        operation: The operation.
+        relation_index: The relation's position in ``relations``.
+        action: The action causing it.
+        per_s_avg: The demand lost, in the operation's unit, at average load.
+        reason: ``target_excluded`` when the target is switched off in the scenario,
+            ``no_match`` when the target matches no resource.
+        target: The target that could not take it.
+    """
+
+    operation: str
+    relation_index: int
+    action: str
+    per_s_avg: float = Field(ge=0)
+    reason: Literal["target_excluded", "no_match"]
+    target: str
+
+
+class RoutingResult(_Model):
+    """Where every operation went.
+
+    Attributes:
+        demand: Demand per ``(address, dimension)``.
+        op_rates: Average rate per ``(address, operation)`` and action, for operations the
+            resource handles as a target (not as a ``via``); byte operations in bytes per
+            second, ``*_ms`` operations in milliseconds per second.
+        flows: Data flows for the estimate engine, in bytes per average month.
+        unserved: Demand nobody serves.
+        edges: ``data_flow`` edges between resources; ``attribute`` names the operation.
+        diagnostics: Warnings found while routing.
+        peak_factor: The peak factor used.
+    """
+
+    demand: PairDict[DemandFigure]
+    op_rates: PairDict[dict[str, float]]
+    flows: list[Flow]
+    unserved: list[Unserved]
+    edges: list[Edge]
+    diagnostics: list[Diagnostic] = []
+    peak_factor: float = 1.0
+
+    @field_serializer("demand", "op_rates")
+    def _text_keys(self, value: Mapping[tuple[str, str], object]) -> dict[str, object]:
+        return text_keys(value)
+
+
+def _flow_order(item: tuple[tuple[str, str, str | None], float]) -> tuple[str, str, str]:
+    (source, target, via), _ = item
+    return source, target, via or ""
+
+
+def _op_unit(op: str) -> str:
+    if op == Operation.MEMORY_MB:
+        return "MB"
+    if op == Operation.DB_CONNECTION:
+        return "connections"
+    return {"count": "ops/s", "bytes": "B/s", "ms": "ms/s"}[amount_kind(op)]
+
+
+def _dimension_unit(dimension: str) -> str:
+    return DIMENSION_UNITS[Dimension(dimension)] if dimension in Dimension else "ops/s"
+
+
+class _Routing:
+    """Accumulates one routing run."""
+
+    def __init__(self, defs: CompiledDefinitions, resolver: TargetResolver) -> None:
+        self.defs = defs
+        self.resolver = resolver
+        self.contrib: dict[tuple[str, str], dict[tuple[str, str, str], tuple[float, float]]] = {}
+        self.op_rates: dict[tuple[str, str], dict[str, float]] = {}
+        self.flows: dict[tuple[str, str, str | None], float] = {}
+        self.edges: set[tuple[str, str, str]] = set()
+        self.unserved: dict[tuple[str, int, str, Reason, str], float] = {}
+        self.diagnostics: list[Diagnostic] = []
+
+    def demand(self, address: str, op: str, action: str, node: str, value: float, op_value: float,
+               dimension: str | None = None) -> None:  # fmt: skip
+        dim = dimension or str(dimension_of(op))
+        amount = value * SECONDS_PER_MONTH if dim == Dimension.STORAGE_BYTES else value
+        factor = amount / op_value if op_value else 0.0
+        slot = self.contrib.setdefault((address, dim), {})
+        old, _ = slot.get((action, op, node), (0.0, factor))
+        slot[(action, op, node)] = (old + amount, factor)
+
+    def handled(self, address: str, op: str, action: str, node: str, value: float,
+                op_value: float) -> None:  # fmt: skip
+        rates = self.op_rates.setdefault((address, op), {})
+        rates[action] = rates.get(action, 0.0) + value
+        if op in _NETWORK_OPS:
+            self.demand(address, op, action, node, value, op_value, Dimension.NETWORK_BPS)
+        else:
+            self.demand(address, op, action, node, value, op_value)
+
+    def flow(self, source: str, target: str, via: str | None, bytes_per_s: float) -> None:
+        if bytes_per_s <= 0:
+            return
+        key = (source, target, via)
+        self.flows[key] = self.flows.get(key, 0.0) + bytes_per_s
+
+    def edge(self, source: str, target: str, op: str) -> None:
+        if self.resolver.is_resource(source) and self.resolver.is_resource(target):
+            self.edges.add((source, target, op))
+
+
+class Router:
+    """Routes the operations of a definition set to the resources of a graph."""
+
+    def route(
+        self,
+        defs: CompiledDefinitions,
+        rates: Mapping[str, tuple[float, str]],
+        graph: RoutingGraph,
+        excluded: frozenset[str],
+        peak_factor: float,
+        trace: TraceStore,
+    ) -> RoutingResult:
+        """Route every operation; see the module docstring.
+
+        Args:
+            defs: The compiled definitions.
+            rates: Each action's events per second at average load, with its trace node.
+            graph: The stack graph.
+            excluded: Addresses switched off in the scenario.
+            peak_factor: Peak load as a multiple of average.
+            trace: Where demand nodes are added.
+
+        Returns:
+            Demand, flows, edges and unserved demand.
+        """
+        resolver = TargetResolver(graph.resources, graph.zone_of, excluded)
+        state = _Routing(defs, resolver)
+        units = self._units(defs, rates, trace, state)
+        by_op: dict[str, list[tuple[int, RelationDef]]] = {}
+        for index, relation in enumerate(defs.doc.relations):
+            by_op.setdefault(relation.op, []).append((index, relation))
+        for op in sorted(units.keys() - by_op.keys()):
+            message = f"no relation routes {op}; it puts demand on no resource"
+            state.diagnostics.append(Diagnostic(level="warning", path=f"ops.{op}", message=message))
+        home, route = self._home(by_op.get(Operation.API_REQUEST, []), resolver)
+        api_actions = {action for action, _, _ in units.get(Operation.API_REQUEST, [])}
+        for op in sorted(units.keys() & by_op.keys()):
+            for index, relation in by_op[op]:
+                first = resolver.resolve(relation.to) if relation.to is not None else []
+                on_route = bool(set(first) & route)
+                walks: dict[bool, tuple[Walk, Mapping[str, float]]] = {}
+                for action, value, node in units[op]:
+                    from_home = (
+                        bool(home)
+                        and op != Operation.API_REQUEST
+                        and action in api_actions
+                        and not on_route
+                    )
+                    if from_home not in walks:
+                        start = home if from_home else {EXTERNAL: 1.0}
+                        walks[from_home] = (walk_relation(resolver, relation, start), start)
+                    walk, sources = walks[from_home]
+                    self._apply(state, index, relation, action, value, node, walk, sources)
+        return self._result(state, peak_factor, trace)
+
+    @staticmethod
+    def _units(
+        defs: CompiledDefinitions,
+        rates: Mapping[str, tuple[float, str]],
+        trace: TraceStore,
+        state: _Routing,
+    ) -> dict[str, list[tuple[str, float, str]]]:
+        units: dict[str, list[tuple[str, float, str]]] = {}
+        for action in sorted(defs.amounts):
+            if action not in rates:
+                continue
+            rate, rate_node = rates[action]
+            for op, amount in sorted(defs.amounts[action].items()):
+                if op in CONCURRENCY_OPERATIONS:
+                    latency = defs.latency_ms.get(action)
+                    if latency is None:
+                        message = f"{op} needs latency_ms; it gets no demand without it"
+                        path = f"actions.{action}.latency_ms"
+                        state.diagnostics.append(
+                            Diagnostic(level="warning", path=path, message=message)
+                        )
+                        continue
+                    value = rate * latency / 1000 * amount
+                    expression = f"{action} rate * {latency:g} ms / 1000 * {amount:g}"
+                else:
+                    value = rate * amount
+                    expression = f"{action} rate * {amount:g}"
+                node = trace.add(
+                    f"{op} from {action}",
+                    value,
+                    _op_unit(op),
+                    expression=expression,
+                    children=(rate_node,),
+                )
+                units.setdefault(op, []).append((action, value, node))
+        return units
+
+    @staticmethod
+    def _home(
+        relations: list[tuple[int, RelationDef]], resolver: TargetResolver
+    ) -> tuple[dict[str, float], set[str]]:
+        """Return where API requests end (as fractions) and every address on their route."""
+        home: dict[str, float] = {}
+        route: set[str] = set()
+        for _, relation in relations:
+            walk = walk_relation(resolver, relation, {EXTERNAL: 1.0})
+            route |= walk.route
+            for address, fraction in walk.last.items():
+                home[address] = home.get(address, 0.0) + fraction
+        total = sum(home.values())
+        return ({a: f / total for a, f in sorted(home.items())} if total else {}), route
+
+    @staticmethod
+    def _apply(
+        state: _Routing,
+        index: int,
+        relation: RelationDef,
+        action: str,
+        value: float,
+        node: str,
+        walk: Walk,
+        sources: Mapping[str, float],
+    ) -> None:
+        op = relation.op
+        for address, fraction in sorted(walk.handled.items()):
+            state.handled(address, op, action, node, value * fraction, value)
+        for lost in walk.lost:
+            key = (op, index, action, lost.reason, lost.target)
+            state.unserved[key] = state.unserved.get(key, 0.0) + value * lost.fraction
+        carries = op in _FLOW_BYTE_OPS
+        each = state.defs.bytes_each.get(index)
+        if relation.vias() and not carries and each is None and op != Operation.BYTES_STORED:
+            message = f"{op} names a via but carries no bytes; set bytes_each"
+            diagnostic = Diagnostic(
+                level="warning", path=f"relations[{index}].bytes_each", message=message
+            )
+            if diagnostic not in state.diagnostics:
+                state.diagnostics.append(diagnostic)
+        via_share: dict[str, list[tuple[str, float]]] = {}
+        for source, via, fraction in walk.via:
+            via_share.setdefault(source, []).append((via, fraction / sources[source]))
+            per_unit = 1.0 if carries else each
+            if per_unit is None:
+                continue
+            bytes_per_s = value * fraction * per_unit
+            state.demand(via, op, action, node, bytes_per_s, value, Dimension.NETWORK_BPS)
+            state.edge(source, via, op)
+            if relation.to is None:
+                Router._via_only(state, op, source, via, bytes_per_s)
+        reverse = op == Operation.BYTES_OUT
+        for pair in walk.pairs:
+            state.edge(pair.source, pair.target, op)
+            if carries:
+                pair_bytes = 1.0
+            elif pair.first_hop and each is not None and relation.vias():
+                pair_bytes = each
+            else:
+                continue
+            bytes_per_s = value * pair.fraction * pair_bytes
+            ends = (pair.target, pair.source) if reverse else (pair.source, pair.target)
+            shares = via_share.get(pair.source) if pair.first_hop else None
+            if not shares:
+                if carries:
+                    state.flow(ends[0], ends[1], None, bytes_per_s)
+                continue
+            for via, share in shares:
+                state.flow(ends[0], ends[1], via, bytes_per_s * share)
+
+    @staticmethod
+    def _via_only(state: _Routing, op: str, source: str, via: str, bytes_per_s: float) -> None:
+        local = via if source == EXTERNAL else source
+        inbound = op == Operation.BYTES_IN
+        if inbound:
+            state.flow(EXTERNAL, local, via, bytes_per_s)
+        else:
+            state.flow(local, EXTERNAL, via, bytes_per_s)
+        if source == EXTERNAL:
+            return
+        zone, via_zone = state.resolver.zone(source), state.resolver.zone(via)
+        if zone is None or zone != via_zone:
+            if inbound:
+                state.flow(via, source, None, bytes_per_s)
+            else:
+                state.flow(source, via, None, bytes_per_s)
+
+    @staticmethod
+    def _result(state: _Routing, peak_factor: float, trace: TraceStore) -> RoutingResult:
+        demand: dict[tuple[str, str], DemandFigure] = {}
+        for key in sorted(state.contrib):
+            address, dimension = key
+            parts = state.contrib[key]
+            total = sum(amount for amount, _ in parts.values())
+            by_action: dict[str, float] = {}
+            for (action, _, _), (amount, _) in parts.items():
+                by_action[action] = by_action.get(action, 0.0) + amount
+            terms = [
+                f"{action}.{op} * {factor:.6g}" for (action, op, _), (_, factor) in parts.items()
+            ]
+            if len(terms) > _MAX_TERMS:
+                terms = [*terms[:_MAX_TERMS], f"... {len(terms) - _MAX_TERMS} more"]
+            node = trace.add(
+                f"{dimension} demand on {address} (average)",
+                total,
+                _dimension_unit(dimension),
+                expression=" + ".join(terms),
+                children=sorted({n for (_, _, n) in parts}, key=lambda n: int(n[1:])),
+                ref=address,
+            )
+            peak = total if dimension == Dimension.STORAGE_BYTES else total * peak_factor
+            demand[key] = DemandFigure(
+                per_s_avg=total,
+                per_s_peak=peak,
+                trace_id=node,
+                by_action=dict(sorted(by_action.items())),
+            )
+        flows = [
+            Flow(source=s, target=t, via=v, bytes_per_month=b * SECONDS_PER_MONTH)
+            for (s, t, v), b in sorted(state.flows.items(), key=_flow_order)
+        ]
+        unserved = [
+            Unserved(
+                operation=op,
+                relation_index=index,
+                action=action,
+                per_s_avg=amount,
+                reason=reason,
+                target=target,
+            )
+            for (op, index, action, reason, target), amount in sorted(state.unserved.items())
+        ]
+        edges = [
+            Edge(source=s, target=t, kind=EdgeKind.DATA_FLOW, attribute=op)
+            for s, t, op in sorted(state.edges)
+        ]
+        return RoutingResult(
+            demand=demand,
+            op_rates={k: dict(sorted(v.items())) for k, v in sorted(state.op_rates.items())},
+            flows=flows,
+            unserved=unserved,
+            edges=edges,
+            diagnostics=state.diagnostics,
+            peak_factor=peak_factor,
+        )

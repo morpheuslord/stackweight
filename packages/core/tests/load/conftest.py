@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from stackweight.catalog import Catalog
+from stackweight.graph.build import StackGraph, build_graph
 from stackweight.load.definitions import CompiledDefinitions, compile_definitions
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Resource
@@ -38,3 +40,14 @@ def dating_stack() -> ParsedStack:
 @pytest.fixture
 def graph(dating_stack: ParsedStack) -> SimpleGraph:
     return SimpleGraph({r.address: r for r in dating_stack.resources})
+
+
+@pytest.fixture(scope="session")
+def fixture_catalog() -> Catalog:
+    return Catalog.load_dir(FIXTURES / "catalog")
+
+
+@pytest.fixture(scope="session")
+def stack_graph(dating_stack: ParsedStack, fixture_catalog: Catalog) -> StackGraph:
+    """The dating-app graph after the fixture catalog's expansion rules (adds the standby)."""
+    return build_graph(dating_stack, fixture_catalog)
