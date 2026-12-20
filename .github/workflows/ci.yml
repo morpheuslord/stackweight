@@ -150,7 +150,7 @@ jobs:
           "$RUNNER_TEMP/pip-audit/bin/pip-audit" --strict --disable-pip -r requirements-audit.txt
       - name: Runtime dependency licences
         run: |
-          uv sync --all-packages --no-dev --locked
+          uv sync --all-packages --no-dev
           uv export --all-packages --no-dev --no-emit-workspace --no-hashes --format requirements-txt > requirements-runtime.txt
           uv run --no-sync python -I tools/ci/check_licenses.py requirements-runtime.txt
 
