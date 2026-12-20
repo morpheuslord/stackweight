@@ -1,0 +1,201 @@
+# Stackweight on one host with Docker Compose.
+#
+#   cp .env.example .env          # then edit PUBLIC_BASE_URL (and SITE_ADDRESS for Caddy)
+#   ./generate-secrets.sh         # creates ./secrets
+#   docker compose up -d          # web on 127.0.0.1:3000, API on 127.0.0.1:8000
+#   docker compose --profile tls up -d   # adds Caddy on ports 80 and 443
+#   docker compose exec server stackweight-server create-superadmin --email you@example.com
+#
+# See docs/deploy/homelab.md for the full walk-through.
+
+name: stackweight
+
+x-app-hardening: &app-hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /tmp:size=256m,mode=1777
+
+# Server settings come from .env (every setting in .env.example), plus the secret files below.
+x-server-env-file: &server-env-file
+  - path: .env
+    required: false
+
+x-server-environment: &server-environment
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL in .env}
+  DATABASE_URL_FILE: /run/secrets/database_url
+  REDIS_URL_FILE: /run/secrets/redis_url
+  SECRET_KEY_ENCRYPTION_FILE: /run/secrets/secret_key_encryption
+  # With single sign-on or outgoing mail, uncomment the matching line here and the secret in
+  # the two lists further down.
+  # OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
+  # SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+
+x-server-secrets: &server-secrets
+  - database_url
+  - redis_url
+  - secret_key_encryption
+  # - oidc_client_secret
+  # - smtp_password
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: stackweight
+      POSTGRES_DB: stackweight
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [backend]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username=stackweight", "--dbname=stackweight"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    restart: unless-stopped
+    # The password is set in the mounted config file, so it never appears in `ps` output.
+    command: ["redis-server", "/run/secrets/redis.conf", "--appendonly", "yes"]
+    secrets: [redis.conf, redis_password]
+    volumes:
+      - redis-data:/data
+    networks: [backend]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$(cat /run/secrets/redis_password)\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  server:
+    image: ${STACKWEIGHT_SERVER_IMAGE:-ghcr.io/morpheuslord/stackweight-server}:${STACKWEIGHT_VERSION:-latest}
+    build:
+      context: ../..
+      dockerfile: docker/server.Dockerfile
+    command: ["api"]
+    restart: unless-stopped
+    <<: *app-hardening
+    env_file: *server-env-file
+    environment:
+      <<: *server-environment
+      API_WORKERS: ${API_WORKERS:-1}
+      # Clients allowed to set X-Forwarded-For and X-Forwarded-Proto: Caddy, the web app and
+      # a reverse proxy on the host all connect from this network.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-${FRONTEND_SUBNET:-172.30.250.0/24}}
+    secrets: *server-secrets
+    volumes:
+      - uploads:/data/uploads
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${SERVER_PORT:-8000}:8000"
+    networks: [frontend, backend]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    image: ${STACKWEIGHT_SERVER_IMAGE:-ghcr.io/morpheuslord/stackweight-server}:${STACKWEIGHT_VERSION:-latest}
+    command: ["worker"]
+    restart: unless-stopped
+    <<: *app-hardening
+    env_file: *server-env-file
+    environment:
+      <<: *server-environment
+      MIGRATE_ON_START: "false"
+      WORKER_PROCESSES: ${WORKER_PROCESSES:-2}
+      WORKER_THREADS: ${WORKER_THREADS:-1}
+    secrets: *server-secrets
+    volumes:
+      - uploads:/data/uploads
+    mem_limit: ${WORKER_MEM_LIMIT:-2g}
+    # Parse jobs read uploaded code. The backend network has no route to the internet.
+    networks: [backend]
+    depends_on:
+      server:
+        condition: service_healthy
+
+  web:
+    image: ${STACKWEIGHT_WEB_IMAGE:-ghcr.io/morpheuslord/stackweight-web}:${STACKWEIGHT_VERSION:-latest}
+    build:
+      context: ../..
+      dockerfile: docker/web.Dockerfile
+    restart: unless-stopped
+    <<: *app-hardening
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/.next/cache:size=256m,uid=10001,gid=10001
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-3000}:3000"
+    networks: [frontend]
+
+  caddy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    profiles: [tls]
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [frontend]
+    depends_on:
+      server:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    healthcheck:
+      # The admin endpoint answers on localhost inside the container only.
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  frontend:
+    ipam:
+      config:
+        - subnet: ${FRONTEND_SUBNET:-172.30.250.0/24}
+  backend:
+    internal: true
+
+volumes:
+  postgres-data:
+  redis-data:
+  uploads:
+  caddy-data:
+  caddy-config:
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+  redis_password:
+    file: ./secrets/redis_password
+  redis.conf:
+    file: ./secrets/redis.conf
+  database_url:
+    file: ./secrets/database_url
+  redis_url:
+    file: ./secrets/redis_url
+  secret_key_encryption:
+    file: ./secrets/secret_key_encryption
+  # oidc_client_secret:
+  #   file: ./secrets/oidc_client_secret
+  # smtp_password:
+  #   file: ./secrets/smtp_password

@@ -1,0 +1,25 @@
+# The build context is the repository root. Only what the images need is sent to the daemon.
+*
+
+!pyproject.toml
+!uv.lock
+!packages/core/pyproject.toml
+!packages/core/README.md
+!packages/core/LICENSE
+!packages/core/THIRD_PARTY_NOTICES.md
+!packages/core/src
+!apps/server/pyproject.toml
+!apps/server/src
+!apps/web
+!docker/server-entrypoint.sh
+!docker/healthcheck.py
+
+**/__pycache__
+**/*.pyc
+apps/web/node_modules
+apps/web/.next
+apps/web/test-results
+apps/web/playwright-report
+apps/web/tests
+apps/web/.env
+apps/web/.env.*

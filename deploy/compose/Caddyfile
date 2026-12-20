@@ -1,0 +1,33 @@
+# Caddy is the single entry point: /api/* goes to the API, everything else to the web app,
+# so the browser sees one origin. SITE_ADDRESS (from .env) decides how TLS works:
+#
+#   stackweight.example.com   public name: a certificate from Let's Encrypt
+#   stackweight.home.arpa     LAN name (also .local, .internal, localhost, IP addresses):
+#                             a certificate from Caddy's own local authority
+#   :80                       plain HTTP, for running behind a reverse proxy you already have
+{
+	servers {
+		# X-Forwarded-For is trusted only from these addresses, such as an existing reverse
+		# proxy in front of Caddy. Otherwise Caddy records the address that connected.
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+	}
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+	}
+
+	handle /api/* {
+		reverse_proxy server:8000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

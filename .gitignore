@@ -57,3 +57,6 @@ plans/
 *-plan.md
 PROGRESS.md
 .task-notes/
+
+# Compose deployment secrets (deploy/compose/generate-secrets.sh)
+/deploy/compose/secrets/
