@@ -74,6 +74,11 @@ export function AccessScreen({ org, slug }: { org: string; slug: string }) {
                 title="Recent changes"
                 actions={<span className="text-caption text-ink-3">From the audit log</span>}
               >
+                {audit.data?.length === 0 ? (
+                  <p className="text-caption text-ink-3">
+                    No changes recorded yet. Grants and agent key changes appear here.
+                  </p>
+                ) : null}
                 <ul className="flex flex-col">
                   {(audit.data ?? []).map((a) => (
                     <li

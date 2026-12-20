@@ -268,7 +268,15 @@ export function TeamsPanel({ orgId, canManage }: { orgId: string; canManage: boo
         </form>
       ) : null}
       <ErrorNote error={create.error} />
-      <QueryState query={teams} what="teams" empty={list.length === 0 ? "No teams yet." : null}>
+      <QueryState
+        query={teams}
+        what="teams"
+        empty={
+          list.length === 0
+            ? "No teams yet. A team gets project access once, for everyone in it."
+            : null
+        }
+      >
         <ul className="grid gap-3 md:grid-cols-2">
           {list.map((t) => (
             <TeamCard

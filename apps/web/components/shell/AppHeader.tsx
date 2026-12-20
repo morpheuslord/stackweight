@@ -108,7 +108,10 @@ export function AppHeader() {
         ) : null}
       </nav>
       {tabs.length ? (
-        <nav aria-label="Project" className="ml-2 hidden items-center gap-0.5 md:flex">
+        <nav
+          aria-label="Project"
+          className="ml-2 flex min-w-0 items-center gap-0.5 overflow-x-auto"
+        >
           {tabs.map((t) => (
             <Link
               key={t.href}

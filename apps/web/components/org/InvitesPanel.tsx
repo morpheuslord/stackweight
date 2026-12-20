@@ -127,7 +127,11 @@ export function InvitesPanel({
       <QueryState
         query={invites}
         what="invitations"
-        empty={list.length === 0 ? "No pending invitations." : null}
+        empty={
+          list.length === 0
+            ? "No pending invitations. An invitation link stays valid until it expires or is withdrawn."
+            : null
+        }
       >
         <div className="overflow-x-auto rounded-panel border border-line bg-surface">
           <table className="w-full min-w-[560px] text-body">

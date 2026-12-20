@@ -173,25 +173,6 @@ function EmptyDrawing() {
   );
 }
 
-function SkeletonRows() {
-  return (
-    <div
-      role="status"
-      aria-label="Loading benchmark entries"
-      className="flex flex-col gap-px overflow-hidden rounded-panel border border-line bg-line"
-    >
-      {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} className="flex items-center gap-4 bg-surface px-4 py-4">
-          <span className="h-3 w-1/4 animate-pulse rounded-chip bg-surface-3" />
-          <span className="h-3 w-1/6 animate-pulse rounded-chip bg-surface-3" />
-          <span className="ml-auto h-4 w-16 animate-pulse rounded-chip bg-surface-3" />
-          <span className="h-3 w-1/5 animate-pulse rounded-chip bg-surface-3" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** The benchmark library with its sources, this project's own results and their import. */
 export function BenchmarksScreen({ org, slug }: { org: string; slug: string }) {
   const project = useProject(org, slug);
@@ -298,33 +279,26 @@ export function BenchmarksScreen({ org, slug }: { org: string; slug: string }) {
                   aria-labelledby={tabId("bench", view)}
                 >
                   {view === "library" ? (
-                    library.isPending ? (
-                      <SkeletonRows />
-                    ) : (
-                      <QueryState
-                        query={library}
-                        what="the benchmark library"
-                        empty={
-                          shown.length === 0 ? "No library entries match these filters." : null
+                    <QueryState
+                      query={library}
+                      rows={6}
+                      what="the benchmark library"
+                      empty={shown.length === 0 ? "No library entries match these filters." : null}
+                    >
+                      <EntryTable
+                        entries={shown}
+                        caption="Library benchmark entries"
+                        note={(e) =>
+                          mine.some((m) => overrides(m, e)) ? (
+                            <span className="mt-1 block text-micro text-ink-3">
+                              Replaced in this project by its own measurement
+                            </span>
+                          ) : null
                         }
-                      >
-                        <EntryTable
-                          entries={shown}
-                          caption="Library benchmark entries"
-                          note={(e) =>
-                            mine.some((m) => overrides(m, e)) ? (
-                              <span className="mt-1 block text-micro text-ink-3">
-                                Replaced in this project by its own measurement
-                              </span>
-                            ) : null
-                          }
-                        />
-                      </QueryState>
-                    )
-                  ) : own.isPending ? (
-                    <SkeletonRows />
+                      />
+                    </QueryState>
                   ) : (
-                    <QueryState query={own} what="this project's entries">
+                    <QueryState query={own} rows={3} what="this project's entries">
                       {mine.length === 0 ? (
                         <div className="flex flex-col items-start gap-3 rounded-panel border border-dashed border-line-strong p-8">
                           <EmptyDrawing />
