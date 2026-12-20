@@ -231,7 +231,10 @@ export function BenchmarksScreen({ org, slug }: { org: string; slug: string }) {
               </p>
             </div>
 
-            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-line bg-line sm:grid-cols-4">
+            <ul
+              aria-label="Summary"
+              className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-line bg-line sm:grid-cols-4"
+            >
               {[
                 {
                   label: "Library entries",
@@ -257,11 +260,11 @@ export function BenchmarksScreen({ org, slug }: { org: string; slug: string }) {
                       : `Replace ${String(replaced)} library entries`,
                 },
               ].map((r) => (
-                <div key={r.label} className="bg-surface px-5 py-4">
+                <li key={r.label} className="bg-surface px-5 py-4">
                   <Readout label={r.label} value={r.value} detail={r.detail} />
-                </div>
+                </li>
               ))}
-            </dl>
+            </ul>
 
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
               <section aria-label="Entries" className="flex min-w-0 flex-col gap-3">

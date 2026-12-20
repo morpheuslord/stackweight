@@ -25,6 +25,10 @@ const TEXT_PAIRS: [string, string][] = [
   ["band-mid", "band-mid-weak"],
   ["band-high", "band-high-weak"],
   ["band-high", "canvas"],
+  ["ink", "surface-2"],
+  ["band-low", "surface-2"],
+  ["band-mid", "surface-2"],
+  ["ink-2", "band-high-weak"],
   ["src-code", "surface-2"],
   ["src-variable", "surface-2"],
   ["src-default", "surface-2"],
@@ -53,6 +57,11 @@ const UI_PAIRS: [string, string][] = [
   ["series-4", "surface"],
   ["series-5", "surface"],
   ["series-6", "surface"],
+  // Benchmark method marks also sit on hovered and expanded rows.
+  ["series-2", "surface-2"],
+  ["series-3", "surface-2"],
+  ["series-4", "surface-2"],
+  ["series-6", "surface-2"],
 ];
 
 describe("token contrast (WCAG 2.2 AA)", () => {

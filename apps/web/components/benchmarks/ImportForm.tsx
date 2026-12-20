@@ -242,7 +242,7 @@ export function ImportForm({ projectId }: { projectId: string }) {
         <section
           aria-labelledby="import-preview-heading"
           aria-live="polite"
-          className="rounded-node border border-dashed border-accent bg-accent-weak/40 p-3"
+          className="rounded-node border border-dashed border-accent bg-surface-2 p-3"
         >
           <h3 id="import-preview-heading" className="text-caption font-semibold text-ink">
             {entries.length === 1 ? "1 entry read" : `${String(entries.length)} entries read`}, not

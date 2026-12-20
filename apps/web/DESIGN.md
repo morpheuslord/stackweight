@@ -104,6 +104,10 @@ Accessibility
   Enter opens the inspector, Escape clears it, and the search box jumps to a resource.
 - Tabs follow the WAI-ARIA pattern (arrow keys, Home, End); the drawer is a native modal
   dialog, so focus is trapped and returns to the opener.
+- axe runs in the unit tests (structure, names, roles, ARIA) on the main screens and in the
+  Playwright a11y spec (everything, contrast included) on every page in both themes.
+- Benchmark method marks (square, survey mark, delta, diamond) always print the method name
+  beside the shape.
 
 Copy
 ----

@@ -9,6 +9,10 @@ const PAGES = [
   "/atlas-team/p/dating-app/scans/scan_14",
   "/atlas-team/p/dating-app/definitions",
   "/atlas-team/p/dating-app/settings",
+  "/atlas-team/p/dating-app/benchmarks",
+  "/atlas-team/settings",
+  "/account",
+  "/admin",
 ];
 
 for (const path of PAGES) {

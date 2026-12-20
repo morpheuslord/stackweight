@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { STATIC_HEADERS } from "./lib/security/headers";
 
 /**
  * In production Caddy routes /api to the server on the same origin. For `pnpm dev` against
@@ -14,6 +15,8 @@ const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   typedRoutes: false,
+  // The CSP (with its per-request nonce) and HSTS are set in proxy.ts.
+  headers: () => Promise.resolve([{ source: "/:path*", headers: STATIC_HEADERS }]),
   ...(apiUrl
     ? {
         rewrites: () =>
