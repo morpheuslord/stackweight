@@ -155,7 +155,7 @@ class EstimateEngine:
         model = self._catalog.cost_model(resource.type)
         if model is None:
             if self._catalog.is_free(resource.type):
-                return ResourceState.FREE, None, []
+                return ResourceState.FREE, f"free: the catalog lists {resource.type} as free", []
             code = UnpricedReason.NO_COST_MODEL.value
             return ResourceState.UNPRICED, f"{code}: {resource.type}", []
         priced = self._price_model(model, resource, graph, usage.get(resource.address, {}))

@@ -6,6 +6,7 @@ monthly cost is exactly its quantity times its unit price (or its tiered cost).
 
 from __future__ import annotations
 
+import json
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
@@ -26,6 +27,7 @@ __all__ = [
     "Totals",
     "UnpricedReason",
     "UsageMap",
+    "estimate_json",
 ]
 
 type UsageMap = dict[str, dict[str, float | Unknown]]
@@ -167,7 +169,8 @@ class Estimate(_Model):
     Attributes:
         line_items: Every line item, sorted by address, category and component.
         resource_states: State per managed resource address.
-        resource_reasons: Why a resource is unpriced, free by derivation, or excluded.
+        resource_reasons: Why a resource is unpriced, free (listed as free, or its cost
+            carried by its parent) or excluded. Priced resources have no entry.
         totals: The expected monthly totals.
         coverage: Coverage counts and score.
         range_usd: Totals at the low and high usage multipliers, or ``None`` when not
@@ -187,3 +190,12 @@ class Estimate(_Model):
 
 
 ZERO = Decimal(0)
+
+
+def estimate_json(estimate: Estimate) -> str:
+    """Return the estimate as JSON with sorted keys, two-space indents and a final newline.
+
+    The same inputs and price snapshots give the same text, byte for byte.
+    """
+    data = estimate.model_dump(mode="json")
+    return json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"

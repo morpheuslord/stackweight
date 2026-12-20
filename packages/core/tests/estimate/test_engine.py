@@ -1,4 +1,3 @@
-import importlib.util
 import json
 from decimal import Decimal
 
@@ -12,12 +11,21 @@ from support.estimating import (
     make_catalog,
     resource,
 )
+from support.fixture_snapshot import DATING_APP_STACK, DATING_APP_USAGE, dating_app_snapshot
 
+from stackweight.catalog.loader import Catalog
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.engine import EstimateEngine
-from stackweight.estimate.model import ResourceState
+from stackweight.estimate.files import load_usage
+from stackweight.estimate.model import ResourceState, estimate_json
+from stackweight.graph.build import build_graph
+from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import AttrValue, Source, Unknown
+from stackweight.pricing.snapshot_source import SnapshotPriceSource
 from stackweight.pricing.source import InstanceSpec
+
+DATING_APP_PARSED = DATING_APP_STACK / "expected.parsed.json"
+DATING_APP_GOLDEN = DATING_APP_STACK / "expected.estimate.json"
 
 NO_ADJ = PricingAdjustments()
 
@@ -153,6 +161,7 @@ def test_no_cost_model_unpriced():
 def test_free_type_state_free():
     est = run([resource("aws_vpc.main")], free=["aws_vpc"])
     assert est.resource_states["aws_vpc.main"] is ResourceState.FREE
+    assert est.resource_reasons["aws_vpc.main"] == "free: the catalog lists aws_vpc as free"
     assert est.line_items == []
 
 
@@ -420,20 +429,17 @@ def test_deterministic_output():
     assert canonical(first) == canonical(second)
 
 
-def _has_graph_build() -> bool:
-    try:
-        return importlib.util.find_spec("stackweight.graph.build") is not None
-    except ModuleNotFoundError:
-        return False
+def test_golden_dating_app_estimate(tmp_path, request):
+    """The dating-app stack, priced with the fixture snapshot, matches the reviewed golden.
 
-
-@pytest.mark.xfail(
-    reason="golden estimate needs a fixture price snapshot; written with the estimate command",
-    strict=True,
-)
-def test_golden_dating_app_estimate():  # pragma: no cover - replaced by the golden test
-    assert _has_graph_build()
-    pytest.fail(
-        "write the dating-app golden estimate: "
-        "tests/fixtures/stacks/terraform/aws_dating_app/expected.estimate.json"
-    )
+    Regenerate with ``pytest --update-golden`` and review every changed line against the
+    fixture prices and usage.
+    """
+    catalog = Catalog.load_builtin()
+    stack = ParsedStack.model_validate_json(DATING_APP_PARSED.read_bytes())
+    prices = SnapshotPriceSource.load([dating_app_snapshot(tmp_path)])
+    usage = load_usage(DATING_APP_USAGE.read_text(encoding="utf-8"))
+    est = EstimateEngine(catalog, prices).estimate(build_graph(stack, catalog), usage, NO_ADJ)
+    if request.config.getoption("--update-golden"):
+        DATING_APP_GOLDEN.write_text(estimate_json(est), encoding="utf-8")
+    assert estimate_json(est) == DATING_APP_GOLDEN.read_text(encoding="utf-8")

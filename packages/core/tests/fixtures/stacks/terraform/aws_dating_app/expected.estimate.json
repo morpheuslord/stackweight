@@ -1,0 +1,631 @@
+{
+  "coverage": {
+    "counts": {
+      "excluded": 0,
+      "free": 26,
+      "priced": 7,
+      "priced_with_assumptions": 3,
+      "unpriced": 1
+    },
+    "score": 0.972972972972973,
+    "unpriced_reasons": {
+      "unknown_input": 1
+    }
+  },
+  "display": null,
+  "line_items": [
+    {
+      "address": "aws_cloudfront_distribution.media",
+      "alternatives": [],
+      "category": "usage",
+      "component_id": "data_out",
+      "flow": null,
+      "input_sources": {
+        "usage.bytes_out_per_month": "usage"
+      },
+      "monthly_usd": "17.00000",
+      "price_skus": [
+        "FIXTURE-CF-OUT-EU"
+      ],
+      "priced": true,
+      "quantity": "200.0",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "GB",
+      "unit_price_usd": "0.0850"
+    },
+    {
+      "address": "aws_cloudfront_distribution.media",
+      "alternatives": [],
+      "category": "usage",
+      "component_id": "https_requests",
+      "flow": null,
+      "input_sources": {
+        "usage.requests_per_month": "usage"
+      },
+      "monthly_usd": "6.00000000",
+      "price_skus": [
+        "FIXTURE-CF-HTTPS-EU"
+      ],
+      "priced": true,
+      "quantity": "5000000.0",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "request",
+      "unit_price_usd": "0.0000012"
+    },
+    {
+      "address": "aws_db_instance.main",
+      "alternatives": [],
+      "category": "fixed",
+      "component_id": "instance_hours",
+      "flow": null,
+      "input_sources": {
+        "engine": "code",
+        "instance_class": "variable",
+        "multi_az": "code"
+      },
+      "monthly_usd": "105.1200",
+      "price_skus": [
+        "FIXTURE-RDS-T3MEDIUM-PG-MAZ"
+      ],
+      "priced": true,
+      "quantity": "730",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "hour",
+      "unit_price_usd": "0.1440"
+    },
+    {
+      "address": "aws_db_instance.main",
+      "alternatives": [],
+      "category": "fixed",
+      "component_id": "storage",
+      "flow": null,
+      "input_sources": {
+        "allocated_storage": "variable",
+        "engine": "code",
+        "multi_az": "code",
+        "storage_type": "code"
+      },
+      "monthly_usd": "26.00000",
+      "price_skus": [
+        "FIXTURE-RDS-GP3-PG-MAZ"
+      ],
+      "priced": true,
+      "quantity": "100.0",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "GB-month",
+      "unit_price_usd": "0.2600"
+    },
+    {
+      "address": "aws_db_instance.main",
+      "alternatives": [],
+      "category": "usage",
+      "component_id": "backup_storage",
+      "flow": null,
+      "input_sources": {
+        "usage.backup_stored_bytes": "usage"
+      },
+      "monthly_usd": "4.75000",
+      "price_skus": [
+        "FIXTURE-RDS-BACKUP"
+      ],
+      "priced": true,
+      "quantity": "50.0",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "GB-month",
+      "unit_price_usd": "0.0950"
+    },
+    {
+      "address": "aws_eip.nat",
+      "alternatives": [],
+      "category": "fixed",
+      "component_id": "address_hours",
+      "flow": null,
+      "input_sources": {},
+      "monthly_usd": "3.6500",
+      "price_skus": [
+        "FIXTURE-VPC-PUBLIC-IPV4"
+      ],
+      "priced": true,
+      "quantity": "730",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "hour",
+      "unit_price_usd": "0.0050"
+    },
+    {
+      "address": "aws_instance.api[0]",
+      "alternatives": [],
+      "category": "fixed",
+      "component_id": "instance_hours",
+      "flow": null,
+      "input_sources": {
+        "instance_type": "variable",
+        "operating_system": "assumed",
+        "tenancy": "default"
+      },
+      "monthly_usd": "32.8500",
+      "price_skus": [
+        "FIXTURE-EC2-T3MEDIUM-LINUX"
+      ],
+      "priced": true,
+      "quantity": "730",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "hour",
+      "unit_price_usd": "0.0450"
+    },
+    {
+      "address": "aws_instance.api[0]",
+      "alternatives": [],
+      "category": "usage",
+      "component_id": "cpu_credits",
+      "flow": null,
+      "input_sources": {
+        "instance_type": "variable",
+        "operating_system": "assumed",
+        "usage.cpu_credit_vcpu_hours_per_month": "usage"
+      },
+      "monthly_usd": "0",
+      "price_skus": [
+        "FIXTURE-EC2-CPUCREDITS-T3"
+      ],
+      "priced": true,
+      "quantity": "0.0",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "vCPU-hour",
+      "unit_price_usd": "0.0500"
+    },
+    {
+      "address": "aws_instance.api[0]",
+      "alternatives": [],
+      "category": "hidden",
+      "component_id": "root_volume_storage",
+      "flow": null,
+      "input_sources": {
+        "root_block_device": "code"
+      },
+      "monthly_usd": "2.64000",
+      "price_skus": [
+        "FIXTURE-EBS-GP3"
+      ],
+      "priced": true,
+      "quantity": "30.0",
+      "reason": null,
+      "rule_id": "aws.ebs_root_volumes",
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "GB-month",
+      "unit_price_usd": "0.0880"
+    },
+    {
+      "address": "aws_instance.api[1]",
+      "alternatives": [],
+      "category": "fixed",
+      "component_id": "instance_hours",
+      "flow": null,
+      "input_sources": {
+        "instance_type": "variable",
+        "operating_system": "assumed",
+        "tenancy": "default"
+      },
+      "monthly_usd": "32.8500",
+      "price_skus": [
+        "FIXTURE-EC2-T3MEDIUM-LINUX"
+      ],
+      "priced": true,
+      "quantity": "730",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "hour",
+      "unit_price_usd": "0.0450"
+    },
+    {
+      "address": "aws_instance.api[1]",
+      "alternatives": [],
+      "category": "usage",
+      "component_id": "cpu_credits",
+      "flow": null,
+      "input_sources": {
+        "instance_type": "variable",
+        "operating_system": "assumed",
+        "usage.cpu_credit_vcpu_hours_per_month": "usage"
+      },
+      "monthly_usd": "0",
+      "price_skus": [
+        "FIXTURE-EC2-CPUCREDITS-T3"
+      ],
+      "priced": true,
+      "quantity": "0.0",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "vCPU-hour",
+      "unit_price_usd": "0.0500"
+    },
+    {
+      "address": "aws_instance.api[1]",
+      "alternatives": [],
+      "category": "hidden",
+      "component_id": "root_volume_storage",
+      "flow": null,
+      "input_sources": {
+        "root_block_device": "code"
+      },
+      "monthly_usd": "2.64000",
+      "price_skus": [
+        "FIXTURE-EBS-GP3"
+      ],
+      "priced": true,
+      "quantity": "30.0",
+      "reason": null,
+      "rule_id": "aws.ebs_root_volumes",
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "GB-month",
+      "unit_price_usd": "0.0880"
+    },
+    {
+      "address": "aws_instance.api[2]",
+      "alternatives": [],
+      "category": "fixed",
+      "component_id": "instance_hours",
+      "flow": null,
+      "input_sources": {
+        "instance_type": "variable",
+        "operating_system": "assumed",
+        "tenancy": "default"
+      },
+      "monthly_usd": "32.8500",
+      "price_skus": [
+        "FIXTURE-EC2-T3MEDIUM-LINUX"
+      ],
+      "priced": true,
+      "quantity": "730",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "hour",
+      "unit_price_usd": "0.0450"
+    },
+    {
+      "address": "aws_instance.api[2]",
+      "alternatives": [],
+      "category": "usage",
+      "component_id": "cpu_credits",
+      "flow": null,
+      "input_sources": {
+        "instance_type": "variable",
+        "operating_system": "assumed",
+        "usage.cpu_credit_vcpu_hours_per_month": "usage"
+      },
+      "monthly_usd": "0.60000",
+      "price_skus": [
+        "FIXTURE-EC2-CPUCREDITS-T3"
+      ],
+      "priced": true,
+      "quantity": "12.0",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "vCPU-hour",
+      "unit_price_usd": "0.0500"
+    },
+    {
+      "address": "aws_instance.api[2]",
+      "alternatives": [],
+      "category": "hidden",
+      "component_id": "root_volume_storage",
+      "flow": null,
+      "input_sources": {
+        "root_block_device": "code"
+      },
+      "monthly_usd": "2.64000",
+      "price_skus": [
+        "FIXTURE-EBS-GP3"
+      ],
+      "priced": true,
+      "quantity": "30.0",
+      "reason": null,
+      "rule_id": "aws.ebs_root_volumes",
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "GB-month",
+      "unit_price_usd": "0.0880"
+    },
+    {
+      "address": "aws_lb.api",
+      "alternatives": [],
+      "category": "fixed",
+      "component_id": "application_hours",
+      "flow": null,
+      "input_sources": {
+        "load_balancer_type": "code"
+      },
+      "monthly_usd": "18.2500",
+      "price_skus": [
+        "FIXTURE-ALB-HOURS"
+      ],
+      "priced": true,
+      "quantity": "730",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "hour",
+      "unit_price_usd": "0.0250"
+    },
+    {
+      "address": "aws_lb.api",
+      "alternatives": [],
+      "category": "hidden",
+      "component_id": "application_lcu",
+      "flow": null,
+      "input_sources": {
+        "load_balancer_type": "code",
+        "usage.active_connections": "usage",
+        "usage.bytes_processed_per_month": "usage",
+        "usage.new_connections_per_s": "usage",
+        "usage.rule_evaluations_per_s": "usage"
+      },
+      "monthly_usd": "4.67200",
+      "price_skus": [
+        "FIXTURE-ALB-LCU"
+      ],
+      "priced": true,
+      "quantity": "584.0",
+      "reason": null,
+      "rule_id": "aws.lb_capacity_units",
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "LCU-hour",
+      "unit_price_usd": "0.0080"
+    },
+    {
+      "address": "aws_lb.api",
+      "alternatives": [],
+      "category": "hidden",
+      "component_id": "load_balancer_node_addresses",
+      "flow": null,
+      "input_sources": {
+        "internal": "default",
+        "load_balancer_type": "code",
+        "subnets": "unknown"
+      },
+      "monthly_usd": null,
+      "price_skus": [],
+      "priced": false,
+      "quantity": null,
+      "reason": "unknown_input: known after apply: aws_subnet.public_a.id; known after apply: aws_subnet.public_b.id",
+      "rule_id": "aws.public_ipv4",
+      "snapshot_id": null,
+      "unit": "hour",
+      "unit_price_usd": null
+    },
+    {
+      "address": "aws_nat_gateway.a",
+      "alternatives": [],
+      "category": "fixed",
+      "component_id": "hours",
+      "flow": null,
+      "input_sources": {},
+      "monthly_usd": "35.0400",
+      "price_skus": [
+        "FIXTURE-NAT-HOURS"
+      ],
+      "priced": true,
+      "quantity": "730",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "hour",
+      "unit_price_usd": "0.0480"
+    },
+    {
+      "address": "aws_s3_bucket.media",
+      "alternatives": [],
+      "category": "usage",
+      "component_id": "get_requests",
+      "flow": null,
+      "input_sources": {
+        "usage.get_requests_per_month": "usage"
+      },
+      "monthly_usd": "0.80000000",
+      "price_skus": [
+        "FIXTURE-S3-TIER2"
+      ],
+      "priced": true,
+      "quantity": "2000000.0",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "request",
+      "unit_price_usd": "4E-7"
+    },
+    {
+      "address": "aws_s3_bucket.media",
+      "alternatives": [],
+      "category": "usage",
+      "component_id": "put_requests",
+      "flow": null,
+      "input_sources": {
+        "usage.put_requests_per_month": "usage"
+      },
+      "monthly_usd": "1.0000000",
+      "price_skus": [
+        "FIXTURE-S3-TIER1"
+      ],
+      "priced": true,
+      "quantity": "200000.0",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "request",
+      "unit_price_usd": "0.000005"
+    },
+    {
+      "address": "aws_s3_bucket.media",
+      "alternatives": [],
+      "category": "usage",
+      "component_id": "standard_storage",
+      "flow": null,
+      "input_sources": {
+        "usage.stored_bytes": "usage"
+      },
+      "monthly_usd": "11.50000",
+      "price_skus": [
+        "FIXTURE-S3-STANDARD"
+      ],
+      "priced": true,
+      "quantity": "500.0",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "GB-month",
+      "unit_price_usd": "0.0230"
+    },
+    {
+      "address": "module.logs.aws_cloudwatch_log_group.this[\"alb\"]",
+      "alternatives": [],
+      "category": "usage",
+      "component_id": "storage",
+      "flow": null,
+      "input_sources": {
+        "usage.log_stored_bytes": "usage"
+      },
+      "monthly_usd": null,
+      "price_skus": [],
+      "priced": false,
+      "quantity": null,
+      "reason": "unknown_input: usage figure log_stored_bytes is not set for module.logs.aws_cloudwatch_log_group.this[\"alb\"]",
+      "rule_id": null,
+      "snapshot_id": null,
+      "unit": "GB-month",
+      "unit_price_usd": null
+    },
+    {
+      "address": "module.logs.aws_cloudwatch_log_group.this[\"api\"]",
+      "alternatives": [],
+      "category": "usage",
+      "component_id": "storage",
+      "flow": null,
+      "input_sources": {
+        "usage.log_stored_bytes": "usage"
+      },
+      "monthly_usd": "0.60000",
+      "price_skus": [
+        "FIXTURE-CW-LOG-STORAGE"
+      ],
+      "priced": true,
+      "quantity": "20.0",
+      "reason": null,
+      "rule_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "unit": "GB-month",
+      "unit_price_usd": "0.0300"
+    }
+  ],
+  "range_usd": [
+    "327.375400000",
+    "364.913000000"
+  ],
+  "resource_reasons": {
+    "aws_cloudfront_origin_access_control.media": "free: the catalog lists aws_cloudfront_origin_access_control as free",
+    "aws_db_instance.main#standby": "cost carried by parent aws_db_instance.main",
+    "aws_db_subnet_group.main": "free: the catalog lists aws_db_subnet_group as free",
+    "aws_instance.api[0]#root_volume": "cost carried by parent aws_instance.api[0]",
+    "aws_instance.api[1]#root_volume": "cost carried by parent aws_instance.api[1]",
+    "aws_instance.api[2]#root_volume": "cost carried by parent aws_instance.api[2]",
+    "aws_internet_gateway.main": "free: the catalog lists aws_internet_gateway as free",
+    "aws_lb.api#node[\"eu-west-1a\"]": "cost carried by parent aws_lb.api",
+    "aws_lb.api#node[\"eu-west-1b\"]": "cost carried by parent aws_lb.api",
+    "aws_lb_listener.http": "free: the catalog lists aws_lb_listener as free",
+    "aws_lb_target_group.api": "free: the catalog lists aws_lb_target_group as free",
+    "aws_lb_target_group_attachment.api[0]": "free: the catalog lists aws_lb_target_group_attachment as free",
+    "aws_lb_target_group_attachment.api[1]": "free: the catalog lists aws_lb_target_group_attachment as free",
+    "aws_lb_target_group_attachment.api[2]": "free: the catalog lists aws_lb_target_group_attachment as free",
+    "aws_route_table.private": "free: the catalog lists aws_route_table as free",
+    "aws_route_table_association.private[\"a\"]": "free: the catalog lists aws_route_table_association as free",
+    "aws_route_table_association.private[\"b\"]": "free: the catalog lists aws_route_table_association as free",
+    "aws_s3_bucket_lifecycle_configuration.media": "free: the catalog lists aws_s3_bucket_lifecycle_configuration as free",
+    "aws_security_group.alb": "free: the catalog lists aws_security_group as free",
+    "aws_security_group.api": "free: the catalog lists aws_security_group as free",
+    "aws_security_group.db": "free: the catalog lists aws_security_group as free",
+    "aws_subnet.private_a": "free: the catalog lists aws_subnet as free",
+    "aws_subnet.private_b": "free: the catalog lists aws_subnet as free",
+    "aws_subnet.public_a": "free: the catalog lists aws_subnet as free",
+    "aws_subnet.public_b": "free: the catalog lists aws_subnet as free",
+    "aws_vpc.main": "free: the catalog lists aws_vpc as free",
+    "module.logs.aws_cloudwatch_log_group.this[\"alb\"]": "unknown_input: usage figure log_stored_bytes is not set for module.logs.aws_cloudwatch_log_group.this[\"alb\"]"
+  },
+  "resource_states": {
+    "aws_cloudfront_distribution.media": "priced",
+    "aws_cloudfront_origin_access_control.media": "free",
+    "aws_db_instance.main": "priced",
+    "aws_db_instance.main#standby": "free",
+    "aws_db_subnet_group.main": "free",
+    "aws_eip.nat": "priced",
+    "aws_instance.api[0]": "priced_with_assumptions",
+    "aws_instance.api[0]#root_volume": "free",
+    "aws_instance.api[1]": "priced_with_assumptions",
+    "aws_instance.api[1]#root_volume": "free",
+    "aws_instance.api[2]": "priced_with_assumptions",
+    "aws_instance.api[2]#root_volume": "free",
+    "aws_internet_gateway.main": "free",
+    "aws_lb.api": "priced",
+    "aws_lb.api#node[\"eu-west-1a\"]": "free",
+    "aws_lb.api#node[\"eu-west-1b\"]": "free",
+    "aws_lb_listener.http": "free",
+    "aws_lb_target_group.api": "free",
+    "aws_lb_target_group_attachment.api[0]": "free",
+    "aws_lb_target_group_attachment.api[1]": "free",
+    "aws_lb_target_group_attachment.api[2]": "free",
+    "aws_nat_gateway.a": "priced",
+    "aws_route_table.private": "free",
+    "aws_route_table_association.private[\"a\"]": "free",
+    "aws_route_table_association.private[\"b\"]": "free",
+    "aws_s3_bucket.media": "priced",
+    "aws_s3_bucket_lifecycle_configuration.media": "free",
+    "aws_security_group.alb": "free",
+    "aws_security_group.api": "free",
+    "aws_security_group.db": "free",
+    "aws_subnet.private_a": "free",
+    "aws_subnet.private_b": "free",
+    "aws_subnet.public_a": "free",
+    "aws_subnet.public_b": "free",
+    "aws_vpc.main": "free",
+    "module.logs.aws_cloudwatch_log_group.this[\"alb\"]": "unpriced",
+    "module.logs.aws_cloudwatch_log_group.this[\"api\"]": "priced"
+  },
+  "snapshot_ids": {
+    "aws": "aws-20261201T000000Z-f9b747dc0c9c"
+  },
+  "totals": {
+    "by_category": {
+      "fixed": "286.61000",
+      "hidden": "12.59200",
+      "usage": "42.25000000"
+    },
+    "by_provider": {
+      "aws": "341.45200000"
+    },
+    "by_service": {
+      "AmazonCloudFront": "23.00000000",
+      "AmazonCloudWatch": "0.60000",
+      "AmazonEC2": "165.03200",
+      "AmazonRDS": "135.87000",
+      "AmazonS3": "13.30000000",
+      "AmazonVPC": "3.6500"
+    },
+    "total_usd": "341.45200000"
+  }
+}

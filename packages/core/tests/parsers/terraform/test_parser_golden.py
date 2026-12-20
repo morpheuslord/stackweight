@@ -19,6 +19,7 @@ from stackweight.parsers.terraform.parser import TerraformParser
 FIX = Path(__file__).parents[2] / "fixtures" / "stacks" / "terraform"
 FIXED = datetime(2026, 12, 1, tzinfo=UTC)
 GOLDEN = "expected.parsed.json"
+GOLDENS = "expected.*.json"  # every golden file kept next to a fixture stack
 CASES = [
     "aws_dating_app",
     "azure_web",
@@ -28,9 +29,9 @@ CASES = [
 
 
 def parse_fixture(name: str, tmp_path: Path, options: ParseOptions | None = None) -> ParsedStack:
-    """Copy a fixture without its golden file and parse it with a fixed clock."""
+    """Copy a fixture without its golden files and parse it with a fixed clock."""
     work = tmp_path / "stack"
-    shutil.copytree(FIX / name, work, ignore=shutil.ignore_patterns(GOLDEN))
+    shutil.copytree(FIX / name, work, ignore=shutil.ignore_patterns(GOLDENS))
     parser = TerraformParser(clock=lambda: FIXED)
     stack = parser.parse(work, options or ParseOptions())
     return stack.model_copy(update={"created_at": FIXED, "tool_version": "test"})
@@ -117,7 +118,7 @@ def test_reference_cycle_warns_and_keeps_resources(tmp_path: Path) -> None:
 
 def test_catalog_assumption_marks_attribute_assumed(tmp_path: Path) -> None:
     work = tmp_path / "stack"
-    shutil.copytree(FIX / "edge_cases/data_sources", work, ignore=shutil.ignore_patterns(GOLDEN))
+    shutil.copytree(FIX / "edge_cases/data_sources", work, ignore=shutil.ignore_patterns(GOLDENS))
     zones = {"names": ["us-east-1a", "us-east-1b", "us-east-1c"]}
     parser = TerraformParser(catalog_assumptions={"aws_availability_zones": zones})
     stack = parser.parse(work, ParseOptions())

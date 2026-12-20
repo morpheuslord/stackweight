@@ -1,0 +1,101 @@
+"""Plain-text rendering of an estimate for ``stackweight estimate --format table``."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from decimal import Decimal
+from typing import Final
+
+from stackweight.estimate.model import Estimate, LineItem, ResourceState
+
+__all__ = ["render_table"]
+
+HEADERS: Final = ("RESOURCE", "COMPONENT", "CATEGORY", "QUANTITY", "MONTHLY USD")
+_RIGHT: Final = frozenset({3, 4})
+"""Columns aligned to the right (quantity and cost)."""
+
+_STATE_WORDS: Final = (
+    (ResourceState.PRICED, "priced"),
+    (ResourceState.PRICED_WITH_ASSUMPTIONS, "with assumptions"),
+    (ResourceState.FREE, "free"),
+    (ResourceState.UNPRICED, "not priced"),
+    (ResourceState.EXCLUDED, "excluded"),
+)
+
+
+def money(value: Decimal) -> str:
+    """Return a US dollar amount with two decimal places."""
+    return f"{value:.2f}"
+
+
+def _quantity(item: LineItem) -> str:
+    if item.quantity is None:
+        return "-"
+    text = f"{item.quantity:.4f}".rstrip("0").rstrip(".")
+    return f"{text} {item.unit}" if item.unit else text
+
+
+def _row(item: LineItem) -> tuple[str, ...]:
+    cost = money(item.monthly_usd) if item.monthly_usd is not None else "-"
+    return (item.address, item.component_id, item.category, _quantity(item), cost)
+
+
+def _grid(rows: Sequence[tuple[str, ...]]) -> list[str]:
+    widths = [max(len(r[i]) for r in rows) for i in range(len(HEADERS))]
+    lines = []
+    for row in rows:
+        cells = [
+            cell.rjust(widths[i]) if i in _RIGHT else cell.ljust(widths[i])
+            for i, cell in enumerate(row)
+        ]
+        lines.append("  ".join(cells).rstrip())
+    return lines
+
+
+def _coverage(estimate: Estimate) -> str:
+    counts = estimate.coverage.counts
+    parts = ", ".join(f"{counts.get(state, 0)} {word}" for state, word in _STATE_WORDS)
+    return f"Coverage: {estimate.coverage.score:.0%} of resources ({parts})"
+
+
+def _not_priced(estimate: Estimate) -> list[str]:
+    lines = [
+        f"  {address}: {estimate.resource_reasons.get(address, 'no reason recorded')}"
+        for address, state in estimate.resource_states.items()
+        if state is ResourceState.UNPRICED
+    ]
+    unpriced = {a for a, s in estimate.resource_states.items() if s is ResourceState.UNPRICED}
+    lines.extend(
+        f"  {item.address} ({item.rule_id or item.component_id}): {item.reason}"
+        for item in estimate.line_items
+        if not item.priced and item.address not in unpriced
+    )
+    return ["Not priced:", *lines] if lines else []
+
+
+def render_table(estimate: Estimate) -> str:
+    """Render line items as aligned columns followed by totals, coverage and snapshots.
+
+    Args:
+        estimate: The estimate to show.
+
+    Returns:
+        The text, ending with a newline.
+    """
+    lines = _grid([HEADERS, *(_row(item) for item in estimate.line_items)])
+    lines.append("")
+    lines.append(f"Total: {money(estimate.totals.total_usd)} USD per month")
+    if estimate.range_usd is not None:
+        low, high = estimate.range_usd
+        lines.append(f"Range: {money(low)} to {money(high)} USD per month")
+    if (display := estimate.display) is not None:
+        low, high = display.range
+        lines.append(
+            f"In {display.code}: {display.total:.2f} ({low:.2f} to {high:.2f}), {display.note}"
+        )
+    lines.append(_coverage(estimate))
+    lines.extend(_not_priced(estimate))
+    if estimate.snapshot_ids:
+        snapshots = ", ".join(f"{p} {s}" for p, s in estimate.snapshot_ids.items())
+        lines.append(f"Prices: {snapshots}")
+    return "\n".join(lines) + "\n"

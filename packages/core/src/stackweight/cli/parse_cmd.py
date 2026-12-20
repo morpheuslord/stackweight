@@ -58,6 +58,44 @@ def _var_file(text: str) -> Path:
     return path
 
 
+VarFiles = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--var-file",
+        help="Terraform variable file. A path found from the current directory is used "
+        "as given; otherwise it is looked up from each Terraform root inside the stack.",
+    ),
+]
+Vars = Annotated[
+    list[str] | None,
+    typer.Option("--var", help="Terraform variable as key=value; wins over every file."),
+]
+Workspace = Annotated[str, typer.Option("--workspace", help="Value of terraform.workspace.")]
+ExtraVars = Annotated[
+    list[str] | None,
+    typer.Option("--extra-var", help="Ansible extra var as key=value; wins over every file."),
+]
+
+
+def parse_options(
+    var_file: list[str] | None,
+    var: list[str] | None,
+    workspace: str,
+    extra_var: list[str] | None,
+) -> ParseOptions:
+    """Build parse options from the command-line values.
+
+    Raises:
+        typer.BadParameter: An assignment or an absolute variable file is not valid.
+    """
+    return ParseOptions(
+        var_files=[_var_file(f) for f in var_file or []],
+        var_overrides=dict(parse_assignment(v) for v in var or []),
+        workspace=workspace,
+        extra_vars=dict(parse_assignment(v) for v in extra_var or []),
+    )
+
+
 def parse_cmd(
     path: Annotated[
         Path,
@@ -66,35 +104,15 @@ def parse_cmd(
         ),
     ],
     out: Annotated[Path, typer.Option("--out", help="File to write the ParsedStack JSON to.")],
-    var_file: Annotated[
-        list[str] | None,
-        typer.Option(
-            "--var-file",
-            help="Terraform variable file. A path found from the current directory is used "
-            "as given; otherwise it is looked up from each Terraform root inside the stack.",
-        ),
-    ] = None,
-    var: Annotated[
-        list[str] | None,
-        typer.Option("--var", help="Terraform variable as key=value; wins over every file."),
-    ] = None,
-    workspace: Annotated[
-        str, typer.Option("--workspace", help="Value of terraform.workspace.")
-    ] = "default",
-    extra_var: Annotated[
-        list[str] | None,
-        typer.Option("--extra-var", help="Ansible extra var as key=value; wins over every file."),
-    ] = None,
+    var_file: VarFiles = None,
+    var: Vars = None,
+    workspace: Workspace = "default",
+    extra_var: ExtraVars = None,
 ) -> None:
     """Parse a Terraform or Ansible stack into a ParsedStack JSON file."""
-    options = ParseOptions(
-        var_files=[_var_file(f) for f in var_file or []],
-        var_overrides=dict(parse_assignment(v) for v in var or []),
-        workspace=workspace,
-        extra_vars=dict(parse_assignment(v) for v in extra_var or []),
-    )
+    options = parse_options(var_file, var, workspace, extra_var)
     try:
-        stack = _parse(path, options)
+        stack = parse_path(path, options)
     except (StackweightError, NotADirectoryError) as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=EXIT_STACK_ERROR) from None
@@ -110,7 +128,13 @@ def parse_cmd(
     )
 
 
-def _parse(path: Path, options: ParseOptions) -> ParsedStack:
+def parse_path(path: Path, options: ParseOptions) -> ParsedStack:
+    """Parse a stack directory, or a zip archive extracted into a temporary directory.
+
+    Raises:
+        StackweightError: The stack has no Terraform or Ansible files, or the zip is rejected.
+        NotADirectoryError: ``path`` is a file that is not a zip archive.
+    """
     if path.is_dir():
         return parse_stack(path, options, allow_external_var_files=True)
     if not zipfile.is_zipfile(path):

@@ -1,0 +1,25 @@
+# Monthly usage for the aws_dating_app fixture stack. The figures are made up for tests.
+# The "alb" log group has no figure on purpose, so the golden estimate shows how a
+# resource with a missing usage figure is reported.
+aws_cloudfront_distribution.media:
+  bytes_out_per_month: 200 GiB
+  requests_per_month: 5000000
+aws_db_instance.main:
+  backup_stored_bytes: 50 GiB
+aws_instance.api[0]:
+  cpu_credit_vcpu_hours_per_month: 0
+aws_instance.api[1]:
+  cpu_credit_vcpu_hours_per_month: 0
+aws_instance.api[2]:
+  cpu_credit_vcpu_hours_per_month: 12
+aws_lb.api:
+  active_connections: 500
+  bytes_processed_per_month: 100 GiB
+  new_connections_per_s: 20
+  rule_evaluations_per_s: 50
+aws_s3_bucket.media:
+  stored_bytes: 500 GiB
+  get_requests_per_month: 2000000
+  put_requests_per_month: 200000
+module.logs.aws_cloudwatch_log_group.this["api"]:
+  log_stored_bytes: 20 GiB
