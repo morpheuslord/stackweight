@@ -5,9 +5,9 @@ files that build and deploy them.
 
 | Part | Path | What it does | Status |
 |---|---|---|---|
-| Core engine | `packages/core` | Ingestion, parsers, resource graph, expressions, catalog, estimate and load engines, CLI. Published to PyPI as `stackweight` from the first release. | Built: ingestion, Terraform and Ansible parsers, models, expressions, catalog, price fetchers and snapshots, estimate engine, load engine and benchmark library, scenarios. The scan agent command is planned. |
-| Server | `apps/server` | FastAPI API, authentication, RBAC, PostgreSQL, Redis, background jobs | Built: sign-in with TOTP and OpenID Connect, organisations, teams, projects, RBAC, agent keys, audit log, scan ingestion with Dramatiq workers, scenarios and evaluations (estimate only), price storage and scheduled refreshes. Load results in evaluations are planned. |
-| Web app | `apps/web` | Next.js workspace with the infrastructure diagram and charts | Sign-in, account, organisation and project screens use the server; the scan workspace and definitions editor run on mock data. |
+| Core engine | `packages/core` | Ingestion, parsers, resource graph, expressions, catalog, estimate and load engines, CLI and scan agent. Published to PyPI as `stackweight` from the first release. | Built: ingestion, Terraform and Ansible parsers, models, expressions, catalog, price fetchers and snapshots, estimate engine, load engine and benchmark library, scenarios, and the scan agent with standalone executables. |
+| Server | `apps/server` | FastAPI API, authentication, RBAC, PostgreSQL, Redis, background jobs | Built: sign-in with TOTP and OpenID Connect, organisations, teams, projects, RBAC, agent keys, audit log, scan ingestion with Dramatiq workers, scenarios and evaluations with load results and sweeps, definitions, benchmarks, catalog options, price storage and scheduled refreshes. |
+| Web app | `apps/web` | Next.js workspace with the infrastructure diagram and charts | Sign-in, account, organisation and project screens, uploads, the scan workspace and scenarios use the server; see the web guide for screens that still run on mock data. |
 | Deployment | `docker`, `deploy/compose` | Container images and a Docker Compose stack for one machine | Built; images are published from the first release. |
 
 ## Data flow

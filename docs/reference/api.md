@@ -133,16 +133,87 @@ scenario from it to change things.
 
 **Evaluation results.** An evaluation is identified by the hash of everything it depends
 on: the parsed stack, the scenario content, the pricing adjustments, the price snapshot of
-each provider and the engine version. Evaluating the same inputs again returns the stored
-result with `cached: true`. `sweep_status` says whether a load sweep is `pending` (queued),
-`ready`, `unavailable` (the engine cannot compute one) or `not_requested`.
+each provider, the definition set source, the project's benchmark entries and the engine
+version. Evaluating the same inputs again returns the stored result with `cached: true`.
+`sweep_status` says whether a load sweep is `pending` (queued), `ready`, `unavailable` (the
+project has no definitions, so there is no load to sweep) or `not_requested`.
 
-The current engine estimates cost only. Usage-based costs stay unpriced with a note until
-the load engine is connected; the response's `notes` say so.
+An evaluation runs the load engine when the project has a definition set, then prices the
+stack with the usage the load produced. The response holds:
+
+- `estimate`: line items, totals, resource states and coverage.
+- `load`: demand and flows (`routing`), demand against capacity per resource and dimension
+  (`utilisation`, with the benchmark entry each capacity came from), `bottlenecks` ranked by
+  peak utilisation with the driver scale at which each saturates (`saturation_scale`), the
+  `division` of operations and monthly cost per action and resource, monthly `usage` per
+  address, the derivation `trace` and `diagnostics`. `null` without definitions.
+- `sweep`: utilisation and monthly cost at a series of driver scales. Interactive
+  evaluations leave it out; after a saved scenario is evaluated, a background job computes
+  it and `GET /evaluations/{evaluation_id}` returns it.
+- `notes`: what the evaluation could not do, such as changes for addresses the scan does not
+  hold (ignored) or a project without definitions (no load, usage-based costs unpriced).
+
+**Which definitions an evaluation uses.** The version the scenario names in
+`definition_set_version_id`; otherwise the newest version of the project's default set
+(`default_definition_set_id` in the project settings); otherwise the newest version of the
+project's only set. A project with no set is evaluated for cost only. A scenario that names
+a version from another project gets 409.
+
+Interactive evaluations run in a pool of worker processes (`EVAL_WORKERS`,
+`EVAL_PROCESSES`), so a slow evaluation does not hold up other requests.
 
 **CSV export columns:** `address,type,component,category,quantity,unit,unit_price_usd,`
 `monthly_usd,state,reason,sku`. Text cells that a spreadsheet would read as a formula are
 prefixed with `'`.
+
+### Definitions
+
+| Method and path | Permission | Purpose |
+|---|---|---|
+| `GET,POST /projects/{project_id}/definition-sets` | `project.read` / `definitions.write` | List the project's definition sets, and create one with its first version (`{name, source_yaml}`) |
+| `GET,PUT /definition-sets/{set_id}` | `project.read` / `definitions.write` | One set with its newest version in full and a list of every version; `PUT {source_yaml, name?}` stores the next version |
+| `GET /definition-sets/{set_id}/versions/{version}` | `project.read` | One saved version with its YAML |
+| `POST /definition-sets/validate` | session; `scan.read` on `scan_id` | Check `{source_yaml, scan_id?}` without saving |
+
+Every save compiles the YAML first and stores a new version only when it has no errors;
+earlier versions are kept, so scenarios that name one still evaluate the same way. A set
+with errors gets 422 with `code: "invalid_definitions"` and `diagnostics`, a list of
+`{level, path, message}` such as `{"level": "error", "path": "actions.send_message.rate",
+"message": "..."}`. Warnings are saved with the version and returned in `latest.warnings`.
+Sources over `MAX_DEFINITIONS_BYTES` get 413; a taken name gets 409.
+
+Validation returns `{valid, diagnostics}` with status 200 whether or not the set has errors.
+With `scan_id`, every relation target that matches no resource of that scan is a warning,
+and relations that route around a cycle of the scan's resources are errors.
+
+### Benchmarks
+
+| Method and path | Permission | Purpose |
+|---|---|---|
+| `GET /benchmarks?type=&dimension=` | session | The shipped library, each entry with its source |
+| `GET /projects/{project_id}/benchmarks?type=&dimension=` | `project.read` | The project's imported results, then the library under them |
+| `POST /projects/{project_id}/benchmarks/import` | `benchmarks.import` | Import a tool's output as the project's results |
+| `DELETE /projects/{project_id}/benchmarks/{entry_id}` | `benchmarks.import` | Remove one imported entry |
+
+Each item of the project list is `{scope, shadowed, entry}`: `scope` is `project` or
+`library`, and `shadowed` is true for a library entry when a project entry applies to every
+resource it applies to, so the library figure is not used in this project.
+
+**Importing results.** Send `multipart/form-data` with:
+
+- `file`: the tool's output: pgbench or sysbench text, a k6 JSON summary
+  (`--summary-export` or `handleSummary`), or JMeter CSV results or a saved Summary or
+  Aggregate Report.
+- `tool`: `pgbench`, `sysbench`, `k6` or `jmeter`.
+- `match`: a JSON object naming the configuration that was tested, with at least
+  `provider` and `type`, for example
+  `{"provider": "aws", "type": "aws_db_instance", "instance_class": "db.r6g.large"}`.
+- `retrieved` (optional): the day of the run, `YYYY-MM-DD`; today when left out.
+
+The figures become `user_measured` entries that override the library for resources
+matching `match`, and are used by the project's next evaluations. Importing the same run
+again replaces its entries. Files over `MAX_BENCHMARK_IMPORT_BYTES` get 413; output that
+cannot be read gets 422 with the reason.
 
 ### Pricing
 

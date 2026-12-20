@@ -143,8 +143,18 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - Scan, diagram view, unknowns, scenario, evaluation, compare and CSV or JSON export
   endpoints. Scenarios use `ETag` and `If-Match`, and a stale edit gets 409 with the
   current version.
-- Evaluation behind a small engine interface, estimate only for now, with results stored
-  and reused by input hash.
+- Evaluation behind a small engine interface, with results stored and reused by input hash.
+- Server evaluations run the core evaluator: load results with utilisation, bottlenecks and
+  saturation scales are stored and returned when the project has a definition set, usage
+  from the load is priced, and the sweep is computed by a background job. Interactive
+  evaluations run in a pool of worker processes (`EVAL_PROCESSES`, `EVAL_WORKERS`).
+  Scenario changes for addresses the scan does not hold are ignored and listed in `notes`.
+- Definition set endpoints: versioned sets per project, compiled before each save, with
+  compile errors returned as 422 problem details with `diagnostics`, and validation without
+  saving, against a scan's resources when one is named (`MAX_DEFINITIONS_BYTES`).
+- Benchmark endpoints: the shipped library, a project's imported results layered over it,
+  and imports of pgbench, sysbench, k6 and JMeter output as `user_measured` entries
+  (`MAX_BENCHMARK_IMPORT_BYTES`).
 - Price storage in PostgreSQL: snapshot refresh from the provider price lists, snapshot file
   import, a scheduler that queues refreshes, `GET /pricing/status`, `POST /pricing/refresh`,
   `POST /pricing/import`, and the `stackweight-server pricing` commands.
