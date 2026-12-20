@@ -153,3 +153,71 @@ returns an `Estimate`. `usage` maps a resource address to monthly usage figures 
   `display` holds the total and range in the display currency with the note
   `converted at <rate> on <date>`; USD figures are unchanged.
 - `coverage.score` is `(priced + priced_with_assumptions + free) / (total - excluded)`.
+
+## Load engine
+
+```python
+from stackweight.load.definitions import compile_definitions
+from stackweight.load.drivers import LoadInputs
+from stackweight.load.engine import LoadEngine, LoadResult
+from stackweight.benchmarks.source import LibraryBenchmarks, LayeredBenchmarks
+```
+
+`LoadEngine(catalog, benchmarks, prices).evaluate(graph, definitions, inputs, excluded,
+with_saturation=True)` returns a `LoadResult` for a graph built with `build_graph`.
+
+- `routing.demand` holds a `DemandFigure` per `(address, dimension)`: `per_s_avg`,
+  `per_s_peak` (average times the peak factor; `storage_bytes` is growth per month and has
+  no peak), `by_action` and a trace node. `routing.flows` are the data flows the estimate
+  engine prices; `routing.unserved` lists demand whose target is switched off
+  (`target_excluded`) or matches nothing (`no_match`); `routing.edges` are `data_flow`
+  edges for the diagram. In JSON the pair keys are written `"<address>|<dimension>"`.
+- Every relation for an operation receives the operation's full rate. Operations of an
+  action that makes API requests start where those requests end (the instances behind the
+  load balancer); other actions start outside the stack (`internet`).
+- `utilisation` compares each demand figure with a capacity from the benchmark source:
+  `util_avg`, `util_peak` and a band (`low` under 0.60, `mid` 0.60 to 0.90, `high` above
+  0.90). When no entry applies, or a formula entry lacks an input, the band is
+  `not_assessable` and `reason` says why. Utilisation too large to hold as a number is
+  None with the `high` band.
+- `bottlenecks` ranks the assessable pairs by `util_peak`. `saturation_scale` is the
+  driver scale at which a pair reaches 1.0: `1 / util_peak` when its demand grows linearly
+  with the scale (`saturation_method="linear"`), otherwise found by bisection.
+- `division` holds operations per second per action and resource (each hop counts);
+  `usage` holds monthly usage per address from the catalog's usage mappings, plus
+  `bytes_processed_per_month` on resources that flows pass through as a `via`.
+- `time_of_day` is filled when `inputs.time_profile` holds 24 hourly multipliers that
+  average 1.0.
+- `trace` holds every derivation node by id, down to driver values and benchmark entries.
+
+`LibraryBenchmarks.load_builtin()` loads the shipped library (see the
+[benchmark sources page](../benchmarks/SOURCES.md)); `LayeredBenchmarks(project_entries,
+base)` puts a project's own entries over it.
+
+## Scenarios and evaluation
+
+```python
+from stackweight.scenario.model import Scenario
+from stackweight.scenario.apply import apply_scenario
+from stackweight.scenario.evaluator import Evaluator, Evaluation, input_hash
+from stackweight.scenario.compare import compare
+```
+
+A `Scenario` holds attribute `overrides`, `toggles`, `added_resources` (addresses get the
+`added.` prefix), `attribute_fills`, `variable_fills`, `load_inputs` and `pricing`. A
+`count` fill on a placeholder such as `aws_instance.api[*]` creates `[0]` to `[n-1]`; a
+`count` override on a group's base address resizes it; `placement.region` and
+`placement.zone` move a resource. Every value a scenario sets has the source `override`.
+`apply_scenario(stack, scenario, catalog)` returns the graph and the excluded addresses and
+raises `ScenarioError` when an address matches nothing.
+
+`Evaluator(catalog, prices, benchmarks).evaluate(stack, scenario, definitions, with_sweep=True,
+with_saturation=True)` applies the scenario, runs the load engine when `definitions` is
+given, estimates the cost with the load's usage and flows, fills the division matrix's
+monthly cost, and computes the sweep (20 driver scales from 0.1 to 5, each with its total
+cost and peak utilisation). The `Evaluation` holds `estimate`, `load`, `sweep`,
+`input_hash` (SHA-256 of the stack, scenario, definitions text and price snapshot ids) and
+`duration_ms`.
+
+`compare(base, other)` returns the total cost delta, per-resource cost and peak utilisation
+deltas, and the line items that changed, appeared or went away.

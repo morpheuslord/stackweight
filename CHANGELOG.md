@@ -43,6 +43,23 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - Benchmark entries with a cited source and retrieval date, matched to resources by the most
   specific configuration, with project results layered over the library, capacity formulas
   from instance specifications, and importers for pgbench, sysbench, k6 and JMeter output.
+- Load routing: each operation follows its relations (splits, `then` hops, cache misses,
+  replicas and `via` gateways) to demand per resource and dimension at average and peak,
+  data flows for the estimate engine (NAT processing, cross-zone transfer, egress), data-flow
+  edges, and demand that no resource serves because its target is switched off or missing.
+- Utilisation against benchmark capacity with low, mid and high bands, `not assessable`
+  with a reason when no benchmark applies, bottleneck ranking and saturation scales
+  (analytic for linear load, bisection otherwise).
+- Load division per action and resource, usage for pricing from the catalog's usage
+  mappings (which now name load engine dimensions), sweeps, a time-of-day series and the
+  `LoadEngine` facade.
+- Scenarios: overrides, toggles, added resources, attribute and variable fills (including
+  instance counts for placeholder groups), the `Evaluator` that runs load and estimate
+  together with an input hash, and scenario comparison. A performance test holds a synthetic
+  500-resource evaluation to a 300 ms budget.
+- Benchmark library with 17 entries for AWS, Azure and Google Cloud, each citing the page and
+  retrieval date it was read from, `stackweight benchmarks validate` and a generated sources
+  page.
 - Price filters can leave out a variant with a `_not_contains` key, such as spot prices.
 - Provider defaults fill attributes the code leaves unset, marked `default` or `assumed` with
   a reason, and never replace values from code, variables or overrides.

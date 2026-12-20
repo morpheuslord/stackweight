@@ -209,6 +209,27 @@ not priced), and a usage entry whose address is not in the stack.
 | 1 | The stack cannot be read (no Terraform or Ansible files, a rejected zip, a file that is neither a zip nor a `ParsedStack`), a snapshot is damaged or two snapshots are for one provider, the usage or adjustments file is not valid, the catalog has problems, or the output cannot be written |
 | 2 | Usage error: `PATH` or a `--prices` file does not exist, `--prices` is missing, or `--format` is not `table` or `json` |
 
+## `stackweight benchmarks validate`
+
+```text
+stackweight benchmarks validate [--dir DIRECTORY] [--write-sources FILE]
+```
+
+Loads every benchmark entry and checks it: each file matches the entry schema, ids are
+unique, every entry cites a source URL and a retrieval date, the unit is the dimension's
+unit, and no `user_measured` entry (a project's own run) is in the library.
+
+| Option | Meaning |
+|---|---|
+| `--dir DIRECTORY` | Check this directory instead of the library shipped with the package |
+| `--write-sources FILE` | Also write the Markdown sources page, one row per entry |
+
+Output: `benchmark library is valid: N entries`, and exit code 0. Otherwise one line per
+problem on standard error, as `WHERE: MESSAGE`, and exit code 1. The repository's
+[benchmark sources page](../benchmarks/SOURCES.md) is written with
+`stackweight benchmarks validate --write-sources docs/benchmarks/SOURCES.md`; a test fails
+when it is out of date.
+
 ## Exit codes
 
 | Code | Meaning |

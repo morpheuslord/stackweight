@@ -59,6 +59,8 @@ nav:
   - Catalog:
       - Contributing to the catalog: catalog/CONTRIBUTING-CATALOG.md
       - Coverage: catalog/coverage.md
+  - Benchmarks:
+      - Sources: benchmarks/SOURCES.md
   - Concepts:
       - Architecture: architecture.md
       - Security model: security-model.md
