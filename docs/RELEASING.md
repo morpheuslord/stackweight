@@ -14,6 +14,9 @@ PyPI uploads use Trusted Publishing.
    required reviewer, so every PyPI upload waits for your approval.
 3. Cut the first release (below) with version `0.0.1a1`. The first upload is what claims the
    name on PyPI; the pending publisher alone does not.
+4. After that first release, open the `stackweight-server` and `stackweight-web` packages
+   under the account's Packages tab on GitHub and set their visibility to public. GHCR
+   creates new packages as private.
 
 ## Cutting a release
 
@@ -33,7 +36,11 @@ PyPI uploads use Trusted Publishing.
 5. Check the result: `pip install stackweight==0.0.1a1 && stackweight --version`.
 
 The workflow verifies the tag and the changelog section, runs the tests, builds the wheel and
-sdist, writes `SHA256SUMS`, creates a Sigstore build provenance attestation, publishes a
+sdist, writes `SHA256SUMS`, creates a Sigstore build provenance attestation, builds the
+server and web images for amd64 and arm64 with SBOM and provenance attestations, pushes them
+to `ghcr.io/morpheuslord/stackweight-server` and `ghcr.io/morpheuslord/stackweight-web`
+(tagged with the version, plus `latest` for releases that are not pre-releases) and signs
+them with cosign keyless, publishes a
 GitHub release with the changelog section as its notes, and then publishes to PyPI with
 PEP 740 attestations. How users verify each artifact is in `docs/verifying-releases.md`.
 

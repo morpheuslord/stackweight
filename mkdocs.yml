@@ -51,6 +51,10 @@ nav:
       - Parse a Terraform stack: getting-started/terraform.md
       - Estimate monthly cost: getting-started/estimate.md
       - Web app (mock mode): getting-started/web.md
+  - Deploy:
+      - Docker Compose: deploy/homelab.md
+      - Behind a reverse proxy: deploy/reverse-proxy.md
+      - Backups and upgrades: deploy/backups-and-upgrades.md
   - Reference:
       - Command line: reference/cli.md
       - HTTP API: reference/api.md

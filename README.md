@@ -142,6 +142,25 @@ NEXT_PUBLIC_STACKWEIGHT_MOCK=1 pnpm dev
 Sign in with any email and the password `correct horse battery staple`. See
 [apps/web/README.md](apps/web/README.md) for the rest.
 
+## Deploy
+
+A Docker Compose stack in `deploy/compose` runs the API, the background worker, the web app,
+PostgreSQL, Redis and an optional Caddy for HTTPS on one machine. Images are built from the
+repository until the first release:
+
+```sh
+cd deploy/compose
+cp .env.example .env            # set PUBLIC_BASE_URL
+./generate-secrets.sh
+docker compose build
+docker compose --profile tls up -d
+docker compose exec server stackweight-server create-superadmin --email you@example.com
+```
+
+The web app in the image still runs on mock data and does not call the API yet. See the
+[Docker Compose guide](docs/deploy/homelab.md), [running behind a reverse
+proxy](docs/deploy/reverse-proxy.md) and [backups and upgrades](docs/deploy/backups-and-upgrades.md).
+
 ## Repository layout
 
 | Path | What it is |
@@ -149,6 +168,7 @@ Sign in with any email and the password `correct horse battery staple`. See
 | `packages/core` | The `stackweight` Python package: ingestion, parsers, models, expressions, catalog, pricing, estimate engine, CLI |
 | `apps/server` | The server package (placeholder today; the API comes in a later phase) |
 | `apps/web` | The Next.js web app ([design notes](apps/web/DESIGN.md)) |
+| `docker`, `deploy/compose` | Container images and the Docker Compose deployment |
 | `docs/adr` | Architecture decision records |
 | `docs/RELEASING.md` | How releases are cut |
 
@@ -162,8 +182,7 @@ These are designed but not built yet:
   behind every number, and a benchmark library with sources.
 - The server: FastAPI API with organisations, teams, projects and role-based access,
   background jobs, and a scan agent that parses on your machine and uploads only the result.
-- A Docker Compose deployment for homelabs and small servers, signed images, and a
-  documentation site.
+- Signed multi-architecture images on GHCR, published from the first release.
 
 ## Documentation
 

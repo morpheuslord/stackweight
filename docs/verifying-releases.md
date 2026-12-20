@@ -9,6 +9,7 @@ is built on a developer machine. Each artifact can be verified before you use it
 |---|---|---|
 | Wheel and sdist | PyPI (`stackweight`) | PEP 740 attestations from Trusted Publishing |
 | Wheel, sdist and `SHA256SUMS` | GitHub release assets | Sigstore signature bundles (`*.sigstore.json`) and build provenance attestations, then checksums |
+| Server and web images | GHCR (`ghcr.io/morpheuslord/stackweight-server`, `stackweight-web`) | cosign keyless signature, SBOM and provenance attestations |
 | Source | Signed git tag `vX.Y.Z` | `git tag -v` |
 
 Checksums alone are never treated as proof: `SHA256SUMS` is only trusted after the files it
@@ -48,6 +49,20 @@ python -m pypi_attestations verify pypi --repository https://github.com/morpheus
 
 `pip` downloads from PyPI over HTTPS and checks the file hash PyPI publishes. The attestation
 check adds proof that the file came from this repository's release workflow.
+
+## Verify a container image
+
+You need [cosign](https://docs.sigstore.dev/cosign/system_config/installation/).
+
+```sh
+cosign verify ghcr.io/morpheuslord/stackweight-server:0.0.1a1 \
+  --certificate-identity "https://github.com/morpheuslord/stackweight/.github/workflows/release.yml@refs/tags/v0.0.1a1" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The same command with `stackweight-web` checks the web image. The SBOM and the build
+provenance are attached to each image; `docker buildx imagetools inspect` with
+`--format '{{ json .SBOM }}'` or `'{{ json .Provenance }}'` prints them.
 
 ## Verify the tag
 

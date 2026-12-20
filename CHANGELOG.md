@@ -151,6 +151,15 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - The OpenAPI document, with problem responses on every operation, checked in at
   `apps/web/lib/api/openapi.json` with a CI check, and `stackweight-server openapi export`.
 - Server configuration and HTTP API reference pages.
+- Container images for the server (API and background worker) and the web app: multi-stage
+  builds, base images pinned by digest, non-root user, health checks, no compilers at
+  runtime (`docker/`).
+- Docker Compose deployment in `deploy/compose`: web, API, worker, PostgreSQL 16, Redis 7 and
+  an optional Caddy HTTPS profile, with named volumes, health checks, secrets as files, a
+  secret generator and guides for homelab setup, reverse proxies, backups and upgrades.
+- Container image CI: both images are built and the compose stack is smoke tested on every
+  pull request; release tags publish amd64 and arm64 images to GHCR with SBOM and provenance
+  attestations and cosign keyless signatures. Dependabot updates the base images.
 
 ### Fixed
 

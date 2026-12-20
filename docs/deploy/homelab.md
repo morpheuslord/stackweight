@@ -1,0 +1,154 @@
+# Run Stackweight with Docker Compose
+
+This page sets up Stackweight on one machine: a homelab server, a small VM or a NAS that runs
+Docker. Everything lives in `deploy/compose` in the repository.
+
+!!! warning "Early development"
+    There are no published images yet, so you build them from the repository (one command,
+    shown below). The web app image still runs on **mock data**: it shows a sample stack and
+    does not talk to the API. The API, sign-in and the administration commands work against
+    the real database. The `worker` service needs the job module
+    (`apps/server/src/stackweight_server/jobs`); in a checkout without it the worker exits
+    with an error, so start the other services by name:
+    `docker compose up -d postgres redis server web`.
+
+## What runs
+
+| Service | Image | Purpose |
+|---|---|---|
+| `server` | `stackweight-server` | HTTP API on port 8000. Applies database migrations when it starts. |
+| `worker` | `stackweight-server` | Background jobs (parsing and evaluation). Has no internet access. |
+| `web` | `stackweight-web` | The web app on port 3000 (Next.js). |
+| `postgres` | `postgres:16-alpine` | Database. |
+| `redis` | `redis:7-alpine` | Sessions, rate limits and the job queue. |
+| `caddy` | `caddy:2-alpine` | Optional HTTPS front door, in the `tls` profile. |
+
+Data is kept in named volumes: `postgres-data`, `redis-data`, `uploads`, and for Caddy
+`caddy-data` and `caddy-config`. With the default project name they appear as
+`stackweight_postgres-data` and so on in `docker volume ls`.
+
+The API, the worker and the web app run as user 10001 with a read-only root file system, no
+Linux capabilities and `no-new-privileges`. PostgreSQL and Redis sit on an internal network
+with no route to the internet; the worker is only on that network.
+
+## Requirements
+
+- Docker Engine 24 or newer with the Compose plugin (`docker compose version` shows 2.24 or
+  newer).
+- About 2 GB of free memory and 2 GB of disk for the images.
+- `git`, to get the repository.
+
+## Set up
+
+```sh
+git clone https://github.com/morpheuslord/stackweight
+cd stackweight/deploy/compose
+cp .env.example .env
+./generate-secrets.sh
+```
+
+`generate-secrets.sh` creates `./secrets` with the PostgreSQL and Redis passwords, the
+encryption key and the connection URLs. The folder is readable only by you. Running the
+script again keeps the files that exist. Keep a copy of this folder with your backups: the
+encryption key protects stored second-factor secrets, and without it they cannot be read.
+
+Edit `.env`. The one setting you must check is `PUBLIC_BASE_URL`, the address people type in
+the browser, such as `https://stackweight.home.arpa`. Every line in `.env` is also passed to
+the server, so any server setting listed there can be changed in the same file. Do not put
+`DATABASE_URL`, `REDIS_URL` or `SECRET_KEY_ENCRYPTION` in `.env`: they come from the secret
+files, and the server refuses a setting given both ways.
+
+## Build the images
+
+```sh
+docker compose build
+```
+
+This builds `stackweight-server` and `stackweight-web` from the repository and tags them
+with the names and `STACKWEIGHT_VERSION` from `.env`. Once releases are published you can
+use `docker compose pull` instead.
+
+If your network intercepts TLS (a proxy with its own certificate authority), pass the
+authority's certificate as a build secret and build from the repository root. The
+certificate is used for downloads during the build and is not stored in the image:
+
+```sh
+cd ../..
+docker build --secret id=build_ca,src=/path/to/ca.pem -f docker/server.Dockerfile \
+  -t ghcr.io/morpheuslord/stackweight-server:latest .
+docker build --secret id=build_ca,src=/path/to/ca.pem -f docker/web.Dockerfile \
+  -t ghcr.io/morpheuslord/stackweight-web:latest .
+```
+
+## Start
+
+Pick one of two ways in.
+
+**With Caddy (the `tls` profile).** Caddy listens on ports 80 and 443 and sends `/api/*` to
+the API and everything else to the web app, so the browser sees one address. Set
+`SITE_ADDRESS` in `.env`:
+
+- a public DNS name that points at this machine: Caddy gets a Let's Encrypt certificate.
+  Ports 80 and 443 must be reachable from the internet.
+- a LAN name or an IP address (`stackweight.home.arpa`, `192.168.1.20`): Caddy issues the
+  certificate from its own local authority. Trust its root once on each device; it is in
+  the `caddy-data` volume at `/data/caddy/pki/authorities/local/root.crt`.
+
+```sh
+docker compose --profile tls up -d
+```
+
+**Behind a reverse proxy you already run** (Traefik, nginx, Nginx Proxy Manager, another
+Caddy): start without the profile. The web app listens on `127.0.0.1:3000` and the API on
+`127.0.0.1:8000`. See [Behind a reverse proxy](reverse-proxy.md).
+
+```sh
+docker compose up -d
+```
+
+`docker compose ps` shows each service as `healthy` when it is ready. The API also answers
+`GET /readyz` with the state of the database and Redis:
+
+```sh
+curl http://127.0.0.1:8000/readyz
+# {"status":"ok","database":"ok","redis":"ok"}
+```
+
+## Create the first administrator
+
+```sh
+docker compose exec server stackweight-server create-superadmin --email you@example.com
+```
+
+The command asks for the password twice (12 characters or more). The account is an instance
+administrator and can sign in through the API at `POST /api/v1/auth/login`.
+
+While the web app runs on mock data, its sign-in page accepts any email with the password
+`correct horse battery staple` and does not use this account.
+
+## Settings for small machines
+
+| Setting in `.env` | Default | What it does |
+|---|---|---|
+| `WORKER_MEM_LIMIT` | `2g` | Memory limit of the worker container. |
+| `WORKER_PROCESSES` | `2` | Worker processes. Use 1 on a Raspberry Pi. |
+| `WORKER_THREADS` | `1` | Threads per worker process. |
+| `API_WORKERS` | `1` | API processes. |
+| `MAX_UPLOAD_BYTES` | `209715200` | Largest upload (200 MiB). |
+
+## Single sign-on and mail
+
+To use OpenID Connect, set `OIDC_ISSUER` and `OIDC_CLIENT_ID` in `.env`, write the client
+secret to `secrets/oidc_client_secret`, and uncomment the `oidc_client_secret` lines in
+`compose.yaml` (the `OIDC_CLIENT_SECRET_FILE` line and the entries in both secret lists).
+Outgoing mail for invitations works the same way with the `SMTP_*` settings and
+`secrets/smtp_password`.
+
+## Stop and remove
+
+```sh
+docker compose --profile tls down        # stops the stack, keeps the data
+docker compose --profile tls down -v     # also deletes every volume: all data is gone
+```
+
+Next: [backups and upgrades](backups-and-upgrades.md).
