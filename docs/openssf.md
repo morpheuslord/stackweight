@@ -17,8 +17,8 @@ tagged release.
 | `contribution_requirements` | Met | `CONTRIBUTING.md` "Rules for every change"; pull request template |
 | `floss_license`, `floss_license_osi` | Met | Apache-2.0 |
 | `license_location` | Met | `LICENSE` at the repository root |
-| `documentation_basics` | Met | Documentation site: install, Terraform parsing, architecture |
-| `documentation_interface` | Met | Reference pages: command line, Python API, ParsedStack format with the JSON Schema |
+| `documentation_basics` | Met | Documentation site: install, Terraform parsing, cost estimates, the web app, Docker Compose deployment, architecture and security model |
+| `documentation_interface` | Met | Reference pages: command line, Python API, HTTP API (with the checked-in OpenAPI document), server configuration, catalog format, ParsedStack format with the JSON Schema |
 | `sites_https` | Met | github.com, github.io and PyPI over HTTPS only |
 | `discussion` | Met | GitHub issues and pull requests |
 | `english` | Met | All documentation and issue templates are in English |
@@ -53,8 +53,8 @@ tagged release.
 | Criterion | Status | Evidence |
 |---|---|---|
 | `build`, `build_common_tools`, `build_floss_tools` | Met | `uv build` (hatchling) for Python, `pnpm build` (Next.js) for the web app; all FLOSS |
-| `test`, `test_invocation` | Met | `uv run pytest`, `pnpm test` (Vitest); documented in `CONTRIBUTING.md` |
-| `test_most` | Met | Core line coverage above 90 percent, enforced in CI |
+| `test`, `test_invocation` | Met | `uv run pytest` (core and server), `pnpm test` (Vitest); documented in `CONTRIBUTING.md` |
+| `test_most` | Met | Line coverage floors enforced in CI: 90 percent for the core package, 85 percent for the server |
 | `test_continuous_integration` | Met | `.github/workflows/ci.yml` on every push and pull request |
 | `test_policy`, `tests_documented_added` | Met | `CONTRIBUTING.md` "Tests" (test first); pull request template checklist |
 | `tests_are_added` | Met | Every feature commit adds tests beside the code (see the git history) |
@@ -65,10 +65,10 @@ tagged release.
 | Criterion | Status | Evidence |
 |---|---|---|
 | `know_secure_design`, `know_common_errors` | Met | The maintainer is a security engineer (CEH, CND); `docs/security-model.md` lists the threats and controls |
-| `crypto_published`, `crypto_call`, `crypto_floss`, `crypto_keylength`, `crypto_working`, `crypto_weaknesses`, `crypto_pfs`, `crypto_password_storage`, `crypto_random` | Met (server, unreleased) | The released core package uses no cryptography for security. The server on main uses only published algorithms from maintained FLOSS libraries: Argon2id (`argon2-cffi`) for passwords, Fernet (`cryptography`) for TOTP secrets at rest with key rotation, SHA-256 for stored token hashes, `secrets` for 256-bit tokens, and RS/PS/ES signatures (`joserfc`) for OpenID Connect ID tokens. No algorithm is hard-wired into stored data without a version: Argon2 hashes carry their parameters and are rehashed when they change. TLS, and so forward secrecy, comes from the reverse proxy in front of the server; the planned Compose file uses Caddy |
+| `crypto_published`, `crypto_call`, `crypto_floss`, `crypto_keylength`, `crypto_working`, `crypto_weaknesses`, `crypto_pfs`, `crypto_password_storage`, `crypto_random` | Met | The core package uses no cryptography for security. The server on `main` calls only published algorithms in maintained FLOSS libraries and implements none itself: Argon2id (`argon2-cffi`, 64 MiB, 3 iterations, 4 lanes) for passwords, Fernet (`cryptography`, through `MultiFernet` so keys can be rotated) for TOTP secrets at rest, SHA-256 for stored token and agent key hashes with constant-time comparison, `secrets` for 256-bit tokens, PKCE S256 for single sign-on, and RS, PS or ES signatures (`joserfc`) for OpenID Connect ID tokens. No algorithm is hard-wired into stored data without a version: Argon2 hashes carry their parameters and are rehashed when they change. TLS, and so forward secrecy, comes from the reverse proxy in front of the server; the Docker Compose stack in `deploy/compose` ships Caddy for this (`tls` profile), and `docs/deploy/reverse-proxy.md` covers other proxies |
 | `delivery_mitm` | Met | Source, docs and packages are delivered only over HTTPS; commits and tags are signed |
-| `delivery_unsigned` | Met | No hash is fetched over HTTP anywhere. CI tools are installed from hash-pinned requirement files (`tools/ci/`) with `--require-hashes`; the Gitleaks image is pinned by digest; actions are pinned by commit SHA. Releases ship `SHA256SUMS` only next to Sigstore signature bundles, build provenance and PyPI attestations (`docs/verifying-releases.md`) |
-| `vulnerabilities_fixed_60_days`, `vulnerabilities_critical_fixed` | Met | No open vulnerabilities; `SECURITY.md` commits to fixes within 60 days; pip-audit, `pnpm audit` and Dependabot run continuously |
+| `delivery_unsigned` | Met | No hash is fetched over HTTP anywhere. CI tools are installed from hash-pinned requirement files (`tools/ci/`) with `--require-hashes`; the Gitleaks image is pinned by digest; actions are pinned by commit SHA. Container base images and the Compose stack's images are pinned by digest. Releases ship `SHA256SUMS` only next to Sigstore signature bundles, build provenance and PyPI attestations, and images are signed with cosign (`docs/verifying-releases.md`) |
+| `vulnerabilities_fixed_60_days`, `vulnerabilities_critical_fixed` | Met | No open vulnerabilities; `SECURITY.md` commits to fixes within 60 days; pip-audit, `pnpm audit` and Dependabot run continuously, and CI checks every runtime dependency's licence (`THIRD_PARTY_NOTICES.md`) |
 | `no_leaked_credentials` | Met | Gitleaks in pre-commit and CI over the full history; `.gitignore` excludes env files and keys |
 
 ## Analysis
@@ -78,7 +78,7 @@ tagged release.
 | `static_analysis`, `static_analysis_common_vulnerabilities` | Met | CodeQL (`codeql.yml`), Semgrep with `p/python` and `p/owasp-top-ten`, ruff security rules (`S`), mypy `--strict` |
 | `static_analysis_fixed` | Met | Findings are fixed on `main` (for example the CodeQL regular expression alert) |
 | `static_analysis_often` | Met | On every push to `main`, every pull request, and weekly |
-| `dynamic_analysis` | Met | Coverage-guided Atheris fuzzing of the archive extractor, YAML loader, expression engine and Terraform parser (`fuzz/`, `.github/workflows/fuzz.yml`: every change to the core and weekly), plus Hypothesis property-based tests |
+| `dynamic_analysis` | Met | Coverage-guided Atheris fuzzing of the archive extractor, YAML loader, expression engine, Terraform parser and Ansible parser (`fuzz/`, `.github/workflows/fuzz.yml`: every change to the core and weekly), plus Hypothesis property-based tests |
 | `dynamic_analysis_unsafe` | N/A | The project's code is Python and TypeScript |
 | `dynamic_analysis_enable_assertions` | Met | Tests run with Python assertions enabled and Hypothesis health checks on |
 | `dynamic_analysis_fixed` | Met | Fuzz findings are fixed before commit (for example the extractor's header-offset errors) |

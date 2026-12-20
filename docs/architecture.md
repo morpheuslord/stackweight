@@ -1,14 +1,16 @@
 # Architecture
 
-Stackweight is one repository with three parts that share one version number.
+Stackweight is one repository with three parts that share one version number, and the
+files that build and deploy them.
 
 | Part | Path | What it does | Status |
 |---|---|---|---|
-| Core engine | `packages/core` | Ingestion, parsers, resource graph, expressions, catalog, estimate and load engines, CLI and agent. Published to PyPI as `stackweight`. | Ingestion, Terraform and Ansible parsers, models, expressions, catalog, resource graph, price fetchers and estimate engine built; load engine in progress |
-| Server | `apps/server` | FastAPI API, authentication, RBAC, PostgreSQL, Redis, background jobs | Planned |
-| Web app | `apps/web` | Next.js workspace with the infrastructure diagram and charts | Built on mock data |
+| Core engine | `packages/core` | Ingestion, parsers, resource graph, expressions, catalog, estimate and load engines, CLI. Published to PyPI as `stackweight` from the first release. | Built: ingestion, Terraform and Ansible parsers, models, expressions, catalog, price fetchers and snapshots, estimate engine, load engine and benchmark library, scenarios. The scan agent command is planned. |
+| Server | `apps/server` | FastAPI API, authentication, RBAC, PostgreSQL, Redis, background jobs | Built: sign-in with TOTP and OpenID Connect, organisations, teams, projects, RBAC, agent keys, audit log, scan ingestion with Dramatiq workers, scenarios and evaluations (estimate only), price storage and scheduled refreshes. Load results in evaluations are planned. |
+| Web app | `apps/web` | Next.js workspace with the infrastructure diagram and charts | Sign-in, account, organisation and project screens use the server; the scan workspace and definitions editor run on mock data. |
+| Deployment | `docker`, `deploy/compose` | Container images and a Docker Compose stack for one machine | Built; images are published from the first release. |
 
-## Data flow (planned end state)
+## Data flow
 
 1. A stack arrives as a zip upload or from the scan agent, which parses locally and sends
    only the parsed result.
@@ -21,6 +23,10 @@ Stackweight is one repository with three parts that share one version number.
    utilisation and bottlenecks.
 5. The web app shows the result on a diagram, and every change to a resource or input is
    re-evaluated as a scenario.
+
+On `main` today, steps 1 to 4 run in the server for zip uploads and agent submissions, with
+the estimate engine only; the load engine runs through the Python API. The web app shows
+step 5 on sample data.
 
 ## Design rules
 

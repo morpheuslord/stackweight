@@ -53,8 +53,10 @@ runs on your own hardware.
 - **Catalog.** Cost models, provider defaults, derived resources (database standbys, load
   balancer nodes, root volumes), edge rules and hidden-cost rules such as public IPv4
   addresses, load balancer capacity units and NAT data processing, for AWS, Azure and
-  Google Cloud, each citing the provider pages it was written from. `stackweight catalog
-  validate` checks it and `stackweight catalog coverage` reports what it covers.
+  Google Cloud, each citing the provider pages it was written from. Azure VM sizes and
+  Compute Engine machine types carry their vCPU and memory figures from the providers'
+  size pages, since their price lists have none. `stackweight catalog validate` checks it
+  and `stackweight catalog coverage` reports what it covers.
 - **Price snapshots.** `stackweight prices fetch` reads the AWS, Azure and GCP public price
   lists into dated snapshot files checked by row count and SHA-256; `prices import` builds
   one from your own rows and `prices verify` checks one.
@@ -68,14 +70,27 @@ runs on your own hardware.
   of every attribute (code, variable, default, assumed, unknown...), reference edges,
   fillable unknowns and warnings. It has a published JSON Schema.
 - **Expression engine.** A CEL wrapper with source length, nesting and cost limits, no I/O
-  functions, and unknown propagation. Cost models and load definitions will use it.
+  functions, and unknown propagation. Cost models and load definitions use it.
+- **Load engine (Python API).** Load definitions (drivers, actions, operations, relations)
+  turn business activity into demand per resource, utilisation against a benchmark library
+  with cited sources, bottleneck ranking and saturation points, with the working behind
+  each figure. Scenarios apply overrides and fills and run load and estimate together.
+  `stackweight benchmarks validate` checks the library. The command line and the server do
+  not run the load engine yet.
+- **Server.** A FastAPI API with email and password sign-in, TOTP, single sign-on through
+  OpenID Connect, organisations, teams, invitations, projects, role-based access, agent
+  keys and an audit log. Scans arrive as zip uploads or as parsed stacks from an agent key;
+  Dramatiq workers parse and evaluate them and report progress as server-sent events.
+  Scenarios, evaluations (estimate only), comparisons and CSV or JSON exports have
+  endpoints. Prices are stored in PostgreSQL and refreshed on a schedule. See the
+  [HTTP API reference](docs/reference/api.md).
 - **Units.** Size and duration literals (`2KiB`, `500ms`) and the 730-hour month.
 - **Web app.** Sign-in with TOTP and single sign-on, invitations, account and organisation
   settings (members, invitations, teams, audit log), projects, access grants and agent keys
   run against the server. The scan workspace (infrastructure diagram with nested zones and
   security group hulls, load, cost, bottleneck and division lenses, inspector, drivers
   panel, charts dock), the coverage and unknowns drawer and the definitions editor run on
-  fixture data in mock mode until the server serves scans.
+  fixture data in mock mode; they do not call the server's scan endpoints yet.
 
 ## Try it
 
@@ -158,7 +173,8 @@ docker compose --profile tls up -d
 docker compose exec server stackweight-server create-superadmin --email you@example.com
 ```
 
-The web app in the image still runs on mock data and does not call the API yet. See the
+The web app image is built in mock mode by default (`STACKWEIGHT_MOCK=1`), so it shows a
+sample stack and does not call the API. See the
 [Docker Compose guide](docs/deploy/homelab.md), [running behind a reverse
 proxy](docs/deploy/reverse-proxy.md) and [backups and upgrades](docs/deploy/backups-and-upgrades.md).
 
@@ -167,7 +183,7 @@ proxy](docs/deploy/reverse-proxy.md) and [backups and upgrades](docs/deploy/back
 | Path | What it is |
 |---|---|
 | `packages/core` | The `stackweight` Python package: ingestion, parsers, models, expressions, catalog, pricing, estimate engine, CLI |
-| `apps/server` | The server package (placeholder today; the API comes in a later phase) |
+| `apps/server` | The `stackweight-server` package: FastAPI API, authentication, access control, background jobs and price storage |
 | `apps/web` | The Next.js web app ([design notes](apps/web/DESIGN.md)) |
 | `docker`, `deploy/compose` | Container images and the Docker Compose deployment |
 | `docs/adr` | Architecture decision records |
@@ -177,13 +193,13 @@ proxy](docs/deploy/reverse-proxy.md) and [backups and upgrades](docs/deploy/back
 
 These are designed but not built yet:
 
-- Scheduled price refreshes stored in the server's database, and estimates in the web app.
-- The load engine: business inputs (users, messages per second, uploads) turned into
-  per-resource demand, utilisation, bottlenecks and saturation points, with the working
-  behind every number, and a benchmark library with sources.
-- The server: FastAPI API with organisations, teams, projects and role-based access,
-  background jobs, and a scan agent that parses on your machine and uploads only the result.
-- Signed multi-architecture images on GHCR, published from the first release.
+- Load results in the server's evaluations and on the command line.
+- Scans, estimates, scenarios and definitions in the web app from the server instead of
+  mock data.
+- A scan agent command that parses on your machine and uploads only the result (the
+  server's agent endpoint and agent keys exist).
+- Signed multi-architecture images on GHCR and a PyPI package, published from the first
+  release.
 
 ## Documentation
 

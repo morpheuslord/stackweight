@@ -1,7 +1,7 @@
 # Security model
 
 Stackweight reads infrastructure code that may come from anyone who can upload to it, so it
-treats every input as hostile. This page describes the controls that exist today and the
+treats every input as hostile. This page describes the controls on `main` today and the
 ones still planned.
 
 ## In place today
@@ -122,14 +122,32 @@ Keys are hashed before they reach Redis, so emails and addresses are not stored 
 - Every change to organisations, members, invitations, teams, projects, grants, agent keys,
   passwords and second factors writes an audit event with the actor, address and user agent.
 
-## Planned for the server
+### Uploads, jobs and exports
 
-- Parse workers with no internet access, a read-only root filesystem, memory and time
-  limits.
-- Strict validation and size limits on uploads and agent payloads, and per-key limits on
-  agent submissions.
-- Security headers (Content Security Policy with nonces, HSTS and the rest) on the web app.
-- A Compose file with Caddy in front of the server to terminate TLS. The server sets
-  `Secure` cookies, so it must be reached over HTTPS.
+- Zip uploads and agent payloads are size-limited while they are read. Agent payloads are
+  checked against the `ParsedStack` schema with unknown fields refused, and each agent key
+  is limited to `AGENT_SUBMISSIONS_PER_HOUR` submissions. Every other request body is limited
+  to `MAX_REQUEST_BODY_BYTES` (10 MiB by default), counted while it is read.
+- Parse jobs run in Dramatiq workers with a time limit (`PARSE_TIMEOUT_SECONDS`, 300 by
+  default). A failed scan records a plain message, never a trace or file contents. Scan
+  progress streams close after 30 minutes.
+- CSV exports prefix text cells that spreadsheets would run as formulas.
+- A price refresh that loses more than 20 percent of a service's rows is refused unless
+  forced, and the active prices stay in place.
+
+### Docker Compose deployment
+
+- The API, worker and web containers run as a non-root user with a read-only root
+  filesystem, all capabilities dropped and `no-new-privileges`. The worker has a memory
+  limit (`WORKER_MEM_LIMIT`).
+- The worker, PostgreSQL and Redis sit on an internal network with no route to the
+  internet, so a parse job cannot reach out.
+- The optional `tls` profile puts Caddy in front to terminate TLS, and it sets
+  `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options`. The server sets
+  `Secure` cookies, so it must be reached over HTTPS (or on `localhost`).
+
+## Planned
+
+- A Content Security Policy with nonces and HSTS for the web app.
 
 To report a vulnerability, see the [security policy](project/security.md).

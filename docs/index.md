@@ -28,20 +28,34 @@ runs on your own hardware.
 - Safe ingestion of zipped stacks: path traversal, symlinks, encrypted entries, nested
   archives and zip bombs are refused.
 - A Terraform parser that evaluates variables, locals, expressions, `count`, `for_each`,
-  `dynamic` blocks and local or vendored modules without running Terraform. Values it cannot
-  know become explicit unknowns with a reason.
+  `dynamic` blocks and local or vendored modules without running Terraform, and an Ansible
+  parser that reads playbooks, roles and inventories with Ansible's variable precedence
+  and sandboxed templates. Values neither can know become explicit unknowns with a reason.
 - A `ParsedStack` resource graph with a published JSON Schema.
+- A catalog of cost models, defaults, derived resources and hidden-cost rules for AWS, Azure
+  and Google Cloud, price snapshots fetched from the providers' public price lists, and
+  `stackweight estimate` for monthly cost with line items, a range and a coverage score.
+- A load engine and benchmark library in the Python API: demand per resource, utilisation,
+  bottlenecks and saturation points for given business activity, and scenarios that run
+  load and estimate together.
 - A sandboxed expression engine (CEL) for cost models and load definitions.
-- The web app's screens, running on sample data.
+- The server: accounts with TOTP and single sign-on, organisations, teams, projects,
+  role-based access, agent keys, scan uploads parsed and priced by background workers,
+  scenarios and evaluations (estimate only), and prices stored in PostgreSQL.
+- The web app: sign-in, account, organisation and project settings against the server; the
+  scan workspace and definitions editor on sample data.
+- A Docker Compose deployment for one machine, with an optional Caddy for HTTPS.
 
 ## Planned
 
-Ansible parsing, the pricing catalog and estimate engine, the load engine, the server with
-team access control, the scan agent, and a Docker Compose deployment for homelabs.
+Load results in the server and on the command line, scans and estimates in the web app from
+the server, the scan agent command, and the first release on PyPI and GHCR.
 
 ## Where to go next
 
 - [Install and try it](getting-started/install.md)
+- [Estimate monthly cost](getting-started/estimate.md)
+- [Deploy with Docker Compose](deploy/homelab.md)
 - [Architecture](architecture.md)
 - [Security model](security-model.md)
 - [Contributing](project/contributing.md)
