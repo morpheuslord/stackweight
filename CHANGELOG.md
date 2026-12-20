@@ -169,9 +169,18 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   organisations and projects, and project access grants and agent keys, all on the server's
   endpoints. Controls follow `my_permissions`. Scan, estimate, scenario and definition
   screens still need mock mode; `docs/getting-started/web.md` lists which screen uses what.
+- Published vCPU and memory figures for Azure VM sizes (B, Dv3, Dsv3, Dv5, Dsv5, Dasv5) and
+  Compute Engine predefined machine types (E2, N1, N2, N2D, N4, T2D, C3), each family citing
+  the provider page it was read from, so spec-based cost components for those providers can
+  be priced.
+- CI checks the licence of every Python and web runtime dependency, and
+  `THIRD_PARTY_NOTICES.md` lists the weak copyleft components and how they are used.
 
 ### Fixed
 
+- Dependabot updates for the web app failed because pinned and locked versions were younger
+  than the 7-day cooldown that pnpm enforces; the pins now predate it and CI resolves the
+  lockfile again under the cooldown.
 - The pip-audit job exported an empty requirements file and so audited nothing; it now
   audits every workspace package and dependency group with hashes.
 - The web app's coverage and unknowns drawer was missing from the repository because an
