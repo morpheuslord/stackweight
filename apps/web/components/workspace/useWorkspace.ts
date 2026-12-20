@@ -1,26 +1,39 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useDefinitionSet } from "@/lib/api/hooks/definitions";
-import { qk } from "@/lib/api/hooks/keys";
 import { useProject } from "@/lib/api/hooks/projects";
-import { useComparison, useGraph, useScenarios, useUnknowns } from "@/lib/api/hooks/scans";
+import {
+  useAdoptScenario,
+  useComparison,
+  useCreateScenario,
+  useDeleteScenario,
+  useExportScenario,
+  useGraph,
+  useSaveScenario,
+  useScenarios,
+  useUnknowns,
+} from "@/lib/api/hooks/scans";
+import { errorMessage, ScenarioConflictError } from "@/lib/api/errors";
 import type { Scenario } from "@/lib/api/types";
 import { parse, readDrivers } from "@/lib/definitions/yamlDoc";
-import { duplicateScenario } from "@/lib/scenario/duplicate";
 import { useScenarioEditor } from "@/lib/scenario/useScenarioEditor";
 
-/** Everything the scan workspace reads, plus the live scenario editor. */
+/** Everything the scan workspace reads, plus the live scenario editor and its saves. */
 export function useWorkspace(org: string, slug: string, scanId: string) {
-  const client = useQueryClient();
   const project = useProject(org, slug);
   const graph = useGraph(scanId);
   const scenarios = useScenarios(scanId);
   const unknowns = useUnknowns(scanId);
   const definitions = useDefinitionSet(project.data?.id);
+  const create = useCreateScenario(scanId);
+  const save = useSaveScenario(scanId);
+  const remove = useDeleteScenario(scanId);
+  const adopt = useAdoptScenario(scanId);
+  const exporter = useExportScenario();
   const [scenarioId, setScenarioId] = useState<string | null>(null);
   const [compareWith, setCompareWith] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<Scenario | null>(null);
 
   const list = scenarios.data ?? [];
   const scenario =
@@ -42,18 +55,60 @@ export function useWorkspace(org: string, slug: string, scanId: string) {
     [definitions.data],
   );
 
+  const select = (id: string) => {
+    setScenarioId(id);
+    setConflict(null);
+    if (compareWith === id) setCompareWith(null);
+  };
+
+  /** Saves the edits as a new scenario (the baseline itself never changes). */
   const saveAs = () => {
     if (!scenario || !editor.input) return;
-    const copy = duplicateScenario(
-      scenario,
-      editor.input,
-      `Copy of ${scenario.name}`,
-      `scn_local_${String(Date.now())}`,
+    const name = `Copy of ${scenario.name}`;
+    create.mutate(
+      { name, input: { ...editor.input, name } },
+      {
+        onSuccess: (created) => {
+          editor.reset();
+          select(created.id);
+        },
+      },
     );
-    client.setQueryData<Scenario[]>(qk.scenarios(scanId), (old) => [...(old ?? []), copy]);
-    editor.reset();
-    setScenarioId(copy.id);
   };
+
+  /** Saves the edits to the open scenario with If-Match; a 409 opens the conflict choice. */
+  const saveChanges = (over?: Scenario) => {
+    if (!scenario || scenario.is_baseline || !editor.input) return;
+    const target = over ? { ...scenario, version: over.version } : scenario;
+    save.mutate(
+      { scenario: target, input: editor.input },
+      {
+        onSuccess: () => {
+          setConflict(null);
+          editor.reset();
+        },
+        onError: (error) => {
+          if (error instanceof ScenarioConflictError) setConflict(error.current);
+        },
+      },
+    );
+  };
+
+  const deleteScenario = () => {
+    if (!scenario || scenario.is_baseline) return;
+    const id = scenario.id;
+    remove.mutate(id, {
+      onSuccess: () => {
+        editor.reset();
+        setScenarioId(null);
+        if (compareWith === id) setCompareWith(null);
+      },
+    });
+  };
+
+  const mutationError = [create.error, save.error, remove.error, exporter.error].find(
+    (e) => e && !(e instanceof ScenarioConflictError),
+  );
 
   return {
     project,
@@ -66,10 +121,28 @@ export function useWorkspace(org: string, slug: string, scanId: string) {
     editor,
     canSave,
     saveAs,
-    selectScenario: (id: string) => {
-      setScenarioId(id);
-      if (compareWith === id) setCompareWith(null);
+    saveChanges: () => {
+      saveChanges();
     },
+    deleteScenario,
+    exportScenario: (format: "csv" | "json") => {
+      if (scenario) exporter.mutate({ scenario, format });
+    },
+    busy: create.isPending || save.isPending || remove.isPending,
+    exporting: exporter.isPending,
+    error: mutationError ? errorMessage(mutationError) : null,
+    /** The server's copy after a refused save, until the person chooses. */
+    conflict,
+    keepTheirs: () => {
+      if (!conflict) return;
+      adopt(conflict);
+      setConflict(null);
+      editor.reset();
+    },
+    overwrite: () => {
+      if (conflict) saveChanges(conflict);
+    },
+    selectScenario: select,
     compareWith,
     setCompareWith,
     comparison: comparison.data ?? null,

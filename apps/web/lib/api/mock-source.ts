@@ -11,13 +11,14 @@ import { mockMe, mockProjects, mockScans, mockUpload } from "../mocks/projects";
 import { mockScenarios } from "../mocks/scenarios";
 import { mockUnknowns } from "../mocks/unknowns";
 import { delay, LATENCY, mockAccountSource } from "./mock-account";
-import { ApiError } from "./errors";
+import { ApiError, ScenarioConflictError } from "./errors";
 import type { ApiSource } from "./source";
 import type {
   AgentKey,
   CreatedAgentKey,
   Diagnostic,
   Grant,
+  Scenario,
   ScenarioInput,
   UploadProgress,
 } from "./types";
@@ -33,6 +34,37 @@ const notFound = (what: string): ApiError =>
 const keys: AgentKey[] = [...mockAgentKeys];
 const grants: Grant[] = [...mockGrants];
 let definitionSet = mockDefinitionSet;
+const scenarios: Scenario[] = structuredClone(mockScenarios);
+
+/** CSV export of a mock evaluation, in the server's column order. */
+function exportCsv(scenario: Scenario): string {
+  const evaluation = evaluateMock(scenario, scenario.id, mockGraph);
+  const cell = (v: string | number | null) => {
+    const s = v === null ? "" : String(v);
+    return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+  };
+  const rows = evaluation.estimate.line_items.map((li) =>
+    [
+      li.address,
+      mockGraph.resources.find((r) => r.address === li.address)?.type ?? "",
+      li.component_id,
+      li.category,
+      li.quantity,
+      li.unit,
+      li.unit_price,
+      li.monthly,
+      li.state,
+      li.reason,
+      li.sku,
+    ]
+      .map(cell)
+      .join(","),
+  );
+  return [
+    "address,type,component,category,quantity,unit,unit_price_usd,monthly_usd,state,reason,sku",
+    ...rows,
+  ].join("\n");
+}
 
 const CATALOG_OPTIONS: Record<string, string[]> = {
   "aws_db_instance.instance_class": ["db.t3.medium", "db.m6g.large", "db.r6g.large"],
@@ -155,7 +187,57 @@ export const mockSource: ApiSource = {
   },
   graph: (scanId) =>
     scanId === mockGraph.scan_id ? delay(mockGraph) : Promise.reject(notFound("The scan")),
-  scenarios: () => delay(mockScenarios),
+  scenarios: () => delay(structuredClone(scenarios)),
+  createScenario: (scanId, name, input) => {
+    const created: Scenario = {
+      ...structuredClone(input),
+      id: `scn_${String(Date.now())}`,
+      scan_id: scanId,
+      name,
+      is_baseline: false,
+      version: "1",
+    };
+    scenarios.push(created);
+    return delay(structuredClone(created));
+  },
+  saveScenario: async (scenario, input) => {
+    const i = scenarios.findIndex((s) => s.id === scenario.id);
+    const stored = scenarios[i];
+    if (!stored) throw notFound("The scenario");
+    if (stored.version !== scenario.version) {
+      throw new ScenarioConflictError(
+        {
+          type: "about:blank",
+          title: "Conflict",
+          status: 409,
+          code: "version_conflict",
+          detail: "Someone else changed this scenario after you opened it.",
+        },
+        structuredClone(stored),
+      );
+    }
+    const saved: Scenario = {
+      ...stored,
+      ...structuredClone(input),
+      version: String(Number(stored.version) + 1),
+    };
+    scenarios[i] = saved;
+    return delay(structuredClone(saved));
+  },
+  deleteScenario: async (scenarioId) => {
+    const i = scenarios.findIndex((s) => s.id === scenarioId && !s.is_baseline);
+    if (i >= 0) scenarios.splice(i, 1);
+    await delay(null);
+  },
+  exportScenario: async (scenarioId, format) => {
+    const scenario = scenarios.find((s) => s.id === scenarioId);
+    if (!scenario) throw notFound("The scenario");
+    if (format === "csv") return delay(new Blob([exportCsv(scenario)], { type: "text/csv" }));
+    const evaluation = evaluateMock(scenario, scenario.id, mockGraph);
+    return delay(
+      new Blob([JSON.stringify({ scenario, evaluation }, null, 2)], { type: "application/json" }),
+    );
+  },
   evaluate: (_scanId, scenarioId, input: ScenarioInput) =>
     delay(evaluateMock(input, scenarioId, mockGraph), LATENCY * 2),
   compare: (_scanId, a, b) =>

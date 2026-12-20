@@ -1,4 +1,4 @@
-import type { Problem } from "./types";
+import type { Problem, Scenario } from "./types";
 
 /** An HTTP error from the API, carrying the RFC 9457 problem document. */
 export class ApiError extends Error {
@@ -18,11 +18,25 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * A scenario save refused with 409 because someone else saved it first. `current` is the
+ * scenario as the server holds it now, so the person can keep theirs or overwrite it.
+ */
+export class ScenarioConflictError extends ApiError {
+  readonly current: Scenario;
+
+  constructor(problem: Problem, current: Scenario) {
+    super(problem);
+    this.name = "ScenarioConflictError";
+    this.current = current;
+  }
+}
+
 /** Raised for screens whose endpoints the server does not serve yet. */
 export class ApiNotWiredError extends Error {
   constructor(operation: string) {
     super(
-      `This Stackweight server does not serve ${operation} yet. Scans, estimates, scenarios and definitions arrive with the scan pipeline. To work on these screens, run the web app with NEXT_PUBLIC_STACKWEIGHT_MOCK=1.`,
+      `This Stackweight server does not serve ${operation} yet. To work on this screen with sample data, run the web app with NEXT_PUBLIC_STACKWEIGHT_MOCK=1.`,
     );
     this.name = "ApiNotWiredError";
   }

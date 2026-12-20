@@ -1,11 +1,9 @@
 /**
  * TypeScript shapes for the Stackweight HTTP API (spec sections 6.4, 9, 10.4, 11, 13).
  *
- * Shapes the server already serves (auth, organisations, members, invites, teams, audit,
- * grants, agent keys) are aliases of the generated OpenAPI types in lib/api/paths.ts. The
- * rest are view shapes written by hand for screens whose endpoints the server does not have
- * yet (scans, graph, estimates, scenarios, definitions); they give way to generated types as
- * those endpoints land.
+ * Account, organisation and access shapes are aliases of the generated OpenAPI types in
+ * lib/api/paths.ts. Scans, the graph, estimates, scenarios and definitions are view shapes
+ * the screens draw from; lib/api/adapters.ts maps the server's answers onto them.
  */
 import type { Schema } from "./paths";
 
@@ -17,8 +15,7 @@ export type JSONValue =
 export type Provider = "aws" | "azure" | "gcp";
 
 /** Where a value came from. Every attribute shown in the UI carries one. */
-export type Source =
-  "code" | "variable" | "default" | "assumed" | "hidden" | "usage" | "override" | "unknown";
+export type Source = Schema<"Source">;
 
 export interface Origin {
   file: string;
@@ -52,7 +49,7 @@ export interface Resource {
   source_ref: Origin | null;
 }
 
-export type EdgeKind = "reference" | "network" | "placement" | "security_group" | "data_flow";
+export type EdgeKind = Schema<"EdgeKind">;
 
 export interface Edge {
   from: string;
@@ -447,6 +444,8 @@ export interface UploadProgress {
   size_bytes: number;
   uploaded_bytes: number;
   scan_number: number;
+  /** Set once the server accepted the upload and created the scan. */
+  scan_id?: string;
   started_at: string;
   stages: { id: string; label: string; state: "done" | "active" | "waiting" }[];
 }

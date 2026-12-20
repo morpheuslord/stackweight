@@ -26,6 +26,14 @@ interface ScenarioBarProps {
   onOpenCoverage: () => void;
   onSaveAs: () => void;
   onReset: () => void;
+  /** The open scenario is the scan's baseline, which is never changed in place. */
+  isBaseline?: boolean;
+  /** A save, create or delete is running. */
+  busy?: boolean;
+  exporting?: boolean;
+  onSave?: () => void;
+  onDelete?: () => void;
+  onExport?: (format: "csv" | "json") => void;
 }
 
 /** Scenario selection, compare, and the three readouts: total with range, coverage, first bottleneck. */
@@ -124,7 +132,7 @@ export function ScenarioBar(p: ScenarioBarProps) {
           )}
         </div>
       </div>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
         <span role="status" className="text-caption text-ink-3">
           {p.pending ? "Updating" : ""}
         </span>
@@ -133,9 +141,46 @@ export function ScenarioBar(p: ScenarioBarProps) {
             Discard changes
           </Button>
         ) : null}
+        {p.canSave && p.dirty && !p.isBaseline && p.onSave ? (
+          <Button size="sm" variant="primary" onClick={p.onSave} pending={p.busy}>
+            Save changes
+          </Button>
+        ) : null}
         {p.canSave ? (
-          <Button size="sm" variant={p.dirty ? "primary" : "secondary"} onClick={p.onSaveAs}>
+          <Button
+            size="sm"
+            variant={p.dirty && p.isBaseline !== false ? "primary" : "secondary"}
+            onClick={p.onSaveAs}
+            pending={p.busy}
+          >
             Save as scenario
+          </Button>
+        ) : null}
+        {p.onExport ? (
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => p.onExport?.("csv")}
+              pending={p.exporting}
+              title="Line items of the saved scenario as CSV"
+            >
+              Export CSV
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => p.onExport?.("json")}
+              pending={p.exporting}
+              title="The saved scenario and its evaluation as JSON"
+            >
+              Export JSON
+            </Button>
+          </>
+        ) : null}
+        {p.canSave && !p.isBaseline && p.onDelete ? (
+          <Button size="sm" variant="danger" onClick={p.onDelete} pending={p.busy}>
+            Delete scenario
           </Button>
         ) : null}
       </div>

@@ -47,6 +47,7 @@
   --src-usage: #2f44d0;
   --src-override: #a3206e;
   --src-unknown: #566677;
+  --src-derived: var(--src-default);
 
   /* Categorical series for drivers, actions and charts. */
   --series-1: #3b4fe0;
@@ -144,6 +145,7 @@
     --src-usage: #95a3ff;
     --src-override: #ff8fcb;
     --src-unknown: #93a2b3;
+    --src-derived: var(--src-default);
     --series-1: #8f9dff;
     --series-2: #4cc9cf;
     --series-3: #c99bff;
@@ -187,6 +189,7 @@
   --src-usage: #95a3ff;
   --src-override: #ff8fcb;
   --src-unknown: #93a2b3;
+  --src-derived: var(--src-default);
   --series-1: #8f9dff;
   --series-2: #4cc9cf;
   --series-3: #c99bff;

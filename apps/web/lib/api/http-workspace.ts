@@ -1,0 +1,363 @@
+/**
+ * The scan and workspace half of the HTTP source: scans, uploads with progress, the graph,
+ * unknowns, scenarios (with If-Match on save), evaluation, compare and export.
+ *
+ * Definitions and catalog options are not served yet and reject with ApiNotWiredError.
+ */
+import {
+  diffEvaluations,
+  toComparison,
+  toEvaluation,
+  toGraph,
+  toScans,
+  toScenario,
+  toSpec,
+  toUnknowns,
+} from "./adapters";
+import { CSRF_COOKIE, CSRF_HEADER, readCookie, toProblem, unwrap, type ApiClient } from "./client";
+import { ApiError, ApiNotWiredError, ScenarioConflictError } from "./errors";
+import { scanEvents, type ScanEvent, type ScanStage } from "./sse";
+import type { ApiSource } from "./source";
+import type { Scenario, ScenarioInput, Schema, UploadProgress } from "./types";
+
+type ScenarioOut = Schema<"ScenarioOut">;
+
+/**
+ * openapi-fetch's Readable and Writable helpers do not resolve the recursive JSONValue
+ * schemas, so answers here are read as the generated component types and bodies are passed
+ * through `body()`. Paths, parameters and status handling stay typed.
+ */
+type Call = Promise<{ data?: unknown; error?: unknown; response: Response }>;
+const read = <T>(call: Call): Promise<T> => unwrap(call) as Promise<T>;
+const body = (value: unknown) => value as never;
+
+/** Sends the archive and reports bytes sent. Resolves with the status and parsed body. */
+export type UploadTransport = (
+  url: string,
+  file: File,
+  headers: Record<string, string>,
+  onBytes: (sent: number) => void,
+) => Promise<{ status: number; body: unknown }>;
+
+export interface WorkspaceOptions {
+  baseUrl?: string;
+  /** Replaced in tests. Used for the progress stream and exports. */
+  fetch?: (request: Request) => Promise<Response>;
+  upload?: UploadTransport;
+  cookies?: () => string;
+}
+
+/** XMLHttpRequest, because fetch cannot report upload progress. */
+export const xhrUpload: UploadTransport = (url, file, headers, onBytes) =>
+  new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.withCredentials = true;
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
+    xhr.upload.onprogress = (e) => {
+      onBytes(e.loaded);
+    };
+    xhr.onload = () => {
+      let body: unknown = null;
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {
+        body = null;
+      }
+      resolve({ status: xhr.status, body });
+    };
+    xhr.onerror = () => {
+      reject(new Error("the connection failed"));
+    };
+    xhr.send(file);
+  });
+
+/** The progress stages shown while a scan runs, with the server stages each one covers. */
+const STAGES: { id: string; label: string; server: ScanStage[] }[] = [
+  { id: "uploaded", label: "Uploaded", server: ["queued"] },
+  { id: "extracted", label: "Extracted", server: ["extracting"] },
+  { id: "parsing", label: "Parsing", server: ["parsing"] },
+  { id: "graph", label: "Building graph", server: ["building_graph"] },
+  { id: "evaluating", label: "Evaluating", server: ["evaluating"] },
+];
+
+/** Upload progress after a scan event: stages before the event's stage are done. */
+export function applyScanEvent(p: UploadProgress, event: ScanEvent): UploadProgress {
+  const at =
+    event.stage === "done"
+      ? STAGES.length
+      : STAGES.findIndex((s) => s.server.includes(event.stage));
+  if (at < 0) return p;
+  return {
+    ...p,
+    stages: STAGES.map((s, i) => ({
+      id: s.id,
+      label: s.label,
+      state: i < at ? "done" : i === at ? "active" : "waiting",
+    })),
+  };
+}
+
+function freshProgress(file: File, scanNumber: number): UploadProgress {
+  return {
+    file_name: file.name,
+    size_bytes: file.size,
+    uploaded_bytes: 0,
+    scan_number: scanNumber,
+    started_at: new Date().toISOString(),
+    stages: STAGES.map((s, i) => ({
+      id: s.id,
+      label: s.label,
+      state: i === 0 ? "active" : "waiting",
+    })),
+  };
+}
+
+function isScenarioOut(value: unknown): value is ScenarioOut {
+  return Boolean(
+    value && typeof value === "object" && "id" in value && "version" in value && "spec" in value,
+  );
+}
+
+export function createWorkspaceSource(
+  client: ApiClient,
+  options: WorkspaceOptions = {},
+): Pick<
+  ApiSource,
+  | "scans"
+  | "uploadProgress"
+  | "upload"
+  | "graph"
+  | "scenarios"
+  | "createScenario"
+  | "saveScenario"
+  | "deleteScenario"
+  | "evaluate"
+  | "compare"
+  | "exportScenario"
+  | "unknowns"
+  | "catalogOptions"
+  | "definitionSet"
+  | "validateDefinitions"
+  | "saveDefinitions"
+> {
+  const base = options.baseUrl ?? "";
+  const fetchImpl = options.fetch ?? ((request: Request) => fetch(request));
+  const send = options.upload ?? xhrUpload;
+  const cookies =
+    options.cookies ?? (() => (typeof document === "undefined" ? "" : document.cookie));
+  /** The last content the server confirmed for each scenario, to tell saved from edited. */
+  const stored = new Map<string, string>();
+
+  const remember = (s: Scenario): Scenario => {
+    stored.set(s.id, JSON.stringify(toSpec(s)));
+    return s;
+  };
+  const isStored = (s: Scenario) => stored.get(s.id) === JSON.stringify(toSpec(s));
+
+  const listScans = async (projectId: string) =>
+    toScans(
+      await read<Schema<"ScanOut">[]>(
+        client.GET("/api/v1/projects/{project_id}/scans", {
+          params: { path: { project_id: projectId } },
+        }),
+      ),
+    );
+
+  const evaluateInline = async (scanId: string, scenarioId: string, input: ScenarioInput) =>
+    toEvaluation(
+      await read<Schema<"EvaluationOut">>(
+        client.POST("/api/v1/scans/{scan_id}/evaluate", {
+          params: { path: { scan_id: scanId } },
+          body: body(toSpec(input)),
+        }),
+      ),
+      scenarioId,
+      input.load_inputs.peak_factor,
+    );
+
+  const notWired = (operation: string) => () => Promise.reject(new ApiNotWiredError(operation));
+
+  return {
+    scans: listScans,
+    uploadProgress: () => Promise.resolve(null),
+
+    upload: async (projectId, file, onProgress) => {
+      const scanNumber = (await listScans(projectId)).length + 1;
+      let progress = freshProgress(file, scanNumber);
+      onProgress(progress);
+      const headers: Record<string, string> = {
+        "Content-Type": "application/zip",
+        Accept: "application/json",
+      };
+      const token = readCookie(cookies(), CSRF_COOKIE);
+      if (token) headers[CSRF_HEADER] = token;
+      let answer: { status: number; body: unknown };
+      try {
+        answer = await send(
+          `${base}/api/v1/projects/${encodeURIComponent(projectId)}/scans/upload`,
+          file,
+          headers,
+          (sent) => {
+            progress = { ...progress, uploaded_bytes: Math.min(sent, file.size) };
+            onProgress(progress);
+          },
+        );
+      } catch (cause) {
+        throw new ApiError({
+          type: "about:blank",
+          title: "Network error",
+          status: 0,
+          detail: `The upload did not reach the server (${cause instanceof Error ? cause.message : "network error"}). Check your connection and try again.`,
+        });
+      }
+      if (answer.status < 200 || answer.status >= 300) {
+        throw new ApiError(toProblem(answer.status, answer.body));
+      }
+      const scan = answer.body as Schema<"ScanOut">;
+      progress = { ...progress, uploaded_bytes: file.size, scan_id: scan.id };
+      onProgress(progress);
+      for await (const event of scanEvents(
+        fetchImpl,
+        `${base}/api/v1/scans/${encodeURIComponent(scan.id)}/events`,
+      )) {
+        if (event.stage === "failed") {
+          throw new ApiError({
+            type: "about:blank",
+            title: "Scan failed",
+            status: 422,
+            detail: event.message || "The scan failed. Open the scan list for the reason.",
+          });
+        }
+        progress = applyScanEvent(progress, event);
+        onProgress(progress);
+      }
+      return progress;
+    },
+
+    graph: async (scanId) =>
+      toGraph(
+        scanId,
+        await read<Schema<"GraphView">>(
+          client.GET("/api/v1/scans/{scan_id}/graph", { params: { path: { scan_id: scanId } } }),
+        ),
+      ),
+
+    unknowns: async (scanId) =>
+      toUnknowns(
+        scanId,
+        await read<Schema<"UnknownsView">>(
+          client.GET("/api/v1/scans/{scan_id}/unknowns", {
+            params: { path: { scan_id: scanId } },
+          }),
+        ),
+      ),
+
+    scenarios: async (scanId) =>
+      (
+        await read<ScenarioOut[]>(
+          client.GET("/api/v1/scans/{scan_id}/scenarios", {
+            params: { path: { scan_id: scanId } },
+          }),
+        )
+      ).map((s) => remember(toScenario(s))),
+
+    createScenario: async (scanId, name, input) =>
+      remember(
+        toScenario(
+          await read<ScenarioOut>(
+            client.POST("/api/v1/scans/{scan_id}/scenarios", {
+              params: { path: { scan_id: scanId } },
+              body: body({ name, spec: toSpec(input) }),
+            }),
+          ),
+        ),
+      ),
+
+    saveScenario: async (scenario, input) => {
+      const result = await client.PATCH("/api/v1/scenarios/{scenario_id}", {
+        params: {
+          path: { scenario_id: scenario.id },
+          header: { "if-match": `"${scenario.version}"` },
+        },
+        body: body({ name: input.name, spec: toSpec(input) }),
+      });
+      if (result.response.status === 409) {
+        const body = result.error as Record<string, unknown> | undefined;
+        const problem = toProblem(409, body);
+        if (body && isScenarioOut(body.current)) {
+          throw new ScenarioConflictError(problem, remember(toScenario(body.current)));
+        }
+        throw new ApiError(problem);
+      }
+      return remember(toScenario(await read<ScenarioOut>(Promise.resolve(result))));
+    },
+
+    deleteScenario: async (scenarioId) => {
+      await unwrap(
+        client.DELETE("/api/v1/scenarios/{scenario_id}", {
+          params: { path: { scenario_id: scenarioId } },
+        }),
+      );
+      stored.delete(scenarioId);
+    },
+
+    evaluate: evaluateInline,
+
+    compare: async (scanId, a, b) => {
+      const names = { base: a.name, other: b.name };
+      if (isStored(a) && isStored(b)) {
+        return toComparison(
+          await read<Schema<"Comparison">>(
+            client.GET("/api/v1/scenarios/{scenario_id}/compare", {
+              params: { path: { scenario_id: a.id }, query: { with: b.id } },
+            }),
+          ),
+          names,
+        );
+      }
+      const [ea, eb] = await Promise.all([
+        evaluateInline(scanId, a.id, a),
+        evaluateInline(scanId, b.id, b),
+      ]);
+      return diffEvaluations(ea, eb, names);
+    },
+
+    exportScenario: async (scenarioId, format) => {
+      let response: Response;
+      try {
+        response = await fetchImpl(
+          new Request(
+            `${base}/api/v1/scenarios/${encodeURIComponent(scenarioId)}/export?format=${format}`,
+            {
+              credentials: "same-origin",
+              headers: { Accept: format === "csv" ? "text/csv" : "application/json" },
+            },
+          ),
+        );
+      } catch (cause) {
+        throw new ApiError({
+          type: "about:blank",
+          title: "Network error",
+          status: 0,
+          detail: `The export did not download (${cause instanceof Error ? cause.message : "network error"}). Try again.`,
+        });
+      }
+      if (!response.ok) {
+        let body: unknown = null;
+        try {
+          body = await response.json();
+        } catch {
+          body = null;
+        }
+        throw new ApiError(toProblem(response.status, body));
+      }
+      return response.blob();
+    },
+
+    catalogOptions: notWired("catalog options"),
+    definitionSet: notWired("definition sets"),
+    validateDefinitions: notWired("definition validation"),
+    saveDefinitions: notWired("saving definitions"),
+  };
+}

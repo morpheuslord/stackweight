@@ -9,6 +9,7 @@ import { Legend } from "@/components/diagram/Legend";
 import { DriversPanel } from "@/components/drivers/DriversPanel";
 import { Inspector } from "@/components/inspector/Inspector";
 import { ScenarioBar } from "@/components/scenarios/ScenarioBar";
+import { Button } from "@/components/ui/Button";
 import { QueryState } from "@/components/ui/QueryState";
 import { cn } from "@/lib/cn";
 import type { LensId } from "@/lib/lenses/types";
@@ -57,7 +58,48 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
         }}
         onSaveAs={w.saveAs}
         onReset={editor.reset}
+        isBaseline={w.scenario?.is_baseline ?? true}
+        busy={w.busy}
+        exporting={w.exporting}
+        onSave={w.saveChanges}
+        onDelete={() => {
+          if (
+            window.confirm(
+              `Delete the scenario "${w.scenario?.name ?? ""}"? This cannot be undone.`,
+            )
+          ) {
+            w.deleteScenario();
+          }
+        }}
+        onExport={w.exportScenario}
       />
+      {w.conflict ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 border-b border-band-high bg-band-high-weak px-4 py-2 text-caption text-ink"
+        >
+          <span>
+            Someone else saved &ldquo;{w.conflict.name}&rdquo; after you opened it (now version{" "}
+            {w.conflict.version}). Keep their version and drop your changes, or save yours over it.
+          </span>
+          <span className="ml-auto flex gap-2">
+            <Button size="sm" variant="secondary" onClick={w.keepTheirs}>
+              Keep their version
+            </Button>
+            <Button size="sm" variant="danger" onClick={w.overwrite} pending={w.busy}>
+              Save mine over it
+            </Button>
+          </span>
+        </div>
+      ) : null}
+      {w.error ? (
+        <p
+          role="alert"
+          className="border-b border-band-high bg-band-high-weak px-4 py-1.5 text-caption text-ink"
+        >
+          {w.error}
+        </p>
+      ) : null}
       {!w.canSave && w.project.data ? (
         <p
           role="status"

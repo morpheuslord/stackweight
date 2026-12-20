@@ -2,8 +2,8 @@
  * The one place where queries reach data. Hooks in lib/api/hooks call `api`, never fetch.
  *
  * In mock mode (NEXT_PUBLIC_STACKWEIGHT_MOCK=1) `api` answers from fixtures. Otherwise it is
- * the HTTP source in http-source.ts, which calls the server through the openapi-fetch client
- * for everything the server serves today and refuses the rest with ApiNotWiredError.
+ * the HTTP source (http-source.ts and http-workspace.ts), which calls the server through the
+ * openapi-fetch client and refuses what the server does not serve yet with ApiNotWiredError.
  */
 import { MOCK_MODE } from "../env";
 import { createApiClient } from "./client";
@@ -100,8 +100,17 @@ export interface ApiSource {
   ): Promise<UploadProgress>;
   graph(scanId: string): Promise<GraphView>;
   scenarios(scanId: string): Promise<Scenario[]>;
+  createScenario(scanId: string, name: string, input: ScenarioInput): Promise<Scenario>;
+  /**
+   * PATCH with If-Match set to `scenario.version`. Rejects with ScenarioConflictError (which
+   * carries the server's copy) when someone else saved first.
+   */
+  saveScenario(scenario: Scenario, input: ScenarioInput): Promise<Scenario>;
+  deleteScenario(scenarioId: string): Promise<void>;
   evaluate(scanId: string, scenarioId: string, input: ScenarioInput): Promise<Evaluation>;
   compare(scanId: string, a: Scenario, b: Scenario): Promise<Comparison>;
+  /** Line items as CSV, or the scenario and its evaluation as JSON, of the saved scenario. */
+  exportScenario(scenarioId: string, format: "csv" | "json"): Promise<Blob>;
   unknowns(scanId: string): Promise<UnknownsView>;
   catalogOptions(type: string, attribute: string): Promise<string[]>;
   definitionSet(projectId: string): Promise<DefinitionSet>;

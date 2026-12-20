@@ -25,8 +25,6 @@ export interface ScenarioEditor {
   /** True while an edit waits for its debounce or its evaluation: show the old result dimmed. */
   pending: boolean;
   dirty: boolean;
-  /** Set when a save is refused because someone else changed the scenario (409). */
-  conflict: string | null;
   applyOverride: (address: string, attribute: string, value: JSONValue) => void;
   toggle: (address: string, on: boolean) => void;
   setDriver: (name: string, value: number) => void;
@@ -43,9 +41,8 @@ export interface ScenarioEditor {
  * draft is evaluated. The previous evaluation stays visible (dimmed by the caller) until the
  * new one arrives.
  *
- * With canSave the server version will PATCH the scenario with If-Match before evaluating,
- * and a 409 sets `conflict`. That path needs the API, so in mock mode every edit evaluates
- * inline, the same way a viewer's edits do (POST /scans/{id}/evaluate).
+ * Every edit evaluates inline (POST /scans/{id}/evaluate) without saving. Saving is an
+ * explicit step in the workspace: PATCH with If-Match, where a 409 offers the server's copy.
  */
 export function useScenarioEditor(
   scanId: string,
@@ -68,7 +65,6 @@ export function useScenarioEditor(
     evaluation: query.data,
     pending: query.isPlaceholderData || query.isFetching || input !== debounced,
     dirty: Boolean(draft && draft.id === scenario?.id),
-    conflict: null,
     applyOverride: (address, attribute, value) => {
       update((i) => ({
         ...i,

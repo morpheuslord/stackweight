@@ -154,10 +154,12 @@ describe("organisations and projects", () => {
     expect(query.get("limit")).toBe("50");
   });
 
-  it("refuses scan endpoints the server does not serve yet", async () => {
+  it("refuses definition endpoints the server does not serve yet", async () => {
     const { api } = source({});
-    await expect(api.graph("scan-1")).rejects.toBeInstanceOf(ApiNotWiredError);
-    await expect(api.scans("prj-1")).resolves.toEqual([]);
+    await expect(api.definitionSet("prj-1")).rejects.toBeInstanceOf(ApiNotWiredError);
+    await expect(api.catalogOptions("aws_instance", "instance_type")).rejects.toBeInstanceOf(
+      ApiNotWiredError,
+    );
   });
 });
 

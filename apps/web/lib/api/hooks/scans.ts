@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../source";
 import type { Scenario, ScenarioInput } from "../types";
 import { qk } from "./keys";
@@ -57,5 +57,84 @@ export function useCatalogOptions(type: string, attribute: string, enabled = tru
     queryFn: () => api.catalogOptions(type, attribute),
     enabled,
     staleTime: Infinity,
+  });
+}
+
+function replaceIn(list: Scenario[] | undefined, saved: Scenario): Scenario[] {
+  const rest = (list ?? []).filter((s) => s.id !== saved.id);
+  const at = (list ?? []).findIndex((s) => s.id === saved.id);
+  if (at < 0) return [...rest, saved];
+  return [...rest.slice(0, at), saved, ...rest.slice(at)];
+}
+
+/** Creates a scenario with the given content and adds it to the cached list. */
+export function useCreateScenario(scanId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ name, input }: { name: string; input: ScenarioInput }) =>
+      api.createScenario(scanId, name, input),
+    onSuccess: (created) => {
+      client.setQueryData<Scenario[]>(qk.scenarios(scanId), (old) => replaceIn(old, created));
+    },
+  });
+}
+
+/**
+ * Saves edits with If-Match. On a conflict the error is a ScenarioConflictError holding the
+ * server's copy; the caller decides whether to keep it or save over it.
+ */
+export function useSaveScenario(scanId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ scenario, input }: { scenario: Scenario; input: ScenarioInput }) =>
+      api.saveScenario(scenario, input),
+    onSuccess: (saved) => {
+      client.setQueryData<Scenario[]>(qk.scenarios(scanId), (old) => replaceIn(old, saved));
+    },
+  });
+}
+
+export function useDeleteScenario(scanId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (scenarioId: string) => api.deleteScenario(scenarioId),
+    onSuccess: (_void, scenarioId) => {
+      client.setQueryData<Scenario[]>(qk.scenarios(scanId), (old) =>
+        (old ?? []).filter((s) => s.id !== scenarioId),
+      );
+    },
+  });
+}
+
+/** Puts a saved scenario's server copy into the cached list, for "keep their version". */
+export function useAdoptScenario(scanId: string) {
+  const client = useQueryClient();
+  return (scenario: Scenario) => {
+    client.setQueryData<Scenario[]>(qk.scenarios(scanId), (old) => replaceIn(old, scenario));
+  };
+}
+
+/** Downloads the saved scenario's export through a temporary object URL. */
+export function useExportScenario() {
+  return useMutation({
+    mutationFn: async ({
+      scenario,
+      format,
+    }: {
+      scenario: Pick<Scenario, "id" | "name">;
+      format: "csv" | "json";
+    }) => {
+      const blob = await api.exportScenario(scenario.id, format);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${scenario.name.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") || "scenario"}.${format}`;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => {
+        URL.revokeObjectURL(url);
+      }, 0);
+    },
   });
 }

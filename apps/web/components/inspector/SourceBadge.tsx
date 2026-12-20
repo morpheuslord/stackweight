@@ -9,6 +9,7 @@ const LABEL: Record<Source, string> = {
   usage: "usage",
   override: "override",
   unknown: "unknown",
+  derived: "derived",
 };
 
 /** Where a value came from. The word is always printed; the colour only repeats it. */

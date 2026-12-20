@@ -28,9 +28,14 @@ export function useUploadProgress(projectId: string | undefined) {
 }
 
 export function useUpload(projectId: string) {
+  const client = useQueryClient();
   return useMutation({
     mutationFn: ({ file, onProgress }: { file: File; onProgress: (p: UploadProgress) => void }) =>
       api.upload(projectId, file, onProgress),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: qk.scans(projectId) });
+      void client.invalidateQueries({ queryKey: ["orgs"] });
+    },
   });
 }
 

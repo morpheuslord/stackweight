@@ -2,12 +2,12 @@
  * ApiSource over HTTP. Each method calls the server through the typed openapi-fetch client
  * and, where a screen needs more than one endpoint, joins the answers into the view shape
  * the screen already uses (for example a grant's label comes from the members and teams
- * lists). Scans, estimates, scenarios and definitions are not served yet: those methods
- * reject with ApiNotWiredError, except the scan list and upload status, which are empty.
+ * lists). Scans and the workspace come from http-workspace.ts.
  */
 import { SSO_LABEL } from "../env";
 import { unwrap, type ApiClient } from "./client";
-import { ApiError, ApiNotWiredError } from "./errors";
+import { ApiError } from "./errors";
+import { createWorkspaceSource, type WorkspaceOptions } from "./http-workspace";
 import { displayName, initialsOf } from "./people";
 import type { ApiSource } from "./source";
 import type {
@@ -84,7 +84,8 @@ function describeAudit(event: ServerAuditEvent): string {
   return pick("name") ?? pick("email") ?? pick("prefix") ?? pick("slug") ?? event.target_type;
 }
 
-export function createHttpSource(client: ApiClient): ApiSource {
+export function createHttpSource(client: ApiClient, options: WorkspaceOptions = {}): ApiSource {
+  const workspace = createWorkspaceSource(client, options);
   const orgs = () => unwrap(client.GET("/api/v1/orgs"));
 
   const orgId = async (slug: string): Promise<string> => {
@@ -196,8 +197,6 @@ export function createHttpSource(client: ApiClient): ApiSource {
       created_by: creator ? displayName(creator) : "A former member",
     };
   };
-
-  const notWired = (operation: string) => () => Promise.reject(new ApiNotWiredError(operation));
 
   return {
     /* ---- Session and account ---- */
@@ -369,22 +368,22 @@ export function createHttpSource(client: ApiClient): ApiSource {
       );
       const summary = list.find((p) => p.slug === slug);
       if (!summary) throw notFound("The project was not found, or you do not have access to it.");
-      return toProject(await getProject(summary.id));
+      const [full, scans] = await Promise.all([
+        getProject(summary.id),
+        optional(workspace.scans(summary.id), []),
+      ]);
+      const latest = scans.find((s) => s.status === "done") ?? null;
+      return {
+        ...toProject(full),
+        summary: latest
+          ? `${String(scans.length)} scan${scans.length === 1 ? "" : "s"}, latest is scan ${String(latest.number)}`
+          : "No scans yet",
+        latest_scan: latest,
+      };
     },
 
-    /* ---- Scans and the workspace: not served yet ---- */
-    scans: () => Promise.resolve([]),
-    uploadProgress: () => Promise.resolve(null),
-    upload: notWired("upload"),
-    graph: notWired("graph"),
-    scenarios: notWired("scenarios"),
-    evaluate: notWired("evaluate"),
-    compare: notWired("compare"),
-    unknowns: notWired("unknowns"),
-    catalogOptions: notWired("catalog options"),
-    definitionSet: notWired("definition sets"),
-    validateDefinitions: notWired("definition validation"),
-    saveDefinitions: notWired("saving definitions"),
+    /* ---- Scans and the workspace ---- */
+    ...workspace,
 
     /* ---- Access and agent keys ---- */
     grants: grantRows,
