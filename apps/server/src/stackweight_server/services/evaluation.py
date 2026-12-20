@@ -1,0 +1,336 @@
+"""Evaluation, comparison, export and the diagram view of a scan.
+
+Interactive evaluations run the engine without a sweep in the evaluation executor. After a
+saved scenario is evaluated, a sweep job is queued when the engine can compute one.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import csv
+import io
+import uuid
+from decimal import Decimal
+from typing import Any, Final, Literal
+
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+
+from stackweight.estimate.model import Estimate, ResourceState
+from stackweight.graph.build import build_graph
+from stackweight.graph.grouping import GroupNode, group_tree, security_group_hulls
+from stackweight.models.graph import Edge
+from stackweight.models.parsed_stack import ParsedStack, StackWarning, UnknownRecord
+from stackweight.models.resource import Resource
+from stackweight_server.db.models import EvaluationRecord, Scan, ScenarioRecord
+from stackweight_server.evaluation.scenario import ScenarioSpec, apply_changes
+from stackweight_server.evaluation.store import (
+    Evaluated,
+    EvaluationInputError,
+    Evaluations,
+    output_of,
+)
+from stackweight_server.jobs.runtime import builtin_catalog
+from stackweight_server.problems import ConflictProblem, NotFoundProblem
+from stackweight_server.rbac.permissions import Permission
+from stackweight_server.repositories.scans import EvaluationRepository
+from stackweight_server.services.context import ServiceContext
+from stackweight_server.services.scans import ScanService
+from stackweight_server.services.scenarios import ScenarioService, stored_spec
+
+EVALUATION_NOT_FOUND = "The evaluation does not exist or you cannot see it."
+CSV_COLUMNS: Final = (
+    "address",
+    "type",
+    "component",
+    "category",
+    "quantity",
+    "unit",
+    "unit_price_usd",
+    "monthly_usd",
+    "state",
+    "reason",
+    "sku",
+)
+type SweepStatus = Literal["pending", "ready", "unavailable", "not_requested"]
+
+
+class ResourceView(Resource):
+    """A resource on the diagram, with its estimate state and security groups."""
+
+    state: ResourceState | None = None
+    security_groups: list[str] = Field(default_factory=list)
+
+
+class GraphView(BaseModel):
+    """Everything the diagram draws for one scan."""
+
+    resources: list[ResourceView]
+    edges: list[Edge]
+    groups: list[GroupNode]
+    security_group_hulls: dict[str, list[str]]
+
+
+class UnknownsView(BaseModel):
+    """The scan's unknown values and the parser's warnings."""
+
+    unknowns: list[UnknownRecord]
+    fillable_count: int
+    warnings: list[StackWarning]
+
+
+class Delta(BaseModel):
+    """Monthly cost of one key in two evaluations, and the change."""
+
+    key: str
+    base_usd: Decimal
+    other_usd: Decimal
+    delta_usd: Decimal
+
+
+class Comparison(BaseModel):
+    """Differences between two scenarios' estimates."""
+
+    base_scenario_id: uuid.UUID
+    other_scenario_id: uuid.UUID
+    total: Delta
+    by_category: list[Delta]
+    by_resource: list[Delta]
+    state_changes: dict[str, tuple[ResourceState | None, ResourceState | None]]
+
+
+def _deltas(base: dict[str, Decimal], other: dict[str, Decimal]) -> list[Delta]:
+    out = []
+    for key in sorted(set(base) | set(other)):
+        a, b = base.get(key, Decimal(0)), other.get(key, Decimal(0))
+        if a != b:
+            out.append(Delta(key=key, base_usd=a, other_usd=b, delta_usd=b - a))
+    return out
+
+
+def _by_resource(estimate: Estimate) -> dict[str, Decimal]:
+    totals: dict[str, Decimal] = {}
+    for item in estimate.line_items:
+        if item.monthly_usd is not None:
+            totals[item.address] = totals.get(item.address, Decimal(0)) + item.monthly_usd
+    return totals
+
+
+def compare_estimates(
+    base_id: uuid.UUID, base: Estimate, other_id: uuid.UUID, other: Estimate
+) -> Comparison:
+    """Return the cost and state differences between two estimates."""
+    states = {}
+    for address in sorted(set(base.resource_states) | set(other.resource_states)):
+        a, b = base.resource_states.get(address), other.resource_states.get(address)
+        if a != b:
+            states[address] = (a, b)
+    a_total, b_total = base.totals.total_usd, other.totals.total_usd
+    return Comparison(
+        base_scenario_id=base_id,
+        other_scenario_id=other_id,
+        total=Delta(key="total", base_usd=a_total, other_usd=b_total, delta_usd=b_total - a_total),
+        by_category=_deltas(base.totals.by_category, other.totals.by_category),
+        by_resource=_deltas(_by_resource(base), _by_resource(other)),
+        state_changes=states,
+    )
+
+
+def _text(value: object) -> str:
+    return "" if value is None else str(value)
+
+
+_NUMERIC: Final = frozenset({4, 6, 7})
+_FORMULA_START: Final = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _defuse(cell: str) -> str:
+    """Prefix text that spreadsheet programs would run as a formula."""
+    return f"'{cell}" if cell.startswith(_FORMULA_START) else cell
+
+
+def estimate_csv(estimate: Estimate, types: dict[str, str]) -> str:
+    """Return the line items as CSV with :data:`CSV_COLUMNS`."""
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(CSV_COLUMNS)
+    for item in estimate.line_items:
+        state = estimate.resource_states.get(item.address)
+        row = [
+            item.address,
+            types.get(item.address, ""),
+            item.component_id,
+            item.category,
+            _text(item.quantity),
+            item.unit,
+            _text(item.unit_price_usd),
+            _text(item.monthly_usd),
+            _text(state.value if state else None),
+            _text(item.reason),
+            " ".join(item.price_skus),
+        ]
+        writer.writerow([c if i in _NUMERIC else _defuse(c) for i, c in enumerate(row)])
+    return buffer.getvalue()
+
+
+def _types(stack: ParsedStack, spec: ScenarioSpec) -> dict[str, str]:
+    changed, _ = apply_changes(stack, spec)
+    graph = build_graph(changed, builtin_catalog())
+    return {address: r.type for address, r in graph.resources.items()}
+
+
+def graph_view(stack: ParsedStack, states: dict[str, ResourceState]) -> GraphView:
+    """Build the diagram view of a parsed stack."""
+    graph = build_graph(stack, builtin_catalog())
+    hulls = security_group_hulls(graph)
+    groups_of: dict[str, list[str]] = {}
+    for group, members in hulls.items():
+        for member in members:
+            groups_of.setdefault(member, []).append(group)
+    resources = [
+        ResourceView(
+            **resource.model_dump(),
+            state=states.get(address),
+            security_groups=sorted(groups_of.get(address, [])),
+        )
+        for address, resource in graph.resources.items()
+    ]
+    return GraphView(
+        resources=resources,
+        edges=graph.edges,
+        groups=group_tree(graph),
+        security_group_hulls=hulls,
+    )
+
+
+class EvaluationService:
+    """Evaluation endpoints. Every method checks permissions first.
+
+    Args:
+        ctx: The caller, database session and authoriser.
+    """
+
+    def __init__(self, ctx: ServiceContext) -> None:
+        """Keep the context and the engine runner."""
+        self.ctx = ctx
+        services = ctx.services
+        self.runner = Evaluations(
+            ctx.db,
+            services.evaluator,
+            services.eval_executor,
+            services.metrics.evaluation_seconds.labels("interactive").observe,
+        )
+        self.scans = ScanService(ctx)
+        self.scenarios = ScenarioService(ctx)
+
+    async def _run(
+        self, scan: Scan, spec: ScenarioSpec, scenario_id: uuid.UUID | None
+    ) -> Evaluated:
+        try:
+            return await self.runner.evaluate(scan, spec, scenario_id=scenario_id)
+        except EvaluationInputError as exc:
+            raise ConflictProblem(f"This scan cannot be evaluated: {exc}.") from exc
+
+    async def evaluate_saved(self, scenario_id: uuid.UUID) -> tuple[Evaluated, SweepStatus]:
+        """Evaluate a saved scenario, store the result and queue its sweep."""
+        record, scan = await self.scenarios.require(scenario_id, Permission.SCAN_READ)
+        result = await self._run(scan, stored_spec(record), record.id)
+        await self.ctx.commit()
+        if result.output.sweep is not None:
+            return result, "ready"
+        if not self.ctx.services.evaluator.supports_sweep:
+            return result, "unavailable"
+        jobs = self.ctx.services.jobs
+        await asyncio.to_thread(jobs.evaluate_scenario, record.id, with_sweep=True)
+        return result, "pending"
+
+    async def evaluate_inline(self, scan_id: uuid.UUID, spec: ScenarioSpec) -> Evaluated:
+        """Evaluate an unsaved scenario; nothing is stored."""
+        scan = await self.scans.require_scan(scan_id, Permission.SCAN_READ)
+        return await self._run(scan, spec, None)
+
+    async def get(self, evaluation_id: uuid.UUID) -> EvaluationRecord:
+        """Return a stored evaluation the caller can read."""
+        record = await EvaluationRepository(self.ctx.db).get(evaluation_id)
+        if record is None:
+            raise NotFoundProblem(EVALUATION_NOT_FOUND)
+        try:
+            await self.scenarios.require(record.scenario_id, Permission.SCAN_READ)
+        except NotFoundProblem as exc:
+            raise NotFoundProblem(EVALUATION_NOT_FOUND) from exc
+        return record
+
+    async def compare(self, base_id: uuid.UUID, other_id: uuid.UUID) -> Comparison:
+        """Evaluate two scenarios (stored results are reused) and compare them."""
+        estimates = []
+        for scenario_id in (base_id, other_id):
+            record, scan = await self.scenarios.require(scenario_id, Permission.SCAN_READ)
+            estimates.append((await self._run(scan, stored_spec(record), record.id)).output)
+        await self.ctx.commit()
+        return compare_estimates(base_id, estimates[0].estimate, other_id, estimates[1].estimate)
+
+    async def export(
+        self, scenario_id: uuid.UUID, fmt: Literal["json", "csv"]
+    ) -> tuple[ScenarioRecord, Evaluated, str | None]:
+        """Evaluate a scenario and return it with the CSV text when ``fmt`` is ``csv``."""
+        record, scan = await self.scenarios.require(scenario_id, Permission.SCAN_READ)
+        spec = stored_spec(record)
+        result = await self._run(scan, spec, record.id)
+        await self.ctx.commit()
+        if fmt == "json":
+            return record, result, None
+        _, stack = await self.runner.stack_of(scan)
+        types = await asyncio.to_thread(_types, stack, spec)
+        return record, result, estimate_csv(result.output.estimate, types)
+
+    async def _stack(self, scan: Scan) -> ParsedStack:
+        try:
+            _, stack = await self.runner.stack_of(scan)
+        except EvaluationInputError as exc:
+            raise ConflictProblem("The scan has no parsed stack yet.") from exc
+        return stack
+
+    async def graph(self, scan_id: uuid.UUID) -> GraphView:
+        """Return the diagram view, with states from the baseline's stored evaluation."""
+        scan = await self.scans.require_scan(scan_id, Permission.SCAN_READ)
+        stack = await self._stack(scan)
+        states = await self._baseline_states(scan)
+        return await asyncio.to_thread(graph_view, stack, states)
+
+    async def _baseline_states(self, scan: Scan) -> dict[str, ResourceState]:
+        query = (
+            select(EvaluationRecord)
+            .join(ScenarioRecord, ScenarioRecord.id == EvaluationRecord.scenario_id)
+            .where(ScenarioRecord.scan_id == scan.id, ScenarioRecord.is_baseline.is_(True))
+            .order_by(EvaluationRecord.computed_at.desc())
+            .limit(1)
+        )
+        found = (await self.ctx.db.execute(query)).scalar_one_or_none()
+        if found is None:
+            return {}
+        return dict(output_of(found).estimate.resource_states)
+
+    async def unknowns(self, scan_id: uuid.UUID) -> UnknownsView:
+        """Return the scan's unknowns and warnings."""
+        scan = await self.scans.require_scan(scan_id, Permission.SCAN_READ)
+        stack = await self._stack(scan)
+        return UnknownsView(
+            unknowns=stack.unknowns,
+            fillable_count=sum(1 for u in stack.unknowns if u.fillable),
+            warnings=stack.warnings,
+        )
+
+
+def evaluation_body(result: Evaluated) -> dict[str, Any]:
+    """Return the JSON parts shared by every evaluation response."""
+    output = result.output
+    return {
+        "evaluation_id": result.record.id if result.record is not None else None,
+        "input_hash": result.input_hash,
+        "cached": result.cached,
+        "duration_ms": result.duration_ms,
+        "estimate": output.estimate,
+        "load": output.load,
+        "sweep": output.sweep,
+        "notes": output.notes,
+    }

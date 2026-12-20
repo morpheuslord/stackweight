@@ -24,6 +24,7 @@ from stackweight_server.api.v1 import (
     pricing,
     projects,
     scans,
+    scenarios,
     teams,
 )
 from stackweight_server.auth.crypto import SecretBox
@@ -133,6 +134,7 @@ def create_app(
     app.include_router(projects.router, prefix=API_PREFIX)
     app.include_router(agent_keys.router, prefix=API_PREFIX)
     app.include_router(scans.router, prefix=API_PREFIX)
+    app.include_router(scenarios.router, prefix=API_PREFIX)
     app.include_router(pricing.router, prefix=API_PREFIX)
     app.add_middleware(MetricsMiddleware, metrics=metrics)
     app.add_middleware(RequestContextMiddleware)

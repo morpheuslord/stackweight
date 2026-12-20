@@ -15,6 +15,7 @@ from stackweight_server.api.v1.deps import Context
 from stackweight_server.db.models import Scan
 from stackweight_server.db.models.enums import ScanSource, ScanStatus
 from stackweight_server.jobs.events import ScanEvent
+from stackweight_server.services.evaluation import EvaluationService, GraphView, UnknownsView
 from stackweight_server.services.scans import ScanService
 
 router = APIRouter(tags=["scans"])
@@ -152,3 +153,15 @@ async def events(scan_id: uuid.UUID, ctx: Context) -> StreamingResponse:
     """Server-sent events: the last stored event first, then each new one until done."""
     stream = await ScanService(ctx).events(scan_id)
     return StreamingResponse(_sse(stream), media_type="text/event-stream", headers=_SSE_HEADERS)
+
+
+@router.get("/scans/{scan_id}/graph", summary="Get the diagram view")
+async def graph(scan_id: uuid.UUID, ctx: Context) -> GraphView:
+    """Return resources with states and security groups, edges, groups and hulls."""
+    return await EvaluationService(ctx).graph(scan_id)
+
+
+@router.get("/scans/{scan_id}/unknowns", summary="List unknown values")
+async def unknowns(scan_id: uuid.UUID, ctx: Context) -> UnknownsView:
+    """Return the values the parser could not resolve, and its warnings."""
+    return await EvaluationService(ctx).unknowns(scan_id)

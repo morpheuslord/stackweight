@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Final
+from typing import Annotated, Any, Final
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
@@ -62,7 +62,7 @@ async def refresh(body: RefreshIn, ctx: Context) -> QueuedOut:
 async def import_snapshot(
     request: Request,
     ctx: Context,
-    force: bool = Query(default=False, description="Skip the row count check."),
+    force: Annotated[bool, Query(description="Skip the row count check.")] = False,
 ) -> QueuedOut:
     """Store the file and queue its import on the pricing worker."""
     job = await PricingService(ctx).import_upload(

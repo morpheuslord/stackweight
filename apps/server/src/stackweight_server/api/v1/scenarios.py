@@ -1,0 +1,237 @@
+"""Scenarios, evaluations, comparison and export."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Header, Query, Response
+from pydantic import BaseModel
+
+from stackweight.estimate.model import Estimate
+from stackweight_server.api.v1.deps import Context
+from stackweight_server.api.v1.schemas import Name, StrictModel
+from stackweight_server.db.models import EvaluationRecord, ScenarioRecord
+from stackweight_server.evaluation.scenario import ScenarioSpec
+from stackweight_server.evaluation.store import output_of
+from stackweight_server.services.evaluation import (
+    Comparison,
+    EvaluationService,
+    SweepStatus,
+    evaluation_body,
+)
+from stackweight_server.services.scenarios import ScenarioService, parse_if_match, stored_spec
+
+router = APIRouter(tags=["scenarios"])
+
+
+class ScenarioCreateIn(StrictModel):
+    """A new scenario: empty, with the given content, or copied from another scenario."""
+
+    name: Name
+    spec: ScenarioSpec | None = None
+    from_scenario_id: uuid.UUID | None = None
+
+
+class ScenarioPatchIn(StrictModel):
+    """Changes to a scenario. ``spec`` replaces the whole content when given."""
+
+    name: Name | None = None
+    spec: ScenarioSpec | None = None
+
+
+class ScenarioOut(BaseModel):
+    """A scenario with its content and version."""
+
+    id: uuid.UUID
+    scan_id: uuid.UUID
+    name: str
+    is_baseline: bool
+    version: int
+    spec: ScenarioSpec
+    created_at: datetime
+    updated_at: datetime
+
+    @classmethod
+    def of(cls, record: ScenarioRecord) -> ScenarioOut:
+        """Build from a row."""
+        return cls(
+            id=record.id,
+            scan_id=record.scan_id,
+            name=record.name,
+            is_baseline=record.is_baseline,
+            version=record.version,
+            spec=stored_spec(record),
+            created_at=record.created_at,
+            updated_at=record.updated_at,
+        )
+
+
+class EvaluationOut(BaseModel):
+    """An evaluation result. ``evaluation_id`` is set when the result is stored."""
+
+    evaluation_id: uuid.UUID | None
+    input_hash: str
+    cached: bool
+    duration_ms: int
+    estimate: Estimate
+    load: dict[str, Any] | None
+    sweep: dict[str, Any] | None
+    notes: list[str]
+    sweep_status: SweepStatus = "not_requested"
+
+
+class StoredEvaluationOut(BaseModel):
+    """A stored evaluation, including the sweep once it is computed."""
+
+    id: uuid.UUID
+    scenario_id: uuid.UUID
+    input_hash: str
+    computed_at: datetime
+    duration_ms: int
+    estimate: Estimate
+    load: dict[str, Any] | None
+    sweep: dict[str, Any] | None
+    notes: list[str]
+
+    @classmethod
+    def of(cls, record: EvaluationRecord) -> StoredEvaluationOut:
+        """Build from a row."""
+        output = output_of(record)
+        return cls(
+            id=record.id,
+            scenario_id=record.scenario_id,
+            input_hash=record.input_hash,
+            computed_at=record.computed_at,
+            duration_ms=record.duration_ms,
+            estimate=output.estimate,
+            load=output.load,
+            sweep=output.sweep,
+            notes=output.notes,
+        )
+
+
+class ExportOut(BaseModel):
+    """A scenario with its evaluation, for download."""
+
+    scenario: ScenarioOut
+    evaluation: EvaluationOut
+
+
+def _etag(record: ScenarioRecord) -> dict[str, str]:
+    return {"ETag": f'"{record.version}"'}
+
+
+def _current(record: ScenarioRecord) -> dict[str, Any]:
+    return ScenarioOut.of(record).model_dump(mode="json")
+
+
+@router.get("/scans/{scan_id}/scenarios", summary="List scenarios")
+async def list_scenarios(scan_id: uuid.UUID, ctx: Context) -> list[ScenarioOut]:
+    """Return the scan's scenarios, the baseline first."""
+    return [ScenarioOut.of(r) for r in await ScenarioService(ctx).list_for_scan(scan_id)]
+
+
+@router.post("/scans/{scan_id}/scenarios", status_code=201, summary="Create a scenario")
+async def create_scenario(
+    scan_id: uuid.UUID, body: ScenarioCreateIn, response: Response, ctx: Context
+) -> ScenarioOut:
+    """Create a scenario on the scan."""
+    record = await ScenarioService(ctx).create(scan_id, body.name, body.spec, body.from_scenario_id)
+    response.headers.update(_etag(record))
+    return ScenarioOut.of(record)
+
+
+@router.get("/scenarios/{scenario_id}", summary="Get a scenario")
+async def get_scenario(scenario_id: uuid.UUID, response: Response, ctx: Context) -> ScenarioOut:
+    """Return a scenario. The ``ETag`` header holds its version for ``If-Match``."""
+    record = await ScenarioService(ctx).get(scenario_id)
+    response.headers.update(_etag(record))
+    return ScenarioOut.of(record)
+
+
+@router.patch(
+    "/scenarios/{scenario_id}",
+    summary="Change a scenario",
+    responses={409: {"description": "The version moved on"}, 428: {"description": "No If-Match"}},
+)
+async def patch_scenario(
+    scenario_id: uuid.UUID,
+    body: ScenarioPatchIn,
+    response: Response,
+    ctx: Context,
+    if_match: Annotated[str | None, Header(description='The version from ETag, as "3".')] = None,
+) -> ScenarioOut:
+    """Change a scenario when ``If-Match`` still names its version."""
+    record = await ScenarioService(ctx).patch(
+        scenario_id,
+        parse_if_match(if_match),
+        name=body.name,
+        spec=body.spec,
+        current=_current,
+    )
+    response.headers.update(_etag(record))
+    return ScenarioOut.of(record)
+
+
+@router.delete("/scenarios/{scenario_id}", status_code=204, summary="Delete a scenario")
+async def delete_scenario(scenario_id: uuid.UUID, ctx: Context) -> Response:
+    """Delete a scenario and its stored evaluations."""
+    await ScenarioService(ctx).delete(scenario_id)
+    return Response(status_code=204)
+
+
+@router.post("/scenarios/{scenario_id}/evaluate", summary="Evaluate a saved scenario")
+async def evaluate_saved(scenario_id: uuid.UUID, ctx: Context) -> EvaluationOut:
+    """Evaluate and store the result; the sweep follows in the background when supported."""
+    result, sweep_status = await EvaluationService(ctx).evaluate_saved(scenario_id)
+    return EvaluationOut(**evaluation_body(result), sweep_status=sweep_status)
+
+
+@router.post("/scans/{scan_id}/evaluate", summary="Evaluate an unsaved scenario")
+async def evaluate_inline(scan_id: uuid.UUID, body: ScenarioSpec, ctx: Context) -> EvaluationOut:
+    """Evaluate the scenario in the body without storing it."""
+    result = await EvaluationService(ctx).evaluate_inline(scan_id, body)
+    return EvaluationOut(**evaluation_body(result))
+
+
+@router.get("/evaluations/{evaluation_id}", summary="Get a stored evaluation")
+async def get_evaluation(evaluation_id: uuid.UUID, ctx: Context) -> StoredEvaluationOut:
+    """Return a stored evaluation, including the sweep once computed."""
+    return StoredEvaluationOut.of(await EvaluationService(ctx).get(evaluation_id))
+
+
+@router.get("/scenarios/{scenario_id}/compare", summary="Compare two scenarios")
+async def compare(
+    scenario_id: uuid.UUID,
+    ctx: Context,
+    other: Annotated[uuid.UUID, Query(alias="with", description="The scenario to compare with.")],
+) -> Comparison:
+    """Return the cost and state differences from this scenario to the other one."""
+    return await EvaluationService(ctx).compare(scenario_id, other)
+
+
+@router.get(
+    "/scenarios/{scenario_id}/export",
+    summary="Export a scenario's estimate",
+    response_model=ExportOut,
+    responses={200: {"content": {"text/csv": {}}}},
+)
+async def export(
+    scenario_id: uuid.UUID,
+    ctx: Context,
+    format: Annotated[Literal["json", "csv"], Query()] = "json",
+) -> Response | ExportOut:
+    """Return the line items as CSV, or the scenario and its evaluation as JSON."""
+    record, result, text = await EvaluationService(ctx).export(scenario_id, format)
+    if text is not None:
+        filename = f"scenario-{record.id}.csv"
+        return Response(
+            content=text,
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    return ExportOut(
+        scenario=ScenarioOut.of(record), evaluation=EvaluationOut(**evaluation_body(result))
+    )
