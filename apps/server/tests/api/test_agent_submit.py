@@ -161,3 +161,12 @@ async def test_agent_submissions_rate_limited_per_key(app: FastAPI, tmp_path: Pa
     assert int(limited.headers["Retry-After"]) > 0
     async with bearer(app, second) as http:
         assert (await http.post(url, content=payload)).status_code == 202
+
+
+async def test_agent_deeply_nested_payload_422(app: FastAPI) -> None:
+    world = await build_project_world(app)
+    token = await agent_token(app, world.project)  # type: ignore[arg-type]
+    nested = b'{"schema_version": "1.0", "resources": ' + b"[" * 20000 + b"]" * 20000 + b"}"
+    async with bearer(app, token) as http:
+        response = await http.post(_url(world.project.id), content=gzip_json(nested))  # type: ignore[union-attr]
+    assert response.status_code == 422

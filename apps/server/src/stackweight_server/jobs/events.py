@@ -23,6 +23,8 @@ type Stage = Literal[
 TERMINAL_STAGES: Final = frozenset({"done", "failed"})
 _PREFIX: Final = "sw:scan:"
 _POLL_SECONDS: Final = 1.0
+MAX_STREAM_SECONDS: Final = 1800.0
+"""Longest time one subscription stays open."""
 
 
 class ScanEvent(BaseModel):
@@ -82,12 +84,17 @@ class JobEvents:
         raw = await self._redis.get(_last_key(scan_id))
         return _decode(raw)
 
-    async def subscribe(self, scan_id: uuid.UUID) -> AsyncIterator[ScanEvent]:
+    async def subscribe(
+        self, scan_id: uuid.UUID, *, max_seconds: float = MAX_STREAM_SECONDS
+    ) -> AsyncIterator[ScanEvent]:
         """Yield the last stored event, then new events, until a terminal one.
 
         The channel is subscribed before the stored event is read, so no event published in
-        between is lost. An event older than the one already yielded is skipped.
+        between is lost. An event older than the one already yielded is skipped. The stream
+        also ends after ``max_seconds``, so a scan whose worker died does not hold a
+        connection open for ever; a client that reconnects gets the last event again.
         """
+        deadline = asyncio.get_running_loop().time() + max_seconds
         pubsub = self._redis.pubsub()
         await pubsub.subscribe(_channel(scan_id))
         try:
@@ -96,7 +103,7 @@ class JobEvents:
                 yield latest
                 if latest.terminal:
                     return
-            while True:
+            while asyncio.get_running_loop().time() < deadline:
                 message = await pubsub.get_message(
                     ignore_subscribe_messages=True, timeout=_POLL_SECONDS
                 )

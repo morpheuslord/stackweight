@@ -180,6 +180,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - A price refresh that loses more than 20 percent of a service's rows is refused unless
   forced, and the active prices stay in place.
 - CSV exports prefix text cells that spreadsheets would run as formulas.
+- Every other request body is limited to `MAX_REQUEST_BODY_BYTES` (10 MiB by default),
+  counted while it is read, and scan progress streams close after 30 minutes.
 - TOTP secrets are encrypted at rest with Fernet keys from `SECRET_KEY_ENCRYPTION`; each code
   works once.
 - Agent keys are stored as a prefix and a SHA-256 hash and compared in constant time.

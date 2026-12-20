@@ -75,3 +75,12 @@ async def test_events_permissions(app: FastAPI, tmp_path: Path) -> None:
         assert (await http.get(f"/api/v1/scans/{scan.id}/events")).status_code == 401
     async with client_for(app, world.other_admin) as http:
         assert (await http.get(f"/api/v1/scans/{scan.id}/events")).status_code == 404
+
+
+async def test_subscription_ends_after_max_seconds(app: FastAPI, tmp_path: Path) -> None:
+    world = await build_project_world(app)
+    scan, _ = await stored_scan(app, world.project, parsed_stack(tmp_path))  # type: ignore[arg-type]
+    events = services(app).events
+    await events.publish(scan.id, ScanEvent(stage="parsing", message="Parsing"))
+    seen = [e.stage async for e in events.subscribe(scan.id, max_seconds=0.2)]
+    assert seen == ["parsing"]

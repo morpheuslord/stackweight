@@ -41,7 +41,7 @@ from stackweight_server.jobs.events import JobEvents
 from stackweight_server.jobs.runtime import default_evaluator
 from stackweight_server.logging import configure_logging
 from stackweight_server.metrics import Metrics, MetricsMiddleware
-from stackweight_server.middleware import RequestContextMiddleware
+from stackweight_server.middleware import BodyLimitMiddleware, RequestContextMiddleware
 from stackweight_server.openapi import install_openapi
 from stackweight_server.problems import install_problem_handlers
 from stackweight_server.services.mailer import create_mailer
@@ -138,6 +138,7 @@ def create_app(
     app.include_router(scans.router, prefix=API_PREFIX)
     app.include_router(scenarios.router, prefix=API_PREFIX)
     app.include_router(pricing.router, prefix=API_PREFIX)
+    app.add_middleware(BodyLimitMiddleware, settings=settings)
     app.add_middleware(MetricsMiddleware, metrics=metrics)
     app.add_middleware(RequestContextMiddleware)
     return app

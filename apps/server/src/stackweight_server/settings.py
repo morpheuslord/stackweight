@@ -106,6 +106,7 @@ class Settings(BaseSettings):
     mfa_token_minutes: int = Field(default=5, ge=1, le=30)
 
     # Ingestion limits.
+    max_request_body_bytes: int = Field(default=10_485_760, ge=1024)
     max_upload_bytes: int = Field(default=209_715_200, ge=1)
     max_agent_payload_bytes: int = Field(default=67_108_864, ge=1)
     max_agent_payload_decompressed_bytes: int = Field(default=536_870_912, ge=1)

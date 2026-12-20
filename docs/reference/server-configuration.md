@@ -37,6 +37,7 @@ These four have no default; the server does not start without them.
 
 | Variable | Default | Meaning |
 |---|---|---|
+| `MAX_REQUEST_BODY_BYTES` | `10485760` (10 MiB) | Largest body of any other request, such as a scenario or an inline evaluation. Larger bodies get 413. |
 | `MAX_UPLOAD_BYTES` | `209715200` (200 MiB) | Largest zip upload. Bytes are counted while the body arrives; the request ends with 413 as soon as it passes the limit and the partial file is deleted. |
 | `MAX_AGENT_PAYLOAD_BYTES` | `67108864` (64 MiB) | Largest gzip body an agent may send, as sent. |
 | `MAX_AGENT_PAYLOAD_DECOMPRESSED_BYTES` | `536870912` (512 MiB) | Most bytes an agent body may expand to. Checked while decompressing, so a compression bomb stops at this size. |

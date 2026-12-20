@@ -38,7 +38,7 @@ Every error is an RFC 9457 problem document with media type `application/problem
 | 403 | You can see the object but your role does not allow the action. |
 | 404 | The object does not exist, or you cannot see it. The API never says which. |
 | 409 | Conflict, such as a stale scenario version (the body has `current`). |
-| 413 | The body passed a size limit (`limit_bytes` gives it). |
+| 413 | The body passed a size limit. Uploads, agent submissions and snapshot imports have their own limits; every other body is limited by `MAX_REQUEST_BODY_BYTES`. |
 | 415 | The body is not in a format the endpoint reads. |
 | 422 | The request is not valid; `errors` lists each problem with its location. |
 | 428 | `If-Match` is missing. |

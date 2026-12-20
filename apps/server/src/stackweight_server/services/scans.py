@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -57,27 +56,26 @@ def _schema_errors(exc: ValidationError) -> UnprocessableProblem:
 def parse_agent_payload(raw: bytes) -> ParsedStack:
     """Validate an agent's decompressed payload as a ``ParsedStack``.
 
+    The bytes go straight to the schema validator, which also parses the JSON, so the
+    document is never built twice and deep nesting is refused instead of overflowing.
+
     Raises:
         UnprocessableProblem: The bytes are not JSON, the schema version is not supported or
             the document does not match the schema.
     """
     try:
-        document = json.loads(raw)
-    except (ValueError, RecursionError) as exc:
-        raise UnprocessableProblem(
-            "The payload is not valid JSON.", extra={"code": "invalid_json"}
-        ) from exc
-    if not isinstance(document, dict):
-        raise UnprocessableProblem("The payload must be a JSON object.")
-    version = document.get("schema_version")
-    if version != SCHEMA_VERSION:
-        raise UnprocessableProblem(
-            f"Schema version {str(version)[:20]!r} is not supported; send {SCHEMA_VERSION}.",
-            extra={"code": "unsupported_schema_version", "supported": [SCHEMA_VERSION]},
-        )
-    try:
-        return ParsedStack.model_validate(document)
+        return ParsedStack.model_validate_json(raw)
     except ValidationError as exc:
+        errors = exc.errors(include_input=False, include_url=False)
+        if any(e["type"] == "json_invalid" for e in errors):
+            raise UnprocessableProblem(
+                "The payload is not valid JSON.", extra={"code": "invalid_json"}
+            ) from exc
+        if any(tuple(e["loc"]) == ("schema_version",) for e in errors):
+            raise UnprocessableProblem(
+                f"The schema version is missing or not supported; send {SCHEMA_VERSION}.",
+                extra={"code": "unsupported_schema_version", "supported": [SCHEMA_VERSION]},
+            ) from exc
         raise _schema_errors(exc) from exc
 
 
