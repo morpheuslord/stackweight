@@ -1,0 +1,29 @@
+# Amazon S3 request rates. Figures as stated on the cited page on the retrieval date.
+- id: aws.s3.put_requests_per_prefix
+  match: {provider: aws, type: aws_s3_bucket}
+  dimension: object_put_per_s
+  capacity: 3500
+  unit: ops/s
+  scope: per_prefix
+  method: vendor_documented
+  source:
+    title: "Best practices design patterns: optimizing Amazon S3 performance"
+    url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html"
+    retrieved: 2026-12-14
+  notes: >-
+    At least 3,500 PUT/COPY/POST/DELETE requests per second per partitioned prefix; S3 scales
+    to higher rates as traffic grows. A bucket with several prefixes can take more.
+- id: aws.s3.get_requests_per_prefix
+  match: {provider: aws, type: aws_s3_bucket}
+  dimension: object_get_per_s
+  capacity: 11000
+  unit: ops/s
+  scope: per_prefix
+  method: vendor_documented
+  source:
+    title: "Best practices design patterns: optimizing Amazon S3 performance"
+    url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html"
+    retrieved: 2026-12-14
+  notes: >-
+    At least 11,000 GET/HEAD requests per second per partitioned prefix; S3 scales to higher
+    rates as traffic grows.

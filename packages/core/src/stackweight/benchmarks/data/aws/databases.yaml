@@ -1,0 +1,53 @@
+# Database and cache limits.
+- id: aws.dynamodb.partition_reads
+  match: {provider: aws, type: aws_dynamodb_table}
+  dimension: db_read_per_s
+  capacity: 3000
+  unit: ops/s
+  scope: per_partition
+  method: vendor_documented
+  source:
+    title: "DynamoDB burst and adaptive capacity - Amazon DynamoDB"
+    url: "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html"
+    retrieved: 2026-12-20
+  notes: >-
+    A single partition throttles above 3,000 read operations (3,000 RCUs) per second. A
+    table spreads keys over several partitions; a hot key is limited to this figure.
+- id: aws.dynamodb.partition_writes
+  match: {provider: aws, type: aws_dynamodb_table}
+  dimension: db_write_per_s
+  capacity: 1000
+  unit: ops/s
+  scope: per_partition
+  method: vendor_documented
+  source:
+    title: "DynamoDB burst and adaptive capacity - Amazon DynamoDB"
+    url: "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html"
+    retrieved: 2026-12-20
+  notes: >-
+    A single partition throttles above 1,000 write operations (1,000 WCUs) per second. A
+    table spreads keys over several partitions; a hot key is limited to this figure.
+- id: aws.elasticache.redis_node_connections
+  match: {provider: aws, type: aws_elasticache_cluster, engine: redis}
+  dimension: connections
+  capacity: 65000
+  unit: connections
+  scope: per_node
+  method: vendor_documented
+  source:
+    title: "Large number of connections (Valkey and Redis OSS) - Amazon ElastiCache"
+    url: "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/BestPractices.Clients.Redis.Connections.html"
+    retrieved: 2026-11-24
+  notes: "Individual Redis OSS nodes support up to 65,000 concurrent client connections."
+- id: aws.elasticache.replication_group_node_connections
+  match: {provider: aws, type: aws_elasticache_replication_group}
+  dimension: connections
+  capacity: 65000
+  unit: connections
+  scope: per_node
+  method: vendor_documented
+  source:
+    title: "Large number of connections (Valkey and Redis OSS) - Amazon ElastiCache"
+    url: "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/BestPractices.Clients.Redis.Connections.html"
+    retrieved: 2026-11-24
+  notes: "Up to 65,000 concurrent client connections per node."

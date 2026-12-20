@@ -1,0 +1,29 @@
+# Cloud Storage request rates.
+- id: gcp.storage.initial_writes_per_bucket
+  match: {provider: gcp, type: google_storage_bucket}
+  dimension: object_put_per_s
+  capacity: 1000
+  unit: ops/s
+  scope: per_bucket_initial
+  method: vendor_documented
+  source:
+    title: "Request rate and access distribution guidelines | Cloud Storage"
+    url: "https://docs.cloud.google.com/storage/docs/request-rate"
+    retrieved: 2026-12-14
+  notes: >-
+    A bucket starts with about 1,000 object write requests per second before
+    autoscaling.
+- id: gcp.storage.initial_reads_per_bucket
+  match: {provider: gcp, type: google_storage_bucket}
+  dimension: object_get_per_s
+  capacity: 5000
+  unit: ops/s
+  scope: per_bucket_initial
+  method: vendor_documented
+  source:
+    title: "Request rate and access distribution guidelines | Cloud Storage"
+    url: "https://docs.cloud.google.com/storage/docs/request-rate"
+    retrieved: 2026-12-14
+  notes: >-
+    A bucket starts with about 5,000 object read requests per second before
+    autoscaling.

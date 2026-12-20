@@ -1,0 +1,14 @@
+# Azure network limits. 1 Gbps = 125,000,000 B/s.
+- id: azure.nat_gateway.standard_bandwidth
+  match: {provider: azure, type: azurerm_nat_gateway, sku_name: Standard}
+  dimension: network_bps
+  capacity: 6250000000
+  unit: B/s
+  method: vendor_documented
+  source:
+    title: "Azure NAT Gateway SKUs"
+    url: "https://learn.microsoft.com/en-us/azure/nat-gateway/nat-sku"
+    retrieved: 2026-12-20
+  notes: >-
+    The Standard SKU supports 50 Gbps per NAT gateway (6.25e9 B/s), split 25 Gbps per
+    direction for outbound and return traffic.

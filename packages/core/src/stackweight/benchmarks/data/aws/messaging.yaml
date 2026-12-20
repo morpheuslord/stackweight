@@ -1,0 +1,17 @@
+# Messaging limits.
+- id: aws.sqs.fifo_send_per_partition
+  match: {provider: aws, type: aws_sqs_queue, fifo_queue: true}
+  dimension: queue_message_per_s
+  capacity: 300
+  unit: ops/s
+  scope: per_partition_per_action
+  method: vendor_documented
+  source:
+    title: "Amazon SQS message quotas - Amazon Simple Queue Service"
+    url: "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html"
+    retrieved: 2026-12-19
+  notes: >-
+    Without high throughput mode, each FIFO partition takes 300 transactions per second per
+    API action (SendMessage, ReceiveMessage, DeleteMessage); batching 10 messages per call
+    gives 3,000 messages per second. High throughput mode raises the limit. Standard queues
+    have no documented limit and get no entry.

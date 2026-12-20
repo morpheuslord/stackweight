@@ -1,0 +1,101 @@
+# Network service limits. Bandwidth figures are converted from Gbps to bytes per second
+# (1 Gbps = 125,000,000 B/s).
+- id: aws.nat_gateway.bandwidth
+  match: {provider: aws, type: aws_nat_gateway}
+  dimension: network_bps
+  capacity: 12500000000
+  unit: B/s
+  method: vendor_documented
+  source:
+    title: "NAT gateway basics - Amazon Virtual Private Cloud"
+    url: "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html"
+    retrieved: 2026-12-20
+  notes: >-
+    A NAT gateway supports 5 Gbps and scales automatically up to 100 Gbps (12.5e9 B/s); the
+    figure is the scaled maximum. It also processes up to 10 million packets per second.
+- id: aws.cloudfront.bandwidth_per_distribution
+  match: {provider: aws, type: aws_cloudfront_distribution}
+  dimension: network_bps
+  capacity: 18750000000
+  unit: B/s
+  scope: per_distribution_default_quota
+  method: vendor_documented
+  source:
+    title: "Quotas - Amazon CloudFront"
+    url: "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html"
+    retrieved: 2026-12-17
+  notes: >-
+    Default quota of 150 Gbps (18.75e9 B/s) data transfer per distribution; adjustable on
+    request. Does not apply to distributions on flat-rate pricing plans.
+- id: aws.cloudfront.requests_per_distribution
+  match: {provider: aws, type: aws_cloudfront_distribution}
+  dimension: object_get_per_s
+  capacity: 250000
+  unit: ops/s
+  scope: per_distribution_default_quota
+  method: vendor_documented
+  source:
+    title: "Quotas - Amazon CloudFront"
+    url: "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html"
+    retrieved: 2026-12-17
+  notes: >-
+    Default quota of 250,000 requests per second per distribution, for all request types
+    together; adjustable on request. Does not apply to flat-rate pricing plans.
+- id: aws.cloudfront.api_requests_per_distribution
+  match: {provider: aws, type: aws_cloudfront_distribution}
+  dimension: api_request_per_s
+  capacity: 250000
+  unit: ops/s
+  scope: per_distribution_default_quota
+  method: vendor_documented
+  source:
+    title: "Quotas - Amazon CloudFront"
+    url: "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html"
+    retrieved: 2026-12-17
+  notes: >-
+    The same 250,000 requests per second quota as object gets; the quota is shared, so check
+    both dimensions together.
+- id: aws.api_gateway.rest_account_throttle
+  match: {provider: aws, type: aws_api_gateway_rest_api}
+  dimension: api_request_per_s
+  capacity: 10000
+  unit: ops/s
+  scope: account_default_quota
+  method: vendor_documented
+  source:
+    title: "Amazon API Gateway quotas - Amazon API Gateway"
+    url: "https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html"
+    retrieved: 2026-12-19
+  notes: >-
+    Account-level throttle of 10,000 requests per second per Region, shared by every API in
+    the account, with a burst bucket of 5,000 requests; adjustable. Some newer Regions
+    default to 2,500 requests per second (listed on the page).
+- id: aws.api_gateway.v2_account_throttle
+  match: {provider: aws, type: aws_apigatewayv2_api}
+  dimension: api_request_per_s
+  capacity: 10000
+  unit: ops/s
+  scope: account_default_quota
+  method: vendor_documented
+  source:
+    title: "Amazon API Gateway quotas - Amazon API Gateway"
+    url: "https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html"
+    retrieved: 2026-12-19
+  notes: >-
+    The account-level throttle covers HTTP, REST and WebSocket APIs together: 10,000
+    requests per second per Region with a burst bucket of 5,000; some newer Regions default
+    to 2,500.
+- id: aws.ec2.network_bandwidth
+  match: {provider: aws, type: aws_instance}
+  dimension: network_bps
+  formula: "spec.network_gbps * 1000000000.0 / 8.0"
+  unit: B/s
+  method: derived
+  source:
+    title: "Amazon EC2 instance network bandwidth - Amazon Elastic Compute Cloud"
+    url: "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-network-bandwidth.html"
+    retrieved: 2026-12-18
+  notes: >-
+    The instance type's published bandwidth, per direction. For sizes listed as "up to" a
+    figure (typically 4xlarge and smaller) that figure is a burst ceiling held for 5 to 60
+    minutes; the baseline is lower, so sustained load can saturate earlier.

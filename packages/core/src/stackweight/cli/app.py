@@ -6,6 +6,7 @@ from typing import Annotated
 
 import typer
 
+from stackweight.cli.benchmarks_cmd import benchmarks_app
 from stackweight.cli.catalog_cmd import catalog_app, schema_app
 from stackweight.cli.estimate_cmd import estimate_cmd
 from stackweight.cli.parse_cmd import parse_cmd
@@ -20,6 +21,7 @@ app = typer.Typer(
 )
 app.add_typer(schema_app, name="schema")
 app.add_typer(catalog_app, name="catalog")
+app.add_typer(benchmarks_app, name="benchmarks")
 app.command("parse")(parse_cmd)
 app.add_typer(prices_app, name="prices")
 app.command("estimate")(estimate_cmd)
