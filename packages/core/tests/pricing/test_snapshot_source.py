@@ -182,6 +182,21 @@ def test_aws_instance_spec_missing_pieces(source: SnapshotPriceSource) -> None:
     assert source.instance_spec("aws", "x9.fictional", "ap-south-2") is None
     assert source.instance_spec("aws", "nope", "us-east-1") is None
     assert source.instance_spec("azure", "Standard_X9", "westeurope") is None
+    assert source.instance_spec("oracle", "VM.Standard3.Flex", "eu-frankfurt-1") is None
+
+
+def test_azure_and_gcp_sizes_come_from_published_data(source: SnapshotPriceSource) -> None:
+    # The sizes do not depend on the region or on a loaded snapshot for the provider.
+    assert source.instance_spec("azure", "Standard_D2s_v3", "westeurope") == InstanceSpec(
+        vcpu=2, memory_gib=8.0, network_gbps=None, ebs_mbps=None
+    )
+    assert source.instance_spec("azure", "standard_b2s", "eastus") == InstanceSpec(
+        vcpu=2, memory_gib=4.0, network_gbps=None, ebs_mbps=None
+    )
+    assert source.instance_spec("gcp", "e2-standard-4", "us-central1") == InstanceSpec(
+        vcpu=4, memory_gib=16.0, network_gbps=None, ebs_mbps=None
+    )
+    assert source.instance_spec("gcp", "e2-small", "us-central1") is None
 
 
 @pytest.mark.parametrize(

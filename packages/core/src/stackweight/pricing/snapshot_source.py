@@ -7,7 +7,8 @@ provider, service, region and term. Lookups never fall back to another region.
 Machine sizes (:meth:`SnapshotPriceSource.instance_spec`) come from the price rows'
 attributes where the provider publishes them there: AWS price lists carry ``vcpu``,
 ``memory``, ``networkPerformance`` and ``dedicatedEbsThroughput`` for each instance type.
-Azure and GCP price lists do not, so no size is known for their machine types.
+Azure and GCP price lists do not, so their sizes come from the published size files shipped
+with the package (:mod:`stackweight.pricing.published_specs`).
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from typing import Final
 from stackweight.pricing.errors import PricingError
 from stackweight.pricing.fetchers.base import PriceRow
 from stackweight.pricing.matcher import filters_match
+from stackweight.pricing.published_specs import PUBLISHED_PROVIDERS, published_spec
 from stackweight.pricing.snapshot_file import SnapshotHeader, read_snapshot
 from stackweight.pricing.source import InstanceSpec, PricePoint, PriceQuery
 
@@ -133,11 +135,15 @@ class SnapshotPriceSource:
             raise PricingError(msg) from None
 
     def instance_spec(self, provider: str, instance_type: str, region: str) -> InstanceSpec | None:
-        """Return the size AWS publishes for ``instance_type`` in ``region``, or ``None``.
+        """Return the published size of ``instance_type`` in ``region``, or ``None``.
 
-        Only AWS price rows carry sizes; Azure and GCP always give ``None``. A type whose
-        rows lack a whole number of vCPUs or a memory size in GiB gives ``None`` too.
+        AWS sizes come from the AWS price rows for ``region``; a type whose rows lack a whole
+        number of vCPUs or a memory size in GiB gives ``None``. Azure and GCP sizes come from
+        the published size files and do not depend on the region. Other providers, and
+        names no file lists, give ``None``.
         """
+        if provider in PUBLISHED_PROVIDERS:
+            return published_spec(provider, instance_type)
         if provider != "aws":
             return None
         specs = self._specs.get((provider, region))

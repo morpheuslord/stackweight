@@ -56,7 +56,11 @@ What an expression may read depends on where it is:
 | Expansion rule `when` | `attrs`, `region`, `zone` |
 
 `spec` is the published size of the resource's machine type (`vcpu`, `memory_gib`), taken
-from the price source.
+from the price source. For AWS the size comes from the price rows. Azure and GCP price lists
+carry no sizes, so the snapshot price source reads them from
+`packages/core/src/stackweight/pricing/data/<provider>/instance_specs.yaml`, where each family
+names the provider page its figures were copied from and the day it was read. A machine type
+that no file lists leaves `spec` unknown, and so do the components that use it.
 
 ## Cost models
 

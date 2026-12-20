@@ -1,0 +1,86 @@
+# Published sizes of Azure VM sizes, for `spec` in cost models and capacity formulas.
+# The Azure Retail Prices API carries no vCPU or memory figures, so they come from Microsoft's
+# size pages. Each family names the page its figures were copied from, the day it was read and
+# the page's own "last updated" date. Only vCPU and memory are listed: the pages give network
+# bandwidth for the whole series, not per size, so network_gbps stays unknown.
+# Names are matched without regard to case, as Azure does.
+# Standard_B1ls is left out: the page lists it under another name, so its row was not used.
+provider: azure
+families:
+  - family: Bv1
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/bv1-series
+    retrieved: 2026-12-20
+    page_updated: 2026-09-25
+    sizes:
+      Standard_B1s: {vcpu: 1, memory_gib: 1}
+      Standard_B1ms: {vcpu: 1, memory_gib: 2}
+      Standard_B2s: {vcpu: 2, memory_gib: 4}
+      Standard_B2ms: {vcpu: 2, memory_gib: 8}
+      Standard_B4ms: {vcpu: 4, memory_gib: 16}
+      Standard_B8ms: {vcpu: 8, memory_gib: 32}
+      Standard_B12ms: {vcpu: 12, memory_gib: 48}
+      Standard_B16ms: {vcpu: 16, memory_gib: 64}
+      Standard_B20ms: {vcpu: 20, memory_gib: 80}
+  - family: Dv3
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/dv3-series
+    retrieved: 2026-12-20
+    page_updated: 2026-09-25
+    sizes:
+      Standard_D2_v3: {vcpu: 2, memory_gib: 8}
+      Standard_D4_v3: {vcpu: 4, memory_gib: 16}
+      Standard_D8_v3: {vcpu: 8, memory_gib: 32}
+      Standard_D16_v3: {vcpu: 16, memory_gib: 64}
+      Standard_D32_v3: {vcpu: 32, memory_gib: 128}
+      Standard_D48_v3: {vcpu: 48, memory_gib: 192}
+      Standard_D64_v3: {vcpu: 64, memory_gib: 256}
+  - family: Dsv3
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/dsv3-series
+    retrieved: 2026-12-20
+    page_updated: 2026-09-25
+    sizes:
+      Standard_D2s_v3: {vcpu: 2, memory_gib: 8}
+      Standard_D4s_v3: {vcpu: 4, memory_gib: 16}
+      Standard_D8s_v3: {vcpu: 8, memory_gib: 32}
+      Standard_D16s_v3: {vcpu: 16, memory_gib: 64}
+      Standard_D32s_v3: {vcpu: 32, memory_gib: 128}
+      Standard_D48s_v3: {vcpu: 48, memory_gib: 192}
+      Standard_D64s_v3: {vcpu: 64, memory_gib: 256}
+  - family: Dv5
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/dv5-series
+    retrieved: 2026-12-20
+    page_updated: 2026-04-02
+    sizes:
+      Standard_D2_v5: {vcpu: 2, memory_gib: 8}
+      Standard_D4_v5: {vcpu: 4, memory_gib: 16}
+      Standard_D8_v5: {vcpu: 8, memory_gib: 32}
+      Standard_D16_v5: {vcpu: 16, memory_gib: 64}
+      Standard_D32_v5: {vcpu: 32, memory_gib: 128}
+      Standard_D48_v5: {vcpu: 48, memory_gib: 192}
+      Standard_D64_v5: {vcpu: 64, memory_gib: 256}
+      Standard_D96_v5: {vcpu: 96, memory_gib: 384}
+  - family: Dsv5
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/dsv5-series
+    retrieved: 2026-12-20
+    page_updated: 2026-03-11
+    sizes:
+      Standard_D2s_v5: {vcpu: 2, memory_gib: 8}
+      Standard_D4s_v5: {vcpu: 4, memory_gib: 16}
+      Standard_D8s_v5: {vcpu: 8, memory_gib: 32}
+      Standard_D16s_v5: {vcpu: 16, memory_gib: 64}
+      Standard_D32s_v5: {vcpu: 32, memory_gib: 128}
+      Standard_D48s_v5: {vcpu: 48, memory_gib: 192}
+      Standard_D64s_v5: {vcpu: 64, memory_gib: 256}
+      Standard_D96s_v5: {vcpu: 96, memory_gib: 384}
+  - family: Dasv5
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/dasv5-series
+    retrieved: 2026-12-20
+    page_updated: 2026-07-27
+    sizes:
+      Standard_D2as_v5: {vcpu: 2, memory_gib: 8}
+      Standard_D4as_v5: {vcpu: 4, memory_gib: 16}
+      Standard_D8as_v5: {vcpu: 8, memory_gib: 32}
+      Standard_D16as_v5: {vcpu: 16, memory_gib: 64}
+      Standard_D32as_v5: {vcpu: 32, memory_gib: 128}
+      Standard_D48as_v5: {vcpu: 48, memory_gib: 192}
+      Standard_D64as_v5: {vcpu: 64, memory_gib: 256}
+      Standard_D96as_v5: {vcpu: 96, memory_gib: 384}

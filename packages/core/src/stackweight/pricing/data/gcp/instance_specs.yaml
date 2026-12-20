@@ -1,0 +1,169 @@
+# Published sizes of Compute Engine predefined machine types, for `spec` in cost models and
+# capacity formulas. The Cloud Billing Catalog API prices vCPUs and memory separately and
+# carries no machine sizes, so they come from Google's general-purpose pricing page, which lists
+# vCPUs and memory (GiB) for each predefined type. Each family names that page and the day it
+# was read. Only vCPU and memory are listed; network_gbps stays unknown.
+# Left out because the page text read did not include them: E2 shared-core types (e2-micro,
+# e2-small, e2-medium), n1-highmem and n1-highcpu, and bare-metal C3 types.
+provider: gcp
+families:
+  - family: E2
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-20
+    sizes:
+      e2-standard-2: {vcpu: 2, memory_gib: 8}
+      e2-standard-4: {vcpu: 4, memory_gib: 16}
+      e2-standard-8: {vcpu: 8, memory_gib: 32}
+      e2-standard-16: {vcpu: 16, memory_gib: 64}
+      e2-standard-32: {vcpu: 32, memory_gib: 128}
+      e2-highmem-2: {vcpu: 2, memory_gib: 16}
+      e2-highmem-4: {vcpu: 4, memory_gib: 32}
+      e2-highmem-8: {vcpu: 8, memory_gib: 64}
+      e2-highmem-16: {vcpu: 16, memory_gib: 128}
+      e2-highcpu-2: {vcpu: 2, memory_gib: 2}
+      e2-highcpu-4: {vcpu: 4, memory_gib: 4}
+      e2-highcpu-8: {vcpu: 8, memory_gib: 8}
+      e2-highcpu-16: {vcpu: 16, memory_gib: 16}
+      e2-highcpu-32: {vcpu: 32, memory_gib: 32}
+  - family: N1
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-20
+    sizes:
+      n1-standard-1: {vcpu: 1, memory_gib: 3.75}
+      n1-standard-2: {vcpu: 2, memory_gib: 7.5}
+      n1-standard-4: {vcpu: 4, memory_gib: 15}
+      n1-standard-8: {vcpu: 8, memory_gib: 30}
+      n1-standard-16: {vcpu: 16, memory_gib: 60}
+      n1-standard-32: {vcpu: 32, memory_gib: 120}
+      n1-standard-64: {vcpu: 64, memory_gib: 240}
+      n1-standard-96: {vcpu: 96, memory_gib: 360}
+  - family: N2
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-20
+    sizes:
+      n2-standard-2: {vcpu: 2, memory_gib: 8}
+      n2-standard-4: {vcpu: 4, memory_gib: 16}
+      n2-standard-8: {vcpu: 8, memory_gib: 32}
+      n2-standard-16: {vcpu: 16, memory_gib: 64}
+      n2-standard-32: {vcpu: 32, memory_gib: 128}
+      n2-standard-48: {vcpu: 48, memory_gib: 192}
+      n2-standard-64: {vcpu: 64, memory_gib: 256}
+      n2-standard-80: {vcpu: 80, memory_gib: 320}
+      n2-standard-96: {vcpu: 96, memory_gib: 384}
+      n2-standard-128: {vcpu: 128, memory_gib: 512}
+      n2-highmem-2: {vcpu: 2, memory_gib: 16}
+      n2-highmem-4: {vcpu: 4, memory_gib: 32}
+      n2-highmem-8: {vcpu: 8, memory_gib: 64}
+      n2-highmem-16: {vcpu: 16, memory_gib: 128}
+      n2-highmem-32: {vcpu: 32, memory_gib: 256}
+      n2-highmem-48: {vcpu: 48, memory_gib: 384}
+      n2-highmem-64: {vcpu: 64, memory_gib: 512}
+      n2-highmem-80: {vcpu: 80, memory_gib: 640}
+      n2-highmem-96: {vcpu: 96, memory_gib: 768}
+      n2-highmem-128: {vcpu: 128, memory_gib: 864}
+      n2-highcpu-2: {vcpu: 2, memory_gib: 2}
+      n2-highcpu-4: {vcpu: 4, memory_gib: 4}
+      n2-highcpu-8: {vcpu: 8, memory_gib: 8}
+      n2-highcpu-16: {vcpu: 16, memory_gib: 16}
+      n2-highcpu-32: {vcpu: 32, memory_gib: 32}
+      n2-highcpu-48: {vcpu: 48, memory_gib: 48}
+      n2-highcpu-64: {vcpu: 64, memory_gib: 64}
+      n2-highcpu-80: {vcpu: 80, memory_gib: 80}
+      n2-highcpu-96: {vcpu: 96, memory_gib: 96}
+  - family: N2D
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-20
+    sizes:
+      n2d-standard-2: {vcpu: 2, memory_gib: 8}
+      n2d-standard-4: {vcpu: 4, memory_gib: 16}
+      n2d-standard-8: {vcpu: 8, memory_gib: 32}
+      n2d-standard-16: {vcpu: 16, memory_gib: 64}
+      n2d-standard-32: {vcpu: 32, memory_gib: 128}
+      n2d-standard-48: {vcpu: 48, memory_gib: 192}
+      n2d-standard-64: {vcpu: 64, memory_gib: 256}
+      n2d-standard-80: {vcpu: 80, memory_gib: 320}
+      n2d-standard-96: {vcpu: 96, memory_gib: 384}
+      n2d-standard-128: {vcpu: 128, memory_gib: 512}
+      n2d-standard-224: {vcpu: 224, memory_gib: 896}
+      n2d-highmem-2: {vcpu: 2, memory_gib: 16}
+      n2d-highmem-4: {vcpu: 4, memory_gib: 32}
+      n2d-highmem-8: {vcpu: 8, memory_gib: 64}
+      n2d-highmem-16: {vcpu: 16, memory_gib: 128}
+      n2d-highmem-32: {vcpu: 32, memory_gib: 256}
+      n2d-highmem-48: {vcpu: 48, memory_gib: 384}
+      n2d-highmem-64: {vcpu: 64, memory_gib: 512}
+      n2d-highmem-80: {vcpu: 80, memory_gib: 640}
+      n2d-highmem-96: {vcpu: 96, memory_gib: 768}
+      n2d-highcpu-2: {vcpu: 2, memory_gib: 2}
+      n2d-highcpu-4: {vcpu: 4, memory_gib: 4}
+      n2d-highcpu-8: {vcpu: 8, memory_gib: 8}
+      n2d-highcpu-16: {vcpu: 16, memory_gib: 16}
+      n2d-highcpu-32: {vcpu: 32, memory_gib: 32}
+      n2d-highcpu-48: {vcpu: 48, memory_gib: 48}
+      n2d-highcpu-64: {vcpu: 64, memory_gib: 64}
+      n2d-highcpu-80: {vcpu: 80, memory_gib: 80}
+      n2d-highcpu-96: {vcpu: 96, memory_gib: 96}
+      n2d-highcpu-128: {vcpu: 128, memory_gib: 128}
+      n2d-highcpu-224: {vcpu: 224, memory_gib: 224}
+  - family: N4
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-20
+    sizes:
+      n4-standard-2: {vcpu: 2, memory_gib: 8}
+      n4-standard-4: {vcpu: 4, memory_gib: 16}
+      n4-standard-8: {vcpu: 8, memory_gib: 32}
+      n4-standard-16: {vcpu: 16, memory_gib: 64}
+      n4-standard-32: {vcpu: 32, memory_gib: 128}
+      n4-standard-48: {vcpu: 48, memory_gib: 192}
+      n4-standard-64: {vcpu: 64, memory_gib: 256}
+      n4-standard-80: {vcpu: 80, memory_gib: 320}
+      n4-highmem-2: {vcpu: 2, memory_gib: 16}
+      n4-highmem-4: {vcpu: 4, memory_gib: 32}
+      n4-highmem-8: {vcpu: 8, memory_gib: 64}
+      n4-highmem-16: {vcpu: 16, memory_gib: 128}
+      n4-highmem-32: {vcpu: 32, memory_gib: 256}
+      n4-highmem-48: {vcpu: 48, memory_gib: 384}
+      n4-highmem-64: {vcpu: 64, memory_gib: 512}
+      n4-highmem-80: {vcpu: 80, memory_gib: 640}
+      n4-highcpu-2: {vcpu: 2, memory_gib: 4}
+      n4-highcpu-4: {vcpu: 4, memory_gib: 8}
+      n4-highcpu-8: {vcpu: 8, memory_gib: 16}
+      n4-highcpu-16: {vcpu: 16, memory_gib: 32}
+      n4-highcpu-32: {vcpu: 32, memory_gib: 64}
+      n4-highcpu-48: {vcpu: 48, memory_gib: 96}
+      n4-highcpu-64: {vcpu: 64, memory_gib: 128}
+      n4-highcpu-80: {vcpu: 80, memory_gib: 160}
+  - family: T2D
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-20
+    sizes:
+      t2d-standard-1: {vcpu: 1, memory_gib: 4}
+      t2d-standard-2: {vcpu: 2, memory_gib: 8}
+      t2d-standard-4: {vcpu: 4, memory_gib: 16}
+      t2d-standard-8: {vcpu: 8, memory_gib: 32}
+      t2d-standard-16: {vcpu: 16, memory_gib: 64}
+      t2d-standard-32: {vcpu: 32, memory_gib: 128}
+      t2d-standard-48: {vcpu: 48, memory_gib: 192}
+      t2d-standard-60: {vcpu: 60, memory_gib: 240}
+  - family: C3
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-20
+    sizes:
+      c3-standard-4: {vcpu: 4, memory_gib: 16}
+      c3-standard-8: {vcpu: 8, memory_gib: 32}
+      c3-standard-22: {vcpu: 22, memory_gib: 88}
+      c3-standard-44: {vcpu: 44, memory_gib: 176}
+      c3-standard-88: {vcpu: 88, memory_gib: 352}
+      c3-standard-176: {vcpu: 176, memory_gib: 704}
+      c3-highmem-4: {vcpu: 4, memory_gib: 32}
+      c3-highmem-8: {vcpu: 8, memory_gib: 64}
+      c3-highmem-22: {vcpu: 22, memory_gib: 176}
+      c3-highmem-44: {vcpu: 44, memory_gib: 352}
+      c3-highmem-88: {vcpu: 88, memory_gib: 704}
+      c3-highmem-176: {vcpu: 176, memory_gib: 1408}
+      c3-highcpu-4: {vcpu: 4, memory_gib: 8}
+      c3-highcpu-8: {vcpu: 8, memory_gib: 16}
+      c3-highcpu-22: {vcpu: 22, memory_gib: 44}
+      c3-highcpu-44: {vcpu: 44, memory_gib: 88}
+      c3-highcpu-88: {vcpu: 88, memory_gib: 176}
+      c3-highcpu-176: {vcpu: 176, memory_gib: 352}
