@@ -21,6 +21,7 @@ from stackweight_server.api.v1 import (
     mfa,
     oidc,
     orgs,
+    pricing,
     projects,
     scans,
     teams,
@@ -132,6 +133,7 @@ def create_app(
     app.include_router(projects.router, prefix=API_PREFIX)
     app.include_router(agent_keys.router, prefix=API_PREFIX)
     app.include_router(scans.router, prefix=API_PREFIX)
+    app.include_router(pricing.router, prefix=API_PREFIX)
     app.add_middleware(MetricsMiddleware, metrics=metrics)
     app.add_middleware(RequestContextMiddleware)
     return app

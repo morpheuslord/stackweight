@@ -1,0 +1,164 @@
+from collections.abc import Iterator
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from stackweight.pricing.fetchers.base import PriceRow
+from stackweight.pricing.matcher import filters_match
+from stackweight.pricing.source import PriceQuery
+from stackweight_server.pricing.pg_source import NO_SNAPSHOT, PgPriceSource, aws_instance_spec
+from stackweight_server.pricing.snapshot_service import SnapshotService
+from stackweight_server.settings import Settings
+
+ATTRIBUTES = [
+    {"usagetype": "USE1-NatGateway-Hours", "operation": "NatGateway"},
+    {"usagetype": "EU-NatGateway-Hours", "operation": "NatGateway"},
+    {"usagetype": "BoxUsage:t3.micro", "operation": "RunInstances", "capacitystatus": "Used"},
+    {"usagetype": "SpotUsage:t3.micro", "operation": "RunInstances:SV001"},
+    {"usagetype": "100%_off", "operation": "Odd_Name"},
+    {
+        "instanceType": "m5.large",
+        "vcpu": "2",
+        "memory": "8 GiB",
+        "networkPerformance": "Up to 10 Gigabit",
+        "dedicatedEbsThroughput": "Up to 4750 Mbps",
+        "usagetype": "BoxUsage:m5.large",
+    },
+]
+
+FILTERS = [
+    {"usagetype": "*-NatGateway-Hours"},
+    {"usagetype": "BoxUsage*"},
+    {"usagetype": "*t3.micro*"},
+    {"usagetype": "*"},
+    {"usagetype_suffix": "Hours"},
+    {"usagetype_prefix": "Spot"},
+    {"usagetype_contains": "t3"},
+    {"operation_not_contains": "SV0"},
+    {"operation_not_contains": "_"},
+    {"usagetype_prefix": "100%"},
+    {"usagetype_contains": "%"},
+    {"operation": "RunInstances", "capacitystatus": "Used"},
+    {"missing": "x"},
+    {"missing_contains": "x"},
+    {"missing_not_contains": "x"},
+    {"usagetype": "100%_off"},
+]
+
+
+def _rows(region: str = "us-east-1", price: str = "1") -> Iterator[PriceRow]:
+    for i, attributes in enumerate(ATTRIBUTES):
+        yield PriceRow(
+            provider="aws",
+            service="AmazonEC2",
+            sku=f"SKU{i}",
+            region=region,
+            unit="Hrs",
+            usd_per_unit=Decimal(price),
+            term="on_demand",
+            attributes=attributes,
+            effective_from=date(2026, 12, 1),
+        )
+
+
+class Fetcher:
+    provider = "aws"
+
+    def __init__(self, region: str = "us-east-1", price: str = "1") -> None:
+        self.region, self.price = region, price
+
+    def fetch(self, services: set[str], regions: set[str] | None) -> Iterator[PriceRow]:
+        return _rows(self.region, self.price)
+
+
+def _query(filters: dict[str, str], region: str = "us-east-1") -> PriceQuery:
+    return PriceQuery(
+        provider="aws",
+        service="AmazonEC2",
+        region=region,
+        unit=None,
+        filters=filters,
+        term="on_demand",
+    )
+
+
+@pytest.fixture
+def source(settings: Settings) -> Iterator[PgPriceSource]:
+    SnapshotService(settings.database_url_sync).refresh(
+        "aws", Fetcher(), services={"AmazonEC2"}, force=True
+    )
+    found = PgPriceSource(settings.database_url_sync, snapshot_ttl_seconds=0)
+    yield found
+    found.close()
+
+
+@pytest.mark.parametrize(
+    "filters", FILTERS, ids=lambda f: ",".join(f"{k}={v}" for k, v in f.items())
+)
+def test_sql_filters_match_like_filters_match(
+    source: PgPriceSource, filters: dict[str, str]
+) -> None:
+    expected = sorted(
+        f"SKU{i}" for i, attributes in enumerate(ATTRIBUTES) if filters_match(attributes, filters)
+    )
+    sql_only = [sku for (sku,) in source._execute(*_where(filters))]
+    assert sorted(p.sku for p in source.find(_query(filters))) == expected
+    assert sorted(sql_only) == expected
+
+
+def _where(filters: dict[str, str]) -> tuple[object, list[object]]:
+    from psycopg import sql
+
+    from stackweight_server.pricing.pg_source import filter_condition
+
+    parts, params = [], []
+    for key, wanted in sorted(filters.items()):
+        condition, extra = filter_condition(key, wanted)
+        parts.append(condition)
+        params.extend(extra)
+    statement = sql.SQL("SELECT sku FROM prices WHERE {}").format(sql.SQL(" AND ").join(parts))
+    return statement, params
+
+
+def test_find_uses_active_snapshot_only(settings: Settings, source: PgPriceSource) -> None:
+    loader = SnapshotService(settings.database_url_sync)
+    first = source.snapshot_id("aws")
+    loader.refresh("aws", Fetcher(price="2"), services={"AmazonEC2"}, force=True)
+    second = source.snapshot_id("aws")
+    assert first != second
+    points = source.find(_query({"usagetype": "BoxUsage:t3.micro"}))
+    assert [(p.usd_per_unit, p.snapshot_id) for p in points] == [(Decimal(2), second)]
+
+
+def test_no_cross_region_rows(source: PgPriceSource) -> None:
+    assert source.find(_query({"usagetype": "*"}, region="eu-west-1")) == []
+
+
+def test_provider_without_snapshot(source: PgPriceSource) -> None:
+    assert source.snapshot_id("gcp") == NO_SNAPSHOT
+    query = _query({}).model_copy(update={"provider": "gcp"})
+    assert source.find(query) == []
+    assert source.instance_spec("gcp", "n2-standard-2", "us-central1") is None
+
+
+def test_results_are_cached(source: PgPriceSource) -> None:
+    query = _query({"usagetype": "BoxUsage*"})
+    first = source.find(query)
+    source._execute = None  # type: ignore[assignment,method-assign]
+    source._ttl = 3600
+    source._snapshots = {"aws": (float("inf"), first[0].snapshot_id)}
+    assert source.find(query) == first
+    source.clear_cache()
+
+
+def test_aws_instance_spec(source: PgPriceSource) -> None:
+    spec = source.instance_spec("aws", "m5.large", "us-east-1")
+    assert spec is not None
+    assert (spec.vcpu, spec.memory_gib, spec.network_gbps, spec.ebs_mbps) == (2, 8.0, None, None)
+    assert source.instance_spec("aws", "m5.large", "eu-west-1") is None
+    assert aws_instance_spec({"vcpu": "4"}) is None
+    sustained = aws_instance_spec(
+        {"vcpu": "4", "memory": "16 GiB", "networkPerformance": "12.5 Gigabit"}
+    )
+    assert sustained is not None and sustained.network_gbps == 12.5

@@ -3,17 +3,24 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from typing import Annotated
 
 import typer
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from stackweight.pricing.snapshot_file import SnapshotCorrupt
 from stackweight_server.auth.passwords import (
     MAX_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,
     PasswordService,
 )
 from stackweight_server.db.migrate import upgrade
+from stackweight_server.pricing.snapshot_service import (
+    SnapshotRejected,
+    SnapshotResult,
+    SnapshotService,
+)
 from stackweight_server.repositories.users import UserRepository
 from stackweight_server.settings import Settings
 
@@ -77,6 +84,51 @@ def create_superadmin(
         typer.echo("A user with that email already exists.", err=True)
         raise typer.Exit(code=1)
     typer.echo(f"Created administrator {email}.")
+
+
+pricing_app = typer.Typer(help="Load price snapshots.", no_args_is_help=True)
+app.add_typer(pricing_app, name="pricing")
+
+
+def _report(result: SnapshotResult) -> None:
+    typer.echo(
+        f"Activated {result.provider} snapshot {result.snapshot_id} with {result.row_count} "
+        f"rows; removed {result.pruned} older snapshots."
+    )
+
+
+@pricing_app.command("import")
+def pricing_import(
+    path: Annotated[
+        Path, typer.Argument(exists=True, dir_okay=False, help="A snapshot .jsonl.gz file.")
+    ],
+    force: Annotated[bool, typer.Option(help="Skip the row count check.")] = False,
+) -> None:
+    """Import a snapshot file and make it the provider's active prices."""
+    settings = _settings()
+    service = SnapshotService(settings.database_url_sync, keep=settings.pricing_keep_snapshots)
+    try:
+        _report(service.import_file(path, force=force))
+    except (SnapshotCorrupt, SnapshotRejected) as exc:
+        typer.echo(f"The snapshot was not imported: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+
+@pricing_app.command("refresh")
+def pricing_refresh(
+    provider: Annotated[str, typer.Argument(help="aws, azure or gcp.")],
+    force: Annotated[bool, typer.Option(help="Skip the row count check.")] = False,
+) -> None:
+    """Download a provider's prices now, in this process, and activate them."""
+    from stackweight_server.jobs.pricing_job import PricingNotConfigured, refresh_provider
+
+    if provider not in ("aws", "azure", "gcp"):
+        raise typer.BadParameter("Use aws, azure or gcp.", param_hint="PROVIDER")
+    try:
+        _report(refresh_provider(_settings(), provider, force=force))
+    except (SnapshotRejected, PricingNotConfigured) as exc:
+        typer.echo(f"The prices were not refreshed: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
 
 
 def main() -> None:
