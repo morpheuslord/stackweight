@@ -112,12 +112,14 @@ class Settings(BaseSettings):
     parse_timeout_seconds: int = Field(default=300, ge=1)
     upload_dir: Path = Path("/data/uploads")
     eval_workers: int = Field(default=0, ge=0)
+    events_retention_hours: int = Field(default=24, ge=1, le=24 * 30)
 
     # Pricing.
     gcp_pricing_api_key: SecretStr | None = None
     pricing_refresh_cron: str = "0 2 * * *"
     pricing_regions: list[str] | None = None
     pricing_keep_snapshots: int = Field(default=3, ge=1)
+    max_price_import_bytes: int = Field(default=4_294_967_296, ge=1)
 
     # OpenID Connect single sign-on.
     oidc_issuer: HttpUrl | None = None
@@ -215,6 +217,13 @@ class Settings(BaseSettings):
         url = str(self.database_url)
         scheme, _, rest = url.partition("://")
         return f"postgresql+asyncpg://{rest}" if scheme.startswith("postgres") else url
+
+    @property
+    def database_url_sync(self) -> str:
+        """The database URL in the plain ``postgresql://`` form the psycopg driver reads."""
+        url = str(self.database_url)
+        scheme, _, rest = url.partition("://")
+        return f"postgresql://{rest}" if scheme.startswith("postgres") else url
 
     @property
     def fernet_keys(self) -> list[bytes]:

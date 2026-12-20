@@ -1,0 +1,262 @@
+"""Evaluate scenarios and keep the results, shared by the API and the evaluation worker.
+
+These functions do no permission checks; the services and jobs that call them do.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+import uuid
+from collections.abc import Callable
+from concurrent.futures import Executor
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+from pydantic import ValidationError
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from stackweight.estimate.adjustments import PricingAdjustments
+from stackweight.models.parsed_stack import ParsedStack
+from stackweight_server.db.models import (
+    EvaluationRecord,
+    Organisation,
+    Project,
+    Scan,
+    ScenarioRecord,
+)
+from stackweight_server.evaluation.evaluator import (
+    EvaluationOutput,
+    ScenarioEvaluator,
+    input_hash,
+)
+from stackweight_server.evaluation.scenario import ScenarioSpec, default_adjustments
+from stackweight_server.org_settings import OrgSettings
+from stackweight_server.project_settings import ProjectSettings
+from stackweight_server.repositories.scans import EvaluationRepository, ScanRepository
+
+
+class EvaluationInputError(Exception):
+    """A stored scan or scenario cannot be evaluated (no parsed stack, invalid content)."""
+
+
+def spec_of(record: ScenarioRecord) -> ScenarioSpec:
+    """Return the scenario content stored in a row.
+
+    Raises:
+        EvaluationInputError: The stored content no longer validates.
+    """
+    fills = record.unknown_fills or {}
+    try:
+        return ScenarioSpec(
+            overrides=record.overrides or {},
+            toggles=record.toggles or {},
+            added_resources=record.added_resources or [],
+            attribute_fills=fills.get("attributes", {}),
+            variable_fills=fills.get("variables", {}),
+            load_inputs=record.load_inputs or {},
+            pricing=(
+                PricingAdjustments.model_validate(record.pricing_adjustments)
+                if record.pricing_adjustments
+                else None
+            ),
+            definition_set_version_id=record.definition_set_version_id,
+        )
+    except ValidationError as exc:
+        raise EvaluationInputError("the stored scenario is not valid") from exc
+
+
+def store_spec(record: ScenarioRecord, spec: ScenarioSpec) -> None:
+    """Write scenario content into a row."""
+    data = spec.model_dump(mode="json")
+    record.overrides = data["overrides"]
+    record.toggles = data["toggles"]
+    record.added_resources = data["added_resources"]
+    record.unknown_fills = {
+        "attributes": data["attribute_fills"],
+        "variables": data["variable_fills"],
+    }
+    record.load_inputs = data["load_inputs"]
+    record.pricing_adjustments = data["pricing"] or {}
+    record.definition_set_version_id = spec.definition_set_version_id
+
+
+@dataclass(frozen=True, slots=True)
+class Evaluated:
+    """An evaluation result with how it was obtained.
+
+    Attributes:
+        output: The estimate, load and notes.
+        input_hash: Hash of the inputs.
+        duration_ms: Time the engine took (0 for a cached result).
+        record: The stored row, for saved scenarios and cache hits.
+        cached: Whether the result came from a stored evaluation.
+    """
+
+    output: EvaluationOutput
+    input_hash: str
+    duration_ms: int
+    record: EvaluationRecord | None
+    cached: bool
+
+
+def output_of(record: EvaluationRecord) -> EvaluationOutput:
+    """Rebuild the evaluation output kept in a row."""
+    load = record.load or {}
+    return EvaluationOutput.model_validate(
+        {
+            "estimate": record.estimate,
+            "load": load.get("result"),
+            "sweep": record.sweep,
+            "notes": load.get("notes", []),
+        }
+    )
+
+
+def _snapshot_uuid(snapshots: dict[str, str]) -> uuid.UUID | None:
+    ids = {s for s in snapshots.values() if s != "none"}
+    if len(ids) != 1:
+        return None
+    try:
+        return uuid.UUID(ids.pop())
+    except ValueError:
+        return None
+
+
+class Evaluations:
+    """Runs evaluations on a database session.
+
+    Args:
+        db: Database session; the caller commits.
+        evaluator: The engine.
+        executor: Where the synchronous engine runs; the loop's default executor when
+            ``None``.
+        observe: Called with the duration in seconds of each engine run.
+    """
+
+    def __init__(
+        self,
+        db: AsyncSession,
+        evaluator: ScenarioEvaluator,
+        executor: Executor | None = None,
+        observe: Callable[[float], None] | None = None,
+    ) -> None:
+        """Keep the collaborators."""
+        self.db = db
+        self.evaluator = evaluator
+        self.executor = executor
+        self.observe = observe
+        self.evaluations = EvaluationRepository(db)
+
+    async def _run[T](self, fn: Callable[[], T]) -> T:
+        return await asyncio.get_running_loop().run_in_executor(self.executor, fn)
+
+    async def stack_of(self, scan: Scan) -> tuple[uuid.UUID, ParsedStack]:
+        """Return the parsed stack row id and document of a scan.
+
+        Raises:
+            EvaluationInputError: The scan has no parsed stack yet.
+        """
+        record = await ScanRepository(self.db).get_parsed_stack(scan.id)
+        if record is None:
+            raise EvaluationInputError("the scan has no parsed stack")
+        return record.id, ParsedStack.model_validate(record.document)
+
+    async def adjustments_for(self, scan: Scan, spec: ScenarioSpec) -> PricingAdjustments:
+        """Return the scenario's pricing adjustments, or the project's defaults."""
+        if spec.pricing is not None:
+            return spec.pricing
+        project = await self.db.get(Project, scan.project_id)
+        org = await self.db.get(Organisation, project.org_id) if project else None
+        return default_adjustments(
+            ProjectSettings.of(project.settings if project else None),
+            OrgSettings.of(org.settings if org else None),
+        )
+
+    async def evaluate(
+        self,
+        scan: Scan,
+        spec: ScenarioSpec,
+        *,
+        scenario_id: uuid.UUID | None,
+        with_sweep: bool = False,
+    ) -> Evaluated:
+        """Evaluate ``spec`` on ``scan``; store it when ``scenario_id`` is given.
+
+        A stored evaluation with the same input hash is returned instead of computing again,
+        unless a sweep is asked for, the engine can compute one and the stored one has none.
+        """
+        stack_id, stack = await self.stack_of(scan)
+        adjustments = await self.adjustments_for(scan, spec)
+        providers = {r.provider for r in stack.resources} | {
+            r.provider for r in spec.added_resources
+        }
+        snapshots = await self._run(lambda: self.evaluator.snapshot_ids(providers))
+        digest = input_hash(
+            stack_id=stack_id,
+            scenario=spec,
+            adjustments=adjustments,
+            snapshot_ids=snapshots,
+            engine_id=self.evaluator.engine_id,
+        )
+        existing = await self.evaluations.get_by_input_hash(digest)
+        want_sweep = with_sweep and self.evaluator.supports_sweep
+        if existing is not None and (existing.sweep is not None or not want_sweep):
+            return Evaluated(output_of(existing), digest, 0, existing, cached=True)
+        start = time.perf_counter()
+        output = await self._run(
+            lambda: self.evaluator.evaluate(stack, spec, adjustments, with_sweep=want_sweep)
+        )
+        elapsed = time.perf_counter() - start
+        if self.observe is not None:
+            self.observe(elapsed)
+        duration_ms = round(elapsed * 1000)
+        if scenario_id is None and existing is None:
+            return Evaluated(output, digest, duration_ms, None, cached=False)
+        record = await self._store(existing, scenario_id, digest, output, snapshots, duration_ms)
+        return Evaluated(output, digest, duration_ms, record, cached=False)
+
+    async def _store(
+        self,
+        existing: EvaluationRecord | None,
+        scenario_id: uuid.UUID | None,
+        digest: str,
+        output: EvaluationOutput,
+        snapshots: dict[str, str],
+        duration_ms: int,
+    ) -> EvaluationRecord:
+        estimate: dict[str, Any] = output.estimate.model_dump(mode="json")
+        load: dict[str, Any] = {"result": output.load, "notes": output.notes}
+        now = datetime.now(UTC)
+        if existing is not None:
+            existing.estimate = estimate
+            existing.load = load
+            existing.sweep = output.sweep
+            existing.computed_at = now
+            existing.duration_ms = duration_ms
+            await self.db.flush()
+            return existing
+        if scenario_id is None:  # pragma: no cover - callers store only saved scenarios
+            raise ValueError("an evaluation can only be stored for a saved scenario")
+        try:
+            async with self.db.begin_nested():
+                record = await self.evaluations.add(
+                    scenario_id=scenario_id,
+                    input_hash=digest,
+                    estimate=estimate,
+                    load=load,
+                    computed_at=now,
+                    duration_ms=duration_ms,
+                    price_snapshot_id=_snapshot_uuid(snapshots),
+                    definition_set_version_id=None,
+                )
+                record.sweep = output.sweep
+        except IntegrityError:
+            # Another request stored the same inputs first; use its row.
+            found = await self.evaluations.get_by_input_hash(digest)
+            if found is None:  # pragma: no cover - the conflicting row was deleted
+                raise
+            return found
+        return record

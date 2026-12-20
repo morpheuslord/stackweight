@@ -6,10 +6,12 @@ import asyncio
 import os
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
 
 import asyncpg
 import pytest
 from cryptography.fernet import Fernet
+from dramatiq.brokers.stub import StubBroker
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 from testcontainers.community.postgres import PostgresContainer
@@ -106,7 +108,11 @@ def settings_overrides() -> dict[str, object]:
 
 @pytest.fixture
 def settings(
-    database_url: str, redis_url: str, fernet_key: str, settings_overrides: dict[str, object]
+    database_url: str,
+    redis_url: str,
+    fernet_key: str,
+    settings_overrides: dict[str, object],
+    tmp_path: Path,
 ) -> Settings:
     values: dict[str, object] = {
         "database_url": database_url,
@@ -115,14 +121,24 @@ def settings(
         "public_base_url": BASE_URL,
         "migrate_on_start": False,
         "log_level": "WARNING",
+        "upload_dir": tmp_path / "uploads",
     }
     values.update(settings_overrides)
     return Settings(**values)  # type: ignore[arg-type]
 
 
 @pytest.fixture
-async def app(settings: Settings) -> AsyncIterator[object]:
-    application = create_app(settings)
+def broker() -> Iterator[StubBroker]:
+    """A broker that keeps messages in memory; nothing reaches Redis."""
+    stub = StubBroker()
+    stub.emit_after("process_boot")
+    yield stub
+    stub.close()
+
+
+@pytest.fixture
+async def app(settings: Settings, broker: StubBroker) -> AsyncIterator[object]:
+    application = create_app(settings, broker=broker)
     async with application.router.lifespan_context(application):
         yield application
 

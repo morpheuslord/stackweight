@@ -1,0 +1,83 @@
+"""The evaluate job: evaluate a saved scenario and store the result.
+
+For a scan's baseline this is the last ingestion step: the scan moves from ``evaluating`` to
+``done`` (or ``failed``) and subscribers get the final event. For other scenarios it computes
+the sweep after an interactive evaluation.
+"""
+
+from __future__ import annotations
+
+import time
+import uuid
+
+import structlog
+
+from stackweight_server.db.models import Scan
+from stackweight_server.db.models.enums import ScanStatus
+from stackweight_server.evaluation.store import EvaluationInputError, Evaluations, spec_of
+from stackweight_server.jobs.broker import is_transient
+from stackweight_server.jobs.events import ScanEvent
+from stackweight_server.jobs.runtime import JobRuntime
+from stackweight_server.repositories.scans import ScanRepository, ScenarioRepository
+from stackweight_server.services.ingest import fail_scan
+
+_log = structlog.get_logger(__name__)
+
+EVALUATION_FAILED = "The estimate could not be computed."
+DONE = "The estimate is ready."
+
+
+async def run_evaluate(rt: JobRuntime, scenario_id: uuid.UUID, *, with_sweep: bool) -> None:
+    """Evaluate a saved scenario and store the result.
+
+    Args:
+        rt: The job runtime.
+        scenario_id: The scenario; a deleted one is skipped.
+        with_sweep: Also compute the load sweep, when the engine supports it.
+
+    Raises:
+        Exception: Only transient database or Redis errors, so the job is retried.
+    """
+    started = time.perf_counter()
+    outcome = "failed"
+    async with rt.sessionmaker() as db:
+        scenario = await ScenarioRepository(db).get(scenario_id)
+        scan = await db.get(Scan, scenario.scan_id) if scenario is not None else None
+        if scenario is None or scan is None:
+            _log.info("evaluate_skipped", scenario_id=str(scenario_id))
+            return
+        finishes_scan = scenario.is_baseline and scan.status is ScanStatus.EVALUATING
+        observe = (
+            rt.metrics.evaluation_seconds.labels("sweep" if with_sweep else "interactive").observe
+            if rt.metrics is not None
+            else None
+        )
+        try:
+            await Evaluations(db, rt.evaluator, observe=observe).evaluate(
+                scan, spec_of(scenario), scenario_id=scenario.id, with_sweep=with_sweep
+            )
+            if finishes_scan:
+                await ScanRepository(db).set_status(scan.id, ScanStatus.DONE)
+            await db.commit()
+            outcome = "done"
+        except Exception as exc:
+            await db.rollback()
+            if is_transient(exc):
+                outcome = "retry"
+                raise
+            _log.warning(
+                "evaluate_failed",
+                scenario_id=str(scenario_id),
+                error_type=type(exc).__name__,
+                input_error=isinstance(exc, EvaluationInputError),
+            )
+            if finishes_scan:
+                await fail_scan(rt, scan.id, EVALUATION_FAILED)
+            return
+        finally:
+            if rt.metrics is not None:
+                rt.metrics.job_seconds.labels("evaluate_scenario", outcome).observe(
+                    time.perf_counter() - started
+                )
+    if finishes_scan:
+        await rt.events.publish(scan.id, ScanEvent(stage="done", message=DONE, progress=1.0))

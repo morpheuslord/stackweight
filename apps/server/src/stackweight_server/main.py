@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import AsyncIterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 
+import dramatiq
 import httpx
 from fastapi import FastAPI
 from redis.asyncio import Redis
@@ -19,6 +22,7 @@ from stackweight_server.api.v1 import (
     oidc,
     orgs,
     projects,
+    scans,
     teams,
 )
 from stackweight_server.auth.crypto import SecretBox
@@ -29,6 +33,10 @@ from stackweight_server.auth.ratelimit import RateLimiter
 from stackweight_server.auth.sessions import SessionStore
 from stackweight_server.db.migrate import upgrade_async
 from stackweight_server.db.session import create_engine, create_sessionmaker
+from stackweight_server.evaluation.evaluator import ScenarioEvaluator
+from stackweight_server.jobs.broker import JobQueue, create_broker
+from stackweight_server.jobs.events import JobEvents
+from stackweight_server.jobs.runtime import default_evaluator
 from stackweight_server.logging import configure_logging
 from stackweight_server.metrics import Metrics, MetricsMiddleware
 from stackweight_server.middleware import RequestContextMiddleware
@@ -42,7 +50,11 @@ _OUTBOUND_TIMEOUT_SECONDS = 10.0
 
 
 def create_app(
-    settings: Settings | None = None, *, http_transport: httpx.AsyncBaseTransport | None = None
+    settings: Settings | None = None,
+    *,
+    http_transport: httpx.AsyncBaseTransport | None = None,
+    broker: dramatiq.Broker | None = None,
+    evaluator: ScenarioEvaluator | None = None,
 ) -> FastAPI:
     """Build the FastAPI application.
 
@@ -50,6 +62,8 @@ def create_app(
         settings: Configuration to use; read from the environment when omitted.
         http_transport: Transport for outgoing HTTP (the OpenID Connect provider). Tests pass a
             local fake; production uses the default network transport.
+        broker: Job broker; a Redis broker on ``redis_url`` when omitted. Tests pass a stub.
+        evaluator: Evaluation engine; the built-in catalog over the price table when omitted.
 
     Returns:
         The application. Connections open in its lifespan, not here.
@@ -68,6 +82,10 @@ def create_app(
         http = httpx.AsyncClient(
             transport=http_transport, timeout=_OUTBOUND_TIMEOUT_SECONDS, follow_redirects=False
         )
+        executor = ThreadPoolExecutor(
+            max_workers=settings.eval_workers or os.cpu_count() or 1,
+            thread_name_prefix="sw-eval",
+        )
         app.state.services = AppServices(
             settings=settings,
             engine=engine,
@@ -82,10 +100,15 @@ def create_app(
             http=http,
             oidc=OidcService(settings, redis, http) if settings.oidc_enabled else None,
             mailer=create_mailer(settings),
+            jobs=JobQueue(broker or create_broker(settings)),
+            events=JobEvents(redis, settings.events_retention_hours * 3600),
+            evaluator=evaluator or default_evaluator(settings),
+            eval_executor=executor,
         )
         try:
             yield
         finally:
+            executor.shutdown(wait=False, cancel_futures=True)
             await http.aclose()
             await redis.aclose()
             await engine.dispose()
@@ -108,6 +131,7 @@ def create_app(
     app.include_router(teams.router, prefix=API_PREFIX)
     app.include_router(projects.router, prefix=API_PREFIX)
     app.include_router(agent_keys.router, prefix=API_PREFIX)
+    app.include_router(scans.router, prefix=API_PREFIX)
     app.add_middleware(MetricsMiddleware, metrics=metrics)
     app.add_middleware(RequestContextMiddleware)
     return app

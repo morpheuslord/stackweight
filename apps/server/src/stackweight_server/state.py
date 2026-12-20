@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import Executor
 from dataclasses import dataclass
 
 import httpx
@@ -14,6 +15,9 @@ from stackweight_server.auth.oidc import OidcService
 from stackweight_server.auth.passwords import PasswordService
 from stackweight_server.auth.ratelimit import RateLimiter
 from stackweight_server.auth.sessions import SessionStore
+from stackweight_server.evaluation.evaluator import ScenarioEvaluator
+from stackweight_server.jobs.broker import JobQueue
+from stackweight_server.jobs.events import JobEvents
 from stackweight_server.metrics import Metrics
 from stackweight_server.services.mailer import Mailer
 from stackweight_server.settings import Settings
@@ -36,3 +40,7 @@ class AppServices:
     http: httpx.AsyncClient
     oidc: OidcService | None
     mailer: Mailer
+    jobs: JobQueue
+    events: JobEvents
+    evaluator: ScenarioEvaluator
+    eval_executor: Executor
