@@ -1,0 +1,183 @@
+"""The load engine facade: drivers to routing to utilisation, bottlenecks and usage.
+
+:meth:`LoadEngine.evaluate` runs one scenario's load: it resolves drivers, computes action
+rates, routes operations, compares demand with capacity, ranks bottlenecks (with saturation
+scales unless asked not to), builds the division matrix and the usage for pricing, and, when
+the inputs carry a time profile, the time-of-day series. Sweeps need cost per point, so the
+evaluator computes them (:mod:`stackweight.scenario.evaluator`).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from stackweight.benchmarks.source import BenchmarkSource
+from stackweight.catalog import Catalog
+from stackweight.estimate.model import UsageMap
+from stackweight.graph.build import StackGraph
+from stackweight.load.bottlenecks import (
+    Bottleneck,
+    rank_bottlenecks,
+    saturation_scales,
+)
+from stackweight.load.bottlenecks import with_saturation as fill_saturation
+from stackweight.load.capacity import Utilisation, utilisation
+from stackweight.load.definitions import CompiledDefinitions
+from stackweight.load.division import DivisionMatrix, division_matrix, usage_from_load
+from stackweight.load.drivers import LoadInputs, action_rates, resolve_drivers, resolve_peak_factor
+from stackweight.load.relations import validate_against_graph
+from stackweight.load.routing import Router, RoutingResult
+from stackweight.load.schema import Diagnostic
+from stackweight.load.trace import TraceNode, TraceStore
+from stackweight.pricing.source import PriceSource
+
+__all__ = ["LoadEngine", "LoadResult", "TimeOfDayPoint", "time_of_day"]
+
+
+class TimeOfDayPoint(BaseModel):
+    """Load at one hour of an average day.
+
+    Attributes:
+        hour: The hour, 0 to 23.
+        scale: The hour's multiplier of average load.
+        util_peak_max: The highest utilisation at that hour among assessable pairs; None
+            when no pair is assessable.
+        top_address: The resource with that utilisation.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    hour: int = Field(ge=0, le=23)
+    scale: float = Field(ge=0)
+    util_peak_max: float | None
+    top_address: str | None
+
+
+class LoadResult(BaseModel):
+    """Everything the load engine produces for one scenario.
+
+    Attributes:
+        routing: Demand, flows, edges and unserved demand.
+        utilisation: Demand against capacity per pair.
+        bottlenecks: Assessable pairs ranked by peak utilisation.
+        division: Operations per second per action and resource.
+        usage: Monthly usage per address for the estimate engine.
+        trace: Every trace node, by id.
+        diagnostics: Warnings from validation against the graph and from routing.
+        time_of_day: Hourly series, when the inputs carry a time profile.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    routing: RoutingResult
+    utilisation: list[Utilisation]
+    bottlenecks: list[Bottleneck]
+    division: DivisionMatrix
+    usage: dict[str, dict[str, float]]
+    trace: dict[str, TraceNode]
+    diagnostics: list[Diagnostic]
+    time_of_day: list[TimeOfDayPoint] | None = None
+
+    def usage_map(self) -> UsageMap:
+        """Return ``usage`` typed as the estimate engine's usage map."""
+        return {address: dict(keys) for address, keys in self.usage.items()}
+
+
+def time_of_day(utils: Sequence[Utilisation], profile: Sequence[float]) -> list[TimeOfDayPoint]:
+    """Return the highest utilisation at each hour, from average demand x the hour's multiplier."""
+    points: list[TimeOfDayPoint] = []
+    for hour, scale in enumerate(profile):
+        best: tuple[float, str] | None = None
+        for u in utils:
+            if u.capacity is None or u.util_avg is None:
+                continue
+            value = u.util_avg * scale
+            if best is None or value > best[0] or (value == best[0] and u.address < best[1]):
+                best = (value, u.address)
+        points.append(
+            TimeOfDayPoint(
+                hour=hour,
+                scale=scale,
+                util_peak_max=best[0] if best else None,
+                top_address=best[1] if best else None,
+            )
+        )
+    return points
+
+
+class LoadEngine:
+    """Evaluates the load of a stack graph under a definition set.
+
+    Args:
+        catalog: Supplies usage mappings.
+        benchmarks: Where capacities come from.
+        prices: Used for published instance sizes in capacity formulas.
+    """
+
+    def __init__(self, catalog: Catalog, benchmarks: BenchmarkSource, prices: PriceSource) -> None:
+        """Keep the collaborators; the engine holds no other state."""
+        self._catalog = catalog
+        self._benchmarks = benchmarks
+        self._prices = prices
+
+    def route(
+        self,
+        graph: StackGraph,
+        defs: CompiledDefinitions,
+        inputs: LoadInputs,
+        excluded: frozenset[str],
+        trace: TraceStore,
+    ) -> tuple[RoutingResult, list[Utilisation]]:
+        """Run drivers, routing and utilisation once, adding nodes to ``trace``."""
+        drivers = resolve_drivers(defs, inputs, trace)
+        rates = action_rates(defs, drivers, trace)
+        peak = resolve_peak_factor(defs, inputs)
+        routed = Router().route(defs, rates, graph, excluded, peak, trace)
+        return routed, utilisation(routed, graph, self._benchmarks, self._prices, trace)
+
+    def evaluate(
+        self,
+        graph: StackGraph,
+        defs: CompiledDefinitions,
+        inputs: LoadInputs,
+        excluded: frozenset[str],
+        *,
+        with_saturation: bool = True,
+    ) -> LoadResult:
+        """Evaluate the load; see the module docstring.
+
+        Args:
+            graph: The stack graph after the scenario is applied.
+            defs: The compiled definitions.
+            inputs: Driver values, peak factor, scale and time profile.
+            excluded: Addresses switched off in the scenario.
+            with_saturation: Whether to search for each bottleneck's saturation scale.
+
+        Returns:
+            The load result.
+        """
+        trace = TraceStore()
+        routed, utils = self.route(graph, defs, inputs, excluded, trace)
+        ranked = rank_bottlenecks(utils)
+        if with_saturation:
+
+            def at_scale(scale: float) -> list[Utilisation]:
+                scaled = inputs.model_copy(update={"scale": inputs.scale * scale})
+                return self.route(graph, defs, scaled, excluded, TraceStore())[1]
+
+            ranked = fill_saturation(ranked, saturation_scales(at_scale, utils))
+        diagnostics = list(validate_against_graph(defs, graph))
+        diagnostics += [d for d in routed.diagnostics if d not in diagnostics]
+        profile = inputs.time_profile
+        return LoadResult(
+            routing=routed,
+            utilisation=utils,
+            bottlenecks=ranked,
+            division=division_matrix(routed),
+            usage=usage_from_load(routed, graph, self._catalog),
+            trace=trace.to_json(),
+            diagnostics=diagnostics,
+            time_of_day=time_of_day(utils, profile) if profile is not None else None,
+        )

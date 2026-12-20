@@ -1,0 +1,161 @@
+"""Load division and usage for pricing (design section 10.4).
+
+The division matrix says how much of each resource's work each action causes: operations
+per second at average load, per action and resource. It counts the ``count`` operations a
+resource handles as a target, every hop included (an API request counts on the load
+balancer and on the instance behind it; a replicated write counts on both copies). Byte,
+millisecond and concurrency operations are left out, since they are not operations per
+second. The evaluator fills ``usd_per_month`` once the estimate is known.
+
+Usage for pricing turns load figures into the monthly usage keys cost models read, through
+the catalog's usage mappings (see the catalog reference).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from decimal import Decimal
+from typing import Final, Protocol
+
+from pydantic import BaseModel, ConfigDict
+
+from stackweight.catalog import Catalog
+from stackweight.load.operations import CONCURRENCY_OPERATIONS, amount_kind
+from stackweight.load.routing import RoutingResult
+from stackweight.models.resource import Resource
+
+__all__ = [
+    "BYTES_PROCESSED_KEY",
+    "DivisionMatrix",
+    "UsageGraph",
+    "division_costs",
+    "division_matrix",
+    "load_figures",
+    "usage_from_load",
+]
+
+BYTES_PROCESSED_KEY: Final = "bytes_processed_per_month"
+"""The usage key ``via`` flows fill on the resource they pass through."""
+
+
+class UsageGraph(Protocol):
+    """What usage mapping needs from a graph. ``StackGraph`` satisfies it."""
+
+    @property
+    def resources(self) -> Mapping[str, Resource]:
+        """Resources by address."""
+        ...
+
+
+class DivisionMatrix(BaseModel):
+    """Operations per second (and cost) per action and resource.
+
+    Attributes:
+        actions: Row labels, sorted.
+        resources: Column labels, sorted.
+        ops_per_s: ``ops_per_s[i][j]``: operations per second action ``i`` causes on
+            resource ``j``, at average load.
+        usd_per_month: The same shape in monthly cost, each resource's cost divided by the
+            actions' shares of its operations; None until the estimate is known.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    actions: list[str]
+    resources: list[str]
+    ops_per_s: list[list[float]]
+    usd_per_month: list[list[Decimal]] | None = None
+
+
+def _counted(op: str) -> bool:
+    return amount_kind(op) == "count" and op not in CONCURRENCY_OPERATIONS
+
+
+def division_matrix(routing: RoutingResult) -> DivisionMatrix:
+    """Build the division matrix from the operations each resource handles."""
+    cells: dict[tuple[str, str], float] = {}
+    for (address, op), by_action in routing.op_rates.items():
+        if not _counted(op):
+            continue
+        for action, rate in by_action.items():
+            cells[(action, address)] = cells.get((action, address), 0.0) + rate
+    actions = sorted({a for a, _ in cells})
+    resources = sorted({r for _, r in cells})
+    return DivisionMatrix(
+        actions=actions,
+        resources=resources,
+        ops_per_s=[[cells.get((a, r), 0.0) for r in resources] for a in actions],
+    )
+
+
+def division_costs(
+    matrix: DivisionMatrix, cost_by_address: Mapping[str, Decimal]
+) -> DivisionMatrix:
+    """Return ``matrix`` with ``usd_per_month`` filled from each resource's monthly cost.
+
+    A resource's cost is divided among actions by their share of its operations; a resource
+    with no cost entry counts as zero.
+    """
+    columns = list(zip(*matrix.ops_per_s, strict=True)) if matrix.ops_per_s else []
+    usd: list[list[Decimal]] = [[Decimal(0)] * len(matrix.resources) for _ in matrix.actions]
+    for j, address in enumerate(matrix.resources):
+        cost = cost_by_address.get(address, Decimal(0))
+        column: Sequence[float] = columns[j] if columns else ()
+        total = sum(column)
+        if total <= 0 or cost == 0:
+            continue
+        for i, ops in enumerate(column):
+            usd[i][j] = cost * Decimal(repr(ops / total))
+    return matrix.model_copy(update={"usd_per_month": usd})
+
+
+def load_figures(routing: RoutingResult) -> dict[str, dict[str, float]]:
+    """Return the per-resource figures usage mappings can name, at average load.
+
+    Each resource gets its demand dimensions (``storage_bytes`` as growth per month, every
+    other one per second) and ``<operation>_per_s`` for each operation it handles.
+    """
+    out: dict[str, dict[str, float]] = {}
+    for (address, dimension), demand in routing.demand.items():
+        out.setdefault(address, {})[dimension] = demand.per_s_avg
+    for (address, op), by_action in routing.op_rates.items():
+        if op in CONCURRENCY_OPERATIONS:
+            continue
+        figures = out.setdefault(address, {})
+        figures[f"{op}_per_s"] = sum(by_action.values())
+    return out
+
+
+def usage_from_load(
+    routing: RoutingResult, graph: UsageGraph, catalog: Catalog
+) -> dict[str, dict[str, float]]:
+    """Turn load figures into monthly usage per resource address.
+
+    Args:
+        routing: The routing result.
+        graph: The stack graph, for resource types.
+        catalog: Supplies the usage mappings.
+
+    Returns:
+        Usage key to monthly quantity, per address; a :data:`~stackweight.estimate.model.UsageMap`.
+    """
+    figures = load_figures(routing)
+    usage: dict[str, dict[str, float]] = {}
+    for address in sorted(figures):
+        resource = graph.resources.get(address)
+        if resource is None:
+            continue
+        for mapping in catalog.usage_mappings(resource.type):
+            value = figures[address].get(mapping.dimension)
+            if value is None:
+                continue
+            keys = usage.setdefault(address, {})
+            keys[mapping.usage_key] = keys.get(mapping.usage_key, 0.0) + value * mapping.factor
+    via_bytes: dict[str, float] = {}
+    for flow in routing.flows:
+        if flow.via is not None and flow.via in graph.resources:
+            via_bytes[flow.via] = via_bytes.get(flow.via, 0.0) + flow.bytes_per_month
+    for via, total in sorted(via_bytes.items()):
+        keys = usage.setdefault(via, {})
+        keys.setdefault(BYTES_PROCESSED_KEY, total)
+    return {a: dict(sorted(k.items())) for a, k in sorted(usage.items())}

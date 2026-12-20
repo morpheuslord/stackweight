@@ -148,14 +148,24 @@ A usage mapping turns a load demand dimension into the figure:
 
 ```yaml
 - type: aws_sqs_queue
-  dimension: requests_per_s
+  dimension: queue_message_per_s
   usage_key: requests_per_month
   factor: SECONDS_PER_MONTH
 ```
 
-`factor` is a number, or `SECONDS_PER_MONTH` or `HOURS_PER_MONTH`. Dimension names in the
-shipped catalog end in `_per_s` for rates (`requests_per_s`, `bytes_per_s`,
-`invocations_per_s`, `reads_per_s`, `writes_per_s`).
+`factor` is a number, or `SECONDS_PER_MONTH` or `HOURS_PER_MONTH`. The dimension is a load
+engine figure for the resource, at average load:
+
+- a demand dimension, such as `object_put_per_s`, `api_request_per_s` or `network_bps`
+  (bytes per second, including bytes that pass through the resource as a `via`);
+- `<operation>_per_s` for an operation the resource handles, such as `bytes_out_per_s`
+  (bytes per second for byte operations);
+- `storage_bytes`, which is already growth per month (use `factor: 1`).
+
+A mapping whose dimension the load engine does not produce, such as `queries_per_s`, leaves
+the usage key to manual input. A resource that data passes through as a `via` (a NAT
+gateway) also gets `bytes_processed_per_month` from those flows, unless a mapping already
+fills that key.
 
 ## Provider defaults
 

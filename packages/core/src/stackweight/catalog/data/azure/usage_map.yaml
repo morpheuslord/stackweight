@@ -1,22 +1,22 @@
 # Load engine demand dimensions turned into monthly usage figures.
 - type: azurerm_storage_account
-  dimension: write_ops_per_s
+  dimension: object_put_per_s
   usage_key: write_operations_per_month
   factor: SECONDS_PER_MONTH
 - type: azurerm_storage_account
-  dimension: read_ops_per_s
+  dimension: object_get_per_s
   usage_key: read_operations_per_month
   factor: SECONDS_PER_MONTH
 - type: azurerm_lb
-  dimension: bytes_per_s
+  dimension: network_bps
   usage_key: bytes_processed_per_month
   factor: SECONDS_PER_MONTH
 - type: azurerm_nat_gateway
-  dimension: bytes_per_s
+  dimension: network_bps
   usage_key: bytes_processed_per_month
   factor: SECONDS_PER_MONTH
 - type: azurerm_linux_function_app
-  dimension: invocations_per_s
+  dimension: function_invocation_per_s
   usage_key: executions_per_month
   factor: SECONDS_PER_MONTH
 - type: azurerm_cosmosdb_account
@@ -28,7 +28,7 @@
   usage_key: operations_per_month
   factor: SECONDS_PER_MONTH
 - type: azurerm_cdn_frontdoor_profile
-  dimension: requests_per_s
+  dimension: object_get_per_s
   usage_key: requests_per_month
   factor: SECONDS_PER_MONTH
 - type: azurerm_cdn_frontdoor_profile

@@ -1,0 +1,1556 @@
+{
+  "bottlenecks": [
+    {
+      "address": "aws_db_instance.main",
+      "dimension": "db_write_per_s",
+      "rank": 1,
+      "saturation_method": "linear",
+      "saturation_scale": 0.06,
+      "util_peak": 16.666666666666668
+    },
+    {
+      "address": "aws_db_instance.main#standby",
+      "dimension": "db_write_per_s",
+      "rank": 2,
+      "saturation_method": "linear",
+      "saturation_scale": 0.06,
+      "util_peak": 16.666666666666668
+    },
+    {
+      "address": "aws_instance.api[0]",
+      "dimension": "cpu_ms_per_s",
+      "rank": 3,
+      "saturation_method": "linear",
+      "saturation_scale": 0.08,
+      "util_peak": 12.5
+    },
+    {
+      "address": "aws_instance.api[1]",
+      "dimension": "cpu_ms_per_s",
+      "rank": 4,
+      "saturation_method": "linear",
+      "saturation_scale": 0.08,
+      "util_peak": 12.5
+    },
+    {
+      "address": "aws_instance.api[2]",
+      "dimension": "cpu_ms_per_s",
+      "rank": 5,
+      "saturation_method": "linear",
+      "saturation_scale": 0.08,
+      "util_peak": 12.5
+    },
+    {
+      "address": "aws_s3_bucket.media",
+      "dimension": "object_put_per_s",
+      "rank": 6,
+      "saturation_method": "linear",
+      "saturation_scale": 2.3333333333333335,
+      "util_peak": 0.42857142857142855
+    }
+  ],
+  "diagnostics": [],
+  "division": {
+    "actions": [
+      "send_message",
+      "upload_image",
+      "view_image"
+    ],
+    "ops_per_s": [
+      [
+        0.0,
+        2000.0,
+        2000.0,
+        333.3333333333333,
+        333.3333333333333,
+        333.3333333333333,
+        1000.0,
+        0.0
+      ],
+      [
+        0.0,
+        500.0,
+        500.0,
+        166.66666666666666,
+        166.66666666666666,
+        166.66666666666666,
+        500.0,
+        500.0
+      ],
+      [
+        500.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        25.0
+      ]
+    ],
+    "resources": [
+      "aws_cloudfront_distribution.media",
+      "aws_db_instance.main",
+      "aws_db_instance.main#standby",
+      "aws_instance.api[0]",
+      "aws_instance.api[1]",
+      "aws_instance.api[2]",
+      "aws_lb.api",
+      "aws_s3_bucket.media"
+    ],
+    "usd_per_month": null
+  },
+  "routing": {
+    "demand": {
+      "aws_cloudfront_distribution.media|network_bps": {
+        "by_action": {
+          "view_image": 256000000.0
+        },
+        "per_s_avg": 256000000.0,
+        "per_s_peak": 768000000.0,
+        "trace_id": "n20"
+      },
+      "aws_cloudfront_distribution.media|object_get_per_s": {
+        "by_action": {
+          "view_image": 500.0
+        },
+        "per_s_avg": 500.0,
+        "per_s_peak": 1500.0,
+        "trace_id": "n21"
+      },
+      "aws_db_instance.main#standby|db_write_per_s": {
+        "by_action": {
+          "send_message": 2000.0,
+          "upload_image": 500.0
+        },
+        "per_s_avg": 2500.0,
+        "per_s_peak": 7500.0,
+        "trace_id": "n24"
+      },
+      "aws_db_instance.main|db_write_per_s": {
+        "by_action": {
+          "send_message": 2000.0,
+          "upload_image": 500.0
+        },
+        "per_s_avg": 2500.0,
+        "per_s_peak": 7500.0,
+        "trace_id": "n22"
+      },
+      "aws_db_instance.main|storage_bytes": {
+        "by_action": {
+          "send_message": 5382144000000.0
+        },
+        "per_s_avg": 5382144000000.0,
+        "per_s_peak": 5382144000000.0,
+        "trace_id": "n23"
+      },
+      "aws_instance.api[0]|api_request_per_s": {
+        "by_action": {
+          "send_message": 333.3333333333333,
+          "upload_image": 166.66666666666666
+        },
+        "per_s_avg": 500.0,
+        "per_s_peak": 1500.0,
+        "trace_id": "n25"
+      },
+      "aws_instance.api[0]|cpu_ms_per_s": {
+        "by_action": {
+          "upload_image": 6666.666666666666
+        },
+        "per_s_avg": 6666.666666666666,
+        "per_s_peak": 20000.0,
+        "trace_id": "n26"
+      },
+      "aws_instance.api[0]|network_bps": {
+        "by_action": {
+          "send_message": 682666.6666666666,
+          "upload_image": 85333333.33333333
+        },
+        "per_s_avg": 86016000.0,
+        "per_s_peak": 258048000.0,
+        "trace_id": "n27"
+      },
+      "aws_instance.api[1]|api_request_per_s": {
+        "by_action": {
+          "send_message": 333.3333333333333,
+          "upload_image": 166.66666666666666
+        },
+        "per_s_avg": 500.0,
+        "per_s_peak": 1500.0,
+        "trace_id": "n28"
+      },
+      "aws_instance.api[1]|cpu_ms_per_s": {
+        "by_action": {
+          "upload_image": 6666.666666666666
+        },
+        "per_s_avg": 6666.666666666666,
+        "per_s_peak": 20000.0,
+        "trace_id": "n29"
+      },
+      "aws_instance.api[1]|network_bps": {
+        "by_action": {
+          "send_message": 682666.6666666666,
+          "upload_image": 85333333.33333333
+        },
+        "per_s_avg": 86016000.0,
+        "per_s_peak": 258048000.0,
+        "trace_id": "n30"
+      },
+      "aws_instance.api[2]|api_request_per_s": {
+        "by_action": {
+          "send_message": 333.3333333333333,
+          "upload_image": 166.66666666666666
+        },
+        "per_s_avg": 500.0,
+        "per_s_peak": 1500.0,
+        "trace_id": "n31"
+      },
+      "aws_instance.api[2]|cpu_ms_per_s": {
+        "by_action": {
+          "upload_image": 6666.666666666666
+        },
+        "per_s_avg": 6666.666666666666,
+        "per_s_peak": 20000.0,
+        "trace_id": "n32"
+      },
+      "aws_instance.api[2]|network_bps": {
+        "by_action": {
+          "send_message": 682666.6666666666,
+          "upload_image": 85333333.33333333
+        },
+        "per_s_avg": 86016000.0,
+        "per_s_peak": 258048000.0,
+        "trace_id": "n33"
+      },
+      "aws_lb.api|api_request_per_s": {
+        "by_action": {
+          "send_message": 1000.0,
+          "upload_image": 500.0
+        },
+        "per_s_avg": 1500.0,
+        "per_s_peak": 4500.0,
+        "trace_id": "n34"
+      },
+      "aws_lb.api|network_bps": {
+        "by_action": {
+          "send_message": 2048000.0,
+          "upload_image": 256000000.0
+        },
+        "per_s_avg": 258048000.0,
+        "per_s_peak": 774144000.0,
+        "trace_id": "n35"
+      },
+      "aws_nat_gateway.a|network_bps": {
+        "by_action": {
+          "send_message": 4096000.0
+        },
+        "per_s_avg": 4096000.0,
+        "per_s_peak": 12288000.0,
+        "trace_id": "n36"
+      },
+      "aws_s3_bucket.media|network_bps": {
+        "by_action": {
+          "view_image": 12800000.0
+        },
+        "per_s_avg": 12800000.0,
+        "per_s_peak": 38400000.0,
+        "trace_id": "n37"
+      },
+      "aws_s3_bucket.media|object_get_per_s": {
+        "by_action": {
+          "view_image": 25.0
+        },
+        "per_s_avg": 25.0,
+        "per_s_peak": 75.0,
+        "trace_id": "n38"
+      },
+      "aws_s3_bucket.media|object_put_per_s": {
+        "by_action": {
+          "upload_image": 500.0
+        },
+        "per_s_avg": 500.0,
+        "per_s_peak": 1500.0,
+        "trace_id": "n39"
+      }
+    },
+    "diagnostics": [],
+    "edges": [
+      {
+        "attribute": "bytes_out",
+        "from": "aws_cloudfront_distribution.media",
+        "kind": "data_flow",
+        "to": "aws_s3_bucket.media"
+      },
+      {
+        "attribute": "object_get",
+        "from": "aws_cloudfront_distribution.media",
+        "kind": "data_flow",
+        "to": "aws_s3_bucket.media"
+      },
+      {
+        "attribute": "db_write",
+        "from": "aws_db_instance.main",
+        "kind": "data_flow",
+        "to": "aws_db_instance.main#standby"
+      },
+      {
+        "attribute": "bytes_stored",
+        "from": "aws_instance.api[0]",
+        "kind": "data_flow",
+        "to": "aws_db_instance.main"
+      },
+      {
+        "attribute": "db_write",
+        "from": "aws_instance.api[0]",
+        "kind": "data_flow",
+        "to": "aws_db_instance.main"
+      },
+      {
+        "attribute": "push_notification",
+        "from": "aws_instance.api[0]",
+        "kind": "data_flow",
+        "to": "aws_nat_gateway.a"
+      },
+      {
+        "attribute": "object_put",
+        "from": "aws_instance.api[0]",
+        "kind": "data_flow",
+        "to": "aws_s3_bucket.media"
+      },
+      {
+        "attribute": "bytes_stored",
+        "from": "aws_instance.api[1]",
+        "kind": "data_flow",
+        "to": "aws_db_instance.main"
+      },
+      {
+        "attribute": "db_write",
+        "from": "aws_instance.api[1]",
+        "kind": "data_flow",
+        "to": "aws_db_instance.main"
+      },
+      {
+        "attribute": "push_notification",
+        "from": "aws_instance.api[1]",
+        "kind": "data_flow",
+        "to": "aws_nat_gateway.a"
+      },
+      {
+        "attribute": "object_put",
+        "from": "aws_instance.api[1]",
+        "kind": "data_flow",
+        "to": "aws_s3_bucket.media"
+      },
+      {
+        "attribute": "bytes_stored",
+        "from": "aws_instance.api[2]",
+        "kind": "data_flow",
+        "to": "aws_db_instance.main"
+      },
+      {
+        "attribute": "db_write",
+        "from": "aws_instance.api[2]",
+        "kind": "data_flow",
+        "to": "aws_db_instance.main"
+      },
+      {
+        "attribute": "push_notification",
+        "from": "aws_instance.api[2]",
+        "kind": "data_flow",
+        "to": "aws_nat_gateway.a"
+      },
+      {
+        "attribute": "object_put",
+        "from": "aws_instance.api[2]",
+        "kind": "data_flow",
+        "to": "aws_s3_bucket.media"
+      },
+      {
+        "attribute": "api_request",
+        "from": "aws_lb.api",
+        "kind": "data_flow",
+        "to": "aws_instance.api[0]"
+      },
+      {
+        "attribute": "bytes_in",
+        "from": "aws_lb.api",
+        "kind": "data_flow",
+        "to": "aws_instance.api[0]"
+      },
+      {
+        "attribute": "api_request",
+        "from": "aws_lb.api",
+        "kind": "data_flow",
+        "to": "aws_instance.api[1]"
+      },
+      {
+        "attribute": "bytes_in",
+        "from": "aws_lb.api",
+        "kind": "data_flow",
+        "to": "aws_instance.api[1]"
+      },
+      {
+        "attribute": "api_request",
+        "from": "aws_lb.api",
+        "kind": "data_flow",
+        "to": "aws_instance.api[2]"
+      },
+      {
+        "attribute": "bytes_in",
+        "from": "aws_lb.api",
+        "kind": "data_flow",
+        "to": "aws_instance.api[2]"
+      }
+    ],
+    "flows": [
+      {
+        "bytes_per_month": 672768000000000.0,
+        "source": "aws_cloudfront_distribution.media",
+        "target": "internet",
+        "via": null
+      },
+      {
+        "bytes_per_month": 3588096000000.0,
+        "source": "aws_instance.api[0]",
+        "target": "internet",
+        "via": "aws_nat_gateway.a"
+      },
+      {
+        "bytes_per_month": 3588096000000.0,
+        "source": "aws_instance.api[1]",
+        "target": "aws_nat_gateway.a",
+        "via": null
+      },
+      {
+        "bytes_per_month": 3588096000000.0,
+        "source": "aws_instance.api[1]",
+        "target": "internet",
+        "via": "aws_nat_gateway.a"
+      },
+      {
+        "bytes_per_month": 3588096000000.0,
+        "source": "aws_instance.api[2]",
+        "target": "internet",
+        "via": "aws_nat_gateway.a"
+      },
+      {
+        "bytes_per_month": 226050048000000.0,
+        "source": "aws_lb.api",
+        "target": "aws_instance.api[0]",
+        "via": null
+      },
+      {
+        "bytes_per_month": 226050048000000.0,
+        "source": "aws_lb.api",
+        "target": "aws_instance.api[1]",
+        "via": null
+      },
+      {
+        "bytes_per_month": 226050048000000.0,
+        "source": "aws_lb.api",
+        "target": "aws_instance.api[2]",
+        "via": null
+      },
+      {
+        "bytes_per_month": 33638400000000.0,
+        "source": "aws_s3_bucket.media",
+        "target": "aws_cloudfront_distribution.media",
+        "via": null
+      },
+      {
+        "bytes_per_month": 678150144000000.0,
+        "source": "internet",
+        "target": "aws_lb.api",
+        "via": null
+      }
+    ],
+    "op_rates": {
+      "aws_cloudfront_distribution.media|bytes_out": {
+        "view_image": 256000000.0
+      },
+      "aws_cloudfront_distribution.media|object_get": {
+        "view_image": 500.0
+      },
+      "aws_db_instance.main#standby|db_write": {
+        "send_message": 2000.0,
+        "upload_image": 500.0
+      },
+      "aws_db_instance.main|bytes_stored": {
+        "send_message": 2048000.0
+      },
+      "aws_db_instance.main|db_write": {
+        "send_message": 2000.0,
+        "upload_image": 500.0
+      },
+      "aws_instance.api[0]|api_request": {
+        "send_message": 333.3333333333333,
+        "upload_image": 166.66666666666666
+      },
+      "aws_instance.api[0]|bytes_in": {
+        "send_message": 682666.6666666666,
+        "upload_image": 85333333.33333333
+      },
+      "aws_instance.api[0]|cpu_ms": {
+        "upload_image": 6666.666666666666
+      },
+      "aws_instance.api[1]|api_request": {
+        "send_message": 333.3333333333333,
+        "upload_image": 166.66666666666666
+      },
+      "aws_instance.api[1]|bytes_in": {
+        "send_message": 682666.6666666666,
+        "upload_image": 85333333.33333333
+      },
+      "aws_instance.api[1]|cpu_ms": {
+        "upload_image": 6666.666666666666
+      },
+      "aws_instance.api[2]|api_request": {
+        "send_message": 333.3333333333333,
+        "upload_image": 166.66666666666666
+      },
+      "aws_instance.api[2]|bytes_in": {
+        "send_message": 682666.6666666666,
+        "upload_image": 85333333.33333333
+      },
+      "aws_instance.api[2]|cpu_ms": {
+        "upload_image": 6666.666666666666
+      },
+      "aws_lb.api|api_request": {
+        "send_message": 1000.0,
+        "upload_image": 500.0
+      },
+      "aws_lb.api|bytes_in": {
+        "send_message": 2048000.0,
+        "upload_image": 256000000.0
+      },
+      "aws_s3_bucket.media|bytes_out": {
+        "view_image": 12800000.0
+      },
+      "aws_s3_bucket.media|object_get": {
+        "view_image": 25.0
+      },
+      "aws_s3_bucket.media|object_put": {
+        "upload_image": 500.0
+      }
+    },
+    "peak_factor": 3.0,
+    "unserved": []
+  },
+  "time_of_day": null,
+  "trace": {
+    "n1": {
+      "children": [],
+      "expression": null,
+      "id": "n1",
+      "label": "driver users: 1000 (definition)",
+      "ref": null,
+      "unit": "count",
+      "value": 1000.0
+    },
+    "n10": {
+      "children": [
+        "n5"
+      ],
+      "expression": "send_message rate * 2048",
+      "id": "n10",
+      "label": "bytes_stored from send_message",
+      "ref": null,
+      "unit": "B/s",
+      "value": 2048000.0
+    },
+    "n11": {
+      "children": [
+        "n5"
+      ],
+      "expression": "send_message rate * 2",
+      "id": "n11",
+      "label": "db_write from send_message",
+      "ref": null,
+      "unit": "ops/s",
+      "value": 2000.0
+    },
+    "n12": {
+      "children": [
+        "n5"
+      ],
+      "expression": "send_message rate * 1",
+      "id": "n12",
+      "label": "push_notification from send_message",
+      "ref": null,
+      "unit": "ops/s",
+      "value": 1000.0
+    },
+    "n13": {
+      "children": [
+        "n6"
+      ],
+      "expression": "upload_image rate * 1",
+      "id": "n13",
+      "label": "api_request from upload_image",
+      "ref": null,
+      "unit": "ops/s",
+      "value": 500.0
+    },
+    "n14": {
+      "children": [
+        "n6"
+      ],
+      "expression": "upload_image rate * 512000",
+      "id": "n14",
+      "label": "bytes_in from upload_image",
+      "ref": null,
+      "unit": "B/s",
+      "value": 256000000.0
+    },
+    "n15": {
+      "children": [
+        "n6"
+      ],
+      "expression": "upload_image rate * 40",
+      "id": "n15",
+      "label": "cpu_ms from upload_image",
+      "ref": null,
+      "unit": "ms/s",
+      "value": 20000.0
+    },
+    "n16": {
+      "children": [
+        "n6"
+      ],
+      "expression": "upload_image rate * 1",
+      "id": "n16",
+      "label": "db_write from upload_image",
+      "ref": null,
+      "unit": "ops/s",
+      "value": 500.0
+    },
+    "n17": {
+      "children": [
+        "n6"
+      ],
+      "expression": "upload_image rate * 1",
+      "id": "n17",
+      "label": "object_put from upload_image",
+      "ref": null,
+      "unit": "ops/s",
+      "value": 500.0
+    },
+    "n18": {
+      "children": [
+        "n7"
+      ],
+      "expression": "view_image rate * 512000",
+      "id": "n18",
+      "label": "bytes_out from view_image",
+      "ref": null,
+      "unit": "B/s",
+      "value": 256000000.0
+    },
+    "n19": {
+      "children": [
+        "n7"
+      ],
+      "expression": "view_image rate * 1",
+      "id": "n19",
+      "label": "object_get from view_image",
+      "ref": null,
+      "unit": "ops/s",
+      "value": 500.0
+    },
+    "n2": {
+      "children": [],
+      "expression": null,
+      "id": "n2",
+      "label": "driver messages_per_user: 1 per users per second (definition)",
+      "ref": null,
+      "unit": "/s per users",
+      "value": 1.0
+    },
+    "n20": {
+      "children": [
+        "n18"
+      ],
+      "expression": "view_image.bytes_out * 1",
+      "id": "n20",
+      "label": "network_bps demand on aws_cloudfront_distribution.media (average)",
+      "ref": "aws_cloudfront_distribution.media",
+      "unit": "B/s",
+      "value": 256000000.0
+    },
+    "n21": {
+      "children": [
+        "n19"
+      ],
+      "expression": "view_image.object_get * 1",
+      "id": "n21",
+      "label": "object_get_per_s demand on aws_cloudfront_distribution.media (average)",
+      "ref": "aws_cloudfront_distribution.media",
+      "unit": "ops/s",
+      "value": 500.0
+    },
+    "n22": {
+      "children": [
+        "n11",
+        "n16"
+      ],
+      "expression": "send_message.db_write * 1 + upload_image.db_write * 1",
+      "id": "n22",
+      "label": "db_write_per_s demand on aws_db_instance.main (average)",
+      "ref": "aws_db_instance.main",
+      "unit": "ops/s",
+      "value": 2500.0
+    },
+    "n23": {
+      "children": [
+        "n10"
+      ],
+      "expression": "send_message.bytes_stored * 2.628e+06",
+      "id": "n23",
+      "label": "storage_bytes demand on aws_db_instance.main (average)",
+      "ref": "aws_db_instance.main",
+      "unit": "B/month",
+      "value": 5382144000000.0
+    },
+    "n24": {
+      "children": [
+        "n11",
+        "n16"
+      ],
+      "expression": "send_message.db_write * 1 + upload_image.db_write * 1",
+      "id": "n24",
+      "label": "db_write_per_s demand on aws_db_instance.main#standby (average)",
+      "ref": "aws_db_instance.main#standby",
+      "unit": "ops/s",
+      "value": 2500.0
+    },
+    "n25": {
+      "children": [
+        "n8",
+        "n13"
+      ],
+      "expression": "send_message.api_request * 0.333333 + upload_image.api_request * 0.333333",
+      "id": "n25",
+      "label": "api_request_per_s demand on aws_instance.api[0] (average)",
+      "ref": "aws_instance.api[0]",
+      "unit": "ops/s",
+      "value": 500.0
+    },
+    "n26": {
+      "children": [
+        "n15"
+      ],
+      "expression": "upload_image.cpu_ms * 0.333333",
+      "id": "n26",
+      "label": "cpu_ms_per_s demand on aws_instance.api[0] (average)",
+      "ref": "aws_instance.api[0]",
+      "unit": "ms/s",
+      "value": 6666.666666666666
+    },
+    "n27": {
+      "children": [
+        "n9",
+        "n14"
+      ],
+      "expression": "send_message.bytes_in * 0.333333 + upload_image.bytes_in * 0.333333",
+      "id": "n27",
+      "label": "network_bps demand on aws_instance.api[0] (average)",
+      "ref": "aws_instance.api[0]",
+      "unit": "B/s",
+      "value": 86016000.0
+    },
+    "n28": {
+      "children": [
+        "n8",
+        "n13"
+      ],
+      "expression": "send_message.api_request * 0.333333 + upload_image.api_request * 0.333333",
+      "id": "n28",
+      "label": "api_request_per_s demand on aws_instance.api[1] (average)",
+      "ref": "aws_instance.api[1]",
+      "unit": "ops/s",
+      "value": 500.0
+    },
+    "n29": {
+      "children": [
+        "n15"
+      ],
+      "expression": "upload_image.cpu_ms * 0.333333",
+      "id": "n29",
+      "label": "cpu_ms_per_s demand on aws_instance.api[1] (average)",
+      "ref": "aws_instance.api[1]",
+      "unit": "ms/s",
+      "value": 6666.666666666666
+    },
+    "n3": {
+      "children": [],
+      "expression": null,
+      "id": "n3",
+      "label": "driver images_per_user: 1 per users per second (definition)",
+      "ref": null,
+      "unit": "/s per users",
+      "value": 1.0
+    },
+    "n30": {
+      "children": [
+        "n9",
+        "n14"
+      ],
+      "expression": "send_message.bytes_in * 0.333333 + upload_image.bytes_in * 0.333333",
+      "id": "n30",
+      "label": "network_bps demand on aws_instance.api[1] (average)",
+      "ref": "aws_instance.api[1]",
+      "unit": "B/s",
+      "value": 86016000.0
+    },
+    "n31": {
+      "children": [
+        "n8",
+        "n13"
+      ],
+      "expression": "send_message.api_request * 0.333333 + upload_image.api_request * 0.333333",
+      "id": "n31",
+      "label": "api_request_per_s demand on aws_instance.api[2] (average)",
+      "ref": "aws_instance.api[2]",
+      "unit": "ops/s",
+      "value": 500.0
+    },
+    "n32": {
+      "children": [
+        "n15"
+      ],
+      "expression": "upload_image.cpu_ms * 0.333333",
+      "id": "n32",
+      "label": "cpu_ms_per_s demand on aws_instance.api[2] (average)",
+      "ref": "aws_instance.api[2]",
+      "unit": "ms/s",
+      "value": 6666.666666666666
+    },
+    "n33": {
+      "children": [
+        "n9",
+        "n14"
+      ],
+      "expression": "send_message.bytes_in * 0.333333 + upload_image.bytes_in * 0.333333",
+      "id": "n33",
+      "label": "network_bps demand on aws_instance.api[2] (average)",
+      "ref": "aws_instance.api[2]",
+      "unit": "B/s",
+      "value": 86016000.0
+    },
+    "n34": {
+      "children": [
+        "n8",
+        "n13"
+      ],
+      "expression": "send_message.api_request * 1 + upload_image.api_request * 1",
+      "id": "n34",
+      "label": "api_request_per_s demand on aws_lb.api (average)",
+      "ref": "aws_lb.api",
+      "unit": "ops/s",
+      "value": 1500.0
+    },
+    "n35": {
+      "children": [
+        "n9",
+        "n14"
+      ],
+      "expression": "send_message.bytes_in * 1 + upload_image.bytes_in * 1",
+      "id": "n35",
+      "label": "network_bps demand on aws_lb.api (average)",
+      "ref": "aws_lb.api",
+      "unit": "B/s",
+      "value": 258048000.0
+    },
+    "n36": {
+      "children": [
+        "n12"
+      ],
+      "expression": "send_message.push_notification * 1365.33",
+      "id": "n36",
+      "label": "network_bps demand on aws_nat_gateway.a (average)",
+      "ref": "aws_nat_gateway.a",
+      "unit": "B/s",
+      "value": 4096000.0
+    },
+    "n37": {
+      "children": [
+        "n18"
+      ],
+      "expression": "view_image.bytes_out * 0.05",
+      "id": "n37",
+      "label": "network_bps demand on aws_s3_bucket.media (average)",
+      "ref": "aws_s3_bucket.media",
+      "unit": "B/s",
+      "value": 12800000.0
+    },
+    "n38": {
+      "children": [
+        "n19"
+      ],
+      "expression": "view_image.object_get * 0.05",
+      "id": "n38",
+      "label": "object_get_per_s demand on aws_s3_bucket.media (average)",
+      "ref": "aws_s3_bucket.media",
+      "unit": "ops/s",
+      "value": 25.0
+    },
+    "n39": {
+      "children": [
+        "n17"
+      ],
+      "expression": "upload_image.object_put * 1",
+      "id": "n39",
+      "label": "object_put_per_s demand on aws_s3_bucket.media (average)",
+      "ref": "aws_s3_bucket.media",
+      "unit": "ops/s",
+      "value": 500.0
+    },
+    "n4": {
+      "children": [],
+      "expression": null,
+      "id": "n4",
+      "label": "driver peak_factor: 3 (definition)",
+      "ref": null,
+      "unit": "count",
+      "value": 3.0
+    },
+    "n40": {
+      "children": [],
+      "expression": "benchmark fixture-only.aws.db.writes.t3-medium-newer (measured_public, per_resource)",
+      "id": "n40",
+      "label": "db_write_per_s capacity of aws_db_instance.main",
+      "ref": "fixture-only.aws.db.writes.t3-medium-newer",
+      "unit": "ops/s",
+      "value": 450.0
+    },
+    "n41": {
+      "children": [
+        "n22",
+        "n40"
+      ],
+      "expression": "peak demand / capacity",
+      "id": "n41",
+      "label": "db_write_per_s utilisation of aws_db_instance.main (peak)",
+      "ref": "aws_db_instance.main",
+      "unit": "ratio",
+      "value": 16.666666666666668
+    },
+    "n42": {
+      "children": [],
+      "expression": "benchmark fixture-only.aws.db.writes.t3-medium-newer (measured_public, per_resource)",
+      "id": "n42",
+      "label": "db_write_per_s capacity of aws_db_instance.main#standby",
+      "ref": "fixture-only.aws.db.writes.t3-medium-newer",
+      "unit": "ops/s",
+      "value": 450.0
+    },
+    "n43": {
+      "children": [
+        "n24",
+        "n42"
+      ],
+      "expression": "peak demand / capacity",
+      "id": "n43",
+      "label": "db_write_per_s utilisation of aws_db_instance.main#standby (peak)",
+      "ref": "aws_db_instance.main#standby",
+      "unit": "ratio",
+      "value": 16.666666666666668
+    },
+    "n44": {
+      "children": [],
+      "expression": "benchmark fixture-only.aws.ec2.cpu (derived, per_resource)",
+      "id": "n44",
+      "label": "cpu_ms_per_s capacity of aws_instance.api[0]",
+      "ref": "fixture-only.aws.ec2.cpu",
+      "unit": "ms/s",
+      "value": 1600.0
+    },
+    "n45": {
+      "children": [
+        "n26",
+        "n44"
+      ],
+      "expression": "peak demand / capacity",
+      "id": "n45",
+      "label": "cpu_ms_per_s utilisation of aws_instance.api[0] (peak)",
+      "ref": "aws_instance.api[0]",
+      "unit": "ratio",
+      "value": 12.5
+    },
+    "n46": {
+      "children": [],
+      "expression": "benchmark fixture-only.aws.ec2.cpu (derived, per_resource)",
+      "id": "n46",
+      "label": "cpu_ms_per_s capacity of aws_instance.api[1]",
+      "ref": "fixture-only.aws.ec2.cpu",
+      "unit": "ms/s",
+      "value": 1600.0
+    },
+    "n47": {
+      "children": [
+        "n29",
+        "n46"
+      ],
+      "expression": "peak demand / capacity",
+      "id": "n47",
+      "label": "cpu_ms_per_s utilisation of aws_instance.api[1] (peak)",
+      "ref": "aws_instance.api[1]",
+      "unit": "ratio",
+      "value": 12.5
+    },
+    "n48": {
+      "children": [],
+      "expression": "benchmark fixture-only.aws.ec2.cpu (derived, per_resource)",
+      "id": "n48",
+      "label": "cpu_ms_per_s capacity of aws_instance.api[2]",
+      "ref": "fixture-only.aws.ec2.cpu",
+      "unit": "ms/s",
+      "value": 1600.0
+    },
+    "n49": {
+      "children": [
+        "n32",
+        "n48"
+      ],
+      "expression": "peak demand / capacity",
+      "id": "n49",
+      "label": "cpu_ms_per_s utilisation of aws_instance.api[2] (peak)",
+      "ref": "aws_instance.api[2]",
+      "unit": "ratio",
+      "value": 12.5
+    },
+    "n5": {
+      "children": [
+        "n2",
+        "n1"
+      ],
+      "expression": "drivers.messages_per_user * drivers.users",
+      "id": "n5",
+      "label": "action send_message rate",
+      "ref": null,
+      "unit": "events/s",
+      "value": 1000.0
+    },
+    "n50": {
+      "children": [],
+      "expression": "benchmark fixture-only.aws.s3.puts (vendor_documented, per_prefix)",
+      "id": "n50",
+      "label": "object_put_per_s capacity of aws_s3_bucket.media",
+      "ref": "fixture-only.aws.s3.puts",
+      "unit": "ops/s",
+      "value": 3500.0
+    },
+    "n51": {
+      "children": [
+        "n39",
+        "n50"
+      ],
+      "expression": "peak demand / capacity",
+      "id": "n51",
+      "label": "object_put_per_s utilisation of aws_s3_bucket.media (peak)",
+      "ref": "aws_s3_bucket.media",
+      "unit": "ratio",
+      "value": 0.42857142857142855
+    },
+    "n6": {
+      "children": [
+        "n3",
+        "n1"
+      ],
+      "expression": "drivers.images_per_user * drivers.users * 0.5",
+      "id": "n6",
+      "label": "action upload_image rate",
+      "ref": null,
+      "unit": "events/s",
+      "value": 500.0
+    },
+    "n7": {
+      "children": [
+        "n3",
+        "n1"
+      ],
+      "expression": "drivers.images_per_user * drivers.users * 0.5",
+      "id": "n7",
+      "label": "action view_image rate",
+      "ref": null,
+      "unit": "events/s",
+      "value": 500.0
+    },
+    "n8": {
+      "children": [
+        "n5"
+      ],
+      "expression": "send_message rate * 1",
+      "id": "n8",
+      "label": "api_request from send_message",
+      "ref": null,
+      "unit": "ops/s",
+      "value": 1000.0
+    },
+    "n9": {
+      "children": [
+        "n5"
+      ],
+      "expression": "send_message rate * 2048",
+      "id": "n9",
+      "label": "bytes_in from send_message",
+      "ref": null,
+      "unit": "B/s",
+      "value": 2048000.0
+    }
+  },
+  "usage": {
+    "aws_cloudfront_distribution.media": {
+      "bytes_out_per_month": 672768000000000.0,
+      "requests_per_month": 1314000000.0
+    },
+    "aws_lb.api": {
+      "bytes_processed_per_month": 678150144000000.0
+    },
+    "aws_nat_gateway.a": {
+      "bytes_processed_per_month": 10764288000000.0
+    },
+    "aws_s3_bucket.media": {
+      "get_requests_per_month": 65700000.0,
+      "put_requests_per_month": 1314000000.0
+    }
+  },
+  "utilisation": [
+    {
+      "address": "aws_cloudfront_distribution.media",
+      "band": "not_assessable",
+      "capacity": null,
+      "demand": {
+        "by_action": {
+          "view_image": 256000000.0
+        },
+        "per_s_avg": 256000000.0,
+        "per_s_peak": 768000000.0,
+        "trace_id": "n20"
+      },
+      "dimension": "network_bps",
+      "reason": "not assessable: no benchmark for aws_cloudfront_distribution on network_bps",
+      "trace_id": null,
+      "util_avg": null,
+      "util_peak": null
+    },
+    {
+      "address": "aws_cloudfront_distribution.media",
+      "band": "not_assessable",
+      "capacity": null,
+      "demand": {
+        "by_action": {
+          "view_image": 500.0
+        },
+        "per_s_avg": 500.0,
+        "per_s_peak": 1500.0,
+        "trace_id": "n21"
+      },
+      "dimension": "object_get_per_s",
+      "reason": "not assessable: no benchmark for aws_cloudfront_distribution on object_get_per_s",
+      "trace_id": null,
+      "util_avg": null,
+      "util_peak": null
+    },
+    {
+      "address": "aws_db_instance.main",
+      "band": "high",
+      "capacity": {
+        "entry_id": "fixture-only.aws.db.writes.t3-medium-newer",
+        "method": "measured_public",
+        "scope": "per_resource",
+        "source": {
+          "retrieved": "2026-02-01",
+          "title": "fixture-only t3.medium newer",
+          "url": "https://example.com/fixture"
+        },
+        "unit": "ops/s",
+        "value": 450.0
+      },
+      "demand": {
+        "by_action": {
+          "send_message": 2000.0,
+          "upload_image": 500.0
+        },
+        "per_s_avg": 2500.0,
+        "per_s_peak": 7500.0,
+        "trace_id": "n22"
+      },
+      "dimension": "db_write_per_s",
+      "reason": null,
+      "trace_id": "n41",
+      "util_avg": 5.555555555555555,
+      "util_peak": 16.666666666666668
+    },
+    {
+      "address": "aws_db_instance.main",
+      "band": "not_assessable",
+      "capacity": null,
+      "demand": {
+        "by_action": {
+          "send_message": 5382144000000.0
+        },
+        "per_s_avg": 5382144000000.0,
+        "per_s_peak": 5382144000000.0,
+        "trace_id": "n23"
+      },
+      "dimension": "storage_bytes",
+      "reason": "not assessable: storage growth per month is not compared with a capacity",
+      "trace_id": null,
+      "util_avg": null,
+      "util_peak": null
+    },
+    {
+      "address": "aws_db_instance.main#standby",
+      "band": "high",
+      "capacity": {
+        "entry_id": "fixture-only.aws.db.writes.t3-medium-newer",
+        "method": "measured_public",
+        "scope": "per_resource",
+        "source": {
+          "retrieved": "2026-02-01",
+          "title": "fixture-only t3.medium newer",
+          "url": "https://example.com/fixture"
+        },
+        "unit": "ops/s",
+        "value": 450.0
+      },
+      "demand": {
+        "by_action": {
+          "send_message": 2000.0,
+          "upload_image": 500.0
+        },
+        "per_s_avg": 2500.0,
+        "per_s_peak": 7500.0,
+        "trace_id": "n24"
+      },
+      "dimension": "db_write_per_s",
+      "reason": null,
+      "trace_id": "n43",
+      "util_avg": 5.555555555555555,
+      "util_peak": 16.666666666666668
+    },
+    {
+      "address": "aws_instance.api[0]",
+      "band": "not_assessable",
+      "capacity": null,
+      "demand": {
+        "by_action": {
+          "send_message": 333.3333333333333,
+          "upload_image": 166.66666666666666
+        },
+        "per_s_avg": 500.0,
+        "per_s_peak": 1500.0,
+        "trace_id": "n25"
+      },
+      "dimension": "api_request_per_s",
+      "reason": "not assessable: no benchmark for aws_instance on api_request_per_s",
+      "trace_id": null,
+      "util_avg": null,
+      "util_peak": null
+    },
+    {
+      "address": "aws_instance.api[0]",
+      "band": "high",
+      "capacity": {
+        "entry_id": "fixture-only.aws.ec2.cpu",
+        "method": "derived",
+        "scope": "per_resource",
+        "source": {
+          "retrieved": "2026-01-01",
+          "title": "fixture-only cpu",
+          "url": "https://example.com/fixture"
+        },
+        "unit": "ms/s",
+        "value": 1600.0
+      },
+      "demand": {
+        "by_action": {
+          "upload_image": 6666.666666666666
+        },
+        "per_s_avg": 6666.666666666666,
+        "per_s_peak": 20000.0,
+        "trace_id": "n26"
+      },
+      "dimension": "cpu_ms_per_s",
+      "reason": null,
+      "trace_id": "n45",
+      "util_avg": 4.166666666666666,
+      "util_peak": 12.5
+    },
+    {
+      "address": "aws_instance.api[0]",
+      "band": "not_assessable",
+      "capacity": null,
+      "demand": {
+        "by_action": {
+          "send_message": 682666.6666666666,
+          "upload_image": 85333333.33333333
+        },
+        "per_s_avg": 86016000.0,
+        "per_s_peak": 258048000.0,
+        "trace_id": "n27"
+      },
+      "dimension": "network_bps",
+      "reason": "not assessable: no benchmark for aws_instance on network_bps",
+      "trace_id": null,
+      "util_avg": null,
+      "util_peak": null
+    },
+    {
+      "address": "aws_instance.api[1]",
+      "band": "not_assessable",
+      "capacity": null,
+      "demand": {
+        "by_action": {
+          "send_message": 333.3333333333333,
+          "upload_image": 166.66666666666666
+        },
+        "per_s_avg": 500.0,
+        "per_s_peak": 1500.0,
+        "trace_id": "n28"
+      },
+      "dimension": "api_request_per_s",
+      "reason": "not assessable: no benchmark for aws_instance on api_request_per_s",
+      "trace_id": null,
+      "util_avg": null,
+      "util_peak": null
+    },
+    {
+      "address": "aws_instance.api[1]",
+      "band": "high",
+      "capacity": {
+        "entry_id": "fixture-only.aws.ec2.cpu",
+        "method": "derived",
+        "scope": "per_resource",
+        "source": {
+          "retrieved": "2026-01-01",
+          "title": "fixture-only cpu",
+          "url": "https://example.com/fixture"
+        },
+        "unit": "ms/s",
+        "value": 1600.0
+      },
+      "demand": {
+        "by_action": {
+          "upload_image": 6666.666666666666
+        },
+        "per_s_avg": 6666.666666666666,
+        "per_s_peak": 20000.0,
+        "trace_id": "n29"
+      },
+      "dimension": "cpu_ms_per_s",
+      "reason": null,
+      "trace_id": "n47",
+      "util_avg": 4.166666666666666,
+      "util_peak": 12.5
+    },
+    {
+      "address": "aws_instance.api[1]",
+      "band": "not_assessable",
+      "capacity": null,
+      "demand": {
+        "by_action": {
+          "send_message": 682666.6666666666,
+          "upload_image": 85333333.33333333
+        },
+        "per_s_avg": 86016000.0,
+        "per_s_peak": 258048000.0,
+        "trace_id": "n30"
+      },
+      "dimension": "network_bps",
+      "reason": "not assessable: no benchmark for aws_instance on network_bps",
+      "trace_id": null,
+      "util_avg": null,
+      "util_peak": null
+    },
+    {
+      "address": "aws_instance.api[2]",
+      "band": "not_assessable",
+      "capacity": null,
+      "demand": {
+        "by_action": {
+          "send_message": 333.3333333333333,
+          "upload_image": 166.66666666666666
+        },
+        "per_s_avg": 500.0,
+        "per_s_peak": 1500.0,
+        "trace_id": "n31"
+      },
+      "dimension": "api_request_per_s",
+      "reason": "not assessable: no benchmark for aws_instance on api_request_per_s",
+      "trace_id": null,
+      "util_avg": null,
+      "util_peak": null
+    },
+    {
+      "address": "aws_instance.api[2]",
+      "band": "high",
+      "capacity": {
+        "entry_id": "fixture-only.aws.ec2.cpu",
+        "method": "derived",
+        "scope": "per_resource",
+        "source": {
+          "retrieved": "2026-01-01",
+          "title": "fixture-only cpu",
+          "url": "https://example.com/fixture"
+        },
+        "unit": "ms/s",
+        "value": 1600.0
+      },
+      "demand": {
+        "by_action": {
+          "upload_image": 6666.666666666666
+        },
+        "per_s_avg": 6666.666666666666,
+        "per_s_peak": 20000.0,
+        "trace_id": "n32"
+      },
+      "dimension": "cpu_ms_per_s",
+      "reason": null,
+      "trace_id": "n49",
+      "util_avg": 4.166666666666666,
+      "util_peak": 12.5
+    },
+    {
+      "address": "aws_instance.api[2]",
+      "band": "not_assessable",
+      "capacity": null,
+      "demand": {
+        "by_action": {
+          "send_message": 682666.6666666666,
+          "upload_image": 85333333.33333333
+        },
+        "per_s_avg": 86016000.0,
+        "per_s_peak": 258048000.0,
+        "trace_id": "n33"
+      },
+      "dimension": "network_bps",
+      "reason": "not assessable: no benchmark for aws_instance on network_bps",
+      "trace_id": null,
+      "util_avg": null,
+      "util_peak": null
+    },
+    {
+      "address": "aws_lb.api",
+      "band": "not_assessable",
+      "capacity": null,
+      "demand": {
+        "by_action": {
+          "send_message": 1000.0,
+          "upload_image": 500.0
+        },
+        "per_s_avg": 1500.0,
+        "per_s_peak": 4500.0,
+        "trace_id": "n34"
+      },
+      "dimension": "api_request_per_s",
+      "reason": "not assessable: no benchmark for aws_lb on api_request_per_s",
+      "trace_id": null,
+      "util_avg": null,
+      "util_peak": null
+    },
+    {
+      "address": "aws_lb.api",
+      "band": "not_assessable",
+      "capacity": null,
+      "demand": {
+        "by_action": {
+          "send_message": 2048000.0,
+          "upload_image": 256000000.0
+        },
+        "per_s_avg": 258048000.0,
+        "per_s_peak": 774144000.0,
+        "trace_id": "n35"
+      },
+      "dimension": "network_bps",
+      "reason": "not assessable: no benchmark for aws_lb on network_bps",
+      "trace_id": null,
+      "util_avg": null,
+      "util_peak": null
+    },
+    {
+      "address": "aws_nat_gateway.a",
+      "band": "not_assessable",
+      "capacity": null,
+      "demand": {
+        "by_action": {
+          "send_message": 4096000.0
+        },
+        "per_s_avg": 4096000.0,
+        "per_s_peak": 12288000.0,
+        "trace_id": "n36"
+      },
+      "dimension": "network_bps",
+      "reason": "not assessable: no benchmark for aws_nat_gateway on network_bps",
+      "trace_id": null,
+      "util_avg": null,
+      "util_peak": null
+    },
+    {
+      "address": "aws_s3_bucket.media",
+      "band": "not_assessable",
+      "capacity": null,
+      "demand": {
+        "by_action": {
+          "view_image": 12800000.0
+        },
+        "per_s_avg": 12800000.0,
+        "per_s_peak": 38400000.0,
+        "trace_id": "n37"
+      },
+      "dimension": "network_bps",
+      "reason": "not assessable: no benchmark for aws_s3_bucket on network_bps",
+      "trace_id": null,
+      "util_avg": null,
+      "util_peak": null
+    },
+    {
+      "address": "aws_s3_bucket.media",
+      "band": "not_assessable",
+      "capacity": null,
+      "demand": {
+        "by_action": {
+          "view_image": 25.0
+        },
+        "per_s_avg": 25.0,
+        "per_s_peak": 75.0,
+        "trace_id": "n38"
+      },
+      "dimension": "object_get_per_s",
+      "reason": "not assessable: no benchmark for aws_s3_bucket on object_get_per_s",
+      "trace_id": null,
+      "util_avg": null,
+      "util_peak": null
+    },
+    {
+      "address": "aws_s3_bucket.media",
+      "band": "low",
+      "capacity": {
+        "entry_id": "fixture-only.aws.s3.puts",
+        "method": "vendor_documented",
+        "scope": "per_prefix",
+        "source": {
+          "retrieved": "2026-01-01",
+          "title": "fixture-only s3",
+          "url": "https://example.com/fixture"
+        },
+        "unit": "ops/s",
+        "value": 3500.0
+      },
+      "demand": {
+        "by_action": {
+          "upload_image": 500.0
+        },
+        "per_s_avg": 500.0,
+        "per_s_peak": 1500.0,
+        "trace_id": "n39"
+      },
+      "dimension": "object_put_per_s",
+      "reason": null,
+      "trace_id": "n51",
+      "util_avg": 0.14285714285714285,
+      "util_peak": 0.42857142857142855
+    }
+  ]
+}

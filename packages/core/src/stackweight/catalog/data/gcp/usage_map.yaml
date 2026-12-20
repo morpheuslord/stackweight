@@ -1,18 +1,18 @@
 # Load engine demand dimensions turned into monthly usage figures.
 - type: google_storage_bucket
-  dimension: class_a_ops_per_s
+  dimension: object_put_per_s
   usage_key: class_a_operations_per_month
   factor: SECONDS_PER_MONTH
 - type: google_storage_bucket
-  dimension: class_b_ops_per_s
+  dimension: object_get_per_s
   usage_key: class_b_operations_per_month
   factor: SECONDS_PER_MONTH
 - type: google_cloudfunctions2_function
-  dimension: invocations_per_s
+  dimension: function_invocation_per_s
   usage_key: invocations_per_month
   factor: SECONDS_PER_MONTH
 - type: google_cloud_run_v2_service
-  dimension: requests_per_s
+  dimension: api_request_per_s
   usage_key: requests_per_month
   factor: SECONDS_PER_MONTH
 - type: google_pubsub_topic
@@ -28,10 +28,10 @@
   usage_key: access_operations_per_month
   factor: SECONDS_PER_MONTH
 - type: google_compute_router_nat
-  dimension: bytes_per_s
+  dimension: network_bps
   usage_key: bytes_processed_per_month
   factor: SECONDS_PER_MONTH
 - type: google_compute_forwarding_rule
-  dimension: bytes_per_s
+  dimension: network_bps
   usage_key: bytes_processed_per_month
   factor: SECONDS_PER_MONTH
