@@ -16,14 +16,17 @@ from typing import Any, Final, Literal
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.model import Estimate, ResourceState
 from stackweight.graph.build import build_graph
 from stackweight.graph.grouping import GroupNode, group_tree, security_group_hulls
 from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import ParsedStack, StackWarning, UnknownRecord
 from stackweight.models.resource import Resource
+from stackweight.scenario.apply import apply_scenario
+from stackweight.scenario.model import ScenarioError
 from stackweight_server.db.models import EvaluationRecord, Scan, ScenarioRecord
-from stackweight_server.evaluation.scenario import ScenarioSpec, apply_changes
+from stackweight_server.evaluation.scenario import ScenarioSpec, to_core_scenario
 from stackweight_server.evaluation.store import (
     Evaluated,
     EvaluationInputError,
@@ -174,8 +177,11 @@ def estimate_csv(estimate: Estimate, types: dict[str, str]) -> str:
 
 
 def _types(stack: ParsedStack, spec: ScenarioSpec) -> dict[str, str]:
-    changed, _ = apply_changes(stack, spec)
-    graph = build_graph(changed, builtin_catalog())
+    core, _ = to_core_scenario(stack, spec, PricingAdjustments())
+    try:
+        graph, _ = apply_scenario(stack, core, builtin_catalog())
+    except ScenarioError:
+        graph = build_graph(stack, builtin_catalog())
     return {address: r.type for address, r in graph.resources.items()}
 
 
@@ -238,7 +244,7 @@ class EvaluationService:
         await self.ctx.commit()
         if result.output.sweep is not None:
             return result, "ready"
-        if not self.ctx.services.evaluator.supports_sweep:
+        if not result.sweepable:
             return result, "unavailable"
         jobs = self.ctx.services.jobs
         await asyncio.to_thread(jobs.evaluate_scenario, record.id, with_sweep=True)

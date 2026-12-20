@@ -13,8 +13,9 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from stackweight.benchmarks.source import LibraryBenchmarks
 from stackweight.catalog import Catalog
-from stackweight_server.evaluation.evaluator import EstimateOnlyEvaluator, ScenarioEvaluator
+from stackweight_server.evaluation.evaluator import CoreScenarioEvaluator, ScenarioEvaluator
 from stackweight_server.jobs.broker import JobQueue
 from stackweight_server.jobs.events import JobEvents
 from stackweight_server.metrics import Metrics
@@ -31,9 +32,21 @@ def builtin_catalog() -> Catalog:
     return Catalog.load_builtin()
 
 
+@functools.cache
+def builtin_benchmarks() -> LibraryBenchmarks:
+    """Return the benchmark library shipped with the core package, loaded once per process."""
+    return LibraryBenchmarks.load_builtin()
+
+
 def default_evaluator(settings: Settings) -> ScenarioEvaluator:
-    """Return the evaluator for this server: the built-in catalog over the price table."""
-    return EstimateOnlyEvaluator(builtin_catalog(), PgPriceSource(settings.database_url_sync))
+    """Return the evaluator for this server.
+
+    The core evaluator over the built-in catalog, the price table and the built-in benchmark
+    library; project benchmark entries are layered over the library per evaluation.
+    """
+    return CoreScenarioEvaluator(
+        builtin_catalog(), PgPriceSource(settings.database_url_sync), builtin_benchmarks()
+    )
 
 
 def upload_path(settings: Settings, scan_id: object) -> Path:

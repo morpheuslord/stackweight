@@ -10,6 +10,8 @@ from fastapi import APIRouter, Header, Query, Response
 from pydantic import BaseModel
 
 from stackweight.estimate.model import Estimate
+from stackweight.load.engine import LoadResult
+from stackweight.load.sweep import Sweep
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.schemas import Name, StrictModel
 from stackweight_server.db.models import EvaluationRecord, ScenarioRecord
@@ -76,8 +78,8 @@ class EvaluationOut(BaseModel):
     cached: bool
     duration_ms: int
     estimate: Estimate
-    load: dict[str, Any] | None
-    sweep: dict[str, Any] | None
+    load: LoadResult | None
+    sweep: Sweep | None
     notes: list[str]
     sweep_status: SweepStatus = "not_requested"
 
@@ -91,8 +93,8 @@ class StoredEvaluationOut(BaseModel):
     computed_at: datetime
     duration_ms: int
     estimate: Estimate
-    load: dict[str, Any] | None
-    sweep: dict[str, Any] | None
+    load: LoadResult | None
+    sweep: Sweep | None
     notes: list[str]
 
     @classmethod

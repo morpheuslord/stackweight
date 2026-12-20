@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import AsyncIterator
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Executor, ProcessPoolExecutor, ThreadPoolExecutor
 from contextlib import asynccontextmanager
 
 import dramatiq
@@ -36,6 +36,7 @@ from stackweight_server.auth.sessions import SessionStore
 from stackweight_server.db.migrate import upgrade_async
 from stackweight_server.db.session import create_engine, create_sessionmaker
 from stackweight_server.evaluation.evaluator import ScenarioEvaluator
+from stackweight_server.evaluation.worker import process_pool
 from stackweight_server.jobs.broker import JobQueue, create_broker
 from stackweight_server.jobs.events import JobEvents
 from stackweight_server.jobs.runtime import default_evaluator
@@ -85,10 +86,14 @@ def create_app(
         http = httpx.AsyncClient(
             transport=http_transport, timeout=_OUTBOUND_TIMEOUT_SECONDS, follow_redirects=False
         )
-        executor = ThreadPoolExecutor(
-            max_workers=settings.eval_workers or os.cpu_count() or 1,
-            thread_name_prefix="sw-eval",
-        )
+        executor: Executor
+        if evaluator is None and settings.eval_processes:
+            executor = process_pool(settings)
+        else:
+            executor = ThreadPoolExecutor(
+                max_workers=settings.eval_workers or os.cpu_count() or 1,
+                thread_name_prefix="sw-eval",
+            )
         app.state.services = AppServices(
             settings=settings,
             engine=engine,
@@ -111,7 +116,7 @@ def create_app(
         try:
             yield
         finally:
-            executor.shutdown(wait=False, cancel_futures=True)
+            executor.shutdown(wait=isinstance(executor, ProcessPoolExecutor), cancel_futures=True)
             await http.aclose()
             await redis.aclose()
             await engine.dispose()

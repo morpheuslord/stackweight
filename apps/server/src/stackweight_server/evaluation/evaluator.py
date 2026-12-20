@@ -1,34 +1,69 @@
-"""The interface between the server and the evaluation engines, and its estimate-only form.
+"""The interface between the server and the evaluation engines.
 
-The server calls a :class:`ScenarioEvaluator`. :class:`EstimateOnlyEvaluator` applies the
-scenario and runs the estimate engine with no usage figures. When the core evaluator facade
-(load engine, usage for pricing, sweep) is available, an implementation of the same protocol
-wraps it and the server code does not change: ``engine_id`` changes, so cached evaluations
-from the estimate-only engine are not reused.
+The server calls a :class:`ScenarioEvaluator`. :class:`CoreScenarioEvaluator`, the default,
+wraps the core evaluator facade (:class:`stackweight.scenario.evaluator.Evaluator`): load
+engine with bottlenecks and saturation scales when the project has definitions, the estimate
+with the usage the load produced, and the sweep. :class:`EstimateOnlyEvaluator` prices the
+scenario without load figures; tests build fakes on it.
+
+Everything an evaluation reads besides the stack and the scenario (the definition set source
+and the project's own benchmark entries) travels in :class:`EvaluationInputs`, a plain value
+that can be sent to another process.
 """
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import uuid
-from collections.abc import Iterable, Mapping
-from typing import Any, Protocol
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict
 
+from stackweight.benchmarks.model import BenchmarkEntry
+from stackweight.benchmarks.source import BenchmarkSource, LayeredBenchmarks, LibraryBenchmarks
 from stackweight.catalog import Catalog
 from stackweight.estimate.adjustments import PricingAdjustments
-from stackweight.estimate.engine import EstimateEngine
 from stackweight.estimate.model import Estimate, ResourceState
-from stackweight.graph.build import build_graph
+from stackweight.load.definitions import CompiledDefinitions, DefinitionError, compile_definitions
+from stackweight.load.engine import LoadResult
+from stackweight.load.sweep import Sweep
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.pricing.source import PriceSource
+from stackweight.scenario.evaluator import Evaluator
+from stackweight.scenario.model import ScenarioError
 from stackweight.version import __version__
-from stackweight_server.evaluation.scenario import ScenarioSpec, apply_changes
+from stackweight_server.evaluation.scenario import ScenarioSpec, to_core_scenario
 
 UNKNOWN_TYPE = "unknown_type"
 """Reason given to resources whose type the catalog does not know."""
+
+NO_DEFINITIONS = (
+    "The project has no load definitions, so there are no load figures and usage-based costs "
+    "are not priced."
+)
+
+
+class EvaluationInputError(Exception):
+    """A stored scan, scenario or definition set cannot be evaluated."""
+
+
+@dataclass(frozen=True, slots=True)
+class EvaluationInputs:
+    """What an evaluation reads besides the stack, the scenario and the prices.
+
+    Attributes:
+        definitions_source: The YAML of the definition set version in use, or ``None``.
+        definition_set_version_id: That version's id, or ``None``.
+        benchmarks: The project's own benchmark entries, layered over the library.
+    """
+
+    definitions_source: str | None = None
+    definition_set_version_id: uuid.UUID | None = None
+    benchmarks: tuple[BenchmarkEntry, ...] = ()
 
 
 class EvaluationOutput(BaseModel):
@@ -36,16 +71,17 @@ class EvaluationOutput(BaseModel):
 
     Attributes:
         estimate: The cost estimate.
-        load: The load result, or ``None`` when the engine has no load engine.
-        sweep: The load sweep, when requested and supported.
+        load: The load result (utilisation, bottlenecks with saturation scales, division,
+            trace), or ``None`` without definitions.
+        sweep: Utilisation and cost across driver scales, when requested and possible.
         notes: Plain-language notes on what the evaluation could not do.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     estimate: Estimate
-    load: dict[str, Any] | None = None
-    sweep: dict[str, Any] | None = None
+    load: LoadResult | None = None
+    sweep: Sweep | None = None
     notes: list[str] = []
 
 
@@ -57,9 +93,8 @@ class ScenarioEvaluator(Protocol):
         """Names the engine and its version; part of every input hash."""
         ...
 
-    @property
-    def supports_sweep(self) -> bool:
-        """Whether ``with_sweep=True`` produces a sweep."""
+    def can_sweep(self, inputs: EvaluationInputs) -> bool:
+        """Whether ``with_sweep=True`` produces a sweep with these inputs."""
         ...
 
     def snapshot_ids(self, providers: Iterable[str]) -> dict[str, str]:
@@ -71,6 +106,7 @@ class ScenarioEvaluator(Protocol):
         stack: ParsedStack,
         scenario: ScenarioSpec,
         adjustments: PricingAdjustments,
+        inputs: EvaluationInputs,
         *,
         with_sweep: bool,
     ) -> EvaluationOutput:
@@ -78,29 +114,51 @@ class ScenarioEvaluator(Protocol):
         ...
 
 
-class EstimateOnlyEvaluator:
-    """Applies a scenario and estimates its cost, without load figures.
+@functools.lru_cache(maxsize=32)
+def compiled_definitions(source: str) -> CompiledDefinitions:
+    """Compile a definition set, keeping the last few per process.
 
-    Usage-based components stay unpriced with an unknown-input reason, because only the
-    load engine produces usage.
+    Raises:
+        EvaluationInputError: The stored source no longer compiles.
+    """
+    try:
+        return compile_definitions(source)
+    except DefinitionError as exc:
+        raise EvaluationInputError(f"the definition set does not compile ({exc})") from exc
+
+
+def _ignored_note(ignored: Sequence[str]) -> list[str]:
+    if not ignored:
+        return []
+    shown = ", ".join(ignored[:10])
+    more = f" and {len(ignored) - 10} more" if len(ignored) > 10 else ""
+    return [f"Changes for addresses this scan does not hold were ignored: {shown}{more}."]
+
+
+class CoreScenarioEvaluator:
+    """The core evaluator facade behind the server's protocol.
 
     Args:
         catalog: The catalog.
         prices: The price source.
+        library: The benchmark library; a project's own entries are layered over it.
     """
 
-    supports_sweep = False
-
-    def __init__(self, catalog: Catalog, prices: PriceSource) -> None:
+    def __init__(self, catalog: Catalog, prices: PriceSource, library: BenchmarkSource) -> None:
         """Keep the collaborators."""
         self._catalog = catalog
         self._prices = prices
-        self._engine = EstimateEngine(catalog, prices)
+        self._library = library
+        self._base = Evaluator(catalog, prices, library)
 
     @property
     def engine_id(self) -> str:
-        """``estimate-only/<core version>``."""
-        return f"estimate-only/{__version__}"
+        """``core/<core version>``."""
+        return f"core/{__version__}"
+
+    def can_sweep(self, inputs: EvaluationInputs) -> bool:
+        """A sweep needs load definitions."""
+        return inputs.definitions_source is not None
 
     def snapshot_ids(self, providers: Iterable[str]) -> dict[str, str]:
         """Return the snapshot id of each provider from the price source."""
@@ -111,18 +169,73 @@ class EstimateOnlyEvaluator:
         stack: ParsedStack,
         scenario: ScenarioSpec,
         adjustments: PricingAdjustments,
+        inputs: EvaluationInputs,
         *,
         with_sweep: bool,
     ) -> EvaluationOutput:
-        """Apply the scenario, build the graph and estimate it."""
-        changed, excluded = apply_changes(stack, scenario)
-        graph = build_graph(changed, self._catalog)
-        estimate = self._engine.estimate(graph, {}, adjustments, excluded=excluded)
-        estimate = mark_unknown_types(estimate, changed, self._catalog)
-        notes = ["Load figures are not available yet; usage-based costs are not priced."]
-        if with_sweep:
-            notes.append("A load sweep needs the load engine and was not computed.")
-        return EvaluationOutput(estimate=estimate, notes=notes)
+        """Apply the scenario and run the load and estimate engines.
+
+        Raises:
+            EvaluationInputError: The scenario does not fit the stack, or the definition set
+                does not compile.
+        """
+        core, ignored = to_core_scenario(stack, scenario, adjustments)
+        definitions = (
+            compiled_definitions(inputs.definitions_source)
+            if inputs.definitions_source is not None
+            else None
+        )
+        evaluator = self._base
+        if inputs.benchmarks:
+            layered = LayeredBenchmarks(inputs.benchmarks, self._library)
+            evaluator = Evaluator(self._catalog, self._prices, layered)
+        try:
+            result = evaluator.evaluate(stack, core, definitions, with_sweep=with_sweep)
+        except ScenarioError as exc:
+            raise EvaluationInputError(str(exc)) from exc
+        notes = _ignored_note(ignored)
+        if definitions is None:
+            notes.append(NO_DEFINITIONS)
+        return EvaluationOutput(
+            estimate=mark_unknown_types(result.estimate, stack, self._catalog),
+            load=result.load,
+            sweep=result.sweep,
+            notes=notes,
+        )
+
+
+class EstimateOnlyEvaluator(CoreScenarioEvaluator):
+    """Prices a scenario without load figures, whatever the inputs say.
+
+    Args:
+        catalog: The catalog.
+        prices: The price source.
+    """
+
+    def __init__(self, catalog: Catalog, prices: PriceSource) -> None:
+        """Use an empty benchmark library; no load is computed."""
+        super().__init__(catalog, prices, LibraryBenchmarks([]))
+
+    @property
+    def engine_id(self) -> str:
+        """``estimate-only/<core version>``."""
+        return f"estimate-only/{__version__}"
+
+    def can_sweep(self, inputs: EvaluationInputs) -> bool:
+        """Never: there is no load."""
+        return False
+
+    def evaluate(
+        self,
+        stack: ParsedStack,
+        scenario: ScenarioSpec,
+        adjustments: PricingAdjustments,
+        inputs: EvaluationInputs,
+        *,
+        with_sweep: bool,
+    ) -> EvaluationOutput:
+        """Estimate the scenario's cost with no definitions."""
+        return super().evaluate(stack, scenario, adjustments, EvaluationInputs(), with_sweep=False)
 
 
 def mark_unknown_types(estimate: Estimate, stack: ParsedStack, catalog: Catalog) -> Estimate:
@@ -158,18 +271,25 @@ def input_hash(
     adjustments: PricingAdjustments,
     snapshot_ids: Mapping[str, str],
     engine_id: str,
+    inputs: EvaluationInputs | None = None,
 ) -> str:
     """Return the SHA-256 of the canonical JSON of everything an evaluation depends on.
 
     The scenario's name and version are not part of it, so two scenarios with the same
-    content on the same stack share one stored evaluation.
+    content on the same stack share one stored evaluation. The definition set source and the
+    project's benchmark entries are, so editing either gives a new evaluation.
     """
+    inputs = inputs or EvaluationInputs()
     payload = {
         "engine": engine_id,
         "stack": str(stack_id),
         "scenario": scenario.model_dump(mode="json", exclude={"pricing"}),
         "pricing": adjustments.model_dump(mode="json"),
         "snapshots": dict(sorted(snapshot_ids.items())),
+        "definitions": inputs.definitions_source,
+        "benchmarks": sorted(
+            json.dumps(e.model_dump(mode="json"), sort_keys=True) for e in inputs.benchmarks
+        ),
     }
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

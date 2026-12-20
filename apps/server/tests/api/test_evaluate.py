@@ -11,9 +11,14 @@ from server_support.scans import parsed_stack, queued, stored_scan
 from server_support.world import ProjectWorld, build_project_world
 
 from stackweight.estimate.adjustments import PricingAdjustments
+from stackweight.load.sweep import Sweep, SweepPoint
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight_server.db.models import Scan, ScenarioRecord
-from stackweight_server.evaluation.evaluator import EstimateOnlyEvaluator, EvaluationOutput
+from stackweight_server.evaluation.evaluator import (
+    EstimateOnlyEvaluator,
+    EvaluationInputs,
+    EvaluationOutput,
+)
 from stackweight_server.evaluation.scenario import ScenarioSpec
 from stackweight_server.jobs.evaluate_job import run_evaluate
 from stackweight_server.jobs.runtime import JobRuntime, builtin_catalog
@@ -26,7 +31,6 @@ from stackweight_server.settings import Settings
 class SweepingEvaluator:
     """The estimate-only engine plus a fake sweep, standing in for the load engine."""
 
-    supports_sweep = True
     engine_id = "sweeping/test"
 
     def __init__(self, settings: Settings) -> None:
@@ -34,6 +38,9 @@ class SweepingEvaluator:
             builtin_catalog(), PgPriceSource(settings.database_url_sync)
         )
         self.calls: list[bool] = []
+
+    def can_sweep(self, inputs: EvaluationInputs) -> bool:
+        return True
 
     def snapshot_ids(self, providers: Iterable[str]) -> dict[str, str]:
         return self.inner.snapshot_ids(providers)
@@ -43,13 +50,15 @@ class SweepingEvaluator:
         stack: ParsedStack,
         scenario: ScenarioSpec,
         adjustments: PricingAdjustments,
+        inputs: EvaluationInputs,
         *,
         with_sweep: bool,
     ) -> EvaluationOutput:
         self.calls.append(with_sweep)
-        output = self.inner.evaluate(stack, scenario, adjustments, with_sweep=False)
+        output = self.inner.evaluate(stack, scenario, adjustments, inputs, with_sweep=False)
         if with_sweep:
-            return output.model_copy(update={"sweep": {"points": [{"scale": 1.0}]}})
+            point = SweepPoint(scale=1.0, total_usd=None, util_peak={})
+            return output.model_copy(update={"sweep": Sweep(points=[point])})
         return output
 
 
@@ -121,7 +130,7 @@ async def test_sweep_enqueued_and_later_available(
         stored = await http.get(f"/api/v1/evaluations/{evaluated['evaluation_id']}")
         again = (await http.post(f"/api/v1/scenarios/{scan[1].id}/evaluate")).json()
     assert stored.status_code == 200
-    assert stored.json()["sweep"] == {"points": [{"scale": 1.0}]}
+    assert stored.json()["sweep"]["points"][0]["scale"] == 1.0
     assert again["sweep_status"] == "ready" and again["cached"] is True
 
 

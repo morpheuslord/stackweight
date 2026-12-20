@@ -5162,6 +5162,112 @@
         "title": "AuditEventOut",
         "description": "One audit log entry."
       },
+      "Band": {
+        "type": "string",
+        "enum": [
+          "low",
+          "mid",
+          "high",
+          "not_assessable"
+        ]
+      },
+      "Bottleneck": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "dimension": {
+            "type": "string",
+            "title": "Dimension"
+          },
+          "util_peak": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Util Peak"
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Rank"
+          },
+          "saturation_scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saturation Scale"
+          },
+          "saturation_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SaturationMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "dimension",
+          "util_peak",
+          "rank"
+        ],
+        "title": "Bottleneck",
+        "description": "One assessable pair in bottleneck order.\n\nAttributes:\n    address: The resource address.\n    dimension: The capacity dimension.\n    util_peak: Utilisation at peak; None when unbounded.\n    rank: 1 for the highest utilisation.\n    saturation_scale: The driver scale at which peak utilisation reaches 1.0.\n    saturation_method: How the scale was found."
+      },
+      "CapacityFigure": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "entry_id": {
+            "type": "string",
+            "title": "Entry Id"
+          },
+          "method": {
+            "$ref": "#/components/schemas/Method"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "scope": {
+            "type": "string",
+            "title": "Scope"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value",
+          "entry_id",
+          "method",
+          "source",
+          "unit",
+          "scope"
+        ],
+        "title": "CapacityFigure",
+        "description": "The capacity found for one resource and dimension, and the entry it came from."
+      },
       "Commitment-Input": {
         "properties": {
           "provider": {
@@ -5358,6 +5464,70 @@
         "title": "Delta",
         "description": "Monthly cost of one key in two evaluations, and the change."
       },
+      "DemandFigure": {
+        "properties": {
+          "per_s_avg": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Per S Avg"
+          },
+          "per_s_peak": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Per S Peak"
+          },
+          "trace_id": {
+            "type": "string",
+            "title": "Trace Id"
+          },
+          "by_action": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "By Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "per_s_avg",
+          "per_s_peak",
+          "trace_id",
+          "by_action"
+        ],
+        "title": "DemandFigure",
+        "description": "Demand on one resource and dimension.\n\nAttributes:\n    per_s_avg: Demand at average load, in the dimension's unit (``DIMENSION_UNITS``).\n    per_s_peak: Demand at peak load.\n    trace_id: The trace node of the average figure.\n    by_action: Each action's share of the average figure."
+      },
+      "Diagnostic": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Level"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "level",
+          "path",
+          "message"
+        ],
+        "title": "Diagnostic",
+        "description": "One problem found in a definition set.\n\nAttributes:\n    level: ``error`` stops the set from being saved; ``warning`` does not.\n    path: Where the problem is, such as ``actions.send_message.rate``.\n    message: What is wrong, in plain words."
+      },
       "DisplayCurrency-Input": {
         "properties": {
           "code": {
@@ -5467,6 +5637,60 @@
         ],
         "title": "DisplayTotal",
         "description": "The expected total converted to the organisation's display currency.\n\nAttributes:\n    code: ISO 4217 currency code.\n    total: The expected monthly total in that currency.\n    range: The low and high totals in that currency.\n    usd_rate: Units of the currency per US dollar.\n    rate_date: The day the rate was set.\n    note: ``converted at <rate> on <date>``, shown next to converted figures."
+      },
+      "DivisionMatrix": {
+        "properties": {
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Actions"
+          },
+          "resources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Resources"
+          },
+          "ops_per_s": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Ops Per S"
+          },
+          "usd_per_month": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usd Per Month"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actions",
+          "resources",
+          "ops_per_s"
+        ],
+        "title": "DivisionMatrix",
+        "description": "Operations per second (and cost) per action and resource.\n\nAttributes:\n    actions: Row labels, sorted.\n    resources: Column labels, sorted.\n    ops_per_s: ``ops_per_s[i][j]``: operations per second action ``i`` causes on\n        resource ``j``, at average load.\n    usd_per_month: The same shape in monthly cost, each resource's cost divided by the\n        actions' shares of its operations; None until the estimate is known."
       },
       "Edge": {
         "properties": {
@@ -5629,26 +5853,22 @@
           "load": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/LoadResult"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Load"
+            ]
           },
           "sweep": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/Sweep"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Sweep"
+            ]
           },
           "notes": {
             "items": {
@@ -6183,6 +6403,128 @@
         "title": "LineItem",
         "description": "One priced (or unpriced) part of the estimate.\n\nAttributes:\n    address: The resource address, or ``adjustment.<provider>`` for adjustments that\n        belong to no one resource.\n    component_id: The cost component id; ``adjustment:<kind>`` for adjustments.\n    category: ``fixed``, ``usage`` or ``hidden``.\n    quantity: The monthly quantity in ``unit``; ``None`` when it is not known.\n    unit: The quantity's unit.\n    unit_price_usd: The price per unit; for a tiered price, the average over the\n        quantity. ``None`` when unpriced.\n    monthly_usd: The monthly cost; negative for savings; ``None`` when unpriced.\n    priced: Whether the item has a cost.\n    reason: Why it is unpriced, starting with an :class:`UnpricedReason` value.\n    price_skus: The SKUs of the price used.\n    alternatives: Other SKUs that matched and were not chosen.\n    snapshot_id: The price snapshot the price came from.\n    input_sources: Where each input the item read came from, by input name (attribute\n        name, ``usage.<key>``, ``region``, ``zone``).\n    rule_id: The hidden-cost rule that produced the item.\n    flow: The data flow a flow-scope hidden rule priced."
       },
+      "LoadInputs": {
+        "properties": {
+          "driver_values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/_NonNegative"
+            },
+            "type": "object",
+            "title": "Driver Values"
+          },
+          "peak_factor": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Factor"
+          },
+          "scale": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Scale",
+            "default": 1.0
+          },
+          "time_profile": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/_NonNegative"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Profile"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LoadInputs",
+        "description": "Inputs a scenario gives the load engine.\n\nAttributes:\n    driver_values: Driver values that replace the definition's, in each driver's own\n        units (a rate driver's value is per its ``every``).\n    peak_factor: Peak load as a multiple of average. When None, the ``peak_factor``\n        driver is used if defined, else 1.0.\n    scale: Multiplies every count driver except ``peak_factor``; used by sweeps and\n        saturation search.\n    time_profile: 24 hourly multipliers of average load, whose mean must be 1.0."
+      },
+      "LoadResult": {
+        "properties": {
+          "routing": {
+            "$ref": "#/components/schemas/RoutingResult"
+          },
+          "utilisation": {
+            "items": {
+              "$ref": "#/components/schemas/Utilisation"
+            },
+            "type": "array",
+            "title": "Utilisation"
+          },
+          "bottlenecks": {
+            "items": {
+              "$ref": "#/components/schemas/Bottleneck"
+            },
+            "type": "array",
+            "title": "Bottlenecks"
+          },
+          "division": {
+            "$ref": "#/components/schemas/DivisionMatrix"
+          },
+          "usage": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Usage"
+          },
+          "trace": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TraceNode"
+            },
+            "type": "object",
+            "title": "Trace"
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/Diagnostic"
+            },
+            "type": "array",
+            "title": "Diagnostics"
+          },
+          "time_of_day": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TimeOfDayPoint"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Of Day"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "routing",
+          "utilisation",
+          "bottlenecks",
+          "division",
+          "usage",
+          "trace",
+          "diagnostics"
+        ],
+        "title": "LoadResult",
+        "description": "Everything the load engine produces for one scenario.\n\nAttributes:\n    routing: Demand, flows, edges and unserved demand.\n    utilisation: Demand against capacity per pair.\n    bottlenecks: Assessable pairs ranked by peak utilisation.\n    division: Operations per second per action and resource.\n    usage: Monthly usage per address for the estimate engine.\n    trace: Every trace node, by id.\n    diagnostics: Warnings from validation against the graph and from routing.\n    time_of_day: Hourly series, when the inputs carry a time profile."
+      },
       "LoginIn": {
         "properties": {
           "email": {
@@ -6271,6 +6613,15 @@
         ],
         "title": "MemberOut",
         "description": "A member of an organisation."
+      },
+      "Method": {
+        "type": "string",
+        "enum": [
+          "vendor_documented",
+          "measured_public",
+          "derived",
+          "user_measured"
+        ]
       },
       "MfaChallengeOut": {
         "properties": {
@@ -6509,6 +6860,21 @@
         ],
         "title": "Origin",
         "description": "A position in the stack's source files."
+      },
+      "PairDict_DemandFigure_": {
+        "additionalProperties": {
+          "$ref": "#/components/schemas/DemandFigure"
+        },
+        "type": "object"
+      },
+      "PairDict_dict_str__float__": {
+        "additionalProperties": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        },
+        "type": "object"
       },
       "PasswordChangeIn": {
         "properties": {
@@ -7264,6 +7630,70 @@
         "title": "RoleIn",
         "description": "A new organisation role."
       },
+      "RoutingResult": {
+        "properties": {
+          "demand": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "op_rates": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "flows": {
+            "items": {
+              "$ref": "#/components/schemas/Flow"
+            },
+            "type": "array",
+            "title": "Flows"
+          },
+          "unserved": {
+            "items": {
+              "$ref": "#/components/schemas/Unserved"
+            },
+            "type": "array",
+            "title": "Unserved"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/Edge"
+            },
+            "type": "array",
+            "title": "Edges"
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/Diagnostic"
+            },
+            "type": "array",
+            "title": "Diagnostics",
+            "default": []
+          },
+          "peak_factor": {
+            "type": "number",
+            "title": "Peak Factor",
+            "default": 1.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "demand",
+          "op_rates",
+          "flows",
+          "unserved",
+          "edges"
+        ],
+        "title": "RoutingResult",
+        "description": "Where every operation went.\n\nAttributes:\n    demand: Demand per ``(address, dimension)``.\n    op_rates: Average rate per ``(address, operation)`` and action, for operations the\n        resource handles as a target (not as a ``via``); byte operations in bytes per\n        second, ``*_ms`` operations in milliseconds per second.\n    flows: Data flows for the estimate engine, in bytes per average month.\n    unserved: Demand nobody serves.\n    edges: ``data_flow`` edges between resources; ``attribute`` names the operation.\n    diagnostics: Warnings found while routing.\n    peak_factor: The peak factor used."
+      },
+      "SaturationMethod": {
+        "type": "string",
+        "enum": [
+          "linear",
+          "bisection"
+        ]
+      },
       "ScanOut": {
         "properties": {
           "id": {
@@ -7593,15 +8023,7 @@
             "title": "Variable Fills"
           },
           "load_inputs": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/JSONValue-Input"
-            },
-            "propertyNames": {
-              "maxLength": 200,
-              "minLength": 1
-            },
-            "type": "object",
-            "title": "Load Inputs"
+            "$ref": "#/components/schemas/LoadInputs"
           },
           "pricing": {
             "anyOf": [
@@ -7700,15 +8122,7 @@
             "title": "Variable Fills"
           },
           "load_inputs": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/JSONValue-Output"
-            },
-            "propertyNames": {
-              "maxLength": 200,
-              "minLength": 1
-            },
-            "type": "object",
-            "title": "Load Inputs"
+            "$ref": "#/components/schemas/LoadInputs"
           },
           "pricing": {
             "anyOf": [
@@ -7842,6 +8256,43 @@
         "title": "Source",
         "description": "Where an attribute's value came from."
       },
+      "SourceRef": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2083,
+                "minLength": 1,
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "retrieved": {
+            "type": "string",
+            "format": "date",
+            "title": "Retrieved"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "retrieved"
+        ],
+        "title": "SourceRef",
+        "description": "Where a benchmark figure comes from.\n\nAttributes:\n    title: The document or run, such as a page title or ``pgbench run on 2026-12-19``.\n    url: The document's address; required for every method but ``user_measured``.\n    retrieved: When the figure was read or measured."
+      },
       "StackWarning": {
         "properties": {
           "code": {
@@ -7903,26 +8354,22 @@
           "load": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/LoadResult"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Load"
+            ]
           },
           "sweep": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/Sweep"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Sweep"
+            ]
           },
           "notes": {
             "items": {
@@ -7955,6 +8402,59 @@
         ],
         "title": "SubjectType",
         "description": "Who a project grant is for."
+      },
+      "Sweep": {
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/SweepPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "points"
+        ],
+        "title": "Sweep",
+        "description": "Points in increasing scale order."
+      },
+      "SweepPoint": {
+        "properties": {
+          "scale": {
+            "type": "number",
+            "title": "Scale"
+          },
+          "total_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Usd"
+          },
+          "util_peak": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Util Peak"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scale",
+          "total_usd",
+          "util_peak"
+        ],
+        "title": "SweepPoint",
+        "description": "Results at one driver scale.\n\nAttributes:\n    scale: The driver scale.\n    total_usd: The monthly total at that scale; None when cost was not computed.\n    util_peak: Peak utilisation per ``\"<address>|<dimension>\"``, for assessable pairs\n        with a finite figure."
       },
       "SweepStatus": {
         "type": "string",
@@ -8022,6 +8522,53 @@
         ],
         "title": "TeamOut",
         "description": "A team and the ids of its members."
+      },
+      "TimeOfDayPoint": {
+        "properties": {
+          "hour": {
+            "type": "integer",
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Hour"
+          },
+          "scale": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Scale"
+          },
+          "util_peak_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Util Peak Max"
+          },
+          "top_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Address"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "hour",
+          "scale",
+          "util_peak_max",
+          "top_address"
+        ],
+        "title": "TimeOfDayPoint",
+        "description": "Load at one hour of an average day.\n\nAttributes:\n    hour: The hour, 0 to 23.\n    scale: The hour's multiplier of average load.\n    util_peak_max: The highest utilisation at that hour among assessable pairs; None\n        when no pair is assessable.\n    top_address: The resource with that utilisation."
       },
       "Totals": {
         "properties": {
@@ -8148,6 +8695,72 @@
         "title": "TotpVerifyIn",
         "description": "The second sign-in step: the challenge from ``/auth/login`` and a code."
       },
+      "TraceNode": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "expression": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expression"
+          },
+          "children": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Children"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "value",
+          "unit"
+        ],
+        "title": "TraceNode",
+        "description": "One step of a derivation.\n\nAttributes:\n    id: The node's id within its store.\n    label: What the value is, in plain words.\n    value: The value, or None when it could not be computed.\n    unit: The value's unit, such as ``events/s``.\n    expression: The expression that produced the value, if any.\n    children: Ids of the nodes the value was computed from.\n    ref: A benchmark entry id, price SKU or resource address the value comes from."
+      },
       "UnknownRecord": {
         "properties": {
           "address": {
@@ -8240,6 +8853,51 @@
         "title": "UnknownsView",
         "description": "The scan's unknown values and the parser's warnings."
       },
+      "Unserved": {
+        "properties": {
+          "operation": {
+            "type": "string",
+            "title": "Operation"
+          },
+          "relation_index": {
+            "type": "integer",
+            "title": "Relation Index"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "per_s_avg": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Per S Avg"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "target_excluded",
+              "no_match"
+            ],
+            "title": "Reason"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "operation",
+          "relation_index",
+          "action",
+          "per_s_avg",
+          "reason",
+          "target"
+        ],
+        "title": "Unserved",
+        "description": "Demand that no resource serves.\n\nAttributes:\n    operation: The operation.\n    relation_index: The relation's position in ``relations``.\n    action: The action causing it.\n    per_s_avg: The demand lost, in the operation's unit, at average load.\n    reason: ``target_excluded`` when the target is switched off in the scenario,\n        ``no_match`` when the target matches no resource.\n    target: The target that could not take it."
+      },
       "UserOut": {
         "properties": {
           "id": {
@@ -8282,6 +8940,91 @@
         "title": "UserOut",
         "description": "A user as the API shows it."
       },
+      "Utilisation": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "dimension": {
+            "type": "string",
+            "title": "Dimension"
+          },
+          "demand": {
+            "$ref": "#/components/schemas/DemandFigure"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapacityFigure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "util_avg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Util Avg"
+          },
+          "util_peak": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Util Peak"
+          },
+          "band": {
+            "$ref": "#/components/schemas/Band"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "trace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trace Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "dimension",
+          "demand",
+          "capacity",
+          "util_avg",
+          "util_peak",
+          "band"
+        ],
+        "title": "Utilisation",
+        "description": "Demand against capacity for one resource and dimension.\n\nAttributes:\n    address: The resource address.\n    dimension: The capacity dimension.\n    demand: The demand figure from routing.\n    capacity: The capacity found, or None when the pair is not assessable.\n    util_avg: Utilisation at average load; None when not assessable or unbounded.\n    util_peak: Utilisation at peak load; None when not assessable or unbounded.\n    band: ``low``, ``mid``, ``high`` or ``not_assessable``.\n    reason: Why the pair is not assessable, or why utilisation is unbounded.\n    trace_id: The trace node of the peak utilisation, when there is a capacity."
+      },
       "WhoAmIOut": {
         "properties": {
           "project_id": {
@@ -8318,6 +9061,9 @@
         ],
         "title": "WhoAmIOut",
         "description": "What the calling agent key may submit to."
+      },
+      "_NonNegative": {
+        "type": "number"
       },
       "stackweight__estimate__adjustments__Commitment-Output": {
         "properties": {

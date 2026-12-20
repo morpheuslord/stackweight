@@ -9,11 +9,12 @@ from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.parsed_stack import ParsedStack, StackWarning, UnknownRecord
 from stackweight.models.values import Source
+from stackweight.scenario.apply import apply_scenario
 from stackweight_server.evaluation.evaluator import input_hash, mark_unknown_types
 from stackweight_server.evaluation.scenario import (
     ScenarioSpec,
-    apply_changes,
     default_adjustments,
+    to_core_scenario,
 )
 from stackweight_server.jobs.runtime import builtin_catalog
 from stackweight_server.org_settings import OrgSettings
@@ -51,26 +52,33 @@ def test_apply_changes_in_order(tmp_path: Path) -> None:
         added_resources=[added],
         toggles={"aws_vpc.main": False, "unknown.z": False},
     )
-    changed, excluded = apply_changes(stack, spec)
-    addresses = {r.address for r in changed.resources}
+    core, ignored = to_core_scenario(stack, spec, PricingAdjustments())
+    assert ignored == ["missing.y", "nope.x", "unknown.z"]
+    graph, excluded = apply_scenario(stack, core, builtin_catalog())
+    addresses = set(graph.resources)
     assert {"aws_instance.web[0]", "aws_instance.web[1]", "added.aws_vpc.extra"} <= addresses
     assert "aws_instance.web[*]" not in addresses
-    api = changed.resource("aws_instance.api")
+    api = graph.resources["aws_instance.api"]
     assert api.attributes["instance_type"].value == "t3.large"
     assert api.attributes["instance_type"].source is Source.OVERRIDE
     assert api.placement.region.value == "eu-west-1"
-    assert changed.resource("aws_instance.web[1]").attributes["ami"].value == "ami-9"
+    assert graph.resources["aws_instance.web[1]"].attributes["ami"].value == "ami-9"
     assert excluded == frozenset({"aws_vpc.main"})
-    web_edges = [e for e in changed.edges if e.source.startswith("aws_instance.web")]
+    web_edges = [
+        e
+        for e in graph.edges
+        if e.source.startswith("aws_instance.web") and e.target == "aws_subnet.a"
+    ]
     assert sorted(e.source for e in web_edges) == ["aws_instance.web[0]", "aws_instance.web[1]"]
 
 
 def test_count_fill_out_of_range_ignored(tmp_path: Path) -> None:
     stack = _with_placeholder(tmp_path)
-    changed, _ = apply_changes(
-        stack, ScenarioSpec(attribute_fills={"aws_instance.web[*]": {"count": 5000}})
-    )
-    assert "aws_instance.web[*]" in {r.address for r in changed.resources}
+    spec = ScenarioSpec(attribute_fills={"aws_instance.web[*]": {"count": 5000}})
+    core, ignored = to_core_scenario(stack, spec, PricingAdjustments())
+    assert ignored == ["aws_instance.web[*] (count 5000)"]
+    graph, _ = apply_scenario(stack, core, builtin_catalog())
+    assert "aws_instance.web[*]" in graph.resources
 
 
 def test_input_hash_ignores_nothing_that_matters() -> None:

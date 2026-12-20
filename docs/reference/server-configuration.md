@@ -43,7 +43,8 @@ These four have no default; the server does not start without them.
 | `MAX_AGENT_PAYLOAD_DECOMPRESSED_BYTES` | `536870912` (512 MiB) | Most bytes an agent body may expand to. Checked while decompressing, so a compression bomb stops at this size. |
 | `PARSE_TIMEOUT_SECONDS` | `300` | Time limit of one parse job. A parse that runs longer fails the scan. |
 | `UPLOAD_DIR` | `/data/uploads` | Where uploaded archives and price snapshot files wait for a worker. The API and the workers must share it. Archives are deleted after parsing unless the project keeps uploads. |
-| `EVAL_WORKERS` | `0` | Threads that run interactive evaluations in the API process. `0` means one per CPU. |
+| `EVAL_WORKERS` | `0` | Worker processes (or threads, with `EVAL_PROCESSES=false`) that run interactive evaluations for the API. `0` means one per CPU. |
+| `EVAL_PROCESSES` | `true` | Run interactive evaluations in a pool of worker processes, each with its own price cache and database connection. `false` runs them in threads of the API process. |
 | `EVENTS_RETENTION_HOURS` | `24` | How long the last progress event of a scan is kept in Redis for clients that connect late (1 to 720). |
 | `AGENT_SUBMISSIONS_PER_HOUR` | `30` | Scans one agent key may submit per hour. Further submissions get 429 with `Retry-After`. |
 

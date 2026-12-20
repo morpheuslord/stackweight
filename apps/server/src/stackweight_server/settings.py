@@ -113,6 +113,7 @@ class Settings(BaseSettings):
     parse_timeout_seconds: int = Field(default=300, ge=1)
     upload_dir: Path = Path("/data/uploads")
     eval_workers: int = Field(default=0, ge=0)
+    eval_processes: bool = True
     events_retention_hours: int = Field(default=24, ge=1, le=24 * 30)
 
     # Pricing.

@@ -6,10 +6,11 @@ These functions do no permission checks; the services and jobs that call them do
 from __future__ import annotations
 
 import asyncio
+import functools
 import time
 import uuid
 from collections.abc import Callable
-from concurrent.futures import Executor
+from concurrent.futures import Executor, ProcessPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -19,6 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight.estimate.adjustments import PricingAdjustments
+from stackweight.load.drivers import LoadInputs
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight_server.db.models import (
     EvaluationRecord,
@@ -28,18 +30,27 @@ from stackweight_server.db.models import (
     ScenarioRecord,
 )
 from stackweight_server.evaluation.evaluator import (
+    EvaluationInputError,
+    EvaluationInputs,
     EvaluationOutput,
     ScenarioEvaluator,
     input_hash,
 )
+from stackweight_server.evaluation.inputs import evaluation_inputs
 from stackweight_server.evaluation.scenario import ScenarioSpec, default_adjustments
+from stackweight_server.evaluation.worker import evaluate_in_worker
 from stackweight_server.org_settings import OrgSettings
 from stackweight_server.project_settings import ProjectSettings
 from stackweight_server.repositories.scans import EvaluationRepository, ScanRepository
 
-
-class EvaluationInputError(Exception):
-    """A stored scan or scenario cannot be evaluated (no parsed stack, invalid content)."""
+__all__ = [
+    "Evaluated",
+    "EvaluationInputError",
+    "Evaluations",
+    "output_of",
+    "spec_of",
+    "store_spec",
+]
 
 
 def spec_of(record: ScenarioRecord) -> ScenarioSpec:
@@ -56,7 +67,7 @@ def spec_of(record: ScenarioRecord) -> ScenarioSpec:
             added_resources=record.added_resources or [],
             attribute_fills=fills.get("attributes", {}),
             variable_fills=fills.get("variables", {}),
-            load_inputs=record.load_inputs or {},
+            load_inputs=LoadInputs.model_validate(record.load_inputs or {}),
             pricing=(
                 PricingAdjustments.model_validate(record.pricing_adjustments)
                 if record.pricing_adjustments
@@ -93,6 +104,7 @@ class Evaluated:
         duration_ms: Time the engine took (0 for a cached result).
         record: The stored row, for saved scenarios and cache hits.
         cached: Whether the result came from a stored evaluation.
+        sweepable: Whether the engine can compute a sweep with these inputs.
     """
 
     output: EvaluationOutput
@@ -100,6 +112,7 @@ class Evaluated:
     duration_ms: int
     record: EvaluationRecord | None
     cached: bool
+    sweepable: bool = False
 
 
 def output_of(record: EvaluationRecord) -> EvaluationOutput:
@@ -132,7 +145,10 @@ class Evaluations:
         db: Database session; the caller commits.
         evaluator: The engine.
         executor: Where the synchronous engine runs; the loop's default executor when
-            ``None``.
+            ``None``. With a :class:`~concurrent.futures.ProcessPoolExecutor` the engine runs
+            in the pool's processes, each holding its own evaluator (see
+            :mod:`stackweight_server.evaluation.worker`); ``evaluator`` then only answers
+            snapshot ids and the engine id.
         observe: Called with the duration in seconds of each engine run.
     """
 
@@ -150,8 +166,24 @@ class Evaluations:
         self.observe = observe
         self.evaluations = EvaluationRepository(db)
 
-    async def _run[T](self, fn: Callable[[], T]) -> T:
-        return await asyncio.get_running_loop().run_in_executor(self.executor, fn)
+    async def _engine(
+        self,
+        stack: ParsedStack,
+        spec: ScenarioSpec,
+        adjustments: PricingAdjustments,
+        inputs: EvaluationInputs,
+        with_sweep: bool,
+    ) -> EvaluationOutput:
+        loop = asyncio.get_running_loop()
+        if isinstance(self.executor, ProcessPoolExecutor):
+            call = functools.partial(
+                evaluate_in_worker, stack, spec, adjustments, inputs, with_sweep
+            )
+        else:
+            call = functools.partial(
+                self.evaluator.evaluate, stack, spec, adjustments, inputs, with_sweep=with_sweep
+            )
+        return await loop.run_in_executor(self.executor, call)
 
     async def stack_of(self, scan: Scan) -> tuple[uuid.UUID, ParsedStack]:
         """Return the parsed stack row id and document of a scan.
@@ -193,30 +225,33 @@ class Evaluations:
         providers = {r.provider for r in stack.resources} | {
             r.provider for r in spec.added_resources
         }
-        snapshots = await self._run(lambda: self.evaluator.snapshot_ids(providers))
+        inputs = await evaluation_inputs(self.db, scan, spec)
+        snapshots = await asyncio.to_thread(self.evaluator.snapshot_ids, providers)
         digest = input_hash(
             stack_id=stack_id,
             scenario=spec,
             adjustments=adjustments,
             snapshot_ids=snapshots,
             engine_id=self.evaluator.engine_id,
+            inputs=inputs,
         )
         existing = await self.evaluations.get_by_input_hash(digest)
-        want_sweep = with_sweep and self.evaluator.supports_sweep
+        sweepable = self.evaluator.can_sweep(inputs)
+        want_sweep = with_sweep and sweepable
         if existing is not None and (existing.sweep is not None or not want_sweep):
-            return Evaluated(output_of(existing), digest, 0, existing, cached=True)
+            return Evaluated(output_of(existing), digest, 0, existing, True, sweepable)
         start = time.perf_counter()
-        output = await self._run(
-            lambda: self.evaluator.evaluate(stack, spec, adjustments, with_sweep=want_sweep)
-        )
+        output = await self._engine(stack, spec, adjustments, inputs, want_sweep)
         elapsed = time.perf_counter() - start
         if self.observe is not None:
             self.observe(elapsed)
         duration_ms = round(elapsed * 1000)
         if scenario_id is None and existing is None:
-            return Evaluated(output, digest, duration_ms, None, cached=False)
-        record = await self._store(existing, scenario_id, digest, output, snapshots, duration_ms)
-        return Evaluated(output, digest, duration_ms, record, cached=False)
+            return Evaluated(output, digest, duration_ms, None, False, sweepable)
+        record = await self._store(
+            existing, scenario_id, digest, output, snapshots, duration_ms, inputs
+        )
+        return Evaluated(output, digest, duration_ms, record, False, sweepable)
 
     async def _store(
         self,
@@ -226,14 +261,19 @@ class Evaluations:
         output: EvaluationOutput,
         snapshots: dict[str, str],
         duration_ms: int,
+        inputs: EvaluationInputs,
     ) -> EvaluationRecord:
         estimate: dict[str, Any] = output.estimate.model_dump(mode="json")
-        load: dict[str, Any] = {"result": output.load, "notes": output.notes}
+        load: dict[str, Any] = {
+            "result": output.load.model_dump(mode="json") if output.load is not None else None,
+            "notes": output.notes,
+        }
+        sweep = output.sweep.model_dump(mode="json") if output.sweep is not None else None
         now = datetime.now(UTC)
         if existing is not None:
             existing.estimate = estimate
             existing.load = load
-            existing.sweep = output.sweep
+            existing.sweep = sweep
             existing.computed_at = now
             existing.duration_ms = duration_ms
             await self.db.flush()
@@ -250,9 +290,9 @@ class Evaluations:
                     computed_at=now,
                     duration_ms=duration_ms,
                     price_snapshot_id=_snapshot_uuid(snapshots),
-                    definition_set_version_id=None,
+                    definition_set_version_id=inputs.definition_set_version_id,
                 )
-                record.sweep = output.sweep
+                record.sweep = sweep
         except IntegrityError:
             # Another request stored the same inputs first; use its row.
             found = await self.evaluations.get_by_input_hash(digest)
