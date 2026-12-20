@@ -194,3 +194,9 @@ jobs:
       - run: pnpm build
       # Playwright end-to-end tests need the API and the compose stack (planned with the
       # deployment task), so they do not run in this job yet.
+
+  agent-executables:
+    name: Agent executables
+    permissions:
+      contents: read
+    uses: ./.github/workflows/agent-build.yml

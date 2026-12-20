@@ -1,0 +1,95 @@
+name: Agent executables
+
+# Builds the standalone stackweight-agent executables with PyInstaller, one per platform, and
+# smoke tests each one. CI and the release workflow call this workflow; it can also be run by
+# hand on a branch.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.asset }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: stackweight-agent-linux-x86_64
+          - os: ubuntu-24.04-arm
+            asset: stackweight-agent-linux-aarch64
+          - os: windows-latest
+            asset: stackweight-agent-windows-x86_64.exe
+          - os: macos-latest
+            asset: stackweight-agent-macos-aarch64
+    defaults:
+      run:
+        shell: bash
+    env:
+      UV_FROZEN: "1"
+      ASSET: ${{ matrix.asset }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - name: Install stackweight from the lock file, without development tools
+        run: uv sync --no-default-groups --package stackweight --no-editable
+      - name: Install PyInstaller (hash-pinned)
+        run: uv pip install --require-hashes -r tools/ci/pyinstaller.txt
+      - name: Build the one-file executable
+        run: |
+          uv run --no-sync pyinstaller --clean --noconfirm --distpath build/agent \
+            --workpath build/pyinstaller packaging/pyinstaller/stackweight-agent.spec
+          mkdir -p dist
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            mv build/agent/stackweight-agent.exe "dist/${ASSET}"
+          else
+            mv build/agent/stackweight-agent "dist/${ASSET}"
+          fi
+      - name: Smoke test --version
+        run: |
+          expected=$(uv run --no-sync python -c "import stackweight; print(stackweight.__version__)")
+          actual=$("./dist/${ASSET}" --version)
+          echo "${actual}"
+          test "${actual}" = "stackweight ${expected}"
+      - name: Smoke test parse
+        run: |
+          "./dist/${ASSET}" parse packages/core/tests/fixtures/stacks/terraform/aws_dating_app \
+            --out "$RUNNER_TEMP/out.json"
+          "./dist/${ASSET}" agent scan packages/core/tests/fixtures/stacks/ansible/aws_dating_app \
+            --dry-run
+      - name: Validate the output against the checked-in ParsedStack schema
+        run: |
+          uv venv --python 3.13 "$RUNNER_TEMP/jsonschema"
+          uv pip install --python "$RUNNER_TEMP/jsonschema" --require-hashes \
+            -r tools/ci/jsonschema.txt
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            py="$RUNNER_TEMP/jsonschema/Scripts/python.exe"
+          else
+            py="$RUNNER_TEMP/jsonschema/bin/python"
+          fi
+          "$py" -I -c '
+          import json, sys
+          import jsonschema
+          with open(sys.argv[1], encoding="utf-8") as f:
+              schema = json.load(f)
+          with open(sys.argv[2], encoding="utf-8") as f:
+              document = json.load(f)
+          jsonschema.Draft202012Validator(schema).validate(document)
+          print("out.json matches the schema")
+          ' packages/core/src/stackweight/schema/parsed_stack.schema.json "$RUNNER_TEMP/out.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+          if-no-files-found: error
+          retention-days: 7
