@@ -1,0 +1,282 @@
+"""HTTP client the agent uses to talk to a Stackweight server.
+
+Only the parsed stack is sent: a ``ParsedStack`` document as gzip-compressed JSON. Source
+files never leave the machine.
+"""
+
+from __future__ import annotations
+
+import email.utils
+import gzip
+import json
+import random
+import time
+from collections.abc import Callable
+from datetime import UTC, datetime
+from types import TracebackType
+from typing import Self
+
+import httpx
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+from stackweight.cli.agent_config import AgentConfig, check_url
+from stackweight.errors import StackweightError
+from stackweight.models.parsed_stack import ParsedStack
+from stackweight.version import __version__
+
+USER_AGENT = f"stackweight/{__version__}"
+"""User-Agent header on every request. It names the tool and version, nothing else."""
+
+MAX_RETRIES = 3
+"""Extra attempts after the first one, for connection errors and 429, 502, 503, 504."""
+BACKOFF_BASE_SECONDS = 1.0
+"""Wait before the first retry; it doubles for each retry after that."""
+MAX_RETRY_AFTER_SECONDS = 60.0
+"""Longest ``Retry-After`` the agent waits for. A longer one ends the attempt."""
+TIMEOUT = httpx.Timeout(connect=10.0, read=60.0, write=120.0, pool=10.0)
+"""Bounded timeouts: no request waits forever on a stalled server."""
+
+_RETRY_STATUSES = frozenset({429, 502, 503, 504})
+_CONNECT_ERRORS = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+_MAX_DETAIL_CHARS = 300
+
+
+class AgentError(StackweightError):
+    """The server could not be reached or refused the request."""
+
+    def __init__(self, message: str, *, status: int | None = None) -> None:
+        """Keep the HTTP status, when there was a response, for the exit code."""
+        super().__init__(message)
+        self.status = status
+
+
+class WhoAmI(BaseModel):
+    """What the calling agent key may submit to, as ``GET /api/v1/agent/whoami`` reports.
+
+    Fields the server adds later are ignored, so an older agent keeps working.
+    """
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    project_id: str
+    project_name: str
+    key_id: str
+    key_name: str
+    expires_at: datetime
+
+
+class _ScanAccepted(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: str
+    status: str
+
+
+class SubmitResult(BaseModel):
+    """The server's answer to a submitted scan.
+
+    Attributes:
+        scan_id: Id of the new scan.
+        scan_url: API URL of the scan, for following its status.
+        status: Status when accepted, normally ``queued``.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    scan_id: str
+    scan_url: str
+    status: str
+
+
+def encode_payload(stack: ParsedStack) -> bytes:
+    """Return the gzip-compressed JSON the server expects. The output is reproducible."""
+    data = stack.model_dump(mode="json", by_alias=True)
+    raw = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return gzip.compress(raw.encode("utf-8"), compresslevel=9, mtime=0)
+
+
+class AgentClient:
+    """Talk to the agent endpoints of one Stackweight server with one agent key."""
+
+    def __init__(
+        self,
+        config: AgentConfig,
+        key: str,
+        *,
+        transport: httpx.BaseTransport | None = None,
+        sleep: Callable[[float], None] | None = None,
+    ) -> None:
+        """Prepare a client; no request is made yet.
+
+        Raises:
+            AgentConfigError: The URL is plain ``http://`` without ``allow_http``, or not
+                acceptable for another reason (see :func:`check_url`).
+        """
+        check_url(config)
+        self.config = config
+        self._sleep = sleep or time.sleep
+        verify: str | bool = str(config.ca_bundle) if config.ca_bundle else True
+        self._http = httpx.Client(
+            base_url=config.base_url,
+            headers={
+                "User-Agent": USER_AGENT,
+                "Authorization": f"Bearer {key}",
+                "Accept": "application/json",
+            },
+            timeout=TIMEOUT,
+            verify=verify,
+            follow_redirects=False,
+            transport=transport,
+        )
+
+    def __enter__(self) -> Self:
+        """Use the client as a context manager."""
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        """Close the connection pool."""
+        self.close()
+
+    def close(self) -> None:
+        """Close the connection pool."""
+        self._http.close()
+
+    def whoami(self) -> WhoAmI:
+        """Return the project and expiry of the key.
+
+        Raises:
+            AgentError: The request failed or the answer was not understood.
+        """
+        response = self._request("GET", "/api/v1/agent/whoami")
+        return _parse(WhoAmI, response)
+
+    def submit(self, stack: ParsedStack) -> SubmitResult:
+        """Send a parsed stack as a new scan of the configured project.
+
+        Raises:
+            AgentError: The request failed or the answer was not understood.
+        """
+        path = f"/api/v1/projects/{self.config.project_id}/scans/agent"
+        response = self._request(
+            "POST",
+            path,
+            content=encode_payload(stack),
+            headers={"Content-Type": "application/gzip"},
+        )
+        accepted = _parse(_ScanAccepted, response)
+        return SubmitResult(
+            scan_id=accepted.id,
+            scan_url=f"{self.config.base_url}/api/v1/scans/{accepted.id}",
+            status=accepted.status,
+        )
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        content: bytes | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> httpx.Response:
+        for attempt in range(MAX_RETRIES + 1):
+            last = attempt == MAX_RETRIES
+            try:
+                response = self._http.request(method, path, content=content, headers=headers)
+            except httpx.TransportError as exc:
+                # A POST that may have reached the server is not repeated, so a slow
+                # answer cannot create two scans.
+                retryable = isinstance(exc, _CONNECT_ERRORS) or method == "GET"
+                if last or not retryable:
+                    raise _transport_error(exc) from None
+                self._sleep(_backoff(attempt))
+                continue
+            if 200 <= response.status_code < 300:
+                return response
+            if response.status_code not in _RETRY_STATUSES or last:
+                raise _status_error(response)
+            wait = _retry_after(response)
+            if wait is None:
+                wait = _backoff(attempt)
+            elif wait > MAX_RETRY_AFTER_SECONDS:
+                raise _status_error(response)
+            response.close()
+            self._sleep(wait)
+        raise AssertionError("unreachable")  # pragma: no cover
+
+
+def _backoff(attempt: int) -> float:
+    """Exponential backoff with a little jitter so many agents do not retry together."""
+    return float(BACKOFF_BASE_SECONDS * 2**attempt + random.uniform(0, 0.25))  # noqa: S311
+
+
+def _retry_after(response: httpx.Response) -> float | None:
+    """Read ``Retry-After`` as seconds, from either a number or an HTTP date."""
+    value = response.headers.get("Retry-After")
+    if value is None:
+        return None
+    value = value.strip()
+    if value.isdigit():
+        return float(value)
+    try:
+        when = email.utils.parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return max(0.0, (when - datetime.now(UTC)).total_seconds())
+
+
+def _transport_error(exc: httpx.TransportError) -> AgentError:
+    if isinstance(exc, httpx.TimeoutException):
+        return AgentError("the server did not answer in time")
+    reason = str(exc) or type(exc).__name__
+    return AgentError(f"cannot reach the server: {reason}")
+
+
+def _status_error(response: httpx.Response) -> AgentError:
+    status = response.status_code
+    detail = _problem_detail(response)
+    hints = {
+        401: "the agent key was refused; it may be wrong, expired or revoked",
+        403: "the agent key may not do this",
+        404: "the project was not found for this key; check the project id",
+        413: "the parsed stack is larger than the server accepts",
+        422: "the server rejected the parsed stack",
+        429: "the server is limiting submissions from this key",
+    }
+    message = hints.get(status, f"the server answered {status}")
+    if status == 429 and (wait := _retry_after(response)) is not None:
+        message += f"; try again in {int(wait)} seconds"
+    if 300 <= status < 400:
+        message = f"the server answered with a redirect ({status}); check the URL"
+    if detail:
+        message += f": {detail}"
+    return AgentError(message, status=status)
+
+
+def _problem_detail(response: httpx.Response) -> str:
+    """Return the ``detail`` or ``title`` of an RFC 9457 problem answer, shortened."""
+    try:
+        body = response.json()
+    except (ValueError, UnicodeDecodeError):
+        return ""
+    if not isinstance(body, dict):
+        return ""
+    text = body.get("detail") or body.get("title") or ""
+    if not isinstance(text, str):
+        return ""
+    text = " ".join(text.split())
+    return text[:_MAX_DETAIL_CHARS]
+
+
+def _parse[M: BaseModel](model: type[M], response: httpx.Response) -> M:
+    try:
+        return model.model_validate_json(response.content)
+    except ValidationError:
+        msg = f"the server's answer was not understood (HTTP {response.status_code})"
+        raise AgentError(msg, status=response.status_code) from None

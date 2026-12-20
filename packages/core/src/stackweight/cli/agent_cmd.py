@@ -1,0 +1,238 @@
+"""``stackweight agent``: parse a stack locally and send only the parsed result to a server."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from stackweight.cli.agent_client import AgentClient, AgentError, encode_payload
+from stackweight.cli.agent_config import (
+    AgentConfig,
+    AgentConfigError,
+    config_path,
+    find_key,
+    load_config_file,
+    resolve_config,
+    save_config,
+    store_key,
+)
+from stackweight.cli.parse_cmd import (
+    EXIT_STACK_ERROR,
+    ExtraVars,
+    VarFiles,
+    Vars,
+    Workspace,
+    parse_options,
+    parse_path,
+)
+from stackweight.errors import StackweightError
+from stackweight.models.parsed_stack import ParsedStack
+
+EXIT_CONFIG_ERROR = 2
+"""Exit code when the URL, project or key is missing or not valid."""
+EXIT_SERVER_ERROR = 3
+"""Exit code when the server cannot be reached or refuses the request."""
+EXPIRY_WARNING = timedelta(days=14)
+"""``agent status`` warns when the key expires within this time."""
+
+agent_app = typer.Typer(
+    help="Parse stacks here and send only the parsed result to a Stackweight server.",
+    no_args_is_help=True,
+)
+
+Url = Annotated[
+    str | None,
+    typer.Option("--url", help="Server URL, such as https://sw.example.com.", show_default=False),
+]
+Project = Annotated[
+    str | None, typer.Option("--project", help="Project id (a UUID).", show_default=False)
+]
+CaBundle = Annotated[
+    Path | None,
+    typer.Option(
+        "--ca-bundle",
+        help="PEM file of certificate authorities to trust, for a private CA.",
+        exists=True,
+        dir_okay=False,
+        show_default=False,
+    ),
+]
+AllowHttp = Annotated[
+    bool | None,
+    typer.Option(
+        "--allow-http/--no-allow-http",
+        help="Allow plain http:// for a server on localhost. Every other server needs https.",
+        show_default=False,
+    ),
+]
+
+
+def _interactive() -> bool:
+    """Prompt only on a terminal and never in CI."""
+    return sys.stdin.isatty() and not os.environ.get("CI")
+
+
+def _fail(message: str, code: int) -> typer.Exit:
+    typer.echo(f"error: {message}", err=True)
+    return typer.Exit(code=code)
+
+
+@agent_app.command("login")
+def login_cmd(
+    url: Url = None,
+    project: Project = None,
+    ca_bundle: CaBundle = None,
+    allow_http: AllowHttp = None,
+    store: Annotated[
+        bool,
+        typer.Option(
+            "--store-key",
+            help="Ask for the agent key (hidden) and store it in the operating system keyring.",
+        ),
+    ] = False,
+) -> None:
+    """Save the server URL and project. The key is never written to the file."""
+    path = config_path()
+    try:
+        config = resolve_config(
+            url=url, project_id=project, ca_bundle=ca_bundle, allow_http=allow_http, path=path
+        )
+        save_config(config, path)
+        typer.echo(f"saved {path}")
+        if store:
+            key = str(typer.prompt("Agent key", hide_input=True)).strip()
+            store_key(config, key)
+            typer.echo(f"stored the key in the keyring for {config.base_url}")
+    except AgentConfigError as exc:
+        raise _fail(str(exc), EXIT_CONFIG_ERROR) from None
+    typer.echo("check the connection with: stackweight agent status")
+
+
+def _client(config: AgentConfig) -> AgentClient:
+    key, _ = find_key(config, interactive=_interactive())
+    return AgentClient(config, key)
+
+
+@agent_app.command("scan")
+def scan_cmd(
+    path: Annotated[
+        Path,
+        typer.Argument(
+            help="Stack directory or .zip archive.", exists=True, file_okay=True, dir_okay=True
+        ),
+    ],
+    project: Project = None,
+    var_file: VarFiles = None,
+    var: Vars = None,
+    workspace: Workspace = "default",
+    extra_var: ExtraVars = None,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Parse only. Nothing is sent and no key is needed."),
+    ] = False,
+    out: Annotated[
+        Path | None,
+        typer.Option(
+            "--out", help="Also write the ParsedStack JSON that is (or would be) sent to a file."
+        ),
+    ] = None,
+    url: Url = None,
+    ca_bundle: CaBundle = None,
+    allow_http: AllowHttp = None,
+) -> None:
+    """Parse a stack here and submit the parsed result as a new scan.
+
+    Only the ParsedStack is sent: resources, edges, unknowns and file and line references.
+    File contents never leave this machine.
+    """
+    options = parse_options(var_file, var, workspace, extra_var)
+    config: AgentConfig | None = None
+    if not dry_run:
+        try:
+            config = resolve_config(
+                url=url, project_id=project, ca_bundle=ca_bundle, allow_http=allow_http
+            )
+        except AgentConfigError as exc:
+            raise _fail(str(exc), EXIT_CONFIG_ERROR) from None
+    try:
+        stack = parse_path(path, options)
+    except (StackweightError, NotADirectoryError) as exc:
+        raise _fail(str(exc), EXIT_STACK_ERROR) from None
+    summary = (
+        f"{len(stack.resources)} resources, {len(stack.unknowns)} unknowns, "
+        f"{len(stack.warnings)} warnings"
+    )
+    if out is not None:
+        _write_stack(stack, out)
+    if config is None:
+        size = len(encode_payload(stack))
+        typer.echo(f"dry run: parsed {summary}; {size} bytes compressed; nothing was sent")
+        return
+    try:
+        with _client(config) as client:
+            result = client.submit(stack)
+    except AgentConfigError as exc:
+        raise _fail(str(exc), EXIT_CONFIG_ERROR) from None
+    except AgentError as exc:
+        raise _fail(str(exc), EXIT_SERVER_ERROR) from None
+    typer.echo(f"sent {summary}")
+    typer.echo(f"scan {result.scan_id} {result.status}: {result.scan_url}")
+
+
+def _write_stack(stack: ParsedStack, out: Path) -> None:
+    data = stack.model_dump(mode="json", by_alias=True)
+    try:
+        out.write_text(
+            json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+    except OSError as exc:
+        raise _fail(f"cannot write {out}: {exc.strerror}", EXIT_STACK_ERROR) from None
+    typer.echo(f"wrote {out}")
+
+
+@agent_app.command("status")
+def status_cmd(
+    project: Project = None,
+    url: Url = None,
+    ca_bundle: CaBundle = None,
+    allow_http: AllowHttp = None,
+) -> None:
+    """Show the configuration and ask the server which project the key belongs to."""
+    path = config_path()
+    try:
+        file_values = load_config_file(path)
+        typer.echo(f"config file: {path}{'' if file_values else ' (not found)'}")
+        config = resolve_config(
+            url=url, project_id=project, ca_bundle=ca_bundle, allow_http=allow_http, path=path
+        )
+        typer.echo(f"server: {config.base_url}")
+        typer.echo(f"project: {config.project_id}")
+        key, source = find_key(config, interactive=_interactive())
+        typer.echo(f"key from: {source.value}")
+        with AgentClient(config, key) as client:
+            me = client.whoami()
+    except AgentConfigError as exc:
+        raise _fail(str(exc), EXIT_CONFIG_ERROR) from None
+    except AgentError as exc:
+        raise _fail(str(exc), EXIT_SERVER_ERROR) from None
+    typer.echo(f"key: {me.key_name} for project {me.project_name} ({me.project_id})")
+    expires = me.expires_at if me.expires_at.tzinfo else me.expires_at.replace(tzinfo=UTC)
+    typer.echo(f"expires: {expires.isoformat()}")
+    if me.project_id != config.project_id:
+        typer.echo(
+            f"warning: the key belongs to project {me.project_id}, "
+            f"not the configured {config.project_id}",
+            err=True,
+        )
+    if expires - datetime.now(UTC) < EXPIRY_WARNING:
+        typer.echo("warning: the key expires soon; create a new one on the project page", err=True)
+
+
+agent_app.command("whoami", hidden=True)(status_cmd)
