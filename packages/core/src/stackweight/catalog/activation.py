@@ -16,6 +16,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+__all__ = ["placement_values", "plain_attributes", "plain_value", "resource_activation"]
+
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, JSONValue, Unknown
 
@@ -28,14 +30,17 @@ def plain_value(value: AttrValue) -> JSONValue | Unknown:
 
 
 def plain_attributes(attributes: Mapping[str, AttrValue]) -> dict[str, Any]:
-    """Return attribute values by name with dotted defaults merged into their blocks."""
+    """Return attribute values by name with dotted defaults merged into their blocks.
+
+    Names are visited in sorted order, so the result does not depend on the input's order.
+    """
     out: dict[str, Any] = {}
     dotted: list[tuple[list[str], JSONValue | Unknown]] = []
-    for name, attr in attributes.items():
+    for name in sorted(attributes):
         if "." in name:
-            dotted.append((name.split("."), plain_value(attr)))
+            dotted.append((name.split("."), plain_value(attributes[name])))
         else:
-            out[name] = plain_value(attr)
+            out[name] = plain_value(attributes[name])
     for path, value in sorted(dotted, key=lambda item: len(item[0])):
         out[path[0]] = _merge(out.get(path[0]), path[1:], value)
     return out

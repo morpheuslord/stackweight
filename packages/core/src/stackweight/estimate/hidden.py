@@ -23,6 +23,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from stackweight.catalog import Catalog
+from stackweight.catalog.activation import plain_attributes, plain_value
 from stackweight.catalog.expansions import cost_carrier
 from stackweight.catalog.filters import cached_expression
 from stackweight.catalog.schema import HiddenRule
@@ -35,9 +36,7 @@ from stackweight.estimate.components import (
 )
 from stackweight.estimate.inputs import (
     EstimateGraph,
-    attribute_activation,
     input_sources,
-    plain_value,
     usage_activation,
 )
 from stackweight.estimate.model import Flow, LineItem, UnpricedReason, UsageMap
@@ -128,7 +127,7 @@ def _resource_rule(
     activation: dict[str, Any] = {
         "resource": {
             "type": resource.type,
-            "attrs": attribute_activation(resource.attributes),
+            "attrs": plain_attributes(resource.attributes),
             "zone": _zone(graph, resource),
             "region": region,
         },

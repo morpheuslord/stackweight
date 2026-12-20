@@ -1,24 +1,19 @@
-"""What the estimate engine reads from a graph and how it turns a resource into CEL inputs.
+"""What the estimate engine reads from a graph, and its usage inputs and input sources.
 
 The engine depends on :class:`EstimateGraph`, the part of the stack graph it needs, so it
-works with the full graph model and with small graphs built in tests.
+works with the full graph model and with small graphs built in tests. Attribute values for
+CEL come from :mod:`stackweight.catalog.activation`, shared with defaults and expansions.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from typing import Any, Protocol
+from typing import Protocol
 
 from stackweight.models.resource import Resource
-from stackweight.models.values import AttrValue, JSONValue, Source, Unknown
+from stackweight.models.values import Source, Unknown
 
-__all__ = [
-    "EstimateGraph",
-    "attribute_activation",
-    "input_sources",
-    "plain_value",
-    "usage_activation",
-]
+__all__ = ["EstimateGraph", "input_sources", "usage_activation"]
 
 
 class EstimateGraph(Protocol):
@@ -36,50 +31,6 @@ class EstimateGraph(Protocol):
     def region_of(self, address: str) -> str | None:
         """Return the resource's region, or ``None`` when not known."""
         ...
-
-
-def plain_value(value: AttrValue) -> JSONValue | Unknown:
-    """Return the attribute's value, or an ``Unknown`` with its reason when it is unknown."""
-    if value.is_unknown:
-        return Unknown.of(value.reason or "unknown")
-    return value.value
-
-
-def attribute_activation(attributes: Mapping[str, AttrValue]) -> dict[str, Any]:
-    """Return attribute values by name for CEL.
-
-    Provider defaults for nested blocks are stored under dotted names
-    (``root_block_device.volume_type``); they are merged into the first block, where
-    Terraform keeps a nested block's arguments, without replacing values written in code.
-    """
-    out: dict[str, Any] = {}
-    dotted: list[tuple[list[str], JSONValue | Unknown]] = []
-    for name in sorted(attributes):
-        if "." in name:
-            dotted.append((name.split("."), plain_value(attributes[name])))
-        else:
-            out[name] = plain_value(attributes[name])
-    for path, value in sorted(dotted, key=lambda item: len(item[0])):
-        out[path[0]] = _merge(out.get(path[0]), path[1:], value)
-    return out
-
-
-def _merge(container: Any, path: list[str], value: Any) -> Any:  # noqa: ANN401
-    if isinstance(container, Unknown):
-        return container
-    key, rest = path[0], path[1:]
-    if isinstance(container, dict):
-        block = dict(container)
-        if rest:
-            block[key] = _merge(block.get(key), rest, value)
-        elif key not in block:
-            block[key] = value
-        return block
-    if isinstance(container, list) and container and isinstance(container[0], dict):
-        return [_merge(container[0], path, value), *container[1:]]
-    if container is None or container == []:
-        return [_merge({}, path, value)]
-    return container
 
 
 def usage_activation(

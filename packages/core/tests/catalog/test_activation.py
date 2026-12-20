@@ -46,6 +46,12 @@ def test_dotted_default_leaves_unknown_and_scalar_blocks() -> None:
     assert out["s"] == "text"
 
 
+def test_plain_attributes_in_name_order() -> None:
+    attrs = {"z": code(1), "a.size": AttrValue(value=2, source=Source.DEFAULT), "m": code(3)}
+    assert list(plain_attributes(attrs)) == ["m", "z", "a"]
+    assert list(plain_attributes({"b": code(1), "a": code(2)})) == ["a", "b"]
+
+
 def test_resource_activation_has_attrs_region_and_zone() -> None:
     resource = make_resource("aws_instance.a", {"instance_type": "t3.micro"}, zone="eu-west-1a")
     assert resource_activation(resource) == {

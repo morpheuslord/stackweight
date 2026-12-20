@@ -3,46 +3,11 @@ from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
-from support.estimating import attr, resource
+from support.estimating import resource
 
 from stackweight.estimate.adjustments import Commitment, DisplayCurrency, PricingAdjustments
-from stackweight.estimate.inputs import attribute_activation, input_sources
-from stackweight.models.values import AttrValue, Source, Unknown
-
-
-def test_dotted_default_into_map_block():
-    out = attribute_activation(
-        {"settings": attr({"tier": "a"}), "settings.size": attr(5, Source.DEFAULT)}
-    )
-    assert out["settings"] == {"tier": "a", "size": 5}
-
-
-def test_dotted_default_never_overrides_code_value():
-    out = attribute_activation(
-        {
-            "root_block_device": attr([{"volume_size": 30}]),
-            "root_block_device.volume_size": attr(8, Source.DEFAULT),
-            "root_block_device.volume_type": attr("gp3", Source.DEFAULT),
-        }
-    )
-    assert out["root_block_device"] == [{"volume_size": 30, "volume_type": "gp3"}]
-
-
-def test_dotted_default_nested_two_levels():
-    out = attribute_activation({"a.b.c": attr(1, Source.DEFAULT)})
-    assert out["a"] == [{"b": [{"c": 1}]}]
-
-
-def test_dotted_default_under_unknown_block_stays_unknown():
-    out = attribute_activation(
-        {"block": AttrValue.unknown("dynamic"), "block.size": attr(1, Source.DEFAULT)}
-    )
-    assert out["block"] == Unknown.of("dynamic")
-
-
-def test_dotted_default_under_scalar_left_alone():
-    out = attribute_activation({"block": attr("x"), "block.size": attr(1, Source.DEFAULT)})
-    assert out["block"] == "x"
+from stackweight.estimate.inputs import input_sources
+from stackweight.models.values import Source
 
 
 def test_input_sources_for_hidden_rule_paths():

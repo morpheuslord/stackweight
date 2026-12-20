@@ -23,6 +23,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from stackweight.catalog import Catalog
+from stackweight.catalog.activation import plain_attributes, plain_value
 from stackweight.catalog.expansions import cost_carrier
 from stackweight.catalog.schema import CostModel
 from stackweight.estimate.adjustments import PricingAdjustments
@@ -37,9 +38,7 @@ from stackweight.estimate.coverage import compute_coverage, compute_totals
 from stackweight.estimate.hidden import hidden_components
 from stackweight.estimate.inputs import (
     EstimateGraph,
-    attribute_activation,
     input_sources,
-    plain_value,
     usage_activation,
 )
 from stackweight.estimate.model import (
@@ -177,7 +176,7 @@ class EstimateEngine:
     ) -> list[PricedComponent]:
         region = _placement(graph.region_of(resource.address), resource.placement.region)
         zone = _placement(graph.zone_of(resource.address), resource.placement.zone)
-        attrs = attribute_activation(resource.attributes)
+        attrs = plain_attributes(resource.attributes)
         keys = sorted({k for c in model.components for k in c.usage_keys})
         base: dict[str, Any] = {
             "attrs": attrs,
