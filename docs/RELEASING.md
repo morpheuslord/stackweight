@@ -18,6 +18,27 @@ PyPI uploads use Trusted Publishing.
    under the account's Packages tab on GitHub and set their visibility to public. GHCR
    creates new packages as private.
 
+## Dependency licences
+
+Every runtime dependency must allow distribution with an Apache-2.0 project. CI checks this on
+each push, and the same checks can be run by hand before a release:
+
+```sh
+# Python (core and server), from the repository root
+uv export --all-packages --no-dev --no-emit-workspace --no-hashes \
+  --format requirements-txt > requirements-runtime.txt
+uv run --no-sync python -I tools/ci/check_licenses.py requirements-runtime.txt
+
+# Web app production dependencies
+cd apps/web
+pnpm licenses list --prod --json | node ../../tools/ci/check-web-licenses.mjs
+```
+
+Both scripts allow permissive licences and a short list of reviewed weak copyleft packages
+(LGPL, MPL, EPL), which `THIRD_PARTY_NOTICES.md` lists with how each one is used. When a check
+fails, read the new package's licence, and either replace the package or add it to the
+script's list and to the notices.
+
 ## Cutting a release
 
 1. Set the version in `packages/core/src/stackweight/version.py`, rename the

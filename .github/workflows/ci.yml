@@ -148,6 +148,11 @@ jobs:
         run: |
           uv export --all-packages --all-groups --no-emit-workspace --format requirements-txt > requirements-audit.txt
           "$RUNNER_TEMP/pip-audit/bin/pip-audit" --strict --disable-pip -r requirements-audit.txt
+      - name: Runtime dependency licences
+        run: |
+          uv sync --all-packages --no-dev --locked
+          uv export --all-packages --no-dev --no-emit-workspace --no-hashes --format requirements-txt > requirements-runtime.txt
+          uv run --no-sync python -I tools/ci/check_licenses.py requirements-runtime.txt
 
   web:
     name: Web app
@@ -176,6 +181,9 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm audit --prod --audit-level high
+      - name: Production dependency licences
+        shell: bash
+        run: pnpm licenses list --prod --json | node ../../tools/ci/check-web-licenses.mjs
       - run: pnpm build
       # Playwright end-to-end tests need the API and the compose stack (planned with the
       # deployment task), so they do not run in this job yet.
