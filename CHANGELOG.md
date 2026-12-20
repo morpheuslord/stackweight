@@ -114,6 +114,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - Organisation, member, invitation, team and audit log endpoints. Invitation links are
   emailed when SMTP is configured, otherwise returned to the admin.
 - Project, access grant and agent key endpoints, and `GET /agent/whoami`.
+- `stackweight prices fetch`, `prices import` and `prices verify` build and check price
+  snapshot files, and a price source reads them for offline estimates.
+- `stackweight estimate PATH --prices FILE` prices a stack directory, zip or `ParsedStack`
+  file, with `--usage` and `--adjustments` files and table or JSON output, and a golden
+  estimate for the dating-app fixture stack priced with made-up fixture prices.
+- Free resources record why they are free: listed as free by the catalog, or carried by
+  their parent.
 
 ### Fixed
 

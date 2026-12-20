@@ -50,6 +50,20 @@ runs on your own hardware.
 - **`stackweight parse`.** Parses a directory or a zip holding Terraform, Ansible or both
   into one `ParsedStack` file, with Ansible addresses under an `ansible.` prefix so they
   never collide with Terraform ones.
+- **Catalog.** Cost models, provider defaults, derived resources (database standbys, load
+  balancer nodes, root volumes), edge rules and hidden-cost rules such as public IPv4
+  addresses, load balancer capacity units and NAT data processing, for AWS, Azure and
+  Google Cloud, each citing the provider pages it was written from. `stackweight catalog
+  validate` checks it and `stackweight catalog coverage` reports what it covers.
+- **Price snapshots.** `stackweight prices fetch` reads the AWS, Azure and GCP public price
+  lists into dated snapshot files checked by row count and SHA-256; `prices import` builds
+  one from your own rows and `prices verify` checks one.
+- **`stackweight estimate`.** Prices a stack directory, zip or `ParsedStack` file with the
+  snapshots: line items with quantity, unit price, SKU, snapshot id and the source of every
+  input, monthly usage figures from a file, discounts and commitments as their own line
+  items, a low and high range, and a coverage score. Every resource ends up priced, priced
+  on a visible assumption, free, or unpriced with a reason. Output is a table or JSON that
+  is identical for identical inputs.
 - **Resource graph model.** Every parse produces a `ParsedStack`: resources with the source
   of every attribute (code, variable, default, assumed, unknown...), reference edges,
   fillable unknowns and warnings. It has a published JSON Schema.
@@ -77,8 +91,30 @@ uv run stackweight schema export parsed_stack.schema.json
 Parse a stack (a directory or a zip; Terraform, Ansible or both) into `ParsedStack` JSON:
 
 ```sh
-uv run stackweight parse packages/core/tests/fixtures/stacks/ansible/aws_dating_app --out stack.json
+uv run stackweight parse packages/core/tests/fixtures/stacks/terraform/aws_dating_app --out stack.json
 ```
+
+The same command takes an Ansible project, such as
+`packages/core/tests/fixtures/stacks/ansible/aws_dating_app`.
+
+Estimate the parsed stack's monthly cost. The test fixtures include made-up prices for it
+(every SKU starts with `FIXTURE-`), so this runs without network access:
+
+```sh
+uv run stackweight prices import \
+  packages/core/tests/fixtures/pricing/snapshots/aws_dating_app.rows.jsonl \
+  --out aws-fixture.jsonl.gz --source "fixture: made-up prices"
+uv run stackweight estimate stack.json --prices aws-fixture.jsonl.gz \
+  --usage packages/core/tests/fixtures/usage/aws_dating_app.yaml
+```
+
+It prints one line per cost component and `Total: 341.45 USD per month`, with the range,
+coverage and every item it could not price. `estimate` also takes the stack directory or a
+zip directly, and `--format json` gives the full estimate.
+
+For real prices, fetch a snapshot from the provider's public price list first, for example
+`uv run stackweight prices fetch aws --service AmazonEC2 --region eu-west-1 --out aws.jsonl.gz`.
+See [Estimate monthly cost](https://morpheuslord.github.io/stackweight/getting-started/estimate/).
 
 Or call a parser from Python:
 
@@ -110,7 +146,7 @@ Sign in with any email and the password `correct horse battery staple`. See
 
 | Path | What it is |
 |---|---|
-| `packages/core` | The `stackweight` Python package: ingestion, parsers, models, expressions, CLI |
+| `packages/core` | The `stackweight` Python package: ingestion, parsers, models, expressions, catalog, pricing, estimate engine, CLI |
 | `apps/server` | The server package (placeholder today; the API comes in a later phase) |
 | `apps/web` | The Next.js web app ([design notes](apps/web/DESIGN.md)) |
 | `docs/adr` | Architecture decision records |
@@ -120,12 +156,7 @@ Sign in with any email and the password `correct horse battery staple`. See
 
 These are designed but not built yet:
 
-- The catalog: cost models, provider defaults, derived resources (database standbys,
-  load balancer nodes, root volumes) and hidden-cost rules such as cross-zone transfer,
-  public IPv4 addresses and NAT data processing, each with a source.
-- Pricing from the AWS, Azure and GCP public price lists, stored as dated snapshots, and an
-  estimate engine where every resource ends up priced, priced on a visible assumption, free,
-  or unpriced with a reason.
+- Scheduled price refreshes stored in the server's database, and estimates in the web app.
 - The load engine: business inputs (users, messages per second, uploads) turned into
   per-resource demand, utilisation, bottlenecks and saturation points, with the working
   behind every number, and a benchmark library with sources.

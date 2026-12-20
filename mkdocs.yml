@@ -49,6 +49,7 @@ nav:
   - Getting started:
       - Install and try it: getting-started/install.md
       - Parse a Terraform stack: getting-started/terraform.md
+      - Estimate monthly cost: getting-started/estimate.md
       - Web app (mock mode): getting-started/web.md
   - Reference:
       - Command line: reference/cli.md

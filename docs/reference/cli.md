@@ -111,6 +111,104 @@ Output: the JSON file, and a line such as
 | 1 | No Terraform or Ansible files were found, the zip was rejected (the reason is printed, for example `archive rejected: path_traversal`), `PATH` is a file that is not a zip, or the output could not be written |
 | 2 | Usage error: `PATH` does not exist, `--out` is missing, an assignment has no `=` or holds invalid JSON, or an absolute `--var-file` does not exist |
 
+## `stackweight prices fetch`
+
+```text
+stackweight prices fetch PROVIDER --service NAME... [--region REGION]... --out FILE
+```
+
+Reads a provider's public list prices over HTTPS and writes a price snapshot file
+(gzip JSON Lines with a header holding the row count and the SHA-256 of the rows).
+
+| Argument or option | Required | Meaning |
+|---|---|---|
+| `PROVIDER` | yes | `aws` (AWS Price List Bulk API), `azure` (Azure Retail Prices API) or `gcp` (GCP Cloud Billing Catalog API) |
+| `--service NAME` | yes | Service to fetch, as the provider names it (`AmazonEC2`, `Virtual Machines`, `Compute Engine`). Repeat for several |
+| `--region REGION` | no | Region to keep. Repeat for several; every region when not given |
+| `--out FILE` | yes | Snapshot file to write. It is replaced only once the new file is complete |
+
+GCP needs an API key in the `GCP_PRICING_API_KEY` environment variable.
+
+Output: `wrote FILE: N PROVIDER price rows` on standard output.
+
+| Exit code | When |
+|---|---|
+| 0 | The snapshot was written |
+| 1 | The price list could not be read (the HTTP status or error is printed), the GCP key is missing, nothing matched the services and regions given, or the file could not be written. No file is left behind |
+| 2 | Usage error: unknown provider, `--service` or `--out` missing |
+
+## `stackweight prices import`
+
+```text
+stackweight prices import ROWS --out FILE [--source TEXT]
+```
+
+Builds a snapshot file from a JSON Lines file of price rows, one provider per file. Each
+row has `provider`, `service`, `sku`, `region`, `unit`, `usd_per_unit`, `term`
+(`on_demand`, `reserved` or `savings_plan`), `attributes`, `effective_from`, and optionally
+`tier_start` and `tier_end`. Blank lines are skipped.
+
+| Argument or option | Required | Meaning |
+|---|---|---|
+| `ROWS` | yes | The JSON Lines file of price rows |
+| `--out FILE` | yes | Snapshot file to write |
+| `--source TEXT` | no | Where the prices came from, kept in the header; default `imported from ROWS` |
+
+Exit code 0 when written; 1 when a row is not valid (the line number is printed), the rows
+name more than one provider, the file holds no rows, or the output cannot be written; 2
+for a usage error such as a missing `ROWS` file.
+
+## `stackweight prices verify`
+
+```text
+stackweight prices verify FILE...
+```
+
+Reads each snapshot file to the end, checks it against its header, and prints its
+provider, row count, source, creation time, snapshot id, services and regions. The
+snapshot id (`<provider>-<creation time>-<start of the rows' SHA-256>`) is what estimates
+record in `snapshot_ids`.
+
+Exit code 0 when every file is valid, 1 when any file is damaged or does not match its
+header (the others are still described), 2 when a file does not exist.
+
+## `stackweight estimate`
+
+```text
+stackweight estimate PATH --prices FILE... [--usage FILE] [--adjustments FILE] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]...
+```
+
+Estimates the monthly cost of a stack. A directory or zip is parsed first, as
+`stackweight parse` does; a `ParsedStack` JSON file is read as it is. The resource graph is
+built with the catalog (provider defaults, derived resources, zones), then every resource
+is priced with the snapshot files. See [Estimate a stack's monthly
+cost](../getting-started/estimate.md) for a walk-through.
+
+| Argument or option | Required | Meaning |
+|---|---|---|
+| `PATH` | yes | A stack directory, a `.zip` archive, or a `ParsedStack` JSON file written by `stackweight parse` |
+| `--prices FILE` | yes | Price snapshot file. Repeat for several providers; two files for one provider are an error |
+| `--usage FILE` | no | YAML or JSON mapping of resource address to usage key to monthly figure. Keys about bytes also take size literals such as `500 GiB` |
+| `--adjustments FILE` | no | YAML or JSON with `discount_pct`, `commitments`, `range_low`, `range_high` and `display` |
+| `--format` | no | `table` (default) or `json`. JSON has sorted keys and is the same, byte for byte, for the same inputs |
+| `--out FILE` | no | Write the output to `FILE`; standard output then gets `wrote FILE: total X USD per month` |
+| `--catalog DIRECTORY` | no | Use this catalog directory instead of the shipped one. It must pass `catalog validate` |
+| `--var-file`, `--var`, `--workspace`, `--extra-var` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
+
+The table lists each line item (resource, component, category, quantity with its unit,
+monthly cost), then the total, the low and high range, the total in the display currency
+when one is set, the coverage counts, every resource or hidden-cost item that is not
+priced with its reason, and the snapshot id per provider.
+
+Warnings on standard error: a provider in the stack with no snapshot (its resources are
+not priced), and a usage entry whose address is not in the stack.
+
+| Exit code | When |
+|---|---|
+| 0 | The estimate was written |
+| 1 | The stack cannot be read (no Terraform or Ansible files, a rejected zip, a file that is neither a zip nor a `ParsedStack`), a snapshot is damaged or two snapshots are for one provider, the usage or adjustments file is not valid, the catalog has problems, or the output cannot be written |
+| 2 | Usage error: `PATH` or a `--prices` file does not exist, `--prices` is missing, or `--format` is not `table` or `json` |
+
 ## Exit codes
 
 | Code | Meaning |
