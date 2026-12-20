@@ -230,7 +230,12 @@ export const mockAccountSource: AccountSource = {
       throw problem(409, "Conflict", "This person is already a member.");
     }
     if (!email.endsWith("@atlas.example")) {
-      throw problem(404, "Not Found", "No account uses this email. Send an invitation instead.");
+      throw problem(
+        422,
+        "Unprocessable Content",
+        "No account uses that email. Send an invitation instead.",
+        "no_such_user",
+      );
     }
     const member: Member = {
       user_id: `usr_${email.split("@")[0] ?? "new"}`,

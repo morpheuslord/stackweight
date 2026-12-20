@@ -5,10 +5,11 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SignInForm } from "@/components/auth/SignInForm";
 import { TotpForm } from "@/components/auth/TotpForm";
+import { ApiError } from "@/lib/api/errors";
 import { api } from "@/lib/api/source";
 import type { Session } from "@/lib/api/types";
 import { MOCK_PASSWORD, MOCK_TOTP } from "@/lib/mocks/projects";
-import { TOTP_TOKEN_KEY } from "@/lib/next-path";
+import { NEXT_KEY, safeNext, SSO_ERRORS, ssoErrorMessage, TOTP_TOKEN_KEY } from "@/lib/next-path";
 
 const SESSION: Session = {
   user: {
@@ -126,5 +127,125 @@ describe("TotpForm", () => {
     await waitFor(() => {
       expect(push).toHaveBeenCalledWith("/");
     });
+  });
+});
+
+describe("sign-in flow", () => {
+  beforeEach(() => {
+    push.mockReset();
+    sessionStorage.clear();
+  });
+
+  async function submit(email = "cj@atlas.example", password = MOCK_PASSWORD) {
+    await userEvent.type(screen.getByLabelText("Email"), email);
+    await userEvent.type(screen.getByLabelText("Password"), password);
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  }
+
+  it("returns to the page that sent the person to sign-in", async () => {
+    wrap(<SignInForm next="/atlas-team/p/shop?tab=costs" />);
+    await submit();
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledWith("/atlas-team/p/shop?tab=costs");
+    });
+  });
+
+  it("ignores a next address on another site", async () => {
+    wrap(<SignInForm next="//evil.example/steal" />);
+    await submit();
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledWith("/");
+    });
+  });
+
+  it("keeps where to go next for after the code step", async () => {
+    wrap(<SignInForm next="/atlas-team/projects" />);
+    await submit("totp@atlas.example");
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledWith("/sign-in/totp");
+    });
+    expect(sessionStorage.getItem(NEXT_KEY)).toBe("/atlas-team/projects");
+  });
+
+  it("sends a session that must enrol a second factor to account settings", async () => {
+    const spy = vi
+      .spyOn(api, "login")
+      .mockResolvedValue({ ...SESSION, mfa_enrolment_required: true });
+    wrap(<SignInForm />);
+    await submit();
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledWith("/account?enrol=1");
+    });
+    spy.mockRestore();
+  });
+
+  it("shows the server's message when sign-in is rate limited", async () => {
+    const spy = vi.spyOn(api, "login").mockRejectedValue(
+      new ApiError({
+        type: "about:blank",
+        title: "Too Many Requests",
+        status: 429,
+        detail: "Too many attempts. Wait and try again.",
+      }),
+    );
+    wrap(<SignInForm />);
+    await submit();
+    expect(await screen.findByText("Too many attempts. Wait and try again.")).toBeInTheDocument();
+    spy.mockRestore();
+  });
+
+  it("shows why single sign-on failed", () => {
+    wrap(<SignInForm ssoError={ssoErrorMessage("no_account")} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/no Stackweight account for you yet/);
+  });
+
+  it("after single sign-on the code step sends no challenge and explains an expiry", async () => {
+    const spy = vi
+      .spyOn(api, "verifyTotp")
+      .mockRejectedValue(new ApiError({ type: "about:blank", title: "Unauthorized", status: 401 }));
+    wrap(<TotpForm />);
+    await userEvent.type(screen.getByLabelText("Six-digit code"), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    expect(await screen.findByText(/Your sign-in expired/)).toBeInTheDocument();
+    expect(spy).toHaveBeenCalledWith(null, "123456");
+    spy.mockRestore();
+  });
+
+  it("accepts a recovery code", async () => {
+    const spy = vi.spyOn(api, "verifyTotp").mockResolvedValue(SESSION);
+    sessionStorage.setItem(TOTP_TOKEN_KEY, "mfa_mock");
+    wrap(<TotpForm />);
+    await userEvent.click(screen.getByRole("button", { name: "Use a recovery code instead" }));
+    await userEvent.type(screen.getByLabelText("Recovery code"), "7KQ2-M9XA");
+    await userEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await waitFor(() => {
+      expect(spy).toHaveBeenCalledWith("mfa_mock", "7KQ2-M9XA");
+    });
+    expect(sessionStorage.getItem(TOTP_TOKEN_KEY)).toBeNull();
+    spy.mockRestore();
+  });
+});
+
+describe("next-path", () => {
+  it("accepts only same-site paths outside sign-in and the API", () => {
+    expect(safeNext("/atlas-team/projects")).toBe("/atlas-team/projects");
+    for (const bad of [
+      "https://evil.example",
+      "//evil.example",
+      "/\\evil",
+      "/api/v1/x",
+      "/sign-in",
+    ]) {
+      expect(safeNext(bad)).toBe("/");
+    }
+    expect(safeNext(null)).toBe("/");
+  });
+
+  it("names every sso_error code the server sends", () => {
+    for (const code of ["invalid_state", "provider_error", "email_not_verified", "no_account"]) {
+      expect(SSO_ERRORS[code]).toBeTruthy();
+    }
+    expect(ssoErrorMessage("something_new")).toMatch(/Single sign-on failed/);
+    expect(ssoErrorMessage(undefined)).toBeNull();
   });
 });
