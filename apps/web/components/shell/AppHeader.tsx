@@ -33,6 +33,11 @@ export function AppHeader() {
           active: pathname.endsWith("/definitions"),
         },
         {
+          href: `${projectBase}/benchmarks`,
+          label: "Benchmarks",
+          active: pathname.endsWith("/benchmarks"),
+        },
+        {
           href: `${projectBase}/settings`,
           label: "Settings",
           active: pathname.endsWith("/settings"),

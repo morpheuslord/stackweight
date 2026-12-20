@@ -7,7 +7,7 @@ export const mockMe: Me = {
   id: "usr_cj",
   email: "cj@atlas.example",
   display_name: "CJ",
-  is_superadmin: false,
+  is_superadmin: true,
   totp_enabled: false,
   name: "CJ",
   initials: "CJ",

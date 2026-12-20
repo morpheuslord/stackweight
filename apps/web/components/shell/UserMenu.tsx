@@ -88,6 +88,19 @@ export function UserMenu({ me, org }: { me: Me | undefined; org: string | undefi
                 </Link>
               </li>
             ) : null}
+            {me?.is_superadmin ? (
+              <li>
+                <Link
+                  href="/admin"
+                  className={item}
+                  onClick={() => {
+                    setOpen(false);
+                  }}
+                >
+                  Instance administration
+                </Link>
+              </li>
+            ) : null}
             <li>
               <button
                 type="button"
