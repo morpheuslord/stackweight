@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { ErrorNote } from "@/components/ui/ErrorNote";
 import { Field, Select } from "@/components/ui/Field";
 import { useAddGrant, useDirectory } from "@/lib/api/hooks/access";
 import type { ProjectRole } from "@/lib/api/types";
@@ -67,6 +68,9 @@ export function AddAccess({ projectId }: { projectId: string }) {
       <Button type="submit" variant="primary" disabled={!subject} pending={add.isPending}>
         Add access
       </Button>
+      <div className="w-full">
+        <ErrorNote error={add.error} />
+      </div>
     </form>
   );
 }

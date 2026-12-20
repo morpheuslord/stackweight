@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { CodeBlock } from "@/components/ui/CodeBlock";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { Field, Input } from "@/components/ui/Field";
+import { ErrorNote } from "@/components/ui/ErrorNote";
 import { useCreateAgentKey } from "@/lib/api/hooks/access";
 import type { Project } from "@/lib/api/types";
 import { ago } from "@/lib/format";
@@ -58,6 +59,7 @@ export function AgentSetup({
         The agent parses on your machine and sends only the resource list, never file contents.
         Check what it would send with <code>--dry-run</code>.
       </p>
+      <ErrorNote error={create.error} />
       {create.data ? <NewKeyNotice created={create.data} /> : null}
       {canManageKeys && naming ? (
         <form onSubmit={submit} className="flex items-end gap-2" noValidate>

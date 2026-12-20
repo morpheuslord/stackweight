@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { NewKeyNotice } from "@/components/agent/NewKeyNotice";
 import { Button } from "@/components/ui/Button";
+import { ErrorNote } from "@/components/ui/ErrorNote";
 import { Field, Input } from "@/components/ui/Field";
 import { useAgentKeys, useCreateAgentKey, useRevokeAgentKey } from "@/lib/api/hooks/access";
 import { ago, shortDate } from "@/lib/format";
@@ -53,6 +54,7 @@ export function AgentKeys({ projectId }: { projectId: string }) {
           Create key
         </Button>
       </form>
+      <ErrorNote error={create.error ?? revoke.error} />
       {create.data ? <NewKeyNotice created={create.data} /> : null}
       <div className="overflow-x-auto rounded-panel border border-line bg-surface">
         <table className="w-full min-w-[640px] text-body">
