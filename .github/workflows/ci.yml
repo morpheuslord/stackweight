@@ -177,6 +177,13 @@ jobs:
           cache: pnpm
           cache-dependency-path: apps/web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      # Resolve again under the 7-day release-age cooldown in .npmrc. This fails when the
+      # lockfile holds a version younger than the cooldown, which would also make every
+      # Dependabot update for this directory fail.
+      - name: Lockfile versions are past the cooldown
+        run: |
+          pnpm install --resolution-only
+          git diff --exit-code -- pnpm-lock.yaml
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
