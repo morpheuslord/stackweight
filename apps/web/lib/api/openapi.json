@@ -5595,7 +5595,7 @@
           "snapshot_ids"
         ],
         "title": "Estimate",
-        "description": "The result of one estimate run.\n\nAttributes:\n    line_items: Every line item, sorted by address, category and component.\n    resource_states: State per managed resource address.\n    resource_reasons: Why a resource is unpriced, free by derivation, or excluded.\n    totals: The expected monthly totals.\n    coverage: Coverage counts and score.\n    range_usd: Totals at the low and high usage multipliers, or ``None`` when not\n        computed.\n    snapshot_ids: The price snapshot used per provider.\n    display: The total in the display currency, when one is set."
+        "description": "The result of one estimate run.\n\nAttributes:\n    line_items: Every line item, sorted by address, category and component.\n    resource_states: State per managed resource address.\n    resource_reasons: Why a resource is unpriced, free (listed as free, or its cost\n        carried by its parent) or excluded. Priced resources have no entry.\n    totals: The expected monthly totals.\n    coverage: Coverage counts and score.\n    range_usd: Totals at the low and high usage multipliers, or ``None`` when not\n        computed.\n    snapshot_ids: The price snapshot used per provider.\n    display: The total in the display currency, when one is set."
       },
       "EvaluationOut": {
         "properties": {
