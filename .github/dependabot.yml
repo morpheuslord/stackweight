@@ -27,6 +27,15 @@ updates:
     groups:
       web:
         patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /apps/web/tools/openapi
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      web-openapi:
+        patterns: ["*"]
   - package-ecosystem: pip
     directory: /tools/ci
     schedule:

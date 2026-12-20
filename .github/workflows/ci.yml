@@ -184,6 +184,9 @@ jobs:
         run: |
           pnpm install --resolution-only
           git diff --exit-code -- pnpm-lock.yaml
+      - run: pnpm --dir tools/openapi install --frozen-lockfile
+      # Fails when lib/api/schema.d.ts was not regenerated after openapi.json changed.
+      - run: pnpm check:api
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
