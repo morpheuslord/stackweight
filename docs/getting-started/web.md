@@ -82,6 +82,17 @@ generated file and the interim one is deleted. Hooks in `lib/api/hooks` call one
 `ApiSource` interface (`lib/api/source.ts`), backed by the HTTP source or the mock source,
 so no screen calls `fetch` directly.
 
+To check the API layer against a running server, point the live test at it. It signs in
+as a superadmin and creates a new organisation on every run, so use a throwaway database:
+
+```sh
+STACKWEIGHT_LIVE_API=http://localhost:8000 \
+STACKWEIGHT_LIVE_EMAIL=admin@example.com STACKWEIGHT_LIVE_PASSWORD='...' \
+pnpm vitest run tests/unit/live-server.test.ts
+```
+
+Without `STACKWEIGHT_LIVE_API` the test is skipped, so `pnpm test` needs no server.
+
 ## Mock mode
 
 ```sh
