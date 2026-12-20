@@ -10,6 +10,7 @@ const config = [
       "playwright-report/**",
       "test-results/**",
       "next-env.d.ts",
+      "lib/api/schema.interim.d.ts",
     ],
   },
   ...nextVitals,

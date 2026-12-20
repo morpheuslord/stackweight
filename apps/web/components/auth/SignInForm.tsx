@@ -8,11 +8,15 @@ import { z } from "zod";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { ApiError } from "@/lib/api/errors";
-import { useAuthConfig, useSignIn } from "@/lib/api/hooks/auth";
+import { BAD_CREDENTIALS, useAuthConfig, useSignIn } from "@/lib/api/hooks/auth";
+import { needsSecondFactor, type Session } from "@/lib/api/types";
 import { MOCK_MODE } from "@/lib/env";
+import { NEXT_KEY, safeNext, TOTP_TOKEN_KEY } from "@/lib/next-path";
 
-export const TOTP_CHALLENGE_KEY = "stackweight-totp-challenge";
-export const AFTER_SIGN_IN = "/atlas-team/projects";
+/** Where a new session goes: account security first when an organisation requires TOTP. */
+export function afterSession(session: Session, next: string): string {
+  return session.mfa_enrolment_required ? "/account?enrol=1" : next;
+}
 
 const schema = z.object({
   email: z.email({ error: "Enter an email address, for example name@company.com." }),
@@ -20,10 +24,18 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-export function SignInForm() {
+interface SignInFormProps {
+  /** Same-site path to open after signing in. */
+  next?: string | null;
+  /** Message for a failed single sign-on, from the callback's `sso_error`. */
+  ssoError?: string | null;
+}
+
+export function SignInForm({ next, ssoError }: SignInFormProps) {
   const router = useRouter();
   const config = useAuthConfig();
   const signIn = useSignIn();
+  const target = safeNext(next);
   const { register, handleSubmit, setError, formState } = useForm<Values>({
     resolver: zodResolver(schema),
   });
@@ -31,18 +43,21 @@ export function SignInForm() {
   const onSubmit = handleSubmit((values) => {
     signIn.mutate(values, {
       onSuccess: (result) => {
-        if (result.status === "totp_required") {
-          sessionStorage.setItem(TOTP_CHALLENGE_KEY, result.challenge);
+        if (needsSecondFactor(result)) {
+          sessionStorage.setItem(TOTP_TOKEN_KEY, result.mfa_token);
+          sessionStorage.setItem(NEXT_KEY, target);
           router.push("/sign-in/totp");
         } else {
-          router.push(AFTER_SIGN_IN);
+          router.push(afterSession(result, target));
         }
       },
       onError: (error) => {
         const message =
           error instanceof ApiError && error.status === 401
-            ? "Email or password is incorrect."
-            : "The server did not answer. Check your connection and try again.";
+            ? BAD_CREDENTIALS
+            : error instanceof ApiError && error.status === 429
+              ? (error.problem.detail ?? "Too many attempts. Wait and try again.")
+              : "The server did not answer. Check your connection and try again.";
         setError("password", { message });
       },
     });
@@ -51,6 +66,14 @@ export function SignInForm() {
   const oidc = config.data?.oidc;
   return (
     <div className="flex flex-col gap-6">
+      {ssoError ? (
+        <p
+          role="alert"
+          className="rounded-control border border-band-high bg-band-high-weak px-3 py-2.5 text-caption text-ink"
+        >
+          {ssoError}
+        </p>
+      ) : null}
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         <Field label="Email" error={formState.errors.email?.message}>
           {({ id, describedBy, invalid }) => (
@@ -89,7 +112,7 @@ export function SignInForm() {
             <span className="h-px flex-1 bg-line" />
           </div>
           <a
-            href={MOCK_MODE ? AFTER_SIGN_IN : "/api/v1/auth/oidc/login"}
+            href={MOCK_MODE ? target : "/api/v1/auth/oidc/login"}
             className="inline-flex h-9 items-center justify-center gap-2 rounded-control border border-line-strong bg-surface font-medium hover:bg-surface-2"
           >
             <KeyRound aria-hidden size={15} />

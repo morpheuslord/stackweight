@@ -6,7 +6,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SignInForm } from "@/components/auth/SignInForm";
 import { TotpForm } from "@/components/auth/TotpForm";
 import { api } from "@/lib/api/source";
+import type { Session } from "@/lib/api/types";
 import { MOCK_PASSWORD, MOCK_TOTP } from "@/lib/mocks/projects";
+import { TOTP_TOKEN_KEY } from "@/lib/next-path";
+
+const SESSION: Session = {
+  user: {
+    id: "usr_cj",
+    email: "cj@atlas.example",
+    display_name: "CJ",
+    is_superadmin: false,
+    totp_enabled: false,
+  },
+  csrf_token: "csrf",
+  mfa_enrolment_required: false,
+};
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: push }) }));
@@ -41,7 +55,7 @@ describe("SignInForm", () => {
       () =>
         new Promise((resolve) => {
           release = () => {
-            resolve({ status: "ok" });
+            resolve(SESSION);
           };
         }),
     );
@@ -54,7 +68,7 @@ describe("SignInForm", () => {
     });
     release();
     await waitFor(() => {
-      expect(push).toHaveBeenCalledWith("/atlas-team/projects");
+      expect(push).toHaveBeenCalledWith("/");
     });
     spy.mockRestore();
   });
@@ -79,7 +93,7 @@ describe("SignInForm", () => {
     await waitFor(() => {
       expect(push).toHaveBeenCalledWith("/sign-in/totp");
     });
-    expect(sessionStorage.getItem("stackweight-totp-challenge")).toBe("chl_mock");
+    expect(sessionStorage.getItem(TOTP_TOKEN_KEY)).toBe("mfa_mock");
   });
 
   it("shows the SSO button only when OIDC is configured", async () => {
@@ -100,7 +114,7 @@ describe("SignInForm", () => {
 
 describe("TotpForm", () => {
   it("rejects a wrong code and accepts the right one", async () => {
-    sessionStorage.setItem("stackweight-totp-challenge", "chl_mock");
+    sessionStorage.setItem(TOTP_TOKEN_KEY, "mfa_mock");
     wrap(<TotpForm />);
     const input = screen.getByLabelText("Six-digit code");
     await userEvent.type(input, "000000");
@@ -110,7 +124,7 @@ describe("TotpForm", () => {
     await userEvent.type(input, MOCK_TOTP);
     await userEvent.click(screen.getByRole("button", { name: "Verify code" }));
     await waitFor(() => {
-      expect(push).toHaveBeenCalledWith("/atlas-team/projects");
+      expect(push).toHaveBeenCalledWith("/");
     });
   });
 });

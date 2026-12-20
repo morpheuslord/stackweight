@@ -2,6 +2,12 @@
 export const qk = {
   authConfig: ["auth", "config"] as const,
   me: ["auth", "me"] as const,
+  orgs: ["orgs"] as const,
+  org: (slug: string) => ["orgs", slug, "detail"] as const,
+  members: (orgId: string) => ["org-admin", orgId, "members"] as const,
+  invites: (orgId: string) => ["org-admin", orgId, "invites"] as const,
+  teams: (orgId: string) => ["org-admin", orgId, "teams"] as const,
+  orgAudit: (orgId: string, filter: unknown) => ["org-admin", orgId, "audit", filter] as const,
   projects: (org: string) => ["orgs", org, "projects"] as const,
   project: (org: string, slug: string) => ["orgs", org, "projects", slug] as const,
   scans: (projectId: string) => ["projects", projectId, "scans"] as const,

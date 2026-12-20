@@ -1,10 +1,15 @@
 /**
  * TypeScript shapes for the Stackweight HTTP API (spec sections 6.4, 9, 10.4, 11, 13).
  *
- * These are written by hand until the server publishes its OpenAPI document; then the
- * generated types (openapi-typescript) replace this file and the mock query functions in
- * lib/api/source.ts are swapped for openapi-fetch calls.
+ * Shapes the server already serves (auth, organisations, members, invites, teams, audit,
+ * grants, agent keys) are aliases of the generated OpenAPI types in lib/api/paths.ts. The
+ * rest are view shapes written by hand for screens whose endpoints the server does not have
+ * yet (scans, graph, estimates, scenarios, definitions); they give way to generated types as
+ * those endpoints land.
  */
+import type { Schema } from "./paths";
+
+export type { Schema };
 
 export type JSONValue =
   string | number | boolean | null | JSONValue[] | { [key: string]: JSONValue };
@@ -361,32 +366,44 @@ export interface UnknownsView {
 
 /* ---------- Projects, scans and access (section 13) ---------- */
 
-export type Permission =
-  | "project.read"
-  | "project.settings.update"
-  | "project.access.manage"
-  | "scan.create"
-  | "scan.read"
-  | "scan.delete"
-  | "scenario.write"
-  | "definitions.write"
-  | "agentkey.manage"
-  | "benchmarks.import";
+/** Permissions as the server names them; Project.my_permissions holds the caller's. */
+export type Permission = Schema<"Permission">;
 
-export type ProjectRole = "maintainer" | "editor" | "viewer";
+export type ProjectRole = Schema<"ProjectRole">;
+export type OrgRole = Schema<"OrgRole">;
 
-export interface Org {
-  id: string;
-  slug: string;
-  name: string;
-}
+/** An organisation the user belongs to, with their role in it (GET /orgs). */
+export type Org = Schema<"OrgSummaryOut">;
 
-export interface Me {
-  id: string;
-  email: string;
+/** One organisation in full, with the caller's permissions in it (GET /orgs/{id}). */
+export type OrgDetail = Schema<"OrgOut">;
+export type OrgSettings = Schema<"OrgSettings">;
+export type OrgUpdate = Schema<"OrgUpdateIn">;
+export type Member = Schema<"MemberOut">;
+export type Invite = Schema<"InviteOut">;
+export type InviteCreated = Schema<"InviteCreatedOut">;
+export type Team = Schema<"TeamOut">;
+export type ServerAuditEvent = Schema<"AuditEventOut">;
+export type User = Schema<"UserOut">;
+export type Session = Schema<"SessionOut">;
+export type TotpSetup = Schema<"TotpSetupOut">;
+export type InviteAccepted = Schema<"AcceptOut">;
+
+/** The signed-in user and their organisations (GET /auth/me with GET /orgs). */
+export interface Me extends User {
+  /** Display name, or the part of the email before the @. */
   name: string;
   initials: string;
   orgs: Org[];
+  /** An organisation requires a second factor and this session may only set one up. */
+  mfa_enrolment_required: boolean;
+}
+
+export interface AuditFilter {
+  actor_id?: string;
+  action?: string;
+  before?: string;
+  limit?: number;
 }
 
 export interface ScanSummary {
@@ -498,7 +515,13 @@ export interface AuthConfig {
   oidc: { enabled: boolean; label: string };
 }
 
-export type LoginResult = { status: "ok" } | { status: "totp_required"; challenge: string };
+/** POST /auth/login: a session, or a challenge for the second factor. */
+export type LoginResult = Session | Schema<"MfaChallengeOut">;
+
+/** True when the password was right and the TOTP step comes next. */
+export function needsSecondFactor(result: LoginResult): result is Schema<"MfaChallengeOut"> {
+  return "mfa_required" in result;
+}
 
 /** RFC 9457 problem details. */
 export interface Problem {
@@ -506,4 +529,8 @@ export interface Problem {
   title: string;
   status: number;
   detail?: string;
+  /** Machine-readable reason some problems carry, for example "mfa_enrolment_required". */
+  code?: string;
+  /** Validation errors on a 422. */
+  errors?: unknown[];
 }

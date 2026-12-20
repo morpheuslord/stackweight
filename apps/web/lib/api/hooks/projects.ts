@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../source";
 import type { UploadProgress } from "../types";
 import { qk } from "./keys";
@@ -31,5 +31,14 @@ export function useUpload(projectId: string) {
   return useMutation({
     mutationFn: ({ file, onProgress }: { file: File; onProgress: (p: UploadProgress) => void }) =>
       api.upload(projectId, file, onProgress),
+  });
+}
+
+export function useCreateProject(orgSlug: string, orgId: string | undefined) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ name, slug }: { name: string; slug: string }) =>
+      api.createProject(orgId ?? "", name, slug),
+    onSuccess: () => client.invalidateQueries({ queryKey: qk.projects(orgSlug) }),
   });
 }

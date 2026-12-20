@@ -7,17 +7,10 @@ import { mockAgentKeys, mockAudit, mockDirectory, mockGrants } from "../mocks/ac
 import { mockDefinitionSet } from "../mocks/definitions";
 import { compareMock, evaluateMock } from "../mocks/engine";
 import { mockGraph } from "../mocks/graph";
-import {
-  MOCK_PASSWORD,
-  MOCK_TOTP,
-  mockAuthConfig,
-  mockMe,
-  mockProjects,
-  mockScans,
-  mockUpload,
-} from "../mocks/projects";
+import { mockMe, mockProjects, mockScans, mockUpload } from "../mocks/projects";
 import { mockScenarios } from "../mocks/scenarios";
 import { mockUnknowns } from "../mocks/unknowns";
+import { delay, LATENCY, mockAccountSource } from "./mock-account";
 import { ApiError } from "./errors";
 import type { ApiSource } from "./source";
 import type {
@@ -28,14 +21,6 @@ import type {
   ScenarioInput,
   UploadProgress,
 } from "./types";
-
-const LATENCY = process.env.NODE_ENV === "test" ? 0 : 140;
-const delay = <T>(value: T, ms = LATENCY): Promise<T> =>
-  new Promise((resolve) =>
-    setTimeout(() => {
-      resolve(structuredClone(value));
-    }, ms),
-  );
 
 const notFound = (what: string): ApiError =>
   new ApiError({
@@ -93,35 +78,34 @@ function validate(yaml: string): Diagnostic[] {
 }
 
 export const mockSource: ApiSource = {
-  authConfig: () => delay(mockAuthConfig),
-  login: async (email, password) => {
-    await delay(null, LATENCY * 3);
-    if (password !== MOCK_PASSWORD) {
-      throw new ApiError({
-        type: "about:blank",
-        title: "Unauthorized",
-        status: 401,
-        detail: "Email or password is incorrect.",
-      });
-    }
-    return email.startsWith("totp@")
-      ? { status: "totp_required", challenge: "chl_mock" }
-      : { status: "ok" };
-  },
-  verifyTotp: async (_challenge, code) => {
-    await delay(null, LATENCY * 2);
-    if (code !== MOCK_TOTP) {
-      throw new ApiError({
-        type: "about:blank",
-        title: "Unauthorized",
-        status: 401,
-        detail: "That code did not match. Enter the current code from your authenticator app.",
-      });
-    }
-  },
-  me: () => delay(mockMe),
+  ...mockAccountSource,
   projects: (org) =>
     delay(mockProjects.filter((p) => mockMe.orgs.find((o) => o.slug === org)?.id === p.org_id)),
+  createProject: async (orgId, name, slug) => {
+    if (mockProjects.some((p) => p.org_id === orgId && p.slug === slug)) {
+      throw new ApiError({
+        type: "about:blank",
+        title: "Conflict",
+        status: 409,
+        detail: "A project with this slug exists in the organisation. Choose another.",
+      });
+    }
+    const base = mockProjects[0];
+    if (!base) throw notFound("The project");
+    const project = {
+      ...structuredClone(base),
+      id: `prj_${slug}`,
+      org_id: orgId,
+      slug,
+      name,
+      summary: "No scans yet",
+      latest_scan: null,
+      baseline: null,
+      last_agent_contact: null,
+    };
+    mockProjects.push(project);
+    return delay(project);
+  },
   project: async (_org, slug) => {
     const p = mockProjects.find((x) => x.slug === slug);
     if (!p) throw notFound("The project");

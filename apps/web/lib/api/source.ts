@@ -1,15 +1,18 @@
 /**
  * The one place where queries reach data. Hooks in lib/api/hooks call `api`, never fetch.
- * Today `api` is the fixture-backed mock source (mock mode) or a source that refuses every
- * call. When the server publishes its OpenAPI document, an openapi-fetch implementation of
- * ApiSource replaces `notWired` here and nothing else changes.
+ *
+ * In mock mode (NEXT_PUBLIC_STACKWEIGHT_MOCK=1) `api` answers from fixtures. Otherwise it is
+ * the HTTP source in http-source.ts, which calls the server through the openapi-fetch client
+ * for everything the server serves today and refuses the rest with ApiNotWiredError.
  */
 import { MOCK_MODE } from "../env";
-import { ApiNotWiredError } from "./errors";
+import { createApiClient } from "./client";
+import { createHttpSource } from "./http-source";
 import { mockSource } from "./mock-source";
 import type {
   AgentKey,
   AuditEvent,
+  AuditFilter,
   AuthConfig,
   Comparison,
   CreatedAgentKey,
@@ -18,23 +21,74 @@ import type {
   Evaluation,
   Grant,
   GraphView,
+  Invite,
+  InviteAccepted,
+  InviteCreated,
   LoginResult,
   Me,
+  Member,
+  Org,
+  OrgDetail,
+  OrgRole,
+  OrgUpdate,
   Project,
   ProjectRole,
   Scenario,
   ScenarioInput,
   ScanSummary,
+  ServerAuditEvent,
+  Session,
+  Team,
+  TotpSetup,
   UnknownsView,
   UploadProgress,
 } from "./types";
 
 export interface ApiSource {
+  /* ---- Session and account ---- */
   authConfig(): Promise<AuthConfig>;
   login(email: string, password: string): Promise<LoginResult>;
-  verifyTotp(challenge: string, code: string): Promise<void>;
+  /**
+   * The TOTP sign-in step. `mfaToken` comes from login; after single sign-on it is null and
+   * the server reads the challenge from its own cookie. Accepts a recovery code too.
+   */
+  verifyTotp(mfaToken: string | null, code: string): Promise<Session>;
+  logout(): Promise<void>;
   me(): Promise<Me>;
+  changePassword(currentPassword: string, newPassword: string): Promise<Session>;
+  totpSetup(): Promise<TotpSetup>;
+  totpConfirm(code: string): Promise<Session>;
+  totpDisable(code: string): Promise<void>;
+  /** Without `account`, the signed-in user joins; with it, a new account is created. */
+  acceptInvite(
+    token: string,
+    account?: { password: string; display_name: string | null },
+  ): Promise<InviteAccepted>;
+
+  /* ---- Organisations ---- */
+  orgs(): Promise<Org[]>;
+  createOrg(name: string, slug: string): Promise<OrgDetail>;
+  /** By slug, as it appears in the URL. */
+  org(slug: string): Promise<OrgDetail>;
+  updateOrg(orgId: string, patch: OrgUpdate): Promise<OrgDetail>;
+  members(orgId: string): Promise<Member[]>;
+  addMember(orgId: string, email: string, role: OrgRole): Promise<Member>;
+  changeMemberRole(orgId: string, userId: string, role: OrgRole): Promise<Member>;
+  removeMember(orgId: string, userId: string): Promise<void>;
+  invites(orgId: string): Promise<Invite[]>;
+  createInvite(orgId: string, email: string, role: OrgRole): Promise<InviteCreated>;
+  withdrawInvite(orgId: string, inviteId: string): Promise<void>;
+  teams(orgId: string): Promise<Team[]>;
+  createTeam(orgId: string, name: string): Promise<Team>;
+  renameTeam(teamId: string, name: string): Promise<Team>;
+  deleteTeam(teamId: string): Promise<void>;
+  addTeamMember(teamId: string, userId: string): Promise<Team>;
+  removeTeamMember(teamId: string, userId: string): Promise<void>;
+  orgAudit(orgId: string, filter: AuditFilter): Promise<ServerAuditEvent[]>;
+
+  /* ---- Projects ---- */
   projects(org: string): Promise<Project[]>;
+  createProject(orgId: string, name: string, slug: string): Promise<Project>;
   project(org: string, slug: string): Promise<Project>;
   scans(projectId: string): Promise<ScanSummary[]>;
   uploadProgress(projectId: string): Promise<UploadProgress | null>;
@@ -62,13 +116,24 @@ export interface ApiSource {
     projectId: string,
   ): Promise<{ id: string; label: string; detail: string; subject_type: "user" | "team" }[]>;
   agentKeys(projectId: string): Promise<AgentKey[]>;
-  createAgentKey(projectId: string, name: string): Promise<CreatedAgentKey>;
+  /** Expires after `expiresInDays` (1 to 365, the server's default is 90). */
+  createAgentKey(projectId: string, name: string, expiresInDays?: number): Promise<CreatedAgentKey>;
   revokeAgentKey(projectId: string, keyId: string): Promise<void>;
+  /** Recent audit events about this project; empty when the caller cannot read the log. */
   audit(projectId: string): Promise<AuditEvent[]>;
 }
 
-const notWired = new Proxy({} as ApiSource, {
-  get: (_target, operation) => () => Promise.reject(new ApiNotWiredError(String(operation))),
-});
+/**
+ * A 401 on a signed-in screen means the session ended. A full page load (not a client-side
+ * push) drops every cached answer, and replace keeps the dead page out of history.
+ */
+function signInAgain(): void {
+  if (typeof window === "undefined") return;
+  if (window.location.pathname.startsWith("/sign-in")) return;
+  const next = window.location.pathname + window.location.search;
+  window.location.replace(`/sign-in?next=${encodeURIComponent(next)}`);
+}
 
-export const api: ApiSource = MOCK_MODE ? mockSource : notWired;
+export const api: ApiSource = MOCK_MODE
+  ? mockSource
+  : createHttpSource(createApiClient({ onUnauthorized: signInAgain }));

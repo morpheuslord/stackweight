@@ -6,12 +6,16 @@ export const mockAuthConfig: AuthConfig = { oidc: { enabled: true, label: "Atlas
 export const mockMe: Me = {
   id: "usr_cj",
   email: "cj@atlas.example",
+  display_name: "CJ",
+  is_superadmin: false,
+  totp_enabled: false,
   name: "CJ",
   initials: "CJ",
   orgs: [
-    { id: "org_atlas", slug: "atlas-team", name: "atlas-team" },
-    { id: "org_lab", slug: "homelab", name: "homelab" },
+    { id: "org_atlas", slug: "atlas-team", name: "atlas-team", role: "owner" },
+    { id: "org_lab", slug: "homelab", name: "homelab", role: "admin" },
   ],
+  mfa_enrolment_required: false,
 };
 
 /** Mock credentials: any email with this password signs in; "totp@" accounts get the TOTP step. */

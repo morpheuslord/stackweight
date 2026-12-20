@@ -7,6 +7,8 @@ import { MockBadge } from "@/components/ui/MockBadge";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useMe } from "@/lib/api/hooks/auth";
 import { cn } from "@/lib/cn";
+import { SessionGate } from "./SessionGate";
+import { UserMenu } from "./UserMenu";
 
 type Params = { org?: string; project?: string; scan?: string };
 
@@ -15,7 +17,8 @@ export function AppHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const me = useMe();
-  const org = params.org ?? "atlas-team";
+  const org = params.org ?? me.data?.orgs[0]?.slug;
+  const orgSettings = org && pathname.startsWith(`/${org}/settings`);
   const projectBase = params.project ? `/${org}/p/${params.project}` : null;
   const tabs = projectBase
     ? [
@@ -39,7 +42,12 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-30 flex h-[52px] items-center gap-4 border-b border-line bg-surface px-4">
-      <Link href={`/${org}/projects`} aria-label="Stackweight projects" className="text-ink">
+      <SessionGate />
+      <Link
+        href={org ? `/${org}/projects` : "/"}
+        aria-label="Stackweight projects"
+        className="text-ink"
+      >
         <LogoMark />
       </Link>
       <nav aria-label="Location" className="flex min-w-0 items-center gap-1.5 text-caption">
@@ -48,18 +56,28 @@ export function AppHeader() {
         </label>
         <select
           id="org-switch"
-          value={org}
+          value={org ?? ""}
           onChange={(e) => {
             router.push(`/${e.target.value}/projects`);
           }}
           className="h-7 rounded-control border border-transparent bg-transparent px-1.5 font-medium text-ink hover:border-line"
         >
-          {(me.data?.orgs ?? [{ slug: org, name: org, id: org }]).map((o) => (
+          {(me.data?.orgs ?? (org ? [{ slug: org, name: org, id: org }] : [])).map((o) => (
             <option key={o.slug} value={o.slug}>
               {o.name}
             </option>
           ))}
         </select>
+        {orgSettings ? (
+          <>
+            <span aria-hidden className="text-ink-3">
+              /
+            </span>
+            <span className="truncate text-ink-2" aria-current="page">
+              Settings
+            </span>
+          </>
+        ) : null}
         {params.project ? (
           <>
             <span aria-hidden className="text-ink-3">
@@ -106,14 +124,7 @@ export function AppHeader() {
       <div className="ml-auto flex items-center gap-2">
         <MockBadge />
         <ThemeToggle />
-        <Link
-          href="/sign-in"
-          title={me.data ? `${me.data.name}, ${me.data.email}. Sign out` : "Sign out"}
-          aria-label="Sign out"
-          className="grid size-8 place-items-center rounded-full bg-accent-weak text-micro font-semibold text-accent"
-        >
-          {me.data?.initials ?? ""}
-        </Link>
+        <UserMenu me={me.data} org={org} />
       </div>
     </header>
   );
