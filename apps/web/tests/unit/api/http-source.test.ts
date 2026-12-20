@@ -221,11 +221,11 @@ describe("access grants and agent keys", () => {
       ...people,
       "POST /api/v1/projects/prj-1/agent-keys": {
         status: 201,
-        body: { key, token: "swk_ab12_secret" },
+        body: { key, token: "swk_ab12_secret" }, // gitleaks:allow (made-up test token)
       },
     });
     const created = await api.createAgentKey("prj-1", "ci");
-    expect(created).toMatchObject({ key: "swk_ab12_secret", created_by: "asha" });
+    expect(created).toMatchObject({ key: "swk_ab12_secret", created_by: "asha" }); // gitleaks:allow
     expect(requests[0]?.body).toEqual({ name: "ci", expires_in_days: 90 });
   });
 });
