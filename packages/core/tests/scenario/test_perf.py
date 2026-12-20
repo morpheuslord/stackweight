@@ -1,0 +1,55 @@
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+import pytest
+from support.scenarios import scenario_prices
+from support.synthetic_stack import synthetic_definitions, synthetic_stack
+
+from stackweight.benchmarks.source import LibraryBenchmarks
+from stackweight.catalog import Catalog
+from stackweight.load.definitions import CompiledDefinitions
+from stackweight.models.parsed_stack import ParsedStack
+from stackweight.scenario.evaluator import Evaluator
+from stackweight.scenario.model import Scenario
+
+FIXTURE_BENCHMARKS = Path(__file__).parent.parent / "fixtures" / "benchmarks"
+
+
+@pytest.fixture(scope="module")
+def evaluator() -> Evaluator:
+    return Evaluator(
+        Catalog.load_builtin(), scenario_prices(), LibraryBenchmarks.load_dir(FIXTURE_BENCHMARKS)
+    )
+
+
+@pytest.fixture(scope="module")
+def synthetic_500() -> tuple[ParsedStack, Scenario, CompiledDefinitions]:
+    stack = synthetic_stack()
+    assert len(stack.resources) == 500
+    return stack, Scenario(name="baseline", is_baseline=True), synthetic_definitions()
+
+
+def test_synthetic_stack_evaluates(evaluator, synthetic_500) -> None:
+    e = evaluator.evaluate(*synthetic_500, with_sweep=False)
+    assert e.load is not None
+    assert not e.load.routing.unserved
+    assert e.load.bottlenecks
+
+
+def _coverage_running() -> bool:
+    try:
+        import coverage
+    except ImportError:  # pragma: no cover - coverage is a dev dependency
+        return False
+    return coverage.Coverage.current() is not None
+
+
+@pytest.mark.perf
+@pytest.mark.skipif(_coverage_running(), reason="timings are not meaningful under coverage")
+def test_500_resource_evaluation_under_300ms(evaluator, synthetic_500) -> None:
+    evaluator.evaluate(*synthetic_500, with_sweep=False)  # warm caches
+    t = time.perf_counter()
+    evaluator.evaluate(*synthetic_500, with_sweep=False)
+    assert (time.perf_counter() - t) < 0.300
