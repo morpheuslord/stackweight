@@ -8,6 +8,7 @@
 import { SSO_LABEL } from "../env";
 import { unwrap, type ApiClient } from "./client";
 import { ApiError, ApiNotWiredError } from "./errors";
+import { displayName, initialsOf } from "./people";
 import type { ApiSource } from "./source";
 import type {
   AgentKey,
@@ -22,25 +23,11 @@ import type {
   Schema,
   ServerAuditEvent,
   Team,
-  User,
 } from "./types";
 
 type ProjectOut = Schema<"ProjectOut">;
 type GrantOut = Schema<"GrantOut">;
 type AgentKeyOut = Schema<"AgentKeyOut">;
-
-/** The name to show for a user: their display name, or the part of the email before the @. */
-export function displayName(user: Pick<User, "display_name" | "email">): string {
-  const name = user.display_name?.trim();
-  return name || (user.email.split("@")[0] ?? user.email);
-}
-
-export function initialsOf(name: string): string {
-  const parts = name.split(/[\s._-]+/).filter(Boolean);
-  const letters =
-    parts.length > 1 ? (parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "") : name.slice(0, 2);
-  return letters.toUpperCase();
-}
 
 /** The project role implied by a permission set, for labels only. */
 export function roleFromPermissions(perms: readonly Permission[]): ProjectRole {

@@ -58,7 +58,7 @@ export function AppHeader() {
           id="org-switch"
           value={org ?? ""}
           onChange={(e) => {
-            router.push(`/${e.target.value}/projects`);
+            router.push(`/${e.target.value}/${orgSettings ? "settings" : "projects"}`);
           }}
           className="h-7 rounded-control border border-transparent bg-transparent px-1.5 font-medium text-ink hover:border-line"
         >
