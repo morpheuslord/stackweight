@@ -8,8 +8,9 @@ import { UploadDropzone } from "@/components/upload/UploadDropzone";
 import { mockProjects } from "@/lib/mocks/projects";
 import { renderWithClient } from "../render";
 
+const push = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
   useParams: () => ({}),
   usePathname: () => "/",
 }));
@@ -88,6 +89,17 @@ describe("agent setup", () => {
     await userEvent.click(screen.getByRole("button", { name: "Create key" }));
     await waitFor(() => {
       expect(screen.getByText(/lowercase letters, digits or hyphens/)).toBeInTheDocument();
+    });
+  });
+
+  it("creates a project with a slug taken from its name and opens it", async () => {
+    renderWithClient(<ProjectsScreen org="atlas-team" />);
+    await userEvent.click(await screen.findByRole("button", { name: "New project" }));
+    await userEvent.type(screen.getByLabelText("Project name"), "Billing API");
+    expect(screen.getByLabelText("Slug")).toHaveValue("billing-api");
+    await userEvent.click(screen.getByRole("button", { name: "Create project" }));
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledWith("/atlas-team/p/billing-api");
     });
   });
 });
