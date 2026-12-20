@@ -111,3 +111,10 @@ def test_smtp_enabled_needs_host_and_sender(env: pytest.MonkeyPatch) -> None:
     assert not Settings().smtp_enabled  # type: ignore[call-arg]
     env.setenv("SMTP_FROM", "stackweight@example.com")
     assert Settings().smtp_enabled  # type: ignore[call-arg]
+
+
+def test_every_setting_is_documented() -> None:
+    page = Path(__file__).resolve().parents[3] / "docs/reference/server-configuration.md"
+    text = page.read_text(encoding="utf-8")
+    missing = [name for name in Settings.model_fields if f"`{name.upper()}`" not in text]
+    assert missing == [], f"add these settings to {page.name}: {missing}"

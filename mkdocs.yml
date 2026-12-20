@@ -53,6 +53,8 @@ nav:
       - Web app (mock mode): getting-started/web.md
   - Reference:
       - Command line: reference/cli.md
+      - HTTP API: reference/api.md
+      - Server configuration: reference/server-configuration.md
       - Python API: reference/python-api.md
       - ParsedStack format: reference/parsed-stack.md
       - Catalog format: reference/catalog.md

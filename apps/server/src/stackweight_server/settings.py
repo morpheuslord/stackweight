@@ -81,8 +81,8 @@ class FileVariantSettingsSource(PydanticBaseSettingsSource):
 class Settings(BaseSettings):
     """All server configuration.
 
-    Attributes are documented on the server configuration page of the docs, which lists each
-    environment variable and its default.
+    Every field is documented in ``docs/reference/server-configuration.md`` with its
+    environment variable and default; a test fails when a field is missing there.
     """
 
     model_config: ClassVar[SettingsConfigDict] = SettingsConfigDict(

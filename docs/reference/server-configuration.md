@@ -1,0 +1,124 @@
+# Server configuration
+
+The server, its workers and the scheduler read their configuration from environment
+variables when they start. Each setting below is an upper-case variable. Names are not case
+sensitive. Unknown variables are ignored.
+
+Settings marked **file** can also be read from a file: set `NAME_FILE` to the path instead of
+`NAME`, as Docker and Kubernetes secrets are usually mounted. Trailing newlines in the file
+are removed. Setting both `NAME` and `NAME_FILE` is an error, so a stale value never wins
+without notice.
+
+Lists (`OIDC_SCOPES`, `PRICING_REGIONS`, `METRICS_ALLOWED_CIDRS`) are written as JSON arrays,
+for example `PRICING_REGIONS='["us-east-1","eu-west-1"]'`.
+
+## Connections and keys
+
+These four have no default; the server does not start without them.
+
+| Variable | File | Meaning |
+|---|---|---|
+| `DATABASE_URL` | file | PostgreSQL 16 or newer, as `postgresql://user:password@host:5432/name`. The server picks the asyncpg driver for the API and psycopg for the price tables. |
+| `REDIS_URL` | file | Redis 7.2 or newer, as `redis://host:6379/0`. Holds sessions, rate limits, job queues and scan progress events. |
+| `SECRET_KEY_ENCRYPTION` | file | One or more Fernet keys, separated by commas. The first encrypts; all of them decrypt, so keys can be rotated by putting the new key first. Generate one with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. |
+| `PUBLIC_BASE_URL` | | The address people open in a browser, such as `https://stackweight.example.com`. Used in invitation links and as the single sign-on redirect base. |
+
+## Sessions and sign-in
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SESSION_IDLE_HOURS` | `12` | A session ends after this many hours without a request (1 to 720). |
+| `SESSION_ABSOLUTE_DAYS` | `7` | A session ends this many days after sign-in, whatever its use (1 to 90). |
+| `LOGIN_ATTEMPTS_PER_WINDOW` | `10` | Sign-in attempts allowed per email and address in one window. |
+| `LOGIN_WINDOW_SECONDS` | `900` | Length of the sign-in rate limit window, in seconds (at least 60). |
+| `MFA_TOKEN_MINUTES` | `5` | How long the second sign-in step stays open after the password was accepted (1 to 30). |
+
+## Uploads, agent submissions and jobs
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MAX_UPLOAD_BYTES` | `209715200` (200 MiB) | Largest zip upload. Bytes are counted while the body arrives; the request ends with 413 as soon as it passes the limit and the partial file is deleted. |
+| `MAX_AGENT_PAYLOAD_BYTES` | `67108864` (64 MiB) | Largest gzip body an agent may send, as sent. |
+| `MAX_AGENT_PAYLOAD_DECOMPRESSED_BYTES` | `536870912` (512 MiB) | Most bytes an agent body may expand to. Checked while decompressing, so a compression bomb stops at this size. |
+| `PARSE_TIMEOUT_SECONDS` | `300` | Time limit of one parse job. A parse that runs longer fails the scan. |
+| `UPLOAD_DIR` | `/data/uploads` | Where uploaded archives and price snapshot files wait for a worker. The API and the workers must share it. Archives are deleted after parsing unless the project keeps uploads. |
+| `EVAL_WORKERS` | `0` | Threads that run interactive evaluations in the API process. `0` means one per CPU. |
+| `EVENTS_RETENTION_HOURS` | `24` | How long the last progress event of a scan is kept in Redis for clients that connect late (1 to 720). |
+| `AGENT_SUBMISSIONS_PER_HOUR` | `30` | Scans one agent key may submit per hour. Further submissions get 429 with `Retry-After`. |
+
+## Pricing
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GCP_PRICING_API_KEY` | none (file) | API key for the Google Cloud Billing Catalog API. GCP prices are not refreshed without it. AWS and Azure need no key. |
+| `PRICING_REFRESH_CRON` | `0 2 * * *` | When the scheduler queues a price refresh, as a five-field cron expression in UTC. |
+| `PRICING_REGIONS` | none | Regions to download prices for. All regions when unset. |
+| `PRICING_KEEP_SNAPSHOTS` | `3` | Snapshots kept per provider, the active one included. Older ones are deleted with their rows after each refresh. |
+| `MAX_PRICE_IMPORT_BYTES` | `4294967296` (4 GiB) | Largest snapshot file accepted by `POST /api/v1/pricing/import`. |
+
+A refresh is refused, and the active prices stay as they were, when any price list service
+has more than 20 percent fewer rows than in the active snapshot. An administrator can force
+it with `force` in the API or `--force` on the command line.
+
+## Single sign-on
+
+Single sign-on is on when `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are all
+set. Setting only some of them is an error.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `OIDC_ISSUER` | none | The provider's issuer URL. Its discovery document is read from `/.well-known/openid-configuration` under it. |
+| `OIDC_CLIENT_ID` | none | The client id registered with the provider. |
+| `OIDC_CLIENT_SECRET` | none (file) | The client secret. |
+| `OIDC_SCOPES` | `["openid","email","profile"]` | Scopes requested. Must include `openid`. |
+| `OIDC_PROVIDER_NAME` | `oidc` | Name stored with each linked identity (1 to 64 characters). Change it only before anyone has signed in. |
+
+## Outgoing mail
+
+Mail is sent when `SMTP_HOST` and `SMTP_FROM` are set. Without them, invitation links are
+returned to the administrator who created the invitation.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SMTP_HOST` | none | Mail server host. |
+| `SMTP_PORT` | `587` | Mail server port. |
+| `SMTP_USERNAME` | none | User name, when the server needs one. |
+| `SMTP_PASSWORD` | none (file) | Password, when the server needs one. |
+| `SMTP_FROM` | none | Sender address. |
+| `SMTP_STARTTLS` | `true` | Upgrade the connection with STARTTLS. |
+
+## Instance
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SELF_SERVICE_ORGS` | `false` | Let any signed-in user create an organisation. When false, only instance administrators can. |
+| `MIGRATE_ON_START` | `true` | Upgrade the database schema when the API starts. Turn it off to run `stackweight-server migrate` yourself. |
+| `METRICS_ALLOWED_CIDRS` | `["127.0.0.1/32"]` | Client networks allowed to read `GET /metrics`. Others get 403. |
+| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`. Logs are JSON on standard output; fields named like passwords, secrets, tokens, keys, cookies and authorization headers, and values shaped like agent keys, are replaced before they are written. |
+
+## Processes
+
+All processes read the same variables.
+
+| Process | Command | Needs internet |
+|---|---|---|
+| API | `uvicorn stackweight_server.main:create_app --factory` | no |
+| Parse and evaluation worker | `dramatiq stackweight_server.jobs.worker --queues default` | no |
+| Pricing worker | `dramatiq stackweight_server.jobs.worker --queues pricing` | yes, to the providers' price lists |
+| Scheduler | `python -m stackweight_server.jobs.scheduler` | no |
+
+The scheduler only queues messages. Only the pricing worker downloads prices.
+
+## Administration commands
+
+```text
+stackweight-server migrate
+stackweight-server create-superadmin --email EMAIL
+stackweight-server pricing import FILE [--force]
+stackweight-server pricing refresh aws|azure|gcp [--force]
+stackweight-server openapi export [--out FILE] [--check]
+```
+
+`pricing import` loads a snapshot file written by the core package and makes it the
+provider's active prices. `pricing refresh` downloads prices in the current process, so run
+it where internet access is allowed. `openapi export` prints or writes the API description.

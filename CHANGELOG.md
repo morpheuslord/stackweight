@@ -138,6 +138,19 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   estimate for the dating-app fixture stack priced with made-up fixture prices.
 - Free resources record why they are free: listed as free by the catalog, or carried by
   their parent.
+- Scan ingestion: zip uploads, gzip agent submissions, background parse and evaluation jobs
+  on Dramatiq, and scan progress as server-sent events.
+- Scan, diagram view, unknowns, scenario, evaluation, compare and CSV or JSON export
+  endpoints. Scenarios use `ETag` and `If-Match`, and a stale edit gets 409 with the
+  current version.
+- Evaluation behind a small engine interface, estimate only for now, with results stored
+  and reused by input hash.
+- Price storage in PostgreSQL: snapshot refresh from the provider price lists, snapshot file
+  import, a scheduler that queues refreshes, `GET /pricing/status`, `POST /pricing/refresh`,
+  `POST /pricing/import`, and the `stackweight-server pricing` commands.
+- The OpenAPI document, with problem responses on every operation, checked in at
+  `apps/web/lib/api/openapi.json` with a CI check, and `stackweight-server openapi export`.
+- Server configuration and HTTP API reference pages.
 
 ### Fixed
 
@@ -161,6 +174,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - Unsafe cookie-authenticated requests need a CSRF token that matches both the cookie and the
   session.
 - Sign-in, second factor, password change and invitation acceptance are rate limited.
+- Uploads and agent payloads are size-limited while they are read; agent payloads are
+  checked against the schema with unknown fields refused, and each agent key is rate
+  limited. Scan failures are recorded as plain messages without traces or file contents.
+- A price refresh that loses more than 20 percent of a service's rows is refused unless
+  forced, and the active prices stay in place.
+- CSV exports prefix text cells that spreadsheets would run as formulas.
 - TOTP secrets are encrypted at rest with Fernet keys from `SECRET_KEY_ENCRYPTION`; each code
   works once.
 - Agent keys are stored as a prefix and a SHA-256 hash and compared in constant time.
