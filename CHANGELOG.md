@@ -160,6 +160,15 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - Container image CI: both images are built and the compose stack is smoke tested on every
   pull request; release tags publish amd64 and arm64 images to GHCR with SBOM and provenance
   attestations and cosign keyless signatures. Dependabot updates the base images.
+- Web app connected to the server: a typed openapi-fetch client that sends the CSRF header
+  on unsafe requests, sign-in with the TOTP step and single sign-on errors, sign-out,
+  session checks that return to the page after signing in, invitation accept, and account
+  settings for password change and TOTP enrolment and removal.
+- Web organisation settings (members, invitations with a copyable link, teams, audit log
+  filtered by actor and action, general settings), the organisation switcher, creating
+  organisations and projects, and project access grants and agent keys, all on the server's
+  endpoints. Controls follow `my_permissions`. Scan, estimate, scenario and definition
+  screens still need mock mode; `docs/getting-started/web.md` lists which screen uses what.
 
 ### Fixed
 

@@ -1,15 +1,97 @@
-# Web app (mock mode)
+# Web app
 
-The web app is built but not connected to a server yet. In mock mode every screen runs on
+The web app in `apps/web` talks to the Stackweight server on its own origin. Screens whose
+endpoints the server serves today use real data. Scans, estimates, scenarios and
+definitions are not served yet, so those screens need mock mode, where every screen runs on
 a sample stack (a dating app on AWS) and is labelled "Mock data".
+
+## Run it against a server
+
+In production Caddy serves the web app and routes `/api` to the server on the same origin,
+so the session cookie stays first-party. For development, start the server on port 8000
+and point the dev server at it:
 
 ```sh
 cd apps/web
 pnpm install --frozen-lockfile
+STACKWEIGHT_API_URL=http://localhost:8000 pnpm dev
+```
+
+The dev server forwards `/api/*` to `STACKWEIGHT_API_URL`. Open the app at
+`http://localhost:3000`, not at an IP address: the session cookies are `Secure`, and
+browsers accept those over plain HTTP only on `localhost`.
+
+Set the server's `PUBLIC_BASE_URL` to the web app's address (here
+`http://localhost:3000`). The server builds invitation links and single sign-on redirects
+from it.
+
+| Variable | Where | Meaning |
+| --- | --- | --- |
+| `STACKWEIGHT_API_URL` | dev server only | Forward `/api` to a server on another port. |
+| `NEXT_PUBLIC_STACKWEIGHT_SSO_LABEL` | build time | Label of the single sign-on button, for example `Company SSO`. Set it when the server has OIDC configured; unset means no button. The server has no endpoint that says whether OIDC is on. |
+| `NEXT_PUBLIC_STACKWEIGHT_MOCK` | build time | `1` serves fixture data and calls no server. |
+
+## Which screens use the API
+
+| Screen | Path | Data |
+| --- | --- | --- |
+| Sign in, with the single sign-on button and its error messages | `/sign-in` | API |
+| Code step (TOTP or a recovery code), after a password or single sign-on | `/sign-in/totp` | API |
+| Create a first organisation, or open the first one you belong to | `/` | API |
+| Invitation accept, signed in or by creating an account | `/invite/{token}` | API |
+| Account: password change, TOTP enrolment and removal, sign out | `/account` | API |
+| Organisation switcher and account menu in the header | every signed-in page | API |
+| Organisation settings: members, invitations, teams, audit log, general settings | `/{org}/settings` | API |
+| Project list and New project | `/{org}/projects` | API. Estimates, coverage and bottlenecks stay empty until scans are served. |
+| Project home | `/{org}/p/{project}` | Project, agent setup and agent keys from the API. The scan list is empty, and an upload says the server does not serve uploads yet. |
+| Project access grants, agent keys and recent changes | `/{org}/p/{project}/settings` | API |
+| Scan workspace: diagram, lenses, inspector, drivers, charts, coverage | `/{org}/p/{project}/scans/{scan}` | Mock only |
+| Definitions editor | `/{org}/p/{project}/definitions` | Mock only |
+
+Outside mock mode, a screen that needs an endpoint the server does not serve yet says so
+and names `NEXT_PUBLIC_STACKWEIGHT_MOCK=1`.
+
+## Sessions and CSRF
+
+- `POST /api/v1/auth/login` answers with a session, or with `{mfa_required, mfa_token}`
+  when a second factor is on. The token is kept in session storage for the code step and
+  removed after it. After single sign-on the server keeps the challenge in its own cookie,
+  so the code step sends none.
+- Single sign-on failures come back as `/sign-in?sso_error=<code>`. The sign-in page shows
+  a sentence for each code the server sends (`invalid_state`, `provider_error`,
+  `email_not_verified`, `no_account`).
+- The server sets `sw_session` (HttpOnly) and `sw_csrf`. Every unsafe request carries the
+  `sw_csrf` value in the `X-CSRF-Token` header.
+- `proxy.ts` sends a browser without `sw_session` to sign-in before a signed-in page
+  renders. The server checks the session on every request. Any 401 outside the sign-in
+  endpoints sends the browser to `/sign-in?next=<page>`, and it comes back after signing
+  in. `next` accepts same-site paths only.
+- A session started while an organisation requires TOTP and none is set up may only enrol
+  one, so the app opens `/account?enrol=1` until that is done.
+- Signing out clears every cached answer in the browser.
+- Controls follow the `my_permissions` lists the server returns for organisations and
+  projects. The server still enforces every check.
+
+## The API layer
+
+`lib/api/client.ts` is an [openapi-fetch](https://openapi-ts.dev/openapi-fetch/) client
+typed by the server's OpenAPI document. Types come from one import site,
+`lib/api/paths.ts`. Until the server commits its own export, that file points at an interim
+copy generated from the server on `main`. When the export lands, `paths.ts` points at the
+generated file and the interim one is deleted. Hooks in `lib/api/hooks` call one
+`ApiSource` interface (`lib/api/source.ts`), backed by the HTTP source or the mock source,
+so no screen calls `fetch` directly.
+
+## Mock mode
+
+```sh
+cd apps/web
 NEXT_PUBLIC_STACKWEIGHT_MOCK=1 pnpm dev
 ```
 
 Sign in with any email and the password `correct horse battery staple`. An email that
-starts with `totp@` gets the code step; the code is `246810`.
+starts with `totp@` gets the code step; the code is `246810`. The invitation link
+`/invite/inv-mock-token-0001` works. Organisation settings, account settings and project
+access change the fixtures in memory until the page reloads.
 
 The design direction and tokens are described in `apps/web/DESIGN.md` in the repository.

@@ -70,11 +70,12 @@ runs on your own hardware.
 - **Expression engine.** A CEL wrapper with source length, nesting and cost limits, no I/O
   functions, and unknown propagation. Cost models and load definitions will use it.
 - **Units.** Size and duration literals (`2KiB`, `500ms`) and the 730-hour month.
-- **Web app (mock data only).** Sign-in, projects, project home with uploads and agent
-  setup, the scan workspace (infrastructure diagram with nested zones and security group
-  hulls, load, cost, bottleneck and division lenses, inspector, drivers panel, charts dock),
-  the coverage and unknowns drawer, the definitions editor, and project access settings. It
-  is not connected to a server yet; every screen runs on fixture data and says so.
+- **Web app.** Sign-in with TOTP and single sign-on, invitations, account and organisation
+  settings (members, invitations, teams, audit log), projects, access grants and agent keys
+  run against the server. The scan workspace (infrastructure diagram with nested zones and
+  security group hulls, load, cost, bottleneck and division lenses, inspector, drivers
+  panel, charts dock), the coverage and unknowns drawer and the definitions editor run on
+  fixture data in mock mode until the server serves scans.
 
 ## Try it
 
