@@ -13,6 +13,7 @@ from support.fixture_snapshot import (
 from typer.testing import CliRunner
 
 from stackweight.cli.app import app
+from stackweight.cli.estimate_table import render_table
 from stackweight.estimate.model import Estimate, ResourceState
 
 PARSED = DATING_APP_STACK / "expected.parsed.json"
@@ -209,3 +210,31 @@ def test_unwritable_out_exits_1(snapshot: Path, tmp_path: Path) -> None:
 )
 def test_usage_errors_exit_2(args: list[str]) -> None:
     assert run(*args).exit_code == 2
+
+
+def test_usage_file_that_is_not_utf8_exits_1(snapshot: Path, tmp_path: Path) -> None:
+    usage = tmp_path / "usage.yaml"
+    usage.write_bytes(b"\xff\xfe\x00")
+    result = run(str(PARSED), "--prices", str(snapshot), "--usage", str(usage))
+    assert result.exit_code == 1
+    assert f"cannot read {usage}" in result.stderr
+
+
+def test_catalog_problems_are_listed_and_counted(snapshot: Path, tmp_path: Path) -> None:
+    catalog = tmp_path / "catalog"
+    (catalog / "aws").mkdir(parents=True)
+    for n in range(7):
+        (catalog / "aws" / f"stray{n}.txt").write_text("x")
+    result = run(str(PARSED), "--prices", str(snapshot), "--catalog", str(catalog))
+    assert result.exit_code == 1
+    assert "has problems: " in result.stderr
+    assert "(and 2 more)" in result.stderr
+
+
+def test_table_without_range_or_snapshots() -> None:
+    golden = Estimate.model_validate_json(GOLDEN.read_text(encoding="utf-8"))
+    bare = golden.model_copy(update={"range_usd": None, "snapshot_ids": {}})
+    text = render_table(bare)
+    assert "Range:" not in text
+    assert "Prices:" not in text
+    assert text.endswith("\n")
