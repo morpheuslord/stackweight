@@ -45,6 +45,8 @@ These four have no default; the server does not start without them.
 | `UPLOAD_DIR` | `/data/uploads` | Where uploaded archives and price snapshot files wait for a worker. The API and the workers must share it. Archives are deleted after parsing unless the project keeps uploads. |
 | `EVAL_WORKERS` | `0` | Worker processes (or threads, with `EVAL_PROCESSES=false`) that run interactive evaluations for the API. `0` means one per CPU. |
 | `EVAL_PROCESSES` | `true` | Run interactive evaluations in a pool of worker processes, each with its own price cache and database connection. `false` runs them in threads of the API process. |
+| `MAX_BENCHMARK_IMPORT_BYTES` | `8388608` (8 MiB) | Largest benchmark result file a project may import (16 MiB at most). Larger files get 413. The whole request also stays under `MAX_REQUEST_BODY_BYTES`. |
+| `MAX_DEFINITIONS_BYTES` | `1048576` (1 MiB) | Largest definition set source. Larger sources get 413. |
 | `EVENTS_RETENTION_HOURS` | `24` | How long the last progress event of a scan is kept in Redis for clients that connect late (1 to 720). |
 | `AGENT_SUBMISSIONS_PER_HOUR` | `30` | Scans one agent key may submit per hour. Further submissions get 429 with `Retry-After`. |
 

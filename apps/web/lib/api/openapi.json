@@ -4590,6 +4590,899 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/definition-sets": {
+      "get": {
+        "tags": [
+          "definitions"
+        ],
+        "summary": "List definition sets",
+        "description": "Return the project's definition sets by name.",
+        "operationId": "list_definition_sets_api_v1_projects__project_id__definition_sets_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DefinitionSetOut"
+                  },
+                  "title": "Response List Definition Sets Api V1 Projects  Project Id  Definition Sets Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "definitions"
+        ],
+        "summary": "Create a definition set",
+        "description": "Compile the YAML and store it as version 1 of a new set.",
+        "operationId": "create_definition_set_api_v1_projects__project_id__definition_sets_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefinitionSetCreateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefinitionSetOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The name is taken",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The source is larger than MAX_DEFINITIONS_BYTES",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/definition-sets/validate": {
+      "post": {
+        "tags": [
+          "definitions"
+        ],
+        "summary": "Validate definitions without saving",
+        "description": "Compile the YAML and return every error and warning; nothing is stored.\n\nWith ``scan_id``, relation targets that match no resource of that scan are warnings.",
+        "operationId": "validate_definitions_api_v1_definition_sets_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefinitionValidateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefinitionValidationOut"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The source is larger than MAX_DEFINITIONS_BYTES",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/definition-sets/{set_id}": {
+      "get": {
+        "tags": [
+          "definitions"
+        ],
+        "summary": "Get a definition set",
+        "description": "Return a definition set with its newest version.",
+        "operationId": "get_definition_set_api_v1_definition_sets__set_id__get",
+        "parameters": [
+          {
+            "name": "set_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Set Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefinitionSetOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "definitions"
+        ],
+        "summary": "Save a new version of a definition set",
+        "description": "Compile the YAML and store it as the next version; earlier versions are kept.",
+        "operationId": "put_definition_set_api_v1_definition_sets__set_id__put",
+        "parameters": [
+          {
+            "name": "set_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Set Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefinitionSetPutIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefinitionSetOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A concurrent save or a taken name",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The source is larger than MAX_DEFINITIONS_BYTES",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/definition-sets/{set_id}/versions/{version}": {
+      "get": {
+        "tags": [
+          "definitions"
+        ],
+        "summary": "Get a version of a definition set",
+        "description": "Return one saved version with its YAML.",
+        "operationId": "get_definition_version_api_v1_definition_sets__set_id__versions__version__get",
+        "parameters": [
+          {
+            "name": "set_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Set Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefinitionVersionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/benchmarks": {
+      "get": {
+        "tags": [
+          "benchmarks"
+        ],
+        "summary": "List the benchmark library",
+        "description": "Return the shipped benchmark entries with their sources.",
+        "operationId": "list_library_api_v1_benchmarks_get",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Resource type, as aws_instance",
+              "title": "Type"
+            },
+            "description": "Resource type, as aws_instance"
+          },
+          {
+            "name": "dimension",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Dimension"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Capacity dimension",
+              "title": "Dimension"
+            },
+            "description": "Capacity dimension"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BenchmarkEntry"
+                  },
+                  "title": "Response List Library Api V1 Benchmarks Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/benchmarks": {
+      "get": {
+        "tags": [
+          "benchmarks"
+        ],
+        "summary": "List a project's benchmarks",
+        "description": "Return the project's imported results first, then the library entries under them.",
+        "operationId": "list_project_benchmarks_api_v1_projects__project_id__benchmarks_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Resource type, as aws_instance",
+              "title": "Type"
+            },
+            "description": "Resource type, as aws_instance"
+          },
+          {
+            "name": "dimension",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Dimension"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Capacity dimension",
+              "title": "Dimension"
+            },
+            "description": "Capacity dimension"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectBenchmarkOut"
+                  },
+                  "title": "Response List Project Benchmarks Api V1 Projects  Project Id  Benchmarks Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/benchmarks/import": {
+      "post": {
+        "tags": [
+          "benchmarks"
+        ],
+        "summary": "Import benchmark results",
+        "description": "Read pgbench or sysbench text, a k6 JSON summary or JMeter CSV as the project's results.\n\nThe figures become ``user_measured`` entries that override the library for resources\nmatching ``match``. Importing the same run again replaces its entries.",
+        "operationId": "import_benchmarks_api_v1_projects__project_id__benchmarks_import_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_benchmarks_api_v1_projects__project_id__benchmarks_import_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkImportOut"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is larger than MAX_BENCHMARK_IMPORT_BYTES",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/benchmarks/{entry_id}": {
+      "delete": {
+        "tags": [
+          "benchmarks"
+        ],
+        "summary": "Delete an imported benchmark entry",
+        "description": "Remove one of the project's imported entries; library entries cannot be removed.",
+        "operationId": "delete_project_benchmark_api_v1_projects__project_id__benchmarks__entry_id__delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "title": "Entry Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/pricing/status": {
       "get": {
         "tags": [
@@ -5171,6 +6064,162 @@
           "not_assessable"
         ]
       },
+      "BenchmarkEntry": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "match": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JSONValue-Output"
+            },
+            "type": "object",
+            "title": "Match"
+          },
+          "dimension": {
+            "$ref": "#/components/schemas/Dimension"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
+          "formula": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula"
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Unit"
+          },
+          "scope": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Scope",
+            "default": "per_resource"
+          },
+          "method": {
+            "$ref": "#/components/schemas/Method"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "conditions": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conditions"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "match",
+          "dimension",
+          "unit",
+          "method",
+          "source"
+        ],
+        "title": "BenchmarkEntry",
+        "description": "One capacity figure and the configurations it applies to.\n\nAttributes:\n    id: Unique id, such as ``aws.s3.put_requests_per_prefix``.\n    match: Keys a resource must equal: ``provider``, ``type``, ``region`` (the resource's\n        placement) and any attribute, such as ``instance_class``.\n    dimension: The capacity dimension.\n    capacity: The figure, in ``unit``; None when ``formula`` is set.\n    formula: CEL over ``spec`` and ``attrs`` giving the figure; only for ``derived``.\n    unit: The figure's unit, matching the dimension's unit.\n    scope: What the figure is per, such as ``per_resource`` or ``per_prefix``.\n    method: How the figure was obtained.\n    source: Where it comes from.\n    conditions: Test conditions, for measured figures.\n    notes: Anything else a reader should know."
+      },
+      "BenchmarkImportOut": {
+        "properties": {
+          "tool": {
+            "$ref": "#/components/schemas/Tool"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/BenchmarkEntry"
+            },
+            "type": "array",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tool",
+          "entries"
+        ],
+        "title": "BenchmarkImportOut",
+        "description": "The entries an import stored."
+      },
+      "Body_import_benchmarks_api_v1_projects__project_id__benchmarks_import_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "The tool's output"
+          },
+          "tool": {
+            "$ref": "#/components/schemas/Tool"
+          },
+          "match": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Match",
+            "description": "JSON object naming the tested configuration, as {\"provider\": \"aws\", \"type\": \"aws_db_instance\", \"instance_class\": \"db.r6g.large\"}"
+          },
+          "retrieved": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieved",
+            "description": "Day of the run; today if omitted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "tool",
+          "match"
+        ],
+        "title": "Body_import_benchmarks_api_v1_projects__project_id__benchmarks_import_post"
+      },
       "Bottleneck": {
         "properties": {
           "address": {
@@ -5435,6 +6484,265 @@
         "title": "Coverage",
         "description": "How much of the stack is priced.\n\nAttributes:\n    counts: Resources per state; every state is present.\n    unpriced_reasons: Unpriced resources per :class:`UnpricedReason` value.\n    score: ``(priced + priced_with_assumptions + free) / (total - excluded)``; 1.0 when\n        every resource is excluded or there are none."
       },
+      "DefinitionSetCreateIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "source_yaml": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Source Yaml",
+            "description": "The definition set as YAML."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "source_yaml"
+        ],
+        "title": "DefinitionSetCreateIn",
+        "description": "A new definition set and the YAML of its first version."
+      },
+      "DefinitionSetOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DefinitionVersionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/DefinitionVersionSummary"
+            },
+            "type": "array",
+            "title": "Versions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "name",
+          "created_at",
+          "updated_at",
+          "latest",
+          "versions"
+        ],
+        "title": "DefinitionSetOut",
+        "description": "A definition set: its newest version in full and a list of every version."
+      },
+      "DefinitionSetPutIn": {
+        "properties": {
+          "source_yaml": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Source Yaml",
+            "description": "The definition set as YAML."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_yaml"
+        ],
+        "title": "DefinitionSetPutIn",
+        "description": "The YAML of the next version, and optionally a new name."
+      },
+      "DefinitionValidateIn": {
+        "properties": {
+          "source_yaml": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Source Yaml",
+            "description": "The definition set as YAML."
+          },
+          "scan_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_yaml"
+        ],
+        "title": "DefinitionValidateIn",
+        "description": "Definitions to check without saving; with ``scan_id`` targets are checked too."
+      },
+      "DefinitionValidationOut": {
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "title": "Valid"
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/Diagnostic"
+            },
+            "type": "array",
+            "title": "Diagnostics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "valid",
+          "diagnostics"
+        ],
+        "title": "DefinitionValidationOut",
+        "description": "The outcome of validating definitions without saving them."
+      },
+      "DefinitionVersionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "set_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Set Id"
+          },
+          "source_yaml": {
+            "type": "string",
+            "title": "Source Yaml"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Diagnostic"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "created_at",
+          "created_by",
+          "set_id",
+          "source_yaml",
+          "warnings"
+        ],
+        "title": "DefinitionVersionOut",
+        "description": "One saved version with its YAML and the warnings found when it was saved."
+      },
+      "DefinitionVersionSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "created_at",
+          "created_by"
+        ],
+        "title": "DefinitionVersionSummary",
+        "description": "One saved version, without its source."
+      },
       "Delta": {
         "properties": {
           "key": {
@@ -5527,6 +6835,30 @@
         ],
         "title": "Diagnostic",
         "description": "One problem found in a definition set.\n\nAttributes:\n    level: ``error`` stops the set from being saved; ``warning`` does not.\n    path: Where the problem is, such as ``actions.send_message.rate``.\n    message: What is wrong, in plain words."
+      },
+      "Dimension": {
+        "type": "string",
+        "enum": [
+          "api_request_per_s",
+          "db_read_per_s",
+          "db_write_per_s",
+          "cache_read_per_s",
+          "cache_write_per_s",
+          "object_put_per_s",
+          "object_get_per_s",
+          "queue_message_per_s",
+          "function_invocation_per_s",
+          "function_ms_per_s",
+          "push_notification_per_s",
+          "log_bytes_per_s",
+          "network_bps",
+          "cpu_ms_per_s",
+          "memory_mb",
+          "connections",
+          "storage_bytes"
+        ],
+        "title": "Dimension",
+        "description": "Capacity dimensions that operations put demand on and benchmarks give capacity for."
       },
       "DisplayCurrency-Input": {
         "properties": {
@@ -7070,6 +8402,34 @@
         "title": "PricingAdjustments",
         "description": "A project's pricing settings.\n\nAttributes:\n    discount_pct: Percentage off per provider (0 to 100), applied after commitments.\n    commitments: Savings plans or reserved capacity, at most one per provider and kind.\n    range_low: Usage multiplier for the low end of the range.\n    range_high: Usage multiplier for the high end of the range.\n    display: The display currency, if any."
       },
+      "ProjectBenchmarkOut": {
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "library",
+              "project"
+            ],
+            "title": "Scope"
+          },
+          "shadowed": {
+            "type": "boolean",
+            "title": "Shadowed",
+            "description": "A project entry applies wherever this library entry applies."
+          },
+          "entry": {
+            "$ref": "#/components/schemas/BenchmarkEntry"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scope",
+          "shadowed",
+          "entry"
+        ],
+        "title": "ProjectBenchmarkOut",
+        "description": "A benchmark entry as a project sees it."
+      },
       "ProjectCreateIn": {
         "properties": {
           "name": {
@@ -8569,6 +9929,15 @@
         ],
         "title": "TimeOfDayPoint",
         "description": "Load at one hour of an average day.\n\nAttributes:\n    hour: The hour, 0 to 23.\n    scale: The hour's multiplier of average load.\n    util_peak_max: The highest utilisation at that hour among assessable pairs; None\n        when no pair is assessable.\n    top_address: The resource with that utilisation."
+      },
+      "Tool": {
+        "type": "string",
+        "enum": [
+          "pgbench",
+          "sysbench",
+          "k6",
+          "jmeter"
+        ]
       },
       "Totals": {
         "properties": {

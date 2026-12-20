@@ -114,6 +114,8 @@ class Settings(BaseSettings):
     upload_dir: Path = Path("/data/uploads")
     eval_workers: int = Field(default=0, ge=0)
     eval_processes: bool = True
+    max_benchmark_import_bytes: int = Field(default=8_388_608, ge=1, le=16_777_216)
+    max_definitions_bytes: int = Field(default=1_048_576, ge=1024)
     events_retention_hours: int = Field(default=24, ge=1, le=24 * 30)
 
     # Pricing.
