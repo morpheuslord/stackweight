@@ -42,6 +42,7 @@ from stackweight_server.jobs.runtime import default_evaluator
 from stackweight_server.logging import configure_logging
 from stackweight_server.metrics import Metrics, MetricsMiddleware
 from stackweight_server.middleware import RequestContextMiddleware
+from stackweight_server.openapi import install_openapi
 from stackweight_server.problems import install_problem_handlers
 from stackweight_server.services.mailer import create_mailer
 from stackweight_server.settings import Settings
@@ -124,6 +125,7 @@ def create_app(
         redoc_url=None,
     )
     install_problem_handlers(app)
+    install_openapi(app)
     app.include_router(health.router)
     app.include_router(auth.router, prefix=API_PREFIX)
     app.include_router(mfa.router, prefix=API_PREFIX)

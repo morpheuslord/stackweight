@@ -131,6 +131,39 @@ def pricing_refresh(
         raise typer.Exit(code=1) from exc
 
 
+openapi_app = typer.Typer(help="The OpenAPI document.", no_args_is_help=True)
+app.add_typer(openapi_app, name="openapi")
+
+
+@openapi_app.command("export")
+def openapi_export(
+    out: Annotated[
+        Path | None, typer.Option(help="Write to this file instead of standard output.")
+    ] = None,
+    check: Annotated[
+        bool, typer.Option(help="Exit with 1 when --out differs from the current document.")
+    ] = False,
+) -> None:
+    """Print or write the OpenAPI document of this server version."""
+    from stackweight_server.openapi import render_openapi
+
+    text = render_openapi()
+    if out is None:
+        if check:
+            raise typer.BadParameter("--check needs --out.", param_hint="--check")
+        typer.echo(text, nl=False)
+        return
+    if check:
+        current = out.read_text(encoding="utf-8") if out.exists() else ""
+        if current != text:
+            typer.echo(f"{out} is out of date. Run: stackweight-server openapi export --out {out}")
+            raise typer.Exit(code=1)
+        typer.echo(f"{out} is current.")
+        return
+    out.write_text(text, encoding="utf-8")
+    typer.echo(f"Wrote {out}.")
+
+
 def main() -> None:
     """Run the command line."""
     app()
