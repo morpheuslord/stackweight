@@ -52,6 +52,9 @@ jobs:
           uv run pytest packages/core/tests tests
           --cov=stackweight --cov-report=term --cov-report=xml:coverage-core.xml
           --cov-fail-under=90 -m "not perf"
+      # The live-editing budget (500 resources under 300 ms); timings mean nothing under coverage.
+      - name: Core performance tests
+        run: uv run pytest packages/core/tests -q -m perf
 
   test-server:
     name: Server tests
@@ -162,7 +165,7 @@ jobs:
         working-directory: apps/web
     env:
       NEXT_TELEMETRY_DISABLED: "1"
-      # The web app is not wired to the server yet; builds and tests use fixture data.
+      # Unit tests and this build check use mock mode (fixture data), so no server is needed.
       NEXT_PUBLIC_STACKWEIGHT_MOCK: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
