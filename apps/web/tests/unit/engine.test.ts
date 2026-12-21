@@ -21,6 +21,7 @@ describe("mock evaluator (fixture behaviour the screens rely on)", () => {
       load_inputs: {
         drivers: { users: 1000, messages_per_user: 1, images_per_user: 1 },
         peak_factor: 3,
+        scale: 1,
         definition_set_version_id: null,
         time_profile: null,
       },

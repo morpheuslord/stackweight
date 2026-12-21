@@ -83,7 +83,8 @@ export function evaluateMock(
   graph: GraphView,
 ): Evaluation {
   const drivers = { ...BASE_DRIVERS, ...input.load_inputs.drivers };
-  const pf = input.load_inputs.peak_factor;
+  // Without a scenario value, the mock definition set's peak_factor driver (2) applies.
+  const pf = input.load_inputs.peak_factor ?? input.load_inputs.drivers.peak_factor ?? 2;
   const users = drivers.users;
   const rates: Rates = {
     send_message: users * drivers.messages_per_user,
@@ -250,12 +251,7 @@ export function evaluateMock(
       division: divisionMock(resources, rates, estimate.resources),
       sweep: sweepMock(bottlenecks, users, estimate),
       time_profile:
-        input.load_inputs.time_profile === "evening_peak"
-          ? Array.from({ length: 24 }, (_, hour) => ({
-              hour,
-              factor: 0.25 + 0.75 * Math.exp(-((hour - 21) ** 2) / 8),
-            }))
-          : null,
+        input.load_inputs.time_profile?.map((factor, hour) => ({ hour, factor })) ?? null,
     },
   };
 }
@@ -446,7 +442,7 @@ function divisionMock(
     }
   }
   return {
-    drivers: [...new Set(links.map((l) => l.driver))],
+    drivers: [...new Set(links.flatMap((l) => (l.driver === null ? [] : [l.driver])))],
     actions: [...new Set(links.map((l) => l.action))],
     resources: [...new Set(links.map((l) => l.resource))],
     links,
@@ -473,7 +469,7 @@ function sweepMock(bottlenecks: Bottleneck[], users: number, est: Evaluation["es
     series: top.map((b) => ({
       address: b.address,
       dimension: b.dimension,
-      utilisation: scales.map((s) => b.utilisation * s),
+      utilisation: scales.map((s) => (b.utilisation ?? 0) * s),
     })),
     monthly_cost: scales.map((s) => fixed + usage * s),
   };

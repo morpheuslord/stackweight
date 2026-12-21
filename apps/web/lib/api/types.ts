@@ -229,14 +229,17 @@ export interface Bottleneck {
   rank: number;
   address: string;
   dimension: string;
-  utilisation: number;
+  /** Utilisation at peak; null when demand meets a capacity of zero (unbounded). */
+  utilisation: number | null;
   /** Driver multiplier where utilisation reaches 1.0, null if it never does in the sweep. */
   saturation_scale: number | null;
+  /** The users driver at saturation, when the result names it; null otherwise. */
   saturation_driver_value: number | null;
 }
 
 export interface DivisionLink {
-  driver: string;
+  /** The driver behind the action, null when the result does not attribute one. */
+  driver: string | null;
   action: string;
   resource: string;
   ops_per_second: number;
@@ -261,7 +264,8 @@ export interface Sweep {
   base_value: number;
   scales: number[];
   series: SweepSeries[];
-  monthly_cost: number[];
+  /** Monthly cost at each scale; null where cost was not computed. */
+  monthly_cost: (number | null)[];
 }
 
 export interface DriverValue {
@@ -299,10 +303,15 @@ export interface Evaluation {
 /* ---------- Scenarios (section 11) ---------- */
 
 export interface LoadInputs {
+  /** Driver values that replace the definition's, in each driver's own units. */
   drivers: Record<string, number>;
-  peak_factor: number;
+  /** Peak load as a multiple of average; null uses the definition's peak_factor driver, or 1. */
+  peak_factor: number | null;
+  /** Multiplies every count driver except peak_factor. */
+  scale: number;
   definition_set_version_id: string | null;
-  time_profile: string | null;
+  /** 24 hourly multipliers of average load that average 1.0; null for a flat day. */
+  time_profile: number[] | null;
 }
 
 export interface Scenario {

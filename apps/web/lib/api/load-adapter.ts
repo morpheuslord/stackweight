@@ -1,0 +1,286 @@
+/**
+ * Turns the server's load result (`EvaluationOut.load`, the core engine's LoadResult) and
+ * sweep into the load view the lenses, charts and inspector draw from. Pure functions.
+ *
+ * The server's result keys demand by resource and dimension, lists bottlenecks with
+ * saturation scales, and records every figure in a derivation trace. Driver values and action
+ * rates have no field of their own there, so they are read from the trace nodes the engine
+ * adds for them ("driver <name>: ..." and "action <name> rate"). The division matrix does not
+ * say which driver caused an action, so division links carry no driver.
+ */
+import { count } from "../format";
+import type {
+  Benchmark,
+  Bottleneck,
+  DimensionLoad,
+  Division,
+  DivisionLink,
+  DriverValue,
+  EdgeLoad,
+  LoadResult,
+  ResourceLoad,
+  Schema,
+  Sweep,
+  TraceNode,
+} from "./types";
+
+type ServerLoad = Schema<"LoadResult">;
+type ServerTrace = ServerLoad["trace"];
+type ServerUtilisation = Schema<"Utilisation">;
+type ServerSweep = Schema<"Sweep">;
+
+/** Deepest trace level shown in the "why" panel; deeper nodes are cut. */
+const MAX_TRACE_DEPTH = 12;
+
+const DRIVER_LABEL = /^driver ([^\s:]+): /;
+const ACTION_LABEL = /^action (.+) rate$/;
+
+/** A number from a decimal string, or null. */
+function decimal(value: string | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** An empty load result, for evaluations the load engine did not run on. */
+export function emptyLoad(peakFactor: number): LoadResult {
+  return {
+    drivers: [],
+    actions: {},
+    peak_factor: peakFactor,
+    resources: {},
+    edges: {},
+    bottlenecks: [],
+    division: { drivers: [], actions: [], resources: [], links: [] },
+    sweep: null,
+    time_profile: null,
+  };
+}
+
+function benchmarkOf(u: ServerUtilisation): Benchmark | null {
+  const c = u.capacity;
+  return c ? { id: c.entry_id, label: c.source.title, url: c.source.url ?? null } : null;
+}
+
+/** Each benchmark entry id the result uses, with its source, for trace references. */
+function benchmarkSources(utils: ServerUtilisation[]): Map<string, Benchmark> {
+  const out = new Map<string, Benchmark>();
+  for (const u of utils) {
+    const b = benchmarkOf(u);
+    if (b) out.set(b.id, b);
+  }
+  return out;
+}
+
+/** The derivation under one trace node, as nested nodes. */
+export function traceTree(
+  trace: ServerTrace,
+  id: string,
+  sources: ReadonlyMap<string, Benchmark> = new Map(),
+  depth = 0,
+): TraceNode | null {
+  const node = trace[id];
+  if (!node) return null;
+  const ref = node.ref ?? null;
+  const benchmark = ref ? sources.get(ref) : undefined;
+  const children =
+    depth >= MAX_TRACE_DEPTH
+      ? []
+      : (node.children ?? [])
+          .map((child) => traceTree(trace, child, sources, depth + 1))
+          .filter((child): child is TraceNode => child !== null);
+  return {
+    label: node.label,
+    value: node.value,
+    unit: node.unit,
+    expression: node.expression ?? null,
+    source: benchmark
+      ? { label: benchmark.label, url: benchmark.url }
+      : ref
+        ? { label: ref, url: null }
+        : null,
+    children,
+  };
+}
+
+/** Driver values as the engine used them: counts as given, rates per second. */
+export function driversFromTrace(trace: ServerTrace): DriverValue[] {
+  const out: DriverValue[] = [];
+  for (const node of Object.values(trace)) {
+    const name = DRIVER_LABEL.exec(node.label)?.[1];
+    if (!name || node.value === null) continue;
+    const rate = node.unit.startsWith("/s");
+    const per = rate ? (/^\/s per (.+)$/.exec(node.unit)?.[1] ?? null) : null;
+    out.push({
+      name,
+      kind: rate ? "rate" : "count",
+      value: node.value,
+      unit: node.unit,
+      per,
+      every: rate ? "second" : null,
+      per_second: rate ? node.value : null,
+    });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Each action's rate in events per second at average load. */
+export function actionsFromTrace(trace: ServerTrace): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const node of Object.values(trace)) {
+    const name = ACTION_LABEL.exec(node.label)?.[1];
+    if (name && node.unit === "events/s" && node.value !== null) out[name] = node.value;
+  }
+  return out;
+}
+
+function dimensionLoad(
+  u: ServerUtilisation,
+  trace: ServerTrace,
+  sources: ReadonlyMap<string, Benchmark>,
+): DimensionLoad {
+  const assessable = u.band !== "not_assessable";
+  return {
+    dimension: u.dimension,
+    unit: u.capacity?.unit ?? trace[u.demand.trace_id]?.unit ?? "",
+    demand_expected: u.demand.per_s_avg,
+    demand_peak: u.demand.per_s_peak,
+    capacity: u.capacity?.value ?? null,
+    utilisation: assessable ? u.util_peak : null,
+    benchmark: benchmarkOf(u),
+    reason: u.reason ?? null,
+    trace: traceTree(trace, u.trace_id ?? u.demand.trace_id, sources),
+  };
+}
+
+function resourceLoads(load: ServerLoad, sources: ReadonlyMap<string, Benchmark>) {
+  const out: Record<string, ResourceLoad> = {};
+  for (const u of load.utilisation) {
+    const r = (out[u.address] ??= { address: u.address, dimensions: [], peak_utilisation: null });
+    const d = dimensionLoad(u, load.trace, sources);
+    r.dimensions.push(d);
+    if (
+      d.utilisation !== null &&
+      (r.peak_utilisation === null || d.utilisation > r.peak_utilisation)
+    )
+      r.peak_utilisation = d.utilisation;
+  }
+  return out;
+}
+
+function isRateMap(value: unknown): value is Record<string, number> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((v) => typeof v === "number")
+  );
+}
+
+/**
+ * Data flow edges, with the operation rate the target handles. The id follows the graph
+ * view's edge ids (`from->to:kind`, then `#n` for repeats).
+ */
+function edgeLoads(load: ServerLoad): Record<string, EdgeLoad> {
+  const out: Record<string, EdgeLoad> = {};
+  const seen = new Map<string, number>();
+  for (const e of load.routing.edges) {
+    const base = `${e.from}->${e.to}:${e.kind}`;
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    const id = n === 0 ? base : `${base}#${String(n)}`;
+    const operation = e.attribute ?? "";
+    const rates = load.routing.op_rates[`${e.to}|${operation}`];
+    const byAction = isRateMap(rates) ? rates : {};
+    const ops = Object.values(byAction).reduce((s, v) => s + v, 0);
+    out[id] = {
+      edge_id: id,
+      operation,
+      ops_per_second: ops,
+      by_action: byAction,
+      monthly_cost: null,
+      label: `${count(ops)} ${operation}/s`,
+    };
+  }
+  return out;
+}
+
+function bottlenecks(load: ServerLoad): Bottleneck[] {
+  return load.bottlenecks.map((b) => ({
+    rank: b.rank,
+    address: b.address,
+    dimension: b.dimension,
+    utilisation: b.util_peak,
+    saturation_scale: b.saturation_scale ?? null,
+    saturation_driver_value: null,
+  }));
+}
+
+function division(load: ServerLoad): Division {
+  const { actions, resources, ops_per_s: ops, usd_per_month: usd } = load.division;
+  const links: DivisionLink[] = [];
+  actions.forEach((action, i) => {
+    resources.forEach((resource, j) => {
+      const rate = ops[i]?.[j] ?? 0;
+      if (rate <= 0) return;
+      links.push({
+        driver: null,
+        action,
+        resource,
+        ops_per_second: rate,
+        monthly_cost: decimal(usd?.[i]?.[j]) ?? 0,
+      });
+    });
+  });
+  return { drivers: [], actions, resources, links };
+}
+
+/** Splits a `"<address>|<dimension>"` key at its last bar. */
+function splitPair(key: string): [string, string] {
+  const at = key.lastIndexOf("|");
+  return at < 0 ? [key, ""] : [key.slice(0, at), key.slice(at + 1)];
+}
+
+/** The server's sweep as one series per resource and dimension, against the driver scale. */
+export function toSweep(sweep: ServerSweep | null | undefined): Sweep | null {
+  if (!sweep || sweep.points.length === 0) return null;
+  const keys = [...new Set(sweep.points.flatMap((p) => Object.keys(p.util_peak)))].sort();
+  return {
+    driver: "driver scale",
+    base_value: 1,
+    scales: sweep.points.map((p) => p.scale),
+    series: keys.map((key) => {
+      const [address, dimension] = splitPair(key);
+      return {
+        address,
+        dimension,
+        utilisation: sweep.points.map((p) => p.util_peak[key] ?? 0),
+      };
+    }),
+    monthly_cost: sweep.points.map((p) => decimal(p.total_usd)),
+  };
+}
+
+/**
+ * The load view of an evaluation. Without a load result (no definitions) it is empty, so the
+ * load lenses show "not assessable" instead of made-up values.
+ */
+export function toLoad(
+  load: ServerLoad | null | undefined,
+  peakFactor: number,
+  sweep?: ServerSweep | null,
+): LoadResult {
+  if (!load) return { ...emptyLoad(peakFactor), sweep: toSweep(sweep) };
+  const sources = benchmarkSources(load.utilisation);
+  return {
+    drivers: driversFromTrace(load.trace),
+    actions: actionsFromTrace(load.trace),
+    peak_factor: load.routing.peak_factor,
+    resources: resourceLoads(load, sources),
+    edges: edgeLoads(load),
+    bottlenecks: bottlenecks(load),
+    division: division(load),
+    sweep: toSweep(sweep),
+    time_profile: load.time_of_day?.map((p) => ({ hour: p.hour, factor: p.scale })) ?? null,
+  };
+}

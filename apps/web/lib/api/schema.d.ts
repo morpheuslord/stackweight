@@ -964,6 +964,201 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/definition-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List definition sets
+         * @description Return the project's definition sets by name.
+         */
+        get: operations["list_definition_sets_api_v1_projects__project_id__definition_sets_get"];
+        put?: never;
+        /**
+         * Create a definition set
+         * @description Compile the YAML and store it as version 1 of a new set.
+         */
+        post: operations["create_definition_set_api_v1_projects__project_id__definition_sets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/definition-sets/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate definitions without saving
+         * @description Compile the YAML and return every error and warning; nothing is stored.
+         *
+         *     With ``scan_id``, relation targets that match no resource of that scan are warnings.
+         */
+        post: operations["validate_definitions_api_v1_definition_sets_validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/definition-sets/{set_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a definition set
+         * @description Return a definition set with its newest version.
+         */
+        get: operations["get_definition_set_api_v1_definition_sets__set_id__get"];
+        /**
+         * Save a new version of a definition set
+         * @description Compile the YAML and store it as the next version; earlier versions are kept.
+         */
+        put: operations["put_definition_set_api_v1_definition_sets__set_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/definition-sets/{set_id}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a version of a definition set
+         * @description Return one saved version with its YAML.
+         */
+        get: operations["get_definition_version_api_v1_definition_sets__set_id__versions__version__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/benchmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the benchmark library
+         * @description Return the shipped benchmark entries with their sources.
+         */
+        get: operations["list_library_api_v1_benchmarks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/benchmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a project's benchmarks
+         * @description Return the project's imported results first, then the library entries under them.
+         */
+        get: operations["list_project_benchmarks_api_v1_projects__project_id__benchmarks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/benchmarks/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import benchmark results
+         * @description Read pgbench or sysbench text, a k6 JSON summary or JMeter CSV as the project's results.
+         *
+         *     The figures become ``user_measured`` entries that override the library for resources
+         *     matching ``match``. Importing the same run again replaces its entries.
+         */
+        post: operations["import_benchmarks_api_v1_projects__project_id__benchmarks_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/benchmarks/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an imported benchmark entry
+         * @description Remove one of the project's imported entries; library entries cannot be removed.
+         */
+        delete: operations["delete_project_benchmark_api_v1_projects__project_id__benchmarks__entry_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Allowed values for an attribute
+         * @description Return the values the active price snapshot holds for an attribute.
+         *
+         *     For example the instance types offered in a region. ``reason`` says why a list is empty.
+         */
+        get: operations["catalog_options_api_v1_catalog_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pricing/status": {
         parameters: {
             query?: never;
@@ -1133,6 +1328,28 @@ export interface components {
             origin?: components["schemas"]["Origin"] | null;
         };
         /**
+         * AttributeOptionsOut
+         * @description The allowed values of one attribute, and where they come from.
+         */
+        AttributeOptionsOut: {
+            /** Provider */
+            provider: string;
+            /** Type */
+            type: string;
+            /** Attribute */
+            attribute: string;
+            /** Region */
+            region: string | null;
+            /** Values */
+            values: string[];
+            /** Snapshot Id */
+            snapshot_id: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Truncated */
+            truncated: boolean;
+        };
+        /**
          * AuditEventOut
          * @description One audit log entry.
          */
@@ -1165,6 +1382,122 @@ export interface components {
             ip: string | null;
             /** User Agent */
             user_agent: string | null;
+        };
+        /** @enum {string} */
+        Band: "low" | "mid" | "high" | "not_assessable";
+        /**
+         * BenchmarkEntry
+         * @description One capacity figure and the configurations it applies to.
+         *
+         *     Attributes:
+         *         id: Unique id, such as ``aws.s3.put_requests_per_prefix``.
+         *         match: Keys a resource must equal: ``provider``, ``type``, ``region`` (the resource's
+         *             placement) and any attribute, such as ``instance_class``.
+         *         dimension: The capacity dimension.
+         *         capacity: The figure, in ``unit``; None when ``formula`` is set.
+         *         formula: CEL over ``spec`` and ``attrs`` giving the figure; only for ``derived``.
+         *         unit: The figure's unit, matching the dimension's unit.
+         *         scope: What the figure is per, such as ``per_resource`` or ``per_prefix``.
+         *         method: How the figure was obtained.
+         *         source: Where it comes from.
+         *         conditions: Test conditions, for measured figures.
+         *         notes: Anything else a reader should know.
+         */
+        BenchmarkEntry: {
+            /** Id */
+            id: string;
+            /** Match */
+            match: {
+                [key: string]: components["schemas"]["JSONValue-Output"];
+            };
+            dimension: components["schemas"]["Dimension"];
+            /** Capacity */
+            capacity?: number | null;
+            /** Formula */
+            formula?: string | null;
+            /** Unit */
+            unit: string;
+            /**
+             * Scope
+             * @default per_resource
+             */
+            scope: string;
+            method: components["schemas"]["Method"];
+            source: components["schemas"]["SourceRef"];
+            /** Conditions */
+            conditions?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /**
+         * BenchmarkImportOut
+         * @description The entries an import stored.
+         */
+        BenchmarkImportOut: {
+            tool: components["schemas"]["Tool"];
+            /** Entries */
+            entries: components["schemas"]["BenchmarkEntry"][];
+        };
+        /** Body_import_benchmarks_api_v1_projects__project_id__benchmarks_import_post */
+        Body_import_benchmarks_api_v1_projects__project_id__benchmarks_import_post: {
+            /**
+             * File
+             * Format: binary
+             * @description The tool's output
+             */
+            file: string;
+            tool: components["schemas"]["Tool"];
+            /**
+             * Match
+             * @description JSON object naming the tested configuration, as {"provider": "aws", "type": "aws_db_instance", "instance_class": "db.r6g.large"}
+             */
+            match: string;
+            /**
+             * Retrieved
+             * @description Day of the run; today if omitted
+             */
+            retrieved?: string | null;
+        };
+        /**
+         * Bottleneck
+         * @description One assessable pair in bottleneck order.
+         *
+         *     Attributes:
+         *         address: The resource address.
+         *         dimension: The capacity dimension.
+         *         util_peak: Utilisation at peak; None when unbounded.
+         *         rank: 1 for the highest utilisation.
+         *         saturation_scale: The driver scale at which peak utilisation reaches 1.0.
+         *         saturation_method: How the scale was found.
+         */
+        Bottleneck: {
+            /** Address */
+            address: string;
+            /** Dimension */
+            dimension: string;
+            /** Util Peak */
+            util_peak: number | null;
+            /** Rank */
+            rank: number;
+            /** Saturation Scale */
+            saturation_scale?: number | null;
+            saturation_method?: components["schemas"]["SaturationMethod"] | null;
+        };
+        /**
+         * CapacityFigure
+         * @description The capacity found for one resource and dimension, and the entry it came from.
+         */
+        CapacityFigure: {
+            /** Value */
+            value: number;
+            /** Entry Id */
+            entry_id: string;
+            method: components["schemas"]["Method"];
+            source: components["schemas"]["SourceRef"];
+            /** Unit */
+            unit: string;
+            /** Scope */
+            scope: string;
         };
         /**
          * Commitment
@@ -1252,6 +1585,135 @@ export interface components {
             score: number;
         };
         /**
+         * DefinitionSetCreateIn
+         * @description A new definition set and the YAML of its first version.
+         */
+        DefinitionSetCreateIn: {
+            /** Name */
+            name: string;
+            /**
+             * Source Yaml
+             * @description The definition set as YAML.
+             */
+            source_yaml: string;
+        };
+        /**
+         * DefinitionSetOut
+         * @description A definition set: its newest version in full and a list of every version.
+         */
+        DefinitionSetOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            latest: components["schemas"]["DefinitionVersionOut"] | null;
+            /** Versions */
+            versions: components["schemas"]["DefinitionVersionSummary"][];
+        };
+        /**
+         * DefinitionSetPutIn
+         * @description The YAML of the next version, and optionally a new name.
+         */
+        DefinitionSetPutIn: {
+            /**
+             * Source Yaml
+             * @description The definition set as YAML.
+             */
+            source_yaml: string;
+            /** Name */
+            name?: string | null;
+        };
+        /**
+         * DefinitionValidateIn
+         * @description Definitions to check without saving; with ``scan_id`` targets are checked too.
+         */
+        DefinitionValidateIn: {
+            /**
+             * Source Yaml
+             * @description The definition set as YAML.
+             */
+            source_yaml: string;
+            /** Scan Id */
+            scan_id?: string | null;
+        };
+        /**
+         * DefinitionValidationOut
+         * @description The outcome of validating definitions without saving them.
+         */
+        DefinitionValidationOut: {
+            /** Valid */
+            valid: boolean;
+            /** Diagnostics */
+            diagnostics: components["schemas"]["Diagnostic"][];
+        };
+        /**
+         * DefinitionVersionOut
+         * @description One saved version with its YAML and the warnings found when it was saved.
+         */
+        DefinitionVersionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Version */
+            version: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Set Id
+             * Format: uuid
+             */
+            set_id: string;
+            /** Source Yaml */
+            source_yaml: string;
+            /** Warnings */
+            warnings: components["schemas"]["Diagnostic"][];
+        };
+        /**
+         * DefinitionVersionSummary
+         * @description One saved version, without its source.
+         */
+        DefinitionVersionSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Version */
+            version: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+        };
+        /**
          * Delta
          * @description Monthly cost of one key in two evaluations, and the change.
          */
@@ -1265,6 +1727,54 @@ export interface components {
             /** Delta Usd */
             delta_usd: string;
         };
+        /**
+         * DemandFigure
+         * @description Demand on one resource and dimension.
+         *
+         *     Attributes:
+         *         per_s_avg: Demand at average load, in the dimension's unit (``DIMENSION_UNITS``).
+         *         per_s_peak: Demand at peak load.
+         *         trace_id: The trace node of the average figure.
+         *         by_action: Each action's share of the average figure.
+         */
+        DemandFigure: {
+            /** Per S Avg */
+            per_s_avg: number;
+            /** Per S Peak */
+            per_s_peak: number;
+            /** Trace Id */
+            trace_id: string;
+            /** By Action */
+            by_action: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * Diagnostic
+         * @description One problem found in a definition set.
+         *
+         *     Attributes:
+         *         level: ``error`` stops the set from being saved; ``warning`` does not.
+         *         path: Where the problem is, such as ``actions.send_message.rate``.
+         *         message: What is wrong, in plain words.
+         */
+        Diagnostic: {
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "error" | "warning";
+            /** Path */
+            path: string;
+            /** Message */
+            message: string;
+        };
+        /**
+         * Dimension
+         * @description Capacity dimensions that operations put demand on and benchmarks give capacity for.
+         * @enum {string}
+         */
+        Dimension: "api_request_per_s" | "db_read_per_s" | "db_write_per_s" | "cache_read_per_s" | "cache_write_per_s" | "object_put_per_s" | "object_get_per_s" | "queue_message_per_s" | "function_invocation_per_s" | "function_ms_per_s" | "push_notification_per_s" | "log_bytes_per_s" | "network_bps" | "cpu_ms_per_s" | "memory_mb" | "connections" | "storage_bytes";
         /**
          * DisplayCurrency
          * @description A currency to show totals in, at a manual exchange rate.
@@ -1336,6 +1846,28 @@ export interface components {
             rate_date: string;
             /** Note */
             note: string;
+        };
+        /**
+         * DivisionMatrix
+         * @description Operations per second (and cost) per action and resource.
+         *
+         *     Attributes:
+         *         actions: Row labels, sorted.
+         *         resources: Column labels, sorted.
+         *         ops_per_s: ``ops_per_s[i][j]``: operations per second action ``i`` causes on
+         *             resource ``j``, at average load.
+         *         usd_per_month: The same shape in monthly cost, each resource's cost divided by the
+         *             actions' shares of its operations; None until the estimate is known.
+         */
+        DivisionMatrix: {
+            /** Actions */
+            actions: string[];
+            /** Resources */
+            resources: string[];
+            /** Ops Per S */
+            ops_per_s: number[][];
+            /** Usd Per Month */
+            usd_per_month?: string[][] | null;
         };
         /**
          * Edge
@@ -1416,14 +1948,8 @@ export interface components {
             /** Duration Ms */
             duration_ms: number;
             estimate: components["schemas"]["Estimate"];
-            /** Load */
-            load: {
-                [key: string]: unknown;
-            } | null;
-            /** Sweep */
-            sweep: {
-                [key: string]: unknown;
-            } | null;
+            load: components["schemas"]["LoadResult"] | null;
+            sweep: components["schemas"]["Sweep"] | null;
             /** Notes */
             notes: string[];
             /** @default not_requested */
@@ -1658,6 +2184,70 @@ export interface components {
             flow?: components["schemas"]["Flow"] | null;
         };
         /**
+         * LoadInputs
+         * @description Inputs a scenario gives the load engine.
+         *
+         *     Attributes:
+         *         driver_values: Driver values that replace the definition's, in each driver's own
+         *             units (a rate driver's value is per its ``every``).
+         *         peak_factor: Peak load as a multiple of average. When None, the ``peak_factor``
+         *             driver is used if defined, else 1.0.
+         *         scale: Multiplies every count driver except ``peak_factor``; used by sweeps and
+         *             saturation search.
+         *         time_profile: 24 hourly multipliers of average load, whose mean must be 1.0.
+         */
+        LoadInputs: {
+            /** Driver Values */
+            driver_values?: {
+                [key: string]: components["schemas"]["_NonNegative"];
+            };
+            /** Peak Factor */
+            peak_factor?: number | null;
+            /**
+             * Scale
+             * @default 1
+             */
+            scale: number;
+            /** Time Profile */
+            time_profile?: components["schemas"]["_NonNegative"][] | null;
+        };
+        /**
+         * LoadResult
+         * @description Everything the load engine produces for one scenario.
+         *
+         *     Attributes:
+         *         routing: Demand, flows, edges and unserved demand.
+         *         utilisation: Demand against capacity per pair.
+         *         bottlenecks: Assessable pairs ranked by peak utilisation.
+         *         division: Operations per second per action and resource.
+         *         usage: Monthly usage per address for the estimate engine.
+         *         trace: Every trace node, by id.
+         *         diagnostics: Warnings from validation against the graph and from routing.
+         *         time_of_day: Hourly series, when the inputs carry a time profile.
+         */
+        LoadResult: {
+            routing: components["schemas"]["RoutingResult"];
+            /** Utilisation */
+            utilisation: components["schemas"]["Utilisation"][];
+            /** Bottlenecks */
+            bottlenecks: components["schemas"]["Bottleneck"][];
+            division: components["schemas"]["DivisionMatrix"];
+            /** Usage */
+            usage: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** Trace */
+            trace: {
+                [key: string]: components["schemas"]["TraceNode"];
+            };
+            /** Diagnostics */
+            diagnostics: components["schemas"]["Diagnostic"][];
+            /** Time Of Day */
+            time_of_day?: components["schemas"]["TimeOfDayPoint"][] | null;
+        };
+        /**
          * LoginIn
          * @description Email and password.
          */
@@ -1698,6 +2288,8 @@ export interface components {
              */
             joined_at: string;
         };
+        /** @enum {string} */
+        Method: "vendor_documented" | "measured_public" | "derived" | "user_measured";
         /**
          * MfaChallengeOut
          * @description The password was right and a second factor is needed.
@@ -1828,6 +2420,14 @@ export interface components {
             /** Line */
             line?: number | null;
         };
+        PairDict_DemandFigure_: {
+            [key: string]: components["schemas"]["DemandFigure"];
+        };
+        PairDict_dict_str__float__: {
+            [key: string]: {
+                [key: string]: number;
+            };
+        };
         /**
          * PasswordChangeIn
          * @description The current password and the new one.
@@ -1935,6 +2535,23 @@ export interface components {
              */
             range_high: number;
             display?: components["schemas"]["DisplayCurrency-Output"] | null;
+        };
+        /**
+         * ProjectBenchmarkOut
+         * @description A benchmark entry as a project sees it.
+         */
+        ProjectBenchmarkOut: {
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "library" | "project";
+            /**
+             * Shadowed
+             * @description A project entry applies wherever this library entry applies.
+             */
+            shadowed: boolean;
+            entry: components["schemas"]["BenchmarkEntry"];
         };
         /**
          * ProjectCreateIn
@@ -2195,6 +2812,47 @@ export interface components {
             role: components["schemas"]["OrgRole"];
         };
         /**
+         * RoutingResult
+         * @description Where every operation went.
+         *
+         *     Attributes:
+         *         demand: Demand per ``(address, dimension)``.
+         *         op_rates: Average rate per ``(address, operation)`` and action, for operations the
+         *             resource handles as a target (not as a ``via``); byte operations in bytes per
+         *             second, ``*_ms`` operations in milliseconds per second.
+         *         flows: Data flows for the estimate engine, in bytes per average month.
+         *         unserved: Demand nobody serves.
+         *         edges: ``data_flow`` edges between resources; ``attribute`` names the operation.
+         *         diagnostics: Warnings found while routing.
+         *         peak_factor: The peak factor used.
+         */
+        RoutingResult: {
+            demand: {
+                [key: string]: unknown;
+            };
+            op_rates: {
+                [key: string]: unknown;
+            };
+            /** Flows */
+            flows: components["schemas"]["Flow"][];
+            /** Unserved */
+            unserved: components["schemas"]["Unserved"][];
+            /** Edges */
+            edges: components["schemas"]["Edge"][];
+            /**
+             * Diagnostics
+             * @default []
+             */
+            diagnostics: components["schemas"]["Diagnostic"][];
+            /**
+             * Peak Factor
+             * @default 1
+             */
+            peak_factor: number;
+        };
+        /** @enum {string} */
+        SaturationMethod: "linear" | "bisection";
+        /**
          * ScanOut
          * @description A scan as the API shows it.
          */
@@ -2339,10 +2997,7 @@ export interface components {
             variable_fills?: {
                 [key: string]: components["schemas"]["JSONValue-Input"];
             };
-            /** Load Inputs */
-            load_inputs?: {
-                [key: string]: components["schemas"]["JSONValue-Input"];
-            };
+            load_inputs?: components["schemas"]["LoadInputs"];
             pricing?: components["schemas"]["PricingAdjustments-Input"] | null;
             /** Definition Set Version Id */
             definition_set_version_id?: string | null;
@@ -2388,10 +3043,7 @@ export interface components {
             variable_fills?: {
                 [key: string]: components["schemas"]["JSONValue-Output"];
             };
-            /** Load Inputs */
-            load_inputs?: {
-                [key: string]: components["schemas"]["JSONValue-Output"];
-            };
+            load_inputs?: components["schemas"]["LoadInputs"];
             pricing?: components["schemas"]["PricingAdjustments-Output"] | null;
             /** Definition Set Version Id */
             definition_set_version_id?: string | null;
@@ -2448,6 +3100,26 @@ export interface components {
          */
         Source: "code" | "variable" | "default" | "assumed" | "hidden" | "usage" | "override" | "unknown" | "derived";
         /**
+         * SourceRef
+         * @description Where a benchmark figure comes from.
+         *
+         *     Attributes:
+         *         title: The document or run, such as a page title or ``pgbench run on 2026-12-19``.
+         *         url: The document's address; required for every method but ``user_measured``.
+         *         retrieved: When the figure was read or measured.
+         */
+        SourceRef: {
+            /** Title */
+            title: string;
+            /** Url */
+            url?: string | null;
+            /**
+             * Retrieved
+             * Format: date
+             */
+            retrieved: string;
+        };
+        /**
          * StackWarning
          * @description A problem that did not stop the parse, such as a syntax error in one file.
          */
@@ -2483,14 +3155,8 @@ export interface components {
             /** Duration Ms */
             duration_ms: number;
             estimate: components["schemas"]["Estimate"];
-            /** Load */
-            load: {
-                [key: string]: unknown;
-            } | null;
-            /** Sweep */
-            sweep: {
-                [key: string]: unknown;
-            } | null;
+            load: components["schemas"]["LoadResult"] | null;
+            sweep: components["schemas"]["Sweep"] | null;
             /** Notes */
             notes: string[];
         };
@@ -2500,6 +3166,34 @@ export interface components {
          * @enum {string}
          */
         SubjectType: "user" | "team";
+        /**
+         * Sweep
+         * @description Points in increasing scale order.
+         */
+        Sweep: {
+            /** Points */
+            points: components["schemas"]["SweepPoint"][];
+        };
+        /**
+         * SweepPoint
+         * @description Results at one driver scale.
+         *
+         *     Attributes:
+         *         scale: The driver scale.
+         *         total_usd: The monthly total at that scale; None when cost was not computed.
+         *         util_peak: Peak utilisation per ``"<address>|<dimension>"``, for assessable pairs
+         *             with a finite figure.
+         */
+        SweepPoint: {
+            /** Scale */
+            scale: number;
+            /** Total Usd */
+            total_usd: string | null;
+            /** Util Peak */
+            util_peak: {
+                [key: string]: number;
+            };
+        };
         /** @enum {string} */
         SweepStatus: "pending" | "ready" | "unavailable" | "not_requested";
         /**
@@ -2535,6 +3229,29 @@ export interface components {
              */
             created_at: string;
         };
+        /**
+         * TimeOfDayPoint
+         * @description Load at one hour of an average day.
+         *
+         *     Attributes:
+         *         hour: The hour, 0 to 23.
+         *         scale: The hour's multiplier of average load.
+         *         util_peak_max: The highest utilisation at that hour among assessable pairs; None
+         *             when no pair is assessable.
+         *         top_address: The resource with that utilisation.
+         */
+        TimeOfDayPoint: {
+            /** Hour */
+            hour: number;
+            /** Scale */
+            scale: number;
+            /** Util Peak Max */
+            util_peak_max: number | null;
+            /** Top Address */
+            top_address: string | null;
+        };
+        /** @enum {string} */
+        Tool: "pgbench" | "sysbench" | "k6" | "jmeter";
         /**
          * Totals
          * @description Monthly totals in USD, over priced line items only.
@@ -2592,6 +3309,35 @@ export interface components {
             code: string;
         };
         /**
+         * TraceNode
+         * @description One step of a derivation.
+         *
+         *     Attributes:
+         *         id: The node's id within its store.
+         *         label: What the value is, in plain words.
+         *         value: The value, or None when it could not be computed.
+         *         unit: The value's unit, such as ``events/s``.
+         *         expression: The expression that produced the value, if any.
+         *         children: Ids of the nodes the value was computed from.
+         *         ref: A benchmark entry id, price SKU or resource address the value comes from.
+         */
+        TraceNode: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: number | null;
+            /** Unit */
+            unit: string;
+            /** Expression */
+            expression?: string | null;
+            /** Children */
+            children?: string[];
+            /** Ref */
+            ref?: string | null;
+        };
+        /**
          * UnknownRecord
          * @description A value the parser could not determine, listed so the user can see or fill it.
          *
@@ -2626,6 +3372,36 @@ export interface components {
             warnings: components["schemas"]["StackWarning"][];
         };
         /**
+         * Unserved
+         * @description Demand that no resource serves.
+         *
+         *     Attributes:
+         *         operation: The operation.
+         *         relation_index: The relation's position in ``relations``.
+         *         action: The action causing it.
+         *         per_s_avg: The demand lost, in the operation's unit, at average load.
+         *         reason: ``target_excluded`` when the target is switched off in the scenario,
+         *             ``no_match`` when the target matches no resource.
+         *         target: The target that could not take it.
+         */
+        Unserved: {
+            /** Operation */
+            operation: string;
+            /** Relation Index */
+            relation_index: number;
+            /** Action */
+            action: string;
+            /** Per S Avg */
+            per_s_avg: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "target_excluded" | "no_match";
+            /** Target */
+            target: string;
+        };
+        /**
          * UserOut
          * @description A user as the API shows it.
          */
@@ -2643,6 +3419,38 @@ export interface components {
             is_superadmin: boolean;
             /** Totp Enabled */
             totp_enabled: boolean;
+        };
+        /**
+         * Utilisation
+         * @description Demand against capacity for one resource and dimension.
+         *
+         *     Attributes:
+         *         address: The resource address.
+         *         dimension: The capacity dimension.
+         *         demand: The demand figure from routing.
+         *         capacity: The capacity found, or None when the pair is not assessable.
+         *         util_avg: Utilisation at average load; None when not assessable or unbounded.
+         *         util_peak: Utilisation at peak load; None when not assessable or unbounded.
+         *         band: ``low``, ``mid``, ``high`` or ``not_assessable``.
+         *         reason: Why the pair is not assessable, or why utilisation is unbounded.
+         *         trace_id: The trace node of the peak utilisation, when there is a capacity.
+         */
+        Utilisation: {
+            /** Address */
+            address: string;
+            /** Dimension */
+            dimension: string;
+            demand: components["schemas"]["DemandFigure"];
+            capacity: components["schemas"]["CapacityFigure"] | null;
+            /** Util Avg */
+            util_avg: number | null;
+            /** Util Peak */
+            util_peak: number | null;
+            band: components["schemas"]["Band"];
+            /** Reason */
+            reason?: string | null;
+            /** Trace Id */
+            trace_id?: string | null;
         };
         /**
          * WhoAmIOut
@@ -2669,6 +3477,7 @@ export interface components {
              */
             expires_at: string;
         };
+        _NonNegative: number;
         /**
          * Commitment
          * @description A savings plan or reserved capacity that covers part of a provider's compute.
@@ -6164,6 +6973,696 @@ export interface operations {
             };
             /** @description The object does not exist or you cannot see it */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_definition_sets_api_v1_projects__project_id__definition_sets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefinitionSetOut"][];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_definition_set_api_v1_projects__project_id__definition_sets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefinitionSetCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefinitionSetOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The name is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The source is larger than MAX_DEFINITIONS_BYTES */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    validate_definitions_api_v1_definition_sets_validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefinitionValidateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefinitionValidationOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The source is larger than MAX_DEFINITIONS_BYTES */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_definition_set_api_v1_definition_sets__set_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefinitionSetOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_definition_set_api_v1_definition_sets__set_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefinitionSetPutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefinitionSetOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A concurrent save or a taken name */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The source is larger than MAX_DEFINITIONS_BYTES */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_definition_version_api_v1_definition_sets__set_id__versions__version__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                set_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefinitionVersionOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_library_api_v1_benchmarks_get: {
+        parameters: {
+            query?: {
+                /** @description Resource type, as aws_instance */
+                type?: string | null;
+                /** @description Capacity dimension */
+                dimension?: components["schemas"]["Dimension"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkEntry"][];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_project_benchmarks_api_v1_projects__project_id__benchmarks_get: {
+        parameters: {
+            query?: {
+                /** @description Resource type, as aws_instance */
+                type?: string | null;
+                /** @description Capacity dimension */
+                dimension?: components["schemas"]["Dimension"] | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectBenchmarkOut"][];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    import_benchmarks_api_v1_projects__project_id__benchmarks_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_benchmarks_api_v1_projects__project_id__benchmarks_import_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkImportOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The file is larger than MAX_BENCHMARK_IMPORT_BYTES */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_project_benchmark_api_v1_projects__project_id__benchmarks__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    catalog_options_api_v1_catalog_options_get: {
+        parameters: {
+            query: {
+                provider: "aws" | "azure" | "gcp";
+                type: string;
+                attribute: string;
+                region?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributeOptionsOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

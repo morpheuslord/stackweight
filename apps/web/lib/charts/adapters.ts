@@ -76,7 +76,7 @@ export function toSankey(division: Division, p: ChartPalette, view: Labels): Cha
   const add = (s: string, t: string, v: number) =>
     sums.set(`${s}\u0000${t}`, (sums.get(`${s}\u0000${t}`) ?? 0) + v);
   for (const l of division.links) {
-    add(l.driver, l.action, l.ops_per_second);
+    if (l.driver !== null) add(l.driver, l.action, l.ops_per_second);
     add(l.action, labelOf(view, l.resource), l.ops_per_second);
   }
   const links = [...sums].map(([k, value]) => {
@@ -461,11 +461,11 @@ export function toWaterfall(c: Comparison, p: ChartPalette, view: Labels): Chart
 /** Requests per second across a day, from the scenario's time profile. */
 export function toTimeOfDay(evaluation: Evaluation, p: ChartPalette): ChartSpec {
   const profile = evaluation.load.time_profile ?? [];
-  const peakRate =
-    Object.values(evaluation.load.actions).reduce((s, v) => s + v, 0) * evaluation.load.peak_factor;
+  // The profile multiplies average load hour by hour.
+  const averageRate = Object.values(evaluation.load.actions).reduce((s, v) => s + v, 0);
   const hours = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`);
   const data = hours.map((_, h) =>
-    Math.round((profile.find((x) => x.hour === h)?.factor ?? 0) * peakRate),
+    Math.round((profile.find((x) => x.hour === h)?.factor ?? 0) * averageRate),
   );
   return {
     option: {

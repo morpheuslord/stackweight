@@ -201,6 +201,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - Web instance administration for superadmins: price snapshot status per provider, refresh
   and snapshot import on the server's pricing endpoints, and a user list (mock mode until
   the server serves one).
+- Web scans, uploads, the scan workspace and scenarios on the server's endpoints: the scan
+  list with upload progress and parse events, the diagram, unknowns, scenario create, save
+  and delete with version checks, inline evaluation, compare and export. Load results map
+  to the lenses, inspector and charts: utilisation per resource and dimension with the
+  benchmark behind each capacity and its derivation trace, bottlenecks with saturation
+  scales, data flow rates, the division matrix, the sweep and the time-of-day series.
+  Scenario time profiles are sent as 24 hourly multipliers (flat, evening peak, business
+  hours), and an unset peak factor leaves the definition's value in force.
 - Web loading skeletons, a Try again button on load errors, and empty states that say what
   will appear; axe checks in the unit tests and new Playwright specs for headers, CSP
   violations and the skip link.

@@ -2,9 +2,8 @@
  * Turns the server's answers (generated OpenAPI types) into the view shapes the screens use,
  * and scenario edits back into the server's scenario spec. Pure functions, no I/O.
  *
- * Money arrives as decimal strings in USD; the views hold numbers. Load results are passed
- * through when the server sends them and are empty otherwise, so the load lenses show
- * "not assessable" instead of made-up values.
+ * Money arrives as decimal strings in USD; the views hold numbers. Load results are mapped
+ * in lib/api/load-adapter.ts.
  */
 import type {
   AttrValue,
@@ -18,7 +17,6 @@ import type {
   JSONValue,
   LineItem,
   LoadInputs,
-  LoadResult,
   Placement,
   PricingState,
   Resource,
@@ -31,6 +29,9 @@ import type {
   UnknownItem,
   UnknownsView,
 } from "./types";
+import { toLoad } from "./load-adapter";
+
+export { emptyLoad, toLoad, toSweep } from "./load-adapter";
 
 type ScanOut = Schema<"ScanOut">;
 type ServerGraph = Schema<"GraphView">;
@@ -215,19 +216,13 @@ export function toUnknowns(scanId: string, u: ServerUnknowns): UnknownsView {
 /* ---------- Scenarios ---------- */
 
 function loadInputs(spec: ScenarioOut["spec"]): LoadInputs {
-  const raw = spec.load_inputs ?? {};
-  const drivers: Record<string, number> = {};
-  const rawDrivers: unknown = raw.drivers;
-  if (rawDrivers && typeof rawDrivers === "object" && !Array.isArray(rawDrivers)) {
-    for (const [k, v] of Object.entries(rawDrivers as Record<string, unknown>)) {
-      if (typeof v === "number") drivers[k] = v;
-    }
-  }
+  const raw = spec.load_inputs;
   return {
-    drivers,
-    peak_factor: typeof raw.peak_factor === "number" ? raw.peak_factor : 1,
+    drivers: { ...(raw?.driver_values ?? {}) },
+    peak_factor: raw?.peak_factor ?? null,
+    scale: raw?.scale ?? 1,
     definition_set_version_id: spec.definition_set_version_id ?? null,
-    time_profile: typeof raw.time_profile === "string" ? raw.time_profile : null,
+    time_profile: raw?.time_profile ? [...raw.time_profile] : null,
   };
 }
 
@@ -253,18 +248,14 @@ export function toScenario(s: ScenarioOut): Scenario {
 
 /** The server's scenario spec for an edited scenario. */
 export function toSpec(input: ScenarioInput): SpecIn {
-  const load: Record<string, JSONValue> = {
-    drivers: input.load_inputs.drivers,
-    peak_factor: input.load_inputs.peak_factor,
-  };
-  if (input.load_inputs.time_profile) load.time_profile = input.load_inputs.time_profile;
+  const { drivers, peak_factor, scale, time_profile } = input.load_inputs;
   return {
     overrides: input.overrides,
     toggles: input.toggles,
     added_resources: input.added_resources,
     attribute_fills: input.unknown_fills.attributes,
     variable_fills: input.unknown_fills.variables,
-    load_inputs: load,
+    load_inputs: { driver_values: drivers, peak_factor, scale, time_profile },
     pricing: (input.pricing_adjustments ?? null) as SpecIn["pricing"],
     definition_set_version_id: input.load_inputs.definition_set_version_id,
   };
@@ -346,44 +337,6 @@ export function toEstimate(e: ServerEstimate): Estimate {
   };
 }
 
-/** An empty load result, for evaluations the load engine did not run on. */
-export function emptyLoad(peakFactor: number): LoadResult {
-  return {
-    drivers: [],
-    actions: {},
-    peak_factor: peakFactor,
-    resources: {},
-    edges: {},
-    bottlenecks: [],
-    division: { drivers: [], actions: [], resources: [], links: [] },
-    sweep: null,
-    time_profile: null,
-  };
-}
-
-/**
- * The server's load result when it already has the view's shape, otherwise an empty one.
- * Missing fields fall back to empty values so a partial result never breaks a lens.
- */
-export function toLoad(load: EvaluationOut["load"], peakFactor: number): LoadResult {
-  const empty = emptyLoad(peakFactor);
-  if (!load || typeof load !== "object") return empty;
-  const l = load as Partial<LoadResult>;
-  if (!l.resources || typeof l.resources !== "object" || !Array.isArray(l.bottlenecks))
-    return empty;
-  return {
-    drivers: Array.isArray(l.drivers) ? l.drivers : empty.drivers,
-    actions: l.actions ?? empty.actions,
-    peak_factor: typeof l.peak_factor === "number" ? l.peak_factor : peakFactor,
-    resources: l.resources,
-    edges: l.edges ?? empty.edges,
-    bottlenecks: l.bottlenecks,
-    division: l.division ?? empty.division,
-    sweep: l.sweep ?? null,
-    time_profile: l.time_profile ?? null,
-  };
-}
-
 export function toEvaluation(
   out: EvaluationOut,
   scenarioId: string,
@@ -397,7 +350,7 @@ export function toEvaluation(
     duration_ms: out.duration_ms,
     sweep_status: out.sweep_status === "pending" ? "pending" : "done",
     estimate: toEstimate(out.estimate),
-    load: toLoad(out.load, peakFactor),
+    load: toLoad(out.load, peakFactor, out.sweep),
   };
 }
 

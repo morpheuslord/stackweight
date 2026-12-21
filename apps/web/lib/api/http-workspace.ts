@@ -173,7 +173,7 @@ export function createWorkspaceSource(
         }),
       ),
       scenarioId,
-      input.load_inputs.peak_factor,
+      input.load_inputs.peak_factor ?? 1,
     );
 
   const notWired = (operation: string) => () => Promise.reject(new ApiNotWiredError(operation));

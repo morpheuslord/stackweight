@@ -1,5 +1,6 @@
 /** MOCK FIXTURE. Saved scenarios of scan 14. */
 import type { Scenario } from "../api/types";
+import { profileFor } from "../scenario/timeProfiles";
 import { MOCK_SCAN_ID } from "./graph";
 
 const base = {
@@ -22,7 +23,8 @@ export const mockScenarios: Scenario[] = [
       drivers: { users: 1000, messages_per_user: 1, images_per_user: 1 },
       peak_factor: 2,
       definition_set_version_id: "dsv_3",
-      time_profile: "evening_peak",
+      scale: 1,
+      time_profile: profileFor("evening_peak"),
     },
   },
   {
@@ -37,7 +39,8 @@ export const mockScenarios: Scenario[] = [
       drivers: { users: 1000, messages_per_user: 1, images_per_user: 1 },
       peak_factor: 2,
       definition_set_version_id: "dsv_3",
-      time_profile: "evening_peak",
+      scale: 1,
+      time_profile: profileFor("evening_peak"),
     },
   },
   {
@@ -52,7 +55,8 @@ export const mockScenarios: Scenario[] = [
       drivers: { users: 5000, messages_per_user: 1, images_per_user: 1 },
       peak_factor: 3,
       definition_set_version_id: "dsv_3",
-      time_profile: "evening_peak",
+      scale: 1,
+      time_profile: profileFor("evening_peak"),
     },
   },
 ];

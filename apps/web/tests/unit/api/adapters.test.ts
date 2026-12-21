@@ -91,17 +91,41 @@ describe("scenarios", () => {
       version: "4",
       is_baseline: false,
       unknown_fills: { variables: { db_class: "db.m6g.large" }, attributes: {} },
-      load_inputs: { drivers: { users: 1000 }, peak_factor: 2, time_profile: null },
+      load_inputs: { drivers: { users: 1000 }, peak_factor: 2, scale: 1, time_profile: null },
     });
     expect(toSpec(scenario)).toEqual(out.spec);
   });
 
-  it("defaults a missing peak factor to 1 and drops drivers that are not numbers", () => {
+  it("keeps an unset peak factor unset, so the definition's applies", () => {
     const out = scenarioOut("scn-base", 1);
-    out.spec.load_inputs = { drivers: { users: "many" } };
-    expect(toScenario(out).load_inputs).toMatchObject({
+    out.spec.load_inputs = { scale: 1 };
+    const scenario = toScenario(out);
+    expect(scenario.load_inputs).toEqual({
       drivers: {},
-      peak_factor: 1,
+      peak_factor: null,
+      scale: 1,
+      definition_set_version_id: null,
+      time_profile: null,
+    });
+    expect(toSpec(scenario).load_inputs).toEqual({
+      driver_values: {},
+      peak_factor: null,
+      scale: 1,
+      time_profile: null,
+    });
+  });
+
+  it("round-trips a time profile and a driver scale", () => {
+    const profile = Array.from({ length: 24 }, (_, h) => (h < 12 ? 0.5 : 1.5));
+    const out = scenarioOut("scn-base", 1);
+    out.spec.load_inputs = { driver_values: { users: 50 }, scale: 2, time_profile: profile };
+    const scenario = toScenario(out);
+    expect(scenario.load_inputs).toMatchObject({ scale: 2, time_profile: profile });
+    expect(toSpec(scenario).load_inputs).toEqual({
+      driver_values: { users: 50 },
+      peak_factor: null,
+      scale: 2,
+      time_profile: profile,
     });
   });
 });
@@ -130,16 +154,7 @@ describe("evaluation", () => {
   it("keeps an empty load result when the load engine did not run", () => {
     expect(evaluation.load).toEqual(emptyLoad(2));
     expect(evaluation.sweep_status).toBe("done");
-    expect(toLoad({ unexpected: true }, 1)).toEqual(emptyLoad(1));
-  });
-
-  it("passes through a load result in the view's shape", () => {
-    const load = {
-      ...emptyLoad(3),
-      bottlenecks: [],
-      resources: { a: { address: "a", dimensions: [], peak_utilisation: 0.4 } },
-    };
-    expect(toLoad(load, 1).resources.a?.peak_utilisation).toBe(0.4);
+    expect(toLoad(null, 1)).toEqual(emptyLoad(1));
   });
 
   it("reads numbers defensively", () => {

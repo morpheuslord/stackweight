@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Field";
 import { RangeRule } from "@/components/ui/RangeRule";
 import { Ring } from "@/components/ui/Ring";
-import type { Evaluation, GraphView, Scenario } from "@/lib/api/types";
+import type { Bottleneck, Evaluation, GraphView, Scenario } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { count, money, percent } from "@/lib/format";
 import { bandOf } from "@/lib/lenses/bands";
@@ -34,6 +34,15 @@ interface ScenarioBarProps {
   onSave?: () => void;
   onDelete?: () => void;
   onExport?: (format: "csv" | "json") => void;
+}
+
+/** When the first bottleneck saturates, in driver terms when known, else as a scale. */
+function saturation(b: Bottleneck): string {
+  if (b.saturation_driver_value !== null)
+    return `saturates at ${count(b.saturation_driver_value)} users`;
+  if (b.saturation_scale !== null)
+    return `saturates at ${String(Math.round(b.saturation_scale * 100) / 100)}× today's load`;
+  return "does not saturate in the sweep";
 }
 
 /** Scenario selection, compare, and the three readouts: total with range, coverage, first bottleneck. */
@@ -115,17 +124,18 @@ export function ScenarioBar(p: ScenarioBarProps) {
               <span
                 className={cn(
                   "type-figure flex items-center gap-1.5 text-h3",
-                  first.utilisation > 0.9 ? "text-band-high" : "text-ink",
+                  first.utilisation === null || first.utilisation > 0.9
+                    ? "text-band-high"
+                    : "text-ink",
                 )}
               >
-                <BandSwatch band={bandOf(first.utilisation)} />
-                {firstLabel} {first.dimension}, {percent(first.utilisation)}
+                <BandSwatch
+                  band={first.utilisation === null ? "high" : bandOf(first.utilisation)}
+                />
+                {firstLabel} {first.dimension},{" "}
+                {first.utilisation === null ? "unbounded" : percent(first.utilisation)}
               </span>
-              <span className="text-caption text-ink-2">
-                {first.saturation_driver_value !== null
-                  ? `saturates at ${count(first.saturation_driver_value)} users`
-                  : "does not saturate in the sweep"}
-              </span>
+              <span className="text-caption text-ink-2">{saturation(first)}</span>
             </>
           ) : (
             <span className="block text-caption text-ink-2">None assessable</span>

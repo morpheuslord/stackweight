@@ -243,7 +243,9 @@ describe("evaluation, compare and export", () => {
     const evaluation = await api.evaluate("scan-1", scenario.id, scenario);
     expect(evaluation.estimate.total_monthly).toBe(120);
     expect(evaluation.scenario_id).toBe("scn-base");
-    expect(requests[0]?.body).toMatchObject({ load_inputs: { drivers: { users: 1000 } } });
+    expect(requests[0]?.body).toMatchObject({
+      load_inputs: { driver_values: { users: 1000 }, scale: 1 },
+    });
   });
 
   it("asks the server to compare saved scenarios", async () => {

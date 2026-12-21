@@ -169,7 +169,7 @@ export function scenarioOut(
       added_resources: [],
       attribute_fills: {},
       variable_fills: { db_class: "db.m6g.large" },
-      load_inputs: { drivers: { users: 1000 }, peak_factor: 2 },
+      load_inputs: { driver_values: { users: 1000 }, peak_factor: 2, scale: 1, time_profile: null },
       pricing: null,
       definition_set_version_id: null,
     },

@@ -10,7 +10,8 @@ export const bottlenecksLens: Lens = (evaluation, view) => {
   const out: LensStyles = { nodes: {}, edges: {} };
   const ranks = new Map<string, number>();
   for (const b of evaluation.load.bottlenecks) {
-    if (b.utilisation > 0.9 && !ranks.has(b.address)) ranks.set(b.address, ranks.size + 1);
+    if ((b.utilisation === null || b.utilisation > 0.9) && !ranks.has(b.address))
+      ranks.set(b.address, ranks.size + 1);
   }
   // Walk upstream from every bottleneck to find the feeding paths.
   const incoming = new Map<string, string[]>();

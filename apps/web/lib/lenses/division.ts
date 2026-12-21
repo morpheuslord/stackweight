@@ -1,7 +1,7 @@
 import { seriesColor } from "./bands";
 import type { Lens, LensStyles } from "./types";
 
-/** Division: edges coloured by their dominant action, node bars split by driver share. */
+/** Division: edges coloured by their dominant action, node bars split by driver (or action) share. */
 export const divisionLens: Lens = (evaluation) => {
   const out: LensStyles = { nodes: {}, edges: {} };
   const { division } = evaluation.load;
@@ -22,12 +22,17 @@ export const divisionLens: Lens = (evaluation) => {
     const links = division.links.filter((l) => l.resource === resource);
     const total = links.reduce((s, l) => s + l.ops_per_second, 0);
     if (total <= 0) continue;
-    const byDriver = new Map<string, number>();
-    for (const l of links) byDriver.set(l.driver, (byDriver.get(l.driver) ?? 0) + l.ops_per_second);
-    const segments = [...byDriver].map(([driver, ops]) => ({
-      key: driver,
+    // Split by driver; links without one are split by action instead.
+    const shares = new Map<string, { ops: number; color: string }>();
+    for (const l of links) {
+      const key = l.driver ?? l.action;
+      const color = l.driver === null ? actionColor(l.action) : driverColor(l.driver);
+      shares.set(key, { ops: (shares.get(key)?.ops ?? 0) + l.ops_per_second, color });
+    }
+    const segments = [...shares].map(([key, { ops, color }]) => ({
+      key,
       share: ops / total,
-      color: driverColor(driver),
+      color,
     }));
     const lead = [...segments].sort((a, b) => b.share - a.share)[0];
     out.nodes[resource] = {

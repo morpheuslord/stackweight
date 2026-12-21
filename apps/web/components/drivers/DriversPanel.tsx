@@ -5,6 +5,7 @@ import { Field, Select } from "@/components/ui/Field";
 import { NumberField } from "@/components/ui/NumberField";
 import type { LoadInputs, LoadResult } from "@/lib/api/types";
 import type { DriverDef } from "@/lib/definitions/yamlDoc";
+import { profileFor, profileId, TIME_PROFILES } from "@/lib/scenario/timeProfiles";
 import { DriverInput } from "./DriverInput";
 
 interface DriversPanelProps {
@@ -28,6 +29,8 @@ export function DriversPanel({
   onLoad,
 }: DriversPanelProps) {
   const business = drivers.filter((d) => d.name !== "peak_factor");
+  const definedPeak = drivers.find((d) => d.name === "peak_factor")?.value ?? 1;
+  const profile = profileId(inputs.time_profile);
   return (
     <div className="flex flex-col gap-5 p-4">
       <div>
@@ -65,7 +68,7 @@ export function DriversPanel({
           <NumberField
             id={id}
             aria-describedby={describedBy}
-            value={inputs.peak_factor}
+            value={inputs.peak_factor ?? definedPeak}
             min={1}
             max={20}
             onCommit={(v) => {
@@ -78,13 +81,21 @@ export function DriversPanel({
         {({ id }) => (
           <Select
             id={id}
-            value={inputs.time_profile ?? ""}
+            value={profile}
             onChange={(e) => {
-              onLoad({ time_profile: e.target.value || null });
+              if (e.target.value === "custom") return;
+              onLoad({ time_profile: profileFor(e.target.value) });
             }}
           >
             <option value="">Flat across the day</option>
-            <option value="evening_peak">Evening peak</option>
+            {TIME_PROFILES.map((shape) => (
+              <option key={shape.id} value={shape.id}>
+                {shape.label}
+              </option>
+            ))}
+            {profile === "custom" ? (
+              <option value="custom">Hourly values from the scenario</option>
+            ) : null}
           </Select>
         )}
       </Field>
