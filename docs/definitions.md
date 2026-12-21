@@ -163,7 +163,15 @@ fit the operation, relation cycles, expressions over the limits and, against a s
 targets that match no resource (a warning).
 
 - In the web app, the definitions screen checks the set with the server and previews each
-  action's trace: its rate, each operation and where the relations send it.
+  action's trace: its rate, each operation and where the relations send it. The script
+  view is a code editor (Monaco) that checks the YAML's shape as you type against
+  `apps/web/lib/definitions/schema.json`, and underlines the lines the server's diagnostics
+  point at. See [the script editor](getting-started/web.md#the-definitions-script-editor).
+- The JSON Schema of a definition file comes from the core models:
+  `stackweight schema export-definitions PATH` writes it. It checks field names, types and
+  value ranges only; the cross-field checks above come from the server. Editors with YAML
+  schema support (for example the YAML extension for VS Code) can use a copy of it through
+  a `# yaml-language-server: $schema=PATH` comment at the top of the file.
 - Over HTTP, `POST /api/v1/definition-sets/validate` with `{source_yaml, scan_id}` returns
   the diagnostics without saving. See the [HTTP API reference](reference/api.md).
 - From Python, `stackweight.load.definitions.compile_definitions(text)` raises

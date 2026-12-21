@@ -220,8 +220,6 @@ These are designed but not built yet:
   executables, CycloneDX SBOMs, price snapshots, the OpenAPI document and the `ParsedStack`
   schema, all signed and listed in `SHA256SUMS`
   ([verifying releases](docs/verifying-releases.md)). Nothing has been published yet.
-- A Monaco editor with the definition schema in the definitions screen. The script view is
-  a plain text editor today; the server checks the YAML and returns line diagnostics.
 - Assumed zone names for more regions. The catalog lists them only where a provider page
   states them in full: `aws_availability_zones` for us-east-2 and `google_compute_zones` for
   africa-south1 today, plus `aws_region`. Other data sources are unknown with a reason.

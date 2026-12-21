@@ -262,6 +262,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - Web project settings for upload retention, per-provider discounts and commitments, saved
   through `PATCH /projects/{project_id}`; read only for anyone without
   `project.settings.update`.
+- The definitions script view is a Monaco editor bundled with the app: YAML highlighting,
+  schema checks as you type against `apps/web/lib/definitions/schema.json`, the server's
+  diagnostics as markers on their lines, light and dark themes from the design tokens, and
+  Escape then Tab to leave the editor. A plain textarea remains as the fallback when Monaco
+  cannot run. `stackweight schema export-definitions` writes the schema from the core
+  models, and a core test (run in the schema-check CI job) keeps the checked-in copy current.
 
 ### Fixed
 
@@ -290,6 +296,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 
 ### Security
 
+- The definitions page's Content-Security-Policy allows inline `<style>` elements without
+  the nonce (`style-src-elem`), for the Monaco editor's run-time styles. Scripts still need
+  the nonce, and every other page keeps the strict style policy. The web app pins DOMPurify,
+  which Monaco uses for hover text, to 3.5.1 through a pnpm override, past the advisories
+  that affect the version Monaco requests.
 - The agent key is read from `STACKWEIGHT_AGENT_KEY`, a key file or the operating system
   keyring and is never written to the configuration file or printed. The agent requires
   HTTPS (plain HTTP only for localhost with `--allow-http`), does not follow redirects,

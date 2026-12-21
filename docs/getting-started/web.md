@@ -136,11 +136,47 @@ The project settings page holds, under Estimates and uploads:
 Discounts and commitments apply to the project's estimates as adjustments next to the list
 price. Viewers and editors see the values but cannot change them.
 
+## The definitions script editor
+
+The script view of the definitions screen is [Monaco](https://microsoft.github.io/monaco-editor/),
+bundled with the app (`monaco-editor` and `@monaco-editor/react`, no CDN):
+
+- YAML highlighting, and checks of the file's shape as you type with
+  [monaco-yaml](https://github.com/remcohaszing/monaco-yaml) against
+  `lib/definitions/schema.json`. That schema is generated from the core Pydantic models by
+  `uv run stackweight schema export-definitions apps/web/lib/definitions/schema.json`, and a
+  core test fails when the checked-in copy is out of date. Hover a key for its description;
+  Ctrl+Space lists the keys allowed where the cursor is.
+- The server's diagnostics (checked 400 ms after you stop typing) are markers on the lines
+  their paths point at, and are listed under the editor as well.
+- Its theme follows the app's light and dark themes, on the dark code surface that
+  DESIGN.md uses for scripts in both.
+- Keyboard: Tab indents. Press Escape, then Tab or Shift+Tab, to move focus out of the
+  editor. Ctrl+M (Ctrl+Shift+M on macOS) switches Tab to moving focus until you press it
+  again, as in other Monaco editors. Monaco's screen reader mode turns on when the browser
+  reports a screen reader.
+
+The editor loads in its own chunk, with its two web workers (the editor worker and the YAML
+worker) served from `/_next/static`. Until it has loaded, and wherever it cannot run, the
+script is a plain textarea with line numbers and the same underlines: in the unit tests
+(jsdom has no web workers), when the chunk fails to load, or when the page's policy refuses
+Monaco's styles (below). The plain editor says why when it is not just loading.
+
 ## Security headers
 
 `proxy.ts` sets a Content-Security-Policy with a new nonce on every page. Scripts run only
 with that nonce (Next.js adds it to its own scripts), inline styles need it too, and the
-policy forbids plugins, framing (`frame-ancestors 'none'`) and changing the base URL. Pages
+policy forbids plugins, framing (`frame-ancestors 'none'`) and changing the base URL.
+
+One page loosens one directive. Monaco writes its theme and decoration rules into `<style>`
+elements it creates while running, and has no way to give them the nonce. So on the
+definitions page only (`/{org}/p/{project}/definitions`), `style-src-elem` allows inline
+`<style>` elements without the nonce. Scripts still need the nonce there, `style-src` and
+`style-src-attr` do not change, and no other page gets it. A browser keeps the policy of the
+page it first loaded, so reaching the definitions page by a link inside the app would leave
+the stricter policy in force: the editor checks whether a `<style>` element is allowed and,
+if not, reloads the page once to get the definitions page's policy. If styles are still
+refused it keeps the plain editor and offers a Reload page button. Pages
 are rendered per request for this reason. Over HTTPS, directly or behind a proxy that sets
 `X-Forwarded-Proto`, the app also sends `Strict-Transport-Security` and asks the browser to
 upgrade insecure requests. Every response carries `X-Content-Type-Options: nosniff`,
