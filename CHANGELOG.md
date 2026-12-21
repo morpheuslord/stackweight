@@ -194,6 +194,16 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - Standalone agent executables built with PyInstaller for Linux (x86_64, aarch64), Windows
   (x86_64) and macOS (Apple silicon), smoke tested in CI and published with each release.
 - `docs/getting-started/agent.md` with GitHub Actions and GitLab CI examples.
+- Web benchmarks screen: the library with sources, filters and method marks, the project's
+  own entries with the library entries they replace, and an import form for pgbench,
+  sysbench, k6 and JMeter output that shows the parsed entries before saving (mock mode
+  until the server serves benchmark routes).
+- Web instance administration for superadmins: price snapshot status per provider, refresh
+  and snapshot import on the server's pricing endpoints, and a user list (mock mode until
+  the server serves one).
+- Web loading skeletons, a Try again button on load errors, and empty states that say what
+  will appear; axe checks in the unit tests and new Playwright specs for headers, CSP
+  violations and the skip link.
 
 ### Fixed
 
@@ -232,6 +242,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - A price refresh that loses more than 20 percent of a service's rows is refused unless
   forced, and the active prices stay in place.
 - CSV exports prefix text cells that spreadsheets would run as formulas.
+- The web app sends a Content-Security-Policy with a per-request nonce (no inline scripts
+  or styles without it, no plugins, `frame-ancestors 'none'`), HSTS over HTTPS,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `X-Frame-Options`,
+  `Cross-Origin-Opener-Policy` and a `Permissions-Policy`.
 - Every other request body is limited to `MAX_REQUEST_BODY_BYTES` (10 MiB by default),
   counted while it is read, and scan progress streams close after 30 minutes.
 - TOTP secrets are encrypted at rest with Fernet keys from `SECRET_KEY_ENCRYPTION`; each code

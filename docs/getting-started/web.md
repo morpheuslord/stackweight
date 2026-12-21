@@ -47,6 +47,9 @@ from it.
 | Project access grants, agent keys and recent changes | `/{org}/p/{project}/settings` | API |
 | Scan workspace: diagram, lenses, inspector, drivers, charts, coverage | `/{org}/p/{project}/scans/{scan}` | Mock only |
 | Definitions editor | `/{org}/p/{project}/definitions` | Mock only |
+| Benchmarks: library with sources, this project's entries, import of pgbench, sysbench, k6 and JMeter output | `/{org}/p/{project}/benchmarks` | Mock only. The server has no benchmark routes yet. |
+| Instance administration: price snapshot status, refresh and snapshot import | `/admin` (superadmins, from the account menu) | API (`GET /pricing/status`, `POST /pricing/refresh`, `POST /pricing/import`) |
+| Instance administration: user list | `/admin`, Users tab | Mock only. The server has no user list endpoint yet. |
 
 Outside mock mode, a screen that needs an endpoint the server does not serve yet says so
 and names `NEXT_PUBLIC_STACKWEIGHT_MOCK=1`.
@@ -71,6 +74,49 @@ and names `NEXT_PUBLIC_STACKWEIGHT_MOCK=1`.
 - Signing out clears every cached answer in the browser.
 - Controls follow the `my_permissions` lists the server returns for organisations and
   projects. The server still enforces every check.
+
+## Benchmarks
+
+The benchmarks screen lists the capacity figures the load engine uses, each with its source
+document and retrieval date, and marks how the figure was obtained: vendor documented,
+measured in public, derived from a formula, or measured by this project. Filter by
+provider, dimension, method or text, and open a row for its notes, conditions and formula.
+
+Editors and maintainers import their own runs. Pick the tool, say what was tested (provider,
+resource type and an optional attribute such as `instance_class`), the run date, and paste
+the output or choose a file:
+
+| Tool | Output to import | Dimensions |
+| --- | --- | --- |
+| pgbench | Standard output of a built-in script run | `db_write_per_s` and `db_read_per_s` (TPC-B, simple update), `db_read_per_s` (select only) |
+| sysbench | Standard output of an OLTP run | `db_read_per_s`, `db_write_per_s` |
+| k6 | Summary JSON (`--summary-export` or `handleSummary`) | `api_request_per_s` |
+| JMeter | Results file (`.jtl` as CSV) or Summary Report CSV | `api_request_per_s` |
+
+Read output shows the parsed entries first; nothing is stored until you save them. Saved
+entries replace library entries for the same configuration and dimension in this project.
+
+## Instance administration
+
+Superadmins see Instance administration in the account menu. The Pricing tab shows, per
+provider, the snapshot prices are answered from (row count, when it was activated) and the
+latest load attempt when it differs, for example a refresh that failed validation. Refresh
+from the providers queues a download on the pricing worker; skip the row count check only
+when a large change in a provider's catalogue is expected. Import a snapshot file builds
+prices on an instance without internet access, from a file written by
+`stackweight pricing snapshot` elsewhere.
+
+## Security headers
+
+`proxy.ts` sets a Content-Security-Policy with a new nonce on every page. Scripts run only
+with that nonce (Next.js adds it to its own scripts), inline styles need it too, and the
+policy forbids plugins, framing (`frame-ancestors 'none'`) and changing the base URL. Pages
+are rendered per request for this reason. Over HTTPS, directly or behind a proxy that sets
+`X-Forwarded-Proto`, the app also sends `Strict-Transport-Security` and asks the browser to
+upgrade insecure requests. Every response carries `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`,
+`Cross-Origin-Opener-Policy: same-origin` and a `Permissions-Policy` that turns off camera,
+microphone, location, payment and similar features.
 
 ## The API layer
 
@@ -102,7 +148,8 @@ NEXT_PUBLIC_STACKWEIGHT_MOCK=1 pnpm dev
 
 Sign in with any email and the password `correct horse battery staple`. An email that
 starts with `totp@` gets the code step; the code is `246810`. The invitation link
-`/invite/inv-mock-token-0001` works. Organisation settings, account settings and project
-access change the fixtures in memory until the page reloads.
+`/invite/inv-mock-token-0001` works. Organisation settings, account settings, project
+access, benchmark imports and price refreshes change the fixtures in memory until the page
+reloads. The mock user is a superadmin, so Instance administration is in the account menu.
 
 The design direction and tokens are described in `apps/web/DESIGN.md` in the repository.
