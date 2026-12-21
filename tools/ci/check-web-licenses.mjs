@@ -28,6 +28,8 @@ const REVIEWED = new Map([
   ["@img/sharp-libvips-darwin-arm64", "LGPL-3.0-or-later"],
   ["@img/sharp-libvips-darwin-x64", "LGPL-3.0-or-later"],
   ["elkjs", "EPL-2.0 OR GPL-3.0-or-later"],
+  // Dual licensed; used under Apache-2.0. Monaco's hover text sanitiser.
+  ["dompurify", "(MPL-2.0 OR Apache-2.0)"],
 ]);
 
 const chunks = [];

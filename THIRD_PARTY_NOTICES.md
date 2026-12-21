@@ -40,6 +40,7 @@ source is available from the projects linked.
 | [certifi](https://github.com/certifi/python-certifi) | MPL-2.0 | core, server | CA certificate bundle used by httpx. Read unmodified. |
 | [libvips](https://github.com/libvips/libvips) (`@img/sharp-libvips-*`) | LGPL-3.0-or-later | web | Prebuilt shared library that Next.js's image optimiser loads through `sharp`. Dynamically linked. |
 | [elkjs](https://github.com/kieler/elkjs) | EPL-2.0 or GPL-3.0-or-later | web | Graph layout library, used under EPL-2.0. Imported unmodified. |
+| [DOMPurify](https://github.com/cure53/DOMPurify) | MPL-2.0 or Apache-2.0 | web | HTML sanitiser that the Monaco script editor uses for hover text. Used under Apache-2.0. Imported unmodified. |
 
 The web app also bundles two fonts under the SIL Open Font License 1.1 (Instrument Sans and
 IBM Plex Mono, from `@fontsource`), and its build reads browser support data from
