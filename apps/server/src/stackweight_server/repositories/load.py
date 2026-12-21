@@ -40,6 +40,27 @@ class DefinitionRepository:
         )
         return list(result.scalars())
 
+    async def versions_by_set(
+        self, project_id: uuid.UUID
+    ) -> dict[uuid.UUID, list[DefinitionSetVersion]]:
+        """Return every version of every definition set in a project, oldest first per set.
+
+        One query for the whole project, so listing sets does not cost a query per set.
+        """
+        result = await self.session.execute(
+            select(DefinitionSetVersion)
+            .where(
+                DefinitionSetVersion.set_id.in_(
+                    select(DefinitionSet.id).where(DefinitionSet.project_id == project_id)
+                )
+            )
+            .order_by(DefinitionSetVersion.set_id, DefinitionSetVersion.version)
+        )
+        found: dict[uuid.UUID, list[DefinitionSetVersion]] = {}
+        for version in result.scalars():
+            found.setdefault(version.set_id, []).append(version)
+        return found
+
     async def add_version(
         self,
         set_id: uuid.UUID,

@@ -4,9 +4,10 @@ from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
-from server_support.actors import client_for
+from server_support.actors import client_for, services
 from server_support.scans import parsed_stack, stored_scan
 from server_support.world import ProjectWorld, build_project_world
+from sqlalchemy import event
 
 from stackweight_server.db.models import Scan, ScenarioRecord
 
@@ -158,3 +159,40 @@ async def test_definitions_over_size_limit_413(app: FastAPI, world: ProjectWorld
     async with client_for(app, world.editor) as http:
         response = await http.post(_url(world), json={"name": "m", "source_yaml": big})
     assert response.status_code == 413
+
+
+async def test_list_statement_count_does_not_grow_with_sets(
+    app: FastAPI, world: ProjectWorld
+) -> None:
+    engine = services(app).sessionmaker.kw["bind"]
+    statements: list[str] = []
+
+    def record(*args: object) -> None:
+        statements.append(str(args[2]))
+
+    async with client_for(app, world.editor) as http:
+
+        async def count() -> tuple[int, list[dict[str, object]]]:
+            statements.clear()
+            event.listen(engine.sync_engine, "before_cursor_execute", record)
+            try:
+                listed = await http.get(_url(world))
+            finally:
+                event.remove(engine.sync_engine, "before_cursor_execute", record)
+            assert listed.status_code == 200, listed.text
+            return len(statements), listed.json()
+
+        made = await http.post(_url(world), json={"name": "a", "source_yaml": GOOD})
+        assert made.status_code == 201, made.text
+        one, _ = await count()
+        for name in ("b", "c", "d"):
+            made = await http.post(_url(world), json={"name": name, "source_yaml": GOOD})
+            changed = GOOD.replace("value: 100", "value: 300")
+            put = await http.put(
+                f"/api/v1/definition-sets/{made.json()['id']}", json={"source_yaml": changed}
+            )
+            assert put.status_code == 200, put.text
+        four, listed = await count()
+    assert [s["name"] for s in listed] == ["a", "b", "c", "d"]
+    assert [s["latest"]["version"] for s in listed] == [1, 2, 2, 2]
+    assert four == one

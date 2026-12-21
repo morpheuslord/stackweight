@@ -162,7 +162,8 @@ class DefinitionService:
         """Return a project's definition sets by name, with their versions."""
         await self.projects.require(project_id, Permission.PROJECT_READ)
         sets = await self.repo.list_sets(project_id)
-        return [DefinitionSetState(s, await self._versions(s.id)) for s in sets]
+        versions = await self.repo.versions_by_set(project_id)
+        return [DefinitionSetState(s, versions.get(s.id, [])) for s in sets]
 
     async def create(self, project_id: uuid.UUID, name: str, source: str) -> DefinitionSetState:
         """Create a definition set with its first version.
