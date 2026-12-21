@@ -215,6 +215,19 @@ matching `match`, and are used by the project's next evaluations. Importing the 
 again replaces its entries. Files over `MAX_BENCHMARK_IMPORT_BYTES` get 413; output that
 cannot be read gets 422 with the reason.
 
+### Catalog
+
+| Method and path | Permission | Purpose |
+|---|---|---|
+| `GET /catalog/options?provider=&type=&attribute=&region=` | session | Allowed values for an attribute, such as the instance types offered in a region |
+
+Values come from the active price snapshot: the type's cost model names the price attribute
+that holds the resource attribute (`instance_type` on `aws_instance` is the price list's
+`instanceType`). `attribute=region` lists the regions with prices for the type. The answer
+is `{provider, type, attribute, region, values, snapshot_id, reason, truncated}`; `values`
+is empty with a `reason` when there is no active snapshot or no price attribute lists the
+attribute, and holds at most 1,000 values (`truncated` says when there were more).
+
 ### Pricing
 
 | Method and path | Permission | Purpose |

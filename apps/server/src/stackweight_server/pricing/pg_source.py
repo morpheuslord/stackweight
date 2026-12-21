@@ -245,6 +245,59 @@ class PgPriceSource:
             )
         return points
 
+    def attribute_values(
+        self,
+        provider: str,
+        service: str,
+        key: str,
+        *,
+        region: str | None,
+        filters: Mapping[str, str],
+        limit: int,
+    ) -> list[str]:
+        """Return the distinct values of one price attribute in the active snapshot.
+
+        Args:
+            provider: The provider.
+            service: The service code, such as ``AmazonEC2``.
+            key: The price attribute, such as ``instanceType``; ``region`` lists regions.
+            region: Only rows of this region, when given.
+            filters: Other attributes the rows must match, as in a price query.
+            limit: Most values returned.
+
+        Returns:
+            The values, sorted; empty when the provider has no active snapshot.
+        """
+        snapshot = self.snapshot_id(provider)
+        if snapshot == NO_SNAPSHOT:
+            return []
+        conditions: list[sql.Composable] = [
+            sql.SQL("snapshot_id = %s"),
+            sql.SQL("provider = %s"),
+            sql.SQL("service = %s"),
+        ]
+        params: list[object] = [snapshot, provider, service]
+        if key == "region":
+            column: sql.Composable = sql.SQL("region")
+            select_params: list[object] = []
+        else:
+            column = sql.SQL("(attributes ->> %s)")
+            select_params = [key]
+            conditions.append(sql.SQL("attributes ? %s"))
+            params.append(key)
+        if region is not None:
+            conditions.append(sql.SQL("region = %s"))
+            params.append(region)
+        for name, wanted in sorted(filters.items()):
+            condition, extra = filter_condition(name, wanted)
+            conditions.append(condition)
+            params.extend(extra)
+        statement = sql.SQL(
+            "SELECT DISTINCT {} AS value FROM prices WHERE {} ORDER BY value LIMIT %s"
+        ).format(column, sql.SQL(" AND ").join(conditions))
+        rows = self._execute(statement, [*select_params, *params, limit])
+        return [str(value) for (value,) in rows if value]
+
     def instance_spec(self, provider: str, instance_type: str, region: str) -> InstanceSpec | None:
         """Return the published size of an instance type.
 

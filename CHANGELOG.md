@@ -155,6 +155,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - Benchmark endpoints: the shipped library, a project's imported results layered over it,
   and imports of pgbench, sysbench, k6 and JMeter output as `user_measured` entries
   (`MAX_BENCHMARK_IMPORT_BYTES`).
+- `GET /catalog/options` lists the allowed values of a resource attribute from the active
+  price snapshot, such as the instance types offered in a region, for the inspector's
+  pickers.
 - Price storage in PostgreSQL: snapshot refresh from the provider price lists, snapshot file
   import, a scheduler that queues refreshes, `GET /pricing/status`, `POST /pricing/refresh`,
   `POST /pricing/import`, and the `stackweight-server pricing` commands.
