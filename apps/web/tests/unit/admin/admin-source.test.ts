@@ -2,7 +2,7 @@ import { Blob as NodeBlob } from "node:buffer";
 import { describe, expect, it } from "vitest";
 import { createHttpAdminSource, createMockAdminSource } from "@/lib/api/admin-source";
 import { createApiClient } from "@/lib/api/client";
-import { ApiError, ApiNotWiredError } from "@/lib/api/errors";
+import { ApiError } from "@/lib/api/errors";
 
 function first<T>(list: readonly T[]): T {
   const item = list[0];
@@ -87,9 +87,31 @@ describe("admin source over HTTP", () => {
     await expect(src.refreshPricing(["aws"], false)).rejects.toThrow(/Only a superadmin/);
   });
 
-  it("the user list is not served yet", async () => {
-    const src = createHttpAdminSource(() => createApiClient({ baseUrl: BASE }));
-    await expect(src.users()).rejects.toThrow(ApiNotWiredError);
+  it("reads users from GET /admin/users", async () => {
+    const r = recorder(() => json([]));
+    const src = createHttpAdminSource(() => createApiClient({ baseUrl: BASE, fetch: r.fetch }));
+    expect(await src.users()).toEqual([]);
+    expect(new URL(first(r.seen).url).pathname).toBe("/api/v1/admin/users");
+  });
+
+  it("updates a user with PATCH /admin/users/{id} and the CSRF header", async () => {
+    const r = recorder(() => json({ id: "u1", disabled: true }));
+    const src = createHttpAdminSource(() =>
+      createApiClient({ baseUrl: BASE, fetch: r.fetch, cookies: () => "sw_csrf=t" }),
+    );
+    await src.updateUser("u1", { disabled: true });
+    const req = first(r.seen);
+    expect(req.method).toBe("PATCH");
+    expect(new URL(req.url).pathname).toBe("/api/v1/admin/users/u1");
+    expect(req.headers.get("X-CSRF-Token")).toBe("t");
+    expect(await req.json()).toEqual({ disabled: true });
+  });
+
+  it("reads organisations from GET /admin/orgs", async () => {
+    const r = recorder(() => json([]));
+    const src = createHttpAdminSource(() => createApiClient({ baseUrl: BASE, fetch: r.fetch }));
+    expect(await src.orgs()).toEqual([]);
+    expect(new URL(first(r.seen).url).pathname).toBe("/api/v1/admin/orgs");
   });
 });
 
@@ -101,6 +123,18 @@ describe("mock admin source", () => {
     const status = await src.pricingStatus();
     expect(status.find((s) => s.provider === "azure")?.latest?.status).toBe("building");
     expect(status.find((s) => s.provider === "aws")?.latest?.status).toBe("active");
+  });
+
+  it("refuses to demote or disable the last enabled superadmin", async () => {
+    const src = createMockAdminSource();
+    await expect(src.updateUser("usr_cj", { is_superadmin: false })).rejects.toThrow(
+      /at least one enabled superadmin/,
+    );
+    await expect(src.updateUser("usr_cj", { disabled: true })).rejects.toThrow(/your own/);
+    const made = await src.updateUser("usr_mira", { is_superadmin: true });
+    expect(made.is_superadmin).toBe(true);
+    const demoted = await src.updateUser("usr_cj", { is_superadmin: false });
+    expect(demoted.is_superadmin).toBe(false);
   });
 
   it("refuses a refresh with no providers", async () => {

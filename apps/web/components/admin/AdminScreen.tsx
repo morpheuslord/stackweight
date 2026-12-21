@@ -4,10 +4,11 @@ import { useState } from "react";
 import { Tabs, panelId, tabId } from "@/components/ui/Tabs";
 import { useMe } from "@/lib/api/hooks/auth";
 import { QueryState } from "@/components/ui/QueryState";
+import { OrgsPanel } from "./OrgsPanel";
 import { PricingPanel } from "./PricingPanel";
 import { UsersPanel } from "./UsersPanel";
 
-type Section = "pricing" | "users";
+type Section = "pricing" | "users" | "orgs";
 
 /** Instance administration, for superadmins only. The server checks every call too. */
 export function AdminScreen() {
@@ -20,8 +21,8 @@ export function AdminScreen() {
           <div className="max-w-xl rounded-panel border border-line bg-surface p-6">
             <h1 className="type-heading text-h1">Instance administration</h1>
             <p className="mt-2 text-ink-2">
-              Only a superadmin can manage prices and users for this instance. Ask the person who
-              installed Stackweight.
+              Only a superadmin can manage prices, users and organisations for this instance. Ask
+              the person who installed Stackweight.
             </p>
           </div>
         ) : null}
@@ -40,6 +41,7 @@ export function AdminScreen() {
               items={[
                 { id: "pricing", label: "Pricing" },
                 { id: "users", label: "Users" },
+                { id: "orgs", label: "Organisations" },
               ]}
               value={section}
               onChange={setSection}
@@ -50,7 +52,9 @@ export function AdminScreen() {
               id={panelId("admin", section)}
               aria-labelledby={tabId("admin", section)}
             >
-              {section === "pricing" ? <PricingPanel /> : <UsersPanel />}
+              {section === "pricing" ? <PricingPanel /> : null}
+              {section === "users" ? <UsersPanel /> : null}
+              {section === "orgs" ? <OrgsPanel /> : null}
             </div>
           </div>
         ) : null}

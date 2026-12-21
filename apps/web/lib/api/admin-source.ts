@@ -1,15 +1,16 @@
 /**
- * Instance administration for superadmins: price snapshot status, refresh and import, and
- * the user list. Pricing calls the server (`GET /pricing/status`, `POST /pricing/refresh`,
- * `POST /pricing/import`); the server has no user list endpoint yet, so `users` rejects with
- * ApiNotWiredError over HTTP.
+ * Instance administration for superadmins: price snapshot status, refresh and import, every
+ * user and every organisation. Pricing calls `GET /pricing/status`, `POST /pricing/refresh`
+ * and `POST /pricing/import`; users and organisations call `GET /admin/users`,
+ * `PATCH /admin/users/{user_id}` and `GET /admin/orgs`.
  */
 import type { Client } from "openapi-fetch";
 import { MOCK_MODE } from "../env";
 import { unwrap, type ApiClient } from "./client";
-import { ApiError, ApiNotWiredError } from "./errors";
-import { delay } from "./mock-account";
+import { ApiError } from "./errors";
+import { delay, problem } from "./mock-account";
 import { sideClient } from "./side-client";
+import type { Schema } from "./paths";
 import type { Problem } from "./types";
 
 /*
@@ -69,17 +70,12 @@ interface PricingPaths {
   };
 }
 
-export interface InstanceUser {
-  id: string;
-  email: string;
-  display_name: string | null;
-  is_superadmin: boolean;
-  totp_enabled: boolean;
-  /** Organisation slugs the user belongs to. */
-  orgs: string[];
-  disabled: boolean;
-  last_seen_at: string | null;
-}
+/** A user as an instance administrator sees them; `orgs` holds organisation slugs. */
+export type InstanceUser = Schema<"InstanceUserOut">;
+/** What `PATCH /admin/users/{user_id}` can change. Fields left out keep their value. */
+export type InstanceUserUpdate = Schema<"InstanceUserUpdateIn">;
+/** An organisation with its member and project counts. */
+export type InstanceOrg = Schema<"InstanceOrgOut">;
 
 export interface AdminSource {
   pricingStatus(): Promise<ProviderStatus[]>;
@@ -87,6 +83,9 @@ export interface AdminSource {
   /** Uploads a gzip snapshot written by `stackweight pricing snapshot`. */
   importPricing(file: Blob, force: boolean): Promise<Queued>;
   users(): Promise<InstanceUser[]>;
+  /** Disable or enable an account, or grant or revoke instance administration. */
+  updateUser(id: string, change: InstanceUserUpdate): Promise<InstanceUser>;
+  orgs(): Promise<InstanceOrg[]>;
 }
 
 export const MAX_SNAPSHOT_BYTES = 512 * 1024 * 1024;
@@ -106,7 +105,15 @@ export function createHttpAdminSource(base: () => ApiClient): AdminSource {
           headers: { "Content-Type": "application/gzip" },
         }),
       ),
-    users: () => Promise.reject(new ApiNotWiredError("the instance user list")),
+    users: () => unwrap(base().GET("/api/v1/admin/users")),
+    updateUser: (id, change) =>
+      unwrap(
+        base().PATCH("/api/v1/admin/users/{user_id}", {
+          params: { path: { user_id: id } },
+          body: change,
+        }),
+      ),
+    orgs: () => unwrap(base().GET("/api/v1/admin/orgs")),
   };
 }
 
@@ -178,7 +185,8 @@ const mockUsers: InstanceUser[] = [
     totp_enabled: true,
     orgs: ["atlas-team", "homelab"],
     disabled: false,
-    last_seen_at: "2026-12-20T21:40:00Z",
+    disabled_at: null,
+    created_at: "2026-09-02T10:00:00Z",
   },
   {
     id: "usr_mira",
@@ -188,7 +196,8 @@ const mockUsers: InstanceUser[] = [
     totp_enabled: true,
     orgs: ["atlas-team"],
     disabled: false,
-    last_seen_at: "2026-12-20T16:05:00Z",
+    disabled_at: null,
+    created_at: "2026-10-14T08:30:00Z",
   },
   {
     id: "usr_tomas",
@@ -198,7 +207,8 @@ const mockUsers: InstanceUser[] = [
     totp_enabled: false,
     orgs: ["atlas-team"],
     disabled: false,
-    last_seen_at: "2026-12-17T09:12:00Z",
+    disabled_at: null,
+    created_at: "2026-11-03T12:15:00Z",
   },
   {
     id: "usr_ops",
@@ -208,12 +218,37 @@ const mockUsers: InstanceUser[] = [
     totp_enabled: false,
     orgs: ["homelab"],
     disabled: true,
-    last_seen_at: null,
+    disabled_at: "2026-12-01T09:00:00Z",
+    created_at: "2026-09-20T18:45:00Z",
   },
 ];
 
+/** MOCK FIXTURE. */
+const mockOrgs: InstanceOrg[] = [
+  {
+    id: "org_atlas",
+    name: "Atlas team",
+    slug: "atlas-team",
+    created_at: "2026-09-02T10:05:00Z",
+    member_count: 3,
+    project_count: 4,
+  },
+  {
+    id: "org_homelab",
+    name: "Homelab",
+    slug: "homelab",
+    created_at: "2026-09-20T18:40:00Z",
+    member_count: 2,
+    project_count: 1,
+  },
+];
+
+/** The signed-in user in mock mode, as in lib/mocks/projects.ts. */
+const MOCK_SELF = "usr_cj";
+
 export function createMockAdminSource(): AdminSource {
   let status = mockStatus();
+  let users = structuredClone(mockUsers);
   let job = 0;
   const queued = (n: number): Queued => ({
     job_ids: Array.from({ length: n }, () => `job_${String(++job).padStart(4, "0")}`),
@@ -250,7 +285,45 @@ export function createMockAdminSource(): AdminSource {
         );
       return delay(queued(1));
     },
-    users: () => delay(mockUsers),
+    users: () => delay(users),
+    updateUser: (id, change) => {
+      const user = users.find((u) => u.id === id);
+      if (!user) return Promise.reject(problem(404, "Not Found", "No user has that id."));
+      const disabling = change.disabled === true && !user.disabled;
+      const revoking = change.is_superadmin === false && user.is_superadmin;
+      if (disabling && id === MOCK_SELF)
+        return Promise.reject(
+          problem(409, "Conflict", "You cannot disable your own account.", "cannot_disable_self"),
+        );
+      const activeAdmins = users.filter((u) => u.is_superadmin && !u.disabled);
+      if (
+        (disabling || revoking) &&
+        user.is_superadmin &&
+        !user.disabled &&
+        activeAdmins.length <= 1
+      )
+        return Promise.reject(
+          problem(
+            409,
+            "Conflict",
+            "The instance needs at least one enabled superadmin. Give someone else instance administration first.",
+            "last_superadmin",
+          ),
+        );
+      const next: InstanceUser = {
+        ...user,
+        ...(change.disabled == null
+          ? {}
+          : {
+              disabled: change.disabled,
+              disabled_at: change.disabled ? (user.disabled_at ?? new Date().toISOString()) : null,
+            }),
+        ...(change.is_superadmin == null ? {} : { is_superadmin: change.is_superadmin }),
+      };
+      users = users.map((u) => (u.id === id ? next : u));
+      return delay(next);
+    },
+    orgs: () => delay(mockOrgs),
   };
 }
 
