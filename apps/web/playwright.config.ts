@@ -1,39 +1,59 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * End-to-end tests run against `next start` in mock mode, so they need no API. The full
- * set against the compose stack (real server, RBAC by role) comes with the deployment work.
- * `pnpm screenshots` refreshes docs/screenshots for the README.
+ * Two ways to run the end-to-end tests:
+ *
+ * - Mock mode (default): `next start` with NEXT_PUBLIC_STACKWEIGHT_MOCK=1, no API needed.
+ *   Projects `chromium` and `screenshots`; `pnpm screenshots` refreshes docs/screenshots.
+ * - Against a running stack: set STACKWEIGHT_E2E_BASE_URL (for example the compose stack
+ *   behind Caddy) and run the `stack` project. tools/ci/compose-e2e.sh does this; see
+ *   tests/e2e/support/stack.ts for the other variables.
  */
 const PORT = 3210;
+const STACK_URL = process.env.STACKWEIGHT_E2E_BASE_URL;
+const browser = { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } };
 
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? "github" : "list",
+  reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: {
-    baseURL: `http://localhost:${String(PORT)}`,
+    baseURL: STACK_URL ?? `http://localhost:${String(PORT)}`,
     trace: "retain-on-failure",
     viewport: { width: 1440, height: 900 },
+    // Caddy serves localhost with a certificate from its own local authority.
+    ignoreHTTPSErrors: Boolean(STACK_URL),
   },
-  projects: [
-    {
-      name: "chromium",
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
-      testIgnore: /screenshots\.spec\.ts/,
-    },
-    {
-      name: "screenshots",
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
-      testMatch: /screenshots\.spec\.ts/,
-    },
-  ],
-  webServer: {
-    command: `pnpm build && pnpm start -p ${String(PORT)}`,
-    url: `http://localhost:${String(PORT)}/sign-in`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 240_000,
-    env: { NEXT_PUBLIC_STACKWEIGHT_MOCK: "1", NEXT_TELEMETRY_DISABLED: "1" },
-  },
+  projects: STACK_URL
+    ? [
+        {
+          name: "stack",
+          use: browser,
+          testMatch: /(stack-smoke|rbac)\.spec\.ts/,
+          timeout: 120_000,
+        },
+      ]
+    : [
+        {
+          name: "chromium",
+          use: browser,
+          testIgnore: /(screenshots|stack-smoke)\.spec\.ts/,
+        },
+        {
+          name: "screenshots",
+          use: browser,
+          testMatch: /screenshots\.spec\.ts/,
+        },
+      ],
+  globalSetup: STACK_URL ? "./tests/e2e/support/stack-setup.ts" : undefined,
+  webServer: STACK_URL
+    ? undefined
+    : {
+        command: `pnpm build && pnpm start -p ${String(PORT)}`,
+        url: `http://localhost:${String(PORT)}/sign-in`,
+        reuseExistingServer: !process.env.CI,
+        timeout: 240_000,
+        env: { NEXT_PUBLIC_STACKWEIGHT_MOCK: "1", NEXT_TELEMETRY_DISABLED: "1" },
+      },
 });
