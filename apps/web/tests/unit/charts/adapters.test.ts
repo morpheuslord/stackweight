@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  NO_LOAD,
   toHeatmap,
   toRadar,
   toSankey,
@@ -9,6 +10,7 @@ import {
   toWaterfall,
   type ChartPalette,
 } from "@/lib/charts/adapters";
+import { emptyLoad } from "@/lib/api/load-adapter";
 import { compareMock } from "@/lib/mocks/engine";
 import { evaluate, evaluation, graph } from "../../fixtures";
 
@@ -120,5 +122,21 @@ describe("chart adapters", () => {
     const { option } = toTimeOfDay(evaluation, palette);
     const data = (option.series as { data: number[] }[])[0]?.data ?? [];
     expect(data).toHaveLength(24);
+  });
+});
+
+describe("charts without a load result", () => {
+  const empty = emptyLoad(1);
+
+  it("sankey says there is no load instead of drawing an empty diagram", () => {
+    const spec = toSankey(empty.division, palette, graph);
+    expect(spec.empty).toBe(NO_LOAD);
+    expect(spec.table.rows).toEqual([]);
+  });
+
+  it("radar with no measured dimension draws nothing, which ECharts cannot do", () => {
+    const spec = toRadar(empty.resources, [""], palette, graph);
+    expect(spec.empty).toMatch(/No resource has a measured capacity/);
+    expect(spec.option).toEqual({});
   });
 });

@@ -39,7 +39,13 @@ export interface DataTable {
 export interface ChartSpec {
   option: EChartsOption;
   table: DataTable;
+  /** Set when there is nothing to draw: the chart shows this sentence instead. */
+  empty?: string;
 }
+
+/** Sentence for load charts when the evaluation has no load result. */
+export const NO_LOAD =
+  "No load yet. Add a definition set to see how load spreads across the stack.";
 
 type Labels = Pick<GraphView, "resources">;
 
@@ -83,12 +89,20 @@ export function toSankey(division: Division, p: ChartPalette, view: Labels): Cha
     const [source = "", target = ""] = k.split("\u0000");
     return { source, target, value };
   });
+  if (links.length === 0) {
+    return {
+      option: {},
+      empty: NO_LOAD,
+      table: { caption: "Operations per second", headers: ["From", "To", "Ops/s"], rows: [] },
+    };
+  }
   const names = [
     ...division.drivers,
     ...division.actions,
     ...new Set(division.resources.map((r) => labelOf(view, r))),
   ];
   const data = names.map((name, i) => ({ name, itemStyle: { color: color(p, i) } }));
+  const targets = new Set(division.resources.map((r) => labelOf(view, r)));
   return {
     option: {
       ...base(p),
@@ -108,7 +122,11 @@ export function toSankey(division: Division, p: ChartPalette, view: Labels): Cha
           label: {
             color: p.ink,
             fontSize: 12,
-            formatter: (x: Params) => `${x.name}  ${count(Number(x.value))}/s`,
+            lineHeight: 15,
+            // Drivers and actions put name and rate on two lines, so a label fits between
+            // two columns of nodes; the last column has room to the right for one line.
+            formatter: (x: Params) =>
+              `${x.name}${targets.has(x.name) ? "  " : "\n"}${count(Number(x.value))}/s`,
           },
         },
       ],
@@ -137,6 +155,13 @@ export function toRadar(
       ),
     ),
   ];
+  if (dims.length === 0) {
+    return {
+      option: {},
+      empty: "No resource has a measured capacity under this load yet.",
+      table: { caption: "Capacity used at peak per dimension", headers: ["Resource"], rows: [] },
+    };
+  }
   const peak = Math.max(
     1.2,
     ...addresses.flatMap((a) => resources[a]?.dimensions.map((d) => d.utilisation ?? 0) ?? [0]),
@@ -287,8 +312,9 @@ export function toSweep(
   return {
     option: {
       ...base(p),
-      legend: { bottom: 0, textStyle: { color: p.ink2 } },
-      grid: { left: 48, right: 56, top: 16, bottom: 56 },
+      // One scrolling row, so the legend never runs into the axis name.
+      legend: { type: "scroll", bottom: 0, textStyle: { color: p.ink2 } },
+      grid: { left: 48, right: 56, top: 16, bottom: 64 },
       tooltip: { ...tooltip(p), trigger: "axis" },
       xAxis: { type: "value", name: sweep.driver, nameLocation: "middle", nameGap: 26, ...axis(p) },
       yAxis: [

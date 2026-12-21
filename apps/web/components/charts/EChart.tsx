@@ -20,7 +20,7 @@ import {
 } from "echarts/components";
 import * as echarts from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Component, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTheme } from "@/components/ui/ThemeToggle";
 import type { ChartPalette, ChartSpec } from "@/lib/charts/adapters";
 import { readPalette } from "./palette";
@@ -49,12 +49,8 @@ interface EChartProps {
   height?: number;
 }
 
-/**
- * Thin typed wrapper: themes the chart from the tokens, follows dark mode, resizes with its
- * box, and carries the same numbers in a data table that screen readers reach through
- * aria-describedby and sighted people can show.
- */
-export function EChart({ title, build, height = 260 }: EChartProps) {
+/** The chart itself; EChart below wraps it in ChartBoundary. */
+function EChartView({ title, build, height = 260 }: EChartProps) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
   const theme = useTheme();
@@ -78,8 +74,13 @@ export function EChart({ title, build, height = 260 }: EChartProps) {
   }, []);
 
   useEffect(() => {
-    if (spec) chart.current?.setOption(spec.option, { notMerge: true });
+    const instance = chart.current;
+    if (!spec || !instance) return;
+    if (spec.empty) instance.clear();
+    // An option ECharts cannot draw throws here; ChartBoundary keeps the rest of the page.
+    else instance.setOption(spec.option, { notMerge: true });
   }, [spec]);
+  const note = spec?.empty ?? null;
 
   return (
     <figure className="flex h-full min-w-0 flex-col">
@@ -96,14 +97,20 @@ export function EChart({ title, build, height = 260 }: EChartProps) {
           {showTable ? "Show chart" : "Show table"}
         </button>
       </figcaption>
-      <div
-        ref={box}
-        role="img"
-        aria-label={title}
-        aria-describedby={tableId}
-        style={{ height }}
-        className={showTable ? "hidden" : "w-full"}
-      />
+      <div className={showTable ? "hidden" : "relative w-full"} style={{ height }}>
+        <div
+          ref={box}
+          role="img"
+          aria-label={title}
+          aria-describedby={tableId}
+          className="h-full w-full"
+        />
+        {note && !showTable ? (
+          <p className="absolute inset-0 grid place-items-center rounded-control border border-dashed border-line-strong px-6 text-center text-caption text-ink-3">
+            {note}
+          </p>
+        ) : null}
+      </div>
       <div id={tableId} className={showTable ? "max-h-[260px] overflow-auto" : "sr-only"}>
         {spec ? (
           <table className="w-full text-caption">
@@ -136,5 +143,45 @@ export function EChart({ title, build, height = 260 }: EChartProps) {
         ) : null}
       </div>
     </figure>
+  );
+}
+
+/** Shown in place of a chart that threw while drawing. */
+class ChartBoundary extends Component<{ title: string; height: number; children: ReactNode }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <figure className="flex h-full min-w-0 flex-col">
+        <figcaption className="mb-1 text-caption font-medium text-ink">
+          {this.props.title}
+        </figcaption>
+        <p
+          style={{ height: this.props.height }}
+          className="grid place-items-center rounded-control border border-dashed border-line-strong px-6 text-center text-caption text-ink-3"
+        >
+          This chart could not be drawn from this result.
+        </p>
+      </figure>
+    );
+  }
+}
+
+/**
+ * Thin typed wrapper: themes the chart from the tokens, follows dark mode, resizes with its
+ * box, and carries the same numbers in a data table that screen readers reach through
+ * aria-describedby and sighted people can show. A chart that fails to draw shows a note
+ * instead of taking the page down.
+ */
+export function EChart(props: EChartProps) {
+  return (
+    <ChartBoundary title={props.title} height={props.height ?? 260}>
+      <EChartView {...props} />
+    </ChartBoundary>
   );
 }
