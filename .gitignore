@@ -60,3 +60,6 @@ PROGRESS.md
 
 # Compose deployment secrets (deploy/compose/generate-secrets.sh)
 /deploy/compose/secrets/
+
+# lychee link check cache (.lychee.toml)
+/.lycheecache
