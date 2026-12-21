@@ -88,7 +88,6 @@ export const STATIC_HEADERS: { key: string; value: string }[] = [
       "payment=()",
       "publickey-credentials-get=(self)",
       "usb=()",
-      "browsing-topics=()",
     ].join(", "),
   },
 ];
