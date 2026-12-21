@@ -85,3 +85,10 @@ def test_report_without_schema_or_unchecked_filters(write_catalog, cost_model):
     assert "No provider schema was given" in report
     assert "| none | | | |" in report
     assert report.endswith("\n") and not report.endswith("\n\n")
+
+
+def test_checked_in_coverage_doc_is_current() -> None:
+    doc = Path(__file__).parents[4] / "docs" / "catalog" / "coverage.md"
+    assert doc.read_text(encoding="utf-8") == coverage_report(Catalog.load_builtin()), (
+        "run: stackweight catalog coverage --out docs/catalog/coverage.md"
+    )
