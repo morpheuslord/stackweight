@@ -45,6 +45,15 @@ updates:
     groups:
       ci-tools:
         patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /tools/ci/cyclonedx-npm
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      ci-cyclonedx-npm:
+        patterns: ["*"]
   - package-ecosystem: docker
     directory: /docker
     schedule:

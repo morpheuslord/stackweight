@@ -1,0 +1,11 @@
+{
+  "name": "stackweight-ci-cyclonedx-npm",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Pins the CycloneDX npm SBOM generator that the release workflow runs on the web app. Kept apart from the web app's lockfile.",
+  "packageManager": "pnpm@10.28.0",
+  "devDependencies": {
+    "@cyclonedx/cyclonedx-npm": "7.0.1"
+  }
+}
