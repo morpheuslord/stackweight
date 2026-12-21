@@ -13,7 +13,16 @@ export interface CspOptions {
   dev: boolean;
   /** Served over HTTPS: ask the browser to upgrade any http:// subresource. */
   https: boolean;
+  /**
+   * Let scripts add <style> elements without the nonce. Only the definitions page sets this:
+   * its Monaco script editor writes theme and decoration rules into <style> elements it
+   * creates at run time and cannot give them a nonce. Scripts stay nonce-only.
+   */
+  editorStyles?: boolean;
 }
+
+/** The definitions page, the one page whose script editor needs `editorStyles`. */
+export const EDITOR_PATH = /^\/[^/]+\/p\/[^/]+\/definitions\/?$/;
 
 /** 128 random bits, base64, as the CSP specification recommends for a nonce. */
 export function newNonce(): string {
@@ -23,7 +32,7 @@ export function newNonce(): string {
   return btoa(text);
 }
 
-export function buildCsp({ nonce, dev, https }: CspOptions): string {
+export function buildCsp({ nonce, dev, https, editorStyles = false }: CspOptions): string {
   const directives: [string, ...string[]][] = [
     ["default-src", "'self'"],
     [
@@ -37,6 +46,10 @@ export function buildCsp({ nonce, dev, https }: CspOptions): string {
     // because the diagram and charts position elements with them and they cannot run code.
     ["style-src", "'self'", dev ? "'unsafe-inline'" : `'nonce-${nonce}'`],
     ["style-src-attr", "'unsafe-inline'"],
+    // <style> and stylesheet <link> elements. On the definitions page only, inline <style>
+    // elements are allowed without the nonce for Monaco (a nonce makes browsers ignore
+    // 'unsafe-inline', so this directive carries none). Elsewhere it repeats style-src.
+    ["style-src-elem", "'self'", dev || editorStyles ? "'unsafe-inline'" : `'nonce-${nonce}'`],
     ["img-src", "'self'", "data:", "blob:"],
     ["font-src", "'self'"],
     ["connect-src", "'self'", ...(dev ? ["ws:", "wss:"] : [])],

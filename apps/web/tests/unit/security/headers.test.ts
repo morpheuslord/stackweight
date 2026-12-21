@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildCsp, isHttps, newNonce, STATIC_HEADERS } from "@/lib/security/headers";
+import { buildCsp, EDITOR_PATH, isHttps, newNonce, STATIC_HEADERS } from "@/lib/security/headers";
 import { proxy } from "@/proxy";
 
 function directives(csp: string): Map<string, string[]> {
@@ -35,6 +35,29 @@ describe("content security policy", () => {
     const dev = directives(buildCsp({ nonce: "n", dev: true, https: false }));
     expect(dev.get("script-src")).toContain("'unsafe-eval'");
     expect(dev.get("style-src")).toContain("'unsafe-inline'");
+  });
+
+  it("lets only the definitions page add <style> elements without the nonce", () => {
+    const strict = directives(buildCsp({ nonce: "abc", dev: false, https: false }));
+    expect(strict.get("style-src-elem")).toEqual(["'self'", "'nonce-abc'"]);
+    const editor = directives(
+      buildCsp({ nonce: "abc", dev: false, https: false, editorStyles: true }),
+    );
+    expect(editor.get("style-src-elem")).toEqual(["'self'", "'unsafe-inline'"]);
+    // Scripts, style attributes and the fallback style-src do not change.
+    for (const name of ["script-src", "style-src", "style-src-attr", "worker-src"]) {
+      expect(editor.get(name)).toEqual(strict.get(name));
+    }
+    expect(EDITOR_PATH.test("/atlas-team/p/prj_7f3a/definitions")).toBe(true);
+    expect(EDITOR_PATH.test("/atlas-team/p/prj_7f3a/definitions/")).toBe(true);
+    for (const path of [
+      "/atlas-team/p/prj_7f3a",
+      "/atlas-team/p/prj_7f3a/definitions/x",
+      "/atlas-team/definitions",
+      "/a/p/b/definitionsx",
+    ]) {
+      expect(EDITOR_PATH.test(path)).toBe(false);
+    }
   });
 
   it("nonces are 128-bit base64 and differ per call", () => {
@@ -73,6 +96,16 @@ describe("proxy", () => {
     expect(res.headers.get("x-middleware-request-x-nonce")).toBe(nonce);
     expect(res.headers.get("x-middleware-request-content-security-policy")).toBe(csp);
     expect(res.headers.get("Strict-Transport-Security")).toBeNull();
+  });
+
+  it("allows inline <style> elements on the definitions page only", () => {
+    const elem = (path: string) =>
+      directives(
+        proxy(new NextRequest(`http://sw.test${path}`)).headers.get("Content-Security-Policy") ??
+          "",
+      ).get("style-src-elem");
+    expect(elem("/atlas-team/p/prj_7f3a/definitions")).toContain("'unsafe-inline'");
+    expect(elem("/atlas-team/p/prj_7f3a")).not.toContain("'unsafe-inline'");
   });
 
   it("sends HSTS only when served over HTTPS", () => {

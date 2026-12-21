@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { buildCsp, HSTS, isHttps, newNonce } from "@/lib/security/headers";
+import { buildCsp, EDITOR_PATH, HSTS, isHttps, newNonce } from "@/lib/security/headers";
 
 /** Pages that render without a session: sign-in (and its TOTP step) and invitations. */
 const PUBLIC = /^\/(?:sign-in(?:\/|$)|invite\/)/;
@@ -14,7 +14,8 @@ function secure(response: NextResponse, csp: string, https: boolean): NextRespon
  * Runs before every page.
  *
  * 1. Builds a Content-Security-Policy with a fresh nonce. The policy goes on the request too,
- *    which is how Next.js learns the nonce for its inline scripts.
+ *    which is how Next.js learns the nonce for its inline scripts. The definitions page also
+ *    allows inline <style> elements for its code editor (see buildCsp).
  * 2. Sends a browser without a session cookie to sign-in before any signed-in screen renders.
  *    It only checks that the cookie exists; the API checks that it is valid on every request,
  *    and the app goes to sign-in when the API answers 401. Mock mode has no cookie to check.
@@ -22,8 +23,13 @@ function secure(response: NextResponse, csp: string, https: boolean): NextRespon
 export function proxy(request: NextRequest) {
   const nonce = newNonce();
   const https = isHttps(request.nextUrl.protocol, request.headers.get("x-forwarded-proto"));
-  const csp = buildCsp({ nonce, dev: process.env.NODE_ENV === "development", https });
   const path = request.nextUrl.pathname;
+  const csp = buildCsp({
+    nonce,
+    dev: process.env.NODE_ENV === "development",
+    https,
+    editorStyles: EDITOR_PATH.test(path),
+  });
   const mock = process.env.NEXT_PUBLIC_STACKWEIGHT_MOCK === "1";
 
   if (!mock && !PUBLIC.test(path) && !request.cookies.has("sw_session")) {
