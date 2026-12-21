@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { createApiClient } from "@/lib/api/client";
-import { ApiNotWiredError } from "@/lib/api/errors";
 import { createHttpSource, directoryId } from "@/lib/api/http-source";
 import { needsSecondFactor } from "@/lib/api/types";
 import { fakeServer, ORG, SESSION, USER } from "./fake-server";
@@ -152,14 +151,6 @@ describe("organisations and projects", () => {
     const query = new URLSearchParams(requests[0]?.search);
     expect(query.get("action")).toBe("team.created");
     expect(query.get("limit")).toBe("50");
-  });
-
-  it("refuses definition endpoints the server does not serve yet", async () => {
-    const { api } = source({});
-    await expect(api.definitionSet("prj-1")).rejects.toBeInstanceOf(ApiNotWiredError);
-    await expect(api.catalogOptions("aws_instance", "instance_type")).rejects.toBeInstanceOf(
-      ApiNotWiredError,
-    );
   });
 });
 

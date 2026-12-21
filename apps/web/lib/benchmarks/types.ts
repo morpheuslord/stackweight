@@ -1,8 +1,8 @@
 /**
  * Benchmark entries as the web app shows them. The shape follows the core package's
  * BenchmarkEntry (design section 10.3): a capacity per resource configuration and dimension,
- * always with a source. The server does not serve benchmarks yet, so these types live here
- * rather than in the generated OpenAPI types.
+ * always with a source. lib/api/benchmarks-source.ts maps the server's entries (generated
+ * OpenAPI types) onto it and adds whether an entry is the library's or this project's.
  */
 
 export type BenchmarkMethod = "vendor_documented" | "measured_public" | "derived" | "user_measured";

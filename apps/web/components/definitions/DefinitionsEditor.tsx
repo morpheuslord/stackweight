@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { ErrorNote } from "@/components/ui/ErrorNote";
 import { useDefinitionDiagnostics, useSaveDefinitions } from "@/lib/api/hooks/definitions";
 import { useEvaluation, useGraph } from "@/lib/api/hooks/scans";
-import type { DefinitionSet, Scenario } from "@/lib/api/types";
+import type { DefinitionSet, DefinitionVersion, Scenario } from "@/lib/api/types";
 import { previewTrace } from "@/lib/definitions/preview";
 import {
   addDriver,
@@ -34,6 +35,17 @@ interface EditorProps {
   canWrite: boolean;
 }
 
+const ABOUT =
+  "What your business does, what each action costs the infrastructure, and which resource handles it. The form and the script edit the same file.";
+
+/** Which version is open, and who saved it when the name is known. */
+function editing(version: DefinitionVersion | undefined): string {
+  if (!version) return "Not saved yet";
+  return version.created_by
+    ? `Editing v${String(version.version)}, saved by ${version.created_by}`
+    : `Editing v${String(version.version)}`;
+}
+
 /** Two views of one definition set: the input menu and the script edit the same YAML document. */
 export function DefinitionsEditor({
   projectId,
@@ -49,7 +61,7 @@ export function DefinitionsEditor({
   const doc = useMemo(() => parse(text), [text]);
   const parsedOk = doc.errors.length === 0;
   const debounced = useDebouncedValue(text, 400);
-  const diagnostics = useDefinitionDiagnostics(debounced);
+  const diagnostics = useDefinitionDiagnostics(debounced, scanId);
   const graph = useGraph(scanId);
   const save = useSaveDefinitions(projectId, set.id);
 
@@ -100,12 +112,10 @@ export function DefinitionsEditor({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-[70ch]">
           <h1 className="type-heading text-display leading-none">{set.name}</h1>
-          <p className="mt-2 text-ink-2">{set.description}</p>
+          <p className="mt-2 text-ink-2">{set.description || ABOUT}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-caption text-ink-2">
-            Editing v{version?.version ?? 1}, saved by {version?.created_by ?? "unknown"}
-          </span>
+          <span className="text-caption text-ink-2">{editing(version)}</span>
           <span
             role="status"
             className={`rounded-chip px-2 py-1 text-caption font-medium ${errors ? "bg-band-high-weak text-band-high" : warnings ? "bg-band-mid-weak text-band-mid" : "bg-band-low-weak text-band-low"}`}
@@ -131,6 +141,7 @@ export function DefinitionsEditor({
           ) : null}
         </div>
       </div>
+      <ErrorNote error={save.error} />
       {saved ? (
         <p
           role="status"

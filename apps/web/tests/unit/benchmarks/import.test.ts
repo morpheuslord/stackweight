@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ImportReadError, readBenchmarkOutput } from "@/lib/mocks/benchmark-import";
+import { ImportReadError, readBenchmarkOutput } from "@/lib/benchmarks/read-output";
 import { overrides, splitMatch } from "@/lib/benchmarks/types";
 import { capacityText, dateText, hostOf } from "@/lib/benchmarks/format";
 import { libraryFixture, projectFixture } from "@/lib/mocks/benchmarks";

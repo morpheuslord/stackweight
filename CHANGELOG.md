@@ -196,8 +196,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - `docs/getting-started/agent.md` with GitHub Actions and GitLab CI examples.
 - Web benchmarks screen: the library with sources, filters and method marks, the project's
   own entries with the library entries they replace, and an import form for pgbench,
-  sysbench, k6 and JMeter output that shows the parsed entries before saving (mock mode
-  until the server serves benchmark routes).
+  sysbench, k6 and JMeter output that shows the parsed entries before saving, on the
+  server's benchmark endpoints.
 - Web instance administration for superadmins: price snapshot status per provider, refresh
   and snapshot import on the server's pricing endpoints, and a user list (mock mode until
   the server serves one).
@@ -209,6 +209,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   scales, data flow rates, the division matrix, the sweep and the time-of-day series.
   Scenario time profiles are sent as 24 hourly multipliers (flat, evening peak, business
   hours), and an unset peak factor leaves the definition's value in force.
+- Web definitions editor on the server's definition set endpoints: it opens the project's
+  default set or the most recently changed one, validates against the latest scan, and
+  saves each change as a new version; a project without a set creates one on its first
+  save. Resource attribute pickers read `GET /catalog/options`.
 - Web loading skeletons, a Try again button on load errors, and empty states that say what
   will appear; axe checks in the unit tests and new Playwright specs for headers, CSP
   violations and the skip link.

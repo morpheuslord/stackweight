@@ -1,15 +1,21 @@
 /**
- * Where the benchmarks screen gets its data. The server does not serve `GET /benchmarks` or
- * `POST /projects/{id}/benchmarks/import` yet, so over HTTP every call rejects with
- * ApiNotWiredError; mock mode answers from the core library's entries and reads tool output
- * in the browser.
+ * Where the benchmarks screen gets its data. Over HTTP it reads the server's library
+ * (`GET /benchmarks`) and the project's imported entries (`GET /projects/{id}/benchmarks`),
+ * imports a run with `POST /projects/{id}/benchmarks/import` and removes one with `DELETE`.
+ * A preview reads the output in the browser first, since the server stores on import. Mock
+ * mode answers from the core library's entries.
  */
-import type { BenchmarkEntry, BenchmarkImportInput } from "../benchmarks/types";
+import type { BenchmarkEntry, BenchmarkImportInput, MatchValue } from "../benchmarks/types";
+import { readBenchmarkOutput } from "../benchmarks/read-output";
 import { MOCK_MODE } from "../env";
-import { readBenchmarkOutput } from "../mocks/benchmark-import";
 import { libraryFixture, projectFixture } from "../mocks/benchmarks";
-import { ApiError, ApiNotWiredError } from "./errors";
+import { unwrap, type ApiClient } from "./client";
+import { ApiError } from "./errors";
 import { delay } from "./mock-account";
+import { sideClient } from "./side-client";
+import type { Schema } from "./types";
+
+type ServerEntry = Schema<"BenchmarkEntry">;
 
 export interface BenchmarkSource {
   /** The shipped library, every provider and dimension. */
@@ -54,16 +60,92 @@ export function createMockBenchmarkSource(): BenchmarkSource {
   };
 }
 
-const notWired = (operation: string) => Promise.reject(new ApiNotWiredError(operation));
+function matchOf(match: ServerEntry["match"]): Record<string, MatchValue> {
+  const out: Record<string, MatchValue> = {};
+  for (const [key, value] of Object.entries(match)) {
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean")
+      out[key] = value;
+  }
+  return out;
+}
 
-export const httpBenchmarkSource: BenchmarkSource = {
-  library: () => notWired("the benchmark library (GET /benchmarks)"),
-  projectEntries: () => notWired("project benchmark entries"),
-  previewImport: () => notWired("benchmark imports"),
-  saveImport: () => notWired("benchmark imports"),
-  removeProjectEntry: () => notWired("project benchmark entries"),
-};
+/** The server's entry as the screen's, marked as the library's or this project's. */
+export function toBenchmarkEntry(
+  e: ServerEntry,
+  scopeKind: BenchmarkEntry["scope_kind"],
+): BenchmarkEntry {
+  return {
+    id: e.id,
+    match: matchOf(e.match),
+    dimension: e.dimension,
+    capacity: e.capacity ?? null,
+    formula: e.formula ?? null,
+    unit: e.unit,
+    scope: e.scope,
+    method: e.method,
+    source: { title: e.source.title, url: e.source.url ?? null, retrieved: e.source.retrieved },
+    conditions: e.conditions ?? null,
+    notes: e.notes ?? null,
+    scope_kind: scopeKind,
+  };
+}
+
+/** The import form's fields as the multipart body the server reads. */
+export function importForm(input: BenchmarkImportInput): FormData {
+  const form = new FormData();
+  form.append("file", new Blob([input.output], { type: "text/plain" }), `${input.tool}-output`);
+  form.append("tool", input.tool);
+  form.append("match", JSON.stringify(input.match));
+  if (input.retrieved) form.append("retrieved", input.retrieved);
+  return form;
+}
+
+export function createHttpBenchmarkSource(client: () => ApiClient): BenchmarkSource {
+  return {
+    library: async () =>
+      (await unwrap(client().GET("/api/v1/benchmarks"))).map((e) => toBenchmarkEntry(e, "library")),
+    projectEntries: async (projectId) =>
+      (
+        await unwrap(
+          client().GET("/api/v1/projects/{project_id}/benchmarks", {
+            params: { path: { project_id: projectId } },
+          }),
+        )
+      )
+        .filter((item) => item.scope === "project")
+        .map((item) => toBenchmarkEntry(item.entry, "project")),
+    previewImport: (_id, input) => {
+      try {
+        return Promise.resolve(readOrProblem(input));
+      } catch (error) {
+        return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+      }
+    },
+    saveImport: async (projectId, input) => {
+      const out = await unwrap(
+        client().POST("/api/v1/projects/{project_id}/benchmarks/import", {
+          params: { path: { project_id: projectId } },
+          body: {
+            file: input.output,
+            tool: input.tool,
+            match: JSON.stringify(input.match),
+            retrieved: input.retrieved || null,
+          },
+          bodySerializer: () => importForm(input),
+        }),
+      );
+      return out.entries.map((e) => toBenchmarkEntry(e, "project"));
+    },
+    removeProjectEntry: async (projectId, entryId) => {
+      await unwrap(
+        client().DELETE("/api/v1/projects/{project_id}/benchmarks/{entry_id}", {
+          params: { path: { project_id: projectId, entry_id: entryId } },
+        }),
+      );
+    },
+  };
+}
 
 export const benchmarks: BenchmarkSource = MOCK_MODE
   ? createMockBenchmarkSource()
-  : httpBenchmarkSource;
+  : createHttpBenchmarkSource(sideClient);

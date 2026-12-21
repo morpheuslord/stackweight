@@ -10,6 +10,15 @@ export interface Recorded {
 type Answer =
   { status?: number; body?: unknown } | ((req: Recorded) => { status?: number; body?: unknown });
 
+/** JSON bodies parsed; anything else (multipart forms) kept as text. */
+function parseBody(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return text;
+  }
+}
+
 export function fakeServer(routes: Record<string, Answer>) {
   const requests: Recorded[] = [];
   const fetch = async (request: Request): Promise<Response> => {
@@ -20,7 +29,7 @@ export function fakeServer(routes: Record<string, Answer>) {
       path: url.pathname,
       search: url.search,
       headers: request.headers,
-      body: text ? (JSON.parse(text) as unknown) : undefined,
+      body: text ? parseBody(text) : undefined,
     };
     requests.push(rec);
     const route = routes[`${rec.method} ${rec.path}`];

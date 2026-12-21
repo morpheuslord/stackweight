@@ -1,8 +1,6 @@
 /**
  * The scan and workspace half of the HTTP source: scans, uploads with progress, the graph,
  * unknowns, scenarios (with If-Match on save), evaluation, compare and export.
- *
- * Definitions and catalog options are not served yet and reject with ApiNotWiredError.
  */
 import {
   diffEvaluations,
@@ -15,7 +13,7 @@ import {
   toUnknowns,
 } from "./adapters";
 import { CSRF_COOKIE, CSRF_HEADER, readCookie, toProblem, unwrap, type ApiClient } from "./client";
-import { ApiError, ApiNotWiredError, ScenarioConflictError } from "./errors";
+import { ApiError, ScenarioConflictError } from "./errors";
 import { scanEvents, type ScanEvent, type ScanStage } from "./sse";
 import type { ApiSource } from "./source";
 import type { Scenario, ScenarioInput, Schema, UploadProgress } from "./types";
@@ -136,10 +134,6 @@ export function createWorkspaceSource(
   | "compare"
   | "exportScenario"
   | "unknowns"
-  | "catalogOptions"
-  | "definitionSet"
-  | "validateDefinitions"
-  | "saveDefinitions"
 > {
   const base = options.baseUrl ?? "";
   const fetchImpl = options.fetch ?? ((request: Request) => fetch(request));
@@ -175,8 +169,6 @@ export function createWorkspaceSource(
       scenarioId,
       input.load_inputs.peak_factor ?? 1,
     );
-
-  const notWired = (operation: string) => () => Promise.reject(new ApiNotWiredError(operation));
 
   return {
     scans: listScans,
@@ -354,10 +346,5 @@ export function createWorkspaceSource(
       }
       return response.blob();
     },
-
-    catalogOptions: notWired("catalog options"),
-    definitionSet: notWired("definition sets"),
-    validateDefinitions: notWired("definition validation"),
-    saveDefinitions: notWired("saving definitions"),
   };
 }

@@ -2,11 +2,13 @@
  * ApiSource over HTTP. Each method calls the server through the typed openapi-fetch client
  * and, where a screen needs more than one endpoint, joins the answers into the view shape
  * the screen already uses (for example a grant's label comes from the members and teams
- * lists). Scans and the workspace come from http-workspace.ts.
+ * lists). Scans and the workspace come from http-workspace.ts, definition sets and catalog
+ * options from http-definitions.ts.
  */
 import { SSO_LABEL } from "../env";
 import { unwrap, type ApiClient } from "./client";
 import { ApiError } from "./errors";
+import { createDefinitionsSource } from "./http-definitions";
 import { createWorkspaceSource, type WorkspaceOptions } from "./http-workspace";
 import { displayName, initialsOf } from "./people";
 import type { ApiSource } from "./source";
@@ -384,6 +386,7 @@ export function createHttpSource(client: ApiClient, options: WorkspaceOptions = 
 
     /* ---- Scans and the workspace ---- */
     ...workspace,
+    ...createDefinitionsSource(client),
 
     /* ---- Access and agent keys ---- */
     grants: grantRows,

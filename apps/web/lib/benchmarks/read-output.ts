@@ -1,10 +1,10 @@
 /**
- * Mock-mode reading of benchmark tool output, so the import form can show parsed entries
- * without a server. It follows the core importers (stackweight.benchmarks.importers) for the
- * figures a person checks: the rate per dimension and the run conditions. The server's
- * importers stay the source of truth once the import endpoint is wired.
+ * Reads benchmark tool output in the browser, so the import form can show the parsed entries
+ * before anything is saved. It follows the core importers (stackweight.benchmarks.importers)
+ * for the figures a person checks: the rate per dimension and the run conditions. On save
+ * the server reads the output again, and its entries are the ones stored.
  */
-import type { BenchmarkEntry, BenchmarkImportInput, BenchmarkTool } from "../benchmarks/types";
+import type { BenchmarkEntry, BenchmarkImportInput, BenchmarkTool } from "./types";
 
 export class ImportReadError extends Error {
   constructor(message: string) {

@@ -252,7 +252,7 @@ export const mockSource: ApiSource = {
   catalogOptions: (type, attribute) => delay(CATALOG_OPTIONS[`${type}.${attribute}`] ?? []),
   definitionSet: () => delay(definitionSet),
   validateDefinitions: (yaml) => delay(validate(yaml)),
-  saveDefinitions: (_setId, yaml) => {
+  saveDefinitions: (_projectId, _setId, yaml) => {
     const next = (definitionSet.versions[0]?.version ?? 0) + 1;
     definitionSet = {
       ...definitionSet,

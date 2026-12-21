@@ -10,11 +10,14 @@ export function useDefinitionSet(projectId: string | undefined) {
   });
 }
 
-/** Validates the script. Pass an already debounced string (400 ms in the editor). */
-export function useDefinitionDiagnostics(yaml: string | undefined) {
+/**
+ * Validates the script against the scan's resources. Pass an already debounced string
+ * (400 ms in the editor).
+ */
+export function useDefinitionDiagnostics(yaml: string | undefined, scanId?: string) {
   return useQuery({
-    queryKey: qk.validate(yaml ?? ""),
-    queryFn: () => api.validateDefinitions(yaml ?? ""),
+    queryKey: qk.validate(yaml ?? "", scanId ?? ""),
+    queryFn: () => api.validateDefinitions(yaml ?? "", scanId),
     enabled: yaml !== undefined,
     placeholderData: keepPreviousData,
   });
@@ -23,7 +26,7 @@ export function useDefinitionDiagnostics(yaml: string | undefined) {
 export function useSaveDefinitions(projectId: string, setId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (yaml: string) => api.saveDefinitions(setId, yaml),
+    mutationFn: (yaml: string) => api.saveDefinitions(projectId, setId, yaml),
     onSuccess: (saved) => {
       client.setQueryData(qk.definitionSet(projectId), saved);
     },

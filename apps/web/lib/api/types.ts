@@ -500,10 +500,12 @@ export interface DefinitionVersion {
   id: string;
   version: number;
   created_at: string;
-  created_by: string;
+  /** Who saved it, when known by name. */
+  created_by: string | null;
 }
 
 export interface DefinitionSet {
+  /** Empty for a project's set before its first save. */
   id: string;
   name: string;
   description: string;

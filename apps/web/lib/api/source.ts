@@ -113,10 +113,15 @@ export interface ApiSource {
   exportScenario(scenarioId: string, format: "csv" | "json"): Promise<Blob>;
   unknowns(scanId: string): Promise<UnknownsView>;
   catalogOptions(type: string, attribute: string): Promise<string[]>;
+  /** The project's default set, or its most recently changed one, or an empty unsaved set. */
   definitionSet(projectId: string): Promise<DefinitionSet>;
-  validateDefinitions(yaml: string): Promise<Diagnostic[]>;
-  /** PUT /definition-sets/{id}: saves the script as a new version. */
-  saveDefinitions(setId: string, yaml: string): Promise<DefinitionSet>;
+  /** With a scan, relation targets that match none of its resources are warnings. */
+  validateDefinitions(yaml: string, scanId?: string): Promise<Diagnostic[]>;
+  /**
+   * Saves the script as the set's next version (PUT /definition-sets/{id}), or creates the
+   * project's first set when `setId` is empty.
+   */
+  saveDefinitions(projectId: string, setId: string, yaml: string): Promise<DefinitionSet>;
   grants(projectId: string): Promise<Grant[]>;
   addGrant(projectId: string, subjectId: string, role: ProjectRole): Promise<Grant>;
   updateGrant(projectId: string, grantId: string, role: ProjectRole): Promise<Grant>;

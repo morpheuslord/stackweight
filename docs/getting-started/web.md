@@ -1,9 +1,9 @@
 # Web app
 
-The web app in `apps/web` talks to the Stackweight server on its own origin. Screens whose
-endpoints the server serves today use real data. Scans, estimates, scenarios and
-definitions are not served yet, so those screens need mock mode, where every screen runs on
-a sample stack (a dating app on AWS) and is labelled "Mock data".
+The web app in `apps/web` talks to the Stackweight server on its own origin. Every screen
+uses the server's data except the instance user list, which the server does not serve yet.
+Mock mode runs every screen on a sample stack (a dating app on AWS) without a server and
+labels it "Mock data".
 
 ## Run it against a server
 
@@ -42,17 +42,30 @@ from it.
 | Account: password change, TOTP enrolment and removal, sign out | `/account` | API |
 | Organisation switcher and account menu in the header | every signed-in page | API |
 | Organisation settings: members, invitations, teams, audit log, general settings | `/{org}/settings` | API |
-| Project list and New project | `/{org}/projects` | API. Estimates, coverage and bottlenecks stay empty until scans are served. |
-| Project home | `/{org}/p/{project}` | Project, agent setup and agent keys from the API. The scan list is empty, and an upload says the server does not serve uploads yet. |
+| Project list and New project | `/{org}/projects` | API. The cost, coverage and bottleneck readouts on project cards stay empty, since the project list carries no evaluation. |
+| Project home: scans, uploads with progress, agent setup and agent keys | `/{org}/p/{project}` | API |
 | Project access grants, agent keys and recent changes | `/{org}/p/{project}/settings` | API |
-| Scan workspace: diagram, lenses, inspector, drivers, charts, coverage | `/{org}/p/{project}/scans/{scan}` | Mock only |
-| Definitions editor | `/{org}/p/{project}/definitions` | Mock only |
-| Benchmarks: library with sources, this project's entries, import of pgbench, sysbench, k6 and JMeter output | `/{org}/p/{project}/benchmarks` | Mock only. The server has no benchmark routes yet. |
+| Scan workspace: diagram, lenses, inspector, drivers, charts, coverage, scenarios, compare and export | `/{org}/p/{project}/scans/{scan}` | API. Load lenses and charts need a definition set; without one the evaluation prices cost only. |
+| Definitions editor | `/{org}/p/{project}/definitions` | API. Opens the project's default set, or the most recently changed one. A project without a set starts empty and the first save creates it. |
+| Benchmarks: library with sources, this project's entries, import of pgbench, sysbench, k6 and JMeter output | `/{org}/p/{project}/benchmarks` | API. Read output is checked in the browser first; on save the server reads it again and stores its own entries. |
 | Instance administration: price snapshot status, refresh and snapshot import | `/admin` (superadmins, from the account menu) | API (`GET /pricing/status`, `POST /pricing/refresh`, `POST /pricing/import`) |
 | Instance administration: user list | `/admin`, Users tab | Mock only. The server has no user list endpoint yet. |
 
-Outside mock mode, a screen that needs an endpoint the server does not serve yet says so
-and names `NEXT_PUBLIC_STACKWEIGHT_MOCK=1`.
+Outside mock mode, the user list says the server does not serve it yet and names
+`NEXT_PUBLIC_STACKWEIGHT_MOCK=1`.
+
+## Load results in the workspace
+
+The workspace draws the server's load result: utilisation per resource and dimension, with
+the benchmark behind each capacity and the derivation trace in the inspector's "why" panel,
+bottlenecks in rank order with the driver scale at which each saturates, data flow rates on
+edges, the division of work by action, and, for saved scenarios, the sweep once the server
+has computed it. Driver values and action rates are read from the trace.
+
+The drivers panel sends driver values, the peak factor and a time profile with the
+scenario. A peak factor left unset uses the definition's `peak_factor` driver. The time
+profile is flat, or one of the named shapes (evening peak, business hours) sent as 24
+hourly multipliers that average 1.0.
 
 ## Sessions and CSRF
 
