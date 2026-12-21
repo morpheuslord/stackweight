@@ -1,12 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
-/** Refreshes docs/screenshots for the README. Run with `pnpm screenshots`. */
-const shots: {
-  name: string;
-  path: string;
-  ready: (page: Page) => Promise<void>;
-  theme?: "light" | "dark";
-}[] = [
+/**
+ * Refreshes docs/assets/screenshots (README and docs) at 1440 by 900, in light and dark.
+ * Run with `pnpm screenshots` (mock mode).
+ */
+const OUT = "../../docs/assets/screenshots";
+const WORKSPACE = "/atlas-team/p/dating-app/scans/scan_14";
+
+const shots: { name: string; path: string; ready: (page: Page) => Promise<void> }[] = [
   {
     name: "sign-in",
     path: "/sign-in",
@@ -26,29 +27,61 @@ const shots: {
     path: "/atlas-team/p/dating-app",
     ready: async (p) => {
       await expect(p.getByRole("heading", { name: "Scans" })).toBeVisible();
+      await expect(p.getByRole("link", { name: "14", exact: true })).toBeVisible();
+      await p.waitForLoadState("networkidle");
     },
   },
-  { name: "scan-workspace", path: "/atlas-team/p/dating-app/scans/scan_14", ready: workspaceReady },
+  { name: "workspace-load", path: WORKSPACE, ready: lens("Load") },
+  { name: "workspace-cost", path: WORKSPACE, ready: lens("Cost") },
+  { name: "workspace-bottlenecks", path: WORKSPACE, ready: lens("Bottlenecks") },
+  { name: "workspace-division", path: WORKSPACE, ready: lens("Division") },
   {
-    name: "scan-workspace-dark",
-    path: "/atlas-team/p/dating-app/scans/scan_14",
-    ready: workspaceReady,
-    theme: "dark",
+    name: "inspector",
+    path: WORKSPACE,
+    ready: async (p) => {
+      await workspaceReady(p);
+      await p.getByLabel("Find a resource").fill("db primary");
+      await p.getByLabel("Find a resource").press("Enter");
+      await expect(
+        p.getByRole("complementary", { name: "Inspector" }).getByRole("heading", { level: 2 }),
+      ).toBeVisible();
+      await p.mouse.move(0, 0);
+      await p.waitForTimeout(500);
+    },
   },
   {
-    name: "coverage-and-unknowns",
-    path: "/atlas-team/p/dating-app/scans/scan_14",
+    name: "charts",
+    path: WORKSPACE,
+    ready: async (p) => {
+      await workspaceReady(p);
+      await p.getByRole("button", { name: "Show charts" }).click();
+      await expect(p.locator("#charts-body canvas, #charts-body svg").first()).toBeVisible();
+      await p.waitForTimeout(800);
+    },
+  },
+  {
+    name: "coverage",
+    path: WORKSPACE,
     ready: async (p) => {
       await workspaceReady(p);
       await p.getByRole("button", { name: /items to review/ }).click();
       await expect(p.getByRole("heading", { name: "Coverage and unknowns" })).toBeVisible();
+      await p.waitForTimeout(400);
     },
   },
   {
     name: "definitions",
     path: "/atlas-team/p/dating-app/definitions",
     ready: async (p) => {
-      await expect(p.getByRole("heading", { name: "Script" })).toBeVisible();
+      await expect(p.locator(".monaco-editor .view-line").first()).toBeVisible();
+      await p.waitForTimeout(600);
+    },
+  },
+  {
+    name: "benchmarks",
+    path: "/atlas-team/p/dating-app/benchmarks",
+    ready: async (p) => {
+      await p.waitForLoadState("networkidle");
     },
   },
   {
@@ -56,6 +89,13 @@ const shots: {
     path: "/atlas-team/p/dating-app/settings",
     ready: async (p) => {
       await expect(p.getByRole("heading", { name: "Agent keys" })).toBeVisible();
+    },
+  },
+  {
+    name: "admin",
+    path: "/admin",
+    ready: async (p) => {
+      await p.waitForLoadState("networkidle");
     },
   },
 ];
@@ -66,11 +106,27 @@ async function workspaceReady(page: Page) {
   await page.waitForTimeout(600);
 }
 
-for (const s of shots) {
-  test(s.name, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: s.theme ?? "light", reducedMotion: "reduce" });
-    await page.goto(s.path);
-    await s.ready(page);
-    await page.screenshot({ path: `docs/screenshots/${s.name}.png`, animations: "disabled" });
-  });
+/** Shows the workspace with one lens on. */
+function lens(name: string) {
+  return async (page: Page) => {
+    await workspaceReady(page);
+    const button = page.getByRole("button", { name, exact: true });
+    if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(500);
+  };
+}
+
+for (const theme of ["light", "dark"] as const) {
+  for (const s of shots) {
+    test(`${s.name} (${theme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await page.goto(s.path);
+      await s.ready(page);
+      // Mock answers arrive after a short delay; wait until no loading placeholder is left.
+      await expect(page.locator(".animate-pulse")).toHaveCount(0);
+      await page.screenshot({ path: `${OUT}/${s.name}-${theme}.png`, animations: "disabled" });
+    });
+  }
 }

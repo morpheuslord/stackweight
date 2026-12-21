@@ -5,6 +5,49 @@ uses the server's data except the instance user list, which the server does not 
 Mock mode runs every screen on a sample stack (a dating app on AWS) without a server and
 labels it "Mock data".
 
+## Screens
+
+Captured in mock mode at 1440 by 900 with `pnpm screenshots` (see
+[Refreshing the screenshots](#refreshing-the-screenshots)).
+
+![The scan workspace with the Load lens: drivers, the diagram and the inspector.](../assets/screenshots/workspace-load-light.png)
+
+The scan workspace. Drivers on the left set the business activity; the diagram draws the
+stack as nested frames with a capacity meter on each resource; the inspector shows the
+selected resource's settings, load at peak and the derivation of each figure.
+
+![The same workspace in the dark theme with the inspector open on db primary.](../assets/screenshots/inspector-dark.png)
+
+The dark theme, with a resource found through the search box and opened in the inspector.
+
+![The Cost lens: each resource shows its monthly cost, and billable paths between zones are dashed.](../assets/screenshots/workspace-cost-light.png)
+
+The Cost lens. Lenses switch with the buttons above the diagram, and Combine overlays them.
+
+![Sign in, with a section drawing of load on a stack.](../assets/screenshots/sign-in-light.png)
+
+![Instance administration: price snapshot status per provider, refresh and import.](../assets/screenshots/admin-dark.png)
+
+### Refreshing the screenshots
+
+```sh
+cd apps/web
+NEXT_PUBLIC_STACKWEIGHT_MOCK=1 pnpm build
+pnpm screenshots
+```
+
+`pnpm screenshots` starts `next start` in mock mode if nothing listens on port 3210, and
+writes every main screen in light and dark to `docs/assets/screenshots/`. Where no browser
+can be installed, run Playwright from its container image against a server on the host:
+
+```sh
+NEXT_PUBLIC_STACKWEIGHT_MOCK=1 pnpm start -p 3210 &
+root="$(git rev-parse --show-toplevel)"
+docker run --rm --network host --ipc host --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -v "$root:$root" -w "$root/apps/web" mcr.microsoft.com/playwright:v1.66.0-noble \
+  node node_modules/@playwright/test/cli.js test --project=screenshots
+```
+
 ## Run it against a server
 
 In production Caddy serves the web app and routes `/api` to the server on the same origin,

@@ -284,6 +284,25 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   everything in one query. Tests keep the project, organisation, member, scan, scenario
   and definition set lists at a fixed number of queries.
 
+- Screenshots of every main screen in light and dark at 1440 by 900 in
+  `docs/assets/screenshots/`, shown in the README and the web app guide; `pnpm screenshots`
+  refreshes them. `tools/ci/compose-e2e.sh` can run its Playwright step from the Playwright
+  container image (`E2E_PLAYWRIGHT_IMAGE`).
+- The definitions editor's YAML worker never started on Monaco 0.55, so schema checks,
+  completion and hovers silently did nothing; an adapter now starts it the way Monaco's
+  full entry point does.
+- A scan whose evaluation has no load result (no usable definition set) took the whole
+  workspace down when the charts dock drew an empty radar. Empty load charts now say what
+  is missing, and a chart that fails to draw shows a note instead of breaking the page.
+- Searching the diagram selected the resource but left focus in the search box; the found
+  node now takes focus once the inspector has opened.
+- The header named a scan by its id against a server; it now shows the scan's number.
+- The compose end-to-end test's agent smoke gave the Playwright smoke test's administrator
+  an organisation, so that test could never reach the create organisation form.
+- Workspace and screen polish from the first screenshots: the charts dock starts closed,
+  the diagram opens at a readable zoom, the switch thumb no longer covers its label, the
+  why tree rows meet the 24 px target size, and agent commands, benchmark filters, scan
+  history and the sign-in drawing no longer overlap or clip.
 - The Docker Compose deployment ran no pricing worker and no scheduler, so neither scheduled
   nor manual price refreshes ever ran. It now has a `pricing-worker` service, the only one
   with outbound internet access (on its own `egress` network), and a `scheduler` service,

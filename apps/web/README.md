@@ -45,7 +45,7 @@ Run from `apps/web` with Node 22 and pnpm 10.
 | `pnpm test`                                          | Vitest unit and component tests                                          |
 | `NEXT_PUBLIC_STACKWEIGHT_MOCK=1 pnpm build`          | Production build                                                         |
 | `pnpm e2e`                                           | Playwright end-to-end and axe checks against `next start` in mock mode   |
-| `pnpm screenshots`                                   | Writes the main screens to `docs/screenshots/*.png`                      |
+| `pnpm screenshots`                                   | Writes the main screens to `docs/assets/screenshots/*.png`               |
 
 CI runs install, lint, typecheck, unit tests, `pnpm audit --prod --audit-level high` and
 the build. The `End-to-end` workflow runs the Playwright suites in mock mode, and the
@@ -55,9 +55,11 @@ locally.
 
 ## Screenshots
 
-`pnpm screenshots` captures sign-in, projects, project home, the scan workspace in light
-and dark, the coverage drawer, definitions, and access settings at 1440 by 900. They are
-not committed yet: the environment this app was built in has no browser to run Playwright.
+`pnpm screenshots` captures sign-in, projects, project home, the scan workspace with each
+lens, the inspector, the charts dock, the coverage drawer, definitions, benchmarks, access
+settings and instance administration at 1440 by 900, in light and dark, into
+`docs/assets/screenshots/` at the repository root. docs/getting-started/web.md shows how
+to run it from the Playwright container image where no browser can be installed.
 
 ## Layout
 

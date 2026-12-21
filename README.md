@@ -22,6 +22,11 @@ and GCP, how much load each component carries for a given amount of business act
 which component saturates first. It reads your infrastructure code without running it and
 runs on your own hardware.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/workspace-load-dark.png">
+  <img src="docs/assets/screenshots/workspace-load-light.png" alt="The scan workspace: load drivers on the left, the stack drawn as nested provider, region, network, zone and subnet frames with a capacity meter on each resource, and the inspector for db primary at 208 percent of its write capacity on the right." width="100%">
+</picture>
+
 > **Status: early development (0.0.1a1, unreleased).** This README describes what is on
 > `main` today. Anything not yet built is listed under [Planned](#planned). There is no
 > release on PyPI or GHCR yet.
@@ -105,6 +110,22 @@ runs on your own hardware.
   and the benchmarks screen all run against the server. Mock mode runs every screen on
   fixture data without a server. CI runs the Playwright specs in mock mode and against the
   compose stack, with an agent smoke test (`tools/ci/compose-e2e.sh`).
+
+## Screens
+
+The web app in mock mode (`NEXT_PUBLIC_STACKWEIGHT_MOCK=1`), at 1440 by 900. Every screen
+has a light and a dark theme; the images follow your GitHub theme where they can.
+
+| | |
+| --- | --- |
+| ![Bottlenecks lens: resources fade except the ones that saturate first, ranked.](docs/assets/screenshots/workspace-bottlenecks-light.png) | ![Charts dock: which driver loads which resource, capacity used per dimension, and load and cost as users grow.](docs/assets/screenshots/charts-light.png) |
+| Bottlenecks lens, ranked by the driver scale at which each resource saturates | Charts: division of load, capacity per dimension, load and cost as users grow |
+| ![Coverage drawer listing variables without a value, usage not provided and items not priced, each with a field to fill.](docs/assets/screenshots/coverage-light.png) | ![Definitions editor: drivers and actions as a form beside the same file as a YAML script with schema checks.](docs/assets/screenshots/definitions-dark.png) |
+| Coverage and unknowns: what the estimate could not price, and where to fill it in | Definitions: the business model as a form and as a checked YAML script |
+| ![Project home with the monthly estimate, coverage, first bottleneck, hidden costs, upload and agent setup.](docs/assets/screenshots/project-home-light.png) | ![Benchmarks: the capacity library with a source for every figure, and an import form for pgbench, sysbench, k6 and JMeter output.](docs/assets/screenshots/benchmarks-light.png) |
+| Project home: estimate, uploads and the agent | Benchmarks: every capacity figure with its source |
+
+More screens, in both themes, are in [docs/assets/screenshots](docs/assets/screenshots).
 
 ## Try it
 
