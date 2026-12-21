@@ -221,6 +221,19 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 
 ### Fixed
 
+- The Docker Compose deployment ran no pricing worker and no scheduler, so neither scheduled
+  nor manual price refreshes ever ran. It now has a `pricing-worker` service, the only one
+  with outbound internet access (on its own `egress` network), and a `scheduler` service,
+  both with the same container hardening as the worker. The server image entry point gains
+  the `pricing-worker` and `scheduler` commands, and the compose smoke test checks both.
+- The server's PostgreSQL price source returned no machine size for Azure and GCP, so
+  vCPU and memory based components stayed unpriced on the server. It now reads the
+  published size files shipped with the core package.
+- GCP Cloud SQL instances had no machine size because only `machine_type` was read. The
+  tier in `settings[0].tier` is now read too, and custom tiers
+  (`db-custom-<vCPUs>-<memory in MB>`, such as `db-custom-2-7680`) give their size from the
+  name.
+
 - Dependabot updates for the web app failed because pinned and locked versions were younger
   than the 7-day cooldown that pnpm enforces; the pins now predate it and CI resolves the
   lockfile again under the cooldown.

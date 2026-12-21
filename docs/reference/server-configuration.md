@@ -113,6 +113,11 @@ All processes read the same variables.
 
 The scheduler only queues messages. Only the pricing worker downloads prices.
 
+In the server image the entry point starts each process by name: `api`, `worker`,
+`pricing-worker` and `scheduler`. `PRICING_WORKER_PROCESSES` and `PRICING_WORKER_THREADS`
+(both 1 by default) size the pricing worker. The Compose deployment runs all four; see
+[Run Stackweight with Docker Compose](../deploy/homelab.md).
+
 ## Administration commands
 
 ```text

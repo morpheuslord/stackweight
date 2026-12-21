@@ -14,6 +14,8 @@ Docker. Everything lives in `deploy/compose` in the repository.
 |---|---|---|
 | `server` | `stackweight-server` | HTTP API on port 8000. Applies database migrations when it starts. |
 | `worker` | `stackweight-server` | Background jobs (parsing and evaluation). Has no internet access. |
+| `pricing-worker` | `stackweight-server` | Downloads provider price lists and imports uploaded price snapshots. The only container with outbound internet access. |
+| `scheduler` | `stackweight-server` | Queues a price refresh on the `PRICING_REFRESH_CRON` schedule. Talks only to Redis. |
 | `web` | `stackweight-web` | The web app on port 3000 (Next.js). |
 | `postgres` | `postgres:16-alpine` | Database. |
 | `redis` | `redis:7-alpine` | Sessions, rate limits and the job queue. |
@@ -23,9 +25,40 @@ Data is kept in named volumes: `postgres-data`, `redis-data`, `uploads`, and for
 `caddy-data` and `caddy-config`. With the default project name they appear as
 `stackweight_postgres-data` and so on in `docker volume ls`.
 
-The API, the worker and the web app run as user 10001 with a read-only root file system, no
-Linux capabilities and `no-new-privileges`. PostgreSQL and Redis sit on an internal network
-with no route to the internet; the worker is only on that network.
+The API, the workers, the scheduler and the web app run as user 10001 with a read-only root
+file system, no Linux capabilities and `no-new-privileges`. PostgreSQL and Redis sit on an
+internal network with no route to the internet; the worker and the scheduler are only on that
+network.
+
+## Prices
+
+Estimates use the prices of the active price snapshot in PostgreSQL. Two services keep it
+current:
+
+- `scheduler` sends a refresh message for AWS and Azure every day at 02:00 UTC
+  (`PRICING_REFRESH_CRON` in `.env`, a five-field cron expression in UTC), and for GCP too
+  when a GCP pricing API key is set. It needs nothing but Redis.
+- `pricing-worker` serves the `pricing` queue: it runs those refreshes, the ones started
+  with `POST /api/v1/pricing/refresh`, and imports of snapshot files uploaded with
+  `POST /api/v1/pricing/import` (read from the `uploads` volume). It reaches PostgreSQL and
+  Redis on the internal network and the internet on a second network, `egress`, which no
+  other service joins. It needs outbound HTTPS to:
+    - `pricing.us-east-1.amazonaws.com` for AWS,
+    - `prices.azure.com` for Azure,
+    - `cloudbilling.googleapis.com` for GCP, with an API key.
+
+The parse worker never joins `egress`, so the service that reads uploaded stacks has no
+route to the internet.
+
+For GCP prices, write the API key to `secrets/gcp_pricing_api_key` and uncomment the
+`gcp_pricing_api_key` lines in `compose.yaml` (the `GCP_PRICING_API_KEY_FILE` line and the
+entries in both secret lists). Without a key, GCP resources stay unpriced and the scheduler
+skips GCP.
+
+On a host without internet access the refreshes fail and the last active prices stay in
+use. Build a snapshot file on a machine that has access (`stackweight pricing snapshot`) and
+import it under Instance administration, Pricing, Import a snapshot file. The pricing worker
+imports it; it needs no internet access for that.
 
 ## Requirements
 
@@ -131,6 +164,10 @@ any email with the password `correct horse battery staple` and calls no API.
 | `WORKER_PROCESSES` | `2` | Worker processes. Use 1 on a Raspberry Pi. |
 | `WORKER_THREADS` | `1` | Threads per worker process. |
 | `API_WORKERS` | `1` | API processes. |
+| `PRICING_WORKER_MEM_LIMIT` | `1g` | Memory limit of the pricing worker container. |
+| `PRICING_WORKER_PROCESSES` | `1` | Pricing worker processes. |
+| `PRICING_WORKER_THREADS` | `1` | Threads per pricing worker process. |
+| `SCHEDULER_MEM_LIMIT` | `256m` | Memory limit of the scheduler container. |
 | `MAX_UPLOAD_BYTES` | `209715200` | Largest upload (200 MiB). |
 
 ## Single sign-on and mail
