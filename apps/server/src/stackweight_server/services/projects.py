@@ -249,14 +249,11 @@ class ProjectService:
             raise UnprocessableProblem(
                 "Each user or team can appear only once.", extra={"code": "duplicate_subject"}
             )
-        orgs = OrgRepository(self.ctx.db)
         teams = {t.id for t in await TeamRepository(self.ctx.db).list_for_org(org_id)}
+        users = {m.user_id for m in await OrgRepository(self.ctx.db).list_members(org_id)}
         for spec in specs:
-            if spec.subject_type is SubjectType.TEAM:
-                ok = spec.subject_id in teams
-            else:
-                ok = await orgs.get_member(org_id, spec.subject_id) is not None
-            if not ok:
+            known = teams if spec.subject_type is SubjectType.TEAM else users
+            if spec.subject_id not in known:
                 raise UnprocessableProblem(
                     f"{spec.subject_type.value} {spec.subject_id} is not part of this "
                     "organisation.",

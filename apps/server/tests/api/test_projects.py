@@ -1,8 +1,12 @@
 import uuid
 
 from fastapi import FastAPI
-from server_support.actors import client_for, make_actor
+from server_support.actors import Actor, client_for, make_actor, services
 from server_support.world import build_project_world, build_world
+from sqlalchemy import event
+
+from stackweight_server.rbac.permissions import OrgRole
+from stackweight_server.repositories.orgs import OrgRepository
 
 
 async def test_create_and_list_projects(app: FastAPI) -> None:
@@ -165,3 +169,39 @@ async def test_delete_grant_and_project(app: FastAPI) -> None:
     async with client_for(app, world.maintainer) as http:
         assert (await http.delete(f"/api/v1/projects/{pid}")).status_code == 204
         assert (await http.get(f"/api/v1/projects/{pid}")).status_code == 404
+
+
+async def test_grant_replace_statement_count_does_not_grow_with_subjects(app: FastAPI) -> None:
+    world = await build_project_world(app)
+    assert world.project is not None
+    people = [await make_actor(app, f"extra{n}@example.com") for n in range(4)]
+    async with services(app).sessionmaker() as db:
+        for person in people:
+            await OrgRepository(db).add_member(world.org.id, person.id, OrgRole.MEMBER)
+        await db.commit()
+    engine = services(app).sessionmaker.kw["bind"]
+    statements: list[str] = []
+
+    def record(*args: object) -> None:
+        statements.append(str(args[2]))
+
+    url = f"/api/v1/projects/{world.project.id}/grants"
+
+    async def count(subjects: list[Actor]) -> int:
+        body = [
+            {"subject_type": "user", "subject_id": str(a.id), "role": "viewer"} for a in subjects
+        ]
+        async with client_for(app, world.admin) as http:
+            await http.put(url, json=[])
+            statements.clear()
+            event.listen(engine.sync_engine, "before_cursor_execute", record)
+            try:
+                put = await http.put(url, json=body)
+            finally:
+                event.remove(engine.sync_engine, "before_cursor_execute", record)
+        assert put.status_code == 200, put.text
+        assert len(put.json()) == len(subjects)
+        # Inserts grow with the grants added; reads must not grow with the subjects checked.
+        return sum(1 for s in statements if s.lstrip().upper().startswith("SELECT"))
+
+    assert await count(people) == await count(people[:1])
