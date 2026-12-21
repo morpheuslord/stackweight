@@ -5,8 +5,10 @@
 #
 # Defaults: stackweight-server:e2e and stackweight-web:e2e (both must share a tag). The
 # script starts every service (PostgreSQL, Redis, the API, the worker, the pricing worker,
-# the scheduler, the web app and Caddy) under the project name stackweight-e2e, creates two
-# instance administrators with the CLI, and then runs:
+# the scheduler, the web app and Caddy) under the project name stackweight-e2e, creates three
+# instance administrators with the CLI (one each for the agent smoke, the Playwright smoke
+# test, which needs an administrator with no organisation yet, and the RBAC setup), and then
+# runs:
 #
 #   1. the agent smoke: an agent key made through the API, `stackweight agent scan` of the
 #      Terraform fixture stack against the API, and a wait until that scan is done;
@@ -18,6 +20,11 @@
 # Settings (environment variables):
 #   E2E_SKIP_PLAYWRIGHT=1   skip step 2, for machines without a Playwright browser
 #   E2E_PLAYWRIGHT_ARGS     extra arguments for `playwright test`, such as `--grep @api`
+#   E2E_PLAYWRIGHT_IMAGE    run Playwright inside this container image (for example
+#                           mcr.microsoft.com/playwright:v1.66.0-noble, matching the
+#                           playwright-core pin) instead of on the host, for machines where
+#                           no browser can be installed; it uses the host network and the
+#                           checkout mounted at the same path
 #   E2E_KEEP=1              leave the stack running afterwards (remove it with
 #                           `docker compose --project-name stackweight-e2e down --volumes`)
 #
@@ -41,6 +48,7 @@ base="https://localhost:${https_port}"
 api="${base}/api/v1"
 admin_email=e2e-admin@example.com
 rbac_email=e2e-rbac@example.com
+agent_email=e2e-agent@example.com
 password="e2e-$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24)"
 
 if [ "${server_image##*:}" != "${web_image##*:}" ]; then
@@ -82,8 +90,8 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-# Calls the API through Caddy with the administrator's session. Unsafe methods carry the
-# CSRF token from the session's cookie, as the web app does.
+# Calls the API through Caddy with the agent smoke administrator's session. Unsafe methods
+# carry the CSRF token from the session's cookie, as the web app does.
 call() {
   method="$1"
   path="$2"
@@ -110,8 +118,8 @@ echo "readiness"
 curl --fail --silent --show-error "http://127.0.0.1:${server_port}/readyz"
 echo
 
-echo "create two instance administrators"
-for email in "$admin_email" "$rbac_email"; do
+echo "create three instance administrators"
+for email in "$agent_email" "$admin_email" "$rbac_email"; do
   printf '%s\n%s\n' "$password" "$password" \
     | compose exec -T server stackweight-server create-superadmin --email "$email" 2>/dev/null
 done
@@ -119,7 +127,7 @@ done
 echo "agent smoke: sign in, create an organisation, a project and an agent key"
 curl --fail-with-body --silent --show-error --insecure --cookie-jar "$jar" --output /dev/null \
   --header 'content-type: application/json' \
-  --data "{\"email\":\"${admin_email}\",\"password\":\"${password}\"}" \
+  --data "{\"email\":\"${agent_email}\",\"password\":\"${password}\"}" \
   "${api}/auth/login"
 org_id="$(call POST /orgs --header 'content-type: application/json' \
   --data '{"name":"Agent smoke","slug":"agent-smoke"}' | field id)"
@@ -167,11 +175,21 @@ if [ "${E2E_SKIP_PLAYWRIGHT:-0}" = 1 ]; then
   echo "Playwright skipped (E2E_SKIP_PLAYWRIGHT=1)"
 else
   echo "Playwright against ${base}"
-  # shellcheck disable=SC2086 # extra arguments are split on purpose
-  (cd "$root/apps/web" && STACKWEIGHT_E2E_BASE_URL="$base" \
-    STACKWEIGHT_E2E_EMAIL="$admin_email" STACKWEIGHT_E2E_RBAC_EMAIL="$rbac_email" \
-    STACKWEIGHT_E2E_PASSWORD="$password" \
-    pnpm exec playwright test --project=stack ${E2E_PLAYWRIGHT_ARGS:-})
+  if [ -n "${E2E_PLAYWRIGHT_IMAGE:-}" ]; then
+    # shellcheck disable=SC2086 # extra arguments are split on purpose
+    docker run --rm --network host --ipc host --user "$(id -u):$(id -g)" \
+      --env HOME=/tmp --env CI="${CI:-}" --env STACKWEIGHT_E2E_BASE_URL="$base" \
+      --env STACKWEIGHT_E2E_EMAIL="$admin_email" --env STACKWEIGHT_E2E_RBAC_EMAIL="$rbac_email" \
+      --env STACKWEIGHT_E2E_PASSWORD="$password" \
+      --volume "$root:$root" --workdir "$root/apps/web" "$E2E_PLAYWRIGHT_IMAGE" \
+      node node_modules/@playwright/test/cli.js test --project=stack ${E2E_PLAYWRIGHT_ARGS:-}
+  else
+    # shellcheck disable=SC2086 # extra arguments are split on purpose
+    (cd "$root/apps/web" && STACKWEIGHT_E2E_BASE_URL="$base" \
+      STACKWEIGHT_E2E_EMAIL="$admin_email" STACKWEIGHT_E2E_RBAC_EMAIL="$rbac_email" \
+      STACKWEIGHT_E2E_PASSWORD="$password" \
+      pnpm exec playwright test --project=stack ${E2E_PLAYWRIGHT_ARGS:-})
+  fi
 fi
 
 echo "compose end-to-end test passed"
