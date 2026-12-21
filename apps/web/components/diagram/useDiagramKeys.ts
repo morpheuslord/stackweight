@@ -29,10 +29,12 @@ export function useDiagramKeys({
   onOpen,
 }: Options) {
   const focusNode = useCallback(
-    (id: string) => {
-      wrapper.current
-        ?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`)
-        ?.focus();
+    (id: string): boolean => {
+      const node = wrapper.current?.querySelector<HTMLElement>(
+        `.react-flow__node[data-id="${CSS.escape(id)}"]`,
+      );
+      node?.focus();
+      return node !== null && node !== undefined && document.activeElement === node;
     },
     [wrapper],
   );

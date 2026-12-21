@@ -166,9 +166,14 @@ function DiagramInner({
       const r = rects.get(id);
       if (r)
         void flowApi.setCenter(r.x + r.width / 2, r.y + r.height / 2, { zoom: 1.1, duration: 300 });
-      requestAnimationFrame(() => {
-        focusNode(id);
-      });
+      // Selecting opens the inspector, and React Flow hides nodes while it measures them again
+      // for the narrower canvas; a hidden node cannot take focus, so try for a few frames.
+      let frames = 30;
+      const tryFocus = () => {
+        if (focusNode(id) || --frames <= 0) return;
+        requestAnimationFrame(tryFocus);
+      };
+      requestAnimationFrame(tryFocus);
     },
     [onSelect, rects, flowApi, focusNode],
   );
