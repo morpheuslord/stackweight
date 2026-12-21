@@ -199,8 +199,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   sysbench, k6 and JMeter output that shows the parsed entries before saving, on the
   server's benchmark endpoints.
 - Web instance administration for superadmins: price snapshot status per provider, refresh
-  and snapshot import on the server's pricing endpoints, and a user list (mock mode until
-  the server serves one).
+  and snapshot import on the server's pricing endpoints, a user list where accounts can be
+  disabled, enabled, made superadmin or demoted, and an organisation list with member and
+  project counts.
 - Web scans, uploads, the scan workspace and scenarios on the server's endpoints: the scan
   list with upload progress and parse events, the diagram, unknowns, scenario create, save
   and delete with version checks, inline evaluation, compare and export. Load results map
@@ -249,6 +250,18 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - `tests/e2e/rbac.spec.ts`: viewer, editor, maintainer, organisation admin and superadmin
   each see only their controls, in mock mode and against the stack, where the server is
   also called with each role to confirm that it refuses the same actions.
+- Instance administration endpoints for superadmins: `GET /admin/users`,
+  `PATCH /admin/users/{user_id}` (disable or enable an account, which ends its sessions;
+  grant or revoke superadmin) and `GET /admin/orgs`. The last enabled superadmin cannot be
+  disabled or demoted, nobody can disable themselves, and every change is audited.
+- The project list and `GET /projects/{project_id}` carry `baseline`, the latest baseline
+  evaluation's monthly total and range, hidden costs, coverage score, unpriced and assumed
+  counts, top bottleneck with its peak utilisation, and when it was evaluated. The list
+  reads these for every project in one query. Web project cards show them, with the top
+  bottleneck coloured by its utilisation band.
+- Web project settings for upload retention, per-provider discounts and commitments, saved
+  through `PATCH /projects/{project_id}`; read only for anyone without
+  `project.settings.update`.
 
 ### Fixed
 

@@ -71,11 +71,25 @@ member) and project roles (maintainer, editor, viewer) granted to users or teams
 | `GET,POST /orgs/{org_id}/invites`, `DELETE /orgs/{org_id}/invites/{invite_id}`, `POST /invites/{token}/accept` | `org.members.manage` / invitee | Invitations |
 | `GET /orgs/{org_id}/audit` | `org.audit.read` | Audit log |
 | `GET,POST /orgs/{org_id}/teams`, `PATCH,DELETE /teams/{team_id}`, `PUT,DELETE /teams/{team_id}/members/{user_id}` | `org.read` / `org.teams.manage` | Teams |
-| `GET,POST /orgs/{org_id}/projects` | `org.read` / `project.create` | Projects |
-| `GET,PATCH,DELETE /projects/{project_id}` | `project.read` / `project.settings.update` / `project.delete` | One project; `GET` includes `my_permissions` |
+| `GET,POST /orgs/{org_id}/projects` | `org.read` / `project.create` | Projects; each carries `baseline`, the latest baseline evaluation summary or `null` |
+| `GET,PATCH,DELETE /projects/{project_id}` | `project.read` / `project.settings.update` / `project.delete` | One project; `GET` includes `my_permissions` and `baseline`; `PATCH` takes `settings` |
 | `GET,PUT /projects/{project_id}/grants`, `DELETE /projects/{project_id}/grants/{grant_id}` | `project.read` / `project.access.manage` | Access grants; `PUT` replaces the whole list |
 | `GET,POST /projects/{project_id}/agent-keys`, `DELETE .../agent-keys/{key_id}` | `agentkey.manage` | Agent keys; the secret is returned once, on creation |
 | `GET /agent/whoami` | agent key | The key's project and expiry |
+
+`PATCH /projects/{project_id}` with `{"settings": {...}}` changes only the keys it lists:
+`retain_uploads` (keep uploaded archives after parsing), `discounts` (percent per provider,
+for example `{"aws": "8"}`; the map is replaced whole, so `{}` clears it) and `commitments`
+(up to 20 of `{provider, kind, coverage_percent, term_years}`, with `kind` `savings_plan`
+or `reserved` and `term_years` 1 or 3). Percentages run from 0 to 100; anything else, or an
+unknown key, answers 422.
+
+A project's `baseline` comes from the newest scan with a stored baseline evaluation, and that
+scenario's most recent evaluation: `scan_id`, `evaluated_at`, `monthly_usd`,
+`range_low_usd`, `range_high_usd`, `hidden_usd` (money as decimal text), `coverage_score`,
+`unpriced`, `assumed` and `top_bottleneck` (`{address, dimension, util_peak}`, where
+`util_peak` is a fraction of capacity and `null` when unbounded). The list reads these figures
+for every project in one query.
 
 ### Scans
 
@@ -235,6 +249,22 @@ attribute, and holds at most 1,000 values (`truncated` says when there were more
 | `GET /pricing/status` | session | Active and latest snapshot per provider |
 | `POST /pricing/refresh` | `instance.pricing.refresh` | Queue a download for the listed providers (`{"providers": ["aws"], "force": false}`) |
 | `POST /pricing/import?force=false` | `instance.pricing.refresh` | Upload a snapshot file (gzip) and queue its import |
+
+### Instance administration
+
+Superadmins only; everyone else gets 403.
+
+| Method and path | Permission | Purpose |
+|---|---|---|
+| `GET /admin/users` | `instance.users.manage` | Every user, by email, with `disabled`, `is_superadmin`, `totp_enabled` and their organisation slugs |
+| `PATCH /admin/users/{user_id}` | `instance.users.manage` | `{"disabled": true}` disables an account and ends its sessions; `{"is_superadmin": false}` revokes instance administration |
+| `GET /admin/orgs` | `instance.settings.update` | Every organisation with `member_count` and `project_count` |
+
+The last enabled superadmin cannot be disabled or demoted (409 with `code` `last_superadmin`),
+and nobody can disable their own account (409 with `code` `cannot_disable_self`). Each change
+is written to the audit log as `instance.user.disabled`, `instance.user.enabled`,
+`instance.user.superadmin_granted` or `instance.user.superadmin_revoked`, with no
+organisation.
 
 ### Health
 

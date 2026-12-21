@@ -96,7 +96,9 @@ runs on your own hardware.
   Linux, Windows and macOS. See the [agent guide](docs/getting-started/agent.md).
 - **Units.** Size and duration literals (`2KiB`, `500ms`) and the 730-hour month.
 - **Web app.** Sign-in with TOTP and single sign-on, invitations, account and organisation
-  settings (members, invitations, teams, audit log), projects, access grants and agent keys,
+  settings (members, invitations, teams, audit log), projects with their latest baseline
+  estimate, project settings (access grants, agent keys, upload retention, discounts and
+  commitments), instance administration (prices, users, organisations),
   scans and uploads, the scan workspace (infrastructure diagram with nested zones and
   security group hulls, load, cost, bottleneck and division lenses, inspector, drivers
   panel, charts dock, scenarios), the coverage and unknowns drawer, the definitions editor
@@ -220,10 +222,6 @@ These are designed but not built yet:
   ([verifying releases](docs/verifying-releases.md)). Nothing has been published yet.
 - A Monaco editor with the definition schema in the definitions screen. The script view is
   a plain text editor today; the server checks the YAML and returns line diagnostics.
-- Upload retention, discounts and commitments in the web app's project settings. The API
-  takes them today in `PATCH /projects/{project_id}`.
-- An instance user list and user management for superadmins. The admin screen shows it in
-  mock mode only.
 - Assumed zone names for more regions. The catalog lists them only where a provider page
   states them in full: `aws_availability_zones` for us-east-2 and `google_compute_zones` for
   africa-south1 today, plus `aws_region`. Other data sources are unknown with a reason.

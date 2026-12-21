@@ -42,17 +42,14 @@ from it.
 | Account: password change, TOTP enrolment and removal, sign out | `/account` | API |
 | Organisation switcher and account menu in the header | every signed-in page | API |
 | Organisation settings: members, invitations, teams, audit log, general settings | `/{org}/settings` | API |
-| Project list and New project | `/{org}/projects` | API. The cost, coverage and bottleneck readouts on project cards stay empty, since the project list carries no evaluation. |
+| Project list and New project | `/{org}/projects` | API. Cards show the latest baseline evaluation: monthly total and range, coverage, top bottleneck and when it was evaluated. A project with no evaluated scan shows "No estimate yet". |
 | Project home: scans, uploads with progress, agent setup and agent keys | `/{org}/p/{project}` | API |
-| Project access grants, agent keys and recent changes | `/{org}/p/{project}/settings` | API |
+| Project settings: access grants, upload retention, discounts and commitments, agent keys and recent changes | `/{org}/p/{project}/settings` | API. Anyone who can read the project sees the settings; only maintainers can change them. |
 | Scan workspace: diagram, lenses, inspector, drivers, charts, coverage, scenarios, compare and export | `/{org}/p/{project}/scans/{scan}` | API. Load lenses and charts need a definition set; without one the evaluation prices cost only. |
 | Definitions editor | `/{org}/p/{project}/definitions` | API. Opens the project's default set, or the most recently changed one. A project without a set starts empty and the first save creates it. |
 | Benchmarks: library with sources, this project's entries, import of pgbench, sysbench, k6 and JMeter output | `/{org}/p/{project}/benchmarks` | API. Read output is checked in the browser first; on save the server reads it again and stores its own entries. |
 | Instance administration: price snapshot status, refresh and snapshot import | `/admin` (superadmins, from the account menu) | API (`GET /pricing/status`, `POST /pricing/refresh`, `POST /pricing/import`) |
-| Instance administration: user list | `/admin`, Users tab | Mock only. The server has no user list endpoint yet. |
-
-Outside mock mode, the user list says the server does not serve it yet and names
-`NEXT_PUBLIC_STACKWEIGHT_MOCK=1`.
+| Instance administration: users and organisations | `/admin`, Users and Organisations tabs | API (`GET /admin/users`, `PATCH /admin/users/{user_id}`, `GET /admin/orgs`) |
 
 ## Load results in the workspace
 
@@ -118,6 +115,26 @@ from the providers queues a download on the pricing worker; skip the row count c
 when a large change in a provider's catalogue is expected. Import a snapshot file builds
 prices on an instance without internet access, from a file written by
 `stackweight pricing snapshot` elsewhere.
+
+The Users tab lists every account with its organisations, two-step sign-in and instance role.
+Disable signs a person out and blocks sign-in until you enable them again; Make admin and
+Remove admin grant and revoke instance administration. Both ask once before they act. The
+last enabled superadmin cannot be disabled or demoted, and you cannot disable yourself; the
+buttons are greyed out and the server refuses too. The Organisations tab lists every
+organisation with its member and project counts.
+
+## Project settings
+
+The project settings page holds, under Estimates and uploads:
+
+- Keep uploaded archives after parsing. Off by default, so the server deletes each archive
+  once the stack is parsed.
+- A discount per provider, as a percentage of list prices. Leave it blank for none.
+- Commitments: savings plans or reserved capacity, each with a provider, a coverage
+  percentage and a one or three year term.
+
+Discounts and commitments apply to the project's estimates as adjustments next to the list
+price. Viewers and editors see the values but cannot change them.
 
 ## Security headers
 
