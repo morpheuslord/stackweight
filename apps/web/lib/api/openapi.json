@@ -2204,7 +2204,7 @@
           "projects"
         ],
         "summary": "List projects",
-        "description": "Return the projects in the organisation that the caller can read.\n\nEach carries the figures of its latest baseline evaluation (monthly total, coverage,\ntop bottleneck), read for the whole list in one query.",
+        "description": "Return the projects in the organisation that the caller can read.\n\nEach carries the caller's role and permissions on it and the figures of its latest\nbaseline evaluation (monthly total, coverage, top bottleneck). The whole list takes a\nfixed number of queries, however many projects it holds.",
         "operationId": "list_projects_api_v1_orgs__org_id__projects_get",
         "parameters": [
           {
@@ -2226,7 +2226,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ProjectSummaryOut"
+                    "$ref": "#/components/schemas/ProjectOut"
                   },
                   "title": "Response List Projects Api V1 Orgs  Org Id  Projects Get"
                 }
@@ -2364,7 +2364,7 @@
           "projects"
         ],
         "summary": "Get a project",
-        "description": "Return a project with the caller's permissions in ``my_permissions``.",
+        "description": "Return a project with the caller's ``my_role`` and ``my_permissions`` on it.",
         "operationId": "get_project_api_v1_projects__project_id__get",
         "parameters": [
           {
@@ -9105,6 +9105,16 @@
           "settings": {
             "$ref": "#/components/schemas/ProjectSettings"
           },
+          "my_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectRole"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "my_permissions": {
             "items": {
               "$ref": "#/components/schemas/Permission"
@@ -9121,10 +9131,11 @@
           "slug",
           "created_at",
           "settings",
+          "my_role",
           "my_permissions"
         ],
         "title": "ProjectOut",
-        "description": "One project, its settings and what the caller may do with it."
+        "description": "A project, its settings and what the caller may do with it.\n\nThe organisation project list returns the same shape for every project, so a screen\nneeds no extra request per project."
       },
       "ProjectRole": {
         "type": "string",
@@ -9182,53 +9193,6 @@
         "type": "object",
         "title": "ProjectSettings",
         "description": "Settings one project controls.\n\nAttributes:\n    retain_uploads: Keep uploaded archives after parsing (deleted by default).\n    discounts: Discount percentage per provider, shown as an adjustment in estimates.\n    commitments: Commitment coverage, shown as an adjustment in estimates.\n    default_definition_set_id: Definition set used for new scenarios."
-      },
-      "ProjectSummaryOut": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "org_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Org Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "slug": {
-            "type": "string",
-            "title": "Slug"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "baseline": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/BaselineSummaryOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "org_id",
-          "name",
-          "slug",
-          "created_at"
-        ],
-        "title": "ProjectSummaryOut",
-        "description": "A project in a list, with its latest baseline evaluation when it has one."
       },
       "ProjectUpdateIn": {
         "properties": {

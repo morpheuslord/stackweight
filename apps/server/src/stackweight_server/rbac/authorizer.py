@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,7 +12,7 @@ from stackweight_server.auth.principal import Principal
 from stackweight_server.db.models import Project, User
 from stackweight_server.org_settings import OrgSettings
 from stackweight_server.problems import ForbiddenProblem, NotFoundProblem
-from stackweight_server.rbac.permissions import OrgRole, Permission
+from stackweight_server.rbac.permissions import OrgRole, Permission, ProjectRole
 from stackweight_server.rbac.policy import (
     AGENT_KEY_PERMISSIONS,
     ORG_ROLE_PERMISSIONS,
@@ -24,12 +25,47 @@ from stackweight_server.repositories.projects import GrantRepository, ProjectRep
 
 _NONE: frozenset[Permission] = frozenset()
 
+#: Project roles from the most to the least permissive.
+_ROLE_ORDER = (ProjectRole.MAINTAINER, ProjectRole.EDITOR, ProjectRole.VIEWER)
+
 
 @dataclass(frozen=True, slots=True)
 class _OrgAccess:
     permissions: frozenset[Permission]
     role: OrgRole | None
     mfa_blocked: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectAccess:
+    """A caller's effective access to one project.
+
+    Attributes:
+        permissions: Every project permission the caller holds there.
+        role: The highest project role that reaches the caller, counting an organisation
+            owner or admin as a maintainer; ``None`` when no role reaches them (an agent key,
+            or a member with no grant).
+    """
+
+    permissions: frozenset[Permission]
+    role: ProjectRole | None
+
+
+_NO_ACCESS = ProjectAccess(_NONE, None)
+_AGENT_ACCESS = ProjectAccess(AGENT_KEY_PERMISSIONS, None)
+
+
+def _combine(org: _OrgAccess, roles: Iterable[ProjectRole]) -> ProjectAccess:
+    """Join the caller's organisation role with the project roles their grants give."""
+    if org.role is None:
+        return _NO_ACCESS
+    perms = set(org.permissions & PROJECT_PERMISSIONS)
+    held = set(roles)
+    for role in held:
+        perms |= PROJECT_ROLE_PERMISSIONS[role]
+    held |= {r for r in _ROLE_ORDER if PROJECT_ROLE_PERMISSIONS[r] <= org.permissions}
+    top = next((r for r in _ROLE_ORDER if r in held), None)
+    return ProjectAccess(frozenset(perms), top)
 
 
 class Authorizer:
@@ -50,7 +86,7 @@ class Authorizer:
         self._projects = ProjectRepository(session)
         self._grants = GrantRepository(session)
         self._org_cache: dict[tuple[uuid.UUID, uuid.UUID], _OrgAccess] = {}
-        self._project_cache: dict[tuple[Principal, uuid.UUID], frozenset[Permission]] = {}
+        self._project_cache: dict[tuple[Principal, uuid.UUID], ProjectAccess] = {}
         self._project_orgs: dict[uuid.UUID, uuid.UUID | None] = {}
 
     @staticmethod
@@ -85,12 +121,47 @@ class Authorizer:
         is a member of the project's organisation. An agent key holds ``scan.submit`` on its
         own project and nothing else.
         """
+        return (await self.project_access(principal, project_id)).permissions
+
+    async def project_access(self, principal: Principal, project_id: uuid.UUID) -> ProjectAccess:
+        """Return the caller's permissions and effective role on one project."""
         key = (principal, project_id)
         if key in self._project_cache:
             return self._project_cache[key]
-        perms = await self._compute_project(principal, project_id)
-        self._project_cache[key] = perms
-        return perms
+        access = await self._compute_project(principal, project_id)
+        self._project_cache[key] = access
+        return access
+
+    async def projects_access(
+        self, principal: Principal, projects: Sequence[Project]
+    ) -> dict[uuid.UUID, ProjectAccess]:
+        """Return the caller's access to many projects with a fixed number of queries.
+
+        Gives the same answer as :meth:`project_access` for each project: one membership read
+        per organisation (cached) and one grant read per organisation, however many projects
+        are listed. The results also fill the per-request cache.
+        """
+        found: dict[uuid.UUID, ProjectAccess] = {}
+        pending: dict[uuid.UUID, list[Project]] = {}
+        for project in projects:
+            self._project_orgs[project.id] = project.org_id
+            cached = self._project_cache.get((principal, project.id))
+            if cached is not None:
+                found[project.id] = cached
+            elif principal.kind == "agent_key" or principal.user_id is None:
+                found[project.id] = self._agent_access(principal, project.id)
+            else:
+                pending.setdefault(project.org_id, []).append(project)
+        for org_id, rows in pending.items():
+            org = await self._org_access(principal, org_id)
+            roles: dict[uuid.UUID, set[ProjectRole]] = {}
+            if org.role is not None and principal.user_id is not None:
+                roles = await self._grants.roles_for_user_by_project(org_id, principal.user_id)
+            for project in rows:
+                found[project.id] = _combine(org, roles.get(project.id, ()))
+        for project_id, access in found.items():
+            self._project_cache[(principal, project_id)] = access
+        return found
 
     async def require_org(
         self, principal: Principal, org_id: uuid.UUID, permission: Permission
@@ -167,23 +238,22 @@ class Authorizer:
             blocked = user is None or not user.totp_enabled
         return _OrgAccess(frozenset(perms), member.role, mfa_blocked=blocked)
 
-    async def _compute_project(
-        self, principal: Principal, project_id: uuid.UUID
-    ) -> frozenset[Permission]:
-        if principal.kind == "agent_key":
-            if principal.agent_project_id == project_id:
-                return AGENT_KEY_PERMISSIONS
-            return _NONE
+    @staticmethod
+    def _agent_access(principal: Principal, project_id: uuid.UUID) -> ProjectAccess:
+        if principal.kind == "agent_key" and principal.agent_project_id == project_id:
+            return _AGENT_ACCESS
+        return _NO_ACCESS
+
+    async def _compute_project(self, principal: Principal, project_id: uuid.UUID) -> ProjectAccess:
+        if principal.kind == "agent_key" or principal.user_id is None:
+            return self._agent_access(principal, project_id)
         project = await self._project(project_id)
-        if project is None or principal.user_id is None:
-            return _NONE
+        if project is None:
+            return _NO_ACCESS
         access = await self._org_access(principal, project.org_id)
         if access.role is None:
-            return _NONE
-        perms = set(access.permissions & PROJECT_PERMISSIONS)
-        for role in await self._grants.roles_for_user(project_id, principal.user_id):
-            perms |= PROJECT_ROLE_PERMISSIONS[role]
-        return frozenset(perms)
+            return _NO_ACCESS
+        return _combine(access, await self._grants.roles_for_user(project_id, principal.user_id))
 
     async def _project(self, project_id: uuid.UUID) -> Project | None:
         project = await self._projects.get(project_id)

@@ -519,8 +519,9 @@ export interface paths {
          * List projects
          * @description Return the projects in the organisation that the caller can read.
          *
-         *     Each carries the figures of its latest baseline evaluation (monthly total, coverage,
-         *     top bottleneck), read for the whole list in one query.
+         *     Each carries the caller's role and permissions on it and the figures of its latest
+         *     baseline evaluation (monthly total, coverage, top bottleneck). The whole list takes a
+         *     fixed number of queries, however many projects it holds.
          */
         get: operations["list_projects_api_v1_orgs__org_id__projects_get"];
         put?: never;
@@ -544,7 +545,7 @@ export interface paths {
         };
         /**
          * Get a project
-         * @description Return a project with the caller's permissions in ``my_permissions``.
+         * @description Return a project with the caller's ``my_role`` and ``my_permissions`` on it.
          */
         get: operations["get_project_api_v1_projects__project_id__get"];
         put?: never;
@@ -2731,7 +2732,10 @@ export interface components {
         };
         /**
          * ProjectOut
-         * @description One project, its settings and what the caller may do with it.
+         * @description A project, its settings and what the caller may do with it.
+         *
+         *     The organisation project list returns the same shape for every project, so a screen
+         *     needs no extra request per project.
          */
         ProjectOut: {
             /**
@@ -2755,6 +2759,7 @@ export interface components {
             created_at: string;
             baseline?: components["schemas"]["BaselineSummaryOut"] | null;
             settings: components["schemas"]["ProjectSettings"];
+            my_role: components["schemas"]["ProjectRole"] | null;
             /** My Permissions */
             my_permissions: components["schemas"]["Permission"][];
         };
@@ -2788,32 +2793,6 @@ export interface components {
             commitments?: components["schemas"]["stackweight_server__project_settings__Commitment"][];
             /** Default Definition Set Id */
             default_definition_set_id?: string | null;
-        };
-        /**
-         * ProjectSummaryOut
-         * @description A project in a list, with its latest baseline evaluation when it has one.
-         */
-        ProjectSummaryOut: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Org Id
-             * Format: uuid
-             */
-            org_id: string;
-            /** Name */
-            name: string;
-            /** Slug */
-            slug: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            baseline?: components["schemas"]["BaselineSummaryOut"] | null;
         };
         /**
          * ProjectUpdateIn
@@ -5372,7 +5351,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProjectSummaryOut"][];
+                    "application/json": components["schemas"]["ProjectOut"][];
                 };
             };
             /** @description Not signed in, or the credentials are not valid */

@@ -26,6 +26,7 @@ const out: Schema<"ProjectOut"> = {
   created_at: "2026-12-01T00:00:00Z",
   baseline: summary,
   settings: { retain_uploads: false, discounts: {}, commitments: [] },
+  my_role: "viewer",
   my_permissions: ["project.read", "scan.read"],
 };
 

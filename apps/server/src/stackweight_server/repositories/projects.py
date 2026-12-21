@@ -160,6 +160,24 @@ class GrantRepository:
         )
         return set(result.scalars())
 
+    async def roles_for_user_by_project(
+        self, org_id: uuid.UUID, user_id: uuid.UUID
+    ) -> dict[uuid.UUID, set[ProjectRole]]:
+        """Return the project roles that reach a user on each project of one organisation.
+
+        One query for the whole organisation; projects with no grant for the user are absent.
+        """
+        result = await self.session.execute(
+            select(ProjectGrant.project_id, ProjectGrant.role).where(
+                ProjectGrant.project_id.in_(select(Project.id).where(Project.org_id == org_id)),
+                _grant_reaches_user(user_id),
+            )
+        )
+        roles: dict[uuid.UUID, set[ProjectRole]] = {}
+        for project_id, role in result.all():
+            roles.setdefault(project_id, set()).add(role)
+        return roles
+
 
 class AgentKeyRepository:
     """Reads and writes agent keys."""

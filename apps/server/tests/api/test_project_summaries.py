@@ -10,6 +10,9 @@ from server_support.world import build_project_world
 from sqlalchemy import event
 
 from stackweight_server.db.models import EvaluationRecord, Project, Scan, ScenarioRecord
+from stackweight_server.rbac.permissions import ProjectRole, SubjectType
+from stackweight_server.repositories.orgs import TeamRepository
+from stackweight_server.repositories.projects import GrantRepository, GrantSpec, ProjectRepository
 
 T0 = datetime(2026, 12, 1, tzinfo=UTC)
 
@@ -144,4 +147,80 @@ async def test_project_list_query_count_does_not_grow_with_projects(
         finally:
             event.remove(engine.sync_engine, "before_cursor_execute", record)
     assert len(listed.json()) == 5
+    assert five == one
+
+
+async def test_project_list_carries_my_role_and_permissions(app: FastAPI) -> None:
+    world = await build_project_world(app)
+    assert world.project is not None
+    url = f"/api/v1/orgs/{world.org.id}/projects"
+    single = f"/api/v1/projects/{world.project.id}"
+    expected = {
+        "owner": "maintainer",
+        "admin": "maintainer",
+        "maintainer": "maintainer",
+        "editor": "editor",
+        "viewer": "viewer",
+    }
+    for name, role in expected.items():
+        actor = world.actor(name)
+        assert actor is not None
+        async with client_for(app, actor) as http:
+            listed = (await http.get(url)).json()
+            one = (await http.get(single)).json()
+        assert [p["my_role"] for p in listed] == [role]
+        assert listed[0]["my_permissions"] == one["my_permissions"]
+        assert listed[0]["my_role"] == one["my_role"] == role
+        assert listed[0]["settings"] == one["settings"]
+    async with client_for(app, world.viewer) as http:
+        listed = (await http.get(url)).json()
+    assert listed[0]["my_permissions"] == ["project.read", "scan.read"]
+    assert world.member is not None
+    async with client_for(app, world.member) as http:
+        assert (await http.get(url)).json() == []
+
+
+async def test_member_list_query_count_does_not_grow_with_projects(app: FastAPI) -> None:
+    # A member sees projects through grants (direct and team), the costlier path.
+    world = await build_project_world(app)
+    assert world.project is not None and world.editor is not None
+    engine = services(app).sessionmaker.kw["bind"]
+    statements: list[str] = []
+
+    def record(*args: object) -> None:
+        statements.append(str(args[2]))
+
+    async def count() -> tuple[int, list[dict[str, Any]]]:
+        statements.clear()
+        async with client_for(app, world.editor) as http:  # type: ignore[arg-type]
+            event.listen(engine.sync_engine, "before_cursor_execute", record)
+            try:
+                listed = await http.get(url)
+            finally:
+                event.remove(engine.sync_engine, "before_cursor_execute", record)
+        return len(statements), listed.json()
+
+    url = f"/api/v1/orgs/{world.org.id}/projects"
+    one, _ = await count()
+    async with services(app).sessionmaker() as db:
+        team = await TeamRepository(db).add(world.org.id, "ops")
+        await TeamRepository(db).add_member(team.id, world.editor.id)
+        for n in range(4):
+            project = await ProjectRepository(db).add(world.org.id, f"P{n}", f"p{n}")
+            subject = (
+                GrantSpec(SubjectType.TEAM, team.id, ProjectRole.MAINTAINER)
+                if n % 2
+                else GrantSpec(SubjectType.USER, world.editor.id, ProjectRole.VIEWER)
+            )
+            await GrantRepository(db).replace(project.id, [subject])
+        await db.commit()
+    five, listed = await count()
+    assert len(listed) == 5
+    assert [p["my_role"] for p in listed] == [
+        "editor",
+        "viewer",
+        "maintainer",
+        "viewer",
+        "maintainer",
+    ]
     assert five == one

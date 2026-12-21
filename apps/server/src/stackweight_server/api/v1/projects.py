@@ -14,6 +14,7 @@ from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.schemas import Name, Slug, StrictModel
 from stackweight_server.db.models import Project, ProjectGrant
 from stackweight_server.project_settings import ProjectSettings
+from stackweight_server.rbac.authorizer import ProjectAccess
 from stackweight_server.rbac.permissions import Permission, ProjectRole, SubjectType
 from stackweight_server.repositories.projects import GrantSpec
 from stackweight_server.repositories.summaries import BaselineSummary
@@ -92,8 +93,12 @@ class BaselineSummaryOut(BaseModel):
         )
 
 
-class ProjectSummaryOut(BaseModel):
-    """A project in a list, with its latest baseline evaluation when it has one."""
+class ProjectOut(BaseModel):
+    """A project, its settings and what the caller may do with it.
+
+    The organisation project list returns the same shape for every project, so a screen
+    needs no extra request per project.
+    """
 
     id: uuid.UUID
     org_id: uuid.UUID
@@ -101,22 +106,20 @@ class ProjectSummaryOut(BaseModel):
     slug: str
     created_at: datetime
     baseline: BaselineSummaryOut | None = None
-
-
-class ProjectOut(ProjectSummaryOut):
-    """One project, its settings and what the caller may do with it."""
-
     settings: ProjectSettings
+    my_role: ProjectRole | None
+    """The highest project role that reaches the caller; organisation owners and admins
+    count as maintainers. ``None`` when no role reaches the caller."""
     my_permissions: list[Permission]
 
     @classmethod
     def of(
         cls,
         project: Project,
-        perms: frozenset[Permission],
+        access: ProjectAccess,
         baseline: BaselineSummary | None = None,
     ) -> ProjectOut:
-        """Build from a row, the caller's permissions and the latest baseline figures."""
+        """Build from a row, the caller's access and the latest baseline figures."""
         return cls(
             id=project.id,
             org_id=project.org_id,
@@ -125,7 +128,8 @@ class ProjectOut(ProjectSummaryOut):
             created_at=project.created_at,
             baseline=BaselineSummaryOut.of(baseline),
             settings=ProjectSettings.of(project.settings),
-            my_permissions=sorted(perms),
+            my_role=access.role,
+            my_permissions=sorted(access.permissions),
         )
 
 
@@ -156,26 +160,16 @@ class GrantOut(BaseModel):
         )
 
 
-def _summary(project: Project, baseline: BaselineSummary | None) -> ProjectSummaryOut:
-    return ProjectSummaryOut(
-        id=project.id,
-        org_id=project.org_id,
-        name=project.name,
-        slug=project.slug,
-        created_at=project.created_at,
-        baseline=BaselineSummaryOut.of(baseline),
-    )
-
-
 @router.get("/orgs/{org_id}/projects", summary="List projects")
-async def list_projects(org_id: uuid.UUID, ctx: Context) -> list[ProjectSummaryOut]:
+async def list_projects(org_id: uuid.UUID, ctx: Context) -> list[ProjectOut]:
     """Return the projects in the organisation that the caller can read.
 
-    Each carries the figures of its latest baseline evaluation (monthly total, coverage,
-    top bottleneck), read for the whole list in one query.
+    Each carries the caller's role and permissions on it and the figures of its latest
+    baseline evaluation (monthly total, coverage, top bottleneck). The whole list takes a
+    fixed number of queries, however many projects it holds.
     """
     rows = await ProjectService(ctx).list_with_baselines(org_id)
-    return [_summary(p, b) for p, b in rows]
+    return [ProjectOut.of(p, a, b) for p, a, b in rows]
 
 
 @router.post("/orgs/{org_id}/projects", status_code=201, summary="Create a project")
@@ -183,16 +177,16 @@ async def create_project(org_id: uuid.UUID, body: ProjectCreateIn, ctx: Context)
     """Create a project in the organisation."""
     service = ProjectService(ctx)
     project = await service.create(org_id, body.name, body.slug)
-    _, perms = await service.get(project.id)
-    return ProjectOut.of(project, perms)
+    _, access = await service.get(project.id)
+    return ProjectOut.of(project, access)
 
 
 @router.get("/projects/{project_id}", summary="Get a project")
 async def get_project(project_id: uuid.UUID, ctx: Context) -> ProjectOut:
-    """Return a project with the caller's permissions in ``my_permissions``."""
+    """Return a project with the caller's ``my_role`` and ``my_permissions`` on it."""
     service = ProjectService(ctx)
-    project, perms = await service.get(project_id)
-    return ProjectOut.of(project, perms, await service.baseline(project.id))
+    project, access = await service.get(project_id)
+    return ProjectOut.of(project, access, await service.baseline(project.id))
 
 
 @router.patch("/projects/{project_id}", summary="Update a project")
@@ -200,8 +194,8 @@ async def update_project(project_id: uuid.UUID, body: ProjectUpdateIn, ctx: Cont
     """Rename the project or change its settings."""
     service = ProjectService(ctx)
     project = await service.update(project_id, name=body.name, settings=body.settings)
-    perms = await ctx.authorizer.project_permissions(ctx.principal, project_id)
-    return ProjectOut.of(project, perms, await service.baseline(project.id))
+    access = await ctx.authorizer.project_access(ctx.principal, project_id)
+    return ProjectOut.of(project, access, await service.baseline(project.id))
 
 
 @router.delete("/projects/{project_id}", status_code=204, summary="Delete a project")

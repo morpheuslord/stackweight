@@ -12,6 +12,7 @@ from stackweight_server.auth.agent_keys import AgentKeyService
 from stackweight_server.db.models import AgentKey, Project, ProjectGrant
 from stackweight_server.problems import ConflictProblem, NotFoundProblem, UnprocessableProblem
 from stackweight_server.project_settings import ProjectSettings
+from stackweight_server.rbac.authorizer import ProjectAccess
 from stackweight_server.rbac.permissions import OrgRole, Permission, ProjectRole, SubjectType
 from stackweight_server.repositories.orgs import OrgRepository, TeamRepository
 from stackweight_server.repositories.projects import (
@@ -54,11 +55,15 @@ class ProjectService:
 
     async def list_with_baselines(
         self, org_id: uuid.UUID
-    ) -> list[tuple[Project, BaselineSummary | None]]:
-        """Return the readable projects with their latest baseline figures (two queries)."""
+    ) -> list[tuple[Project, ProjectAccess, BaselineSummary | None]]:
+        """Return the readable projects with the caller's access and latest baseline figures.
+
+        The number of queries does not depend on how many projects there are.
+        """
         projects = await self.list_for_org(org_id)
+        access = await self.ctx.authorizer.projects_access(self.ctx.principal, projects)
         baselines = await SummaryRepository(self.ctx.db).latest_baselines([p.id for p in projects])
-        return [(p, baselines.get(p.id)) for p in projects]
+        return [(p, access[p.id], baselines.get(p.id)) for p in projects]
 
     async def baseline(self, project_id: uuid.UUID) -> BaselineSummary | None:
         """Return the latest baseline figures of a project the caller has already read."""
@@ -87,11 +92,11 @@ class ProjectService:
             raise ConflictProblem(_SLUG_TAKEN) from exc
         return project
 
-    async def get(self, project_id: uuid.UUID) -> tuple[Project, frozenset[Permission]]:
-        """Return a project and the caller's permissions on it."""
+    async def get(self, project_id: uuid.UUID) -> tuple[Project, ProjectAccess]:
+        """Return a project and the caller's role and permissions on it."""
         project = await self.require(project_id, Permission.PROJECT_READ)
-        perms = await self.ctx.authorizer.project_permissions(self.ctx.principal, project_id)
-        return project, perms
+        access = await self.ctx.authorizer.project_access(self.ctx.principal, project_id)
+        return project, access
 
     async def update(
         self, project_id: uuid.UUID, *, name: str | None, settings: dict[str, Any] | None
