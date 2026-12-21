@@ -56,14 +56,38 @@ script's list and to the notices.
 4. Approve the `pypi` environment deployment when the workflow asks.
 5. Check the result: `pip install stackweight==0.0.1a1 && stackweight --version`.
 
-The workflow verifies the tag and the changelog section, runs the tests, builds the wheel and
-sdist, writes `SHA256SUMS`, creates a Sigstore build provenance attestation, builds the
-server and web images for amd64 and arm64 with SBOM and provenance attestations, pushes them
-to `ghcr.io/morpheuslord/stackweight-server` and `ghcr.io/morpheuslord/stackweight-web`
-(tagged with the version, plus `latest` for releases that are not pre-releases) and signs
-them with cosign keyless, publishes a
-GitHub release with the changelog section as its notes, and then publishes to PyPI with
-PEP 740 attestations. How users verify each artifact is in `docs/verifying-releases.md`.
+The workflow runs these jobs, and each one waits for the jobs it depends on:
+
+| Job | What it does |
+|---|---|
+| `verify` | Checks the tag against the package version and the changelog section, then runs the core, server and web app tests and the web dependency audit, as CI does |
+| `build-python` | Builds the wheel and sdist and checks them with `twine check --strict` |
+| `build-agents` | Builds the agent executables with PyInstaller on Linux, Windows and macOS runners |
+| `sbom` | Writes CycloneDX SBOMs: `cyclonedx-py` for the core package and the server, `@cyclonedx/cyclonedx-npm` for the web app's production dependencies |
+| `contracts` | Generates the OpenAPI document and the `ParsedStack` JSON Schema from the tag and checks that both match the committed copies |
+| `prices` | Fetches every service the catalog prices from the public AWS and Azure price lists into verified snapshot files, and from GCP when the `GCP_PRICING_API_KEY` secret is set |
+| `sign` | Writes `SHA256SUMS` over every asset, signs each asset and the checksums with Sigstore (keyless), and creates a build provenance attestation |
+| `build-images` | Builds the server and web images, scans each with Trivy (it fails on HIGH or CRITICAL findings that have a fix, and uploads the findings to code scanning), then builds for amd64 and arm64 with SBOM and provenance attestations, pushes to `ghcr.io/morpheuslord/stackweight-server` and `ghcr.io/morpheuslord/stackweight-web` (tagged with the version, plus `latest` for releases that are not pre-releases) and signs them with cosign keyless |
+| `github-release` | Publishes a GitHub release with the changelog section as its notes and every signed asset attached |
+| `pypi` | Publishes the wheel and sdist to PyPI with PEP 740 attestations, after you approve the `pypi` environment |
+
+Release assets, where `X.Y.Z` is the version:
+
+- `stackweight-X.Y.Z-py3-none-any.whl`, `stackweight-X.Y.Z.tar.gz`
+- `stackweight-agent-linux-x86_64`, `stackweight-agent-linux-aarch64`,
+  `stackweight-agent-windows-x86_64.exe`, `stackweight-agent-macos-aarch64`
+- `stackweight-X.Y.Z.cdx.json`, `stackweight-server-X.Y.Z.cdx.json`,
+  `stackweight-web-X.Y.Z.cdx.json` (CycloneDX 1.6 JSON)
+- `stackweight-openapi-X.Y.Z.json`, `stackweight-parsed-stack-X.Y.Z.schema.json`
+- `stackweight-prices-aws-X.Y.Z.jsonl.gz`, `stackweight-prices-azure-X.Y.Z.jsonl.gz`, and
+  `stackweight-prices-gcp-X.Y.Z.jsonl.gz` when the GCP key is set
+- `SHA256SUMS`, and a `.sigstore.json` bundle for every file above
+
+To include GCP prices, add a repository secret `GCP_PRICING_API_KEY` holding an API key that
+can read the Cloud Billing Catalog API. Without it the `prices` job writes a warning and the
+release has no GCP snapshot. The AWS snapshot is built from the full offer files for every
+region, so the `prices` job can take a few hours; it has a five-hour limit. How users verify
+each asset is in `docs/verifying-releases.md`.
 
 The workflow stops at the first failing job. A tag that does not match the package version
 fails the `verify` job before anything is built.

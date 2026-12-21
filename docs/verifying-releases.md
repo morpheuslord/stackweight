@@ -9,6 +9,9 @@ is built on a developer machine. Each artifact can be verified before you use it
 |---|---|---|
 | Wheel and sdist | PyPI (`stackweight`) | PEP 740 attestations from Trusted Publishing |
 | Wheel, sdist, agent executables and `SHA256SUMS` | GitHub release assets | Sigstore signature bundles (`*.sigstore.json`) and build provenance attestations, then checksums |
+| CycloneDX SBOMs for the core package, the server and the web app (`*.cdx.json`) | GitHub release assets | The same: Sigstore bundles, provenance attestations and `SHA256SUMS` |
+| OpenAPI document and `ParsedStack` JSON Schema | GitHub release assets | The same |
+| Price snapshots (`stackweight-prices-<provider>-X.Y.Z.jsonl.gz`) | GitHub release assets | The same, then `stackweight prices verify`, which checks the rows against the hash in the file's header |
 | Server and web images | GHCR (`ghcr.io/morpheuslord/stackweight-server`, `stackweight-web`) | cosign keyless signature, SBOM and provenance attestations |
 | Source | Signed git tag `vX.Y.Z` | `git tag -v` |
 
@@ -76,6 +79,61 @@ Windows SmartScreen and macOS Gatekeeper may warn before the first run. The Sigs
 signature and the provenance attestation are what show that a file came from this
 repository's release workflow.
 
+## Verify the SBOMs and other assets
+
+Each release has three CycloneDX 1.6 SBOMs in JSON:
+
+- `stackweight-X.Y.Z.cdx.json`: the `stackweight` package (core engine and agent) and the
+  Python packages it installs, written by `cyclonedx-py` from an environment with only its
+  locked runtime dependencies.
+- `stackweight-server-X.Y.Z.cdx.json`: the server and its Python runtime dependencies, which
+  is what the server image installs.
+- `stackweight-web-X.Y.Z.cdx.json`: the web app's production npm dependencies, written by
+  `@cyclonedx/cyclonedx-npm` after `pnpm install --prod --frozen-lockfile`.
+
+The release also has the OpenAPI document of the server (`stackweight-openapi-X.Y.Z.json`),
+the `ParsedStack` JSON Schema (`stackweight-parsed-stack-X.Y.Z.schema.json`) and the price
+snapshots. All of them are verified the same way as the other assets:
+
+```sh
+gh release download v0.0.1a1 --repo morpheuslord/stackweight \
+  --pattern '*.cdx.json' --pattern 'stackweight-openapi-*' \
+  --pattern 'stackweight-parsed-stack-*' --pattern SHA256SUMS
+gh attestation verify stackweight-server-0.0.1a1.cdx.json --repo morpheuslord/stackweight
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+Without the GitHub CLI, check a Sigstore bundle:
+
+```sh
+python -m sigstore verify github stackweight-web-0.0.1a1.cdx.json \
+  --cert-identity "https://github.com/morpheuslord/stackweight/.github/workflows/release.yml@refs/tags/v0.0.1a1" \
+  --repository morpheuslord/stackweight
+```
+
+An SBOM can then go to any tool that reads CycloneDX. For example, to list the components and
+check them for known vulnerabilities:
+
+```sh
+jq -r '.components[] | "\(.name) \(.version)"' stackweight-server-0.0.1a1.cdx.json
+trivy sbom stackweight-server-0.0.1a1.cdx.json
+```
+
+A price snapshot is checked twice: the signature and checksum show where the file came from,
+and `stackweight prices verify` checks every row against the row count and SHA-256 in the
+file's header before you import it:
+
+```sh
+gh release download v0.0.1a1 --repo morpheuslord/stackweight \
+  --pattern 'stackweight-prices-*' --pattern SHA256SUMS
+gh attestation verify stackweight-prices-aws-0.0.1a1.jsonl.gz --repo morpheuslord/stackweight
+sha256sum --check --ignore-missing SHA256SUMS
+stackweight prices verify stackweight-prices-aws-0.0.1a1.jsonl.gz
+stackweight-server pricing import stackweight-prices-aws-0.0.1a1.jsonl.gz
+```
+
+The release has a GCP snapshot only when the release workflow had a GCP pricing API key.
+
 ## Verify the PyPI package
 
 ```sh
@@ -98,7 +156,9 @@ cosign verify ghcr.io/morpheuslord/stackweight-server:0.0.1a1 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-The same command with `stackweight-web` checks the web image. The SBOM and the build
+The same command with `stackweight-web` checks the web image. Before an image is pushed,
+the release workflow scans it with Trivy and stops on any HIGH or CRITICAL finding that has
+a fix. The SBOM and the build
 provenance are attached to each image; `docker buildx imagetools inspect` with
 `--format '{{ json .SBOM }}'` or `'{{ json .Provenance }}'` prints them.
 

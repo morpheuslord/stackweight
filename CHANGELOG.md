@@ -233,6 +233,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   (africa-south1), each marked `assumed` with its reason and source page. Assumptions can be
   per region, can fill in `{region}`, and turn off when the configuration sets an argument
   that changes the result. A data source that gets no assumed values says why in its reason.
+- Release assets: CycloneDX SBOMs for the core package, the server and the web app, the
+  OpenAPI document, the `ParsedStack` JSON Schema, and AWS and Azure price snapshots (GCP
+  when a pricing key is set), all listed in `SHA256SUMS`, signed with Sigstore and covered
+  by the build provenance attestation.
+- The release workflow runs the server and web app tests as well as the core tests, and
+  scans both images with Trivy before they are pushed, failing on HIGH or CRITICAL findings
+  that have a fix and uploading the findings to code scanning.
+- Link check of the README and documentation with lychee in CI (`.lychee.toml`).
 
 ### Fixed
 

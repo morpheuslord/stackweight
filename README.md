@@ -212,10 +212,11 @@ proxy](docs/deploy/reverse-proxy.md) and [backups and upgrades](docs/deploy/back
 
 These are designed but not built yet:
 
-- Signed multi-architecture images on GHCR and a PyPI package, published from the first
-  release.
-- CycloneDX SBOMs, a price snapshot, the OpenAPI document and the `ParsedStack` schema as
-  release assets, and a Trivy scan of the images in the release workflow.
+- The first release. The release workflow is in place: it publishes the PyPI package, signed
+  multi-architecture images on GHCR (scanned with Trivy before they are pushed), the agent
+  executables, CycloneDX SBOMs, price snapshots, the OpenAPI document and the `ParsedStack`
+  schema, all signed and listed in `SHA256SUMS`
+  ([verifying releases](docs/verifying-releases.md)). Nothing has been published yet.
 - Playwright end-to-end tests against a running server in CI. They run today against the
   web app in mock mode with `pnpm e2e`.
 - A Monaco editor with the definition schema in the definitions screen. The script view is
