@@ -50,6 +50,12 @@ WEAK_COPYLEFT = {
 }
 """Packages under a weak copyleft licence, reviewed and used unmodified as libraries."""
 
+PLATFORM_ONLY: dict[str, str] = {
+    # Installed only on Windows (keyring backend); not present on the Linux CI runner.
+    "pywin32-ctypes": "BSD-3-Clause",
+}
+"""Packages installed only on another platform, with the licence read from their project."""
+
 _SPLIT = re.compile(r"\s+(?:OR|AND)\s+|[()]")
 
 
@@ -87,6 +93,8 @@ def check(names: list[str]) -> list[str]:
         try:
             dist = metadata.distribution(name)
         except metadata.PackageNotFoundError:
+            if name in PLATFORM_ONLY:
+                continue
             problems.append(f"{name}: not installed, so its licence cannot be read")
             continue
         found = _licences(dist)

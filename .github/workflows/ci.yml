@@ -185,7 +185,7 @@ jobs:
       # Dependabot update for this directory fail.
       - name: Lockfile versions are past the cooldown
         run: |
-          pnpm install --resolution-only
+          pnpm install --resolution-only --no-frozen-lockfile
           git diff --exit-code -- pnpm-lock.yaml
       - run: pnpm --dir tools/openapi install --frozen-lockfile
       # Fails when lib/api/schema.d.ts was not regenerated after openapi.json changed.
