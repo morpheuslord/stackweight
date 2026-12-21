@@ -108,7 +108,7 @@ export function AgentSetup({
         {project.last_agent_contact
           ? `Last agent contact: ${project.last_agent_contact.key_name}, ${ago(project.last_agent_contact.at, now())}, Scan ${String(project.last_agent_contact.scan_number)}.`
           : "No agent has sent a scan yet."}{" "}
-        Standalone builds for Windows and Linux are planned with the first release.
+        Standalone executables for Linux, Windows and macOS are published with each release.
       </p>
       {canManageKeys && !naming && !create.data ? (
         <Button

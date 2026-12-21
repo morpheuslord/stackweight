@@ -8,7 +8,7 @@ environment, the rules every change follows, and how changes get merged.
 - Report bugs and request features through GitHub issues. Include the Stackweight version,
   what you ran, what you expected and what happened.
 - Add catalog content: cost models, provider defaults, hidden-cost rules and benchmark entries.
-  See `docs/catalog/contributing-catalog.md`. Every entry needs a source URL.
+  See `docs/catalog/CONTRIBUTING-CATALOG.md`. Every entry needs a source URL.
 - Fix bugs or build features. For anything larger than a small fix, open an issue first so
   we can agree on the approach.
 - Report security problems privately, as described in `SECURITY.md`. Never in a public issue.
@@ -35,7 +35,18 @@ uv run ruff format --check .
 uv run mypy packages/core/src apps/server/src
 ```
 
-Web app (from `apps/web`): `pnpm install`, `pnpm lint`, `pnpm typecheck`, `pnpm test`.
+Web app (from `apps/web`): `pnpm install`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and
+`pnpm e2e` for the Playwright and accessibility checks in mock mode.
+
+After a change to the server's API, regenerate the OpenAPI document and the web app's types;
+`pnpm check:api` fails when they are out of date:
+
+```sh
+uv run stackweight-server openapi export --out apps/web/lib/api/openapi.json
+cd apps/web && pnpm gen:api
+```
+
+Documentation: `NO_MKDOCS_2_WARNING=1 uv run --group docs mkdocs build --strict`.
 
 ## Rules for every change
 

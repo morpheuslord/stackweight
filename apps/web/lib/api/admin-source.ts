@@ -13,9 +13,8 @@ import { sideClient } from "./side-client";
 import type { Problem } from "./types";
 
 /*
- * The pricing schemas, as in openapi.json (ProviderStatusOut, SnapshotOut, QueuedOut). The
- * interim generated types in schema.interim.d.ts predate these routes, so they are written
- * out here; switch to Schema<...> when the types are regenerated.
+ * The pricing schemas, as in openapi.json (ProviderStatusOut, SnapshotOut, QueuedOut),
+ * written out here; they can move to Schema<...> from lib/api/paths.ts.
  */
 export type Provider = "aws" | "azure" | "gcp";
 

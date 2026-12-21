@@ -1,8 +1,7 @@
 # Security model
 
 Stackweight reads infrastructure code that may come from anyone who can upload to it, so it
-treats every input as hostile. This page describes the controls on `main` today and the
-ones still planned.
+treats every input as hostile. This page describes the controls on `main` today.
 
 ## In place today
 
@@ -29,7 +28,7 @@ ones still planned.
 - **Fuzzing.** Atheris fuzz targets exercise the extractor, YAML loader, expression engine,
   Terraform parser and Ansible parser on every core change and weekly.
 - **Supply chain.** CI pins every action by commit SHA and runs Gitleaks, Semgrep,
-  pip-audit, CodeQL and OpenSSF Scorecard. New dependency versions wait 7 days before they
+  pip-audit, `pnpm audit`, CodeQL and OpenSSF Scorecard. New dependency versions wait 7 days before they
   are used. Commits are signed.
 
 ## In the server (on main, not released yet)
@@ -146,8 +145,15 @@ Keys are hashed before they reach Redis, so emails and addresses are not stored 
   `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options`. The server sets
   `Secure` cookies, so it must be reached over HTTPS (or on `localhost`).
 
-## Planned
+### Web app
 
-- A Content Security Policy with nonces and HSTS for the web app.
+- Every page gets a Content-Security-Policy with a fresh nonce, so only the app's own
+  scripts run, and `frame-ancestors 'none'`. Over HTTPS the app also sends
+  `Strict-Transport-Security`. `X-Content-Type-Options`, `Referrer-Policy`,
+  `X-Frame-Options`, `Cross-Origin-Opener-Policy` and a `Permissions-Policy` that turns off
+  camera, microphone, location and payment features are set on every response. See
+  [the web app guide](getting-started/web.md#security-headers).
+- The app sends a browser without a session cookie to sign-in before a signed-in screen
+  renders; the API checks the session on every request.
 
 To report a vulnerability, see the [security policy](project/security.md).

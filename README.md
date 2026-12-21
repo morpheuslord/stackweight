@@ -75,7 +75,9 @@ runs on your own hardware.
   activity into demand per resource, utilisation against a benchmark library with cited
   sources, bottleneck ranking and saturation points, with the working behind each figure.
   Scenarios apply overrides and fills and run load and estimate together.
-  `stackweight benchmarks validate` checks the library.
+  `stackweight benchmarks validate` checks the library. The server runs the load engine for
+  every scenario evaluation of a project that has a definition set; see
+  [load definitions](docs/definitions.md).
 - **`stackweight evaluate`.** Runs a scenario file (or the baseline) with a load definition
   file and prints the total cost, the top bottlenecks with peak use and saturation scale,
   unserved demand and the resource dimensions that cannot be assessed, with an optional
@@ -199,7 +201,7 @@ proxy](docs/deploy/reverse-proxy.md) and [backups and upgrades](docs/deploy/back
 
 | Path | What it is |
 |---|---|
-| `packages/core` | The `stackweight` Python package: ingestion, parsers, models, expressions, catalog, pricing, estimate and load engines, scenarios, CLI |
+| `packages/core` | The `stackweight` Python package: ingestion, parsers, models, expressions, catalog, pricing, estimate and load engines, benchmarks, scenarios, CLI and scan agent |
 | `apps/server` | The `stackweight-server` package: FastAPI API, authentication, access control, background jobs and price storage |
 | `apps/web` | The Next.js web app ([design notes](apps/web/DESIGN.md)) |
 | `docker`, `deploy/compose` | Container images and the Docker Compose deployment |
@@ -212,6 +214,18 @@ These are designed but not built yet:
 
 - Signed multi-architecture images on GHCR and a PyPI package, published from the first
   release.
+- CycloneDX SBOMs, a price snapshot, the OpenAPI document and the `ParsedStack` schema as
+  release assets, and a Trivy scan of the images in the release workflow.
+- Playwright end-to-end tests against a running server in CI. They run today against the
+  web app in mock mode with `pnpm e2e`.
+- A Monaco editor with the definition schema in the definitions screen. The script view is
+  a plain text editor today; the server checks the YAML and returns line diagnostics.
+- Upload retention, discounts and commitments in the web app's project settings. The API
+  takes them today in `PATCH /projects/{project_id}`.
+- An instance user list and user management for superadmins. The admin screen shows it in
+  mock mode only.
+- Built-in assumed values for common data sources (such as availability zone lists). Every
+  data source attribute is an unknown with a reason today.
 
 ## Documentation
 

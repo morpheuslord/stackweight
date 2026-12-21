@@ -61,5 +61,7 @@ from automated scanners without a demonstrated impact.
 ## How the project keeps itself secure
 
 The security design is in `docs/security-model.md`. CI runs Gitleaks, Semgrep, pip-audit,
-CodeQL and OpenSSF Scorecard on every push to `main` and on pull requests, and Dependabot
-proposes dependency updates after a 7-day cooldown.
+`pnpm audit` and CodeQL on every push to `main` and on pull requests, fuzzes the parsers
+and the archive extractor on every change to the core package, and runs OpenSSF Scorecard
+on every push to `main` and weekly. Dependabot proposes dependency updates after a 7-day
+cooldown.

@@ -180,8 +180,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - Web organisation settings (members, invitations with a copyable link, teams, audit log
   filtered by actor and action, general settings), the organisation switcher, creating
   organisations and projects, and project access grants and agent keys, all on the server's
-  endpoints. Controls follow `my_permissions`. Scan, estimate, scenario and definition
-  screens still need mock mode; `docs/getting-started/web.md` lists which screen uses what.
+  endpoints. Controls follow `my_permissions`. `docs/getting-started/web.md` lists which
+  screen uses which endpoints.
 - Published vCPU and memory figures for Azure VM sizes (B, Dv3, Dsv3, Dv5, Dsv5, Dasv5) and
   Compute Engine predefined machine types (E2, N1, N2, N2D, N4, T2D, C3), each family citing
   the provider page it was read from, so spec-based cost components for those providers can
