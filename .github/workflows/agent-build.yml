@@ -6,28 +6,47 @@ name: Agent executables
 
 on:
   workflow_call:
+    inputs:
+      macos:
+        description: Also build the macOS executable (macOS runners can wait a long time in CI).
+        type: boolean
+        default: true
   workflow_dispatch:
+    inputs:
+      macos:
+        description: Also build the macOS executable.
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 jobs:
+  platforms:
+    name: Choose platforms
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - id: pick
+        env:
+          MACOS: ${{ inputs.macos }}
+        run: |
+          base='{"os":"ubuntu-latest","asset":"stackweight-agent-linux-x86_64"},{"os":"ubuntu-24.04-arm","asset":"stackweight-agent-linux-aarch64"},{"os":"windows-latest","asset":"stackweight-agent-windows-x86_64.exe"}'
+          if [ "$MACOS" = "false" ]; then
+            echo "matrix={\"include\":[${base}]}" >> "$GITHUB_OUTPUT"
+          else
+            echo "matrix={\"include\":[${base},{\"os\":\"macos-latest\",\"asset\":\"stackweight-agent-macos-aarch64\"}]}" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Build ${{ matrix.asset }}
+    needs: platforms
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            asset: stackweight-agent-linux-x86_64
-          - os: ubuntu-24.04-arm
-            asset: stackweight-agent-linux-aarch64
-          - os: windows-latest
-            asset: stackweight-agent-windows-x86_64.exe
-          - os: macos-latest
-            asset: stackweight-agent-macos-aarch64
+      matrix: ${{ fromJSON(needs.platforms.outputs.matrix) }}
     defaults:
       run:
         shell: bash

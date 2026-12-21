@@ -223,3 +223,7 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/agent-build.yml
+    # macOS runners were not assigned within the job timeout on pushes to main; the release
+    # workflow still builds and smoke tests the macOS executable.
+    with:
+      macos: false
