@@ -1,0 +1,18 @@
+# Data sources whose values can be stated without asking Google Cloud. Every value here is
+# marked assumed wherever it is used, with the reason below, so the user can see and change it.
+#
+# google_compute_zones: zone names per region. Only regions whose full zone list was read on
+# the Compute Engine regions and zones page are listed; a data source in any other region
+# stays unknown. Source, read on 2026-12-21:
+# https://docs.cloud.google.com/compute/docs/regions-zones (africa-south1: africa-south1-a,
+# africa-south1-b, africa-south1-c).
+#
+# Not listed: google_client_config (the project and access token belong to the caller).
+- type: google_compute_zones
+  regions:
+    africa-south1:
+      names: [africa-south1-a, africa-south1-b, africa-south1-c]
+  reason: >-
+    zone names listed by Google Cloud for the region; zones not available to a project may
+    differ
+  reference: https://docs.cloud.google.com/compute/docs/regions-zones

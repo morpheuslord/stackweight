@@ -4,6 +4,7 @@ from pydantic import ValidationError
 from stackweight.catalog.schema import (
     CostComponent,
     CostModel,
+    DataSourceAssumption,
     DefaultRule,
     ExpansionRule,
     PriceSelector,
@@ -127,3 +128,35 @@ def test_usage_mapping_named_factor():
         UsageMapping.model_validate(
             {"type": "t", "dimension": "d", "usage_key": "k", "factor": "DAYS_PER_YEAR"}
         )
+
+
+def test_assumption_needs_values():
+    with pytest.raises(ValidationError, match="needs attributes or regions"):
+        DataSourceAssumption(type="aws_region", reason="r", reference=REF)
+    with pytest.raises(ValidationError, match="at least one attribute"):
+        DataSourceAssumption(
+            type="aws_region", regions={"us-east-2": {}}, reason="r", reference=REF
+        )
+
+
+def test_assumption_values_for_region():
+    zones = DataSourceAssumption(
+        type="aws_availability_zones",
+        attributes={"group_names": ["{region}"]},
+        regions={"us-east-2": {"names": ["us-east-2a"]}},
+        reason="r",
+        reference=REF,
+    )
+    assert zones.values_for("us-east-2") == {"group_names": ["us-east-2"], "names": ["us-east-2a"]}
+    assert zones.values_for("eu-west-1") == "no assumed values for region eu-west-1"
+    assert zones.values_for(None) == "region not known"
+    nested = DataSourceAssumption(
+        type="aws_region",
+        attributes={"tags": {"r": "{region}", "n": 1}},
+        reason="r",
+        reference=REF,
+    )
+    assert nested.values_for("ap-south-1") == {"tags": {"r": "ap-south-1", "n": 1}}
+    assert nested.values_for(None) == "region not known"
+    fixed = DataSourceAssumption(type="aws_region", attributes={"n": 1}, reason="r", reference=REF)
+    assert fixed.values_for(None) == {"n": 1}

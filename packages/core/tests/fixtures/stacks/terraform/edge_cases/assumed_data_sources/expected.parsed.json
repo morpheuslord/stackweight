@@ -1,0 +1,432 @@
+{
+  "created_at": "2026-12-01T00:00:00Z",
+  "edges": [
+    {
+      "attribute": "name",
+      "from": "aws_sqs_queue.jobs",
+      "kind": "reference",
+      "to": "data.aws_region.current"
+    },
+    {
+      "attribute": "availability_zone",
+      "from": "aws_subnet.a",
+      "kind": "reference",
+      "to": "data.aws_availability_zones.available"
+    },
+    {
+      "attribute": "availability_zone",
+      "from": "aws_subnet.b",
+      "kind": "reference",
+      "to": "data.aws_availability_zones.trimmed"
+    }
+  ],
+  "inventory": {
+    "config_tasks": 0,
+    "files_parsed": 1,
+    "files_skipped": 0,
+    "files_total": 1
+  },
+  "resources": [
+    {
+      "address": "aws_sqs_queue.jobs",
+      "attributes": {
+        "name": {
+          "origin": {
+            "file": "main.tf",
+            "line": 27
+          },
+          "reason": "catalog assumption for aws_region: the region set in the provider configuration, which aws_region returns by default",
+          "source": "assumed",
+          "value": "jobs-us-east-2"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "jobs",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-2"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "main.tf",
+        "line": 27
+      },
+      "type": "aws_sqs_queue"
+    },
+    {
+      "address": "aws_subnet.a",
+      "attributes": {
+        "availability_zone": {
+          "origin": {
+            "file": "main.tf",
+            "line": 15
+          },
+          "reason": "catalog assumption for aws_availability_zones: zone names stated by AWS for the region; zones that are constrained or not enabled for an account may differ",
+          "source": "assumed",
+          "value": "us-east-2b"
+        },
+        "cidr_block": {
+          "origin": {
+            "file": "main.tf",
+            "line": 15
+          },
+          "reason": null,
+          "source": "code",
+          "value": "10.0.1.0/24"
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "main.tf",
+            "line": 15
+          },
+          "reason": null,
+          "source": "code",
+          "value": "vpc-0123456789abcdef0"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "a",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "main.tf",
+            "line": 15
+          },
+          "reason": null,
+          "source": "code",
+          "value": "vpc-0123456789abcdef0"
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-2"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": {
+            "file": "main.tf",
+            "line": 15
+          },
+          "reason": "catalog assumption for aws_availability_zones: zone names stated by AWS for the region; zones that are constrained or not enabled for an account may differ",
+          "source": "assumed",
+          "value": "us-east-2b"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "main.tf",
+        "line": 15
+      },
+      "type": "aws_subnet"
+    },
+    {
+      "address": "aws_subnet.b",
+      "attributes": {
+        "availability_zone": {
+          "origin": {
+            "file": "main.tf",
+            "line": 21
+          },
+          "reason": "data source requires live lookup: aws_availability_zones (configuration sets exclude_names)",
+          "source": "unknown",
+          "value": null
+        },
+        "cidr_block": {
+          "origin": {
+            "file": "main.tf",
+            "line": 21
+          },
+          "reason": null,
+          "source": "code",
+          "value": "10.0.2.0/24"
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "main.tf",
+            "line": 21
+          },
+          "reason": null,
+          "source": "code",
+          "value": "vpc-0123456789abcdef0"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "b",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "main.tf",
+            "line": 21
+          },
+          "reason": null,
+          "source": "code",
+          "value": "vpc-0123456789abcdef0"
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-2"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": {
+            "file": "main.tf",
+            "line": 21
+          },
+          "reason": "data source requires live lookup: aws_availability_zones (configuration sets exclude_names)",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "main.tf",
+        "line": 21
+      },
+      "type": "aws_subnet"
+    },
+    {
+      "address": "data.aws_availability_zones.available",
+      "attributes": {
+        "names": {
+          "origin": null,
+          "reason": "catalog assumption for aws_availability_zones: zone names stated by AWS for the region; zones that are constrained or not enabled for an account may differ",
+          "source": "assumed",
+          "value": [
+            "us-east-2a",
+            "us-east-2b",
+            "us-east-2c"
+          ]
+        },
+        "state": {
+          "origin": {
+            "file": "main.tf",
+            "line": 5
+          },
+          "reason": null,
+          "source": "code",
+          "value": "available"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "data",
+      "name": "available",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-2"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "main.tf",
+        "line": 5
+      },
+      "type": "aws_availability_zones"
+    },
+    {
+      "address": "data.aws_availability_zones.trimmed",
+      "attributes": {
+        "exclude_names": {
+          "origin": {
+            "file": "main.tf",
+            "line": 9
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            "us-east-2c"
+          ]
+        },
+        "id": {
+          "origin": null,
+          "reason": "data source requires live lookup: aws_availability_zones (configuration sets exclude_names)",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "data",
+      "name": "trimmed",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-2"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "main.tf",
+        "line": 9
+      },
+      "type": "aws_availability_zones"
+    },
+    {
+      "address": "data.aws_region.current",
+      "attributes": {
+        "name": {
+          "origin": null,
+          "reason": "catalog assumption for aws_region: the region set in the provider configuration, which aws_region returns by default",
+          "source": "assumed",
+          "value": "us-east-2"
+        },
+        "region": {
+          "origin": null,
+          "reason": "catalog assumption for aws_region: the region set in the provider configuration, which aws_region returns by default",
+          "source": "assumed",
+          "value": "us-east-2"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "data",
+      "name": "current",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "main.tf",
+            "line": 1
+          },
+          "reason": null,
+          "source": "code",
+          "value": "us-east-2"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "main.tf",
+        "line": 13
+      },
+      "type": "aws_region"
+    }
+  ],
+  "schema_version": "1.0",
+  "stack_kind": "terraform",
+  "tool_version": "test",
+  "unknowns": [
+    {
+      "address": "aws_subnet.b",
+      "attribute": "availability_zone",
+      "depends_on_vars": [],
+      "fillable": false,
+      "reason": "data source requires live lookup: aws_availability_zones (configuration sets exclude_names)",
+      "variable": null
+    }
+  ],
+  "warnings": []
+}

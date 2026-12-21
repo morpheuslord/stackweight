@@ -12,10 +12,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from stackweight.catalog.schema import DataSourceAssumption
 from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import StackWarning, UnknownRecord
 from stackweight.models.resource import Resource
-from stackweight.models.values import JSONValue, Source, Unknown
+from stackweight.models.values import Source, Unknown
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.terraform.evaluator import Evaluation, TerraformEvaluator
 from stackweight.parsers.terraform.expand import ExpandedInstance, base_address, expand_resource
@@ -55,7 +56,7 @@ class ParseState:
     options: ParseOptions
     evaluator: TerraformEvaluator
     resolver: ModuleResolver
-    catalog_assumptions: Mapping[str, JSONValue]
+    catalog_assumptions: Mapping[str, DataSourceAssumption]
     resources: dict[str, Resource] = field(default_factory=dict)
     edges: dict[tuple[str, str, str, str | None], Edge] = field(default_factory=dict)
     unknowns: list[UnknownRecord] = field(default_factory=list)

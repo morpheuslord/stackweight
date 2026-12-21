@@ -250,4 +250,49 @@ own zone when they have no such attribute. Security group edges draw the hulls a
 their members on the diagram.
 
 `assumptions.yaml` gives assumed attribute values for data sources that would otherwise need
-a live lookup. Every use is marked `assumed` with the reason.
+a live lookup. The parser reads them from the built-in catalog. Every value taken from here,
+and every attribute computed from one, is marked `assumed` with the reason
+`catalog assumption for <type>: <reason>`, so the coverage view lists it.
+
+```yaml
+- type: aws_availability_zones
+  regions:
+    us-east-2:
+      names: [us-east-2a, us-east-2b, us-east-2c]
+  skip_if_set: [all_availability_zones, exclude_names, exclude_zone_ids, filter]
+  reason: zone names stated by AWS for the region
+  reference: https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-availability-zones.html
+- type: aws_region
+  attributes:
+    region: "{region}"
+    name: "{region}"
+  skip_if_set: [name, endpoint]
+  reason: the region set in the provider configuration
+  reference: https://github.com/hashicorp/terraform-provider-aws/blob/main/website/docs/d/region.html.markdown
+```
+
+| Field | Meaning |
+| --- | --- |
+| `type` | The data source type. |
+| `attributes` | Values assumed in every region. |
+| `regions` | Values for named regions, merged over `attributes`. When set, a data source in a region it does not list stays unknown. |
+| `skip_if_set` | Arguments that change the result. When the configuration sets one, nothing is assumed. |
+| `reason` | Shown with every use. |
+| `reference` | The provider page the values come from. |
+
+An entry needs `attributes` or `regions`. A string value may hold `{region}`, which becomes the
+data source's region (its own `region` argument, else its provider configuration's region).
+Values set in the configuration are kept.
+
+When nothing can be assumed, the data source stays unknown and the reason says why:
+`data source requires live lookup: <type> (no assumed values for region eu-west-1)`,
+`(region not known)` or `(configuration sets exclude_names)`.
+
+Only list values a provider page states. Zone names in particular differ by region and, in
+some older AWS regions, by account, so a region goes into `regions` only when a provider
+page lists its zone names in full; cite the page and the day you read it in the file's
+header comment. Values that belong to the caller's account, such as `aws_caller_identity`,
+`azurerm_client_config` or `google_client_config`, are never assumed.
+
+The built-in catalog lists `aws_availability_zones` (us-east-2), `aws_region` and
+`google_compute_zones` (africa-south1).

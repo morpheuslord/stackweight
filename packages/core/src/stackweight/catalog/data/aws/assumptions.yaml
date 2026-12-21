@@ -1,0 +1,36 @@
+# Data sources whose values can be stated without asking AWS. Every value here is marked
+# assumed wherever it is used, with the reason below, so the user can see and change it.
+#
+# aws_availability_zones: zone names per region. Only regions whose zone names an AWS page
+# states in full are listed; a data source in any other region stays unknown. Sources, read
+# on 2026-12-21:
+# - https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-availability-zones.html
+#   says "us-east-2a, us-east-2b, and us-east-2c are the Availability Zones in the us-east-2
+#   Region", and lists three AZ IDs for us-east-2.
+# - https://docs.aws.amazon.com/global-infrastructure/latest/regions/az-ids.html lists the
+#   regions where zone names map to different physical zones per account; us-east-2 is not
+#   one of them.
+#
+# aws_region: with no arguments it returns the provider's region. Source, read on
+# 2026-12-21: https://github.com/hashicorp/terraform-provider-aws/blob/main/website/docs/d/region.html.markdown
+# ("region ... Defaults to the Region set in the provider configuration"). The deprecated
+# name argument and the endpoint argument select another region, so they turn it off.
+#
+# Not listed: aws_caller_identity (account ID, ARN and user ID belong to the account that
+# runs Terraform and cannot be stated without asking AWS).
+- type: aws_availability_zones
+  regions:
+    us-east-2:
+      names: [us-east-2a, us-east-2b, us-east-2c]
+  skip_if_set: [all_availability_zones, exclude_names, exclude_zone_ids, filter]
+  reason: >-
+    zone names stated by AWS for the region; zones that are constrained or not enabled for
+    an account may differ
+  reference: https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-availability-zones.html
+- type: aws_region
+  attributes:
+    region: "{region}"
+    name: "{region}"
+  skip_if_set: [name, endpoint]
+  reason: the region set in the provider configuration, which aws_region returns by default
+  reference: https://github.com/hashicorp/terraform-provider-aws/blob/main/website/docs/d/region.html.markdown

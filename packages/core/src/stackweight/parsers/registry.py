@@ -20,10 +20,14 @@ is skipped with a warning.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+import functools
+from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
+from types import MappingProxyType
 
+from stackweight.catalog.loader import Catalog
+from stackweight.catalog.schema import DataSourceAssumption
 from stackweight.ingest.archive import ExtractionResult
 from stackweight.ingest.inventory import StackInventory, detect_stack
 from stackweight.models.graph import Edge
@@ -66,6 +70,7 @@ class StackParser:
         ansible: RootParser | None = None,
         parse_ansible: bool = True,
         clock: Callable[[], datetime] = _utc_now,
+        catalog_assumptions: Mapping[str, DataSourceAssumption] | None = None,
     ) -> None:
         """Create a registry.
 
@@ -77,9 +82,16 @@ class StackParser:
             parse_ansible: When ``False``, Ansible roots are reported in a warning and not
                 parsed.
             clock: Returns the scan time used for ``created_at``.
+            catalog_assumptions: Data source assumptions for the default Terraform parser;
+                the built-in catalog's when not given.
         """
         self.clock = clock
-        self.terraform = terraform or TerraformParser(clock=clock)
+        if terraform is None:
+            assumptions = (
+                builtin_assumptions() if catalog_assumptions is None else catalog_assumptions
+            )
+            terraform = TerraformParser(clock=clock, catalog_assumptions=assumptions)
+        self.terraform = terraform
         self.ansible = (ansible or AnsibleParser(clock=clock)) if parse_ansible else None
 
     def parse(
@@ -146,6 +158,12 @@ class StackParser:
                 infix = f"{ANSIBLE_PREFIX}{an_root.as_posix()}:"
                 part = RootParse(_rename(part.stack, _infixer(infix)), part.files_parsed)
             yield part
+
+
+@functools.cache
+def builtin_assumptions() -> Mapping[str, DataSourceAssumption]:
+    """Return the built-in catalog's data source assumptions, loaded once per process."""
+    return MappingProxyType(Catalog.load_builtin().data_source_assumptions())
 
 
 def parse_stack(

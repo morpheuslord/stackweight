@@ -36,6 +36,11 @@ data source that needs a live lookup, a module whose source was not included), t
 attribute is recorded as unknown with the reason. A `count` that cannot be evaluated gives a
 single placeholder instance such as `aws_instance.api[*]` instead of zero resources.
 
+A few data sources have values the catalog can state without a lookup, such as
+`aws_region` (the provider's region) and the zone names of some regions. Those values, and
+everything computed from them, are marked `assumed` with the reason. See
+[data source assumptions](../reference/catalog.md#free-types-edges-and-data-source-assumptions).
+
 ## Output
 
 `stack.to_canonical_json()` returns the `ParsedStack` as compact, sorted JSON. Its schema

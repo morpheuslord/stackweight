@@ -82,7 +82,7 @@
             "file": "main.tf",
             "line": 10
           },
-          "reason": "data source requires live lookup: aws_availability_zones",
+          "reason": "data source requires live lookup: aws_availability_zones (no assumed values for region us-east-1)",
           "source": "unknown",
           "value": null
         },
@@ -139,7 +139,7 @@
             "file": "main.tf",
             "line": 10
           },
-          "reason": "data source requires live lookup: aws_availability_zones",
+          "reason": "data source requires live lookup: aws_availability_zones (no assumed values for region us-east-1)",
           "source": "unknown",
           "value": null
         }
@@ -156,7 +156,7 @@
       "attributes": {
         "id": {
           "origin": null,
-          "reason": "data source requires live lookup: aws_availability_zones",
+          "reason": "data source requires live lookup: aws_availability_zones (no assumed values for region us-east-1)",
           "source": "unknown",
           "value": null
         },
@@ -278,7 +278,7 @@
       "attribute": "availability_zone",
       "depends_on_vars": [],
       "fillable": false,
-      "reason": "data source requires live lookup: aws_availability_zones",
+      "reason": "data source requires live lookup: aws_availability_zones (no assumed values for region us-east-1)",
       "variable": null
     }
   ],

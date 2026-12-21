@@ -227,6 +227,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   the same address and key; the input hash covers them when given.
 - Documentation: an "Evaluate load and bottlenecks" guide and the `evaluate` command in the
   command-line reference.
+- Data source assumptions from the built-in catalog now reach the parser, through
+  `parse_stack` and the server's parse job. The catalog assumes `aws_region` from the provider
+  region, and zone names for `aws_availability_zones` (us-east-2) and `google_compute_zones`
+  (africa-south1), each marked `assumed` with its reason and source page. Assumptions can be
+  per region, can fill in `{region}`, and turn off when the configuration sets an argument
+  that changes the result. A data source that gets no assumed values says why in its reason.
 
 ### Fixed
 

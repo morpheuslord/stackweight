@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from stackweight.catalog.schema import DataSourceAssumption
 from stackweight.models.values import AttrValue, JSONValue, Origin, Source
 from stackweight.parsers.terraform.evaluator import Evaluation, TerraformEvaluator
 from stackweight.parsers.terraform.grammar import ExpressionSyntaxError, parse_expression
@@ -193,21 +194,47 @@ def _reference_name(expr: object) -> str | None:
 def evaluate_data_source(
     type: str,  # name fixed by the plan's interface
     body: Mapping[str, AttrValue],
-    catalog_assumptions: Mapping[str, JSONValue],
+    catalog_assumptions: Mapping[str, DataSourceAssumption],
+    region: AttrValue | None = None,
 ) -> dict[str, AttrValue]:
     """Return the attributes of a data source without calling the cloud.
 
     Arguments set in configuration keep their values. A data source the catalog lists gets its
-    assumed attribute values, marked ``assumed``. Any other data source gets an unknown ``id``
-    with the reason ``data source requires live lookup: <type>``; the parser gives the same
-    reason to every attribute read from it.
+    assumed attribute values for its region, marked ``assumed`` with the catalog's reason.
+    Any other data source, or a listed one the catalog has no values for (another region, an
+    unknown region, or an argument from ``skip_if_set`` in configuration), gets an unknown
+    ``id`` with the reason ``data source requires live lookup: <type>``, followed by why
+    nothing was assumed; the parser gives the same reason to every attribute read from it.
+
+    Args:
+        type: The data source type.
+        body: The evaluated arguments from configuration.
+        catalog_assumptions: Assumptions from the catalog, keyed by data source type.
+        region: The data source's region, as its provider configuration gives it.
     """
     attrs = dict(body)
-    assumed = catalog_assumptions.get(type)
-    if isinstance(assumed, dict):
-        reason = f"assumed by the catalog for data source {type}"
-        for name, value in assumed.items():
-            attrs[name] = AttrValue(value=value, source=Source.ASSUMED, reason=reason)
+    lookup = DATA_LOOKUP_REASON.format(type=type)
+    assumption = catalog_assumptions.get(type)
+    if assumption is None:
+        attrs.setdefault("id", AttrValue.unknown(lookup))
         return attrs
-    attrs.setdefault("id", AttrValue.unknown(DATA_LOOKUP_REASON.format(type=type)))
+    values = _assumed_values(assumption, body, region)
+    if isinstance(values, str):
+        attrs.setdefault("id", AttrValue.unknown(f"{lookup} ({values})"))
+        return attrs
+    reason = f"catalog assumption for {type}: {assumption.reason}"
+    for name, value in values.items():
+        if name not in body:
+            attrs[name] = AttrValue(value=value, source=Source.ASSUMED, reason=reason)
     return attrs
+
+
+def _assumed_values(
+    assumption: DataSourceAssumption, body: Mapping[str, AttrValue], region: AttrValue | None
+) -> dict[str, JSONValue] | str:
+    """Return the values to assume, or why none can be."""
+    configured = sorted(k for k in assumption.skip_if_set if k in body)
+    if configured:
+        return f"configuration sets {', '.join(configured)}"
+    known = region.value if region is not None and not region.is_unknown else None
+    return assumption.values_for(known if isinstance(known, str) else None)

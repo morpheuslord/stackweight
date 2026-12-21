@@ -14,6 +14,7 @@ import pytest
 from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.registry import builtin_assumptions
 from stackweight.parsers.terraform.parser import TerraformParser
 
 FIX = Path(__file__).parents[2] / "fixtures" / "stacks" / "terraform"
@@ -32,7 +33,7 @@ def parse_fixture(name: str, tmp_path: Path, options: ParseOptions | None = None
     """Copy a fixture without its golden files and parse it with a fixed clock."""
     work = tmp_path / "stack"
     shutil.copytree(FIX / name, work, ignore=shutil.ignore_patterns(GOLDENS))
-    parser = TerraformParser(clock=lambda: FIXED)
+    parser = TerraformParser(clock=lambda: FIXED, catalog_assumptions=builtin_assumptions())
     stack = parser.parse(work, options or ParseOptions())
     return stack.model_copy(update={"created_at": FIXED, "tool_version": "test"})
 
@@ -117,17 +118,49 @@ def test_reference_cycle_warns_and_keeps_resources(tmp_path: Path) -> None:
 
 
 def test_catalog_assumption_marks_attribute_assumed(tmp_path: Path) -> None:
-    work = tmp_path / "stack"
-    shutil.copytree(FIX / "edge_cases/data_sources", work, ignore=shutil.ignore_patterns(GOLDENS))
-    zones = {"names": ["us-east-1a", "us-east-1b", "us-east-1c"]}
-    parser = TerraformParser(catalog_assumptions={"aws_availability_zones": zones})
-    stack = parser.parse(work, ParseOptions())
+    stack = parse_fixture("edge_cases/assumed_data_sources", tmp_path)
     subnet = stack.resource("aws_subnet.a")
-    assert subnet.attributes["availability_zone"].value == "us-east-1a"
+    assert subnet.attributes["availability_zone"].value == "us-east-2b"
     assert subnet.attributes["availability_zone"].source.value == "assumed"
-    assert subnet.placement.zone.value == "us-east-1a"
+    assert subnet.attributes["availability_zone"].reason.startswith(
+        "catalog assumption for aws_availability_zones: "
+    )
+    assert subnet.placement.zone.value == "us-east-2b"
     data = stack.resource("data.aws_availability_zones.available")
     assert data.mode == "data" and data.attributes["names"].source.value == "assumed"
+    queue = stack.resource("aws_sqs_queue.jobs")
+    assert queue.attributes["name"].value == "jobs-us-east-2"
+    assert queue.attributes["name"].source.value == "assumed"
+
+
+def test_assumption_turned_off_leaves_attribute_unknown(tmp_path: Path) -> None:
+    stack = parse_fixture("edge_cases/assumed_data_sources", tmp_path)
+    zone = stack.resource("aws_subnet.b").attributes["availability_zone"]
+    assert zone.is_unknown
+    assert zone.reason == (
+        "data source requires live lookup: aws_availability_zones "
+        "(configuration sets exclude_names)"
+    )
+
+
+def test_region_without_assumed_zones_stays_unknown(tmp_path: Path) -> None:
+    stack = parse_fixture("edge_cases/data_sources", tmp_path)
+    zone = stack.resource("aws_subnet.a").attributes["availability_zone"]
+    assert zone.is_unknown
+    assert zone.reason == (
+        "data source requires live lookup: aws_availability_zones "
+        "(no assumed values for region us-east-1)"
+    )
+
+
+def test_parser_without_assumptions_assumes_nothing(tmp_path: Path) -> None:
+    work = tmp_path / "stack"
+    shutil.copytree(
+        FIX / "edge_cases/assumed_data_sources", work, ignore=shutil.ignore_patterns(GOLDENS)
+    )
+    stack = TerraformParser().parse(work, ParseOptions())
+    zone = stack.resource("aws_subnet.a").attributes["availability_zone"]
+    assert zone.reason == "data source requires live lookup: aws_availability_zones"
 
 
 def test_workspace_option(tmp_path: Path) -> None:

@@ -143,6 +143,18 @@ def test_fixture_types_covered(fixture: Path, catalog: Catalog) -> None:
     assert {t for t in types if not (catalog.cost_model(t) or catalog.is_free(t))} == set()
 
 
+def test_assumed_zone_names_belong_to_their_region(catalog: Catalog) -> None:
+    # Zone names are only listed for regions a provider page states them for; each name must
+    # at least carry its region's code, so a pasted name from another region fails here.
+    assumptions = catalog.data_source_assumptions()
+    assert {"aws_availability_zones", "aws_region", "google_compute_zones"} <= set(assumptions)
+    for assumption in assumptions.values():
+        for region, values in assumption.regions.items():
+            names = values["names"]
+            assert isinstance(names, list) and names
+            assert all(isinstance(n, str) and n.startswith(region) for n in names)
+
+
 def test_every_hidden_rule_in_spec_exists(catalog: Catalog) -> None:
     ids = {r.id for r in catalog.hidden_rules()}
     assert ids >= SPEC_HIDDEN_RULE_IDS

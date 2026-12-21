@@ -263,3 +263,21 @@ def test_several_ansible_roots_get_root_after_prefix(tmp_path: Path) -> None:
         ("ansible.b:site.subnet.aws_subnet", "ansible.b:site.vpc.aws_vpc"),
     }
     assert stack.inventory.files_parsed == 2 and stack.inventory.config_tasks == 4
+
+
+def test_parse_stack_applies_builtin_data_source_assumptions(tmp_path: Path) -> None:
+    write(
+        tmp_path / "main.tf",
+        'provider "aws" {\n  region = "us-east-2"\n}\n'
+        'data "aws_availability_zones" "az" {}\n'
+        'resource "aws_subnet" "a" {\n  vpc_id = "vpc-1"\n  cidr_block = "10.0.0.0/24"\n'
+        "  availability_zone = data.aws_availability_zones.az.names[0]\n}\n",
+    )
+    zone = (
+        parse_stack(tmp_path, ParseOptions())
+        .resource("aws_subnet.a")
+        .attributes["availability_zone"]
+    )
+    assert zone.value == "us-east-2a" and zone.source.value == "assumed"
+    plain = StackParser(catalog_assumptions={}).parse(tmp_path, ParseOptions())
+    assert plain.resource("aws_subnet.a").attributes["availability_zone"].is_unknown

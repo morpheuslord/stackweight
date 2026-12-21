@@ -287,7 +287,7 @@ def test_rule_duplicates_and_prefixes(write_catalog, cost_model, hidden_rule):
         "when": "usage.x > 1.0",
     }
     edge = {"type": "aws_instance", "attribute": "subnet_id", "kind": "placement"}
-    assumption = {"type": "aws_ami", "attributes": {}, "reason": "r", "reference": REF}
+    assumption = {"type": "aws_ami", "attributes": {"x": 1}, "reason": "r", "reference": REF}
     root = write_catalog(
         {
             "manual_usage_keys.yaml": MANUAL + MANUAL,

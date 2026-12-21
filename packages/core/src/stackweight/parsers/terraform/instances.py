@@ -6,10 +6,11 @@ import functools
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
+from stackweight.catalog.schema import DataSourceAssumption
 from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.parsed_stack import UnknownRecord
 from stackweight.models.resource import Resource
-from stackweight.models.values import AttrValue, JSONValue, Origin, Unknown
+from stackweight.models.values import AttrValue, Origin, Unknown
 from stackweight.parsers.terraform.evaluator import Evaluation, TerraformEvaluator
 from stackweight.parsers.terraform.expand import ExpandedInstance
 from stackweight.parsers.terraform.grammar import ExpressionSyntaxError, parse_expression
@@ -59,7 +60,7 @@ class InstanceBuilder:
     evaluator: TerraformEvaluator
     resolve_targets: TargetResolver
     resources: Mapping[str, Resource]
-    catalog_assumptions: Mapping[str, JSONValue]
+    catalog_assumptions: Mapping[str, DataSourceAssumption]
     is_root: bool
 
     def build(
@@ -96,15 +97,15 @@ class InstanceBuilder:
             )
         targets = self._targets(inst)
         out.edges = _edges(inst.address, targets)
+        cloud = provider_of(type_)
+        region = providers.region_for(type_, inst.body, inst.scope) if cloud else None
         if block.kind is BlockKind.DATA:
-            attrs = evaluate_data_source(type_, attrs, self.catalog_assumptions)
+            attrs = evaluate_data_source(type_, attrs, self.catalog_assumptions, region)
             out.value = _data_value(inst.address, type_, attrs, values, provenance)
         else:
             out.value = ComputedObject(values, inst.address, provenance=provenance)
-        cloud = provider_of(type_)
-        if cloud is None:
+        if cloud is None or region is None:
             return out
-        region = providers.region_for(type_, inst.body, inst.scope)
         out.resource = Resource(
             address=inst.address,
             provider=cloud,
@@ -214,7 +215,10 @@ def _data_value(
         if attr.reason and attr.source.value == "assumed":
             data[name] = Assumed(from_json_value(attr.value), attr.reason)
     data.pop("id", None)
+    lookup = attrs.get("id")
     reason = DATA_LOOKUP_REASON.format(type=type_)
+    if lookup is not None and lookup.is_unknown and lookup.reason:
+        reason = lookup.reason
     return ComputedObject(data, address, missing_reason=reason, provenance=provenance)
 
 

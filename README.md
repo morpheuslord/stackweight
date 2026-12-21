@@ -224,8 +224,9 @@ These are designed but not built yet:
   takes them today in `PATCH /projects/{project_id}`.
 - An instance user list and user management for superadmins. The admin screen shows it in
   mock mode only.
-- Built-in assumed values for common data sources (such as availability zone lists). Every
-  data source attribute is an unknown with a reason today.
+- Assumed zone names for more regions. The catalog lists them only where a provider page
+  states them in full: `aws_availability_zones` for us-east-2 and `google_compute_zones` for
+  africa-south1 today, plus `aws_region`. Other data sources are unknown with a reason.
 
 ## Documentation
 

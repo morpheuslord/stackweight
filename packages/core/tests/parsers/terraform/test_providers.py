@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from stackweight.catalog.schema import DataSourceAssumption
 from stackweight.models.values import AttrValue, Source, Unknown
 from stackweight.parsers.terraform.evaluator import Evaluation, TerraformEvaluator
 from stackweight.parsers.terraform.functions import default_registry
@@ -149,13 +150,72 @@ def test_unknown_data_source_unknown():
     assert attrs["id"].reason == DATA_LOOKUP_REASON.format(type="aws_ami")
 
 
+REF = "https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-availability-zones.html"
+ZONES = DataSourceAssumption(
+    type="aws_availability_zones",
+    regions={"us-east-2": {"names": ["us-east-2a", "us-east-2b", "us-east-2c"]}},
+    skip_if_set=["exclude_names"],
+    reason="zone names stated by AWS",
+    reference=REF,
+)
+REGION = DataSourceAssumption(
+    type="aws_region",
+    attributes={"region": "{region}", "name": "{region}"},
+    skip_if_set=["name"],
+    reason="the provider's region",
+    reference=REF,
+)
+CATALOG = {"aws_availability_zones": ZONES, "aws_region": REGION}
+
+
+def _region(name: str) -> AttrValue:
+    return AttrValue(value=name, source=Source.CODE)
+
+
 def test_listed_data_source_assumed():
-    catalog = {"aws_availability_zones": {"names": ["us-east-1a", "us-east-1b", "us-east-1c"]}}
-    attrs = evaluate_data_source("aws_availability_zones", {}, catalog)
-    assert attrs["names"].value == ["us-east-1a", "us-east-1b", "us-east-1c"]
+    attrs = evaluate_data_source("aws_availability_zones", {}, CATALOG, _region("us-east-2"))
+    assert attrs["names"].value == ["us-east-2a", "us-east-2b", "us-east-2c"]
     assert attrs["names"].source is Source.ASSUMED
-    assert attrs["names"].reason == "assumed by the catalog for data source aws_availability_zones"
+    assert attrs["names"].reason == (
+        "catalog assumption for aws_availability_zones: zone names stated by AWS"
+    )
     assert "id" not in attrs
+
+
+def test_listed_data_source_in_unlisted_region_unknown():
+    attrs = evaluate_data_source("aws_availability_zones", {}, CATALOG, _region("eu-west-1"))
+    assert "names" not in attrs
+    assert attrs["id"].reason == (
+        "data source requires live lookup: aws_availability_zones "
+        "(no assumed values for region eu-west-1)"
+    )
+
+
+def test_listed_data_source_without_region_unknown():
+    unknown = AttrValue.unknown("provider region not set")
+    for region in (None, unknown):
+        attrs = evaluate_data_source("aws_region", {}, CATALOG, region)
+        assert attrs["id"].reason == (
+            "data source requires live lookup: aws_region (region not known)"
+        )
+
+
+def test_skip_if_set_argument_turns_assumption_off():
+    body = {"exclude_names": AttrValue(value=["us-east-2c"], source=Source.CODE)}
+    attrs = evaluate_data_source("aws_availability_zones", body, CATALOG, _region("us-east-2"))
+    assert attrs["exclude_names"].value == ["us-east-2c"]
+    assert "names" not in attrs
+    assert attrs["id"].reason.endswith("(configuration sets exclude_names)")
+
+
+def test_region_placeholder_filled_and_configured_value_kept():
+    attrs = evaluate_data_source("aws_region", {}, CATALOG, _region("ap-south-1"))
+    assert attrs["region"].value == attrs["name"].value == "ap-south-1"
+    assert attrs["region"].source is Source.ASSUMED
+    body = {"region": AttrValue(value="eu-north-1", source=Source.CODE)}
+    attrs = evaluate_data_source("aws_region", body, CATALOG, _region("eu-north-1"))
+    assert attrs["region"].source is Source.CODE
+    assert attrs["name"].value == "eu-north-1" and attrs["name"].source is Source.ASSUMED
 
 
 def test_attr_value_sources():

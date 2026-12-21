@@ -44,6 +44,7 @@ from stackweight.units import HOURS_PER_MONTH, SECONDS_PER_MONTH
 
 __all__ = [
     "PROVIDER_PREFIXES",
+    "REGION_PLACEHOLDER",
     "CostComponent",
     "CostModel",
     "DataSourceAssumption",
@@ -290,20 +291,86 @@ class UsageMapping(_Model):
         return value
 
 
+REGION_PLACEHOLDER: Final = "{region}"
+"""Written in an assumed string value; replaced with the data source's region."""
+
+
 class DataSourceAssumption(_Model):
     """Values assumed for a data source that would otherwise need a live lookup.
 
+    ``attributes`` apply in every region. ``regions`` adds values for named regions only:
+    when it is set, a data source in a region it does not list stays unknown. Any string value
+    may hold ``{region}``, which becomes the data source's region; a data source whose region
+    is not known then stays unknown.
+
     Attributes:
         type: The data source type, such as ``aws_availability_zones``.
-        attributes: The assumed attribute values.
+        attributes: Assumed attribute values for every region.
+        regions: Assumed attribute values per region, merged over ``attributes``.
+        skip_if_set: Arguments that change what the data source returns; when configuration
+            sets any of them, nothing is assumed and the data source stays unknown.
         reason: Why the values are assumed, shown with every use.
         reference: The provider page the assumption follows.
     """
 
     type: str
-    attributes: dict[str, JSONValue]
+    attributes: dict[Key, JSONValue] = {}
+    regions: dict[str, dict[Key, JSONValue]] = {}
+    skip_if_set: list[Key] = []
     reason: str = Field(min_length=1)
     reference: HttpUrl
+
+    @model_validator(mode="after")
+    def _has_values(self) -> Self:
+        if not self.attributes and not self.regions:
+            msg = "an assumption needs attributes or regions"
+            raise ValueError(msg)
+        if any(not values for values in self.regions.values()):
+            msg = "every region in regions needs at least one attribute"
+            raise ValueError(msg)
+        return self
+
+    def values_for(self, region: str | None) -> dict[str, JSONValue] | str:
+        """Return the assumed values for a data source in ``region``.
+
+        Args:
+            region: The data source's region, or ``None`` when it is not known.
+
+        Returns:
+            The values, with ``{region}`` filled in, or the reason nothing can be assumed.
+        """
+        values: dict[str, JSONValue] = dict(self.attributes)
+        if self.regions:
+            if region is None:
+                return "region not known"
+            if region not in self.regions:
+                return f"no assumed values for region {region}"
+            values.update(self.regions[region])
+        if _mentions_region(values):
+            if region is None:
+                return "region not known"
+            return {k: _fill_region(v, region) for k, v in values.items()}
+        return values
+
+
+def _mentions_region(value: JSONValue) -> bool:
+    if isinstance(value, str):
+        return REGION_PLACEHOLDER in value
+    if isinstance(value, list):
+        return any(_mentions_region(v) for v in value)
+    if isinstance(value, dict):
+        return any(_mentions_region(v) for v in value.values())
+    return False
+
+
+def _fill_region(value: JSONValue, region: str) -> JSONValue:
+    if isinstance(value, str):
+        return value.replace(REGION_PLACEHOLDER, region)
+    if isinstance(value, list):
+        return [_fill_region(v, region) for v in value]
+    if isinstance(value, dict):
+        return {k: _fill_region(v, region) for k, v in value.items()}
+    return value
 
 
 class FreeTypes(_Model):

@@ -6,13 +6,13 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 
+from stackweight.catalog.schema import DataSourceAssumption
 from stackweight.models.parsed_stack import (
     SCHEMA_VERSION,
     InventoryStats,
     ParsedStack,
     StackWarning,
 )
-from stackweight.models.values import JSONValue
 from stackweight.parsers.base import ParseOptions, RootParse
 from stackweight.parsers.terraform.evaluator import TerraformEvaluator
 from stackweight.parsers.terraform.functions import default_registry
@@ -43,7 +43,7 @@ class TerraformParser:
         self,
         *,
         clock: Callable[[], datetime] = _utc_now,
-        catalog_assumptions: Mapping[str, JSONValue] | None = None,
+        catalog_assumptions: Mapping[str, DataSourceAssumption] | None = None,
     ) -> None:
         """Create a parser.
 
