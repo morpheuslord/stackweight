@@ -1,0 +1,239 @@
+"""``stackweight evaluate``: cost, load and bottlenecks of a stack under one scenario.
+
+The stack is read as ``stackweight estimate`` reads it. The load definitions say how the
+application's drivers become operations and where the operations go; the benchmark library
+gives capacities. The evaluator applies the scenario, runs the load engine, then prices the
+stack with the usage the load produced. Usage entered with ``--usage`` replaces the load's
+figure for the same address and key.
+
+Exit codes: 0 on success, 1 when the stack, a snapshot, the catalog, the benchmarks, the
+definitions or an input file cannot be used, or the output cannot be written, 2 for a usage
+error.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Annotated, NamedTuple
+
+import typer
+
+from stackweight.benchmarks.source import BenchmarkLoadError, LibraryBenchmarks
+from stackweight.cli.estimate_table import money
+from stackweight.cli.evaluate_table import DEFAULT_TOP, percent, render_evaluation
+from stackweight.cli.parse_cmd import ExtraVars, VarFiles, Vars, Workspace, parse_options
+from stackweight.cli.stack_inputs import (
+    EXIT_ERROR,
+    InputFailure,
+    OutputFormat,
+    load_catalog,
+    load_stack,
+    read_text,
+    warn_about_gaps,
+    write_output,
+)
+from stackweight.errors import StackweightError
+from stackweight.estimate.files import load_adjustments, load_usage
+from stackweight.load.definitions import CompiledDefinitions, compile_definitions
+from stackweight.load.schema import DefinitionError
+from stackweight.load.sweep import DEFAULT_HIGH, DEFAULT_LOW, DEFAULT_POINTS
+from stackweight.models.parsed_stack import ParsedStack
+from stackweight.parsers.base import ParseOptions
+from stackweight.pricing.snapshot_source import SnapshotPriceSource
+from stackweight.scenario.apply import apply_scenario
+from stackweight.scenario.evaluator import Evaluation, Evaluator, evaluation_json
+from stackweight.scenario.files import load_scenario
+from stackweight.scenario.model import Scenario
+
+__all__ = ["evaluate_cmd"]
+
+
+class _Files(NamedTuple):
+    snapshots: list[Path]
+    definitions: Path
+    scenario: Path | None
+    usage: Path | None
+    adjustments: Path | None
+    benchmarks: Path | None
+    catalog: Path | None
+
+
+def _definitions(path: Path) -> CompiledDefinitions:
+    try:
+        compiled = compile_definitions(read_text(path))
+    except DefinitionError as exc:
+        for d in exc.diagnostics:
+            typer.echo(f"{d.level}: definitions {d.path or path.name}: {d.message}", err=True)
+        raise InputFailure(f"definitions {path} have errors") from None
+    for d in compiled.warnings:
+        typer.echo(f"warning: definitions {d.path}: {d.message}", err=True)
+    return compiled
+
+
+def _benchmarks(directory: Path | None) -> LibraryBenchmarks:
+    try:
+        return (
+            LibraryBenchmarks.load_dir(directory)
+            if directory is not None
+            else LibraryBenchmarks.load_builtin()
+        )
+    except BenchmarkLoadError as exc:
+        listed = "; ".join(f"{where}: {message}" for where, message in exc.issues[:5])
+        more = f" (and {len(exc.issues) - 5} more)" if len(exc.issues) > 5 else ""
+        raise InputFailure(f"benchmarks {directory} have problems: {listed}{more}") from None
+
+
+def _scenario(scenario_file: Path | None, adjustments_file: Path | None) -> Scenario:
+    scenario = (
+        load_scenario(read_text(scenario_file))
+        if scenario_file
+        else Scenario(name="baseline", is_baseline=True)
+    )
+    if adjustments_file is not None:
+        pricing = load_adjustments(read_text(adjustments_file))
+        scenario = scenario.model_copy(update={"pricing": pricing})
+    return scenario
+
+
+def _run(
+    path: Path, files: _Files, options: ParseOptions, flags_given: bool, *, with_sweep: bool
+) -> tuple[Scenario, Evaluation]:
+    try:
+        catalog = load_catalog(files.catalog)
+        prices = SnapshotPriceSource.load(files.snapshots)
+        benchmarks = _benchmarks(files.benchmarks)
+        definitions = _definitions(files.definitions)
+        scenario = _scenario(files.scenario, files.adjustments)
+        usage = load_usage(read_text(files.usage)) if files.usage else {}
+        stack: ParsedStack = load_stack(path, options, flags_given)
+        graph, _ = apply_scenario(stack, scenario, catalog)
+        warn_about_gaps(graph, prices, usage)
+        evaluation = Evaluator(catalog, prices, benchmarks).evaluate(
+            stack, scenario, definitions, with_sweep=with_sweep, usage=usage
+        )
+    except StackweightError as exc:
+        raise InputFailure(str(exc)) from None
+    return scenario, evaluation
+
+
+def _summary(evaluation: Evaluation) -> str:
+    text = f"total {money(evaluation.estimate.totals.total_usd)} USD per month"
+    if evaluation.load is not None and evaluation.load.bottlenecks:
+        top = evaluation.load.bottlenecks[0]
+        text += f", top bottleneck {top.address} {top.dimension} at {percent(top.util_peak)}"
+    return text
+
+
+def evaluate_cmd(
+    path: Annotated[
+        Path,
+        typer.Argument(
+            help="Stack directory, .zip archive, or ParsedStack JSON file from stackweight parse.",
+            exists=True,
+        ),
+    ],
+    prices: Annotated[
+        list[Path],
+        typer.Option(
+            "--prices",
+            help="Price snapshot file, one per provider. Repeat for several providers.",
+            metavar="FILE",
+            exists=True,
+            dir_okay=False,
+        ),
+    ],
+    definitions: Annotated[
+        Path,
+        typer.Option(
+            "--definitions",
+            help="Load definition file: drivers, actions and relations.",
+            metavar="FILE",
+            exists=True,
+            dir_okay=False,
+        ),
+    ],
+    scenario: Annotated[
+        Path | None,
+        typer.Option(
+            "--scenario",
+            help="YAML or JSON scenario: overrides, toggles, fills, load inputs and pricing.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
+    usage: Annotated[
+        Path | None,
+        typer.Option(
+            "--usage",
+            help="YAML or JSON usage figures; each replaces the load's figure for its key.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
+    adjustments: Annotated[
+        Path | None,
+        typer.Option(
+            "--adjustments",
+            help="YAML or JSON pricing adjustments; replaces the scenario's pricing.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
+    benchmarks: Annotated[
+        Path | None,
+        typer.Option(
+            "--benchmarks",
+            help="Benchmark directory to use instead of the library shipped with the package.",
+            metavar="DIR",
+            exists=True,
+            file_okay=False,
+        ),
+    ] = None,
+    sweep: Annotated[
+        bool,
+        typer.Option(
+            "--sweep",
+            help=(
+                f"Also compute cost and peak use at {DEFAULT_POINTS} driver scales "
+                f"from {DEFAULT_LOW:g}x to {DEFAULT_HIGH:g}x."
+            ),
+        ),
+    ] = False,
+    top: Annotated[
+        int, typer.Option("--top", help="Bottlenecks to list in the table.", min=1)
+    ] = DEFAULT_TOP,
+    output_format: Annotated[
+        OutputFormat, typer.Option("--format", help="Output format.")
+    ] = OutputFormat.TABLE,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write the output to this file instead of standard output."),
+    ] = None,
+    catalog: Annotated[
+        Path | None,
+        typer.Option(
+            "--catalog",
+            help="Catalog directory to use instead of the one shipped with the package.",
+            file_okay=False,
+        ),
+    ] = None,
+    var_file: VarFiles = None,
+    var: Vars = None,
+    workspace: Workspace = "default",
+    extra_var: ExtraVars = None,
+) -> None:
+    """Evaluate cost, load and bottlenecks of a stack under one scenario."""
+    options = parse_options(var_file, var, workspace, extra_var)
+    flags_given = bool(var_file or var or extra_var) or workspace != "default"
+    files = _Files(prices, definitions, scenario, usage, adjustments, benchmarks, catalog)
+    try:
+        chosen, evaluation = _run(path, files, options, flags_given, with_sweep=sweep)
+    except InputFailure as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    text = (
+        evaluation_json(evaluation)
+        if output_format is OutputFormat.JSON
+        else render_evaluation(evaluation, chosen.name, top)
+    )
+    write_output(text, out, _summary(evaluation))

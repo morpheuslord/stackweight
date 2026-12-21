@@ -1,11 +1,13 @@
 """The evaluator facade: one scenario's load and estimate (design section 11).
 
 :meth:`Evaluator.evaluate` applies the scenario, runs the load engine when definitions are
-given, estimates the cost with the usage and data flows the load produced, fills the
+given, estimates the cost with the usage and data flows the load produced (figures entered
+by hand replace the load's figure for the same address and key), fills the
 division matrix's monthly cost from the line items, and computes the sweep (utilisation and
 total cost at each driver scale). Saturation scales are found by the load engine.
 
 :func:`input_hash` identifies an evaluation's inputs, so a server can cache results.
+:func:`evaluation_json` is the canonical JSON of an evaluation, without its wall time.
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ from pydantic import BaseModel, ConfigDict
 from stackweight.benchmarks.source import BenchmarkSource
 from stackweight.catalog import Catalog
 from stackweight.estimate.engine import EstimateEngine
-from stackweight.estimate.model import Estimate, LineItem
+from stackweight.estimate.model import Estimate, LineItem, UsageMap
 from stackweight.graph.build import StackGraph
 from stackweight.load.capacity import Utilisation
 from stackweight.load.definitions import CompiledDefinitions
@@ -34,7 +36,14 @@ from stackweight.pricing.source import PriceSource
 from stackweight.scenario.apply import apply_scenario
 from stackweight.scenario.model import Scenario
 
-__all__ = ["Evaluation", "Evaluator", "cost_by_address", "input_hash"]
+__all__ = [
+    "Evaluation",
+    "Evaluator",
+    "cost_by_address",
+    "evaluation_json",
+    "input_hash",
+    "merge_usage",
+]
 
 
 class Evaluation(BaseModel):
@@ -63,16 +72,41 @@ def input_hash(
     scenario: Scenario,
     definitions_source: str | None,
     snapshot_ids: Mapping[str, str],
+    usage: UsageMap | None = None,
 ) -> str:
-    """Return the SHA-256 (hex) of the canonical JSON of every evaluation input."""
-    payload = {
+    """Return the SHA-256 (hex) of the canonical JSON of every evaluation input.
+
+    Usage entered by hand is part of the inputs only when there is some, so evaluations
+    without it keep the same hash.
+    """
+    payload: dict[str, object] = {
         "stack": json.loads(stack.to_canonical_json()),
         "scenario": scenario.model_dump(mode="json"),
         "definitions": definitions_source,
         "snapshots": dict(sorted(snapshot_ids.items())),
     }
+    if usage:
+        payload["usage"] = usage
     text = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def evaluation_json(evaluation: Evaluation) -> str:
+    """Return the evaluation as JSON with sorted keys, two-space indents and a final newline.
+
+    ``duration_ms`` is left out, so the same inputs and price snapshots give the same text,
+    byte for byte.
+    """
+    data = evaluation.model_dump(mode="json", exclude={"duration_ms"})
+    return json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+def merge_usage(from_load: UsageMap, by_hand: UsageMap | None) -> UsageMap:
+    """Return ``from_load`` with the figures in ``by_hand`` added or replacing its own."""
+    merged = {address: dict(keys) for address, keys in from_load.items()}
+    for address, keys in (by_hand or {}).items():
+        merged.setdefault(address, {}).update(keys)
+    return merged
 
 
 def cost_by_address(items: Sequence[LineItem]) -> dict[str, Decimal]:
@@ -108,6 +142,7 @@ class Evaluator:
         *,
         with_sweep: bool = True,
         with_saturation: bool = True,
+        usage: UsageMap | None = None,
     ) -> Evaluation:
         """Evaluate ``scenario`` on ``stack``.
 
@@ -117,6 +152,8 @@ class Evaluator:
             definitions: The compiled load definitions, or None for a cost-only evaluation.
             with_sweep: Whether to compute the sweep.
             with_saturation: Whether to search for saturation scales.
+            usage: Monthly usage figures entered by hand, per address and usage key. They
+                replace the load engine's figure for the same key, at every sweep scale.
 
         Returns:
             The evaluation.
@@ -137,7 +174,7 @@ class Evaluator:
             )
         estimate = self._estimate.estimate(
             graph,
-            load.usage_map() if load is not None else {},
+            merge_usage(load.usage_map() if load is not None else {}, usage),
             scenario.pricing,
             load.routing.flows if load is not None else (),
             excluded,
@@ -147,9 +184,9 @@ class Evaluator:
             costs = cost_by_address(estimate.line_items)
             load = load.model_copy(update={"division": division_costs(load.division, costs)})
             if with_sweep:
-                sweep = self._sweep(graph, definitions, scenario, excluded)
-        snapshots = estimate.snapshot_ids
-        digest = input_hash(stack, scenario, definitions.source if definitions else None, snapshots)
+                sweep = self._sweep(graph, definitions, scenario, excluded, usage)
+        source = definitions.source if definitions else None
+        digest = input_hash(stack, scenario, source, estimate.snapshot_ids, usage)
         return Evaluation(
             estimate=estimate,
             load=load,
@@ -164,6 +201,7 @@ class Evaluator:
         definitions: CompiledDefinitions,
         scenario: Scenario,
         excluded: frozenset[str],
+        by_hand: UsageMap | None,
     ) -> Sweep:
         inputs = scenario.load_inputs
 
@@ -173,7 +211,7 @@ class Evaluator:
             usage = usage_from_load(routed, graph, self._catalog)
             estimate = self._estimate.estimate(
                 graph,
-                {a: dict(k) for a, k in usage.items()},
+                merge_usage({a: dict(k) for a, k in usage.items()}, by_hand),
                 scenario.pricing,
                 routed.flows,
                 excluded,

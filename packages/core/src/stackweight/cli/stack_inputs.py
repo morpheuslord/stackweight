@@ -1,0 +1,140 @@
+"""Inputs and output shared by ``stackweight estimate`` and ``stackweight evaluate``.
+
+Both commands take a stack (a directory or zip archive, which is parsed first, or a
+ParsedStack JSON file), a catalog, input files, and write text to standard output or a file.
+A problem with any of them ends the command with :data:`EXIT_ERROR`.
+"""
+
+from __future__ import annotations
+
+import zipfile
+from enum import StrEnum
+from pathlib import Path
+from typing import Final
+
+import typer
+from pydantic import ValidationError
+
+from stackweight.catalog.loader import Catalog
+from stackweight.cli.parse_cmd import parse_path
+from stackweight.errors import StackweightError
+from stackweight.estimate.model import UsageMap
+from stackweight.graph.build import StackGraph
+from stackweight.models.parsed_stack import ParsedStack
+from stackweight.parsers.base import ParseOptions
+from stackweight.pricing.snapshot_source import SnapshotPriceSource
+
+__all__ = [
+    "EXIT_ERROR",
+    "InputFailure",
+    "OutputFormat",
+    "load_catalog",
+    "load_stack",
+    "read_text",
+    "warn_about_gaps",
+    "write_output",
+]
+
+EXIT_ERROR: Final = 1
+"""Exit code when an input cannot be used or the output cannot be written."""
+
+
+class OutputFormat(StrEnum):
+    """Output formats of the commands that report on a stack."""
+
+    TABLE = "table"
+    JSON = "json"
+
+
+class InputFailure(Exception):
+    """Ends the command with exit code 1 after the message is printed."""
+
+
+def load_stack(path: Path, options: ParseOptions, parse_flags_given: bool) -> ParsedStack:
+    """Parse a stack directory or zip archive, or read a ParsedStack JSON file.
+
+    Args:
+        path: The stack.
+        options: Parse options, used only when the stack is parsed here.
+        parse_flags_given: Whether the user gave parse options; a warning says they are
+            ignored for a file that is already parsed.
+
+    Raises:
+        InputFailure: When the stack cannot be read or parsed.
+    """
+    if path.is_dir() or zipfile.is_zipfile(path):
+        try:
+            return parse_path(path, options)
+        except (StackweightError, NotADirectoryError) as exc:
+            raise InputFailure(str(exc)) from None
+    if parse_flags_given:
+        typer.echo(
+            "warning: --var-file, --var, --workspace and --extra-var apply only when parsing; "
+            f"{path.name} is already parsed",
+            err=True,
+        )
+    try:
+        return ParsedStack.model_validate_json(path.read_bytes())
+    except ValidationError:
+        msg = f"{path} is not a stack directory, a zip archive or a ParsedStack JSON file"
+        raise InputFailure(msg) from None
+    except OSError as exc:
+        raise InputFailure(f"cannot read {path}: {exc.strerror}") from None
+
+
+def read_text(path: Path) -> str:
+    """Return a UTF-8 file's text.
+
+    Raises:
+        InputFailure: When the file cannot be read or is not UTF-8.
+    """
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise InputFailure(f"cannot read {path}: {exc}") from None
+
+
+def load_catalog(directory: Path | None) -> Catalog:
+    """Return the shipped catalog, or the one in ``directory`` after checking it.
+
+    Raises:
+        InputFailure: When the directory's catalog has problems.
+    """
+    if directory is None:
+        return Catalog.load_builtin()
+    catalog = Catalog.load_dir(directory)
+    issues = catalog.validate()
+    if issues:
+        listed = "; ".join(f"{i.path}: {i.message}" for i in issues[:5])
+        more = f" (and {len(issues) - 5} more)" if len(issues) > 5 else ""
+        raise InputFailure(f"catalog {directory} has problems: {listed}{more}")
+    return catalog
+
+
+def warn_about_gaps(graph: StackGraph, prices: SnapshotPriceSource, usage: UsageMap) -> None:
+    """Warn about providers without a price snapshot and usage that matches no resource."""
+    providers = {r.provider for r in graph.resources.values() if r.mode != "data"}
+    for provider in sorted(providers - set(prices.providers)):
+        typer.echo(
+            f"warning: no price snapshot for {provider}; its resources are not priced",
+            err=True,
+        )
+    for address in sorted(set(usage) - set(graph.resources)):
+        typer.echo(f"warning: usage for {address} matches no resource", err=True)
+
+
+def write_output(text: str, out: Path | None, summary: str) -> None:
+    """Print ``text``, or write it to ``out`` and print ``wrote <out>: <summary>``.
+
+    Raises:
+        typer.Exit: With :data:`EXIT_ERROR` when the file cannot be written.
+    """
+    if out is None:
+        typer.echo(text, nl=False)
+        return
+    try:
+        out.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        typer.echo(f"error: cannot write {out}: {exc.strerror}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    typer.echo(f"wrote {out}: {summary}")

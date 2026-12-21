@@ -8,7 +8,7 @@ from typing import Final
 
 from stackweight.estimate.model import Estimate, LineItem, ResourceState
 
-__all__ = ["render_table"]
+__all__ = ["money", "render_table", "summary_lines"]
 
 HEADERS: Final = ("RESOURCE", "COMPONENT", "CATEGORY", "QUANTITY", "MONTHLY USD")
 _RIGHT: Final = frozenset({3, 4})
@@ -52,10 +52,21 @@ def _grid(rows: Sequence[tuple[str, ...]]) -> list[str]:
     return lines
 
 
-def _coverage(estimate: Estimate) -> str:
+def summary_lines(estimate: Estimate) -> list[str]:
+    """Return the total, the range, the display currency and coverage, one per line."""
+    lines = [f"Total: {money(estimate.totals.total_usd)} USD per month"]
+    if estimate.range_usd is not None:
+        low, high = estimate.range_usd
+        lines.append(f"Range: {money(low)} to {money(high)} USD per month")
+    if (display := estimate.display) is not None:
+        low, high = display.range
+        lines.append(
+            f"In {display.code}: {display.total:.2f} ({low:.2f} to {high:.2f}), {display.note}"
+        )
     counts = estimate.coverage.counts
     parts = ", ".join(f"{counts.get(state, 0)} {word}" for state, word in _STATE_WORDS)
-    return f"Coverage: {estimate.coverage.score:.0%} of resources ({parts})"
+    lines.append(f"Coverage: {estimate.coverage.score:.0%} of resources ({parts})")
+    return lines
 
 
 def _not_priced(estimate: Estimate) -> list[str]:
@@ -84,16 +95,7 @@ def render_table(estimate: Estimate) -> str:
     """
     lines = _grid([HEADERS, *(_row(item) for item in estimate.line_items)])
     lines.append("")
-    lines.append(f"Total: {money(estimate.totals.total_usd)} USD per month")
-    if estimate.range_usd is not None:
-        low, high = estimate.range_usd
-        lines.append(f"Range: {money(low)} to {money(high)} USD per month")
-    if (display := estimate.display) is not None:
-        low, high = display.range
-        lines.append(
-            f"In {display.code}: {display.total:.2f} ({low:.2f} to {high:.2f}), {display.note}"
-        )
-    lines.append(_coverage(estimate))
+    lines.extend(summary_lines(estimate))
     lines.extend(_not_priced(estimate))
     if estimate.snapshot_ids:
         snapshots = ", ".join(f"{p} {s}" for p, s in estimate.snapshot_ids.items())

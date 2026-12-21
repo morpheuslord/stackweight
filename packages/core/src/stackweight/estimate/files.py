@@ -29,7 +29,14 @@ from stackweight.estimate.model import UsageMap
 from stackweight.units import UnitError, parse_size
 from stackweight.yamlsafe import YamlLoadError, load_yaml
 
-__all__ = ["InputFileError", "load_adjustments", "load_usage"]
+__all__ = [
+    "InputFileError",
+    "exact_decimals",
+    "load_adjustments",
+    "load_data",
+    "load_usage",
+    "validation_problems",
+]
 
 _USAGE_KEY: Final = re.compile(r"^[a-z][a-z0-9_]*$")
 
@@ -38,7 +45,12 @@ class InputFileError(StackweightError):
     """A usage or adjustments file cannot be used. The message says where and why."""
 
 
-def _load(text: str) -> object:
+def load_data(text: str) -> object:
+    """Read YAML or JSON text into plain data.
+
+    Raises:
+        InputFileError: When the text is not valid YAML or JSON.
+    """
     try:
         return load_yaml(text)
     except YamlLoadError as exc:
@@ -59,7 +71,7 @@ def load_usage(text: str) -> UsageMap:
         InputFileError: When the text is not a mapping of addresses to mappings of usage
             keys to non-negative numbers, or a size literal cannot be read.
     """
-    data = _load(text)
+    data = load_data(text)
     if data is None:
         return {}
     if not isinstance(data, dict) or not all(isinstance(k, str) for k in data):
@@ -112,27 +124,31 @@ def load_adjustments(text: str) -> PricingAdjustments:
     Raises:
         InputFileError: When the text is not a mapping or does not validate.
     """
-    data = _load(text)
+    data = load_data(text)
     if data is None:
         return PricingAdjustments()
     if not isinstance(data, dict):
         msg = "an adjustments file must be a mapping"
         raise InputFileError(msg)
     try:
-        return PricingAdjustments.model_validate(_exact(data))
+        return PricingAdjustments.model_validate(exact_decimals(data))
     except ValidationError as exc:
-        problems = "; ".join(
-            f"{'.'.join(str(p) for p in err['loc']) or 'file'}: {err['msg']}"
-            for err in exc.errors()
-        )
-        raise InputFileError(problems) from None
+        raise InputFileError(validation_problems(exc)) from None
 
 
-def _exact(value: Any) -> Any:  # noqa: ANN401 - walks plain YAML data
+def validation_problems(exc: ValidationError) -> str:
+    """Return a validation error's problems on one line, each with its location."""
+    return "; ".join(
+        f"{'.'.join(str(p) for p in err['loc']) or 'file'}: {err['msg']}" for err in exc.errors()
+    )
+
+
+def exact_decimals(value: Any) -> Any:  # noqa: ANN401 - walks plain YAML data
+    """Return ``value`` with every float replaced by the exact decimal it was written as."""
     if isinstance(value, float):
         return Decimal(repr(value))
     if isinstance(value, dict):
-        return {k: _exact(v) for k, v in value.items()}
+        return {k: exact_decimals(v) for k, v in value.items()}
     if isinstance(value, list):
-        return [_exact(v) for v in value]
+        return [exact_decimals(v) for v in value]
     return value

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from decimal import Decimal
 
 import pytest
@@ -15,7 +16,7 @@ from support.scenarios import (
 from stackweight.benchmarks.source import LibraryBenchmarks
 from stackweight.estimate.model import ResourceState
 from stackweight.load.drivers import LoadInputs
-from stackweight.scenario.evaluator import Evaluator, input_hash
+from stackweight.scenario.evaluator import Evaluation, Evaluator, evaluation_json, input_hash
 from stackweight.scenario.model import Scenario
 
 BASE = Scenario(name="baseline", is_baseline=True)
@@ -118,3 +119,39 @@ def test_input_hash_stable_and_sensitive() -> None:
     ]
     assert first not in changed
     assert len(set(changed)) == len(changed)
+
+
+def _puts(evaluation: Evaluation) -> Decimal | None:
+    return next(i for i in evaluation.estimate.line_items if i.component_id == "puts").quantity
+
+
+def test_hand_usage_replaces_the_load_figure(evaluator: Evaluator) -> None:
+    usage = {"aws_s3_bucket.media": {"put_requests_per_month": 7.0}}
+    e = evaluator.evaluate(small_stack(), BASE, uploads(), usage=usage)
+    assert _puts(e) == pytest.approx(Decimal(7))
+    assert e.sweep is not None
+    assert len({p.total_usd for p in e.sweep.points}) == 1  # the hand figure does not scale
+
+
+def test_hand_usage_without_definitions(evaluator: Evaluator) -> None:
+    usage = {"aws_s3_bucket.media": {"put_requests_per_month": 9.0}}
+    e = evaluator.evaluate(small_stack(), BASE, None, usage=usage)
+    assert _puts(e) == pytest.approx(Decimal(9))
+
+
+def test_input_hash_covers_hand_usage() -> None:
+    stack = small_stack()
+    snaps = {"aws": "snap-aws"}
+    plain = input_hash(stack, BASE, UPLOADS_YAML, snaps)
+    assert input_hash(stack, BASE, UPLOADS_YAML, snaps, {}) == plain
+    assert input_hash(stack, BASE, UPLOADS_YAML, snaps, {"a": {"k": 1.0}}) != plain
+
+
+def test_evaluation_json_is_canonical(evaluator: Evaluator) -> None:
+    first = evaluation_json(evaluator.evaluate(small_stack(), BASE, uploads()))
+    second = evaluation_json(evaluator.evaluate(small_stack(), BASE, uploads()))
+    assert first == second
+    assert first.endswith("}\n")
+    data = json.loads(first)
+    assert "duration_ms" not in data
+    assert list(data) == sorted(data)
