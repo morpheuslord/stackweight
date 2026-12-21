@@ -29,7 +29,7 @@ from it.
 | --- | --- | --- |
 | `STACKWEIGHT_API_URL` | dev server only | Forward `/api` to a server on another port. |
 | `NEXT_PUBLIC_STACKWEIGHT_SSO_LABEL` | build time | Label of the single sign-on button, for example `Company SSO`. Set it when the server has OIDC configured; unset means no button. The server has no endpoint that says whether OIDC is on. |
-| `NEXT_PUBLIC_STACKWEIGHT_MOCK` | build time | `1` serves fixture data and calls no server. |
+| `NEXT_PUBLIC_STACKWEIGHT_MOCK` | build time | `1` serves fixture data and calls no server. The container image takes it as the `STACKWEIGHT_MOCK` build argument, `0` by default. |
 
 ## Which screens use the API
 

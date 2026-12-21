@@ -86,11 +86,12 @@ runs on your own hardware.
   [HTTP API reference](docs/reference/api.md).
 - **Units.** Size and duration literals (`2KiB`, `500ms`) and the 730-hour month.
 - **Web app.** Sign-in with TOTP and single sign-on, invitations, account and organisation
-  settings (members, invitations, teams, audit log), projects, access grants and agent keys
-  run against the server. The scan workspace (infrastructure diagram with nested zones and
+  settings (members, invitations, teams, audit log), projects, access grants and agent keys,
+  scans and uploads, the scan workspace (infrastructure diagram with nested zones and
   security group hulls, load, cost, bottleneck and division lenses, inspector, drivers
-  panel, charts dock), the coverage and unknowns drawer and the definitions editor run on
-  fixture data in mock mode; they do not call the server's scan endpoints yet.
+  panel, charts dock, scenarios), the coverage and unknowns drawer, the definitions editor
+  and the benchmarks screen all run against the server. Mock mode runs every screen on
+  fixture data without a server.
 
 ## Try it
 
@@ -173,8 +174,8 @@ docker compose --profile tls up -d
 docker compose exec server stackweight-server create-superadmin --email you@example.com
 ```
 
-The web app image is built in mock mode by default (`STACKWEIGHT_MOCK=1`), so it shows a
-sample stack and does not call the API. See the
+The web app image calls the API on the same origin. Build it with
+`--build-arg STACKWEIGHT_MOCK=1` for a demo on a sample stack that calls no API. See the
 [Docker Compose guide](docs/deploy/homelab.md), [running behind a reverse
 proxy](docs/deploy/reverse-proxy.md) and [backups and upgrades](docs/deploy/backups-and-upgrades.md).
 
@@ -193,9 +194,6 @@ proxy](docs/deploy/reverse-proxy.md) and [backups and upgrades](docs/deploy/back
 
 These are designed but not built yet:
 
-- Load results in the server's evaluations and on the command line.
-- Scans, estimates, scenarios and definitions in the web app from the server instead of
-  mock data.
 - A scan agent command that parses on your machine and uploads only the result (the
   server's agent endpoint and agent keys exist).
 - Signed multi-architecture images on GHCR and a PyPI package, published from the first

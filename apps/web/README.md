@@ -10,10 +10,10 @@ The visual direction and the design tokens are described in [DESIGN.md](DESIGN.m
 ## Status
 
 Sign-in (password, TOTP, single sign-on), invitations, account settings, organisations,
-members, teams, the audit log, projects, access grants and agent keys call the Stackweight
-server through a typed openapi-fetch client (`lib/api/client.ts`). Scans, estimates,
-scenarios and definitions are not served yet; those screens need mock mode. The
-documentation page `docs/getting-started/web.md` lists which screen uses what.
+members, teams, the audit log, projects, access grants, agent keys, scans, the workspace,
+scenarios, definitions and benchmarks call the Stackweight server through a typed
+openapi-fetch client (`lib/api/client.ts`). Only the instance user list still needs mock
+mode. The documentation page `docs/getting-started/web.md` lists which screen uses what.
 
 With `NEXT_PUBLIC_STACKWEIGHT_MOCK=1` every query is answered from fixtures in `lib/mocks`: a
 dating-app stack on AWS (load balancer, three API instances over two zones, a Multi-AZ

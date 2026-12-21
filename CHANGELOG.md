@@ -213,6 +213,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   default set or the most recently changed one, validates against the latest scan, and
   saves each change as a new version; a project without a set creates one on its first
   save. Resource attribute pickers read `GET /catalog/options`.
+- The web image calls the API by default (`STACKWEIGHT_MOCK=0`); build it with
+  `--build-arg STACKWEIGHT_MOCK=1` for a demo on fixture data.
 - Web loading skeletons, a Try again button on load errors, and empty states that say what
   will appear; axe checks in the unit tests and new Playwright specs for headers, CSP
   violations and the skip link.

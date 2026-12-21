@@ -5,8 +5,8 @@
 #   docker build -f docker/web.Dockerfile -t stackweight-web .
 #
 # NEXT_PUBLIC_* values are compiled into the browser bundle, so they are build arguments, not
-# runtime settings. The web app is not wired to the server yet and serves fixture data, so
-# STACKWEIGHT_MOCK defaults to 1.
+# runtime settings. STACKWEIGHT_MOCK defaults to 0, so the web app calls the API on its own
+# origin; build with --build-arg STACKWEIGHT_MOCK=1 for a demo image on fixture data.
 #
 # Base images are pinned by digest. Dependabot proposes updates.
 #
@@ -34,7 +34,7 @@ RUN --mount=type=secret,id=build_ca,required=false \
 # ---------------------------------------------------------------------------------------------
 FROM deps AS build
 
-ARG STACKWEIGHT_MOCK=1
+ARG STACKWEIGHT_MOCK=0
 ENV NEXT_PUBLIC_STACKWEIGHT_MOCK=${STACKWEIGHT_MOCK} \
     STACKWEIGHT_WEB_STANDALONE=1
 

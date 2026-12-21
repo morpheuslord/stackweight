@@ -5,12 +5,8 @@ Docker. Everything lives in `deploy/compose` in the repository.
 
 !!! warning "Early development"
     There are no published images yet, so you build them from the repository (one command,
-    shown below). The web app image still runs on **mock data**: it shows a sample stack and
-    does not talk to the API. The API, sign-in and the administration commands work against
-    the real database. The `worker` service needs the job module
-    (`apps/server/src/stackweight_server/jobs`); in a checkout without it the worker exits
-    with an error, so start the other services by name:
-    `docker compose up -d postgres redis server web`.
+    shown below). The web app talks to the API on the same origin; only the instance user
+    list in Instance administration is not served yet.
 
 ## What runs
 
@@ -123,8 +119,9 @@ docker compose exec server stackweight-server create-superadmin --email you@exam
 The command asks for the password twice (12 characters or more). The account is an instance
 administrator and can sign in through the API at `POST /api/v1/auth/login`.
 
-While the web app runs on mock data, its sign-in page accepts any email with the password
-`correct horse battery staple` and does not use this account.
+Sign in to the web app with this account. To try the web app without a server instead,
+build its image with `--build-arg STACKWEIGHT_MOCK=1`: it then shows a sample stack, accepts
+any email with the password `correct horse battery staple` and calls no API.
 
 ## Settings for small machines
 
