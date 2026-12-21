@@ -1,9 +1,11 @@
 #!/bin/sh
 # Entry point of the Stackweight server image.
 #
-#   api        apply database migrations, then serve the HTTP API on port 8000
-#   worker     run the background job worker (Dramatiq; parse and evaluation queue)
-#   migrate    apply database migrations and exit
+#   api             apply database migrations, then serve the HTTP API on port 8000
+#   worker          run the background job worker (Dramatiq; parse and evaluation queue)
+#   pricing-worker  run the price refresh worker (Dramatiq; pricing queue, needs internet)
+#   scheduler       enqueue price refreshes on the PRICING_REFRESH_CRON schedule
+#   migrate         apply database migrations and exit
 #   anything else is run as a command, for example `stackweight-server create-superadmin`
 set -eu
 
@@ -35,6 +37,18 @@ case "$command" in
       --threads "${WORKER_THREADS:-1}" \
       --queues "${WORKER_QUEUES:-default}" \
       "$@"
+    ;;
+  pricing-worker)
+    shift || true
+    exec dramatiq "${WORKER_MODULE:-stackweight_server.jobs.worker}" \
+      --processes "${PRICING_WORKER_PROCESSES:-1}" \
+      --threads "${PRICING_WORKER_THREADS:-1}" \
+      --queues pricing \
+      "$@"
+    ;;
+  scheduler)
+    shift || true
+    exec python -m stackweight_server.jobs.scheduler "$@"
     ;;
   migrate)
     exec stackweight-server migrate

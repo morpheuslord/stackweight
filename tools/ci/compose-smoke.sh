@@ -7,8 +7,9 @@
 # Redis, the API, the web app and Caddy under the project name stackweight-smoke, checks
 # readiness, creates an administrator with the CLI, signs in through Caddy, and removes the
 # stack and its volumes again. Secrets come from deploy/compose/generate-secrets.sh (existing
-# files are kept). SMOKE_SERVICES lists the services to start; by default the worker is
-# included when the server image contains the job module.
+# files are kept). SMOKE_SERVICES lists the services to start; by default the worker, the
+# pricing worker and the scheduler are included when the server image contains the job
+# module, and the script then checks that each of them is healthy.
 set -eu
 
 server_image="${1:-stackweight-server:smoke}"
@@ -63,9 +64,15 @@ if [ -z "$services" ]; then
   services="postgres redis server web caddy"
   if docker run --rm --entrypoint python "$server_image" -c \
     'import importlib.util, sys; sys.exit(importlib.util.find_spec("stackweight_server.jobs") is None)'; then
-    services="$services worker"
+    services="$services worker pricing-worker scheduler"
   fi
 fi
+
+# Prints the health status of one service's container ("healthy", "starting" ...).
+health() {
+  docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' \
+    "$(compose ps --quiet "$1")"
+}
 
 "$compose_dir/generate-secrets.sh" >/dev/null
 compose config --quiet
@@ -73,6 +80,26 @@ compose config --quiet
 echo "starting: $services"
 # shellcheck disable=SC2086 # the service list is split on purpose
 compose up --detach --no-build --wait --wait-timeout 240 $services
+
+for service in worker pricing-worker scheduler; do
+  case " $services " in
+    *" $service "*)
+      status="$(health "$service")"
+      echo "$service: $status"
+      if [ "$status" != healthy ]; then
+        echo "$service is not healthy" >&2
+        exit 1
+      fi
+      ;;
+  esac
+done
+
+case " $services " in
+  *" pricing-worker "*)
+    echo "pricing worker serves the pricing queue"
+    compose exec -T pricing-worker cat /proc/1/cmdline | tr '\0' ' ' | grep -q -- '--queues pricing'
+    ;;
+esac
 
 echo "readiness"
 curl --fail --silent --show-error "http://127.0.0.1:${server_port}/readyz"

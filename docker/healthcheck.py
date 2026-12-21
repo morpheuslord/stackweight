@@ -1,10 +1,10 @@
 """Container health check for the Stackweight server image.
 
-The image runs either the HTTP API or the background worker, so the check looks at the main
-process (PID 1) to decide what to test:
+The image runs the HTTP API, a background worker or the price refresh scheduler, so the check
+looks at the main process (PID 1) to decide what to test:
 
 * the API (uvicorn): ``GET /healthz`` on port 8000 answers 200;
-* the worker (dramatiq): Redis answers a ping, using the server's own settings;
+* a worker (dramatiq) or the scheduler: Redis answers a ping, using the server's own settings;
 * anything else (a one-off command): healthy.
 
 Exit status 0 means healthy, 1 means unhealthy, as Docker expects.
@@ -37,7 +37,7 @@ def _api_healthy() -> bool:
         return False
 
 
-def _worker_healthy() -> bool:
+def _redis_healthy() -> bool:
     from redis import Redis
 
     from stackweight_server.settings import Settings
@@ -54,8 +54,8 @@ def main() -> int:
     process = _main_process()
     if "uvicorn" in process:
         return 0 if _api_healthy() else 1
-    if "dramatiq" in process:
-        return 0 if _worker_healthy() else 1
+    if "dramatiq" in process or "stackweight_server.jobs.scheduler" in process:
+        return 0 if _redis_healthy() else 1
     return 0
 
 
