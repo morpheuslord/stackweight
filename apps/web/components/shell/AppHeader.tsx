@@ -6,6 +6,7 @@ import { LogoMark } from "@/components/ui/Logo";
 import { MockBadge } from "@/components/ui/MockBadge";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useMe } from "@/lib/api/hooks/auth";
+import { useProject, useScans } from "@/lib/api/hooks/projects";
 import { cn } from "@/lib/cn";
 import { SessionGate } from "./SessionGate";
 import { UserMenu } from "./UserMenu";
@@ -102,7 +103,7 @@ export function AppHeader() {
               /
             </span>
             <span className="truncate text-ink-2" aria-current="page">
-              Scan {params.scan.replace(/^scan_/, "")}
+              <ScanCrumb org={org ?? ""} project={params.project ?? ""} scan={params.scan} />
             </span>
           </>
         ) : null}
@@ -136,4 +137,13 @@ export function AppHeader() {
       </div>
     </header>
   );
+}
+
+/** "Scan 14": the scan's number in its project, not its id, once the scan list is in. */
+function ScanCrumb({ org, project, scan }: { org: string; project: string; scan: string }) {
+  const p = useProject(org, project);
+  const scans = useScans(p.data?.id);
+  const number = scans.data?.find((s) => s.id === scan)?.number;
+  const short = scan.replace(/^scan_/, "");
+  return <>Scan {number ?? (short.length > 8 ? short.slice(0, 8) : short)}</>;
 }

@@ -45,7 +45,7 @@ export interface ChartSpec {
 
 /** Sentence for load charts when the evaluation has no load result. */
 export const NO_LOAD =
-  "No load yet. Add a definition set to see how load spreads across the stack.";
+  "No load result for this scenario. Load needs a definition set with drivers and actions.";
 
 type Labels = Pick<GraphView, "resources">;
 
