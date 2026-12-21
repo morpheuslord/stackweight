@@ -268,8 +268,21 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   Escape then Tab to leave the editor. A plain textarea remains as the fallback when Monaco
   cannot run. `stackweight schema export-definitions` writes the schema from the core
   models, and a core test (run in the schema-check CI job) keeps the checked-in copy current.
+- The organisation project list returns each project in full, with `settings`,
+  `my_permissions` and `my_role`, the caller's effective project role (organisation owners
+  and admins count as maintainers; otherwise the highest direct or team grant). The server
+  computes them for the whole list with one grant query, under the same rules as the
+  single-project check, and `GET /projects/{project_id}` carries `my_role` too.
 
 ### Fixed
+
+- The web projects list fetched every project one by one to read the caller's permissions
+  for the role badge. It now uses the list response alone, and opening a project no longer
+  fetches it a second time.
+- Listing a project's definition sets ran one query per set to read its versions, and
+  replacing a project's grants ran one membership query per listed user. Both now read
+  everything in one query. Tests keep the project, organisation, member, scan, scenario
+  and definition set lists at a fixed number of queries.
 
 - The Docker Compose deployment ran no pricing worker and no scheduler, so neither scheduled
   nor manual price refreshes ever ran. It now has a `pricing-worker` service, the only one

@@ -71,9 +71,11 @@ read anything. See the [agent guide](getting-started/agent.md).
 - A caller who cannot read an organisation or project gets 404, so its existence does not
   leak.
 - A caller who can read it but lacks the permission for an action gets 403.
-- `GET /orgs/{org_id}` and `GET /projects/{project_id}` include `my_permissions`, the
-  caller's effective permissions. The web app uses it to show or hide controls; the server
-  still checks every request.
+- `GET /orgs/{org_id}`, `GET /projects/{project_id}` and every item of
+  `GET /orgs/{org_id}/projects` include `my_permissions`, the caller's effective
+  permissions; projects also carry `my_role`, the caller's effective project role. The web
+  app uses them to show or hide controls and to label the role; the server still checks
+  every request.
 - Viewers can evaluate an unsaved scenario (`POST /scans/{scan_id}/evaluate` needs only
   `scan.read`); saving one needs `scenario.write`.
 

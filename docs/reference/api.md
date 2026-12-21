@@ -71,11 +71,17 @@ member) and project roles (maintainer, editor, viewer) granted to users or teams
 | `GET,POST /orgs/{org_id}/invites`, `DELETE /orgs/{org_id}/invites/{invite_id}`, `POST /invites/{token}/accept` | `org.members.manage` / invitee | Invitations |
 | `GET /orgs/{org_id}/audit` | `org.audit.read` | Audit log |
 | `GET,POST /orgs/{org_id}/teams`, `PATCH,DELETE /teams/{team_id}`, `PUT,DELETE /teams/{team_id}/members/{user_id}` | `org.read` / `org.teams.manage` | Teams |
-| `GET,POST /orgs/{org_id}/projects` | `org.read` / `project.create` | Projects; each carries `baseline`, the latest baseline evaluation summary or `null` |
-| `GET,PATCH,DELETE /projects/{project_id}` | `project.read` / `project.settings.update` / `project.delete` | One project; `GET` includes `my_permissions` and `baseline`; `PATCH` takes `settings` |
+| `GET,POST /orgs/{org_id}/projects` | `org.read` / `project.create` | Projects the caller can read, each in the same shape as `GET /projects/{project_id}`: `settings`, `my_role`, `my_permissions` and `baseline` (the latest baseline evaluation summary or `null`) |
+| `GET,PATCH,DELETE /projects/{project_id}` | `project.read` / `project.settings.update` / `project.delete` | One project; includes `my_role`, `my_permissions` and `baseline`; `PATCH` takes `settings` |
 | `GET,PUT /projects/{project_id}/grants`, `DELETE /projects/{project_id}/grants/{grant_id}` | `project.read` / `project.access.manage` | Access grants; `PUT` replaces the whole list |
 | `GET,POST /projects/{project_id}/agent-keys`, `DELETE .../agent-keys/{key_id}` | `agentkey.manage` | Agent keys; the secret is returned once, on creation |
 | `GET /agent/whoami` | agent key | The key's project and expiry |
+
+`my_role` is the caller's effective project role: `maintainer` for organisation owners and
+admins, otherwise the highest role a direct or team grant gives them, or `null` when no role
+reaches them. Grants count only while the user is a member of the organisation.
+`my_permissions` lists every project permission the caller holds. The list computes both for
+all projects with a fixed number of queries, so a client needs no request per project.
 
 `PATCH /projects/{project_id}` with `{"settings": {...}}` changes only the keys it lists:
 `retain_uploads` (keep uploaded archives after parsing), `discounts` (percent per provider,
