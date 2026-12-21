@@ -24,6 +24,11 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      # From 0.56 monaco-editor's exports map breaks monaco-yaml's worker import; stay on
+      # 0.55 until monaco-yaml supports the new layout.
+      - dependency-name: monaco-editor
+        versions: [">=0.56.0"]
     groups:
       web:
         patterns: ["*"]

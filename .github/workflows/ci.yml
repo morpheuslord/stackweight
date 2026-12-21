@@ -200,8 +200,8 @@ jobs:
         shell: bash
         run: pnpm licenses list --prod --json | node ../../tools/ci/check-web-licenses.mjs
       - run: pnpm build
-      # Playwright end-to-end tests need the API and the compose stack (planned with the
-      # deployment task), so they do not run in this job yet.
+      # Playwright end-to-end tests run in .github/workflows/e2e.yml (mock mode and the
+      # compose stack).
 
   links:
     name: Link check
