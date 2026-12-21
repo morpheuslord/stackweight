@@ -142,6 +142,14 @@ export const mockProjects: Project[] = [
       hidden_monthly: 131,
     },
     last_agent_contact: { key_name: "ci-runner", at: "2026-12-19T09:00:00Z", scan_number: 14 },
+    settings: {
+      retain_uploads: false,
+      discounts: { aws: "8" },
+      commitments: [
+        { provider: "aws", kind: "savings_plan", coverage_percent: "60", term_years: 1 },
+      ],
+      default_definition_set_id: null,
+    },
   },
   {
     id: "prj_2c9e",
@@ -182,6 +190,7 @@ export const mockProjects: Project[] = [
       hidden_monthly: 612,
     },
     last_agent_contact: null,
+    settings: { retain_uploads: false, discounts: {}, commitments: [] },
   },
   {
     id: "prj_9b10",
@@ -215,6 +224,7 @@ export const mockProjects: Project[] = [
       hidden_monthly: 74,
     },
     last_agent_contact: null,
+    settings: { retain_uploads: false, discounts: {}, commitments: [] },
   },
   {
     id: "prj_ops1",
@@ -227,6 +237,7 @@ export const mockProjects: Project[] = [
     latest_scan: null,
     baseline: null,
     last_agent_contact: null,
+    settings: { retain_uploads: false, discounts: {}, commitments: [] },
   },
 ];
 

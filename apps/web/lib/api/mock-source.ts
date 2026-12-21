@@ -134,9 +134,34 @@ export const mockSource: ApiSource = {
       latest_scan: null,
       baseline: null,
       last_agent_contact: null,
+      settings: { retain_uploads: false, discounts: {}, commitments: [] },
     };
     mockProjects.push(project);
     return delay(project);
+  },
+  updateProjectSettings: async (projectId, settings) => {
+    const p = mockProjects.find((x) => x.id === projectId);
+    if (!p) throw notFound("The project");
+    if (!p.my_permissions.includes("project.settings.update"))
+      throw new ApiError({
+        type: "about:blank",
+        title: "Forbidden",
+        status: 403,
+        detail: "Your role does not allow this action on the project.",
+      });
+    const percents = [
+      ...Object.values(settings.discounts ?? {}),
+      ...(settings.commitments ?? []).map((c) => c.coverage_percent),
+    ];
+    if (percents.some((v) => !(Number(v) >= 0 && Number(v) <= 100)))
+      throw new ApiError({
+        type: "about:blank",
+        title: "Unprocessable",
+        status: 422,
+        detail: "One of the settings is not valid.",
+      });
+    p.settings = { ...p.settings, ...settings };
+    return delay(p);
   },
   project: async (_org, slug) => {
     const p = mockProjects.find((x) => x.slug === slug);

@@ -10,6 +10,7 @@ import { now } from "@/lib/now";
 import { AddAccess } from "./AddAccess";
 import { AgentKeys } from "./AgentKeys";
 import { GrantsTable } from "./GrantsTable";
+import { ProjectSettingsForm } from "./ProjectSettingsForm";
 
 const ROLES = [
   {
@@ -45,6 +46,17 @@ export function AccessScreen({ org, slug }: { org: string; slug: string }) {
             </p>
           </div>
         ) : null}
+        {p && !allowed ? (
+          <section
+            aria-labelledby="settings-heading"
+            className="mt-8 flex max-w-3xl flex-col gap-3"
+          >
+            <h2 id="settings-heading" className="type-heading text-h1">
+              Estimates and uploads
+            </h2>
+            <ProjectSettingsForm key={JSON.stringify(p.settings)} org={org} project={p} />
+          </section>
+        ) : null}
         {p && allowed ? (
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
             <div className="flex min-w-0 flex-col gap-8">
@@ -60,6 +72,15 @@ export function AccessScreen({ org, slug }: { org: string; slug: string }) {
                 <QueryState query={grants} what="access grants">
                   <GrantsTable projectId={p.id} grants={grants.data ?? []} />
                 </QueryState>
+              </section>
+              <section aria-labelledby="settings-heading" className="flex flex-col gap-3">
+                <h2 id="settings-heading" className="type-heading text-h1">
+                  Estimates and uploads
+                </h2>
+                <p className="max-w-[70ch] text-ink-2">
+                  Discounts and commitments apply to every scenario in this project.
+                </p>
+                <ProjectSettingsForm key={JSON.stringify(p.settings)} org={org} project={p} />
               </section>
               <section aria-labelledby="keys-heading" className="flex flex-col gap-3">
                 <h2 id="keys-heading" className="type-heading text-h1">

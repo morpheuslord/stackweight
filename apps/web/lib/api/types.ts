@@ -427,6 +427,10 @@ export interface ScanSummary {
   created_by: string;
 }
 
+/** Upload retention, discounts and commitments (``projects.settings`` on the server). */
+export type ProjectSettings = Schema<"ProjectSettings">;
+export type Commitment = Schema<"stackweight_server__project_settings__Commitment">;
+
 export interface Project {
   id: string;
   org_id: string;
@@ -446,6 +450,7 @@ export interface Project {
     hidden_monthly: number;
   } | null;
   last_agent_contact: { key_name: string; at: string; scan_number: number } | null;
+  settings: ProjectSettings;
 }
 
 export interface UploadProgress {

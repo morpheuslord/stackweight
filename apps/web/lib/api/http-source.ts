@@ -50,6 +50,7 @@ export function toProject(p: ProjectOut): Project {
     latest_scan: null,
     baseline: null,
     last_agent_contact: null,
+    settings: p.settings,
   };
 }
 
@@ -383,6 +384,16 @@ export function createHttpSource(client: ApiClient, options: WorkspaceOptions = 
         latest_scan: latest,
       };
     },
+
+    updateProjectSettings: async (projectId, settings) =>
+      toProject(
+        await unwrap(
+          client.PATCH("/api/v1/projects/{project_id}", {
+            params: { path: { project_id: projectId } },
+            body: { settings },
+          }),
+        ),
+      ),
 
     /* ---- Scans and the workspace ---- */
     ...workspace,

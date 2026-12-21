@@ -32,6 +32,7 @@ import type {
   OrgRole,
   OrgUpdate,
   Project,
+  ProjectSettings,
   ProjectRole,
   Scenario,
   ScenarioInput,
@@ -90,6 +91,8 @@ export interface ApiSource {
   projects(org: string): Promise<Project[]>;
   createProject(orgId: string, name: string, slug: string): Promise<Project>;
   project(org: string, slug: string): Promise<Project>;
+  /** Changes some project settings; keys left out keep their value. */
+  updateProjectSettings(projectId: string, settings: Partial<ProjectSettings>): Promise<Project>;
   scans(projectId: string): Promise<ScanSummary[]>;
   uploadProgress(projectId: string): Promise<UploadProgress | null>;
   /** Uploads a zip and reports byte progress, then the scan's stage events, until done. */

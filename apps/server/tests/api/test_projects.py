@@ -80,8 +80,13 @@ async def test_update_project_settings(app: FastAPI) -> None:
         assert bad.status_code == 422
         unknown = await http.patch(url, json={"settings": {"colour": "red"}})
         assert unknown.status_code == 422
+        cleared = await http.patch(url, json={"settings": {"discounts": {}}})
+        assert cleared.json()["settings"]["discounts"] == {}
+        assert len(cleared.json()["settings"]["commitments"]) == 1
     async with client_for(app, world.editor) as http:
         assert (await http.patch(url, json={"name": "x"})).status_code == 403
+        refused = await http.patch(url, json={"settings": {"retain_uploads": False}})
+        assert refused.status_code == 403
 
 
 async def test_maintainer_can_manage_grants_editor_cannot(app: FastAPI) -> None:

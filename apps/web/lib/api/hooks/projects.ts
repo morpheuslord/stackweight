@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../source";
-import type { UploadProgress } from "../types";
+import type { ProjectSettings, UploadProgress } from "../types";
 import { qk } from "./keys";
 
 export function useProjects(org: string) {
@@ -45,5 +45,17 @@ export function useCreateProject(orgSlug: string, orgId: string | undefined) {
     mutationFn: ({ name, slug }: { name: string; slug: string }) =>
       api.createProject(orgId ?? "", name, slug),
     onSuccess: () => client.invalidateQueries({ queryKey: qk.projects(orgSlug) }),
+  });
+}
+
+export function useUpdateProjectSettings(orgSlug: string, projectSlug: string, projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (settings: Partial<ProjectSettings>) =>
+      api.updateProjectSettings(projectId, settings),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: qk.project(orgSlug, projectSlug) });
+      void client.invalidateQueries({ queryKey: qk.projects(orgSlug) });
+    },
   });
 }
