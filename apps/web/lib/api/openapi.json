@@ -2204,7 +2204,7 @@
           "projects"
         ],
         "summary": "List projects",
-        "description": "Return the projects in the organisation that the caller can read.",
+        "description": "Return the projects in the organisation that the caller can read.\n\nEach carries the figures of its latest baseline evaluation (monthly total, coverage,\ntop bottleneck), read for the whole list in one query.",
         "operationId": "list_projects_api_v1_orgs__org_id__projects_get",
         "parameters": [
           {
@@ -6430,6 +6430,108 @@
           "not_assessable"
         ]
       },
+      "BaselineSummaryOut": {
+        "properties": {
+          "scan_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Scan Id"
+          },
+          "evaluated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Evaluated At"
+          },
+          "monthly_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Usd"
+          },
+          "range_low_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range Low Usd"
+          },
+          "range_high_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range High Usd"
+          },
+          "hidden_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden Usd"
+          },
+          "coverage_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Score"
+          },
+          "unpriced": {
+            "type": "integer",
+            "title": "Unpriced"
+          },
+          "assumed": {
+            "type": "integer",
+            "title": "Assumed"
+          },
+          "top_bottleneck": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopBottleneckOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "scan_id",
+          "evaluated_at",
+          "monthly_usd",
+          "range_low_usd",
+          "range_high_usd",
+          "hidden_usd",
+          "coverage_score",
+          "unpriced",
+          "assumed",
+          "top_bottleneck"
+        ],
+        "title": "BaselineSummaryOut",
+        "description": "The latest stored evaluation of a project's baseline scenario.\n\nMoney is in US dollars as decimal text, as in the full estimate."
+      },
       "BenchmarkEntry": {
         "properties": {
           "id": {
@@ -8990,6 +9092,16 @@
             "format": "date-time",
             "title": "Created At"
           },
+          "baseline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BaselineSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "settings": {
             "$ref": "#/components/schemas/ProjectSettings"
           },
@@ -9095,6 +9207,16 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "baseline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BaselineSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -9106,7 +9228,7 @@
           "created_at"
         ],
         "title": "ProjectSummaryOut",
-        "description": "A project in a list."
+        "description": "A project in a list, with its latest baseline evaluation when it has one."
       },
       "ProjectUpdateIn": {
         "properties": {
@@ -10449,6 +10571,44 @@
           "k6",
           "jmeter"
         ]
+      },
+      "TopBottleneckOut": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "dimension": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimension"
+          },
+          "util_peak": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Util Peak"
+          }
+        },
+        "type": "object",
+        "required": [
+          "address",
+          "dimension",
+          "util_peak"
+        ],
+        "title": "TopBottleneckOut",
+        "description": "The resource and dimension with the highest peak utilisation."
       },
       "Totals": {
         "properties": {

@@ -518,6 +518,9 @@ export interface paths {
         /**
          * List projects
          * @description Return the projects in the organisation that the caller can read.
+         *
+         *     Each carries the figures of its latest baseline evaluation (monthly total, coverage,
+         *     top bottleneck), read for the whole list in one query.
          */
         get: operations["list_projects_api_v1_orgs__org_id__projects_get"];
         put?: never;
@@ -1451,6 +1454,39 @@ export interface components {
         };
         /** @enum {string} */
         Band: "low" | "mid" | "high" | "not_assessable";
+        /**
+         * BaselineSummaryOut
+         * @description The latest stored evaluation of a project's baseline scenario.
+         *
+         *     Money is in US dollars as decimal text, as in the full estimate.
+         */
+        BaselineSummaryOut: {
+            /**
+             * Scan Id
+             * Format: uuid
+             */
+            scan_id: string;
+            /**
+             * Evaluated At
+             * Format: date-time
+             */
+            evaluated_at: string;
+            /** Monthly Usd */
+            monthly_usd: string | null;
+            /** Range Low Usd */
+            range_low_usd: string | null;
+            /** Range High Usd */
+            range_high_usd: string | null;
+            /** Hidden Usd */
+            hidden_usd: string | null;
+            /** Coverage Score */
+            coverage_score: number | null;
+            /** Unpriced */
+            unpriced: number;
+            /** Assumed */
+            assumed: number;
+            top_bottleneck: components["schemas"]["TopBottleneckOut"] | null;
+        };
         /**
          * BenchmarkEntry
          * @description One capacity figure and the configurations it applies to.
@@ -2717,6 +2753,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            baseline?: components["schemas"]["BaselineSummaryOut"] | null;
             settings: components["schemas"]["ProjectSettings"];
             /** My Permissions */
             my_permissions: components["schemas"]["Permission"][];
@@ -2754,7 +2791,7 @@ export interface components {
         };
         /**
          * ProjectSummaryOut
-         * @description A project in a list.
+         * @description A project in a list, with its latest baseline evaluation when it has one.
          */
         ProjectSummaryOut: {
             /**
@@ -2776,6 +2813,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            baseline?: components["schemas"]["BaselineSummaryOut"] | null;
         };
         /**
          * ProjectUpdateIn
@@ -3382,6 +3420,18 @@ export interface components {
         };
         /** @enum {string} */
         Tool: "pgbench" | "sysbench" | "k6" | "jmeter";
+        /**
+         * TopBottleneckOut
+         * @description The resource and dimension with the highest peak utilisation.
+         */
+        TopBottleneckOut: {
+            /** Address */
+            address: string;
+            /** Dimension */
+            dimension: string | null;
+            /** Util Peak */
+            util_peak: number | null;
+        };
         /**
          * Totals
          * @description Monthly totals in USD, over priced line items only.

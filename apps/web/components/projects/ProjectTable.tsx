@@ -4,8 +4,16 @@ import { BandSwatch } from "@/components/ui/BandSwatch";
 import { RangeRule } from "@/components/ui/RangeRule";
 import { Ring } from "@/components/ui/Ring";
 import type { Project } from "@/lib/api/types";
+import { bandOf } from "@/lib/lenses/bands";
 import { ago, money, percent } from "@/lib/format";
 import { now } from "@/lib/now";
+
+/** The band of the top bottleneck; unbounded or unknown utilisation reads as high. */
+export function bottleneckBand(util: number | null | undefined) {
+  return util === null || util === undefined ? "high" : bandOf(util);
+}
+
+const BAND_TEXT = { low: "text-band-low", mid: "text-band-mid", high: "text-band-high" } as const;
 
 /** Projects with their latest estimate, coverage and top bottleneck. */
 export function ProjectTable({ org, projects }: { org: string; projects: Project[] }) {
@@ -60,6 +68,11 @@ export function ProjectTable({ org, projects }: { org: string; projects: Project
                       high={p.baseline.range.high}
                       className="block w-[150px]"
                     />
+                    {p.baseline.evaluated_at ? (
+                      <span className="mt-1 block text-caption text-ink-3">
+                        Evaluated {ago(p.baseline.evaluated_at, now())}
+                      </span>
+                    ) : null}
                   </>
                 ) : (
                   <span className="text-caption text-ink-3">No estimate yet</span>
@@ -84,9 +97,14 @@ export function ProjectTable({ org, projects }: { org: string; projects: Project
               <td className="px-4 py-4 align-top">
                 {p.baseline?.first_bottleneck ? (
                   <div className="flex items-start gap-2">
-                    <BandSwatch band="high" className="mt-1" />
+                    <BandSwatch
+                      band={bottleneckBand(p.baseline.first_bottleneck.util)}
+                      className="mt-1"
+                    />
                     <div>
-                      <span className="font-medium text-band-high">
+                      <span
+                        className={`font-medium ${BAND_TEXT[bottleneckBand(p.baseline.first_bottleneck.util)]}`}
+                      >
                         {p.baseline.first_bottleneck.label}
                       </span>
                       <p className="text-caption text-ink-2">

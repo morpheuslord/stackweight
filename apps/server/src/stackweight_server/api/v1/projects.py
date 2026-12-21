@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Body, Response
@@ -15,6 +16,7 @@ from stackweight_server.db.models import Project, ProjectGrant
 from stackweight_server.project_settings import ProjectSettings
 from stackweight_server.rbac.permissions import Permission, ProjectRole, SubjectType
 from stackweight_server.repositories.projects import GrantSpec
+from stackweight_server.repositories.summaries import BaselineSummary
 from stackweight_server.services.projects import ProjectService
 
 router = APIRouter(tags=["projects"])
@@ -34,14 +36,71 @@ class ProjectUpdateIn(StrictModel):
     settings: dict[str, Any] | None = None
 
 
+class TopBottleneckOut(BaseModel):
+    """The resource and dimension with the highest peak utilisation."""
+
+    address: str
+    dimension: str | None
+    util_peak: float | None
+    """Peak utilisation as a fraction of capacity (1.0 is full); ``None`` when unbounded."""
+
+
+class BaselineSummaryOut(BaseModel):
+    """The latest stored evaluation of a project's baseline scenario.
+
+    Money is in US dollars as decimal text, as in the full estimate.
+    """
+
+    scan_id: uuid.UUID
+    evaluated_at: datetime
+    monthly_usd: Decimal | None
+    range_low_usd: Decimal | None
+    range_high_usd: Decimal | None
+    hidden_usd: Decimal | None
+    coverage_score: float | None
+    unpriced: int
+    assumed: int
+    top_bottleneck: TopBottleneckOut | None
+
+    @classmethod
+    def of(cls, row: BaselineSummary | None) -> BaselineSummaryOut | None:
+        """Build from the figures the database extracted, or ``None`` without one."""
+        if row is None:
+            return None
+
+        def money(text: str | None) -> Decimal | None:
+            return Decimal(text) if text is not None else None
+
+        top = None
+        if row.top_address is not None:
+            top = TopBottleneckOut(
+                address=row.top_address,
+                dimension=row.top_dimension,
+                util_peak=float(row.top_util_peak) if row.top_util_peak is not None else None,
+            )
+        return cls(
+            scan_id=row.scan_id,
+            evaluated_at=row.evaluated_at,
+            monthly_usd=money(row.monthly_usd),
+            range_low_usd=money(row.range_low_usd),
+            range_high_usd=money(row.range_high_usd),
+            hidden_usd=money(row.hidden_usd),
+            coverage_score=float(row.coverage_score) if row.coverage_score is not None else None,
+            unpriced=int(row.unpriced or 0),
+            assumed=int(row.assumed or 0),
+            top_bottleneck=top,
+        )
+
+
 class ProjectSummaryOut(BaseModel):
-    """A project in a list."""
+    """A project in a list, with its latest baseline evaluation when it has one."""
 
     id: uuid.UUID
     org_id: uuid.UUID
     name: str
     slug: str
     created_at: datetime
+    baseline: BaselineSummaryOut | None = None
 
 
 class ProjectOut(ProjectSummaryOut):
@@ -51,14 +110,20 @@ class ProjectOut(ProjectSummaryOut):
     my_permissions: list[Permission]
 
     @classmethod
-    def of(cls, project: Project, perms: frozenset[Permission]) -> ProjectOut:
-        """Build from a row and the caller's permissions."""
+    def of(
+        cls,
+        project: Project,
+        perms: frozenset[Permission],
+        baseline: BaselineSummary | None = None,
+    ) -> ProjectOut:
+        """Build from a row, the caller's permissions and the latest baseline figures."""
         return cls(
             id=project.id,
             org_id=project.org_id,
             name=project.name,
             slug=project.slug,
             created_at=project.created_at,
+            baseline=BaselineSummaryOut.of(baseline),
             settings=ProjectSettings.of(project.settings),
             my_permissions=sorted(perms),
         )
@@ -91,20 +156,26 @@ class GrantOut(BaseModel):
         )
 
 
-def _summary(project: Project) -> ProjectSummaryOut:
+def _summary(project: Project, baseline: BaselineSummary | None) -> ProjectSummaryOut:
     return ProjectSummaryOut(
         id=project.id,
         org_id=project.org_id,
         name=project.name,
         slug=project.slug,
         created_at=project.created_at,
+        baseline=BaselineSummaryOut.of(baseline),
     )
 
 
 @router.get("/orgs/{org_id}/projects", summary="List projects")
 async def list_projects(org_id: uuid.UUID, ctx: Context) -> list[ProjectSummaryOut]:
-    """Return the projects in the organisation that the caller can read."""
-    return [_summary(p) for p in await ProjectService(ctx).list_for_org(org_id)]
+    """Return the projects in the organisation that the caller can read.
+
+    Each carries the figures of its latest baseline evaluation (monthly total, coverage,
+    top bottleneck), read for the whole list in one query.
+    """
+    rows = await ProjectService(ctx).list_with_baselines(org_id)
+    return [_summary(p, b) for p, b in rows]
 
 
 @router.post("/orgs/{org_id}/projects", status_code=201, summary="Create a project")
@@ -119,8 +190,9 @@ async def create_project(org_id: uuid.UUID, body: ProjectCreateIn, ctx: Context)
 @router.get("/projects/{project_id}", summary="Get a project")
 async def get_project(project_id: uuid.UUID, ctx: Context) -> ProjectOut:
     """Return a project with the caller's permissions in ``my_permissions``."""
-    project, perms = await ProjectService(ctx).get(project_id)
-    return ProjectOut.of(project, perms)
+    service = ProjectService(ctx)
+    project, perms = await service.get(project_id)
+    return ProjectOut.of(project, perms, await service.baseline(project.id))
 
 
 @router.patch("/projects/{project_id}", summary="Update a project")
@@ -129,7 +201,7 @@ async def update_project(project_id: uuid.UUID, body: ProjectUpdateIn, ctx: Cont
     service = ProjectService(ctx)
     project = await service.update(project_id, name=body.name, settings=body.settings)
     perms = await ctx.authorizer.project_permissions(ctx.principal, project_id)
-    return ProjectOut.of(project, perms)
+    return ProjectOut.of(project, perms, await service.baseline(project.id))
 
 
 @router.delete("/projects/{project_id}", status_code=204, summary="Delete a project")

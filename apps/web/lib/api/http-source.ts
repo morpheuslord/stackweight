@@ -28,6 +28,7 @@ import type {
 } from "./types";
 
 type ProjectOut = Schema<"ProjectOut">;
+type BaselineSummaryOut = Schema<"BaselineSummaryOut">;
 type GrantOut = Schema<"GrantOut">;
 type AgentKeyOut = Schema<"AgentKeyOut">;
 
@@ -36,6 +37,33 @@ export function roleFromPermissions(perms: readonly Permission[]): ProjectRole {
   if (perms.includes("project.access.manage")) return "maintainer";
   if (perms.includes("scan.create")) return "editor";
   return "viewer";
+}
+
+const num = (v: string | number | null | undefined): number | null =>
+  v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
+
+/** The project list's baseline figures, in the shape the project screens draw. */
+export function toBaseline(b: BaselineSummaryOut | null | undefined): Project["baseline"] {
+  if (!b) return null;
+  const monthly = num(b.monthly_usd) ?? 0;
+  const top = b.top_bottleneck;
+  const util = top?.util_peak ?? null;
+  return {
+    monthly,
+    range: { low: num(b.range_low_usd) ?? monthly, high: num(b.range_high_usd) ?? monthly },
+    coverage: b.coverage_score ?? 0,
+    unpriced: b.unpriced,
+    assumed: b.assumed,
+    first_bottleneck: top
+      ? {
+          label: top.address,
+          detail: `${top.dimension ?? "load"} at ${util === null ? "no capacity limit" : `${String(Math.round(util * 100))}% at peak`}`,
+          util,
+        }
+      : null,
+    hidden_monthly: num(b.hidden_usd) ?? 0,
+    evaluated_at: b.evaluated_at,
+  };
 }
 
 export function toProject(p: ProjectOut): Project {
@@ -48,7 +76,7 @@ export function toProject(p: ProjectOut): Project {
     my_role: roleFromPermissions(p.my_permissions),
     my_permissions: p.my_permissions,
     latest_scan: null,
-    baseline: null,
+    baseline: toBaseline(p.baseline),
     last_agent_contact: null,
     settings: p.settings,
   };

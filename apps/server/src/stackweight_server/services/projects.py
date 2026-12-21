@@ -20,6 +20,7 @@ from stackweight_server.repositories.projects import (
     GrantSpec,
     ProjectRepository,
 )
+from stackweight_server.repositories.summaries import BaselineSummary, SummaryRepository
 from stackweight_server.services.context import ServiceContext
 
 _SLUG_TAKEN = "A project with that slug already exists in this organisation."
@@ -50,6 +51,19 @@ class ProjectService:
         if Permission.PROJECT_READ in await auth.org_permissions(principal, org_id):
             return await self.projects.list_for_org(org_id)
         return await self.projects.list_granted_to_user(org_id, self.ctx.user_id)
+
+    async def list_with_baselines(
+        self, org_id: uuid.UUID
+    ) -> list[tuple[Project, BaselineSummary | None]]:
+        """Return the readable projects with their latest baseline figures (two queries)."""
+        projects = await self.list_for_org(org_id)
+        baselines = await SummaryRepository(self.ctx.db).latest_baselines([p.id for p in projects])
+        return [(p, baselines.get(p.id)) for p in projects]
+
+    async def baseline(self, project_id: uuid.UUID) -> BaselineSummary | None:
+        """Return the latest baseline figures of a project the caller has already read."""
+        found = await SummaryRepository(self.ctx.db).latest_baselines([project_id])
+        return found.get(project_id)
 
     async def create(self, org_id: uuid.UUID, name: str, slug: str) -> Project:
         """Create a project. A member who creates one becomes its maintainer."""

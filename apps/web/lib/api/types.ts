@@ -446,8 +446,11 @@ export interface Project {
     coverage: number;
     unpriced: number;
     assumed: number;
-    first_bottleneck: { label: string; detail: string } | null;
+    /** `util` is peak utilisation as a fraction (null when unbounded); absent in old data. */
+    first_bottleneck: { label: string; detail: string; util?: number | null } | null;
     hidden_monthly: number;
+    /** When the server evaluated this baseline. */
+    evaluated_at?: string;
   } | null;
   last_agent_contact: { key_name: string; at: string; scan_number: number } | null;
   settings: ProjectSettings;
