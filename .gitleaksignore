@@ -1,0 +1,4 @@
+# Reviewed findings that are not secrets. Format: commit:file:rule:line.
+# A made-up agent key token in a web unit test (later marked with gitleaks:allow).
+6a33b2ca48b4460b52f48edaade0c3ca6f9dac99:apps/web/tests/unit/api/http-source.test.ts:generic-api-key:224
+6a33b2ca48b4460b52f48edaade0c3ca6f9dac99:apps/web/tests/unit/api/http-source.test.ts:generic-api-key:228
