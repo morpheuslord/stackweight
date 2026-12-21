@@ -1,0 +1,83 @@
+# Access control
+
+Stackweight's server groups people into organisations. An organisation holds teams and
+projects; a project holds scans, scenarios, definition sets, benchmark entries and agent
+keys. What someone can do follows from their organisation role and the project grants that
+reach them.
+
+## Roles
+
+Organisation roles, one per member:
+
+| Role | What it allows |
+|---|---|
+| `owner` | Everything in the organisation, including deleting it and managing owners. An organisation always keeps at least one owner. |
+| `admin` | Members, teams, invitations, project creation and all project access. Cannot delete the organisation or change owners. |
+| `member` | Sees the organisation and the projects they have a grant on. Creates projects only when the organisation setting "members can create projects" is on (off by default). |
+
+Project roles, granted to a user or to a team:
+
+| Role | What it allows |
+|---|---|
+| `maintainer` | Everything in the project: settings, access grants, agent keys, definitions, benchmarks and deleting scans. |
+| `editor` | Uploads scans, creates and edits scenarios, edits definitions and imports benchmark results. |
+| `viewer` | Reads everything in the project. Can try changes in the workspace without saving them. |
+
+Organisation owners and admins hold `maintainer` on every project in their organisation.
+A user's permissions on a project are the union of their organisation role's permissions
+and every grant that reaches them, directly or through any of their teams. Grants count only
+while the user is a member of the organisation.
+
+## Permissions
+
+The server checks permissions, never role names. This table is the one the server's tests
+check the code against, row by row.
+
+| Permission | owner | admin | member | maintainer | editor | viewer |
+|---|---|---|---|---|---|---|
+| `org.delete` | yes | | | | | |
+| `org.owners.manage` | yes | | | | | |
+| `org.settings.update` | yes | yes | | | | |
+| `org.members.manage` | yes | yes | | | | |
+| `org.teams.manage` | yes | yes | | | | |
+| `org.audit.read` | yes | yes | | | | |
+| `org.read` | yes | yes | yes | | | |
+| `project.create` | yes | yes | setting | | | |
+| `project.delete` | yes | yes | | yes | | |
+| `project.settings.update` | yes | yes | | yes | | |
+| `project.access.manage` | yes | yes | | yes | | |
+| `project.read` | yes | yes | | yes | yes | yes |
+| `agentkey.manage` | yes | yes | | yes | | |
+| `scan.create` | yes | yes | | yes | yes | |
+| `scan.delete` | yes | yes | | yes | | |
+| `scan.read` | yes | yes | | yes | yes | yes |
+| `scenario.write` | yes | yes | | yes | yes | |
+| `definitions.write` | yes | yes | | yes | yes | |
+| `benchmarks.import` | yes | yes | | yes | yes | |
+
+`setting` means the permission depends on the organisation's "members can create projects"
+setting.
+
+Superadmins hold only instance permissions: `instance.pricing.refresh`,
+`instance.settings.update`, `instance.orgs.create` and `instance.users.manage`. A superadmin
+who should work inside an organisation is added to it like anyone else. Create the first
+superadmin with `stackweight-server create-superadmin`.
+
+Agent keys hold exactly one permission, `scan.submit`, on exactly one project. They cannot
+read anything. See the [agent guide](getting-started/agent.md).
+
+## How refusals look
+
+- A caller who cannot read an organisation or project gets 404, so its existence does not
+  leak.
+- A caller who can read it but lacks the permission for an action gets 403.
+- `GET /orgs/{org_id}` and `GET /projects/{project_id}` include `my_permissions`, the
+  caller's effective permissions. The web app uses it to show or hide controls; the server
+  still checks every request.
+- Viewers can evaluate an unsaved scenario (`POST /scans/{scan_id}/evaluate` needs only
+  `scan.read`); saving one needs `scenario.write`.
+
+Every change to members, roles, invitations, teams, projects, grants, agent keys,
+definitions, settings, passwords, second factors and pricing writes an audit event.
+Owners and admins read the audit log in the organisation settings, filtered by actor and
+action.

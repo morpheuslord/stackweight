@@ -12,6 +12,7 @@ from stackweight_server.rbac.policy import (
 )
 
 SPEC_PATH = Path(__file__).parents[1] / "fixtures" / "permissions.md"
+DOCS_PATH = Path(__file__).parents[4] / "docs" / "rbac.md"
 
 
 def test_permission_matrix_matches_spec() -> None:
@@ -29,6 +30,11 @@ def test_permission_matrix_matches_spec() -> None:
             assert (perm in PROJECT_ROLE_PERMISSIONS[ProjectRole(role)]) is expected, (perm, role)
     listed = {Permission(r["Permission"].strip("`")) for r in rows}
     assert listed | SUPERADMIN_PERMISSIONS | AGENT_KEY_PERMISSIONS == set(Permission)
+
+
+def test_access_control_doc_lists_the_same_table() -> None:
+    documented = read_markdown_table(DOCS_PATH, heading="Permissions")
+    assert documented == read_markdown_table(SPEC_PATH, heading="3.4 Permissions")
 
 
 def test_special_permission_sets() -> None:
