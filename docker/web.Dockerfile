@@ -17,7 +17,7 @@
 # ---------------------------------------------------------------------------------------------
 # Dependencies: the pinned lockfile, installed with the pnpm version package.json names.
 # ---------------------------------------------------------------------------------------------
-FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS deps
+FROM node:25-alpine@sha256:bdf2cca6fe3dabd014ea60163eca3f0f7015fbd5c7ee1b0e9ccb4ced6eb02ef4 AS deps
 
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     NEXT_TELEMETRY_DISABLED=1
@@ -44,7 +44,7 @@ RUN pnpm build
 # ---------------------------------------------------------------------------------------------
 # Runtime: Node.js and the standalone server only. No package managers. Runs as user 10001.
 # ---------------------------------------------------------------------------------------------
-FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS runtime
+FROM node:25-alpine@sha256:bdf2cca6fe3dabd014ea60163eca3f0f7015fbd5c7ee1b0e9ccb4ced6eb02ef4 AS runtime
 
 LABEL org.opencontainers.image.title="stackweight-web" \
       org.opencontainers.image.description="Stackweight web app" \
