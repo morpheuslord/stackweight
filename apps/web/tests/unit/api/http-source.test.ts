@@ -133,16 +133,48 @@ describe("organisations and projects", () => {
     await expect(api.org("nope")).rejects.toMatchObject({ status: 404 });
   });
 
-  it("lists projects with the caller's role from their permissions", async () => {
+  it("lists projects with the role and permissions the list carries, one request in all", async () => {
+    const editor = {
+      ...PROJECT,
+      id: "prj-2",
+      slug: "billing",
+      name: "Billing",
+      my_role: "editor",
+      my_permissions: ["project.read", "scan.read", "scan.create"],
+    };
+    const { api, requests } = source({
+      "GET /api/v1/orgs": { body: [ORG] },
+      "GET /api/v1/orgs/org-1/projects": { body: [{ ...PROJECT, my_role: "maintainer" }, editor] },
+    });
+    const list = await api.projects("atlas");
+    expect(list.map((p) => [p.slug, p.my_role])).toEqual([
+      ["shop", "maintainer"],
+      ["billing", "editor"],
+    ]);
+    expect(list[1]?.my_permissions).toEqual(editor.my_permissions);
+    expect(list[0]).toMatchObject({ settings: {}, latest_scan: null });
+    expect(requests.map((r) => r.path)).toEqual(["/api/v1/orgs", "/api/v1/orgs/org-1/projects"]);
+  });
+
+  it("falls back to the role the permissions imply when the server sends none", async () => {
     const { api } = source({
       "GET /api/v1/orgs": { body: [ORG] },
-      "GET /api/v1/orgs/org-1/projects": {
-        body: [{ id: "prj-1", slug: "shop", name: "Shop" }],
-      },
-      "GET /api/v1/projects/prj-1": { body: PROJECT },
+      "GET /api/v1/orgs/org-1/projects": { body: [{ ...PROJECT, my_role: null }] },
     });
     const [project] = await api.projects("atlas");
-    expect(project).toMatchObject({ id: "prj-1", my_role: "maintainer", latest_scan: null });
+    expect(project?.my_role).toBe("maintainer");
+  });
+
+  it("opens one project from the list and its scans, without fetching the project again", async () => {
+    const { api, requests } = source({
+      "GET /api/v1/orgs": { body: [ORG] },
+      "GET /api/v1/orgs/org-1/projects": { body: [{ ...PROJECT, my_role: "maintainer" }] },
+      "GET /api/v1/projects/prj-1/scans": { body: [] },
+    });
+    const project = await api.project("atlas", "shop");
+    expect(project).toMatchObject({ id: "prj-1", my_role: "maintainer", summary: "No scans yet" });
+    expect(requests.map((r) => r.path)).not.toContain("/api/v1/projects/prj-1");
+    await expect(api.project("atlas", "nope")).rejects.toMatchObject({ status: 404 });
   });
 
   it("passes audit filters as query parameters", async () => {

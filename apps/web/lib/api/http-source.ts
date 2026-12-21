@@ -32,7 +32,7 @@ type BaselineSummaryOut = Schema<"BaselineSummaryOut">;
 type GrantOut = Schema<"GrantOut">;
 type AgentKeyOut = Schema<"AgentKeyOut">;
 
-/** The project role implied by a permission set, for labels only. */
+/** The project role implied by a permission set, for labels when the server sends none. */
 export function roleFromPermissions(perms: readonly Permission[]): ProjectRole {
   if (perms.includes("project.access.manage")) return "maintainer";
   if (perms.includes("scan.create")) return "editor";
@@ -73,7 +73,7 @@ export function toProject(p: ProjectOut): Project {
     slug: p.slug,
     name: p.name,
     summary: "",
-    my_role: roleFromPermissions(p.my_permissions),
+    my_role: p.my_role ?? roleFromPermissions(p.my_permissions),
     my_permissions: p.my_permissions,
     latest_scan: null,
     baseline: toBaseline(p.baseline),
@@ -375,13 +375,13 @@ export function createHttpSource(client: ApiClient, options: WorkspaceOptions = 
       ),
 
     /* ---- Projects ---- */
+    /* The list carries each project's role and permissions; no request per project. */
     projects: async (slug) => {
       const id = await orgId(slug);
       const list = await unwrap(
         client.GET("/api/v1/orgs/{org_id}/projects", { params: { path: { org_id: id } } }),
       );
-      const full = await Promise.all(list.map((p) => getProject(p.id)));
-      return full.map(toProject);
+      return list.map(toProject);
     },
     createProject: async (id, name, slug) =>
       toProject(
@@ -397,15 +397,12 @@ export function createHttpSource(client: ApiClient, options: WorkspaceOptions = 
       const list = await unwrap(
         client.GET("/api/v1/orgs/{org_id}/projects", { params: { path: { org_id: id } } }),
       );
-      const summary = list.find((p) => p.slug === slug);
-      if (!summary) throw notFound("The project was not found, or you do not have access to it.");
-      const [full, scans] = await Promise.all([
-        getProject(summary.id),
-        optional(workspace.scans(summary.id), []),
-      ]);
+      const found = list.find((p) => p.slug === slug);
+      if (!found) throw notFound("The project was not found, or you do not have access to it.");
+      const scans = await optional(workspace.scans(found.id), []);
       const latest = scans.find((s) => s.status === "done") ?? null;
       return {
-        ...toProject(full),
+        ...toProject(found),
         summary: latest
           ? `${String(scans.length)} scan${scans.length === 1 ? "" : "s"}, latest is scan ${String(latest.number)}`
           : "No scans yet",
