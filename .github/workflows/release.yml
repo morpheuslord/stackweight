@@ -141,9 +141,101 @@ jobs:
           path: sbom/
           if-no-files-found: error
 
+  contracts:
+    name: OpenAPI document and ParsedStack JSON Schema
+    needs: verify
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv sync --frozen
+      # Both documents are generated from the tagged code, and each must match the copy
+      # checked in to the repository, which the web client and the agent are built from.
+      - name: Generate the OpenAPI document
+        run: |
+          mkdir -p contracts
+          uv run --frozen stackweight-server openapi export \
+            --out "contracts/stackweight-openapi-${VERSION}.json"
+          cmp "contracts/stackweight-openapi-${VERSION}.json" apps/web/lib/api/openapi.json
+      - name: Generate the ParsedStack JSON Schema
+        run: |
+          uv run --frozen stackweight schema export \
+            "contracts/stackweight-parsed-stack-${VERSION}.schema.json"
+          cmp "contracts/stackweight-parsed-stack-${VERSION}.schema.json" \
+            packages/core/src/stackweight/schema/parsed_stack.schema.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contracts
+          path: contracts/
+          if-no-files-found: error
+
+  prices:
+    name: Price snapshot (${{ matrix.provider }})
+    needs: verify
+    runs-on: ubuntu-latest
+    # AWS offer files are large and are streamed region by region.
+    timeout-minutes: 300
+    strategy:
+      fail-fast: true
+      matrix:
+        provider: [aws, azure, gcp]
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      PROVIDER: ${{ matrix.provider }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv sync --frozen --no-default-groups --package stackweight
+      # GCP's catalog API needs a key; AWS and Azure publish their prices without one.
+      - name: Check for a GCP pricing key
+        id: key
+        env:
+          GCP_PRICING_API_KEY: ${{ secrets.GCP_PRICING_API_KEY }}
+        run: |
+          if [ "$PROVIDER" = gcp ] && [ -z "$GCP_PRICING_API_KEY" ]; then
+            echo "::warning::GCP_PRICING_API_KEY is not set, so this release has no GCP price snapshot."
+            echo "fetch=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "fetch=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Fetch every service the catalog prices
+        if: steps.key.outputs.fetch == 'true'
+        env:
+          GCP_PRICING_API_KEY: ${{ secrets.GCP_PRICING_API_KEY }}
+        run: |
+          mkdir -p prices
+          out="prices/stackweight-prices-${PROVIDER}-${VERSION}.jsonl.gz"
+          args=()
+          while IFS= read -r service; do
+            args+=(--service "$service")
+          done < <(uv run --no-sync python -I tools/ci/release_price_services.py "$PROVIDER")
+          test "${#args[@]}" -gt 0
+          uv run --no-sync stackweight prices fetch "$PROVIDER" "${args[@]}" --out "$out"
+          uv run --no-sync stackweight prices verify "$out"
+          # GitHub release assets are limited to 2 GiB each.
+          size=$(stat -c %s "$out")
+          echo "${out}: ${size} bytes"
+          test "$size" -lt 2147483648
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.key.outputs.fetch == 'true'
+        with:
+          name: prices-${{ matrix.provider }}
+          path: prices/
+          if-no-files-found: error
+
   sign:
     name: Checksum, sign and attest release assets
-    needs: [verify, build-python, build-agents, sbom]
+    needs: [verify, build-python, build-agents, sbom, contracts, prices]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -172,6 +264,17 @@ jobs:
         with:
           name: sboms
           path: dist/
+      - name: Download the OpenAPI document and ParsedStack schema
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: contracts
+          path: dist/
+      - name: Download the price snapshots
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: prices-*
+          path: dist/
+          merge-multiple: true
       - name: Check every expected asset is present
         env:
           VERSION: ${{ needs.verify.outputs.version }}
@@ -180,7 +283,10 @@ jobs:
           for asset in stackweight-agent-linux-x86_64 stackweight-agent-linux-aarch64 \
             stackweight-agent-windows-x86_64.exe stackweight-agent-macos-aarch64 \
             "stackweight-${VERSION}.cdx.json" "stackweight-server-${VERSION}.cdx.json" \
-            "stackweight-web-${VERSION}.cdx.json"; do
+            "stackweight-web-${VERSION}.cdx.json" \
+            "stackweight-openapi-${VERSION}.json" "stackweight-parsed-stack-${VERSION}.schema.json" \
+            "stackweight-prices-aws-${VERSION}.jsonl.gz" \
+            "stackweight-prices-azure-${VERSION}.jsonl.gz"; do
             test -s "dist/${asset}" || { echo "missing release asset: ${asset}" >&2; exit 1; }
           done
           ls dist/*.whl dist/*.tar.gz
@@ -199,6 +305,9 @@ jobs:
             dist/*.tar.gz
             dist/stackweight-agent-*
             dist/*.cdx.json
+            dist/stackweight-openapi-*
+            dist/stackweight-parsed-stack-*
+            dist/stackweight-prices-*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-assets
