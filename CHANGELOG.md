@@ -241,6 +241,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   scans both images with Trivy before they are pushed, failing on HIGH or CRITICAL findings
   that have a fix and uploading the findings to code scanning.
 - Link check of the README and documentation with lychee in CI (`.lychee.toml`).
+- End-to-end workflow: Playwright (Chromium) runs the web specs in mock mode, and
+  `tools/ci/compose-e2e.sh` starts the compose stack from images built from the commit,
+  runs an agent smoke test (`stackweight agent scan` with a key made through the API) and
+  then the stack smoke spec (sign in, organisation, project, upload of the dating-app
+  fixture, workspace, lenses, inspector) and the RBAC spec against it.
+- `tests/e2e/rbac.spec.ts`: viewer, editor, maintainer, organisation admin and superadmin
+  each see only their controls, in mock mode and against the stack, where the server is
+  also called with each role to confirm that it refuses the same actions.
 
 ### Fixed
 

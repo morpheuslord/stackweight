@@ -101,7 +101,8 @@ runs on your own hardware.
   security group hulls, load, cost, bottleneck and division lenses, inspector, drivers
   panel, charts dock, scenarios), the coverage and unknowns drawer, the definitions editor
   and the benchmarks screen all run against the server. Mock mode runs every screen on
-  fixture data without a server.
+  fixture data without a server. CI runs the Playwright specs in mock mode and against the
+  compose stack, with an agent smoke test (`tools/ci/compose-e2e.sh`).
 
 ## Try it
 
@@ -217,8 +218,6 @@ These are designed but not built yet:
   executables, CycloneDX SBOMs, price snapshots, the OpenAPI document and the `ParsedStack`
   schema, all signed and listed in `SHA256SUMS`
   ([verifying releases](docs/verifying-releases.md)). Nothing has been published yet.
-- Playwright end-to-end tests against a running server in CI. They run today against the
-  web app in mock mode with `pnpm e2e`.
 - A Monaco editor with the definition schema in the definitions screen. The script view is
   a plain text editor today; the server checks the YAML and returns line diagnostics.
 - Upload retention, discounts and commitments in the web app's project settings. The API

@@ -36,7 +36,33 @@ uv run mypy packages/core/src apps/server/src
 ```
 
 Web app (from `apps/web`): `pnpm install`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and
-`pnpm e2e` for the Playwright and accessibility checks in mock mode.
+`pnpm e2e` for the Playwright and accessibility checks in mock mode. Playwright needs
+Chromium once: `pnpm exec playwright install --with-deps chromium`.
+
+### End-to-end tests against the compose stack
+
+`tools/ci/compose-e2e.sh` runs what the `End-to-end` workflow runs: it starts every compose
+service under the project name `stackweight-e2e` (Caddy on `https://localhost:19443`),
+creates two instance administrators, runs the agent smoke test (`stackweight agent scan` of
+the dating-app fixture with an agent key made through the API), then the Playwright
+`stack` project (`tests/e2e/stack-smoke.spec.ts` and `tests/e2e/rbac.spec.ts`), and
+removes the stack again. Build the images with one shared tag first:
+
+```sh
+docker build -f docker/server.Dockerfile -t stackweight-server:e2e .
+docker build -f docker/web.Dockerfile -t stackweight-web:e2e .
+(cd apps/web && pnpm install)
+tools/ci/compose-e2e.sh stackweight-server:e2e stackweight-web:e2e
+```
+
+Without Chromium, `E2E_SKIP_PLAYWRIGHT=1` stops after the agent smoke test, and
+`E2E_PLAYWRIGHT_ARGS="--grep @api"` runs only the tests that call the API with each role,
+which need no browser. `E2E_KEEP=1` leaves the stack running for a look afterwards;
+remove it with `docker compose --project-name stackweight-e2e down --volumes`. To run the
+specs against a stack you started yourself, set `STACKWEIGHT_E2E_BASE_URL`,
+`STACKWEIGHT_E2E_EMAIL` (an administrator without an organisation, for the smoke test),
+`STACKWEIGHT_E2E_RBAC_EMAIL` (a second administrator) and `STACKWEIGHT_E2E_PASSWORD` (theirs),
+then `pnpm exec playwright test --project=stack` from `apps/web`.
 
 After a change to the server's API, regenerate the OpenAPI document and the web app's types;
 `pnpm check:api` fails when they are out of date:
