@@ -81,9 +81,12 @@ runs on your own hardware.
   OpenID Connect, organisations, teams, invitations, projects, role-based access, agent
   keys and an audit log. Scans arrive as zip uploads or as parsed stacks from an agent key;
   Dramatiq workers parse and evaluate them and report progress as server-sent events.
-  Scenarios, evaluations (estimate only), comparisons and CSV or JSON exports have
+  Scenarios, evaluations with load results, bottlenecks and sweeps, comparisons and CSV or JSON exports have
   endpoints. Prices are stored in PostgreSQL and refreshed on a schedule. See the
   [HTTP API reference](docs/reference/api.md).
+- **Scan agent.** `stackweight agent scan` parses a stack on your machine and sends only
+  the parsed result to a server with an agent key; standalone executables are built for
+  Linux, Windows and macOS. See the [agent guide](docs/getting-started/agent.md).
 - **Units.** Size and duration literals (`2KiB`, `500ms`) and the 730-hour month.
 - **Web app.** Sign-in with TOTP and single sign-on, invitations, account and organisation
   settings (members, invitations, teams, audit log), projects, access grants and agent keys,
@@ -194,8 +197,6 @@ proxy](docs/deploy/reverse-proxy.md) and [backups and upgrades](docs/deploy/back
 
 These are designed but not built yet:
 
-- A scan agent command that parses on your machine and uploads only the result (the
-  server's agent endpoint and agent keys exist).
 - Signed multi-architecture images on GHCR and a PyPI package, published from the first
   release.
 

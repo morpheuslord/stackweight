@@ -41,15 +41,17 @@ runs on your own hardware.
 - A sandboxed expression engine (CEL) for cost models and load definitions.
 - The server: accounts with TOTP and single sign-on, organisations, teams, projects,
   role-based access, agent keys, scan uploads parsed and priced by background workers,
-  scenarios and evaluations (estimate only), and prices stored in PostgreSQL.
-- The web app: sign-in, account, organisation and project settings against the server; the
-  scan workspace and definitions editor on sample data.
+  scenarios and evaluations with load results, bottlenecks and sweeps, definitions and
+  benchmarks, and prices stored in PostgreSQL.
+- A scan agent that parses on your machine and sends only the parsed result, also as
+  standalone executables.
+- The web app: sign-in, settings, uploads, the scan workspace, scenarios, the definitions
+  editor and benchmarks against the server, or every screen on sample data in mock mode.
 - A Docker Compose deployment for one machine, with an optional Caddy for HTTPS.
 
 ## Planned
 
-Load results in the server and on the command line, scans and estimates in the web app from
-the server, the scan agent command, and the first release on PyPI and GHCR.
+Load results on the command line, and the first release on PyPI and GHCR.
 
 ## Where to go next
 
