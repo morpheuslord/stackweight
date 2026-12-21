@@ -291,6 +291,59 @@ def test_spec_without_machine_type_or_region():
     assert est.line_items[0].reason == "unknown_input: region not set"
 
 
+def test_gcp_cloud_sql_tier_names_the_machine_type():
+    model = cost_model(
+        "google_sql_database_instance",
+        component("vcpu_hours", "spec.vcpu * 730.0", filters={"usagetype": "*BoxUsage*"}),
+    )
+    p = prices()
+    p.specs[("gcp", "db-custom-2-7680", "us-east-1")] = InstanceSpec(
+        vcpu=2, memory_gib=7.5, network_gbps=None, ebs_mbps=None
+    )
+    sql = resource(
+        "google_sql_database_instance.main",
+        attrs={"settings": [{"tier": "db-custom-2-7680", "disk_size": 10}]},
+    )
+    est = EstimateEngine(make_catalog([model]), p).estimate(SimpleGraph([sql]), {}, NO_ADJ)
+    assert est.line_items[0].quantity == Decimal("1460.0")
+
+
+@pytest.mark.parametrize(
+    ("attrs", "reason"),
+    [
+        ({"settings": []}, "google_sql_database_instance names no machine type"),
+        ({"settings": [{"disk_size": 10}]}, "google_sql_database_instance names no machine type"),
+        ({"settings": [{"tier": 7}]}, "google_sql_database_instance names no machine type"),
+        ({"settings": "not a block"}, "google_sql_database_instance names no machine type"),
+        (
+            {"settings": attr(None, Source.UNKNOWN, "settings come from a variable")},
+            "settings come from a variable",
+        ),
+        (
+            {"settings": [{"tier": "db-custom-9-9999"}]},
+            "no published size for db-custom-9-9999 in us-east-1",
+        ),
+    ],
+)
+def test_gcp_cloud_sql_tier_missing_or_unknown(attrs, reason):
+    model = cost_model("google_sql_database_instance", component("x", "spec.vcpu"))
+    sql = resource("google_sql_database_instance.main", attrs=attrs)
+    est = run([sql], models=[model])
+    assert est.line_items[0].reason == f"unknown_input: {reason}"
+
+
+def test_machine_type_attribute_wins_over_tier():
+    from stackweight.estimate.engine import machine_type_name
+
+    attrs = {"machine_type": "n2-standard-2", "settings": [{"tier": "db-custom-2-7680"}]}
+    assert machine_type_name("gcp", attrs) == "n2-standard-2"
+    assert machine_type_name("gcp", {"settings": [{"tier": "db-custom-2-7680"}]}) == (
+        "db-custom-2-7680"
+    )
+    assert machine_type_name("gcp", {}) is None
+    assert machine_type_name("oracle", {"machine_type": "x"}) is None
+
+
 def test_dotted_default_merged_into_block():
     model = cost_model(
         "aws_instance",

@@ -84,3 +84,40 @@ def test_read_spec_file(tmp_path: Path) -> None:
 def test_bad_spec_files(tmp_path: Path, text: str, match: str) -> None:
     with pytest.raises(PricingError, match=match):
         read_spec_file(write(tmp_path, text), "gcp")
+
+
+@pytest.mark.parametrize(
+    ("name", "vcpu", "memory_gib"),
+    [
+        ("db-custom-2-7680", 2, 7.5),
+        ("db-custom-1-3840", 1, 3.75),
+        ("db-custom-4-15360", 4, 15.0),
+        ("db-custom-96-624640", 96, 610.0),
+    ],
+)
+def test_cloud_sql_custom_tiers(name: str, vcpu: int, memory_gib: float) -> None:
+    assert published_spec("gcp", name) == InstanceSpec(
+        vcpu=vcpu, memory_gib=memory_gib, network_gbps=None, ebs_mbps=None
+    )
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "db-custom-2",
+        "db-custom-0-7680",
+        "db-custom-2-0",
+        "db-custom-2-7680-ext",
+        "db-custom-N4-2-8192",
+        "DB-CUSTOM-2-7680",
+        "db-custom-02-7680",
+        "db-f1-micro",
+        "db-n1-standard-2",
+    ],
+)
+def test_names_not_read_as_cloud_sql_custom_tiers(name: str) -> None:
+    assert published_spec("gcp", name) is None
+
+
+def test_custom_tier_pattern_is_gcp_only() -> None:
+    assert published_spec("azure", "db-custom-2-7680") is None

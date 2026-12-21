@@ -55,14 +55,51 @@ from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, Source, Unknown
 from stackweight.pricing.source import PriceSource
 
-__all__ = ["INSTANCE_TYPE_ATTRIBUTES", "EstimateEngine"]
+__all__ = ["INSTANCE_TYPE_ATTRIBUTES", "EstimateEngine", "machine_type_name"]
 
 INSTANCE_TYPE_ATTRIBUTES: Mapping[str, tuple[str, ...]] = {
     "aws": ("instance_type",),
     "azure": ("size", "sku", "vm_size"),
-    "gcp": ("machine_type",),
+    # settings.tier: the Cloud SQL tier, read from the first settings block.
+    "gcp": ("machine_type", "settings.tier"),
 }
-"""Attributes that name a machine type, read to look up ``spec`` for component expressions."""
+"""Attributes that name a machine type, read to look up ``spec`` for component expressions.
+
+A dotted name is a path into nested blocks; a block given as a list is read at index 0, so
+``settings.tier`` reads ``settings[0].tier``. The first name that is set wins.
+"""
+
+
+def machine_type_name(provider: str, attrs: Mapping[str, Any]) -> str | Unknown | None:
+    """Return the machine type a resource names, from its plain attribute values.
+
+    Args:
+        provider: The resource's provider.
+        attrs: Attribute values as :func:`~stackweight.catalog.activation.plain_attributes`
+            returns them.
+
+    Returns:
+        The first name in :data:`INSTANCE_TYPE_ATTRIBUTES` that holds text, the ``Unknown`` met
+        on the way to it, or ``None`` when no such attribute is set.
+    """
+    for name in INSTANCE_TYPE_ATTRIBUTES.get(provider, ()):
+        value = _at_path(attrs, name.split("."))
+        if isinstance(value, Unknown | str):
+            return value
+    return None
+
+
+def _at_path(value: object, path: list[str]) -> object:
+    for key in path:
+        if isinstance(value, list):
+            value = value[0] if value else None
+        if isinstance(value, Unknown):
+            return value
+        if not isinstance(value, Mapping):
+            return None
+        value = value.get(key)
+    return value
+
 
 _CATEGORY_ORDER = {"fixed": 0, "usage": 1, "hidden": 2}
 
@@ -213,16 +250,15 @@ class EstimateEngine:
     ) -> dict[str, Any] | Unknown:
         if not isinstance(region, str):
             return region if isinstance(region, Unknown) else Unknown.of("region not known")
-        for name in INSTANCE_TYPE_ATTRIBUTES.get(resource.provider, ()):
-            value = attrs.get(name)
-            if isinstance(value, Unknown):
-                return value
-            if isinstance(value, str):
-                spec = self._prices.instance_spec(resource.provider, value, region)
-                if spec is None:
-                    return Unknown.of(f"no published size for {value} in {region}")
-                return spec.model_dump()
-        return Unknown.of(f"{resource.type} names no machine type")
+        value = machine_type_name(resource.provider, attrs)
+        if value is None:
+            return Unknown.of(f"{resource.type} names no machine type")
+        if isinstance(value, Unknown):
+            return value
+        spec = self._prices.instance_spec(resource.provider, value, region)
+        if spec is None:
+            return Unknown.of(f"no published size for {value} in {region}")
+        return spec.model_dump()
 
 
 def _placement(value: str | None, attr: AttrValue) -> object:

@@ -23,7 +23,8 @@ from pydantic import BaseModel, ConfigDict
 
 from stackweight.benchmarks.model import CapacityFigure
 from stackweight.benchmarks.source import BenchmarkSource
-from stackweight.estimate.engine import INSTANCE_TYPE_ATTRIBUTES
+from stackweight.catalog.activation import plain_attributes
+from stackweight.estimate.engine import machine_type_name
 from stackweight.load.operations import DIMENSION_UNITS, Dimension
 from stackweight.load.routing import DemandFigure, RoutingResult
 from stackweight.load.trace import TraceStore
@@ -118,10 +119,9 @@ def instance_spec_of(
     """Return the published size of the machine type ``resource`` names, if known."""
     if region is None:
         return None
-    for name in INSTANCE_TYPE_ATTRIBUTES.get(resource.provider, ()):
-        attr = resource.attributes.get(name)
-        if attr is not None and not attr.is_unknown and isinstance(attr.value, str):
-            return prices.instance_spec(resource.provider, attr.value, region)
+    name = machine_type_name(resource.provider, plain_attributes(resource.attributes))
+    if isinstance(name, str):
+        return prices.instance_spec(resource.provider, name, region)
     return None
 
 

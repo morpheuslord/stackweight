@@ -192,3 +192,22 @@ def test_bands_boundaries(value: float | None, band: str) -> None:
 
 def test_band_not_assessable() -> None:
     assert band_of(0.1, assessable=False) == "not_assessable"
+
+
+def test_instance_spec_of_reads_the_cloud_sql_tier() -> None:
+    from support.estimating import resource
+
+    from stackweight.load.capacity import instance_spec_of
+
+    spec = InstanceSpec(vcpu=2, memory_gib=7.5, network_gbps=None, ebs_mbps=None)
+    prices = MemoryPrices()
+    prices.specs[("gcp", "db-custom-2-7680", "us-central1")] = spec
+    sql = resource(
+        "google_sql_database_instance.main",
+        attrs={"settings": [{"tier": "db-custom-2-7680"}]},
+        region="us-central1",
+    )
+    assert instance_spec_of(sql, "us-central1", prices) == spec
+    assert instance_spec_of(sql, None, prices) is None
+    plain = resource("google_sql_database_instance.other", attrs={}, region="us-central1")
+    assert instance_spec_of(plain, "us-central1", prices) is None

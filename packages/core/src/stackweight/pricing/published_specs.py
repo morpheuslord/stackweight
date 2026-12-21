@@ -9,10 +9,14 @@ page its figures were copied from and the day it was read.
 
 Azure size names are matched without regard to case, as Azure does; GCP names are matched as
 written (they are lower case).
+
+Cloud SQL custom tiers need no file: their name carries the size (see
+:func:`cloud_sql_custom_spec`).
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from datetime import date
 from functools import cache
@@ -29,6 +33,7 @@ from stackweight.yamlsafe import YamlLoadError, load_yaml
 __all__ = [
     "DATA_DIR",
     "PUBLISHED_PROVIDERS",
+    "cloud_sql_custom_spec",
     "load_published_specs",
     "published_spec",
     "read_spec_file",
@@ -41,6 +46,15 @@ PUBLISHED_PROVIDERS: Final = ("azure", "gcp")
 """Providers whose machine sizes come from the data files."""
 
 type _Provider = Literal["azure", "gcp"]
+
+# Cloud SQL Enterprise edition custom machine types are named db-custom-{CPUs}-{Memory}, as
+# "Choose a machine series" states (https://docs.cloud.google.com/sql/docs/mysql/machine-series-overview,
+# read 2026-12-21). The memory part is in MB, where Cloud SQL counts 1 GB as 1024 MB: "Create
+# instances" (https://docs.cloud.google.com/sql/docs/postgres/create-instance) gives the tier
+# db-custom-2-7680 for two vCPUs with --memory=7680MB, and a minimum of "3.75 GB (3840 MB)".
+# Only that exact form is read; N4 names (db-custom-N4-...) and any suffix are left out.
+_CLOUD_SQL_CUSTOM: Final = re.compile(r"db-custom-([1-9][0-9]*)-([1-9][0-9]*)")
+_MIB_PER_GIB: Final = 1024
 
 
 class _Size(BaseModel):
@@ -118,6 +132,32 @@ def load_published_specs(provider: str) -> Mapping[str, InstanceSpec]:
     return MappingProxyType(read_spec_file(DATA_DIR / provider / "instance_specs.yaml", provider))
 
 
+def cloud_sql_custom_spec(name: str) -> InstanceSpec | None:
+    """Read the size from a Cloud SQL custom tier name such as ``db-custom-2-7680``.
+
+    Args:
+        name: The tier, ``db-custom-<vCPUs>-<memory in MB>``.
+
+    Returns:
+        The vCPUs and memory the name states, or ``None`` when ``name`` is not in that form.
+    """
+    match = _CLOUD_SQL_CUSTOM.fullmatch(name)
+    if match is None:
+        return None
+    return InstanceSpec(
+        vcpu=int(match[1]),
+        memory_gib=int(match[2]) / _MIB_PER_GIB,
+        network_gbps=None,
+        ebs_mbps=None,
+    )
+
+
 def published_spec(provider: str, name: str) -> InstanceSpec | None:
-    """Return the published size of machine type ``name``, or ``None`` when not listed."""
-    return load_published_specs(provider).get(_key(provider, name))
+    """Return the published size of machine type ``name``, or ``None`` when not listed.
+
+    GCP names not in the size file are also read as Cloud SQL custom tiers.
+    """
+    found = load_published_specs(provider).get(_key(provider, name))
+    if found is None and provider == "gcp":
+        return cloud_sql_custom_spec(name)
+    return found
