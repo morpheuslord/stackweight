@@ -8,7 +8,7 @@ is built on a developer machine. Each artifact can be verified before you use it
 | Artifact | Where | How to verify |
 |---|---|---|
 | Wheel and sdist | PyPI (`stackweight`) | PEP 740 attestations from Trusted Publishing |
-| Wheel, sdist and `SHA256SUMS` | GitHub release assets | Sigstore signature bundles (`*.sigstore.json`) and build provenance attestations, then checksums |
+| Wheel, sdist, agent executables and `SHA256SUMS` | GitHub release assets | Sigstore signature bundles (`*.sigstore.json`) and build provenance attestations, then checksums |
 | Server and web images | GHCR (`ghcr.io/morpheuslord/stackweight-server`, `stackweight-web`) | cosign keyless signature, SBOM and provenance attestations |
 | Source | Signed git tag `vX.Y.Z` | `git tag -v` |
 
@@ -37,6 +37,44 @@ python -m sigstore verify github stackweight-0.0.1a1-py3-none-any.whl \
   --cert-identity "https://github.com/morpheuslord/stackweight/.github/workflows/release.yml@refs/tags/v0.0.1a1" \
   --repository morpheuslord/stackweight
 ```
+
+## Verify an agent executable
+
+The standalone agents (`stackweight-agent-linux-x86_64`, `stackweight-agent-linux-aarch64`,
+`stackweight-agent-windows-x86_64.exe`, `stackweight-agent-macos-aarch64`) are built by
+PyInstaller on GitHub-hosted runners in the release workflow. Each one is listed in
+`SHA256SUMS`, has a `.sigstore.json` bundle, and is covered by the build provenance
+attestation.
+
+```sh
+gh release download v0.0.1a1 --repo morpheuslord/stackweight \
+  --pattern 'stackweight-agent-linux-x86_64*' --pattern SHA256SUMS
+gh attestation verify stackweight-agent-linux-x86_64 --repo morpheuslord/stackweight
+sha256sum --check --ignore-missing SHA256SUMS
+chmod +x stackweight-agent-linux-x86_64
+./stackweight-agent-linux-x86_64 --version
+```
+
+Without the GitHub CLI, check the Sigstore bundle:
+
+```sh
+python -m pip install sigstore
+python -m sigstore verify github stackweight-agent-linux-x86_64 \
+  --cert-identity "https://github.com/morpheuslord/stackweight/.github/workflows/release.yml@refs/tags/v0.0.1a1" \
+  --repository morpheuslord/stackweight
+```
+
+On Windows, compare the checksum in PowerShell:
+
+```powershell
+(Get-FileHash .\stackweight-agent-windows-x86_64.exe -Algorithm SHA256).Hash.ToLower()
+Select-String stackweight-agent-windows-x86_64.exe SHA256SUMS
+```
+
+The executables are not signed with an Authenticode or Apple Developer certificate, so
+Windows SmartScreen and macOS Gatekeeper may warn before the first run. The Sigstore
+signature and the provenance attestation are what show that a file came from this
+repository's release workflow.
 
 ## Verify the PyPI package
 

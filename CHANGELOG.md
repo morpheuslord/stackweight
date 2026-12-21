@@ -175,6 +175,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
   be priced.
 - CI checks the licence of every Python and web runtime dependency, and
   `THIRD_PARTY_NOTICES.md` lists the weak copyleft components and how they are used.
+- Scan agent: `stackweight agent login`, `scan` and `status` parse a stack locally and send
+  only the gzip `ParsedStack` to a server's agent endpoint, with a `--dry-run` that writes
+  what would be sent. Settings come from flags, environment variables or `agent.toml`.
+- Standalone agent executables built with PyInstaller for Linux (x86_64, aarch64), Windows
+  (x86_64) and macOS (Apple silicon), smoke tested in CI and published with each release.
+- `docs/getting-started/agent.md` with GitHub Actions and GitLab CI examples.
 
 ### Fixed
 
@@ -190,6 +196,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 
 ### Security
 
+- The agent key is read from `STACKWEIGHT_AGENT_KEY`, a key file or the operating system
+  keyring and is never written to the configuration file or printed. The agent requires
+  HTTPS (plain HTTP only for localhost with `--allow-http`), does not follow redirects,
+  uses bounded timeouts and does not resend a submission that may have arrived.
+- Agent executables are listed in `SHA256SUMS`, signed with Sigstore and covered by the
+  release's build provenance attestation.
 - CI tools (Semgrep, pip-audit, twine) are installed from hash-pinned requirement files with
   `--require-hashes`, and the Gitleaks image is pinned by digest.
 - Security policy states supported versions, response and fix times, disclosure and scope.

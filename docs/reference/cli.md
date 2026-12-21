@@ -230,6 +230,75 @@ problem on standard error, as `WHERE: MESSAGE`, and exit code 1. The repository'
 `stackweight benchmarks validate --write-sources docs/benchmarks/SOURCES.md`; a test fails
 when it is out of date.
 
+## `stackweight agent login`
+
+```text
+stackweight agent login [--url URL] [--project ID] [--ca-bundle FILE] [--allow-http] [--store-key]
+```
+
+Saves the server URL, the project id and the connection options in `agent.toml` in the
+per-user configuration directory, or in the file named by `STACKWEIGHT_AGENT_CONFIG`. The
+file is readable by the current user only and never holds the agent key. A value not given
+is kept from the existing file or taken from the environment. See [Scan with the
+agent](../getting-started/agent.md) for a walk-through.
+
+| Option | Meaning |
+|---|---|
+| `--url URL` | Server URL. It must use `https://` |
+| `--project ID` | Project id, a UUID as shown on the project page |
+| `--ca-bundle FILE` | PEM file of certificate authorities to trust instead of the system ones |
+| `--allow-http` | Allow `http://` for a server on `localhost`, `127.0.0.0/8` or `::1`. Refused for any other host |
+| `--store-key` | Ask for the agent key without showing it, and store it in the operating system keyring under the server URL |
+
+Exit code 0 when saved; 2 when the URL or project is missing or not valid, the key is not
+in the `swk_<id>_<secret>` format, or no keyring is usable.
+
+## `stackweight agent scan`
+
+```text
+stackweight agent scan PATH [--project ID] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--dry-run] [--out FILE] [--url URL] [--ca-bundle FILE] [--allow-http]
+```
+
+Parses the stack as `stackweight parse` does and submits the `ParsedStack` as a new scan of
+the project. Only the parsed result is sent, never file contents.
+
+| Argument or option | Required | Meaning |
+|---|---|---|
+| `PATH` | yes | A stack directory or a `.zip` archive |
+| `--project ID` | no | Project id; overrides the environment and the configuration file |
+| `--var-file`, `--var`, `--workspace`, `--extra-var` | no | As for `stackweight parse` |
+| `--dry-run` | no | Parse only. Nothing is sent and no URL or key is needed |
+| `--out FILE` | no | Also write the `ParsedStack` JSON that is sent (or would be) to `FILE` |
+| `--url`, `--ca-bundle`, `--allow-http` | no | As for `agent login`, for this run only |
+
+Each setting is taken from the command line first, then the environment
+(`STACKWEIGHT_AGENT_URL`, `STACKWEIGHT_AGENT_PROJECT`, `STACKWEIGHT_AGENT_CA_BUNDLE`), then
+the configuration file. The key is taken from `STACKWEIGHT_AGENT_KEY`, then the file named
+by `STACKWEIGHT_AGENT_KEY_FILE`, then the keyring, then a hidden prompt when running on a
+terminal outside CI. It is never printed.
+
+Output: `sent N resources, N unknowns, N warnings` and
+`scan ID queued: URL/api/v1/scans/ID` on standard output. With `--dry-run`:
+`dry run: parsed ...; N bytes compressed; nothing was sent`.
+
+| Exit code | When |
+|---|---|
+| 0 | The scan was accepted, or the dry run finished |
+| 1 | The stack cannot be read, or `--out` cannot be written |
+| 2 | Usage or configuration error: no URL, project or key, a key in the wrong format, or a URL that is not allowed |
+| 3 | The server could not be reached or refused the request (for example an expired key, a payload over the size limit, or too many submissions); the reason is printed |
+
+## `stackweight agent status`
+
+```text
+stackweight agent status [--project ID] [--url URL] [--ca-bundle FILE] [--allow-http]
+```
+
+Prints the configuration file path, the server, the project and where the key came from,
+then calls `GET /api/v1/agent/whoami` and prints the key's name, its project and its expiry.
+Warns on standard error when the key belongs to another project than the configured one or
+expires within 14 days. Exit codes as for `agent scan`.
+
 ## Exit codes
 
 | Code | Meaning |

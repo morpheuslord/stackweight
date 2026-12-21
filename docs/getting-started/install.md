@@ -27,6 +27,7 @@ uv run stackweight --version
 | `stackweight prices fetch`, `import`, `verify` | Builds and checks price snapshot files |
 | `stackweight estimate PATH --prices FILE` | Estimates a stack's monthly cost from price snapshots |
 | `stackweight catalog validate`, `coverage` | Checks the cost catalog and reports what it covers |
+| `stackweight agent login`, `scan`, `status` | Parses a stack here and sends only the result to a server ([agent guide](agent.md)) |
 
 See the [command-line reference](../reference/cli.md) for every option.
 [Parse a Terraform stack](terraform.md) covers parsing from Python, and
