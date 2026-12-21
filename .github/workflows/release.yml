@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   verify:
-    name: Verify tag matches version
+    name: Verify the tag and run the tests
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -35,7 +35,35 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: grep -q "^## \[${TAG#v}\]" CHANGELOG.md
-      - run: uv run --frozen pytest packages/core/tests tests -q -m "not perf"
+      # The same test steps as the CI workflow (ci.yml): core, server and web app.
+      - name: Core tests
+        run: uv run --frozen pytest packages/core/tests tests -q -m "not perf"
+      # PostgreSQL 16 and Redis 7 start through testcontainers on the runner's Docker daemon.
+      - name: Pull database images
+        run: docker pull postgres:16-alpine && docker pull redis:7-alpine
+      - name: Server tests
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: "true"
+        run: uv run --frozen pytest apps/server/tests -q
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: apps/web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Web app tests, type check and dependency audit
+        working-directory: apps/web
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_STACKWEIGHT_MOCK: "1"
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir tools/openapi install --frozen-lockfile
+          pnpm check:api
+          pnpm lint
+          pnpm typecheck
+          pnpm test
+          pnpm audit --prod --audit-level high
 
   build-agents:
     name: Build agent executables
