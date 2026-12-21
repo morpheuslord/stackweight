@@ -1,4 +1,7 @@
-"""Catalog and schema commands: ``catalog validate``, ``catalog coverage``, ``schema export``."""
+"""Catalog and schema commands: ``catalog validate``, ``catalog coverage``, ``schema export``.
+
+``schema export-definitions`` writes the definition file schema the web script editor uses.
+"""
 
 from __future__ import annotations
 
@@ -10,9 +13,12 @@ import typer
 from stackweight.catalog.coverage import coverage_report, provider_types
 from stackweight.catalog.loader import Catalog
 from stackweight.errors import StackweightError
+from stackweight.schema.definitions import write_definitions_schema
 from stackweight.schema.export import write_schema
 
-schema_app = typer.Typer(help="Work with the published ParsedStack schema.", no_args_is_help=True)
+schema_app = typer.Typer(
+    help="Work with the published ParsedStack and definition file schemas.", no_args_is_help=True
+)
 catalog_app = typer.Typer(help="Check and report on the cost catalog.", no_args_is_help=True)
 
 CatalogDir = Annotated[
@@ -31,6 +37,15 @@ def export_schema(
 ) -> None:
     """Write the ParsedStack JSON Schema to PATH."""
     write_schema(path)
+    typer.echo(f"wrote {path}")
+
+
+@schema_app.command("export-definitions")
+def export_definitions_schema(
+    path: Annotated[Path, typer.Argument(help="File to write the JSON Schema to.")],
+) -> None:
+    """Write the definition file JSON Schema to PATH, for the web script editor."""
+    write_definitions_schema(path)
     typer.echo(f"wrote {path}")
 
 

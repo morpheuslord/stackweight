@@ -1,0 +1,402 @@
+{
+  "$defs": {
+    "ActionDef": {
+      "additionalProperties": false,
+      "description": "Something the business does, at a rate, causing operations.",
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "latency_ms": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Amount"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ops": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Amount"
+          },
+          "minProperties": 1,
+          "title": "Ops",
+          "type": "object"
+        },
+        "rate": {
+          "minLength": 1,
+          "title": "Rate",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rate",
+        "ops"
+      ],
+      "title": "ActionDef",
+      "type": "object"
+    },
+    "Amount": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "DriverDef": {
+      "additionalProperties": false,
+      "description": "A business input: a count (``users``) or a rate (``messages_per_user``).\n\nA rate with ``per`` is per entity of that count driver (``20 per users per day``); a rate\nwithout ``per`` is absolute.",
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "every": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Every"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "enum": [
+            "count",
+            "rate"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "per": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Per"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "value": {
+          "$ref": "#/$defs/NonNegative"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "title": "DriverDef",
+      "type": "object"
+    },
+    "Every": {
+      "enum": [
+        "second",
+        "minute",
+        "hour",
+        "day",
+        "month"
+      ],
+      "type": "string"
+    },
+    "HopDef": {
+      "additionalProperties": false,
+      "description": "A following hop of a relation: the operation continues to these targets.",
+      "properties": {
+        "split": {
+          "$ref": "#/$defs/Split",
+          "default": "even"
+        },
+        "then": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HopDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "to": {
+          "$ref": "#/$defs/Target"
+        },
+        "weights": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/NonNegative"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weights"
+        }
+      },
+      "required": [
+        "to"
+      ],
+      "title": "HopDef",
+      "type": "object"
+    },
+    "NonNegative": {
+      "type": "number"
+    },
+    "RelationDef": {
+      "additionalProperties": false,
+      "description": "Routes one operation to the resources that handle it.",
+      "properties": {
+        "bytes_each": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Amount"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "miss_ratio": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Miss Ratio"
+        },
+        "miss_to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Target"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "op": {
+          "title": "Op",
+          "type": "string"
+        },
+        "replicate_to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Target"
+            },
+            {
+              "items": {
+                "$ref": "#/$defs/Target"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Replicate To"
+        },
+        "split": {
+          "$ref": "#/$defs/Split",
+          "default": "even"
+        },
+        "then": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HopDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Target"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "via": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Via"
+        },
+        "weights": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/NonNegative"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weights"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "title": "RelationDef",
+      "type": "object"
+    },
+    "SelectorDef": {
+      "additionalProperties": false,
+      "description": "A target chosen by resource type and tag values.",
+      "properties": {
+        "tags": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "object"
+        },
+        "type": {
+          "minLength": 1,
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "SelectorDef",
+      "type": "object"
+    },
+    "Split": {
+      "enum": [
+        "even",
+        "weighted",
+        "by_zone",
+        "all"
+      ],
+      "type": "string"
+    },
+    "Target": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/SelectorDef"
+        }
+      ]
+    }
+  },
+  "$id": "https://github.com/morpheuslord/stackweight/schemas/definitions.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Drivers, actions and relations of a Stackweight definition set, version 1.",
+  "properties": {
+    "actions": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ActionDef"
+      },
+      "title": "Actions",
+      "type": "object"
+    },
+    "drivers": {
+      "additionalProperties": {
+        "$ref": "#/$defs/DriverDef"
+      },
+      "title": "Drivers",
+      "type": "object"
+    },
+    "relations": {
+      "items": {
+        "$ref": "#/$defs/RelationDef"
+      },
+      "title": "Relations",
+      "type": "array"
+    },
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version"
+  ],
+  "title": "Stackweight definitions",
+  "type": "object"
+}

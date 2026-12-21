@@ -28,6 +28,23 @@ Writes the `ParsedStack` JSON Schema (draft 2020-12, generated from the Pydantic
 Output: the schema as JSON, and the line `wrote PATH` on standard output. Exit code 0 on
 success.
 
+## `stackweight schema export-definitions PATH`
+
+Writes the JSON Schema of a definition file (draft 2020-12, generated from the
+`DefinitionDoc` model) to `PATH`. Parent directories are created. The web script editor uses
+the checked-in copy at `apps/web/lib/definitions/schema.json`, and a core test fails when that
+copy is out of date:
+
+```bash
+uv run stackweight schema export-definitions apps/web/lib/definitions/schema.json
+```
+
+The schema checks shape only (field names, types, value ranges). Cross-field checks such as
+driver references and operation names come from the server's validation.
+
+Output: the schema as JSON, and the line `wrote PATH` on standard output. Exit code 0 on
+success.
+
 ## `stackweight catalog validate`
 
 ```text
