@@ -51,8 +51,11 @@ WEAK_COPYLEFT = {
 """Packages under a weak copyleft licence, reviewed and used unmodified as libraries."""
 
 PLATFORM_ONLY: dict[str, str] = {
-    # Installed only on Windows (keyring backend); not present on the Linux CI runner.
+    # Installed only on Windows, so absent on the Linux CI runner; licences read from each
+    # project's own metadata.
+    "colorama": "BSD-3-Clause",
     "pywin32-ctypes": "BSD-3-Clause",
+    "tzdata": "Apache-2.0",
 }
 """Packages installed only on another platform, with the licence read from their project."""
 
