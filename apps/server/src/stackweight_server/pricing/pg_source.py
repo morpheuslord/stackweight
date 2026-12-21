@@ -22,6 +22,7 @@ import psycopg
 from psycopg import sql
 
 from stackweight.pricing.matcher import filters_match
+from stackweight.pricing.published_specs import PUBLISHED_PROVIDERS, published_spec
 from stackweight.pricing.source import InstanceSpec, PricePoint, PriceQuery
 
 __all__ = ["NO_SNAPSHOT", "PgPriceSource", "filter_condition"]
@@ -301,9 +302,14 @@ class PgPriceSource:
     def instance_spec(self, provider: str, instance_type: str, region: str) -> InstanceSpec | None:
         """Return the published size of an instance type.
 
-        AWS sizes come from the EC2 price rows' attributes. Azure and GCP price lists do not
-        carry machine sizes, so ``None`` is returned for them until the catalog lists them.
+        AWS sizes come from the EC2 price rows' attributes for ``region``. Azure and GCP price
+        lists carry no machine sizes, so theirs come from the published size files shipped
+        with the core package (:func:`~stackweight.pricing.published_specs.published_spec`);
+        they do not depend on the region or on a price snapshot. Other providers, and names
+        no source lists, give ``None``.
         """
+        if provider in PUBLISHED_PROVIDERS:
+            return published_spec(provider, instance_type)
         if provider != "aws":
             return None
         snapshot = self.snapshot_id(provider)

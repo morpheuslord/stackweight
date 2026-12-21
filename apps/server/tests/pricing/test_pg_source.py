@@ -139,7 +139,7 @@ def test_provider_without_snapshot(source: PgPriceSource) -> None:
     assert source.snapshot_id("gcp") == NO_SNAPSHOT
     query = _query({}).model_copy(update={"provider": "gcp"})
     assert source.find(query) == []
-    assert source.instance_spec("gcp", "n2-standard-2", "us-central1") is None
+    assert source.instance_spec("oracle", "VM.Standard3.Flex", "us-ashburn-1") is None
 
 
 def test_results_are_cached(source: PgPriceSource) -> None:
@@ -162,3 +162,32 @@ def test_aws_instance_spec(source: PgPriceSource) -> None:
         {"vcpu": "4", "memory": "16 GiB", "networkPerformance": "12.5 Gigabit"}
     )
     assert sustained is not None and sustained.network_gbps == 12.5
+
+
+@pytest.mark.parametrize(
+    ("provider", "name", "expected"),
+    [
+        ("gcp", "n2-standard-2", (2, 8.0)),
+        ("gcp", "e2-highcpu-4", (4, 4.0)),
+        ("azure", "Standard_D2s_v5", (2, 8.0)),
+        ("azure", "standard_d4s_v5", (4, 16.0)),
+    ],
+)
+def test_published_instance_spec_without_snapshot(
+    source: PgPriceSource, provider: str, name: str, expected: tuple[int, float]
+) -> None:
+    # Azure and GCP price lists carry no machine sizes; the published size files answer,
+    # whether or not the provider has an active price snapshot, and in any region.
+    assert source.snapshot_id(provider) == NO_SNAPSHOT
+    spec = source.instance_spec(provider, name, "anywhere")
+    assert spec is not None
+    assert (spec.vcpu, spec.memory_gib, spec.network_gbps, spec.ebs_mbps) == (
+        *expected,
+        None,
+        None,
+    )
+
+
+def test_published_instance_spec_unknown_name(source: PgPriceSource) -> None:
+    assert source.instance_spec("gcp", "n2-standard-3", "us-central1") is None
+    assert source.instance_spec("azure", "Standard_Nope_v9", "westeurope") is None
