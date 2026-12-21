@@ -123,7 +123,7 @@ export function EntryTable({ entries, caption, trailing, note }: EntryTableProps
                   <td className="px-3 py-3">
                     <MethodMark method={e.method} />
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="py-3 pr-4 pl-3">
                     {e.source.url ? (
                       <a
                         href={e.source.url}
@@ -140,7 +140,7 @@ export function EntryTable({ entries, caption, trailing, note }: EntryTableProps
                     ) : (
                       <span className="text-caption text-ink">{e.source.title}</span>
                     )}
-                    <span className="mt-0.5 block text-micro text-ink-3">
+                    <span className="mt-0.5 block text-micro break-words text-ink-3">
                       {host ? `${host}, ` : ""}retrieved {dateText(e.source.retrieved)}
                     </span>
                   </td>

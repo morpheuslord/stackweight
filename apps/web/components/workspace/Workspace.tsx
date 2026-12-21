@@ -21,7 +21,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
   const [lenses, setLenses] = useState<LensId[]>(["load"]);
   const [combine, setCombine] = useState(false);
   const [selected, setSelected] = useState<string | null>("aws_db_instance.main");
-  const [dockOpen, setDockOpen] = useState(true);
+  const [dockOpen, setDockOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
   const { editor } = w;

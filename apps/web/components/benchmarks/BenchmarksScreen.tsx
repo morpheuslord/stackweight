@@ -71,9 +71,9 @@ function FilterBar({
     <div
       role="search"
       aria-label="Filter benchmark entries"
-      className="flex flex-wrap items-center gap-2"
+      className="grid items-center gap-2 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]"
     >
-      <div className="relative min-w-[220px] flex-1">
+      <div className="relative">
         <Search
           aria-hidden
           size={14}
@@ -99,7 +99,6 @@ function FilterBar({
       <Select
         id="bench-provider"
         value={value.provider}
-        className="w-auto"
         onChange={(e) => {
           onChange({ ...value, provider: e.target.value });
         }}
@@ -117,7 +116,6 @@ function FilterBar({
       <Select
         id="bench-dimension"
         value={value.dimension}
-        className="w-auto"
         onChange={(e) => {
           onChange({ ...value, dimension: e.target.value });
         }}
@@ -135,7 +133,6 @@ function FilterBar({
       <Select
         id="bench-method"
         value={value.method}
-        className="w-auto"
         onChange={(e) => {
           onChange({ ...value, method: e.target.value });
         }}

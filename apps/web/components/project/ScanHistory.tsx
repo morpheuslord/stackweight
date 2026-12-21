@@ -80,8 +80,10 @@ export function ScanHistory({ base, scans }: { base: string; scans: ScanSummary[
                   <span className="text-ink-3">n/a</span>
                 )}
               </td>
-              <td className="px-4 py-2.5 text-ink-2">{ago(s.created_at, now())}</td>
-              <td className="px-4 py-2.5 text-ink-2">{s.created_by}</td>
+              <td className="px-4 py-2.5 whitespace-nowrap text-ink-2">
+                {ago(s.created_at, now())}
+              </td>
+              <td className="px-4 py-2.5 whitespace-nowrap text-ink-2">{s.created_by}</td>
             </tr>
           ))}
         </tbody>

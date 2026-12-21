@@ -12,7 +12,7 @@ const SLABS = [
 export function SectionDrawing() {
   return (
     <svg
-      viewBox="0 0 560 420"
+      viewBox="-10 0 610 420"
       className="h-auto w-full max-w-[560px]"
       aria-hidden
       focusable="false"

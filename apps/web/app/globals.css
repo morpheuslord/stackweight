@@ -176,3 +176,14 @@
     transform: none;
   }
 }
+
+/* React Flow's credit sits on the drafting table like a drawing's title note. */
+.react-flow .react-flow__attribution {
+  background: transparent;
+  padding: 2px 8px;
+  font-size: 10px;
+  color: var(--ink-3);
+}
+.react-flow .react-flow__attribution a {
+  color: inherit;
+}

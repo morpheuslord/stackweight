@@ -20,7 +20,7 @@ export function LoadEdge(props: EdgeProps<FlowEdge>) {
           stroke: color,
           strokeWidth: style.width ?? 1.25,
           strokeDasharray: style.dashed || props.data?.kind === "reference" ? "6 4" : undefined,
-          opacity: style.faded ? 0.22 : 1,
+          opacity: style.faded ? 0.22 : 0.85,
           transition: "stroke-width var(--dur-meter) var(--ease-out), opacity var(--dur-meter)",
         }}
       />

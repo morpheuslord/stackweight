@@ -92,17 +92,23 @@ export function AgentSetup({
           </Button>
         </form>
       ) : null}
-      <div className="relative">
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-caption font-medium text-ink-2">Agent commands</span>
+          <CopyButton text={text} label="Copy commands" size="sm" variant="secondary" />
+        </div>
         <CodeBlock label="Agent commands">
           {text.split("\n").map((line) => (
-            <span key={line} className={line.startsWith("#") ? "block text-code-muted" : "block"}>
+            <span
+              key={line}
+              className={
+                line.startsWith("#") ? "block whitespace-pre-wrap text-code-muted" : "block"
+              }
+            >
               {line}
             </span>
           ))}
         </CodeBlock>
-        <div className="absolute top-2 right-2">
-          <CopyButton text={text} label="Copy commands" size="sm" variant="secondary" />
-        </div>
       </div>
       <p className="text-caption text-ink-3">
         {project.last_agent_contact

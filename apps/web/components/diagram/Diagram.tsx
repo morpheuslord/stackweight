@@ -36,6 +36,9 @@ const nodeTypes: NodeTypes = {
   external: ExternalNodeView,
 };
 const edgeTypes: EdgeTypes = { load: LoadEdge };
+/** The lowest zoom the diagram opens at; a larger stack opens centred and can be panned. */
+const INITIAL_MIN_ZOOM = 0.6;
+
 const SELECTABLE = new Set<string | undefined>(["resource", "derived", "external"]);
 
 export interface DiagramProps {
@@ -93,7 +96,8 @@ function DiagramInner({
   useEffect(() => {
     if (laid)
       requestAnimationFrame(() => {
-        void flowApi.fitView({ padding: 0.06, duration: 0 });
+        // Open at a zoom where names and meters stay readable; Fit shows the whole stack.
+        void flowApi.fitView({ padding: 0.06, duration: 0, minZoom: INITIAL_MIN_ZOOM });
       });
   }, [laid, flowApi]);
 

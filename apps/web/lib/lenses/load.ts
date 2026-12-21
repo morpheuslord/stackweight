@@ -3,7 +3,7 @@ import { bandOf } from "./bands";
 import type { Lens, LensStyles } from "./types";
 
 export const MIN_EDGE = 1.25;
-export const MAX_EDGE = 7;
+export const MAX_EDGE = 5;
 
 /** Load: edge width by operations per second, node bar by utilisation at peak with its band. */
 export const loadLens: Lens = (evaluation) => {

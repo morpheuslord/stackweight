@@ -40,7 +40,7 @@ export function Switch({
       >
         <span
           className={cn(
-            "absolute top-[2px] size-3 rounded-full transition-transform duration-[var(--dur-quick)]",
+            "absolute top-[2px] left-0 size-3 rounded-full transition-transform duration-[var(--dur-quick)]",
             checked ? "translate-x-[14px] bg-on-accent" : "translate-x-[2px] bg-ink-3",
           )}
         />
