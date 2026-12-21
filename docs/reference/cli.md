@@ -209,6 +209,49 @@ not priced), and a usage entry whose address is not in the stack.
 | 1 | The stack cannot be read (no Terraform or Ansible files, a rejected zip, a file that is neither a zip nor a `ParsedStack`), a snapshot is damaged or two snapshots are for one provider, the usage or adjustments file is not valid, the catalog has problems, or the output cannot be written |
 | 2 | Usage error: `PATH` or a `--prices` file does not exist, `--prices` is missing, or `--format` is not `table` or `json` |
 
+## `stackweight evaluate`
+
+```text
+stackweight evaluate PATH --prices FILE... --definitions FILE [--scenario FILE] [--usage FILE] [--adjustments FILE] [--benchmarks DIR] [--sweep] [--top N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]...
+```
+
+Evaluates cost, load and bottlenecks of a stack under one scenario. The stack is read as
+`stackweight estimate` reads it. The scenario is applied, the load engine turns the
+definition file's drivers into demand per resource and compares it with the benchmark
+library's capacities, then the stack is priced with the usage the load produced. See
+[Evaluate load and bottlenecks](../getting-started/load.md) for a walk-through.
+
+| Argument or option | Required | Meaning |
+|---|---|---|
+| `PATH` | yes | A stack directory, a `.zip` archive, or a `ParsedStack` JSON file written by `stackweight parse` |
+| `--prices FILE` | yes | Price snapshot file. Repeat for several providers |
+| `--definitions FILE` | yes | Load definition file: drivers, actions and relations in YAML |
+| `--scenario FILE` | no | YAML or JSON scenario with `name`, `overrides`, `toggles`, `added_resources`, `attribute_fills`, `variable_fills`, `load_inputs` and `pricing`. Without it the baseline (no changes) is evaluated; a file with no `name` is called `scenario` |
+| `--usage FILE` | no | Usage figures as for `estimate`. Each figure replaces the load's figure for the same address and key, at every sweep scale |
+| `--adjustments FILE` | no | Pricing adjustments as for `estimate`. Replaces the scenario's `pricing` |
+| `--benchmarks DIR` | no | Load every `*.yaml` benchmark file under `DIR` instead of the shipped library |
+| `--sweep` | no | Also evaluate cost and peak use at 20 driver scales from 0.1x to 5x |
+| `--top N` | no | Bottlenecks listed in the table (default 10). JSON lists all of them |
+| `--format` | no | `table` (default) or `json`. JSON is the canonical evaluation without its wall time: sorted keys, the same byte for byte for the same inputs |
+| `--out FILE` | no | Write the output to `FILE`; standard output then gets `wrote FILE: total X USD per month, top bottleneck ADDRESS DIMENSION at P%` |
+| `--catalog DIRECTORY` | no | As for `estimate` |
+| `--var-file`, `--var`, `--workspace`, `--extra-var` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
+
+The table shows the scenario name, the total, range, display currency and coverage as
+`estimate` prints them, then the bottlenecks (rank, resource, dimension, peak use, and the
+saturation scale: the multiple of today's drivers at which peak use reaches 100%), the
+unserved demand with its reason, the not-assessable resource dimensions counted by reason,
+load warnings, the sweep when asked for, and the snapshot id per provider.
+
+Warnings on standard error: definition warnings as `warning: definitions PATH: MESSAGE`, a
+provider with no snapshot, and a usage entry whose address is not in the stack.
+
+| Exit code | When |
+|---|---|
+| 0 | The evaluation was written |
+| 1 | As for `estimate`, and also: the definition file has errors (each is printed as `error: definitions PATH: MESSAGE`), the scenario file is not valid or names an address the stack does not have, or the benchmark directory has problems |
+| 2 | Usage error: `PATH`, a `--prices` file or the `--definitions` file does not exist, `--prices` or `--definitions` is missing, or an option value is not allowed |
+
 ## `stackweight benchmarks validate`
 
 ```text

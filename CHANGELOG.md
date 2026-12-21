@@ -218,6 +218,15 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 - Web loading skeletons, a Try again button on load errors, and empty states that say what
   will appear; axe checks in the unit tests and new Playwright specs for headers, CSP
   violations and the skip link.
+- `stackweight evaluate PATH --prices FILE --definitions FILE` runs the load engine and the
+  estimate together from the command line, with `--scenario`, `--usage`, `--adjustments`,
+  `--benchmarks` and `--sweep`. The table shows the total, the top bottlenecks with peak use
+  and saturation scale, unserved demand and not-assessable pairs by reason; JSON is the
+  canonical evaluation, with a golden file for the dating-app fixtures.
+- The evaluator takes usage figures entered by hand, which replace the load's figure for
+  the same address and key; the input hash covers them when given.
+- Documentation: an "Evaluate load and bottlenecks" guide and the `evaluate` command in the
+  command-line reference.
 
 ### Fixed
 

@@ -50,6 +50,7 @@ nav:
       - Install and try it: getting-started/install.md
       - Parse a Terraform stack: getting-started/terraform.md
       - Estimate monthly cost: getting-started/estimate.md
+      - Evaluate load and bottlenecks: getting-started/load.md
       - Scan with the agent: getting-started/agent.md
       - Web app (mock mode): getting-started/web.md
   - Deploy:

@@ -199,7 +199,8 @@ base)` puts a project's own entries over it.
 ```python
 from stackweight.scenario.model import Scenario
 from stackweight.scenario.apply import apply_scenario
-from stackweight.scenario.evaluator import Evaluator, Evaluation, input_hash
+from stackweight.scenario.evaluator import Evaluator, Evaluation, evaluation_json, input_hash
+from stackweight.scenario.files import load_scenario
 from stackweight.scenario.compare import compare
 ```
 
@@ -212,12 +213,16 @@ A `Scenario` holds attribute `overrides`, `toggles`, `added_resources` (addresse
 raises `ScenarioError` when an address matches nothing.
 
 `Evaluator(catalog, prices, benchmarks).evaluate(stack, scenario, definitions, with_sweep=True,
-with_saturation=True)` applies the scenario, runs the load engine when `definitions` is
-given, estimates the cost with the load's usage and flows, fills the division matrix's
+with_saturation=True, usage=None)` applies the scenario, runs the load engine when
+`definitions` is given, estimates the cost with the load's usage and flows (a figure in
+`usage`, entered by hand, replaces the load's figure for the same address and key, at
+every sweep scale), fills the division matrix's
 monthly cost, and computes the sweep (20 driver scales from 0.1 to 5, each with its total
 cost and peak utilisation). The `Evaluation` holds `estimate`, `load`, `sweep`,
-`input_hash` (SHA-256 of the stack, scenario, definitions text and price snapshot ids) and
-`duration_ms`.
+`input_hash` (SHA-256 of the stack, scenario, definitions text and price snapshot ids, and
+the hand-entered usage when there is some) and `duration_ms`. `evaluation_json(evaluation)`
+is its canonical JSON without `duration_ms`. `load_scenario(text)` reads a scenario from
+YAML or JSON, as `stackweight evaluate --scenario` does.
 
 `compare(base, other)` returns the total cost delta, per-resource cost and peak utilisation
 deltas, and the line items that changed, appeared or went away.

@@ -71,12 +71,17 @@ runs on your own hardware.
   fillable unknowns and warnings. It has a published JSON Schema.
 - **Expression engine.** A CEL wrapper with source length, nesting and cost limits, no I/O
   functions, and unknown propagation. Cost models and load definitions use it.
-- **Load engine (Python API).** Load definitions (drivers, actions, operations, relations)
-  turn business activity into demand per resource, utilisation against a benchmark library
-  with cited sources, bottleneck ranking and saturation points, with the working behind
-  each figure. Scenarios apply overrides and fills and run load and estimate together.
-  `stackweight benchmarks validate` checks the library. The command line and the server do
-  not run the load engine yet.
+- **Load engine.** Load definitions (drivers, actions, operations, relations) turn business
+  activity into demand per resource, utilisation against a benchmark library with cited
+  sources, bottleneck ranking and saturation points, with the working behind each figure.
+  Scenarios apply overrides and fills and run load and estimate together.
+  `stackweight benchmarks validate` checks the library.
+- **`stackweight evaluate`.** Runs a scenario file (or the baseline) with a load definition
+  file and prints the total cost, the top bottlenecks with peak use and saturation scale,
+  unserved demand and the resource dimensions that cannot be assessed, with an optional
+  sweep from 0.1x to 5x load. JSON output is the full evaluation and is identical for
+  identical inputs. See [Evaluate load and
+  bottlenecks](https://morpheuslord.github.io/stackweight/getting-started/load/).
 - **Server.** A FastAPI API with email and password sign-in, TOTP, single sign-on through
   OpenID Connect, organisations, teams, invitations, projects, role-based access, agent
   keys and an audit log. Scans arrive as zip uploads or as parsed stacks from an agent key;
@@ -132,6 +137,14 @@ It prints one line per cost component and `Total: 341.45 USD per month`, with th
 coverage and every item it could not price. `estimate` also takes the stack directory or a
 zip directly, and `--format json` gives the full estimate.
 
+Add load definitions to see which resources run out of capacity first:
+
+```sh
+uv run stackweight evaluate stack.json --prices aws-fixture.jsonl.gz \
+  --definitions packages/core/tests/fixtures/definitions/dating_app.yaml \
+  --usage packages/core/tests/fixtures/usage/aws_dating_app.yaml
+```
+
 For real prices, fetch a snapshot from the provider's public price list first, for example
 `uv run stackweight prices fetch aws --service AmazonEC2 --region eu-west-1 --out aws.jsonl.gz`.
 See [Estimate monthly cost](https://morpheuslord.github.io/stackweight/getting-started/estimate/).
@@ -186,7 +199,7 @@ proxy](docs/deploy/reverse-proxy.md) and [backups and upgrades](docs/deploy/back
 
 | Path | What it is |
 |---|---|
-| `packages/core` | The `stackweight` Python package: ingestion, parsers, models, expressions, catalog, pricing, estimate engine, CLI |
+| `packages/core` | The `stackweight` Python package: ingestion, parsers, models, expressions, catalog, pricing, estimate and load engines, scenarios, CLI |
 | `apps/server` | The `stackweight-server` package: FastAPI API, authentication, access control, background jobs and price storage |
 | `apps/web` | The Next.js web app ([design notes](apps/web/DESIGN.md)) |
 | `docker`, `deploy/compose` | Container images and the Docker Compose deployment |

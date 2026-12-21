@@ -35,9 +35,9 @@ runs on your own hardware.
 - A catalog of cost models, defaults, derived resources and hidden-cost rules for AWS, Azure
   and Google Cloud, price snapshots fetched from the providers' public price lists, and
   `stackweight estimate` for monthly cost with line items, a range and a coverage score.
-- A load engine and benchmark library in the Python API: demand per resource, utilisation,
-  bottlenecks and saturation points for given business activity, and scenarios that run
-  load and estimate together.
+- A load engine and benchmark library: demand per resource, utilisation, bottlenecks and
+  saturation points for given business activity, and scenarios that run load and estimate
+  together. `stackweight evaluate` runs them from the command line.
 - A sandboxed expression engine (CEL) for cost models and load definitions.
 - The server: accounts with TOTP and single sign-on, organisations, teams, projects,
   role-based access, agent keys, scan uploads parsed and priced by background workers,
@@ -51,12 +51,13 @@ runs on your own hardware.
 
 ## Planned
 
-Load results on the command line, and the first release on PyPI and GHCR.
+The first release on PyPI and GHCR.
 
 ## Where to go next
 
 - [Install and try it](getting-started/install.md)
 - [Estimate monthly cost](getting-started/estimate.md)
+- [Evaluate load and bottlenecks](getting-started/load.md)
 - [Deploy with Docker Compose](deploy/homelab.md)
 - [Architecture](architecture.md)
 - [Security model](security-model.md)
