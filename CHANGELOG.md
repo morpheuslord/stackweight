@@ -8,6 +8,12 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+### Fixed
+
+- The web image installs current Alpine package updates, which fixes the busybox finding
+  (CVE-2026-124747) that stopped the 1.0.0.dev1 release at its Trivy scan. The image workflow
+  now runs the same Trivy scan on every push to `main`.
+
 ### Added
 
 - `deploy/komodo`: a single-file Compose stack for Komodo UI stacks, with passwords from

@@ -51,8 +51,11 @@ LABEL org.opencontainers.image.title="stackweight-web" \
       org.opencontainers.image.source="https://github.com/morpheuslord/stackweight" \
       org.opencontainers.image.licenses="Apache-2.0"
 
-# npm, npx, corepack and yarn are not needed to run the server.
-RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+# Alpine fixes (such as busybox security updates) can land before a new node image does, so
+# the runtime takes the current Alpine packages. npm, npx, corepack and yarn are not needed to
+# run the server.
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
            /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
            /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* \
     && addgroup -S -g 10001 stackweight \
