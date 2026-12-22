@@ -14,3 +14,6 @@ export const MOCK_MODE = process.env.NEXT_PUBLIC_STACKWEIGHT_MOCK === "1";
  */
 export const SSO_LABEL: string | undefined =
   process.env.NEXT_PUBLIC_STACKWEIGHT_SSO_LABEL?.trim() || undefined;
+
+/** The release the web app was built for (the API description's version). */
+export const APP_VERSION: string = process.env.NEXT_PUBLIC_STACKWEIGHT_VERSION ?? "";

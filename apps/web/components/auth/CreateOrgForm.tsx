@@ -78,7 +78,13 @@ export function CreateOrgForm({ onCreated }: { onCreated: (slug: string) => void
           />
         )}
       </Field>
-      <Button type="submit" variant="primary" pending={create.isPending} className="w-full">
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        pending={create.isPending}
+        className="w-full"
+      >
         Create organisation
       </Button>
     </form>

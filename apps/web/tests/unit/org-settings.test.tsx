@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { visibleSections, OrgSettingsScreen } from "@/components/org/OrgSettingsScreen";
+import { visibleSections, OrgScreen } from "@/components/org/OrgScreen";
 import { settingsChanges } from "@/components/org/GeneralPanel";
 import { api } from "@/lib/api/source";
 import { mockOrgs } from "@/lib/mocks/org";
@@ -17,7 +17,7 @@ describe("visibleSections", () => {
     expect(visibleSections(["org.read"])).toEqual(["members", "teams"]);
     expect(
       visibleSections(["org.read", "org.members.manage", "org.audit.read", "org.settings.update"]),
-    ).toEqual(["members", "invites", "teams", "audit", "general"]);
+    ).toEqual(["members", "teams", "invitations", "audit", "settings"]);
   });
 });
 
@@ -30,18 +30,17 @@ describe("settingsChanges", () => {
   });
 });
 
-describe("OrgSettingsScreen", () => {
+describe("OrgScreen", () => {
   it("lists members with their roles", async () => {
-    renderWithClient(<OrgSettingsScreen slug="atlas-team" />);
+    renderWithClient(<OrgScreen slug="atlas-team" section="members" />);
     const table = await screen.findByRole("table", { name: "Members of the organisation" });
     expect(within(table).getByRole("rowheader", { name: /Priya N/ })).toBeInTheDocument();
     expect(within(table).getByLabelText("Role for Asha R")).toHaveValue("member");
   });
 
   it("invite link copy shows expiry date", async () => {
-    renderWithClient(<OrgSettingsScreen slug="atlas-team" />);
-    await userEvent.click(await screen.findByRole("tab", { name: "Invitations" }));
-    await userEvent.type(screen.getByLabelText("Email"), "new@atlas.example");
+    renderWithClient(<OrgScreen slug="atlas-team" section="invitations" />);
+    await userEvent.type(await screen.findByLabelText("Email"), "new@atlas.example");
     await userEvent.click(screen.getByRole("button", { name: "Send invitation" }));
     const link = await screen.findByTestId("invite-link");
     expect(link).toHaveTextContent("/invite/");
@@ -53,8 +52,7 @@ describe("OrgSettingsScreen", () => {
 
   it("audit log filters by actor and action", async () => {
     const spy = vi.spyOn(api, "orgAudit");
-    renderWithClient(<OrgSettingsScreen slug="atlas-team" />);
-    await userEvent.click(await screen.findByRole("tab", { name: "Audit log" }));
+    renderWithClient(<OrgScreen slug="atlas-team" section="audit" />);
     await screen.findByRole("table", { name: "Audit events, newest first" });
     await userEvent.selectOptions(screen.getByLabelText("Action"), "invite.created");
     await userEvent.selectOptions(screen.getByLabelText("Who"), "usr_cj");
@@ -74,10 +72,10 @@ describe("OrgSettingsScreen", () => {
     const spy = vi
       .spyOn(api, "org")
       .mockResolvedValue({ ...structuredClone(base), my_permissions: ["org.read"] });
-    renderWithClient(<OrgSettingsScreen slug="atlas-team" />);
+    renderWithClient(<OrgScreen slug="atlas-team" section="members" />);
     await screen.findByRole("table", { name: "Members of the organisation" });
     expect(screen.queryByRole("button", { name: "Add member" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Invitations" })).not.toBeInTheDocument();
+    expect(visibleSections(["org.read"])).not.toContain("invitations");
     expect(screen.queryByLabelText("Role for Asha R")).not.toBeInTheDocument();
     spy.mockRestore();
   });
@@ -89,7 +87,7 @@ describe("OrgSettingsScreen", () => {
       ...structuredClone(base),
       my_permissions: base.my_permissions.filter((p) => p !== "org.owners.manage"),
     });
-    renderWithClient(<OrgSettingsScreen slug="atlas-team" />);
+    renderWithClient(<OrgScreen slug="atlas-team" section="members" />);
     const role = await screen.findByLabelText("Role for Asha R");
     expect(within(role).queryByRole("option", { name: "Owner" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Role for CJ")).not.toBeInTheDocument();

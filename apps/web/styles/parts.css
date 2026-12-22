@@ -304,7 +304,7 @@
     padding: 0 18px;
     font-size: 14.5px;
   }
-  .btn.block {
+  .btn.wide {
     width: 100%;
   }
   .btn.icon {
@@ -1098,5 +1098,52 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+
+@layer components {
+  /* ---------- app shell ---------- */
+  .crumb-pill {
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 11.5px;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+  .subnav-link {
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    font-size: 13.5px;
+    color: var(--ink-3);
+    position: relative;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .subnav-link:hover {
+    color: var(--ink);
+  }
+  .subnav-link.on {
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .subnav-link.on::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: -1px;
+    height: 2px;
+    background: var(--ink);
+  }
+  .subnav-link .count {
+    font-size: 11px;
+    margin-left: 6px;
+    color: var(--ink-3);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0 6px;
+    font-weight: 400;
   }
 }

@@ -10,13 +10,15 @@
 interface PendingSignIn {
   mfaToken: string;
   next: string;
+  /** "Keep me signed in" was ticked on the password step. */
+  remember: boolean;
 }
 
 let pending: PendingSignIn | null = null;
 
 /** Remember the challenge token and where to go after the code step. */
-export function setPendingSignIn(mfaToken: string, next: string): void {
-  pending = { mfaToken, next };
+export function setPendingSignIn(mfaToken: string, next: string, remember = false): void {
+  pending = { mfaToken, next, remember };
 }
 
 /** The current challenge, or null when there is none (for example after a reload). */

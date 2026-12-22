@@ -231,16 +231,53 @@ export function createHttpSource(client: ApiClient, options: WorkspaceOptions = 
 
   return {
     /* ---- Session and account ---- */
-    authConfig: () =>
-      Promise.resolve({ oidc: { enabled: Boolean(SSO_LABEL), label: SSO_LABEL ?? "" } }),
-    login: (email, password) =>
-      unwrap(client.POST("/api/v1/auth/login", { body: { email, password } })),
-    verifyTotp: (mfaToken, code) =>
+    authConfig: async () => {
+      const label = SSO_LABEL ?? "single sign-on";
+      try {
+        const c = await unwrap(client.GET("/api/v1/auth/config"));
+        return {
+          oidc: { enabled: c.oidc.enabled, label },
+          password_reset: c.password_reset,
+          remember_days: c.remember_days,
+        };
+      } catch {
+        // An older server without /auth/config: the build-time label decides.
+        return {
+          oidc: { enabled: Boolean(SSO_LABEL), label },
+          password_reset: false,
+          remember_days: 30,
+        };
+      }
+    },
+    login: (email, password, remember) =>
       unwrap(
-        client.POST("/api/v1/auth/mfa/totp/verify", {
-          body: mfaToken ? { mfa_token: mfaToken, code } : { code },
+        client.POST("/api/v1/auth/login", {
+          body: remember ? { email, password, remember: true } : { email, password },
         }),
       ),
+    verifyTotp: (mfaToken, code, remember) =>
+      unwrap(
+        client.POST("/api/v1/auth/mfa/totp/verify", {
+          body: {
+            ...(mfaToken ? { mfa_token: mfaToken } : {}),
+            code,
+            ...(remember ? { remember: true } : {}),
+          },
+        }),
+      ),
+    requestPasswordReset: async (email) => {
+      await unwrap(client.POST("/api/v1/auth/password-reset/request", { body: { email } }));
+    },
+    checkPasswordReset: async (token) => {
+      await unwrap(client.POST("/api/v1/auth/password-reset/check", { body: { token } }));
+    },
+    confirmPasswordReset: async (token, newPassword) => {
+      await unwrap(
+        client.POST("/api/v1/auth/password-reset/confirm", {
+          body: { token, new_password: newPassword },
+        }),
+      );
+    },
     logout: async () => {
       await unwrap(client.POST("/api/v1/auth/logout"));
     },
@@ -334,6 +371,12 @@ export function createHttpSource(client: ApiClient, options: WorkspaceOptions = 
         }),
       );
     },
+    resendInvite: (id, inviteId) =>
+      unwrap(
+        client.POST("/api/v1/orgs/{org_id}/invites/{invite_id}/resend", {
+          params: { path: { org_id: id, invite_id: inviteId } },
+        }),
+      ),
     teams,
     createTeam: (id, name) =>
       unwrap(
@@ -371,6 +414,12 @@ export function createHttpSource(client: ApiClient, options: WorkspaceOptions = 
       unwrap(
         client.GET("/api/v1/orgs/{org_id}/audit", {
           params: { path: { org_id: id }, query: filter },
+        }),
+      ),
+    orgAuditActions: (id) =>
+      unwrap(
+        client.GET("/api/v1/orgs/{org_id}/audit/actions", {
+          params: { path: { org_id: id } },
         }),
       ),
 

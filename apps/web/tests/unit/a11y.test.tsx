@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { AdminScreen } from "@/components/admin/AdminScreen";
 import { BenchmarksScreen } from "@/components/benchmarks/BenchmarksScreen";
-import { OrgSettingsScreen } from "@/components/org/OrgSettingsScreen";
+import { OrgScreen } from "@/components/org/OrgScreen";
 import { ProjectHome } from "@/components/project/ProjectHome";
 import { ProjectsScreen } from "@/components/projects/ProjectsScreen";
 import { AccessScreen } from "@/components/settings/AccessScreen";
@@ -90,8 +90,8 @@ describe("axe: no serious or critical violations", () => {
   });
 
   it("organisation settings", async () => {
-    await check(<OrgSettingsScreen slug="atlas-team" />, () =>
-      screen.findByRole("tab", { name: "Members" }),
+    await check(<OrgScreen slug="atlas-team" section="members" />, () =>
+      screen.findByRole("table", { name: "Members of the organisation" }),
     );
   });
 });

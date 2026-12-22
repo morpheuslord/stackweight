@@ -49,19 +49,13 @@ export function InviteAccept({ token }: { token: string }) {
       : null;
 
   return (
-    <div className="mx-auto w-full max-w-[360px]">
-      <h1 className="type-heading text-display leading-none">Join an organisation</h1>
+    <div className="w-full">
+      <h1 className="text-h1 font-semibold [font-stretch:85%]">Join an organisation</h1>
       {failure ? (
-        <div
-          role="alert"
-          className="mt-6 rounded-control border border-band-high bg-band-high-weak px-3 py-2.5 text-caption text-ink"
-        >
+        <div role="alert" className="note err mt-6">
           {failure.text}
           {failure.signIn ? (
-            <Link
-              href={signInHref}
-              className="mt-2 block font-medium text-ink underline underline-offset-4"
-            >
+            <Link href={signInHref} className="link mt-2 block font-medium">
               Sign in and come back to this link
             </Link>
           ) : null}
@@ -94,7 +88,7 @@ export function InviteAccept({ token }: { token: string }) {
           </Button>
           <button
             type="button"
-            className="self-start text-caption font-medium text-ink underline underline-offset-4"
+            className="link self-start text-caption"
             onClick={() => {
               signOut.mutate(undefined, {
                 onSettled: () => {
@@ -163,13 +157,16 @@ export function InviteAccept({ token }: { token: string }) {
               />
             )}
           </Field>
-          <Button type="submit" variant="primary" pending={accept.isPending} className="w-full">
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            pending={accept.isPending}
+            className="w-full"
+          >
             Create account and join
           </Button>
-          <Link
-            href={signInHref}
-            className="text-caption font-medium text-ink underline underline-offset-4"
-          >
+          <Link href={signInHref} className="link text-caption">
             I already have an account
           </Link>
         </form>

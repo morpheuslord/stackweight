@@ -1,275 +1,303 @@
+"use client";
+
+import { useId, useRef } from "react";
+import { gsap } from "gsap";
+import { useGsap } from "@/lib/motion";
+import { bandOf } from "@/lib/lenses/bands";
+
 /**
- * The sign-in illustration: a stack drawn as a structural section. Load arrives from the
- * top as moving dashes, each slab's meter fills to its load, and the overloaded slab is
- * cross-hatched and marked "gives way first", as on the diagram. The monthly cost is
- * dimensioned underneath. Decorative: none of it is needed to sign in, so it is hidden from
- * screen readers. Motion stops under prefers-reduced-motion (globals.css).
+ * Sheet 01: an isometric section through a stack. Four slabs (edge, network, compute, data)
+ * carry their resources as blocks; each slab's sides are filled with the pattern of its load
+ * band, and a leader runs to a label with the load printed. Decorative: the figure is also
+ * described in its label.
  */
-const SLABS = [
-  { y: 92, w: 250, label: "edge", sub: "cdn · waf", note: "500 views/s", load: 0.42, band: "low" },
+const COS = Math.cos(Math.PI / 6);
+const SIN = Math.sin(Math.PI / 6);
+const OX = 200;
+const OY = 330;
+const W = 210;
+const D = 140;
+const T = 14;
+
+type Pt = [number, number];
+const iso = (x: number, y: number, z: number): Pt => [OX + (x - y) * COS, OY + (x + y) * SIN - z];
+const pts = (list: Pt[]) => list.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+
+interface Slab {
+  name: string;
+  z: number;
+  load: number;
+  items: [number, number, number, number, number][];
+  sub: string;
+}
+
+const SLABS: Slab[] = [
   {
-    y: 176,
-    w: 330,
-    label: "api ×3",
-    sub: "ecs · fargate",
-    note: "71% at peak",
-    load: 0.71,
-    band: "mid",
+    name: "data",
+    z: 0,
+    load: 208,
+    items: [
+      [28, 74, 72, 52, 30],
+      [118, 74, 72, 52, 30],
+    ],
+    sub: "db primary, db standby",
   },
   {
-    y: 264,
-    w: 410,
-    label: "db primary",
-    sub: "rds · db.r6g.large",
-    note: "208% at peak",
-    load: 1,
-    band: "high",
+    name: "compute",
+    z: 96,
+    load: 71,
+    items: [
+      [18, 84, 52, 42, 34],
+      [80, 84, 52, 42, 34],
+      [142, 84, 52, 42, 34],
+    ],
+    sub: "api ×3, t3.large",
   },
-] as const;
+  {
+    name: "network",
+    z: 192,
+    load: 48,
+    items: [
+      [36, 86, 62, 42, 16],
+      [118, 86, 58, 42, 16],
+    ],
+    sub: "alb, nat-a",
+  },
+  { name: "edge", z: 288, load: 12, items: [[78, 76, 72, 52, 12]], sub: "cdn, waf" },
+];
 
-const CX = 300;
+function Box({
+  x,
+  y,
+  z,
+  w,
+  d,
+  h,
+  top,
+  left,
+  right,
+  sw,
+}: {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  d: number;
+  h: number;
+  top: string;
+  left: string;
+  right: string;
+  sw: number;
+}) {
+  const common = { stroke: "var(--ink)", strokeWidth: sw, strokeLinejoin: "round" as const };
+  return (
+    <>
+      <polygon
+        points={pts([
+          iso(x, y + d, z),
+          iso(x + w, y + d, z),
+          iso(x + w, y + d, z + h),
+          iso(x, y + d, z + h),
+        ])}
+        fill={left}
+        {...common}
+      />
+      <polygon
+        points={pts([
+          iso(x + w, y, z),
+          iso(x + w, y + d, z),
+          iso(x + w, y + d, z + h),
+          iso(x + w, y, z + h),
+        ])}
+        fill={right}
+        {...common}
+      />
+      <polygon
+        points={pts([
+          iso(x, y, z + h),
+          iso(x + w, y, z + h),
+          iso(x + w, y + d, z + h),
+          iso(x, y + d, z + h),
+        ])}
+        fill={top}
+        {...common}
+      />
+    </>
+  );
+}
 
-export function SectionDrawing() {
+export function SectionDrawing({ className }: { className?: string }) {
+  const uid = useId().replace(/:/g, "");
+  const ref = useRef<SVGSVGElement>(null);
+  const id = (k: string) => `${uid}-${k}`;
+  const fill = { low: `url(#${id("hl")})`, mid: `url(#${id("hm")})`, high: `url(#${id("hh")})` };
+
+  useGsap(ref, (self) => {
+    const q = self.selector as ((selector: string) => Element[]) | undefined;
+    if (!q) return;
+    // Slabs land from the bottom up; leaders draw out; labels fade in last.
+    const tl = gsap.timeline();
+    tl.from(q("[data-slab]"), {
+      y: -26,
+      opacity: 0,
+      duration: 0.55,
+      ease: "power3.out",
+      stagger: 0.12,
+    })
+      .from(q("[data-leader]"), { strokeDashoffset: 420, duration: 0.5, stagger: 0.08 }, "-=0.25")
+      .from(q("[data-label]"), { opacity: 0, x: -6, duration: 0.35, stagger: 0.08 }, "-=0.4");
+  });
+
+  const x0 = iso(0, D, 0)[0] - 34;
+  const ytop = iso(0, D, 288 + T)[1];
+  const ybot = iso(0, D, 0)[1];
+
   return (
     <svg
-      viewBox="0 0 620 470"
-      className="h-auto w-full max-w-[640px] overflow-visible"
-      aria-hidden
-      focusable="false"
+      ref={ref}
+      viewBox="0 0 820 510"
+      width="820"
+      height="510"
+      role="img"
+      aria-label="A stack drawn as four slabs, edge, network, compute and data, each marked with its load at peak: edge 12%, network 48%, compute 71%, data 208%."
+      className={className}
     >
       <defs>
         <pattern
-          id="sd-hatch"
+          id={id("hm")}
           width="6"
           height="6"
           patternUnits="userSpaceOnUse"
           patternTransform="rotate(45)"
         >
           <rect width="6" height="6" fill="var(--band-mid-weak)" />
-          <rect width="2" height="6" fill="var(--band-mid)" />
+          <line x1="0" y1="0" x2="0" y2="6" stroke="var(--band-mid)" strokeWidth="1.4" />
         </pattern>
-        <pattern id="sd-cross" width="6" height="6" patternUnits="userSpaceOnUse">
-          <rect width="6" height="6" fill="var(--band-high-weak)" />
-          <path
-            d="M0 6 L6 0 M-1 1 L1 -1 M5 7 L7 5 M0 0 L6 6"
-            stroke="var(--band-high)"
-            strokeWidth="1.5"
-          />
-        </pattern>
-        <pattern id="sd-ground" width="10" height="10" patternUnits="userSpaceOnUse">
-          <path d="M0 10 L10 0" stroke="var(--ink-3)" strokeWidth="1" />
-        </pattern>
-        <linearGradient id="sd-fade" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="var(--ink)" stopOpacity="0" />
-          <stop offset="1" stopColor="var(--ink)" stopOpacity="0.9" />
-        </linearGradient>
-        <marker
-          id="sd-arrow"
-          viewBox="0 0 8 8"
-          refX="4"
-          refY="7"
-          markerWidth="8"
-          markerHeight="8"
-          orient="auto"
+        <pattern
+          id={id("hh")}
+          width="6"
+          height="6"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
         >
-          <path d="M0 0 L4 8 L8 0" fill="var(--ink)" />
-        </marker>
+          <rect width="6" height="6" fill="var(--band-high-weak)" />
+          <line x1="0" y1="0" x2="0" y2="6" stroke="var(--band-high)" strokeWidth="1.3" />
+          <line x1="0" y1="0" x2="6" y2="0" stroke="var(--band-high)" strokeWidth="1.3" />
+        </pattern>
+        <pattern
+          id={id("sm")}
+          width="4.5"
+          height="4.5"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
+        >
+          <rect width="4.5" height="4.5" fill="var(--band-mid)" />
+          <line x1="0" y1="0" x2="0" y2="4.5" stroke="var(--hatch)" strokeWidth="1.5" />
+        </pattern>
+        <pattern
+          id={id("sh")}
+          width="4.5"
+          height="4.5"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
+        >
+          <rect width="4.5" height="4.5" fill="var(--band-high)" />
+          <line x1="0" y1="0" x2="0" y2="4.5" stroke="var(--hatch)" strokeWidth="1.5" />
+          <line x1="0" y1="0" x2="4.5" y2="0" stroke="var(--hatch)" strokeWidth="1.5" />
+        </pattern>
+        <pattern id={id("hl")} width="6" height="6" patternUnits="userSpaceOnUse">
+          <rect width="6" height="6" fill="var(--band-low-weak)" />
+          <circle cx="3" cy="3" r="0.9" fill="var(--band-low)" />
+        </pattern>
       </defs>
-
-      {/* centre line, as on a section drawing */}
-      <line
-        x1={CX}
-        y1="4"
-        x2={CX}
-        y2="352"
-        stroke="var(--ink-3)"
-        strokeWidth="0.8"
-        strokeDasharray="14 4 2 4"
-        opacity="0.6"
-      />
-
-      {/* load arriving: dashes run down each arrow */}
-      {[0, 1, 2, 3, 4].map((i) => {
-        const x = CX - 120 + i * 60;
+      {SLABS.map((s) => {
+        const band = bandOf(s.load / 100);
+        const [ax, ay] = iso(W, D * 0.15, s.z + T / 2);
         return (
-          <g key={i}>
-            <line x1={x} y1="14" x2={x} y2="74" stroke="url(#sd-fade)" strokeWidth="1.6" />
-            <line
-              x1={x}
-              y1="14"
-              x2={x}
-              y2="74"
-              stroke="var(--ink)"
-              strokeWidth="1.6"
-              strokeDasharray="4 10"
-              markerEnd="url(#sd-arrow)"
-              style={{ animation: `sd-flow 1.1s linear ${String(i * 90)}ms infinite` }}
-            />
-          </g>
-        );
-      })}
-      <text x={CX - 136} y="26" fill="var(--ink-3)" fontSize="11" textAnchor="end">
-        load from 1,000 users
-      </text>
-      <text
-        x={CX - 136}
-        y="40"
-        fill="var(--ink-3)"
-        fontSize="10"
-        textAnchor="end"
-        fontFamily="var(--font-mono)"
-      >
-        peak 2.4×
-      </text>
-
-      {SLABS.map((s, i) => {
-        const x = CX - s.w / 2;
-        const meterW = (s.w - 2) * s.load;
-        const fill =
-          s.band === "high"
-            ? "url(#sd-cross)"
-            : s.band === "mid"
-              ? "url(#sd-hatch)"
-              : "var(--band-low)";
-        const delay = 160 + i * 170;
-        return (
-          <g
-            key={s.label}
-            style={{ animation: `settle 560ms var(--ease-out) ${String(delay)}ms both` }}
-          >
-            <rect
-              x={x + 4}
-              y={s.y + 5}
-              width={s.w}
-              height="62"
-              rx="4"
-              fill="var(--ink)"
-              opacity="0.06"
-            />
-            <rect
-              x={x}
-              y={s.y}
-              width={s.w}
-              height="62"
-              rx="4"
-              fill="var(--surface)"
-              stroke={s.band === "high" ? "var(--band-high)" : "var(--ink)"}
-              strokeWidth={s.band === "high" ? 1.8 : 1.3}
-            />
-            <text
-              x={x + 14}
-              y={s.y + 25}
-              fill="var(--ink)"
-              fontSize="15"
-              fontWeight="600"
-              className="type-figure"
-            >
-              {s.label}
-            </text>
-            <text
-              x={x + 14}
-              y={s.y + 40}
-              fill="var(--ink-3)"
-              fontSize="10"
-              fontFamily="var(--font-mono)"
-            >
-              {s.sub}
-            </text>
-            <rect x={x + 1} y={s.y + 48} width={s.w - 2} height="13" fill="var(--surface-3)" />
-            <rect
-              x={x + 1}
-              y={s.y + 48}
-              width={meterW}
-              height="13"
-              fill={fill}
-              style={{
-                transformBox: "fill-box",
-                transformOrigin: "left",
-                animation: `sd-fill 900ms var(--ease-out) ${String(delay + 260)}ms both`,
-              }}
-            />
-            {/* leader line and note */}
+          <g key={s.name}>
+            <g data-slab>
+              <Box
+                x={0}
+                y={0}
+                z={s.z}
+                w={W}
+                d={D}
+                h={T}
+                top="var(--surface)"
+                left={fill[band]}
+                right={fill[band]}
+                sw={1.1}
+              />
+              {s.items.map(([x, y, w, d, h]) => (
+                <Box
+                  key={`${String(x)}-${String(y)}`}
+                  x={x}
+                  y={y}
+                  z={s.z + T}
+                  w={w}
+                  d={d}
+                  h={h}
+                  top="var(--surface)"
+                  left="var(--surface-3)"
+                  right="var(--surface-2)"
+                  sw={1}
+                />
+              ))}
+            </g>
             <path
-              d={`M${String(x + s.w + 8)} ${String(s.y + 31)} h22`}
+              data-leader
+              d={`M${ax.toFixed(1)},${ay.toFixed(1)} L552,${ay.toFixed(1)}`}
+              fill="none"
               stroke="var(--ink-3)"
               strokeWidth="1"
+              strokeDasharray="420"
             />
-            <circle cx={x + s.w + 8} cy={s.y + 31} r="2" fill="var(--ink-3)" />
-            <text
-              x={x + s.w + 36}
-              y={s.y + 35}
-              fill={s.band === "high" ? "var(--band-high)" : "var(--ink-2)"}
-              fontSize="12.5"
-              fontWeight={s.band === "high" ? 700 : 500}
-              className="tnum"
-            >
-              {s.note}
-            </text>
+            <circle cx={ax} cy={ay} r="2.5" fill="var(--ink)" />
+            <g data-label transform={`translate(560 ${(ay - 4).toFixed(1)})`}>
+              <text fontSize="13" fontWeight="600" fill="var(--ink)">
+                {s.name}
+                <tspan dx="8" fill={`var(--band-${band})`} className="type-figure" fontWeight="600">
+                  {s.load}%
+                </tspan>
+              </text>
+              <rect
+                x={s.name.length * 7.4 + 24 + (String(s.load).length + 1) * 6.6}
+                y="-10"
+                width="11"
+                height="11"
+                rx="2"
+                fill={
+                  band === "low"
+                    ? "var(--band-low)"
+                    : band === "mid"
+                      ? `url(#${id("sm")})`
+                      : `url(#${id("sh")})`
+                }
+              />
+              <text y="17" fontFamily="var(--font-mono)" fontSize="11.5" fill="var(--ink-3)">
+                {s.sub}
+              </text>
+            </g>
           </g>
         );
       })}
-
-      {/* "gives way first" callout on the db slab */}
-      <g style={{ animation: "settle 500ms var(--ease-out) 1250ms both" }}>
-        <circle
-          cx={CX - 205 + 24}
-          cy="318"
-          r="8"
-          fill="none"
-          stroke="var(--band-high)"
-          strokeWidth="1.5"
-          style={{
-            animation: "sd-ping 2.2s var(--ease-out) 1.6s infinite",
-            transformBox: "fill-box",
-            transformOrigin: "center",
-          }}
-        />
-        <circle cx={CX - 205 + 24} cy="318" r="3" fill="var(--band-high)" />
-        <path
-          d={`M${String(CX - 205 + 18)} 324 L${String(CX - 205 - 6)} 340 H${String(CX - 205 - 60)}`}
-          fill="none"
-          stroke="var(--band-high)"
-          strokeWidth="1.2"
-        />
-        <text
-          x={CX - 205 - 62}
-          y="344"
-          fill="var(--band-high)"
-          fontSize="11"
-          fontWeight="700"
-          textAnchor="end"
-          letterSpacing="0.06em"
-        >
-          GIVES WAY FIRST
-        </text>
+      <g stroke="var(--ink-3)" strokeWidth="1">
+        <line x1={x0} y1={ytop} x2={x0} y2={ybot} />
+        <line x1={x0 - 6} y1={ytop} x2={x0 + 6} y2={ytop} />
+        <line x1={x0 - 6} y1={ybot} x2={x0 + 6} y2={ybot} />
       </g>
-
-      {/* ground line and hatching */}
-      <line x1="70" y1="352" x2="530" y2="352" stroke="var(--ink)" strokeWidth="2" />
-      <rect x="70" y="353" width="460" height="12" fill="url(#sd-ground)" opacity="0.8" />
-
-      {/* cost as a dimension line */}
-      <g fontSize="11" fill="var(--ink-3)">
-        <line x1="95" y1="396" x2="505" y2="396" stroke="var(--ink-3)" />
-        <line x1="95" y1="388" x2="95" y2="404" stroke="var(--ink-3)" />
-        <line x1="505" y1="388" x2="505" y2="404" stroke="var(--ink-3)" />
-        <path d="M95 396 l8 -3 v6 Z M505 396 l-8 -3 v6 Z" fill="var(--ink-3)" />
-        <rect x={CX - 62} y="384" width="124" height="24" rx="3" fill="var(--paper)" />
-        <text
-          x={CX}
-          y="401"
-          textAnchor="middle"
-          fill="var(--ink)"
-          fontWeight="700"
-          fontSize="15"
-          className="type-figure"
-        >
-          $897 / month
-        </text>
-        <text x={CX} y="430" textAnchor="middle">
-          range $771 to $1,184 at 0.7× and 1.5× average use
-        </text>
-      </g>
+      <text
+        x={x0 - 12}
+        y={(ytop + ybot) / 2}
+        transform={`rotate(-90 ${String(x0 - 12)} ${String((ytop + ybot) / 2)})`}
+        textAnchor="middle"
+        fontFamily="var(--font-mono)"
+        fontSize="11"
+        fontWeight="500"
+        fill="var(--ink-3)"
+      >
+        request path, users to data
+      </text>
     </svg>
   );
 }

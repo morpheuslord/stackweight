@@ -73,7 +73,7 @@ test.describe("controls follow the role", () => {
     await expect(page.getByLabel("Choose a .zip file to upload")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Create agent key" })).toHaveCount(0);
 
-    await page.goto(projectPath(s, "/settings"));
+    await page.goto(projectPath(s, "/access"));
     await expect(page.getByText(/You need maintainer access/)).toBeVisible();
     await expect(page.getByRole("heading", { name: "Who can use this project" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Create key" })).toHaveCount(0);
@@ -88,14 +88,15 @@ test.describe("controls follow the role", () => {
       await expect(page.getByText("Changes are not saved. You have view access.")).toBeVisible();
       await expect(page.getByRole("button", { name: "Save as scenario" })).toHaveCount(0);
 
-      await page.goto(`/${s.org}/settings`);
-      await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
+      await page.goto(`/${s.org}/members`);
+      await expect(page.getByRole("heading", { name: "Members", level: 1 })).toBeVisible();
       await expect(page.getByRole("button", { name: "Add member" })).toHaveCount(0);
-      await expect(page.getByRole("tab", { name: "Invitations" })).toHaveCount(0);
+      await page.goto(`/${s.org}/invitations`);
+      await expect(page.getByText(/cannot open invitations/)).toBeVisible();
 
-      await page.getByRole("button", { name: /^Account menu/ }).click();
-      await expect(page.getByRole("link", { name: "Organisation settings" })).toBeVisible();
-      await expect(page.getByRole("link", { name: "Instance administration" })).toHaveCount(0);
+      await page.getByRole("button", { name: /^Account menu for / }).click();
+      await expect(page.getByRole("menuitem", { name: "Organisation settings" })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "Instance administration" })).toHaveCount(0);
     }
   });
 
@@ -107,7 +108,7 @@ test.describe("controls follow the role", () => {
     await expect(page.getByLabel("Choose a .zip file to upload")).toHaveCount(1);
     await expect(page.getByRole("button", { name: "Create agent key" })).toHaveCount(0);
 
-    await page.goto(projectPath(s, "/settings"));
+    await page.goto(projectPath(s, "/access"));
     await expect(page.getByText(/You need maintainer access/)).toBeVisible();
     await expect(page.getByRole("heading", { name: "Who can use this project" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Add access" })).toHaveCount(0);
@@ -123,7 +124,7 @@ test.describe("controls follow the role", () => {
     const s = seat("maintainer");
     await signIn(page, s);
 
-    await page.goto(projectPath(s, "/settings"));
+    await page.goto(projectPath(s, "/access"));
     await expect(page.getByRole("heading", { name: "Who can use this project" })).toBeVisible();
     await expect(page.getByLabel("Person or team")).toBeVisible();
     await expect(page.getByRole("button", { name: "Add access" })).toBeVisible();
@@ -143,13 +144,13 @@ test.describe("controls follow the role", () => {
     const s = seat("orgAdmin");
     await signIn(page, s);
 
-    await page.goto(`/${s.org}/settings`);
+    await page.goto(`/${s.org}/members`);
     await expect(page.getByRole("button", { name: "Add member" })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Invitations" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Invitations" })).toBeVisible();
     const roles = page.getByLabel("Role", { exact: true }).locator("option");
     await expect(roles).toHaveText(["Admin", "Member"]);
 
-    await page.getByRole("tab", { name: "Invitations" }).click();
+    await page.getByRole("link", { name: "Invitations" }).click();
     const inviteRoles = page.getByLabel("Role", { exact: true }).locator("option");
     await expect(inviteRoles).not.toContainText(["Owner"]);
   });
@@ -158,8 +159,9 @@ test.describe("controls follow the role", () => {
     const s = seat("superadmin");
     await signIn(page, s);
 
-    await page.getByRole("button", { name: /^Account menu/ }).click();
-    await page.getByRole("link", { name: "Instance administration" }).click();
+    // The menu's name gains the person's name once the app has loaded them.
+    await page.getByRole("button", { name: /^Account menu for / }).click();
+    await page.getByRole("menuitem", { name: "Instance administration" }).click();
     await expect(page).toHaveURL(/\/admin$/);
     await expect(
       page.getByRole("heading", { name: "Instance administration", level: 1 }),

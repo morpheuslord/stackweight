@@ -23,7 +23,13 @@ export function animateFrom(
   vars: gsap.TweenVars,
 ): gsap.core.Tween | null {
   if (reducedMotion()) return null;
-  return gsap.from(targets, { duration: 0.32, ease: EASE, clearProps: "all", ...vars });
+  // Clear only what was animated: Radix and React set other inline styles that must stay.
+  return gsap.from(targets, {
+    duration: 0.32,
+    ease: EASE,
+    clearProps: "opacity,transform,translate,scale,rotate",
+    ...vars,
+  });
 }
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;

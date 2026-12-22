@@ -94,6 +94,19 @@ export const useCreateInvite = (orgId: string) =>
 export const useWithdrawInvite = (orgId: string) =>
   useOrgMutation(orgId, (inviteId: string) => api.withdrawInvite(orgId, inviteId));
 
+export const useResendInvite = (orgId: string) =>
+  useOrgMutation(orgId, (inviteId: string) => api.resendInvite(orgId, inviteId));
+
+export function useOrgAuditActions(orgId: string | undefined) {
+  const { enabled, id } = on(orgId);
+  return useQuery({
+    queryKey: ["org-admin", id, "audit-actions"],
+    queryFn: () => api.orgAuditActions(id),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
 export const useCreateTeam = (orgId: string) =>
   useOrgMutation(orgId, (name: string) => api.createTeam(orgId, name));
 

@@ -42,13 +42,12 @@ export function SheetFoot({
 }
 
 /** Four corner ticks outside a box (the box needs the `crop` class). */
-export function CropMarks() {
+export function CropMarks({ className }: { className?: string }) {
   return (
     <>
-      <span aria-hidden className="cm tl" />
-      <span aria-hidden className="cm tr" />
-      <span aria-hidden className="cm bl" />
-      <span aria-hidden className="cm br" />
+      {["tl", "tr", "bl", "br"].map((c) => (
+        <span key={c} aria-hidden className={cn("cm", c, className)} />
+      ))}
     </>
   );
 }

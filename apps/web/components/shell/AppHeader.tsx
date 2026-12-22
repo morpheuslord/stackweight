@@ -1,147 +1,391 @@
 "use client";
 
+import {
+  ArrowRightLeft,
+  Building2,
+  ChevronDown,
+  FileCode2,
+  FolderKanban,
+  Gauge,
+  KeyRound,
+  LogOut,
+  Moon,
+  Search,
+  Settings,
+  ShieldCheck,
+  User,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { LogoMark } from "@/components/ui/Logo";
+import { useMemo } from "react";
+import { Kbd } from "@/components/ui/Kbd";
+import { Logo } from "@/components/ui/Logo";
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@/components/ui/Menu";
 import { MockBadge } from "@/components/ui/MockBadge";
-import { ThemeToggle } from "@/components/ui/ThemeToggle";
-import { useMe } from "@/lib/api/hooks/auth";
+import { ThemeToggle, toggleTheme } from "@/components/ui/ThemeToggle";
+import { useMe, useSignOut } from "@/lib/api/hooks/auth";
 import { useProject, useScans } from "@/lib/api/hooks/projects";
+import { useUnknowns } from "@/lib/api/hooks/scans";
+import { useCommands, useRegisterCommands, type Command } from "@/lib/commands";
 import { cn } from "@/lib/cn";
+import { CommandPalette } from "./CommandPalette";
 import { SessionGate } from "./SessionGate";
 import { UserMenu } from "./UserMenu";
 
 type Params = { org?: string; project?: string; scan?: string };
 
+interface Tab {
+  href: string;
+  label: string;
+  active: boolean;
+  count?: number | undefined;
+}
+
+/** Organisation pages: projects, people and settings. */
+export function orgTabs(org: string, pathname: string): Tab[] {
+  const at = (p: string) => pathname === `/${org}/${p}` || pathname.startsWith(`/${org}/${p}/`);
+  return [
+    { href: `/${org}/projects`, label: "Projects", active: at("projects") },
+    { href: `/${org}/members`, label: "Members", active: at("members") },
+    { href: `/${org}/teams`, label: "Teams", active: at("teams") },
+    { href: `/${org}/invitations`, label: "Invitations", active: at("invitations") },
+    { href: `/${org}/audit`, label: "Audit log", active: at("audit") },
+    { href: `/${org}/settings`, label: "Settings", active: at("settings") },
+  ];
+}
+
+/** Project pages, from the overview to settings. */
+export function projectTabs(base: string, pathname: string): Tab[] {
+  const at = (p: string) => pathname === `${base}/${p}` || pathname.startsWith(`${base}/${p}/`);
+  return [
+    { href: base, label: "Overview", active: pathname === base },
+    { href: `${base}/scans`, label: "Scans", active: at("scans") },
+    { href: `${base}/definitions`, label: "Definitions", active: at("definitions") },
+    { href: `${base}/benchmarks`, label: "Benchmarks", active: at("benchmarks") },
+    { href: `${base}/coverage`, label: "Coverage", active: at("coverage") },
+    { href: `${base}/access`, label: "Access", active: at("access") },
+    { href: `${base}/settings`, label: "Settings", active: at("settings") },
+  ];
+}
+
+/**
+ * The top bar (brand, where you are, search, theme, account) and, under it, the tabs of the
+ * organisation or project you are in. The scan workspace has no tab row: it needs the room.
+ */
 export function AppHeader() {
   const params = useParams<Params>();
   const pathname = usePathname();
-  const router = useRouter();
   const me = useMe();
   const org = params.org ?? me.data?.orgs[0]?.slug;
-  const orgSettings = org && pathname.startsWith(`/${org}/settings`);
-  const projectBase = params.project ? `/${org}/p/${params.project}` : null;
-  const tabs = projectBase
-    ? [
-        {
-          href: projectBase,
-          label: "Scans",
-          active: pathname === projectBase || pathname.includes("/scans/"),
-        },
-        {
-          href: `${projectBase}/definitions`,
-          label: "Definitions",
-          active: pathname.endsWith("/definitions"),
-        },
-        {
-          href: `${projectBase}/benchmarks`,
-          label: "Benchmarks",
-          active: pathname.endsWith("/benchmarks"),
-        },
-        {
-          href: `${projectBase}/settings`,
-          label: "Settings",
-          active: pathname.endsWith("/settings"),
-        },
-      ]
-    : [];
+  const inOrg = Boolean(params.org);
+  const projectBase = params.project && org ? `/${org}/p/${params.project}` : null;
+  const project = useProject(org ?? "", params.project ?? "");
+  const p = params.project ? project.data : undefined;
+  const scans = useScans(p?.id);
+  const unknowns = useUnknowns(p?.latest_scan?.id ?? "");
+  const { setOpen } = useCommands();
+
+  let tabs: Tab[] = [];
+  if (projectBase && !params.scan) {
+    tabs = projectTabs(projectBase, pathname).map((t) =>
+      t.label === "Scans"
+        ? { ...t, count: scans.data?.length }
+        : t.label === "Coverage" && p?.latest_scan
+          ? { ...t, count: unknowns.data?.items.length }
+          : t,
+    );
+  } else if (inOrg && org && !projectBase) {
+    tabs = orgTabs(org, pathname);
+  }
+
+  useShellCommands(org, projectBase, me.data?.is_superadmin === true);
 
   return (
-    <header className="sticky top-0 z-30 flex h-[52px] items-center gap-4 border-b border-line bg-surface px-4">
-      <SessionGate />
-      <Link
-        href={org ? `/${org}/projects` : "/"}
-        aria-label="Stackweight projects"
-        className="text-ink"
-      >
-        <LogoMark />
-      </Link>
-      <nav aria-label="Location" className="flex min-w-0 items-center gap-1.5 text-caption">
-        <label className="sr-only" htmlFor="org-switch">
-          Organisation
-        </label>
-        <select
-          id="org-switch"
-          value={org ?? ""}
-          onChange={(e) => {
-            router.push(`/${e.target.value}/${orgSettings ? "settings" : "projects"}`);
-          }}
-          className="h-7 rounded-control border border-transparent bg-transparent px-1.5 font-medium text-ink hover:border-line"
-        >
-          {(me.data?.orgs ?? (org ? [{ slug: org, name: org, id: org }] : [])).map((o) => (
-            <option key={o.slug} value={o.slug}>
-              {o.name}
-            </option>
-          ))}
-        </select>
-        {orgSettings ? (
-          <>
-            <span aria-hidden className="text-ink-3">
-              /
-            </span>
-            <span className="truncate text-ink-2" aria-current="page">
-              Settings
-            </span>
-          </>
+    <>
+      <header className="sticky top-0 z-30 border-b border-line bg-surface">
+        <div className="flex h-[52px] items-center gap-3.5 px-[18px]">
+          <SessionGate />
+          <Link
+            href={org ? `/${org}/projects` : "/"}
+            aria-label="Stackweight projects"
+            className="rounded-control no-underline"
+          >
+            <Logo />
+          </Link>
+          <nav
+            aria-label="Location"
+            className="flex min-w-0 items-center gap-1.5 text-[13.5px] text-ink-3"
+          >
+            <Slash />
+            <OrgSwitcher current={org} orgs={me.data?.orgs} />
+            {params.project && projectBase ? (
+              <>
+                <Slash />
+                <Link
+                  href={projectBase}
+                  aria-current={pathname === projectBase ? "page" : undefined}
+                  className="truncate rounded-[3px] text-ink-2 no-underline hover:text-ink"
+                >
+                  {p?.name ?? params.project}
+                </Link>
+                {p && !params.scan ? <span className="crumb-pill">{p.my_role}</span> : null}
+              </>
+            ) : null}
+            {params.scan && params.project ? (
+              <>
+                <Slash />
+                <ScanCrumb org={org ?? ""} project={params.project} scan={params.scan} />
+              </>
+            ) : null}
+            {!params.project && pathname === "/account" ? (
+              <>
+                <Slash />
+                <span className="font-medium text-ink" aria-current="page">
+                  Account
+                </span>
+              </>
+            ) : null}
+            {!params.project && pathname.startsWith("/admin") ? (
+              <>
+                <Slash />
+                <span className="font-medium text-ink" aria-current="page">
+                  Instance administration
+                </span>
+              </>
+            ) : null}
+          </nav>
+          <span className="flex-1" />
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(true);
+            }}
+            className="hidden h-8 w-[260px] items-center gap-2.5 rounded-control border border-line bg-surface-2 pr-2 pl-2.5 text-[13px] whitespace-nowrap text-ink-3 hover:border-line-strong md:flex"
+          >
+            <Search aria-hidden size={14} strokeWidth={1.6} />
+            <span>Search or run a command</span>
+            <Kbd className="ml-auto">Ctrl K</Kbd>
+          </button>
+          <button
+            type="button"
+            aria-label="Search or run a command"
+            onClick={() => {
+              setOpen(true);
+            }}
+            className="icon-btn bordered md:hidden"
+          >
+            <Search aria-hidden size={15} />
+          </button>
+          <MockBadge />
+          <ThemeToggle />
+          <UserMenu me={me.data} org={org} />
+        </div>
+        {tabs.length ? (
+          <nav
+            aria-label={projectBase ? "Project" : "Organisation"}
+            className="flex h-[42px] items-stretch gap-0.5 overflow-x-auto border-t border-line px-[18px]"
+          >
+            {tabs.map((t) => (
+              <Link
+                key={t.href}
+                href={t.href}
+                aria-current={t.active ? "page" : undefined}
+                className={cn("subnav-link", t.active && "on")}
+              >
+                {t.label}
+                {t.count !== undefined ? <span className="count">{t.count}</span> : null}
+              </Link>
+            ))}
+          </nav>
         ) : null}
-        {params.project ? (
-          <>
-            <span aria-hidden className="text-ink-3">
-              /
-            </span>
-            <Link
-              href={projectBase ?? "#"}
-              className="truncate font-medium text-ink hover:underline"
-            >
-              {params.project}
-            </Link>
-          </>
-        ) : null}
-        {params.scan ? (
-          <>
-            <span aria-hidden className="text-ink-3">
-              /
-            </span>
-            <span className="truncate text-ink-2" aria-current="page">
-              <ScanCrumb org={org ?? ""} project={params.project ?? ""} scan={params.scan} />
-            </span>
-          </>
-        ) : null}
-      </nav>
-      {tabs.length ? (
-        <nav
-          aria-label="Project"
-          className="ml-2 flex min-w-0 items-center gap-0.5 overflow-x-auto"
-        >
-          {tabs.map((t) => (
-            <Link
-              key={t.href}
-              href={t.href}
-              aria-current={t.active ? "page" : undefined}
-              className={cn(
-                "rounded-control px-2.5 py-1.5 text-caption font-medium",
-                t.active ? "bg-surface-3 text-ink" : "text-ink-2 hover:bg-surface-3 hover:text-ink",
-              )}
-            >
-              {t.label}
-            </Link>
-          ))}
-        </nav>
-      ) : null}
-      <div className="ml-auto flex items-center gap-2">
-        <MockBadge />
-        <ThemeToggle />
-        <UserMenu me={me.data} org={org} />
-      </div>
-    </header>
+      </header>
+      <CommandPalette />
+    </>
   );
 }
 
-/** "Scan 14": the scan's number in its project, not its id, once the scan list is in. */
+function Slash() {
+  return (
+    <span aria-hidden className="mx-0.5 text-[18px] font-light text-line-strong">
+      /
+    </span>
+  );
+}
+
+function OrgSwitcher({
+  current,
+  orgs,
+}: {
+  current: string | undefined;
+  orgs: { slug: string; name: string }[] | undefined;
+}) {
+  const router = useRouter();
+  const list = orgs ?? (current ? [{ slug: current, name: current }] : []);
+  const name = list.find((o) => o.slug === current)?.name ?? current ?? "";
+  return (
+    <Menu>
+      <MenuTrigger
+        aria-label={`Organisation: ${name}. Switch organisation`}
+        className="flex items-center gap-[7px] rounded-[5px] px-1 py-0.5 hover:bg-surface-3"
+      >
+        <span
+          aria-hidden
+          className="grid size-[18px] place-items-center rounded-[5px] border border-line-2 text-[10px] font-semibold text-ink"
+        >
+          {name.slice(0, 1).toUpperCase()}
+        </span>
+        <span className="font-medium text-ink">{name}</span>
+        <ChevronDown aria-hidden size={12} className="text-ink-3" />
+      </MenuTrigger>
+      <MenuContent className="w-60">
+        <MenuLabel>organisations</MenuLabel>
+        <MenuRadioGroup
+          value={current ?? ""}
+          onValueChange={(slug) => {
+            router.push(`/${slug}/projects`);
+          }}
+        >
+          {list.map((o) => (
+            <MenuRadioItem key={o.slug} value={o.slug}>
+              {o.name}
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+        {current ? (
+          <>
+            <MenuSeparator />
+            <MenuItem
+              onSelect={() => {
+                router.push(`/${current}/settings`);
+              }}
+            >
+              <Settings aria-hidden size={14} /> Organisation settings
+            </MenuItem>
+          </>
+        ) : null}
+      </MenuContent>
+    </Menu>
+  );
+}
+
+/** "Scan #14" and what it read, once the scan list is in. */
 function ScanCrumb({ org, project, scan }: { org: string; project: string; scan: string }) {
   const p = useProject(org, project);
   const scans = useScans(p.data?.id);
-  const number = scans.data?.find((s) => s.id === scan)?.number;
+  const s = scans.data?.find((x) => x.id === scan);
   const short = scan.replace(/^scan_/, "");
-  return <>Scan {number ?? (short.length > 8 ? short.slice(0, 8) : short)}</>;
+  return (
+    <>
+      <span className="font-medium text-ink" aria-current="page">
+        Scan {s ? `#${String(s.number)}` : short.length > 8 ? short.slice(0, 8) : short}
+      </span>
+      {s ? (
+        <span className="crumb-pill">
+          {s.stack_kind}
+          {s.resource_count !== null ? ` · ${String(s.resource_count)} resources` : ""}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** Pages and actions every signed-in screen offers in the command palette. */
+function useShellCommands(org: string | undefined, projectBase: string | null, admin: boolean) {
+  const router = useRouter();
+  const signOut = useSignOut();
+  const commands = useMemo<Command[]>(() => {
+    const go = (href: string) => () => {
+      router.push(href);
+    };
+    const list: Command[] = [];
+    if (projectBase) {
+      for (const [label, path, icon] of [
+        ["Project overview", "", <Gauge key="g" size={15} />],
+        ["Scans", "/scans", <FolderKanban key="s" size={15} />],
+        ["Definitions", "/definitions", <FileCode2 key="d" size={15} />],
+        ["Benchmarks", "/benchmarks", <Gauge key="b" size={15} />],
+        ["Coverage and unknowns", "/coverage", <ShieldCheck key="c" size={15} />],
+        ["Access and agent keys", "/access", <KeyRound key="a" size={15} />],
+        ["Project settings", "/settings", <Settings key="p" size={15} />],
+      ] as const) {
+        list.push({
+          id: `project${path}`,
+          group: "project",
+          label,
+          icon,
+          run: go(`${projectBase}${path}`),
+        });
+      }
+    }
+    if (org) {
+      for (const [label, path, icon] of [
+        ["Projects", "projects", <FolderKanban key="p" size={15} />],
+        ["Members", "members", <Users key="m" size={15} />],
+        ["Teams", "teams", <Users key="t" size={15} />],
+        ["Invitations", "invitations", <ArrowRightLeft key="i" size={15} />],
+        ["Audit log", "audit", <ShieldCheck key="a" size={15} />],
+        ["Organisation settings", "settings", <Building2 key="s" size={15} />],
+      ] as const) {
+        list.push({
+          id: `org-${path}`,
+          group: "organisation",
+          label,
+          icon,
+          run: go(`/${org}/${path}`),
+        });
+      }
+    }
+    list.push(
+      {
+        id: "account",
+        group: "you",
+        label: "Account and two-step sign-in",
+        icon: <User size={15} />,
+        run: go("/account"),
+      },
+      {
+        id: "theme",
+        group: "you",
+        label: "Switch light and dark",
+        icon: <Moon size={15} />,
+        keys: ["Ctrl", "Shift", "L"],
+        run: toggleTheme,
+      },
+      {
+        id: "sign-out",
+        group: "you",
+        label: "Sign out",
+        icon: <LogOut size={15} />,
+        run: () => {
+          signOut.mutate(undefined, {
+            onSettled: () => {
+              router.replace("/sign-in");
+            },
+          });
+        },
+      },
+    );
+    if (admin)
+      list.push({
+        id: "admin",
+        group: "you",
+        label: "Instance administration",
+        icon: <Settings size={15} />,
+        run: go("/admin"),
+      });
+    return list;
+    // signOut.mutate is stable; the object identity changes on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [org, projectBase, admin, router]);
+  useRegisterCommands("shell", commands);
 }

@@ -48,7 +48,11 @@ export function useComparison(scanId: string, a: Scenario | undefined, b: Scenar
 }
 
 export function useUnknowns(scanId: string) {
-  return useQuery({ queryKey: qk.unknowns(scanId), queryFn: () => api.unknowns(scanId) });
+  return useQuery({
+    queryKey: qk.unknowns(scanId),
+    queryFn: () => api.unknowns(scanId),
+    enabled: scanId !== "",
+  });
 }
 
 export function useCatalogOptions(type: string, attribute: string, enabled = true) {

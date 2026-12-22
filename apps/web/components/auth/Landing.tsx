@@ -25,17 +25,17 @@ export function Landing() {
 
   if (me.isError && !unauthorised) {
     return (
-      <div role="alert" className="mx-auto w-full max-w-[360px]">
-        <h1 className="type-heading text-display leading-none">Stackweight</h1>
-        <p className="mt-3 text-ink-2">{errorMessage(me.error)}</p>
+      <div role="alert" className="w-full">
+        <h1 className="text-h1 font-semibold [font-stretch:85%]">Stackweight</h1>
+        <p className="mt-1.5 text-ink-3">{errorMessage(me.error)}</p>
       </div>
     );
   }
   if (me.data && !target) {
     return (
-      <div className="mx-auto w-full max-w-[360px]">
-        <h1 className="type-heading text-display leading-none">Create an organisation</h1>
-        <p className="mt-3 mb-8 text-ink-2">
+      <div className="w-full">
+        <h1 className="text-h1 font-semibold [font-stretch:85%]">Create an organisation</h1>
+        <p className="mt-1.5 mb-6 text-ink-3">
           Projects belong to an organisation. Create one, or ask an admin of an existing one for an
           invitation.
         </p>

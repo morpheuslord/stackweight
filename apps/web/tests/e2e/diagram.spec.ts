@@ -44,5 +44,5 @@ test("lenses switch and combine", async ({ page }) => {
     "aria-pressed",
     "true",
   );
-  await expect(page.getByText("#1")).toBeVisible();
+  await expect(page.getByText("#1", { exact: true })).toBeVisible();
 });

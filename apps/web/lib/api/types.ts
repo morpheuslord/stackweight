@@ -408,9 +408,22 @@ export interface Me extends User {
 export interface AuditFilter {
   actor_id?: string;
   action?: string;
+  /** Matches every action that starts with this, for example "invite." */
+  action_prefix?: string;
+  target_type?: string;
+  target_id?: string;
+  /** ISO time: only events after it. */
+  after?: string;
   before?: string;
+  /** Paging: events older than this event id. */
+  before_id?: string;
   limit?: number;
 }
+
+/** GET /admin/mail: how this server sends mail. */
+export type MailStatus = Schema<"MailStatusOut">;
+/** POST /admin/mail/test. */
+export type MailTestResult = Schema<"MailTestOut">;
 
 export interface ScanSummary {
   id: string;
@@ -531,6 +544,10 @@ export interface Diagnostic {
 
 export interface AuthConfig {
   oidc: { enabled: boolean; label: string };
+  /** The server can mail a reset link, so the sign-in page offers "Forgot it?". */
+  password_reset: boolean;
+  /** How long "Keep me signed in" lasts. */
+  remember_days: number;
 }
 
 /** POST /auth/login: a session, or a challenge for the second factor. */

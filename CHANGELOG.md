@@ -45,6 +45,15 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Changed
 
+- Web: a new app shell. The top bar has the organisation switcher, where you are, a search
+  button for the command palette, the theme switch and the account menu; under it, tabs for
+  the organisation (Projects, Members, Teams, Invitations, Audit log, Settings) or the project
+  (Overview, Scans, Definitions, Benchmarks, Coverage, Access, Settings), each its own page.
+- Web: the sign-in page is a drawing sheet with an isometric section through a stack, has
+  "Keep me signed in" (also on the code step and for single sign-on) and a "Forgot it?" link
+  when the server can send mail. New pages /forgot-password and /reset-password: the reset
+  link is checked before anyone types, its token leaves the address bar once read, and a new
+  password ends every session of the account.
 - Web: a black and white look in light and dark themes. The ultramarine accent is gone;
   buttons, focus, selection, links and active tabs are ink, and colour is used only for load
   bands, cost going up or down, warnings and errors. New shared parts (styles/parts.css),

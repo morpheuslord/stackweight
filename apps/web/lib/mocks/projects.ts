@@ -1,7 +1,14 @@
 /** MOCK FIXTURE. Session, organisations, projects and scans for mock mode. */
 import type { AuthConfig, Me, Project, ScanSummary, UploadProgress } from "../api/types";
 
-export const mockAuthConfig: AuthConfig = { oidc: { enabled: true, label: "Atlas SSO" } };
+export const mockAuthConfig: AuthConfig = {
+  oidc: { enabled: true, label: "Atlas SSO" },
+  password_reset: true,
+  remember_days: 30,
+};
+
+/** The one reset link the mock accepts: /reset-password?token=reset-mock-token. */
+export const MOCK_RESET_TOKEN = "reset-mock-token";
 
 export const mockMe: Me = {
   id: "usr_cj",

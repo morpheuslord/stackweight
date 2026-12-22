@@ -24,6 +24,12 @@ const SESSION: Session = {
   mfa_enrolment_required: false,
 };
 
+const CONFIG = {
+  oidc: { enabled: false, label: "" },
+  password_reset: true,
+  remember_days: 30,
+};
+
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: push }) }));
 
@@ -102,16 +108,76 @@ describe("SignInForm", () => {
 
   it("shows the SSO button only when OIDC is configured", async () => {
     const spy = vi.spyOn(api, "authConfig");
-    spy.mockResolvedValueOnce({ oidc: { enabled: true, label: "Atlas SSO" } });
+    spy.mockResolvedValueOnce({ ...CONFIG, oidc: { enabled: true, label: "Atlas SSO" } });
     const first = wrap(<SignInForm />);
-    expect(await screen.findByRole("link", { name: "Sign in with Atlas SSO" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", { name: "Continue with Atlas SSO" }),
+    ).toBeInTheDocument();
     first.unmount();
-    spy.mockResolvedValueOnce({ oidc: { enabled: false, label: "" } });
+    spy.mockResolvedValueOnce({ ...CONFIG, oidc: { enabled: false, label: "" } });
     wrap(<SignInForm />);
     await waitFor(() => {
       expect(spy).toHaveBeenCalledTimes(2);
     });
     expect(screen.queryByRole("link", { name: /SSO/ })).not.toBeInTheDocument();
+    spy.mockRestore();
+  });
+});
+
+describe("keep me signed in and password reset", () => {
+  beforeEach(() => {
+    push.mockReset();
+    clearPendingSignIn();
+  });
+
+  it("sends remember when the box is ticked, and carries it to the code step", async () => {
+    const spy = vi.spyOn(api, "login");
+    wrap(<SignInForm />);
+    await userEvent.type(screen.getByLabelText("Email"), "totp@atlas.example");
+    await userEvent.type(screen.getByLabelText("Password"), MOCK_PASSWORD);
+    await userEvent.click(screen.getByLabelText("Keep me signed in on this device"));
+    expect(await screen.findByText(/For 30 days/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => {
+      expect(spy).toHaveBeenCalledWith("totp@atlas.example", MOCK_PASSWORD, true);
+    });
+    expect(pendingSignIn()?.remember).toBe(true);
+    const verify = vi.spyOn(api, "verifyTotp").mockResolvedValue(SESSION);
+    wrap(<TotpForm />);
+    await userEvent.type(screen.getAllByLabelText("Six-digit code")[0] as HTMLElement, MOCK_TOTP);
+    await userEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await waitFor(() => {
+      expect(verify).toHaveBeenCalledWith("mfa_mock", MOCK_TOTP, true);
+    });
+    spy.mockRestore();
+    verify.mockRestore();
+  });
+
+  it("leaves remember off by default", async () => {
+    const spy = vi.spyOn(api, "login");
+    wrap(<SignInForm />);
+    await userEvent.type(screen.getByLabelText("Email"), "cj@atlas.example");
+    await userEvent.type(screen.getByLabelText("Password"), MOCK_PASSWORD);
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => {
+      expect(spy).toHaveBeenCalledWith("cj@atlas.example", MOCK_PASSWORD, false);
+    });
+    spy.mockRestore();
+  });
+
+  it("offers Forgot it? only when the server can mail a reset link", async () => {
+    const spy = vi.spyOn(api, "authConfig");
+    spy.mockResolvedValueOnce(CONFIG);
+    const first = wrap(<SignInForm />);
+    expect(await screen.findByRole("link", { name: "Forgot it?" })).toHaveAttribute(
+      "href",
+      "/forgot-password",
+    );
+    first.unmount();
+    spy.mockResolvedValueOnce({ ...CONFIG, password_reset: false });
+    wrap(<SignInForm />);
+    expect(await screen.findByText("Ask an admin to reset it")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Forgot it?" })).not.toBeInTheDocument();
     spy.mockRestore();
   });
 });
@@ -211,7 +277,7 @@ describe("sign-in flow", () => {
     await userEvent.type(screen.getByLabelText("Six-digit code"), "123456");
     await userEvent.click(screen.getByRole("button", { name: "Verify code" }));
     expect(await screen.findByText(/Your sign-in expired/)).toBeInTheDocument();
-    expect(spy).toHaveBeenCalledWith(null, "123456");
+    expect(spy).toHaveBeenCalledWith(null, "123456", false);
     spy.mockRestore();
   });
 
@@ -223,7 +289,7 @@ describe("sign-in flow", () => {
     await userEvent.type(screen.getByLabelText("Recovery code"), "7KQ2-M9XA");
     await userEvent.click(screen.getByRole("button", { name: "Verify code" }));
     await waitFor(() => {
-      expect(spy).toHaveBeenCalledWith("mfa_mock", "7KQ2-M9XA");
+      expect(spy).toHaveBeenCalledWith("mfa_mock", "7KQ2-M9XA", false);
     });
     expect(pendingSignIn()).toBeNull();
     spy.mockRestore();

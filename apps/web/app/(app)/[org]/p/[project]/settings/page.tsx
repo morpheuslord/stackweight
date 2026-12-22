@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { AccessScreen } from "@/components/settings/AccessScreen";
+import { ProjectSettingsScreen } from "@/components/settings/ProjectSettingsScreen";
 
-export const metadata: Metadata = { title: "Access and agent keys" };
+export const metadata: Metadata = { title: "Project settings" };
 
 export default async function SettingsPage({
   params,
@@ -9,5 +9,5 @@ export default async function SettingsPage({
   params: Promise<{ org: string; project: string }>;
 }) {
   const { org, project } = await params;
-  return <AccessScreen org={org} slug={project} />;
+  return <ProjectSettingsScreen org={org} slug={project} />;
 }

@@ -1,8 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildCsp, EDITOR_PATH, HSTS, isHttps, newNonce } from "@/lib/security/headers";
 
-/** Pages that render without a session: sign-in (and its TOTP step) and invitations. */
-const PUBLIC = /^\/(?:sign-in(?:\/|$)|invite\/)/;
+/**
+ * Pages that render without a session: sign-in (and its TOTP step), invitations and the two
+ * password reset pages.
+ */
+const PUBLIC = /^\/(?:sign-in(?:\/|$)|invite\/|(?:forgot|reset)-password\/?$)/;
 
 function secure(response: NextResponse, csp: string, https: boolean): NextResponse {
   response.headers.set("Content-Security-Policy", csp);

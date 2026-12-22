@@ -6,14 +6,13 @@ export const metadata: Metadata = { title: "Enter your code" };
 
 export default function TotpPage() {
   return (
-    <div className="mx-auto w-full max-w-[360px]">
-      <h1 className="type-heading text-display leading-none">Enter your code</h1>
-      <p className="mt-3 mb-8 text-ink-2">Your account has two-step sign-in turned on.</p>
+    <div className="w-full">
+      <p className="eyebrow">step 2 of 2</p>
+      <h1 className="mt-1.5 text-h1 font-semibold [font-stretch:85%]">Enter your code</h1>
+      <p className="mt-1.5 mb-6 text-ink-3">Your account has two-step sign-in turned on.</p>
       <TotpForm />
-      <Link
-        href="/sign-in"
-        className="mt-6 inline-block text-caption font-medium text-ink underline underline-offset-4"
-      >
+      <hr className="mt-[22px] mb-3.5 border-line" />
+      <Link href="/sign-in" className="link text-caption">
         Use a different account
       </Link>
     </div>

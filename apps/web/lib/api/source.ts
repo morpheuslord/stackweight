@@ -48,12 +48,19 @@ import type {
 export interface ApiSource {
   /* ---- Session and account ---- */
   authConfig(): Promise<AuthConfig>;
-  login(email: string, password: string): Promise<LoginResult>;
+  /** `remember` asks for a persistent session ("Keep me signed in"). */
+  login(email: string, password: string, remember?: boolean): Promise<LoginResult>;
   /**
    * The TOTP sign-in step. `mfaToken` comes from login; after single sign-on it is null and
    * the server reads the challenge from its own cookie. Accepts a recovery code too.
    */
-  verifyTotp(mfaToken: string | null, code: string): Promise<Session>;
+  verifyTotp(mfaToken: string | null, code: string, remember?: boolean): Promise<Session>;
+  /** Always resolves the same way, whether or not the address has an account. */
+  requestPasswordReset(email: string): Promise<void>;
+  /** Rejects with a 400 ApiError when the link is invalid, used or expired. */
+  checkPasswordReset(token: string): Promise<void>;
+  /** Sets the new password and ends every session of the account. */
+  confirmPasswordReset(token: string, newPassword: string): Promise<void>;
   logout(): Promise<void>;
   me(): Promise<Me>;
   changePassword(currentPassword: string, newPassword: string): Promise<Session>;
@@ -79,6 +86,8 @@ export interface ApiSource {
   invites(orgId: string): Promise<Invite[]>;
   createInvite(orgId: string, email: string, role: OrgRole): Promise<InviteCreated>;
   withdrawInvite(orgId: string, inviteId: string): Promise<void>;
+  /** A new link valid for 7 days (expired invitations too), emailed when mail is set up. */
+  resendInvite(orgId: string, inviteId: string): Promise<InviteCreated>;
   teams(orgId: string): Promise<Team[]>;
   createTeam(orgId: string, name: string): Promise<Team>;
   renameTeam(teamId: string, name: string): Promise<Team>;
@@ -86,6 +95,8 @@ export interface ApiSource {
   addTeamMember(teamId: string, userId: string): Promise<Team>;
   removeTeamMember(teamId: string, userId: string): Promise<void>;
   orgAudit(orgId: string, filter: AuditFilter): Promise<ServerAuditEvent[]>;
+  /** Every action name recorded in this organisation's log, for the filter. */
+  orgAuditActions(orgId: string): Promise<string[]>;
 
   /* ---- Projects ---- */
   projects(org: string): Promise<Project[]>;

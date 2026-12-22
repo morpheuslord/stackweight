@@ -11,7 +11,13 @@ import {
   mockOrgs,
   mockTeams,
 } from "../mocks/org";
-import { MOCK_PASSWORD, MOCK_TOTP, mockAuthConfig, mockMe } from "../mocks/projects";
+import {
+  MOCK_PASSWORD,
+  MOCK_RESET_TOKEN,
+  MOCK_TOTP,
+  mockAuthConfig,
+  mockMe,
+} from "../mocks/projects";
 import { ApiError } from "./errors";
 import type { ApiSource } from "./source";
 import type { Invite, Member, OrgDetail, Session, Team } from "./types";
@@ -84,6 +90,9 @@ type AccountSource = Pick<
   | "authConfig"
   | "login"
   | "verifyTotp"
+  | "requestPasswordReset"
+  | "checkPasswordReset"
+  | "confirmPasswordReset"
   | "logout"
   | "me"
   | "changePassword"
@@ -102,6 +111,7 @@ type AccountSource = Pick<
   | "invites"
   | "createInvite"
   | "withdrawInvite"
+  | "resendInvite"
   | "teams"
   | "createTeam"
   | "renameTeam"
@@ -109,6 +119,7 @@ type AccountSource = Pick<
   | "addTeamMember"
   | "removeTeamMember"
   | "orgAudit"
+  | "orgAuditActions"
 >;
 
 export const mockAccountSource: AccountSource = {
@@ -128,6 +139,25 @@ export const mockAccountSource: AccountSource = {
     if (code !== MOCK_TOTP) throw problem(401, "Unauthorized", "The code is not correct.");
     signedIn = true;
     return session();
+  },
+  requestPasswordReset: async () => {
+    await delay(null, LATENCY * 2);
+  },
+  checkPasswordReset: async (token) => {
+    await delay(null);
+    if (token !== MOCK_RESET_TOKEN) {
+      throw problem(400, "Bad Request", "This reset link is invalid or has expired.");
+    }
+  },
+  confirmPasswordReset: async (token, newPassword) => {
+    await delay(null, LATENCY * 2);
+    if (token !== MOCK_RESET_TOKEN) {
+      throw problem(400, "Bad Request", "This reset link is invalid or has expired.");
+    }
+    if (newPassword.length < 12) {
+      throw problem(422, "Unprocessable Content", "Use at least 12 characters.");
+    }
+    signedIn = false;
   },
   logout: async () => {
     signedIn = false;
@@ -288,6 +318,18 @@ export const mockAccountSource: AccountSource = {
     if (i >= 0) list.splice(i, 1);
     await delay(null);
   },
+  resendInvite: async (orgId, inviteId) => {
+    const invite = invitesOf(orgId).find((x) => x.id === inviteId);
+    if (!invite) throw notFound("The invitation");
+    invite.expires_at = new Date(Date.now() + 7 * 86_400_000).toISOString();
+    const origin =
+      typeof window === "undefined" ? "https://stackweight.example" : window.location.origin;
+    return delay({
+      invite: { ...invite },
+      link: `${origin}/invite/${MOCK_INVITE_TOKEN}`,
+      emailed: false,
+    });
+  },
   teams: (orgId) => delay(teams.filter((t) => t.org_id === orgId)),
   createTeam: async (orgId, name) => {
     const t: Team = {
@@ -325,7 +367,17 @@ export const mockAccountSource: AccountSource = {
       (orgId === "org_atlas" ? mockOrgAudit : [])
         .filter((e) => !filter.actor_id || e.actor_id === filter.actor_id)
         .filter((e) => !filter.action || e.action === filter.action)
+        .filter((e) => !filter.action_prefix || e.action.startsWith(filter.action_prefix))
+        .filter((e) => !filter.target_type || e.target_type === filter.target_type)
+        .filter((e) => !filter.after || e.at > filter.after)
         .filter((e) => !filter.before || e.at < filter.before)
+        .filter((_, i, list) => {
+          if (!filter.before_id) return true;
+          const at = list.findIndex((x) => x.id === filter.before_id);
+          return at < 0 || i > at;
+        })
         .slice(0, filter.limit ?? 100),
     ),
+  orgAuditActions: (orgId) =>
+    delay([...new Set((orgId === "org_atlas" ? mockOrgAudit : []).map((e) => e.action))].sort()),
 };

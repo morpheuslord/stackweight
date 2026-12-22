@@ -22,6 +22,9 @@ export function TotpForm() {
   const [recovery, setRecovery] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | undefined>();
+  // After single sign-on there is no pending challenge; the SSO link carried the choice.
+  const [remember, setRemember] = useState(false);
+  const fromPassword = pendingSignIn() !== null;
 
   const onSubmit = (e: { preventDefault: () => void }) => {
     e.preventDefault();
@@ -37,7 +40,7 @@ export function TotpForm() {
     const challenge = pendingSignIn();
     const token = challenge?.mfaToken ?? null;
     verify.mutate(
-      { mfaToken: token, code: value },
+      { mfaToken: token, code: value, remember: challenge?.remember ?? remember },
       {
         onSuccess: (session) => {
           const next = safeNext(challenge?.next ?? null);
@@ -95,17 +98,36 @@ export function TotpForm() {
             className={
               recovery
                 ? "type-figure h-12 text-center text-lead tracking-[0.12em]"
-                : "type-figure h-12 text-center text-h1 tracking-[0.4em]"
+                : "type-figure h-12 text-center text-h2 tracking-[0.4em]"
             }
           />
         )}
       </Field>
-      <Button type="submit" variant="primary" pending={verify.isPending} className="w-full">
+      {fromPassword ? null : (
+        <label className="flex items-center gap-2 text-control text-ink-2">
+          <input
+            type="checkbox"
+            className="checkbox"
+            checked={remember}
+            onChange={(e) => {
+              setRemember(e.target.checked);
+            }}
+          />
+          Keep me signed in on this device
+        </label>
+      )}
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        pending={verify.isPending}
+        className="w-full"
+      >
         Verify code
       </Button>
       <button
         type="button"
-        className="self-start text-caption font-medium text-ink underline underline-offset-4"
+        className="link self-start text-caption font-medium"
         onClick={() => {
           setRecovery((r) => !r);
           setCode("");

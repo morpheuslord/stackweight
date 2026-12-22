@@ -8,7 +8,11 @@ export function useProjects(org: string) {
 }
 
 export function useProject(org: string, slug: string) {
-  return useQuery({ queryKey: qk.project(org, slug), queryFn: () => api.project(org, slug) });
+  return useQuery({
+    queryKey: qk.project(org, slug),
+    queryFn: () => api.project(org, slug),
+    enabled: org !== "" && slug !== "",
+  });
 }
 
 export function useScans(projectId: string | undefined) {
