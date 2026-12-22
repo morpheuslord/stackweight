@@ -64,7 +64,7 @@ The workflow runs these jobs, and each one waits for the jobs it depends on:
 
 | Job | What it does |
 |---|---|
-| `verify` | Checks the tag against the package version and the changelog section, then runs the core, server and web app tests and the web dependency audit, as CI does |
+| `verify` | Checks the tag against the package version and the changelog section, then checks that the CI workflow already passed on the tagged commit from a push to `main` (it waits up to 45 minutes if that run is still going). The tests are not run a second time, so tag a commit on `main` that CI has checked |
 | `build-python` | Builds the wheel and sdist and checks them with `twine check --strict` |
 | `build-agents` | Builds the agent executables with PyInstaller on Linux, Windows and macOS runners |
 | `sbom` | Writes CycloneDX SBOMs: `cyclonedx-py` for the core package and the server, `@cyclonedx/cyclonedx-npm` for the web app's production dependencies |

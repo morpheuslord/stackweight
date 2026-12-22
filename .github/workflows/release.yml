@@ -9,8 +9,11 @@ permissions:
 
 jobs:
   verify:
-    name: Verify the tag and run the tests
+    name: Verify the tag and the CI result
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
@@ -44,35 +47,30 @@ jobs:
           done
           echo "CHANGELOG.md has no '## [${VERSION}]' section" >&2
           exit 1
-      # The same test steps as the CI workflow (ci.yml): core, server and web app.
-      - name: Core tests
-        run: uv run --frozen pytest packages/core/tests tests -q -m "not perf"
-      # PostgreSQL 16 and Redis 7 start through testcontainers on the runner's Docker daemon.
-      - name: Pull database images
-        run: docker pull postgres:16-alpine && docker pull redis:8-alpine
-      - name: Server tests
+      # The tests are not run again here. The tagged commit must already have a passing CI run
+      # from a push to main; if that run is still going, wait for it (up to 45 minutes).
+      - name: CI passed on the tagged commit
         env:
-          TESTCONTAINERS_RYUK_DISABLED: "true"
-        run: uv run --frozen pytest apps/server/tests -q
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: apps/web/package.json
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-      - name: Web app tests, type check and dependency audit
-        working-directory: apps/web
-        env:
-          NEXT_TELEMETRY_DISABLED: "1"
-          NEXT_PUBLIC_STACKWEIGHT_MOCK: "1"
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
         run: |
-          pnpm install --frozen-lockfile
-          pnpm --dir tools/openapi install --frozen-lockfile
-          pnpm check:api
-          pnpm lint
-          pnpm typecheck
-          pnpm test
-          pnpm audit --prod --audit-level high
+          for attempt in $(seq 1 90); do
+            runs=$(gh api "repos/${REPO}/actions/workflows/ci.yml/runs?head_sha=${SHA}&event=push&per_page=20" \
+              --jq '[.workflow_runs[] | select(.head_branch == "main")] | map("\(.status)/\(.conclusion)") | join(" ")')
+            case " ${runs} " in
+              *" completed/success "*) echo "CI passed on ${SHA}"; exit 0 ;;
+            esac
+            case " ${runs} " in
+              *" queued/"*|*" in_progress/"*|*" waiting/"*|*" pending/"*|*" requested/"*)
+                echo "CI on ${SHA} is still running (attempt ${attempt}); waiting"; sleep 30; continue ;;
+            esac
+            echo "No passing CI run from a push to main for ${SHA} (runs: ${runs:-none})." >&2
+            echo "Tag a commit on main after CI has passed on it." >&2
+            exit 1
+          done
+          echo "CI on ${SHA} did not finish within 45 minutes" >&2
+          exit 1
 
   build-agents:
     name: Build agent executables

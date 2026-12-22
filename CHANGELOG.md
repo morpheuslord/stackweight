@@ -8,6 +8,11 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+### Changed
+
+- The release workflow no longer runs the tests a second time. It checks that CI already
+  passed on the tagged commit from a push to `main`, and waits for that run if it is still going.
+
 ## [1.0.0.dev1] - 2026-12-22
 
 ### Added
