@@ -25,4 +25,3 @@ export function ssoErrorMessage(code: string | null | undefined): string | null 
   if (!code) return null;
   return SSO_ERRORS[code] ?? "Single sign-on failed. Try again, or sign in with your password.";
 }
-
