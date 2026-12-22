@@ -8,22 +8,29 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
-### Fixed
-
-- The web image installs current Alpine package updates, which fixes the busybox finding
-  (CVE-2026-124747) that stopped the 1.0.0.dev1 release at its Trivy scan. The image workflow
-  now runs the same Trivy scan on every push to `main`.
+## [1.0.0.dev2] - 2026-12-22
 
 ### Added
 
 - `deploy/komodo`: a single-file Compose stack for Komodo UI stacks, with passwords from
   `.env`, bind-mounted data folders, LAN ports (HTTP and HTTPS) and an optional Cloudflare
-  Tunnel container.
+  Tunnel container that reaches the app through the host's LAN IP.
 
 ### Changed
 
 - The release workflow no longer runs the tests a second time. It checks that CI already
   passed on the tagged commit from a push to `main`, and waits for that run if it is still going.
+- The image workflow runs the release's Trivy scan on every push to `main` and lists the
+  findings in the job log when it fails.
+- A release created first in the GitHub UI is kept: the release workflow adds the signed assets
+  to it and keeps its title and notes.
+
+### Fixed
+
+- The web image installs current Alpine package updates, which fixes the busybox finding
+  (CVE-2026-124747) that stopped the 1.0.0.dev1 release at its Trivy scan.
+- The release's tag check now fails on a version mismatch. Its output went through `tee`
+  without `pipefail`, so a mismatch passed and the changelog check failed with an empty version.
 
 ## [1.0.0.dev1] - 2026-12-22
 

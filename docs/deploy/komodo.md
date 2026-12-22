@@ -27,7 +27,7 @@ Compared with the [Docker Compose guide](homelab.md) it is deliberately simple:
     | `LAN_HOST` | The host's LAN IP or LAN name, such as `192.168.1.20` |
     | `HTTP_PORT`, `HTTPS_PORT` | Host ports, `8080` and `8443` by default |
     | `POSTGRES_DIR`, `REDIS_DIR`, `UPLOADS_DIR`, `CADDY_DIR` | Host folders for data, `./data/...` next to the compose file by default |
-    | `STACKWEIGHT_VERSION` | Image tag, `1.0.0.dev1` |
+    | `STACKWEIGHT_VERSION` | Image tag, `1.0.0.dev2` |
 
 3. Deploy the stack. `postgres`, `redis`, `server`, `worker`, `pricing-worker`, `scheduler`
    and `web` show as healthy once ready; `uploads-owner` runs once and exits.
