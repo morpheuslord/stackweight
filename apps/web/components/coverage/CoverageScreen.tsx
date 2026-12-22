@@ -274,6 +274,13 @@ export function CoverageScreen({ org, slug }: { org: string; slug: string }) {
 const nameOf = (item: UnknownItem) =>
   `${item.variable ? `var.${item.variable}` : (item.address ?? "")}${item.attribute ? ` · ${item.attribute}` : ""}`;
 
+/** True when the title only repeats the address or variable shown above it. */
+function titleRepeatsName(item: UnknownItem): boolean {
+  const title = item.title.replace(/[, ]+/g, " ");
+  const names = [item.address, item.variable, item.variable ? `var.${item.variable}` : null];
+  return names.some((n) => n !== null && title.includes(n));
+}
+
 function Row({
   item,
   value,
@@ -289,11 +296,7 @@ function Row({
     <li className="flex flex-wrap items-start gap-x-6 gap-y-3 px-[18px] py-4">
       <div className="min-w-[260px] flex-1">
         <p className="font-mono text-[13px] font-medium">{nameOf(item)}</p>
-        {[nameOf(item), item.address, item.variable ? `var.${item.variable}` : null].some(
-          (x) =>
-            x !== null &&
-            item.title.replace(/[, ]+/g, " ").includes((x ?? "").split(" ·")[0] ?? "~"),
-        ) ? null : (
+        {titleRepeatsName(item) ? null : (
           <p className="mt-0.5 text-control font-medium">{item.title}</p>
         )}
         <p className="mt-0.5 max-w-[72ch] text-caption text-ink-3">{item.detail}</p>
