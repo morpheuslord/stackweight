@@ -1,37 +1,77 @@
 import type { ElkExtendedEdge, ElkNode } from "elkjs/lib/elk-api";
 import type { Rect } from "./hull";
-import { NODE_SIZE, type FlowEdge, type FlowNode, type GroupKind } from "./types";
+import {
+  nodeSize,
+  type EdgeRoutes,
+  type FlowEdge,
+  type FlowNode,
+  type GroupKind,
+  type Point,
+  type ViewMode,
+} from "./types";
 
+/**
+ * Room inside each frame. The frame label sits on the top rule (subnets: inside, top left),
+ * so the top padding clears it; sides stay tight so the nesting reads as hairlines.
+ */
 const GROUP_PADDING: Record<GroupKind, string> = {
-  provider: "[top=34,left=14,bottom=14,right=14]",
-  region: "[top=34,left=14,bottom=14,right=14]",
-  network: "[top=36,left=16,bottom=16,right=16]",
-  zone: "[top=34,left=14,bottom=14,right=14]",
-  subnet: "[top=30,left=12,bottom=12,right=12]",
+  provider: "[top=26,left=14,bottom=14,right=14]",
+  region: "[top=26,left=14,bottom=14,right=14]",
+  network: "[top=26,left=14,bottom=14,right=14]",
+  zone: "[top=24,left=12,bottom=12,right=12]",
+  subnet: "[top=28,left=10,bottom=10,right=10]",
 };
 
-export const ROOT_OPTIONS: Record<string, string> = {
+const SHARED: Record<string, string> = {
   "elk.algorithm": "layered",
-  "elk.direction": "RIGHT",
-  "elk.hierarchyHandling": "INCLUDE_CHILDREN",
-  "elk.layered.spacing.nodeNodeBetweenLayers": "64",
-  "elk.spacing.nodeNode": "26",
-  "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
+  "elk.edgeRouting": "ORTHOGONAL",
+  // Edges from one node to several leave through one point and share their first run.
+  "elk.layered.mergeEdges": "true",
   "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
-  "elk.spacing.componentComponent": "40",
+  "elk.layered.thoroughness": "40",
+  "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
+  "elk.layered.nodePlacement.bk.fixedAlignment": "BALANCED",
+  "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
+  "elk.layered.spacing.edgeNodeBetweenLayers": "14",
+  "elk.layered.spacing.edgeEdgeBetweenLayers": "8",
+  "elk.spacing.edgeNode": "14",
+  "elk.spacing.edgeEdge": "8",
+  "elk.spacing.componentComponent": "28",
+  "elk.separateConnectedComponents": "false",
+  // Edge points relative to the root, so they draw straight onto the flow canvas.
+  "elk.json.edgeCoords": "ROOT",
 };
 
-function sizeOf(n: FlowNode): { width: number; height: number } {
-  if (n.type === "group") return { width: 0, height: 0 };
-  return NODE_SIZE[n.type];
-}
+/** Network: frames nest, request flow runs down. Flow: no frames, layers run left to right. */
+export const ROOT_OPTIONS: Record<Exclude<ViewMode, "flat">, Record<string, string>> = {
+  network: {
+    ...SHARED,
+    "elk.direction": "DOWN",
+    "elk.hierarchyHandling": "INCLUDE_CHILDREN",
+    "elk.layered.spacing.nodeNodeBetweenLayers": "40",
+    "elk.spacing.nodeNode": "18",
+    "elk.padding": "[top=12,left=12,bottom=12,right=12]",
+  },
+  flow: {
+    ...SHARED,
+    "elk.direction": "RIGHT",
+    "elk.layered.spacing.nodeNodeBetweenLayers": "56",
+    "elk.spacing.nodeNode": "16",
+    "elk.padding": "[top=12,left=12,bottom=12,right=12]",
+  },
+};
 
 /** Builds the nested ELK graph: children under their group, every edge on the root. */
-export function toElkGraph(nodes: FlowNode[], edges: FlowEdge[]): ElkNode {
-  const root: ElkNode = { id: "root", layoutOptions: ROOT_OPTIONS, children: [], edges: [] };
+export function toElkGraph(
+  nodes: FlowNode[],
+  edges: FlowEdge[],
+  mode: Exclude<ViewMode, "flat"> = "network",
+): ElkNode {
+  const root: ElkNode = { id: "root", layoutOptions: ROOT_OPTIONS[mode], children: [], edges: [] };
   const byId = new Map<string, ElkNode>();
   for (const n of nodes) {
-    const elk: ElkNode = { id: n.id, ...sizeOf(n) };
+    const elk: ElkNode =
+      n.type === "group" ? { id: n.id, width: 0, height: 0 } : { id: n.id, ...nodeSize(n) };
     if (n.type === "group") {
       elk.children = [];
       elk.layoutOptions = { "elk.padding": GROUP_PADDING[n.data.kind] };
@@ -75,6 +115,24 @@ export function applyLayout(nodes: FlowNode[], laid: ElkNode): FlowNode[] {
   });
 }
 
+/** The orthogonal route ELK found for each edge, as a list of points from source to target. */
+export function edgeRoutes(laid: ElkNode): EdgeRoutes {
+  const out: EdgeRoutes = {};
+  const walk = (n: ElkNode) => {
+    for (const e of n.edges ?? []) {
+      const s = e.sections?.[0];
+      if (!s) continue;
+      out[e.id] = [s.startPoint, ...(s.bendPoints ?? []), s.endPoint].map((p): Point => ({
+        x: p.x,
+        y: p.y,
+      }));
+    }
+    n.children?.forEach(walk);
+  };
+  walk(laid);
+  return out;
+}
+
 /** Absolute rectangles for every node, summing parent offsets. */
 export function absoluteRects(nodes: FlowNode[]): Map<string, Rect> {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -85,12 +143,10 @@ export function absoluteRects(nodes: FlowNode[]): Map<string, Rect> {
     const n = byId.get(id);
     if (!n) return undefined;
     const parent = n.parentId ? resolve(n.parentId) : undefined;
-    const size =
-      n.type === "group" ? { width: n.width ?? 0, height: n.height ?? 0 } : NODE_SIZE[n.type];
     const rect = {
       x: (parent?.x ?? 0) + n.position.x,
       y: (parent?.y ?? 0) + n.position.y,
-      ...size,
+      ...nodeSize(n),
     };
     out.set(id, rect);
     return rect;

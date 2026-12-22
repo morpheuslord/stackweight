@@ -25,8 +25,20 @@ export interface NodeBar {
   segments?: BarSegment[];
 }
 
+/** Cost on a node: its monthly figure, its share of the largest, and how fully it is priced. */
+export interface NodeCost {
+  monthly: number;
+  /** 0..1 of the largest monthly cost in the stack. */
+  share: number;
+  /** "partial": a figure with a part not priced; "unknown": no figure at all. */
+  state: "priced" | "partial" | "unknown";
+  /** What is missing, for a partial or unknown figure. */
+  note?: string;
+}
+
 export interface NodeStyle {
   bar?: NodeBar;
+  cost?: NodeCost;
   /** Extra text on the node, for example its monthly cost. */
   label?: string;
   outline?: boolean;

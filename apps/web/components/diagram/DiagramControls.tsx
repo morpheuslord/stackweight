@@ -6,35 +6,54 @@ import { Tooltip } from "@/components/ui/Tooltip";
 
 interface DiagramControlsProps {
   anyCollapsed: boolean;
+  /** Folding zones only means something while the frames are drawn. */
+  canFold: boolean;
   onToggleZones: () => void;
+  onFit: () => void;
 }
 
+const GROUP =
+  "flex h-8 items-center overflow-hidden rounded-control border border-line-2 bg-surface shadow-[var(--shadow-1)]";
+const BTN = "icon-btn h-[30px] w-[30px] rounded-none";
+
 /** Zoom out, the zoom level, zoom in, fit, and folding the zones: a floating tool strip. */
-export function DiagramControls({ anyCollapsed, onToggleZones }: DiagramControlsProps) {
+export function DiagramControls({
+  anyCollapsed,
+  canFold,
+  onToggleZones,
+  onFit,
+}: DiagramControlsProps) {
   const flow = useReactFlow();
   const zoom = useStore((s) => s.transform[2]);
   return (
     <div className="flex items-center gap-2">
-      <div className="flex h-8 items-center rounded-control border border-line-2 bg-surface shadow-[var(--shadow-1)]">
+      <div className={GROUP}>
         <button
           type="button"
           aria-label="Zoom out"
-          className="icon-btn h-[30px] rounded-r-none"
+          className={BTN}
           onClick={() => {
-            void flow.zoomOut();
+            void flow.zoomOut({ duration: 150 });
           }}
         >
           <Minus aria-hidden size={14} />
         </button>
-        <span className="fig w-12 border-x border-line text-center text-caption" aria-live="polite">
-          {Math.round(zoom * 100)}%
-        </span>
+        <button
+          type="button"
+          aria-label={`Zoom ${String(Math.round(zoom * 100))}%, press for 100%`}
+          className="fig h-[30px] w-[46px] border-x border-line text-center text-[11.5px] text-ink-2 hover:bg-surface-3"
+          onClick={() => {
+            void flow.zoomTo(1, { duration: 150 });
+          }}
+        >
+          <span aria-live="polite">{Math.round(zoom * 100)}%</span>
+        </button>
         <button
           type="button"
           aria-label="Zoom in"
-          className="icon-btn h-[30px] rounded-none"
+          className={BTN}
           onClick={() => {
-            void flow.zoomIn();
+            void flow.zoomIn({ duration: 150 });
           }}
         >
           <Plus aria-hidden size={14} />
@@ -43,26 +62,26 @@ export function DiagramControls({ anyCollapsed, onToggleZones }: DiagramControls
           <button
             type="button"
             aria-label="Fit"
-            className="icon-btn h-[30px] rounded-l-none border-l border-line"
-            onClick={() => {
-              void flow.fitView({ padding: 0.06, duration: 250 });
-            }}
+            className={`${BTN} border-l border-line`}
+            onClick={onFit}
           >
             <Maximize aria-hidden size={13} />
           </button>
         </Tooltip>
       </div>
-      <Tooltip content={anyCollapsed ? "Expand every group" : "Fold the zones to one line each"}>
-        <button
-          type="button"
-          aria-pressed={anyCollapsed}
-          aria-label={anyCollapsed ? "Expand groups" : "Collapse zones"}
-          onClick={onToggleZones}
-          className="icon-btn bordered h-8 w-8 bg-surface shadow-[var(--shadow-1)] aria-pressed:bg-surface-3"
-        >
-          <Layers aria-hidden size={14} />
-        </button>
-      </Tooltip>
+      {canFold ? (
+        <Tooltip content={anyCollapsed ? "Expand every group" : "Fold the zones to one line each"}>
+          <button
+            type="button"
+            aria-pressed={anyCollapsed}
+            aria-label={anyCollapsed ? "Expand groups" : "Collapse zones"}
+            onClick={onToggleZones}
+            className={`${GROUP} w-8 justify-center text-ink-2 hover:text-ink aria-pressed:bg-surface-3`}
+          >
+            <Layers aria-hidden size={14} />
+          </button>
+        </Tooltip>
+      ) : null}
     </div>
   );
 }

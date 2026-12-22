@@ -35,6 +35,8 @@ const shots: { name: string; path: string; ready: (page: Page) => Promise<void> 
   { name: "workspace-cost", path: WORKSPACE, ready: lens("Cost") },
   { name: "workspace-bottlenecks", path: WORKSPACE, ready: lens("Bottlenecks") },
   { name: "workspace-division", path: WORKSPACE, ready: lens("Division") },
+  { name: "workspace-flow", path: WORKSPACE, ready: view("Flow") },
+  { name: "workspace-flat", path: WORKSPACE, ready: view("Flat") },
   {
     name: "inspector",
     path: WORKSPACE,
@@ -104,6 +106,17 @@ async function workspaceReady(page: Page) {
   await expect(page.getByTestId("monthly-total")).toHaveText(/^\$897/);
   await expect(page.locator(".react-flow__node-resource").first()).toBeVisible();
   await page.waitForTimeout(600);
+}
+
+/** Shows the workspace in one diagram view (Load lens), and puts Network back after. */
+function view(name: string) {
+  return async (page: Page) => {
+    await workspaceReady(page);
+    await page.getByRole("radio", { name }).click();
+    await expect(page.getByRole("radio", { name })).toHaveAttribute("aria-checked", "true");
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(800);
+  };
 }
 
 /** Shows the workspace with one lens on. */

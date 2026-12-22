@@ -177,6 +177,34 @@
   color: inherit;
 }
 
+/* Diagram nodes take focus by keyboard; the ring follows the node's own radius. */
+.react-flow .react-flow__node:focus-visible {
+  outline: none;
+}
+.react-flow .react-flow__node:focus-visible > div,
+.react-flow .react-flow__node:focus-visible > button {
+  box-shadow: var(--ring);
+}
+.react-flow .react-flow__node-group {
+  pointer-events: none;
+}
+.react-flow .react-flow__node-group button {
+  pointer-events: auto;
+}
+
+/* Edge labels print over the edges that cross them and the frames under them (React Flow
+   lifts nested nodes and their edges by depth, up to the thousands). Labels never sit on a
+   resource, so they may sit above everything. */
+.react-flow .react-flow__edgelabel-renderer {
+  z-index: 4000;
+}
+
+/* A node with no capacity figure: an empty, ruled track in place of a meter. */
+.no-cap {
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  background: repeating-linear-gradient(90deg, var(--line) 0 3px, transparent 3px 6px);
+}
+
 /* An indeterminate progress line under the instrument row while a scenario evaluates. */
 @keyframes sw-progress {
   from {

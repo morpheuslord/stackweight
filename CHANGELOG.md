@@ -10,6 +10,10 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Added
 
+- The scan diagram has three views next to "Jump to a resource": Network (containment
+  frames), Flow (no frames, resources in request-flow layers left to right) and Flat (a
+  sortable table of resources with type, zone, load meter and monthly cost with its share).
+  The choice is a keyboard radio group and is remembered per user in the browser.
 - Outgoing mail through Gmail (an app password on `smtp.gmail.com`), the Resend HTTP API or
   any SMTP server, picked with `MAIL_PROVIDER` (`none`, `smtp`, `gmail`, `resend`), with
   `MAIL_FROM`, `SMTP_SECURITY` (`starttls`, `tls`, `none`) and `RESEND_API_KEY` (or
@@ -36,6 +40,12 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Fixed
 
+- The scan diagram's Network view lays out compactly: frames pack by request flow (entry
+  points at the top, data stores at the bottom, public subnets above private ones, regional
+  services in a column beside the network), nodes keep the design's size and open readable
+  (never below 80% zoom), edges route orthogonally around resources with shared exits, and
+  edge labels sit clear of nodes, one per run of equal labels. Before, the stack opened at
+  60% with tiny text, frames sprawled and edges crossed far more.
 - A fresh installation had no prices until the first nightly refresh, so every cost line was
   unknown. The scheduler now queues a price refresh on start for each provider that has no
   prices yet. The Komodo stack takes `PRICING_REGIONS` to keep that first download short.
@@ -45,6 +55,11 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Changed
 
+- Diagram nodes, frames, edges and legend follow the facelift: hairline frames with mono
+  labels, service tags, meters with printed percentages, the cost lens shows each node's
+  monthly figure and share bar with a dashed amber outline when not fully priced, billable
+  transfer edges are dashed amber, and the Bottlenecks lens keeps the meters beside its
+  numbered badges. The charts open from the status bar as a sheet instead of a separate bar.
 - Web: the organisation pages have their own tabs. Teams are cards with their members, and
   can be created, renamed and deleted; Invitations shows which are pending or expired and can
   resend one, which shows the new link; the Audit log filters by who acted, kind of action,

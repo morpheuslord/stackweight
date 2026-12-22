@@ -44,5 +44,60 @@ test("lenses switch and combine", async ({ page }) => {
     "aria-pressed",
     "true",
   );
-  await expect(page.getByText("#1", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Bottleneck rank 1").first()).toBeVisible();
+});
+
+test("opens at a readable zoom with the whole stack in view", async ({ page }) => {
+  const zoom = page.getByRole("button", { name: /^Zoom \d+%/ });
+  await expect(zoom).toBeVisible();
+  const pct = Number((await zoom.innerText()).replace("%", ""));
+  expect(pct).toBeGreaterThanOrEqual(80);
+  const canvas = page.getByRole("region", { name: /Infrastructure diagram/ });
+  const box = await canvas.boundingBox();
+  const db = await page.locator('.react-flow__node[data-id="aws_db_instance.main"]').boundingBox();
+  expect(box && db).toBeTruthy();
+  if (!box || !db) return;
+  expect(db.y + db.height).toBeLessThanOrEqual(box.y + box.height);
+  expect(db.x + db.width).toBeLessThanOrEqual(box.x + box.width);
+});
+
+test("Flow drops the frames, Flat lists the resources, and the choice is remembered", async ({
+  page,
+}) => {
+  await expect(page.locator(".react-flow__node-group").first()).toBeVisible();
+  await page.getByRole("radio", { name: "Flow" }).click();
+  await expect(page.locator(".react-flow__node-group")).toHaveCount(0);
+  await expect(page.locator('.react-flow__node[data-id="aws_db_instance.main"]')).toBeVisible();
+
+  // Arrow keys move the choice, like any radio group.
+  await page.getByRole("radio", { name: "Flow" }).press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Flat" })).toHaveAttribute("aria-checked", "true");
+  const table = page.getByRole("table", { name: /Resources in this scan/ });
+  await expect(table.getByRole("columnheader", { name: /Load at peak/ })).toHaveAttribute(
+    "aria-sort",
+    "descending",
+  );
+  await table.getByRole("button", { name: "Monthly" }).click();
+  await expect(table.getByRole("columnheader", { name: /Monthly/ })).toHaveAttribute(
+    "aria-sort",
+    "descending",
+  );
+  await table.getByRole("button", { name: /^nat-a/ }).click();
+  await expect(page.getByRole("heading", { name: "nat-a" })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Flat" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("table", { name: /Resources in this scan/ })).toBeVisible();
+  await page.getByRole("radio", { name: "Network" }).click();
+});
+
+test("the charts open from the status bar as a sheet", async ({ page }) => {
+  await page.getByRole("button", { name: "Show charts" }).click();
+  await expect(page.getByRole("region", { name: "Charts" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.getByRole("button", { name: "Hide charts" }).first().click();
+  await expect(page.getByRole("region", { name: "Charts" })).toHaveCount(0);
 });

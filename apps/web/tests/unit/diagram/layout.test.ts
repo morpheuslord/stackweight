@@ -16,7 +16,7 @@ describe("ELK layout", () => {
   });
 
   it("places every node inside its parent group", async () => {
-    const laid = await layout(flow.nodes, flow.edges);
+    const { nodes: laid } = await layout(flow.nodes, flow.edges);
     const rects = absoluteRects(laid);
     for (const n of laid) {
       if (!n.parentId) continue;

@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChartsDock } from "@/components/charts/ChartsDock";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ChartsDock, ChartsToggle } from "@/components/charts/ChartsDock";
 import { EChart } from "@/components/charts/EChart";
 import { UnknownsDrawer } from "@/components/coverage/UnknownsDrawer";
 import { Diagram } from "@/components/diagram/Diagram";
@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { QueryState } from "@/components/ui/QueryState";
 import { cn } from "@/lib/cn";
 import { toSankey, type ChartPalette } from "@/lib/charts/adapters";
+import { useMe } from "@/lib/api/hooks/auth";
 import { useRegisterCommands, type Command } from "@/lib/commands";
 import { serviceTag } from "@/lib/diagram/tag";
 import { count, percent } from "@/lib/format";
@@ -30,6 +31,7 @@ function StatusBar({
   assumed,
   definitions,
   pending,
+  charts,
 }: {
   resources: number;
   free: number;
@@ -37,6 +39,8 @@ function StatusBar({
   assumed: number;
   definitions: string | null;
   pending: boolean;
+  /** The charts toggle, at the right end. */
+  charts?: ReactNode;
 }) {
   return (
     <footer className="flex h-[30px] shrink-0 items-center gap-4 border-t border-line bg-surface px-4 text-caption text-ink-3">
@@ -56,6 +60,7 @@ function StatusBar({
         />
         {pending ? "evaluating" : "up to date"}
       </span>
+      {charts}
     </footer>
   );
 }
@@ -63,6 +68,7 @@ function StatusBar({
 /** The scan workspace: scenario bar, drivers, diagram, inspector, charts and the coverage drawer. */
 export function Workspace({ org, slug, scanId }: { org: string; slug: string; scanId: string }) {
   const w = useWorkspace(org, slug, scanId);
+  const me = useMe();
   const [lenses, setLenses] = useState<LensId[]>(["load"]);
   const [combine, setCombine] = useState(false);
   const [selected, setSelected] = useState<string | null>("aws_db_instance.main");
@@ -235,7 +241,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
       ) : null}
       <QueryState query={w.graph} what="the diagram">
         {view && evaluation && editor.input ? (
-          <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[288px_minmax(0,1fr)_350px]">
+          <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[288px_minmax(0,1fr)_350px] lg:overflow-hidden">
             <aside
               aria-label="Load drivers"
               className="min-h-0 overflow-y-auto border-r border-line bg-surface"
@@ -259,14 +265,19 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
             </aside>
             <section aria-label="Diagram" className="relative flex min-h-[420px] flex-col">
               {divisionOnly ? (
-                <div className="canvas-grid relative flex min-h-0 flex-1 flex-col p-4">
-                  <div className="mb-2 flex items-center gap-2">
-                    <span className="eyebrow">drivers → actions → resources, load at peak</span>
+                <div className="canvas-grid relative flex min-h-0 flex-1 flex-col px-5 pt-4 pb-3">
+                  <div
+                    aria-hidden
+                    className="relative h-5 font-mono text-[11px] whitespace-nowrap text-ink-3"
+                  >
+                    <span className="absolute left-[1.5%]">drivers</span>
+                    <span className="absolute left-[43%]">actions</span>
+                    <span className="absolute left-[85%]">resources, load at peak</span>
                   </div>
-                  <div className="min-h-0 flex-1 rounded-panel border border-line bg-surface p-3">
-                    <EChart title="Which driver loads which resource" build={sankey} />
+                  <div className="min-h-0 flex-1">
+                    <EChart title="Which driver loads which resource" build={sankey} height={600} />
                   </div>
-                  <div className="legend mt-3 rounded-control border border-line-2 bg-surface px-3 py-2 self-start">
+                  <div className="legend mt-2 self-start rounded-control border border-line bg-surface px-3 py-1.5 text-[11.5px] shadow-[var(--shadow-1)]">
                     <span>
                       <span className="swatch bg-ink-3 opacity-40" /> operations per second
                     </span>
@@ -287,8 +298,9 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                   onSelect={setSelected}
                   onOpen={() => inspectorHeading.current?.focus()}
                   deltas={deltas}
+                  userId={me.data?.id ?? null}
                   toolbar={
-                    <div className="flex h-8 items-center rounded-control border border-line-2 bg-surface px-2.5 shadow-[var(--shadow-1)]">
+                    <div className="flex h-8 items-center rounded-control border border-line-2 bg-surface px-2.5 text-[12px] shadow-[var(--shadow-1)]">
                       <CombineSwitch
                         active={lenses}
                         combine={combine}
@@ -297,7 +309,14 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                       />
                     </div>
                   }
-                  footer={<Legend active={lenses} actions={evaluation.load.division.actions} />}
+                  footer={
+                    <Legend
+                      active={lenses}
+                      actions={evaluation.load.division.actions}
+                      total={evaluation.estimate.total_monthly}
+                      peakFactor={evaluation.load.peak_factor}
+                    />
+                  }
                 />
               </div>
               {editor.pending ? (
@@ -334,6 +353,18 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
           </p>
         )}
       </QueryState>
+      {view && evaluation && dockOpen ? (
+        <div className="relative z-20 max-h-[42vh] shrink-0 overflow-y-auto">
+          <ChartsDock
+            evaluation={evaluation}
+            view={view}
+            comparison={w.comparison}
+            onClose={() => {
+              setDockOpen(false);
+            }}
+          />
+        </div>
+      ) : null}
       {view && evaluation ? (
         <StatusBar
           resources={view.resources.length}
@@ -349,20 +380,15 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
               : null
           }
           pending={editor.pending}
+          charts={
+            <ChartsToggle
+              open={dockOpen}
+              onToggle={() => {
+                setDockOpen((o) => !o);
+              }}
+            />
+          }
         />
-      ) : null}
-      {view && evaluation ? (
-        <div className={cn("shrink-0 overflow-y-auto", dockOpen && "max-h-[42vh]")}>
-          <ChartsDock
-            evaluation={evaluation}
-            view={view}
-            comparison={w.comparison}
-            open={dockOpen}
-            onToggle={() => {
-              setDockOpen((o) => !o);
-            }}
-          />
-        </div>
       ) : null}
       {evaluation && w.unknowns.data && w.scenario ? (
         <UnknownsDrawer

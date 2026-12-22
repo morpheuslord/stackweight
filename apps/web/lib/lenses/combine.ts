@@ -16,7 +16,8 @@ function pick<T>(
 /**
  * Merges the styles of the active lenses with fixed precedence:
  * edge width from Load, else Division; edge colour from Division, then Bottlenecks, then Cost;
- * node bar from the first active of Load, Cost, Division; outline, rank and fading from Bottlenecks.
+ * node bar from the first active of Load, Cost, Division, Bottlenecks; outline, rank and fading
+ * from Bottlenecks.
  */
 export function combine(
   activeList: LensId[],
@@ -33,11 +34,13 @@ export function combine(
   for (const n of nodeIds) {
     const get = (id: LensId): NodeStyle | undefined => styles[id]?.nodes[n];
     const style: NodeStyle = {};
-    const bar = pick(["load", "cost", "division"], active, (id) => get(id)?.bar);
+    const bar = pick(["load", "cost", "division", "bottlenecks"], active, (id) => get(id)?.bar);
     const label = pick(["cost"], active, (id) => get(id)?.label);
+    const cost = pick(["cost"], active, (id) => get(id)?.cost);
     const b = active.has("bottlenecks") ? get("bottlenecks") : undefined;
     if (bar) style.bar = bar;
     if (label) style.label = label;
+    if (cost) style.cost = cost;
     if (b?.outline) style.outline = true;
     if (b?.rank) style.rank = b.rank;
     if (b?.faded) style.faded = true;

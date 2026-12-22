@@ -1,23 +1,27 @@
 "use client";
 
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { Globe, Users } from "lucide-react";
-import type { ExternalFlowNode } from "@/lib/diagram/types";
+import { Globe, User } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { externalWidth, type ExternalFlowNode } from "@/lib/diagram/types";
 
-/** People or third-party services outside the stack. */
-export function ExternalNodeView({ data }: NodeProps<ExternalFlowNode>) {
-  const Icon = data.external.kind === "actor" ? Users : Globe;
+const HANDLE = "!size-1 !min-h-0 !min-w-0 !border-0 !bg-transparent";
+
+/** People or third-party services outside the stack: a pill. */
+export function ExternalNodeView({ data, selected }: NodeProps<ExternalFlowNode>) {
+  const Icon = data.external.kind === "actor" ? User : Globe;
   return (
-    <div className="flex h-[52px] w-[132px] items-center gap-2 rounded-full border border-line-strong bg-surface px-3.5 shadow-[var(--shadow-1)]">
-      <Handle type="target" position={Position.Left} className="!opacity-0" isConnectable={false} />
-      <Icon aria-hidden size={16} className="text-ink-2" />
-      <span className="text-control font-medium">{data.external.label}</span>
-      <Handle
-        type="source"
-        position={Position.Right}
-        className="!opacity-0"
-        isConnectable={false}
-      />
+    <div
+      className={cn(
+        "flex h-9 items-center justify-center gap-1.5 rounded-full border bg-surface px-3 text-[12px] font-medium text-ink",
+        selected ? "border-[1.5px] border-ink" : "border-line-strong",
+      )}
+      style={{ width: externalWidth(data.external.label) }}
+    >
+      <Handle type="target" position={Position.Top} className={HANDLE} isConnectable={false} />
+      <Icon aria-hidden size={14} className="shrink-0 text-ink-2" />
+      <span className="truncate">{data.external.label}</span>
+      <Handle type="source" position={Position.Bottom} className={HANDLE} isConnectable={false} />
     </div>
   );
 }

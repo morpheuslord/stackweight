@@ -15,6 +15,8 @@ interface MeterProps {
   muted?: boolean;
   /** Track height in px (8 by default; diagram nodes use 6). */
   thickness?: number;
+  /** Classes for the printed figure (diagram nodes print it smaller). */
+  labelClassName?: string;
 }
 
 /**
@@ -32,6 +34,7 @@ export function Meter({
   ticks = true,
   muted = false,
   thickness = 8,
+  labelClassName,
 }: MeterProps) {
   const width = `${String(Math.min(1, Math.max(0, value)) * 100)}%`;
   return (
@@ -89,6 +92,7 @@ export function Meter({
         className={cn(
           "type-figure min-w-[38px] text-right text-control",
           band ? `t-${band}` : "text-ink-2",
+          labelClassName,
         )}
       >
         {label}

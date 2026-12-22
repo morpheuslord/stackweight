@@ -11,23 +11,29 @@ import {
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Evaluation, GraphView } from "@/lib/api/types";
+import { cn } from "@/lib/cn";
 import { absoluteRects } from "@/lib/diagram/elk";
+import type { Rect } from "@/lib/diagram/hull";
+import { placeLabels } from "@/lib/diagram/labels";
 import { layout } from "@/lib/diagram/layout";
 import { toFlow } from "@/lib/diagram/toFlow";
-import type { FlowNode } from "@/lib/diagram/types";
+import type { EdgeRoutes, FlowEdge, FlowNode, ViewMode } from "@/lib/diagram/types";
+import { useViewMode } from "@/lib/diagram/viewMode";
 import { percent } from "@/lib/format";
 import { styleFor } from "@/lib/lenses";
-import type { LensId } from "@/lib/lenses/types";
+import type { LensId, LensStyles } from "@/lib/lenses/types";
 import { ChipNodeView } from "./ChipNode";
 import { DiagramContext, type DiagramContextValue } from "./context";
 import { DiagramControls } from "./DiagramControls";
 import { DiagramSearch } from "./DiagramSearch";
 import { ExternalNodeView } from "./ExternalNode";
+import { FlatTable } from "./FlatTable";
 import { GroupNodeView } from "./GroupNode";
 import { HullLayer } from "./HullLayer";
 import { LoadEdge } from "./LoadEdge";
 import { ResourceNodeView } from "./ResourceNode";
 import { useDiagramKeys } from "./useDiagramKeys";
+import { ViewSwitch } from "./ViewSwitch";
 
 const nodeTypes: NodeTypes = {
   resource: ResourceNodeView,
@@ -37,8 +43,14 @@ const nodeTypes: NodeTypes = {
   external: ExternalNodeView,
 };
 const edgeTypes: EdgeTypes = { load: LoadEdge };
-/** The lowest zoom the diagram opens at; a larger stack opens centred and can be panned. */
-const INITIAL_MIN_ZOOM = 0.6;
+
+/**
+ * The lowest zoom the diagram opens at: names and meters stay readable. A stack too big to
+ * fit at this zoom opens at its top left and can be panned; Fit still shows all of it.
+ */
+export const READABLE_ZOOM = 0.8;
+/** Room the floating tool row (top) and legend (bottom) take over the canvas. */
+const INSET = { top: 56, bottom: 52, side: 16 };
 
 const SELECTABLE = new Set<string | undefined>(["resource", "derived", "external"]);
 
@@ -51,9 +63,97 @@ export interface DiagramProps {
   /** Called on Enter: move focus to the inspector. */
   onOpen: () => void;
   deltas: DiagramContextValue["deltas"];
-  toolbar: ReactNode;
+  /** Extra controls after the view switch (for example Combine). */
+  toolbar?: ReactNode;
   /** Floating at the canvas foot: the legend. */
   footer?: ReactNode;
+  /** Whose view choice to remember. */
+  userId?: string | null;
+}
+
+/** The viewport that shows the whole box, or its top left at a readable zoom. */
+export function initialViewport(
+  box: { x: number; y: number; width: number; height: number },
+  canvas: { width: number; height: number },
+  min = READABLE_ZOOM,
+): { x: number; y: number; zoom: number } {
+  const availW = Math.max(1, canvas.width - INSET.side * 2);
+  const availH = Math.max(1, canvas.height - INSET.top - INSET.bottom);
+  const fit = Math.min(availW / box.width, availH / box.height, 1);
+  const zoom = Math.max(fit, min);
+  const w = box.width * zoom;
+  const h = box.height * zoom;
+  const x = w <= availW ? INSET.side + (availW - w) / 2 : INSET.side;
+  const y = h <= availH ? INSET.top + (availH - h) / 2 : INSET.top;
+  return { x: x - box.x * zoom, y: y - box.y * zoom, zoom };
+}
+
+function bounds(rects: Iterable<Rect>): { x: number; y: number; width: number; height: number } {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const r of rects) {
+    x0 = Math.min(x0, r.x);
+    y0 = Math.min(y0, r.y);
+    x1 = Math.max(x1, r.x + r.width);
+    y1 = Math.max(y1, r.y + r.height);
+  }
+  return Number.isFinite(x0)
+    ? { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
+    : { x: 0, y: 0, width: 1, height: 1 };
+}
+
+/** Most edge labels on the canvas at once; the busiest edges keep theirs. */
+const MAX_LABELS = 8;
+
+/**
+ * The labels worth printing: one per run of equal labels that share a source or a target
+ * ("333 push/s each"), and only the busiest few, so the canvas stays readable. The inspector
+ * has every figure.
+ */
+export function edgeLabels(edges: FlowEdge[], styles: LensStyles): Map<string, string> {
+  const all = edges
+    .map((e) => {
+      const ids = e.data?.graphEdgeIds ?? [e.id];
+      const s = ids.map((id) => styles.edges[id]).find(Boolean);
+      return s?.label && !s.faded ? { e, text: s.label, width: s.width ?? 0 } : null;
+    })
+    .filter((l): l is { e: FlowEdge; text: string; width: number } => l !== null);
+  const groups = new Map<string, typeof all>();
+  for (const l of all) {
+    const bySource = all.filter((o) => o.text === l.text && o.e.source === l.e.source);
+    const byTarget = all.filter((o) => o.text === l.text && o.e.target === l.e.target);
+    const run = bySource.length >= byTarget.length ? bySource : byTarget;
+    const key = run
+      .map((o) => o.e.id)
+      .sort()
+      .join("|");
+    if (!groups.has(key)) groups.set(key, run);
+  }
+  const picked = new Map<string, { text: string; width: number }>();
+  const seen = new Set<string>();
+  for (const run of groups.values()) {
+    const head = run[0];
+    if (!head || run.some((o) => seen.has(o.e.id))) continue;
+    run.forEach((o) => seen.add(o.e.id));
+    picked.set(head.e.id, {
+      text: run.length > 1 ? `${head.text} each` : head.text,
+      width: head.width,
+    });
+  }
+  return new Map(
+    [...picked.entries()]
+      .sort((a, b) => b[1].width - a[1].width)
+      .slice(0, MAX_LABELS)
+      .map(([id, v]) => [id, v.text]),
+  );
+}
+
+interface Laid {
+  mode: Exclude<ViewMode, "flat">;
+  nodes: FlowNode[];
+  routes: EdgeRoutes;
 }
 
 function DiagramInner({
@@ -66,50 +166,91 @@ function DiagramInner({
   deltas,
   toolbar,
   footer,
+  userId,
 }: DiagramProps) {
   const flowApi = useReactFlow();
   const wrapper = useRef<HTMLDivElement>(null);
+  const [mode, setMode] = useViewMode(userId);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [expandedFree, setExpandedFree] = useState<Set<string>>(new Set());
-  const [laid, setLaid] = useState<FlowNode[] | null>(null);
+  const [laid, setLaid] = useState<Laid | null>(null);
   const costs = evaluation.estimate.resources;
   const flowCosts = useMemo(
     () => Object.fromEntries(Object.entries(costs).map(([k, v]) => [k, v.monthly])),
     [costs],
   );
+  const graphMode: Exclude<ViewMode, "flat"> = mode === "flow" ? "flow" : "network";
   const flow = useMemo(
-    () => toFlow(view, collapsed, { expandedFree, costs: flowCosts }),
-    [view, collapsed, expandedFree, flowCosts],
+    () =>
+      toFlow(view, collapsed, {
+        expandedFree,
+        costs: flowCosts,
+        containment: graphMode === "network",
+      }),
+    [view, collapsed, expandedFree, flowCosts, graphMode],
   );
 
   useEffect(() => {
     let live = true;
-    layout(flow.nodes, flow.edges).then(
-      (nodes) => {
-        if (live) setLaid(nodes);
+    layout(flow.nodes, flow.edges, graphMode).then(
+      (out) => {
+        if (live) setLaid({ mode: graphMode, ...out });
       },
       () => {
-        if (live) setLaid(flow.nodes);
+        if (live) setLaid({ mode: graphMode, nodes: flow.nodes, routes: {} });
       },
     );
     return () => {
       live = false;
     };
-  }, [flow]);
+  }, [flow, graphMode]);
 
+  const laidNodes = useMemo(() => laid?.nodes ?? [], [laid]);
+  const routes = useMemo(() => laid?.routes ?? {}, [laid]);
+  const rects = useMemo(() => absoluteRects(laidNodes), [laidNodes]);
+
+  const fitTo = useCallback(
+    (min: number, duration: number) => {
+      const el = wrapper.current;
+      if (!el || !rects.size) return;
+      const vp = initialViewport(
+        bounds(rects.values()),
+        {
+          width: el.clientWidth,
+          height: el.clientHeight,
+        },
+        min,
+      );
+      void flowApi.setViewport(vp, { duration });
+    },
+    [rects, flowApi],
+  );
+
+  // Open at a readable zoom: the whole stack when it fits, else its top left.
+  const fittedFor = useRef<Laid | null>(null);
   useEffect(() => {
-    if (laid)
-      requestAnimationFrame(() => {
-        // Open at a zoom where names and meters stay readable; Fit shows the whole stack.
-        void flowApi.fitView({ padding: 0.06, duration: 0, minZoom: INITIAL_MIN_ZOOM });
-      });
-  }, [laid, flowApi]);
+    if (!laid || mode === "flat" || fittedFor.current === laid) return;
+    fittedFor.current = laid;
+    requestAnimationFrame(() => {
+      fitTo(READABLE_ZOOM, 0);
+    });
+  }, [laid, mode, fitTo]);
 
   const styles = useMemo(() => styleFor(lenses, evaluation, view), [lenses, evaluation, view]);
-  const rects = useMemo(() => absoluteRects(laid ?? []), [laid]);
+
+  const shownLabels = useMemo(() => edgeLabels(flow.edges, styles), [flow.edges, styles]);
+  const labelAt = useMemo(() => {
+    const labels = [...shownLabels.entries()].map(([edgeId, text]) => ({ edgeId, text }));
+    const obstacles = laidNodes
+      .filter((n) => n.type !== "group")
+      .map((n) => rects.get(n.id))
+      .filter((r): r is Rect => Boolean(r));
+    return placeLabels(labels, routes, obstacles);
+  }, [shownLabels, laidNodes, rects, routes]);
+
   const nodes = useMemo(
     () =>
-      (laid ?? []).map((n) => {
+      laidNodes.map((n) => {
         const selectable = SELECTABLE.has(n.type);
         const u = evaluation.load.resources[n.id]?.peak_utilisation;
         const label =
@@ -131,15 +272,28 @@ function DiagramInner({
             : {}),
         };
       }),
-    [laid, selected, evaluation],
+    [laidNodes, selected, evaluation],
+  );
+
+  const freeHidden = useMemo(
+    () =>
+      flow.nodes.reduce(
+        (s, n) => s + (n.type === "chip" && n.data.kind === "free" ? n.data.count : 0),
+        0,
+      ),
+    [flow.nodes],
   );
 
   const ctx: DiagramContextValue = useMemo(
     () => ({
       styles,
+      lenses,
       costs,
       deltas,
       collapsed,
+      routes,
+      labelAt,
+      labels: shownLabels,
       securityGroupLabels: Object.fromEntries(
         view.security_groups.map((g) => [g.address, g.label]),
       ),
@@ -155,12 +309,12 @@ function DiagramInner({
         setExpandedFree((s) => new Set(s).add(id));
       },
     }),
-    [styles, costs, deltas, collapsed, view.security_groups],
+    [styles, lenses, costs, deltas, collapsed, routes, labelAt, shownLabels, view.security_groups],
   );
 
   const { focusNode, onKeyDown } = useDiagramKeys({
     wrapper,
-    nodes: laid ?? [],
+    nodes: laidNodes,
     rects,
     selectable: SELECTABLE,
     selected,
@@ -171,9 +325,22 @@ function DiagramInner({
   const jumpTo = useCallback(
     (id: string) => {
       onSelect(id);
+      if (mode === "flat") {
+        requestAnimationFrame(() => {
+          const row = wrapper.current?.querySelector<HTMLElement>(
+            `[data-flat-row="${CSS.escape(id)}"]`,
+          );
+          row?.scrollIntoView({ block: "nearest" });
+          row?.focus();
+        });
+        return;
+      }
       const r = rects.get(id);
       if (r)
-        void flowApi.setCenter(r.x + r.width / 2, r.y + r.height / 2, { zoom: 1.1, duration: 300 });
+        void flowApi.setCenter(r.x + r.width / 2, r.y + r.height / 2, {
+          zoom: Math.max(1, flowApi.getZoom()),
+          duration: 300,
+        });
       // Selecting opens the inspector, and React Flow hides nodes while it measures them again
       // for the narrower canvas; a hidden node cannot take focus, so try for a few frames.
       let frames = 30;
@@ -183,75 +350,109 @@ function DiagramInner({
       };
       requestAnimationFrame(tryFocus);
     },
-    [onSelect, rects, flowApi, focusNode],
+    [onSelect, rects, flowApi, focusNode, mode],
   );
 
   const onNodeClick: NodeMouseHandler = (_e, node) => {
     if (SELECTABLE.has(node.type)) onSelect(node.id);
   };
 
+  const ready = laid?.mode === graphMode;
   return (
     <DiagramContext.Provider value={ctx}>
       <div className="flex h-full min-h-0 flex-col">
         <div
           ref={wrapper}
-          onKeyDownCapture={onKeyDown}
+          onKeyDownCapture={mode === "flat" ? undefined : onKeyDown}
           className="canvas-grid relative min-h-0 flex-1"
-          aria-label="Infrastructure diagram. Arrow keys move between resources, Enter opens the inspector, Escape clears the selection."
+          aria-label={
+            mode === "flat"
+              ? "Resource list"
+              : "Infrastructure diagram. Arrow keys move between resources, Enter opens the inspector, Escape clears the selection."
+          }
           role="region"
+          data-view={mode}
         >
-          <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap items-start gap-2">
+          <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap items-center gap-2">
             <div className="pointer-events-auto flex flex-wrap items-center gap-2">
               <DiagramSearch resources={view.resources} onFound={jumpTo} />
+              <ViewSwitch value={mode} onChange={setMode} />
               {toolbar}
             </div>
             <span className="flex-1" />
-            <div className="pointer-events-auto">
-              <DiagramControls
-                anyCollapsed={collapsed.size > 0}
-                onToggleZones={() => {
-                  const zones = flow.nodes
-                    .filter((n) => n.type === "group" && n.data.kind === "zone")
-                    .map((n) => n.id);
-                  setCollapsed((s) => (s.size ? new Set() : new Set(zones)));
-                }}
-              />
-            </div>
+            {mode === "flat" ? null : (
+              <div className="pointer-events-auto">
+                <DiagramControls
+                  anyCollapsed={collapsed.size > 0}
+                  canFold={mode === "network"}
+                  onToggleZones={() => {
+                    const zones = flow.nodes
+                      .filter((n) => n.type === "group" && n.data.kind === "zone")
+                      .map((n) => n.id);
+                    setCollapsed((s) => (s.size ? new Set() : new Set(zones)));
+                  }}
+                  onFit={() => {
+                    fitTo(0.1, 250);
+                  }}
+                />
+              </div>
+            )}
           </div>
           {footer ? (
-            <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-end">
-              <div className="pointer-events-auto rounded-control border border-line-2 bg-surface px-3 py-2 shadow-[var(--shadow-1)]">
+            <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-end gap-3">
+              <div className="pointer-events-auto rounded-control border border-line bg-surface px-3 py-1.5 shadow-[var(--shadow-1)]">
                 {footer}
               </div>
+              <span className="flex-1" />
+              {freeHidden && mode !== "flat" ? (
+                <span className="mb-5 font-mono text-[10px] text-ink-3">
+                  {freeHidden} free resources hidden
+                </span>
+              ) : null}
             </div>
           ) : null}
-          {laid ? null : (
-            <p
-              role="status"
-              className="absolute inset-0 grid place-items-center text-caption text-ink-3"
-            >
-              Laying out the diagram
-            </p>
+          {mode === "flat" ? (
+            <FlatTable
+              view={view}
+              evaluation={evaluation}
+              lenses={lenses}
+              styles={styles}
+              selected={selected}
+              onSelect={onSelect}
+            />
+          ) : (
+            <>
+              {ready ? null : (
+                <p
+                  role="status"
+                  className="absolute inset-0 grid place-items-center text-caption text-ink-3"
+                >
+                  Laying out the diagram
+                </p>
+              )}
+              <ReactFlow
+                nodes={nodes}
+                edges={flow.edges}
+                nodeTypes={nodeTypes}
+                edgeTypes={edgeTypes}
+                onNodeClick={onNodeClick}
+                onPaneClick={() => {
+                  onSelect(null);
+                }}
+                nodesDraggable={false}
+                nodesConnectable={false}
+                edgesFocusable={false}
+                elementsSelectable
+                minZoom={0.2}
+                maxZoom={2.5}
+                className={cn(ready ? "" : "opacity-0")}
+              >
+                {mode === "network" ? (
+                  <HullLayer groups={view.security_groups} rects={rects} />
+                ) : null}
+              </ReactFlow>
+            </>
           )}
-          <ReactFlow
-            nodes={nodes}
-            edges={flow.edges}
-            nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
-            onNodeClick={onNodeClick}
-            onPaneClick={() => {
-              onSelect(null);
-            }}
-            nodesDraggable={false}
-            nodesConnectable={false}
-            edgesFocusable={false}
-            elementsSelectable
-            minZoom={0.2}
-            maxZoom={2.5}
-            className={laid ? "" : "opacity-0"}
-          >
-            <HullLayer groups={view.security_groups} rects={rects} />
-          </ReactFlow>
         </div>
       </div>
     </DiagramContext.Provider>

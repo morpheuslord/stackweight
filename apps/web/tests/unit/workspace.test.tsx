@@ -175,7 +175,7 @@ describe("charts dock", () => {
   it('sweep chart shows "Calculating…" while sweep_status is pending', () => {
     const pending = { ...evaluation, sweep_status: "pending" as const };
     renderWithClient(
-      <ChartsDock evaluation={pending} view={graph} comparison={null} open onToggle={vi.fn()} />,
+      <ChartsDock evaluation={pending} view={graph} comparison={null} onClose={vi.fn()} />,
     );
     expect(screen.getByText("Calculating…")).toBeInTheDocument();
     expect(

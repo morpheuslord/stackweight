@@ -7,6 +7,10 @@ import { LoadEdge } from "@/components/diagram/LoadEdge";
 const ctx = (faded: boolean) =>
   ({
     styles: { nodes: {}, edges: { e1: { width: 3, faded } } },
+    lenses: ["load"],
+    routes: {},
+    labelAt: {},
+    labels: new Map(),
     costs: {},
     deltas: null,
     securityGroupLabels: {},

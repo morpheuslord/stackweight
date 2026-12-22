@@ -1,5 +1,6 @@
 import type { GraphResource, GraphView } from "../api/types";
-import type { ChipNode, FlowEdge, FlowNode, GroupKind, GroupNode } from "./types";
+import { serviceTag } from "./tag";
+import type { ChipNode, FlowEdge, FlowNode, GroupKind, GroupNode, NodeSize } from "./types";
 
 const KINDS: GroupKind[] = ["provider", "region", "network", "zone", "subnet"];
 
@@ -24,7 +25,22 @@ export function groupPath(r: GraphResource): { id: string; kind: GroupKind; key:
   return path;
 }
 
+/** Tags drawn as one-line parts: they carry no load of their own. */
+const COMPACT_TAGS = new Set(["ALARM", "EIP", "IGW", "R53", "VPCE", "SNS"]);
+/** Tags drawn larger, with their address: the data stores that usually break first. */
+const LARGE_TAGS = new Set(["RDS", "SQL", "DDB", "CACHE", "MSK"]);
+
+/** How much room a resource takes on the diagram. */
+export function sizeOf(r: GraphResource): NodeSize {
+  const tag = serviceTag(r.type);
+  if (r.free || COMPACT_TAGS.has(tag)) return "compact";
+  if (LARGE_TAGS.has(tag)) return "large";
+  return "standard";
+}
+
 export interface ToFlowOptions {
+  /** Draw containment frames (Network view). Without them (Flow view) nodes sit on the root. */
+  containment?: boolean;
   /** Free-type chips to show expanded, by chip id ("free:<groupId>"). */
   expandedFree?: Set<string>;
   /** Monthly cost per address, summed into collapsed chips. */
@@ -41,12 +57,13 @@ export function toFlow(
   collapsed: Set<string>,
   opts: ToFlowOptions = {},
 ): { nodes: FlowNode[]; edges: FlowEdge[] } {
+  const containment = opts.containment ?? true;
   const groups = new Map<string, GroupNode>();
   const members = new Map<string, string[]>();
   const parentOf = new Map<string, string | undefined>();
 
   for (const r of view.resources) {
-    const path = groupPath(r);
+    const path = containment ? groupPath(r) : [];
     path.forEach((g, depth) => {
       if (!groups.has(g.id)) {
         const parentId = depth > 0 ? path[depth - 1]?.id : undefined;
@@ -55,7 +72,13 @@ export function toFlow(
           type: "group",
           position: { x: 0, y: 0 },
           ...(parentId ? { parentId } : {}),
-          data: { kind: g.kind, label: view.labels[g.key] ?? g.key, depth, memberCount: 0 },
+          data: {
+            kind: g.kind,
+            label: view.labels[g.key] ?? g.key,
+            key: g.key,
+            depth,
+            memberCount: 0,
+          },
         });
       }
       members.set(g.id, [...(members.get(g.id) ?? []), r.address]);
@@ -136,10 +159,10 @@ export function toFlow(
       hiddenBy.set(r.address, chip.id);
       continue;
     }
-    if (r.free && groupId) {
-      const chipId = `free:${groupId}`;
+    if (r.free) {
+      const chipId = `free:${groupId ?? "*"}`;
       if (!opts.expandedFree?.has(chipId)) {
-        const chip = addChip(chipId, "free", "free resources", groupId, groupId);
+        const chip = addChip(chipId, "free", "free resources", groupId ?? "*", groupId);
         chip.data.count += 1;
         chip.data.members.push(r.address);
         hiddenBy.set(r.address, chip.id);
@@ -151,7 +174,7 @@ export function toFlow(
       type: r.derived ? "derived" : "resource",
       position: { x: 0, y: 0 },
       ...(groupId ? { parentId: groupId } : {}),
-      data: { resource: r },
+      data: { resource: r, size: sizeOf(r) },
     });
   }
   nodes.push(...chips.values());

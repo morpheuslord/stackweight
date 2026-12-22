@@ -1,3 +1,5 @@
+import { percent } from "../format";
+import { bandOf } from "./bands";
 import type { Lens, LensStyles } from "./types";
 
 export const BOTTLENECK_EDGE_COLOR = "var(--band-high)";
@@ -33,9 +35,12 @@ export const bottlenecksLens: Lens = (evaluation, view) => {
   for (const r of view.resources) {
     const rank = ranks.get(r.address);
     const u = evaluation.load.resources[r.address]?.peak_utilisation ?? null;
-    if (rank) out.nodes[r.address] = { outline: true, rank };
+    // The meter stays, so the order of saturation reads against each resource's load.
+    const bar = u !== null ? { value: u, band: bandOf(u), label: percent(u) } : undefined;
+    if (rank) out.nodes[r.address] = { outline: true, rank, ...(bar ? { bar } : {}) };
     else if (!onPath.has(r.address) && (u === null || u < 0.6))
-      out.nodes[r.address] = { faded: true };
+      out.nodes[r.address] = { faded: true, ...(bar ? { bar } : {}) };
+    else if (bar) out.nodes[r.address] = { bar };
   }
   for (const e of view.edges) {
     out.edges[e.id] = hotEdges.has(e.id)

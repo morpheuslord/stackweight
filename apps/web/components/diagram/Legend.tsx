@@ -1,38 +1,71 @@
 import { BandSwatch } from "@/components/ui/BandSwatch";
-import { BAND_LABEL } from "@/lib/lenses/bands";
+import { count, money } from "@/lib/format";
 import type { Band, LensId } from "@/lib/lenses/types";
 
-/** What the marks mean for the active lenses. Bands show their hatch next to the words. */
-export function Legend({ active, actions }: { active: LensId[]; actions: string[] }) {
+const BAND_WORDS: Record<Band, string> = { low: "under 60%", mid: "60 to 90%", high: "over 90%" };
+
+/** What the marks on the canvas mean for the active lenses, in the canvas's own foot. */
+export function Legend({
+  active,
+  actions,
+  total,
+  peakFactor,
+}: {
+  active: LensId[];
+  actions: string[];
+  /** The monthly total the cost share bars are a share of. */
+  total?: number;
+  peakFactor?: number;
+}) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-caption text-ink-2">
-      {active.includes("load") ? <span>Line width: operations per second</span> : null}
-      {active.includes("load") || active.includes("bottlenecks")
+    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11.5px] text-ink-2">
+      {active.includes("load")
         ? (["low", "mid", "high"] as Band[]).map((b) => (
             <span key={b} className="inline-flex items-center gap-1.5">
-              <BandSwatch band={b} />
-              {BAND_LABEL[b]}
+              <BandSwatch band={b} className="size-[11px]" />
+              {BAND_WORDS[b]}
             </span>
           ))
         : null}
-      {active.includes("cost") ? (
-        <span className="inline-flex items-center gap-1.5">
-          <svg width="22" height="6" aria-hidden>
-            <line
-              x1="0"
-              y1="3"
-              x2="22"
-              y2="3"
-              stroke="var(--src-hidden)"
-              strokeWidth="2"
-              strokeDasharray="5 3"
-            />
-          </svg>
-          Billable path, dashed when it crosses zones
+      {active.includes("load") ? (
+        <span className="text-ink-3">
+          · at peak{peakFactor && peakFactor !== 1 ? `, ×${count(peakFactor)}` : ""}
         </span>
       ) : null}
+      {active.includes("cost") ? (
+        <>
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden className="inline-block h-[3px] w-6 bg-ink" />
+            share of {money(total)}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden
+              className="inline-block h-2.5 w-3.5 rounded-[2px] border border-dashed border-warn"
+            />
+            not fully priced
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <svg width="24" height="6" aria-hidden>
+              <path d="M0,3H24" stroke="var(--warn)" strokeWidth="1.5" strokeDasharray="4 3" />
+            </svg>
+            billable transfer
+          </span>
+        </>
+      ) : null}
       {active.includes("bottlenecks") ? (
-        <span>Outlined and numbered: over 90%. Faded: under 60% and off the feeding paths</span>
+        <>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden
+              className="grid size-4 place-items-center rounded-full bg-ink text-[9.5px] font-semibold text-paper"
+            >
+              1
+            </span>
+            breaks first
+          </span>
+          <span className="text-ink-3">others fade</span>
+        </>
       ) : null}
       {active.includes("division")
         ? actions.map((a, i) => (
@@ -46,28 +79,6 @@ export function Legend({ active, actions }: { active: LensId[]; actions: string[
             </span>
           ))
         : null}
-      <span className="inline-flex items-center gap-1.5">
-        <svg width="18" height="12" aria-hidden>
-          <rect
-            x="1"
-            y="1"
-            width="16"
-            height="10"
-            rx="5"
-            fill="none"
-            stroke="var(--line-strong)"
-            strokeDasharray="3 2"
-          />
-        </svg>
-        Security group
-      </span>
-      <span className="inline-flex items-center gap-1.5">
-        <span
-          aria-hidden
-          className="inline-block h-3 w-4 rounded-[3px] border border-dashed border-line-strong"
-        />
-        Derived node
-      </span>
     </div>
   );
 }

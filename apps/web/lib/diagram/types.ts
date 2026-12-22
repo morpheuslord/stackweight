@@ -6,12 +6,18 @@ export type GroupKind = "provider" | "region" | "network" | "zone" | "subnet";
 export interface GroupData extends Record<string, unknown> {
   kind: GroupKind;
   label: string;
+  /** The id the label stands for (provider name, zone or network id). */
+  key: string;
   depth: number;
   memberCount: number;
 }
 
+/** How much room a resource takes: data stores are larger, single-line parts are compact. */
+export type NodeSize = "standard" | "large" | "compact";
+
 export interface ResourceData extends Record<string, unknown> {
   resource: GraphResource;
+  size: NodeSize;
 }
 
 export interface ExternalData extends Record<string, unknown> {
@@ -43,9 +49,46 @@ export interface FlowEdgeData extends Record<string, unknown> {
 
 export type FlowEdge = Edge<FlowEdgeData>;
 
+/** How the diagram is drawn: containment frames, request-flow layers only, or a table. */
+export type ViewMode = "network" | "flow" | "flat";
+
+export const RESOURCE_SIZE: Record<NodeSize, { width: number; height: number }> = {
+  standard: { width: 132, height: 62 },
+  large: { width: 156, height: 76 },
+  compact: { width: 144, height: 30 },
+};
+
 export const NODE_SIZE = {
-  resource: { width: 188, height: 84 },
-  derived: { width: 188, height: 84 },
-  external: { width: 132, height: 52 },
-  chip: { width: 168, height: 40 },
+  resource: RESOURCE_SIZE.standard,
+  derived: RESOURCE_SIZE.standard,
+  external: { width: 112, height: 36 },
+  chip: { width: 120, height: 28 },
 } as const;
+
+/** The external pill grows with its label. */
+export function externalWidth(label: string): number {
+  return Math.max(84, Math.round(44 + label.length * 7));
+}
+
+/** The box a node takes on the canvas (groups take the size the layout gave them). */
+export function nodeSize(n: FlowNode): { width: number; height: number } {
+  switch (n.type) {
+    case "group":
+      return { width: n.width ?? 0, height: n.height ?? 0 };
+    case "resource":
+    case "derived":
+      return RESOURCE_SIZE[n.data.size];
+    case "external":
+      return { width: externalWidth(n.data.external.label), height: NODE_SIZE.external.height };
+    default:
+      return NODE_SIZE.chip;
+  }
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** Laid-out edges: orthogonal routes in flow coordinates, by flow edge id. */
+export type EdgeRoutes = Record<string, Point[]>;

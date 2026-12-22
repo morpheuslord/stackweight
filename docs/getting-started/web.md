@@ -24,6 +24,13 @@ The dark theme, with a resource found through the search box and opened in the i
 
 The Cost lens. Lenses switch with the buttons above the diagram, and Combine overlays them.
 
+![The Flow view: the same stack without frames, laid out by request flow.](../assets/screenshots/workspace-flow-light.png)
+
+Next to the search box, Network, Flow and Flat pick how the stack is drawn: nested frames
+(provider, region, network, zone, subnet), request flow only with no frames, or a sortable
+table of the resources with their load and monthly cost. The choice is remembered in the
+browser for each person. The charts open from the status bar at the foot.
+
 ![Sign in, with a section drawing of load on a stack.](../assets/screenshots/sign-in-light.png)
 
 ![Instance administration: price snapshot status per provider, refresh and import.](../assets/screenshots/admin-dark.png)

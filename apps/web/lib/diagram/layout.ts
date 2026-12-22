@@ -1,6 +1,7 @@
 import type { ElkNode } from "elkjs/lib/elk-api";
-import { applyLayout, toElkGraph } from "./elk";
-import type { FlowEdge, FlowNode } from "./types";
+import { applyLayout, edgeRoutes, toElkGraph } from "./elk";
+import { nestedLayout } from "./nested";
+import type { EdgeRoutes, FlowEdge, FlowNode, ViewMode } from "./types";
 
 let worker: Worker | null = null;
 let seq = 0;
@@ -35,8 +36,22 @@ async function runElk(graph: ElkNode): Promise<ElkNode> {
   });
 }
 
-/** Positions nodes with ELK layered layout (hierarchy included), in a Web Worker. */
-export async function layout(nodes: FlowNode[], edges: FlowEdge[]): Promise<FlowNode[]> {
-  const laid = await runElk(toElkGraph(nodes, edges));
-  return applyLayout(nodes, laid);
+export interface Laid {
+  nodes: FlowNode[];
+  routes: EdgeRoutes;
+}
+
+/**
+ * Positions the nodes and routes the edges. Network packs the containment frames with the
+ * nested layout (see nested.ts) and flows down; Flow has no frames and runs ELK's layered
+ * layout left to right in a Web Worker, keeping ELK's orthogonal routes.
+ */
+export async function layout(
+  nodes: FlowNode[],
+  edges: FlowEdge[],
+  mode: Exclude<ViewMode, "flat"> = "network",
+): Promise<Laid> {
+  if (mode === "network") return nestedLayout(nodes, edges);
+  const laid = await runElk(toElkGraph(nodes, edges, mode));
+  return { nodes: applyLayout(nodes, laid), routes: edgeRoutes(laid) };
 }

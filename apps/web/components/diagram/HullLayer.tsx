@@ -5,8 +5,8 @@ import type { SecurityGroup } from "@/lib/api/types";
 import { convexHull, hullPath, type Rect } from "@/lib/diagram/hull";
 
 /**
- * Security groups are not containment, so they draw as dashed hulls around their members
- * in flow coordinates, under the nodes.
+ * Security groups are not containment, so they draw as quiet dashed hulls around their
+ * members in flow coordinates, under the nodes, with the group's name at the foot.
  */
 export function HullLayer({
   groups,
@@ -19,12 +19,12 @@ export function HullLayer({
     .map((g) => {
       const members = g.members.map((m) => rects.get(m)).filter((r): r is Rect => Boolean(r));
       if (!members.length) return null;
-      const points = convexHull(members, 9);
+      const points = convexHull(members, 5);
       const left = Math.min(...points.map((p) => p.x));
       return {
         g,
-        d: hullPath(points, 12),
-        label: { x: left + 6, y: Math.max(...points.map((p) => p.y)) + 13 },
+        d: hullPath(points, 10),
+        label: { x: left + 6, y: Math.max(...points.map((p) => p.y)) + 11 },
       };
     })
     .filter((h): h is NonNullable<typeof h> => h !== null);
@@ -37,20 +37,13 @@ export function HullLayer({
       >
         {hulls.map(({ g, d, label }) => (
           <g key={g.address}>
-            <path
-              d={d}
-              fill="color-mix(in srgb, var(--ink) 3%, transparent)"
-              stroke="var(--line-strong)"
-              strokeWidth={1.2}
-              strokeDasharray="5 4"
-            />
+            <path d={d} fill="none" stroke="var(--line-2)" strokeWidth={1} strokeDasharray="3 3" />
             <text
               x={label.x}
               y={label.y}
-              fontSize={11}
+              fontSize={9.5}
               fill="var(--ink-3)"
               fontFamily="var(--font-mono)"
-              fontWeight={500}
             >
               {g.label}
             </text>

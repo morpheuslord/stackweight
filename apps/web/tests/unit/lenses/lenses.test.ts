@@ -47,11 +47,22 @@ describe("load lens", () => {
 
 describe("cost lens", () => {
   const styles = costLens(evaluation, graph);
-  it("cost marks cross-zone edges dashed with monthly cost", () => {
+  it("cost dashes billable transfer edges with their monthly cost", () => {
     const e = styles.edges["aws_db_instance.main->aws_db_instance.main#standby"];
     expect(e?.dashed).toBe(true);
     expect(e?.label).toBe("$6/mo");
-    expect(styles.edges["aws_nat_gateway.main->ext:fcm"]?.dashed).toBeFalsy();
+    expect(styles.edges["aws_nat_gateway.main->ext:fcm"]?.dashed).toBe(true);
+    expect(styles.edges["aws_lb.public->aws_instance.api[0]"]).toBeUndefined();
+  });
+  it("gives each priced node its monthly figure and share", () => {
+    expect(styles.nodes[DB]?.cost).toMatchObject({ monthly: 127, state: "partial" });
+    const shares = Object.values(styles.nodes).map((n) => n.cost?.share ?? 0);
+    expect(Math.max(...shares)).toBeCloseTo(1, 5);
+  });
+  it("marks nodes that are not fully priced", () => {
+    const states = Object.values(styles.nodes).map((n) => n.cost?.state);
+    expect(states).toContain("unknown");
+    expect(states.filter((s) => s === "partial" || s === "unknown").length).toBeGreaterThan(0);
   });
   it("bars are the share of the largest cost", () => {
     const values = Object.values(styles.nodes).map((n) => n.bar?.value ?? 0);
