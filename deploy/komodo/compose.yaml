@@ -25,6 +25,8 @@ x-server-environment: &server-environment
   FORWARDED_ALLOW_IPS: "*"
   # Regions to download prices for, as a JSON list; null means every region.
   PRICING_REGIONS: ${PRICING_REGIONS:-null}
+  # How long "Keep me signed in" keeps someone signed in, in days.
+  SESSION_REMEMBER_DAYS: ${SESSION_REMEMBER_DAYS:-30}
   # Outgoing mail for invitations, password resets and test messages: none, smtp, gmail or
   # resend. Empty values count as unset. See docs/deploy/email.md.
   MAIL_PROVIDER: ${MAIL_PROVIDER:-}

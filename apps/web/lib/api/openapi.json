@@ -404,7 +404,7 @@
           "auth"
         ],
         "summary": "Change the password",
-        "description": "Change the password, end every session of the user and start a new one for the caller.",
+        "description": "Change the password, end every session of the user and start a new one for the caller.\n\nThe new session is remembered when the caller's session was.",
         "operationId": "change_password_api_v1_auth_password_post",
         "requestBody": {
           "content": {
@@ -695,14 +695,36 @@
           "auth"
         ],
         "summary": "Start single sign-on",
-        "description": "Redirect to the identity provider with state, nonce and a PKCE challenge.",
+        "description": "Redirect to the identity provider with state, nonce and a PKCE challenge.\n\n``?remember=true`` asks for a \"Keep me signed in\" session once the sign-in finishes.",
         "operationId": "login_api_v1_auth_oidc_login_get",
+        "parameters": [
+          {
+            "name": "remember",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Remember"
+            }
+          }
+        ],
         "responses": {
           "302": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           }
@@ -6727,12 +6749,17 @@
           "password_reset": {
             "type": "boolean",
             "title": "Password Reset"
+          },
+          "remember_days": {
+            "type": "integer",
+            "title": "Remember Days"
           }
         },
         "type": "object",
         "required": [
           "oidc",
-          "password_reset"
+          "password_reset",
+          "remember_days"
         ],
         "title": "AuthConfigOut",
         "description": "What the sign-in page may offer. Readable without signing in."
@@ -8800,6 +8827,11 @@
             "maxLength": 1024,
             "minLength": 1,
             "title": "Password"
+          },
+          "remember": {
+            "type": "boolean",
+            "title": "Remember",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -8809,7 +8841,7 @@
           "password"
         ],
         "title": "LoginIn",
-        "description": "Email and password."
+        "description": "Email, password and whether to keep the session after the browser closes."
       },
       "MailStatusOut": {
         "properties": {
@@ -11239,6 +11271,17 @@
             "maxLength": 64,
             "minLength": 6,
             "title": "Code"
+          },
+          "remember": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remember"
           }
         },
         "additionalProperties": false,

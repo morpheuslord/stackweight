@@ -53,10 +53,13 @@ NewPassword = Annotated[str, Field(min_length=MIN_PASSWORD_LENGTH, max_length=MA
 
 
 class LoginIn(StrictModel):
-    """Email and password."""
+    """Email, password and whether to keep the session after the browser closes."""
 
     email: Email
     password: LoginPassword
+    remember: bool = False
+    """"Keep me signed in": a persistent cookie for ``SESSION_REMEMBER_DAYS``. Otherwise the
+    cookie ends with the browser and the session after ``SESSION_IDLE_HOURS`` idle."""
 
 
 class SessionOut(StrictModel):
@@ -86,6 +89,8 @@ class AuthConfigOut(BaseModel):
     oidc: OidcConfigOut
     password_reset: bool
     """Whether "Forgot it?" works: mail is configured, so reset links can be sent."""
+    remember_days: int
+    """How long "Keep me signed in" keeps a session, in days."""
 
 
 ResetToken = Annotated[str, Field(min_length=16, max_length=MAX_TOKEN_LENGTH)]
@@ -140,15 +145,20 @@ async def start_session(
     user: User,
     *,
     mfa_enrolment_required: bool = False,
+    remember: bool = False,
 ) -> SessionOut:
-    """Create a session for ``user`` and set its cookies on ``response``."""
+    """Create a session for ``user`` and set its cookies on ``response``.
+
+    A remembered session gets persistent cookies; any other gets browser-session cookies.
+    """
     token, data = await services.sessions.create(
         user.id,
         client_host(request),
         request.headers.get("user-agent", ""),
         mfa_enrolment_required=mfa_enrolment_required,
+        remember=remember,
     )
-    set_session_cookies(response, token, data.csrf_token, services.sessions.absolute_lifetime)
+    set_session_cookies(response, token, data.csrf_token, services.sessions.cookie_lifetime(data))
     return SessionOut(
         user=UserOut.of(user),
         csrf_token=data.csrf_token,
@@ -157,17 +167,26 @@ async def start_session(
 
 
 async def complete_sign_in(
-    services: AppServices, db: AsyncSession, request: Request, response: Response, user: User
+    services: AppServices,
+    db: AsyncSession,
+    request: Request,
+    response: Response,
+    user: User,
+    *,
+    remember: bool = False,
 ) -> SessionOut | MfaChallengeOut:
     """Finish a sign-in whose first factor passed.
 
-    Users with TOTP get a challenge instead of a session. Users without it, in an organisation
-    that requires a second factor, get a session that can only enrol one.
+    Users with TOTP get a challenge instead of a session; the challenge carries ``remember``
+    to the second step. Users without it, in an organisation that requires a second factor,
+    get a session that can only enrol one.
     """
     if user.totp_enabled:
-        return MfaChallengeOut(mfa_token=await services.mfa.issue(user.id))
+        return MfaChallengeOut(mfa_token=await services.mfa.issue(user.id, remember=remember))
     required = await OrgRepository(db).any_requires_mfa(user.id)
-    return await start_session(services, request, response, user, mfa_enrolment_required=required)
+    return await start_session(
+        services, request, response, user, mfa_enrolment_required=required, remember=remember
+    )
 
 
 @router.post(
@@ -200,7 +219,7 @@ async def login(
         user.password_hash = services.passwords.hash(body.password)
         await db.commit()
     _log.info("password_accepted", user_id=str(user.id))
-    return await complete_sign_in(services, db, request, response, user)
+    return await complete_sign_in(services, db, request, response, user, remember=body.remember)
 
 
 @router.get("/config", summary="What the sign-in page may offer")
@@ -210,6 +229,7 @@ async def auth_config(services: Services) -> AuthConfigOut:
     return AuthConfigOut(
         oidc=OidcConfigOut(enabled=settings.oidc_enabled),
         password_reset=services.mailer.enabled,
+        remember_days=services.sessions.remembered_lifetime.days,
     )
 
 
@@ -320,7 +340,10 @@ async def change_password(
     services: Services,
     db: DbSession,
 ) -> SessionOut:
-    """Change the password, end every session of the user and start a new one for the caller."""
+    """Change the password, end every session of the user and start a new one for the caller.
+
+    The new session is remembered when the caller's session was.
+    """
     user = require_user(auth)
     await _rate_limit(services, f"password:{user.id}", _PASSWORD_WINDOW_LIMIT)
     if user.password_hash is None or not services.passwords.verify(
@@ -333,4 +356,5 @@ async def change_password(
     )
     await db.commit()
     await services.sessions.revoke_all(user.id)
-    return await start_session(services, request, response, user)
+    remember = auth.session.remember if auth.session is not None else False
+    return await start_session(services, request, response, user, remember=remember)

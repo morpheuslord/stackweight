@@ -121,6 +121,7 @@ class Settings(BaseSettings):
     login_attempts_per_window: int = Field(default=10, ge=1)
     login_window_seconds: int = Field(default=900, ge=60)
     mfa_token_minutes: int = Field(default=5, ge=1, le=30)
+    session_remember_days: int = Field(default=30, ge=1, le=90)
 
     # Ingestion limits.
     max_request_body_bytes: int = Field(default=10_485_760, ge=1024)

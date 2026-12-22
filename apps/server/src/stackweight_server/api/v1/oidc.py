@@ -61,9 +61,12 @@ def _web_url(services: AppServices, path: str) -> str:
 
 
 @router.get("/login", status_code=302, summary="Start single sign-on")
-async def login(services: Services) -> RedirectResponse:
-    """Redirect to the identity provider with state, nonce and a PKCE challenge."""
-    start = await _service(services).start()
+async def login(services: Services, remember: bool = False) -> RedirectResponse:
+    """Redirect to the identity provider with state, nonce and a PKCE challenge.
+
+    ``?remember=true`` asks for a "Keep me signed in" session once the sign-in finishes.
+    """
+    start = await _service(services).start(remember=remember)
     response = RedirectResponse(start.url, status_code=302)
     response.set_cookie(
         STATE_COOKIE,
@@ -93,7 +96,7 @@ async def callback(
     """
     oidc = _service(services)
     try:
-        user = await oidc.finish(
+        signed_in = await oidc.finish(
             db,
             state=state,
             code=code,
@@ -109,13 +112,22 @@ async def callback(
         failed.delete_cookie(STATE_COOKIE, path=COOKIE_PATH, secure=True, httponly=True)
         return failed
     await db.commit()
+    user, remember = signed_in.user, signed_in.remember
     if user.totp_enabled:
         response = RedirectResponse(_web_url(services, "/sign-in/totp"), status_code=302)
-        set_mfa_cookie(response, await services.mfa.issue(user.id), services.mfa.ttl_seconds)
+        challenge = await services.mfa.issue(user.id, remember=remember)
+        set_mfa_cookie(response, challenge, services.mfa.ttl_seconds)
     else:
         response = RedirectResponse(_web_url(services, "/"), status_code=302)
         required = await OrgRepository(db).any_requires_mfa(user.id)
-        await start_session(services, request, response, user, mfa_enrolment_required=required)
+        await start_session(
+            services,
+            request,
+            response,
+            user,
+            mfa_enrolment_required=required,
+            remember=remember,
+        )
     response.delete_cookie(STATE_COOKIE, path=COOKIE_PATH, secure=True, httponly=True)
     _log.info("sso_succeeded", user_id=str(user.id))
     return response

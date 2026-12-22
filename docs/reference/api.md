@@ -55,15 +55,15 @@ member) and project roles (maintainer, editor, viewer) granted to users or teams
 
 | Method and path | Who | Purpose |
 |---|---|---|
-| `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | anyone / session | Sign in, sign out, the signed-in user |
+| `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | anyone / session | Sign in, sign out, the signed-in user. Login takes `{"email", "password", "remember"}`; `remember: true` ("Keep me signed in") sets persistent cookies for `SESSION_REMEMBER_DAYS`, otherwise the cookies end with the browser |
 | `POST /auth/password` | session | Change the password; ends other sessions |
-| `GET /auth/config` | anyone | What the sign-in page may offer: `{"oidc": {"enabled"}, "password_reset"}`. `password_reset` is true when a mail provider is configured |
+| `GET /auth/config` | anyone | What the sign-in page may offer: `{"oidc": {"enabled"}, "password_reset", "remember_days"}`. `password_reset` is true when a mail provider is configured; `remember_days` is how long "Keep me signed in" lasts |
 | `POST /auth/password-reset/request` | anyone | `{"email"}`. Always 202 with the same `{"detail"}`, whether or not the address has an account. An enabled account that signs in with a password gets a link to `/reset-password?token=...`, valid once for 30 minutes; a newer request replaces older links |
 | `POST /auth/password-reset/check` | anyone | `{"token"}`: 204 while the link works, 400 with `code` `reset_token_invalid` otherwise |
 | `POST /auth/password-reset/confirm` | anyone | `{"token", "new_password"}` (12 to 1024 characters): 204, the link is used up and every session of the account ends; nobody is signed in. A second factor stays on. 400 `reset_token_invalid` for an unknown, used, replaced or expired link |
 | `POST /auth/mfa/totp/setup`, `POST /auth/mfa/totp/confirm`, `DELETE /auth/mfa/totp` | session | Set up or turn off the authenticator app |
-| `POST /auth/mfa/totp/verify` | sign-in challenge | Second sign-in step |
-| `GET /auth/oidc/login`, `GET /auth/oidc/callback` | anyone | Single sign-on |
+| `POST /auth/mfa/totp/verify` | sign-in challenge | Second sign-in step. Keeps the `remember` choice of the password step unless the body sets `remember` |
+| `GET /auth/oidc/login`, `GET /auth/oidc/callback` | anyone | Single sign-on; `GET /auth/oidc/login?remember=true` keeps the session signed in |
 
 Reset requests are limited to 10 per client address and 5 per email address in each
 `LOGIN_WINDOW_SECONDS` window, and link checks and uses to 20 per client address; past that

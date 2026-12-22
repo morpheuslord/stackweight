@@ -27,11 +27,18 @@ These four have no default; the server does not start without them.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `SESSION_IDLE_HOURS` | `12` | A session ends after this many hours without a request (1 to 720). |
+| `SESSION_IDLE_HOURS` | `12` | A session ends after this many hours without a request (1 to 720). Remembered sessions are exempt. |
 | `SESSION_ABSOLUTE_DAYS` | `7` | A session ends this many days after sign-in, whatever its use (1 to 90). |
+| `SESSION_REMEMBER_DAYS` | `30` | A session started with "Keep me signed in" lasts this many days from sign-in (1 to 90), or `SESSION_ABSOLUTE_DAYS` if that is longer, whatever its use. |
 | `LOGIN_ATTEMPTS_PER_WINDOW` | `10` | Sign-in attempts allowed per email and address in one window. |
 | `LOGIN_WINDOW_SECONDS` | `900` | Length of the sign-in rate limit window, in seconds (at least 60). |
 | `MFA_TOKEN_MINUTES` | `5` | How long the second sign-in step stays open after the password was accepted (1 to 30). |
+
+Without "Keep me signed in" (`"remember": true` on `POST /api/v1/auth/login`), the session
+and CSRF cookies have no Max-Age or Expires, so the browser drops them when it closes, and
+the session also ends after `SESSION_IDLE_HOURS` idle or `SESSION_ABSOLUTE_DAYS`. With it,
+both cookies persist for the remembered lifetime and the idle timeout does not apply.
+Changing the password, a reset and disabling the account end remembered sessions too.
 
 ## Uploads, agent submissions and jobs
 

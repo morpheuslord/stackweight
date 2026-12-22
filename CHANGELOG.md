@@ -23,6 +23,9 @@ for Python packaging. The first development release is 1.0.0.dev1.
   the account. Both are rate limited. `GET /api/v1/auth/config` tells the sign-in page
   whether resets work. `stackweight-server reset-password` sets a password or prints a reset
   link on servers without mail.
+- "Keep me signed in": `remember` on `POST /api/v1/auth/login` (and on the TOTP step and
+  `GET /api/v1/auth/oidc/login?remember=true`) gives persistent cookies and a session that
+  lasts `SESSION_REMEMBER_DAYS` (default 30) without the idle timeout.
 
 ### Fixed
 
@@ -35,6 +38,9 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Changed
 
+- Sessions started without "Keep me signed in" now use browser-session cookies, which the
+  browser drops when it closes. The server-side idle timeout and absolute lifetime are
+  unchanged.
 - `deploy/komodo`: no container runs once and exits any more. The `server` container gives
   the uploads folder to the app user itself before it drops to that user, and `cloudflared`
   is a normal service (no profile, which Komodo's Environment box can't switch on) with a

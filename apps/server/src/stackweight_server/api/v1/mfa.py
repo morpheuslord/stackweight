@@ -51,6 +51,8 @@ class TotpVerifyIn(StrictModel):
 
     mfa_token: Annotated[str, Field(min_length=1, max_length=128)] | None = None
     code: CodeOrRecovery
+    remember: bool | None = None
+    """"Keep me signed in". Left out, the choice made at the password step applies."""
 
 
 class TotpDisableIn(StrictModel):
@@ -93,7 +95,8 @@ async def confirm(
     await db.commit()
     if auth.token is not None:
         await services.sessions.revoke(auth.token)
-    return await start_session(services, request, response, user)
+    remember = auth.session.remember if auth.session is not None else False
+    return await start_session(services, request, response, user, remember=remember)
 
 
 @router.post(
@@ -130,9 +133,10 @@ async def verify(
         await db.commit()
         raise UnauthorizedProblem(_BAD_CODE)
     await db.commit()
+    remember = body.remember if body.remember is not None else await services.mfa.remembers(token)
     await services.mfa.finish(token)
     response.delete_cookie(MFA_COOKIE, path=_COOKIE_PATH, secure=True, httponly=True)
-    return await start_session(services, request, response, user)
+    return await start_session(services, request, response, user, remember=remember)
 
 
 @router.delete("", status_code=204, summary="Turn TOTP off")

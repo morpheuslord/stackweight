@@ -32,12 +32,18 @@ class MfaChallenges:
         """How long a challenge stays valid."""
         return self._ttl
 
-    async def issue(self, user_id: uuid.UUID) -> str:
-        """Start a challenge for a user whose password (or SSO sign-in) succeeded."""
+    async def issue(self, user_id: uuid.UUID, *, remember: bool = False) -> str:
+        """Start a challenge for a user whose password (or SSO sign-in) succeeded.
+
+        ``remember`` carries "Keep me signed in" to the session the second step starts.
+        """
         token = new_token()
         key = _KEY + hash_token(token)
         async with self._redis.pipeline(transaction=True) as pipe:
-            pipe.hset(key, mapping={"user_id": str(user_id), "attempts": 0})
+            pipe.hset(
+                key,
+                mapping={"user_id": str(user_id), "attempts": 0, "remember": int(remember)},
+            )
             pipe.expire(key, self._ttl)
             await pipe.execute()
         return token
@@ -61,6 +67,13 @@ class MfaChallenges:
             await self._redis.delete(key)
             return None
         return uuid.UUID(raw.decode() if isinstance(raw, bytes) else str(raw))
+
+    async def remembers(self, token: str) -> bool:
+        """Whether the sign-in behind a live challenge asked to be remembered."""
+        if not token or len(token) > 128:
+            return False
+        raw = await self._redis.hget(_KEY + hash_token(token), "remember")
+        return raw is not None and int(raw) == 1
 
     async def finish(self, token: str) -> None:
         """Drop a challenge once the second factor was accepted."""

@@ -12,13 +12,15 @@ CSRF_HEADER = "X-CSRF-Token"
 
 
 def set_session_cookies(
-    response: Response, token: str, csrf_token: str, lifetime: timedelta
+    response: Response, token: str, csrf_token: str, lifetime: timedelta | None
 ) -> None:
     """Set the session cookie (HttpOnly) and the CSRF cookie the web app reads.
 
-    Both are ``Secure`` and ``SameSite=Lax`` and last no longer than the session.
+    Both are ``Secure`` and ``SameSite=Lax``. With a ``lifetime`` they persist that long
+    ("Keep me signed in"); with ``None`` they are browser-session cookies, without Max-Age
+    or Expires, dropped when the browser closes.
     """
-    max_age = int(lifetime.total_seconds())
+    max_age = int(lifetime.total_seconds()) if lifetime is not None else None
     response.set_cookie(
         SESSION_COOKIE,
         token,

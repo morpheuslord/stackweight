@@ -203,7 +203,11 @@ async def test_without_mail_the_answer_is_the_same(app: FastAPI) -> None:
         config = await http.get("/api/v1/auth/config")
         known = await http.post(REQUEST, json={"email": "ada@example.com"})
         unknown = await http.post(REQUEST, json={"email": "nobody@example.com"})
-    assert config.json() == {"oidc": {"enabled": False}, "password_reset": False}
+    assert config.json() == {
+        "oidc": {"enabled": False},
+        "password_reset": False,
+        "remember_days": 30,
+    }
     assert known.status_code == unknown.status_code == 202
     assert known.json() == unknown.json()
     assert await _rows(app) == []

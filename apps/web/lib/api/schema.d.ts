@@ -204,6 +204,8 @@ export interface paths {
         /**
          * Change the password
          * @description Change the password, end every session of the user and start a new one for the caller.
+         *
+         *     The new session is remembered when the caller's session was.
          */
         post: operations["change_password_api_v1_auth_password_post"];
         delete?: never;
@@ -305,6 +307,8 @@ export interface paths {
         /**
          * Start single sign-on
          * @description Redirect to the identity provider with state, nonce and a PKCE challenge.
+         *
+         *     ``?remember=true`` asks for a "Keep me signed in" session once the sign-in finishes.
          */
         get: operations["login_api_v1_auth_oidc_login_get"];
         put?: never;
@@ -1594,6 +1598,8 @@ export interface components {
             oidc: components["schemas"]["OidcConfigOut"];
             /** Password Reset */
             password_reset: boolean;
+            /** Remember Days */
+            remember_days: number;
         };
         /** @enum {string} */
         Band: "low" | "mid" | "high" | "not_assessable";
@@ -2558,13 +2564,18 @@ export interface components {
         };
         /**
          * LoginIn
-         * @description Email and password.
+         * @description Email, password and whether to keep the session after the browser closes.
          */
         LoginIn: {
             /** Email */
             email: string;
             /** Password */
             password: string;
+            /**
+             * Remember
+             * @default false
+             */
+            remember: boolean;
         };
         /**
          * MailStatusOut
@@ -3698,6 +3709,8 @@ export interface components {
             mfa_token?: string | null;
             /** Code */
             code: string;
+            /** Remember */
+            remember?: boolean | null;
         };
         /**
          * TraceNode
@@ -4530,7 +4543,9 @@ export interface operations {
     };
     login_api_v1_auth_oidc_login_get: {
         parameters: {
-            query?: never;
+            query?: {
+                remember?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4544,6 +4559,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

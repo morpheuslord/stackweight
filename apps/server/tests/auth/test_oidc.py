@@ -218,3 +218,20 @@ async def test_oidc_browser_cookie_is_sealed_and_checked(
         code = oidc_provider.authorize(query, claims)
         altered = await http.get(CALLBACK, params={"code": code, "state": query["state"]})
         assert _error(altered) == "invalid_state"
+
+
+async def test_oidc_remember_gives_a_persistent_cookie(
+    oidc_app: FastAPI, oidc_provider: FakeOidcProvider
+) -> None:
+    await make_user(oidc_app, "ada@example.com")
+    claims = {"sub": "sub-ada", "email": "ada@example.com", "email_verified": True}
+    async with client_for(oidc_app) as http:
+        plain = await _sign_in(http, oidc_provider, claims)
+        start = await http.get("/api/v1/auth/oidc/login", params={"remember": "true"})
+        query = {k: v[0] for k, v in parse_qs(urlparse(start.headers["location"]).query).items()}
+        code = oidc_provider.authorize(query, claims)
+        kept = await http.get(CALLBACK, params={"code": code, "state": query["state"]})
+    plain_cookie = next(c for c in plain.headers.get_list("set-cookie") if "sw_session=" in c)
+    kept_cookie = next(c for c in kept.headers.get_list("set-cookie") if "sw_session=" in c)
+    assert "max-age" not in plain_cookie.lower()
+    assert f"Max-Age={30 * 86400}" in kept_cookie

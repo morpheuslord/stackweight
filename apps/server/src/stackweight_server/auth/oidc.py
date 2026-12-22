@@ -58,6 +58,7 @@ class _PendingLogin(BaseModel):
     nonce: str
     code_verifier: str
     browser_hash: str
+    remember: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +67,14 @@ class LoginStart:
 
     url: str
     browser_binding: str
+
+
+@dataclass(frozen=True, slots=True)
+class OidcSignIn:
+    """A finished single sign-on: the user, and whether "Keep me signed in" was ticked."""
+
+    user: User
+    remember: bool
 
 
 def _pkce_challenge(verifier: str) -> str:
@@ -104,14 +113,20 @@ class OidcService:
         """The provider name stored with linked identities."""
         return self._settings.oidc_provider_name
 
-    async def start(self) -> LoginStart:
-        """Begin a sign-in: store state, nonce and PKCE verifier; build the provider URL."""
+    async def start(self, *, remember: bool = False) -> LoginStart:
+        """Begin a sign-in: store state, nonce and PKCE verifier; build the provider URL.
+
+        ``remember`` is kept with the state and returned by ``finish``.
+        """
         discovery = await self._discover()
         state, nonce = new_token(), new_token()
         verifier = secrets.token_urlsafe(64)
         browser_binding = new_token()
         pending = _PendingLogin(
-            nonce=nonce, code_verifier=verifier, browser_hash=hash_token(browser_binding)
+            nonce=nonce,
+            code_verifier=verifier,
+            browser_hash=hash_token(browser_binding),
+            remember=remember,
         )
         await self._redis.set(
             _STATE_KEY + hash_token(state), pending.model_dump_json(), ex=STATE_TTL_SECONDS
@@ -137,7 +152,7 @@ class OidcService:
         code: str | None,
         error: str | None,
         browser_binding: str | None,
-    ) -> User:
+    ) -> OidcSignIn:
         """Complete a sign-in and return the matching user.
 
         Raises:
@@ -149,7 +164,7 @@ class OidcService:
         if error is not None or not code:
             raise OidcError("provider_error", "the provider returned an error")
         claims = await self._exchange(code, pending)
-        return await self._user_for(db, claims)
+        return OidcSignIn(user=await self._user_for(db, claims), remember=pending.remember)
 
     async def _take_state(self, state: str | None, browser_binding: str | None) -> _PendingLogin:
         if not state or len(state) > 128:

@@ -89,7 +89,7 @@ async def test_login_rate_limited_after_10_in_15_minutes(app: FastAPI, client: A
 async def test_login_body_rejects_extra_fields(client: AsyncClient) -> None:
     response = await client.post(
         "/api/v1/auth/login",
-        json={"email": "a@example.com", "password": "x" * 12, "remember": True},
+        json={"email": "a@example.com", "password": "x" * 12, "stay": True},
     )
     assert response.status_code == 422
 
