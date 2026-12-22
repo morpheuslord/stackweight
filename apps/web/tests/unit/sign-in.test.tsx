@@ -9,7 +9,8 @@ import { ApiError } from "@/lib/api/errors";
 import { api } from "@/lib/api/source";
 import type { Session } from "@/lib/api/types";
 import { MOCK_PASSWORD, MOCK_TOTP } from "@/lib/mocks/projects";
-import { NEXT_KEY, safeNext, SSO_ERRORS, ssoErrorMessage, TOTP_TOKEN_KEY } from "@/lib/next-path";
+import { clearPendingSignIn, pendingSignIn, setPendingSignIn } from "@/lib/auth/pending-sign-in";
+import { safeNext, SSO_ERRORS, ssoErrorMessage } from "@/lib/next-path";
 
 const SESSION: Session = {
   user: {
@@ -35,6 +36,7 @@ describe("SignInForm", () => {
   beforeEach(() => {
     push.mockReset();
     sessionStorage.clear();
+    clearPendingSignIn();
   });
 
   it("shows error under password field on 401", async () => {
@@ -94,7 +96,8 @@ describe("SignInForm", () => {
     await waitFor(() => {
       expect(push).toHaveBeenCalledWith("/sign-in/totp");
     });
-    expect(sessionStorage.getItem(TOTP_TOKEN_KEY)).toBe("mfa_mock");
+    expect(pendingSignIn()?.mfaToken).toBe("mfa_mock");
+    expect(sessionStorage.length).toBe(0);
   });
 
   it("shows the SSO button only when OIDC is configured", async () => {
@@ -115,7 +118,7 @@ describe("SignInForm", () => {
 
 describe("TotpForm", () => {
   it("rejects a wrong code and accepts the right one", async () => {
-    sessionStorage.setItem(TOTP_TOKEN_KEY, "mfa_mock");
+    setPendingSignIn("mfa_mock", "/");
     wrap(<TotpForm />);
     const input = screen.getByLabelText("Six-digit code");
     await userEvent.type(input, "000000");
@@ -134,6 +137,7 @@ describe("sign-in flow", () => {
   beforeEach(() => {
     push.mockReset();
     sessionStorage.clear();
+    clearPendingSignIn();
   });
 
   async function submit(email = "cj@atlas.example", password = MOCK_PASSWORD) {
@@ -164,7 +168,7 @@ describe("sign-in flow", () => {
     await waitFor(() => {
       expect(push).toHaveBeenCalledWith("/sign-in/totp");
     });
-    expect(sessionStorage.getItem(NEXT_KEY)).toBe("/atlas-team/projects");
+    expect(pendingSignIn()?.next).toBe("/atlas-team/projects");
   });
 
   it("sends a session that must enrol a second factor to account settings", async () => {
@@ -213,7 +217,7 @@ describe("sign-in flow", () => {
 
   it("accepts a recovery code", async () => {
     const spy = vi.spyOn(api, "verifyTotp").mockResolvedValue(SESSION);
-    sessionStorage.setItem(TOTP_TOKEN_KEY, "mfa_mock");
+    setPendingSignIn("mfa_mock", "/");
     wrap(<TotpForm />);
     await userEvent.click(screen.getByRole("button", { name: "Use a recovery code instead" }));
     await userEvent.type(screen.getByLabelText("Recovery code"), "7KQ2-M9XA");
@@ -221,7 +225,7 @@ describe("sign-in flow", () => {
     await waitFor(() => {
       expect(spy).toHaveBeenCalledWith("mfa_mock", "7KQ2-M9XA");
     });
-    expect(sessionStorage.getItem(TOTP_TOKEN_KEY)).toBeNull();
+    expect(pendingSignIn()).toBeNull();
     spy.mockRestore();
   });
 });

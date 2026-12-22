@@ -26,5 +26,3 @@ export function ssoErrorMessage(code: string | null | undefined): string | null 
   return SSO_ERRORS[code] ?? "Single sign-on failed. Try again, or sign in with your password.";
 }
 
-export const TOTP_TOKEN_KEY = "stackweight-mfa-token";
-export const NEXT_KEY = "stackweight-next";

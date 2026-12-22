@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { ApiError } from "@/lib/api/errors";
 import { useVerifyTotp } from "@/lib/api/hooks/auth";
-import { NEXT_KEY, safeNext, TOTP_TOKEN_KEY } from "@/lib/next-path";
+import { clearPendingSignIn, pendingSignIn } from "@/lib/auth/pending-sign-in";
+import { safeNext } from "@/lib/next-path";
 import { afterSession } from "./SignInForm";
 
 const EXPIRED = "Your sign-in expired. Go back and enter your email and password again.";
@@ -33,14 +34,14 @@ export function TotpForm() {
       setError("Enter one of the recovery codes you saved when you set up the app.");
       return;
     }
-    const token = sessionStorage.getItem(TOTP_TOKEN_KEY);
+    const challenge = pendingSignIn();
+    const token = challenge?.mfaToken ?? null;
     verify.mutate(
       { mfaToken: token, code: value },
       {
         onSuccess: (session) => {
-          const next = safeNext(sessionStorage.getItem(NEXT_KEY));
-          sessionStorage.removeItem(TOTP_TOKEN_KEY);
-          sessionStorage.removeItem(NEXT_KEY);
+          const next = safeNext(challenge?.next ?? null);
+          clearPendingSignIn();
           router.push(afterSession(session, next));
         },
         onError: (err) => {

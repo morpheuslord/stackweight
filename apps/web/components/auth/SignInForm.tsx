@@ -11,7 +11,8 @@ import { ApiError } from "@/lib/api/errors";
 import { BAD_CREDENTIALS, useAuthConfig, useSignIn } from "@/lib/api/hooks/auth";
 import { needsSecondFactor, type Session } from "@/lib/api/types";
 import { MOCK_MODE } from "@/lib/env";
-import { NEXT_KEY, safeNext, TOTP_TOKEN_KEY } from "@/lib/next-path";
+import { setPendingSignIn } from "@/lib/auth/pending-sign-in";
+import { safeNext } from "@/lib/next-path";
 
 /** Where a new session goes: account security first when an organisation requires TOTP. */
 export function afterSession(session: Session, next: string): string {
@@ -44,8 +45,7 @@ export function SignInForm({ next, ssoError }: SignInFormProps) {
     signIn.mutate(values, {
       onSuccess: (result) => {
         if (needsSecondFactor(result)) {
-          sessionStorage.setItem(TOTP_TOKEN_KEY, result.mfa_token);
-          sessionStorage.setItem(NEXT_KEY, target);
+          setPendingSignIn(result.mfa_token, target);
           router.push("/sign-in/totp");
         } else {
           router.push(afterSession(result, target));

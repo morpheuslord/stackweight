@@ -11,6 +11,7 @@ const PAGES = [
 
 test("response has CSP with nonce, HSTS, nosniff, Referrer-Policy, Permissions-Policy, frame-ancestors none", async ({
   request,
+  page,
 }) => {
   // next start serves plain HTTP; Caddy in front of it sets X-Forwarded-Proto.
   const res = await request.get("/sign-in", { headers: { "x-forwarded-proto": "https" } });
@@ -26,10 +27,15 @@ test("response has CSP with nonce, HSTS, nosniff, Referrer-Policy, Permissions-P
   expect(h["referrer-policy"]).toBe("strict-origin-when-cross-origin");
   expect(h["permissions-policy"]).toContain("camera=()");
 
-  const html = await res.text();
-  const scripts = [...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
-  expect(scripts.length).toBeGreaterThan(0);
-  for (const tag of scripts) expect(tag).toContain(`nonce="${nonce ?? ""}"`);
+  // Every script the page runs carries the nonce of the response that served it. Read them
+  // from the parsed document rather than matching the HTML text.
+  const served = await page.goto("/sign-in");
+  const pageCsp = served?.headers()["content-security-policy"] ?? "";
+  const pageNonce = /'nonce-([A-Za-z0-9+/=]+)'/.exec(pageCsp)?.[1];
+  expect(pageNonce).toBeTruthy();
+  const nonces = await page.$$eval("script", (els) => els.map((el) => el.nonce));
+  expect(nonces.length).toBeGreaterThan(0);
+  for (const value of nonces) expect(value).toBe(pageNonce);
 });
 
 test("plain HTTP gets no HSTS and a new nonce per response", async ({ request }) => {
