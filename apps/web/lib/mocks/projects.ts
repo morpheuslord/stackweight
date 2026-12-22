@@ -31,6 +31,7 @@ export const MOCK_TOTP = "246810";
 
 const ALL = [
   "project.read",
+  "project.delete",
   "project.settings.update",
   "project.access.manage",
   "scan.create",
@@ -198,7 +199,10 @@ export const mockProjects: Project[] = [
         { provider: "aws", kind: "savings_plan", coverage_percent: "60", term_years: 1 },
       ],
       default_definition_set_id: null,
+      default_regions: { aws: "ap-south-1" },
+      display_currency: "USD",
     },
+    mine: true,
   },
   {
     id: "prj_2c9e",
@@ -267,7 +271,8 @@ export const mockProjects: Project[] = [
       hidden_count: 3,
     },
     last_agent_contact: null,
-    settings: { retain_uploads: false, discounts: {}, commitments: [] },
+    settings: { retain_uploads: false, discounts: {}, commitments: [], display_currency: "USD" },
+    mine: false,
   },
   {
     id: "prj_9b10",
@@ -318,7 +323,8 @@ export const mockProjects: Project[] = [
       hidden_count: 2,
     },
     last_agent_contact: null,
-    settings: { retain_uploads: false, discounts: {}, commitments: [] },
+    settings: { retain_uploads: false, discounts: {}, commitments: [], display_currency: "USD" },
+    mine: false,
   },
   {
     id: "prj_ops1",
@@ -331,7 +337,8 @@ export const mockProjects: Project[] = [
     latest_scan: null,
     baseline: null,
     last_agent_contact: null,
-    settings: { retain_uploads: false, discounts: {}, commitments: [] },
+    settings: { retain_uploads: false, discounts: {}, commitments: [], display_currency: "USD" },
+    mine: true,
   },
 ];
 

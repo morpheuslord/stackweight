@@ -12,6 +12,7 @@ import { mockSource } from "./mock-source";
 import type {
   AgentKey,
   ClassSuggestion,
+  AgentKeyScope,
   AuditEvent,
   AuditFilter,
   AuthConfig,
@@ -105,6 +106,9 @@ export interface ApiSource {
   project(org: string, slug: string): Promise<Project>;
   /** Changes some project settings; keys left out keep their value. */
   updateProjectSettings(projectId: string, settings: Partial<ProjectSettings>): Promise<Project>;
+  renameProject(projectId: string, name: string): Promise<Project>;
+  /** Deletes the project with its scans, scenarios, definitions, uploads and agent keys. */
+  deleteProject(projectId: string): Promise<void>;
   scans(projectId: string): Promise<ScanSummary[]>;
   uploadProgress(projectId: string): Promise<UploadProgress | null>;
   /** Uploads a zip and reports byte progress, then the scan's stage events, until done. */
@@ -150,8 +154,16 @@ export interface ApiSource {
     projectId: string,
   ): Promise<{ id: string; label: string; detail: string; subject_type: "user" | "team" }[]>;
   agentKeys(projectId: string): Promise<AgentKey[]>;
-  /** Expires after `expiresInDays` (1 to 365, the server's default is 90). */
-  createAgentKey(projectId: string, name: string, expiresInDays?: number): Promise<CreatedAgentKey>;
+  /**
+   * Expires after `expiresInDays` (1 to 365, the server's default is 90). `scopes` defaults to
+   * sending scans only; `results.read` also lets the key read this project's results.
+   */
+  createAgentKey(
+    projectId: string,
+    name: string,
+    expiresInDays?: number,
+    scopes?: AgentKeyScope[],
+  ): Promise<CreatedAgentKey>;
   revokeAgentKey(projectId: string, keyId: string): Promise<void>;
   /** Recent audit events about this project; empty when the caller cannot read the log. */
   audit(projectId: string): Promise<AuditEvent[]>;

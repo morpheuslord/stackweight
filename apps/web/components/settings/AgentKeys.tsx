@@ -9,11 +9,34 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/Dialog";
 import { ErrorNote } from "@/components/ui/ErrorNote";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { useAgentKeys, useCreateAgentKey, useRevokeAgentKey } from "@/lib/api/hooks/access";
+import type { AgentKeyScope } from "@/lib/api/types";
 import { ago, shortDate } from "@/lib/format";
 import { now } from "@/lib/now";
 
 const NAME = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const EXPIRY = [30, 90, 180, 365];
+
+/** The scopes a key can hold, in the order the dialog lists them. */
+export const SCOPES: { id: AgentKeyScope; label: string; detail: string; short: string }[] = [
+  {
+    id: "scan.submit",
+    label: "Send scans",
+    detail: "Upload a stack read on the agent’s machine.",
+    short: "sends scans",
+  },
+  {
+    id: "results.read",
+    label: "Read results",
+    detail: "Let CI fail a build when cost or load crosses a limit. Read only, this project only.",
+    short: "reads results",
+  },
+];
+
+/** "sends scans and reads results", in the dialog's order. */
+export function describeScopes(scopes: AgentKeyScope[]): string {
+  const parts = SCOPES.filter((s) => scopes.includes(s.id)).map((s) => s.short);
+  return parts.length ? parts.join(" and ") : "nothing";
+}
 
 const inDays = (days: number) =>
   new Date(now().getTime() + days * 86_400_000).toLocaleDateString("en-GB", {
@@ -22,7 +45,7 @@ const inDays = (days: number) =>
     year: "numeric",
   });
 
-/** Keys that can submit scans to this project and nothing else. */
+/** Keys that send scans to this project and, when allowed, read its results. */
 export function AgentKeys({ projectId, projectName }: { projectId: string; projectName?: string }) {
   const keys = useAgentKeys(projectId);
   const create = useCreateAgentKey(projectId);
@@ -30,7 +53,9 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [days, setDays] = useState(90);
+  const [scopes, setScopes] = useState<AgentKeyScope[]>(["scan.submit"]);
   const [error, setError] = useState<string | undefined>();
+  const [scopeError, setScopeError] = useState<string | undefined>();
   const [confirming, setConfirming] = useState<string | null>(null);
   const list = keys.data ?? [];
   return (
@@ -41,7 +66,8 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
         </h2>
         <span className="crumb-pill">{list.length}</span>
         <p className="text-caption text-ink-3">
-          A key sends scans to this project and nothing else. It cannot read results.
+          A key works on this project only. It sends scans, and reads results only when you allow
+          it.
         </p>
         <span className="flex-1" />
         <Dialog
@@ -50,7 +76,9 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
             setOpen(o);
             if (!o) {
               setName("");
+              setScopes(["scan.submit"]);
               setError(undefined);
+              setScopeError(undefined);
               create.reset();
             }
           }}
@@ -86,13 +114,15 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
                 className="flex flex-col gap-4"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (!NAME.test(name)) {
+                  const badName = !NAME.test(name);
+                  if (badName)
                     setError(
                       "Use 2 to 40 lowercase letters, digits or hyphens, for example ci-runner.",
                     );
-                    return;
-                  }
-                  create.mutate({ name, days });
+                  if (scopes.length === 0)
+                    setScopeError("Choose at least one thing the key may do.");
+                  if (badName || scopes.length === 0) return;
+                  create.mutate({ name, days, scopes });
                 }}
               >
                 <Field
@@ -132,26 +162,52 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
                     </Select>
                   )}
                 </Field>
-                <div className="field">
-                  <span className="field-label">Allowed to</span>
-                  <div className="flex items-start gap-3 rounded-control border border-ink px-3.5 py-3">
-                    <input
-                      type="checkbox"
-                      className="checkbox mt-0.5"
-                      checked
-                      readOnly
-                      disabled
-                      aria-label="Send scans"
-                    />
-                    <span>
-                      <span className="block font-medium">Send scans</span>
-                      <span className="block text-caption text-ink-3">
-                        Upload a stack read on the agent&rsquo;s machine. Agent keys cannot read
-                        results.
-                      </span>
-                    </span>
+                <fieldset
+                  className="field"
+                  aria-describedby={scopeError ? "scope-error" : undefined}
+                >
+                  <legend className="field-label">Allowed to</legend>
+                  <div className="flex flex-col gap-2">
+                    {SCOPES.map((scope) => {
+                      const on = scopes.includes(scope.id);
+                      return (
+                        <label
+                          key={scope.id}
+                          className={`flex cursor-pointer items-start gap-3 rounded-control border px-3.5 py-3 ${on ? "border-ink" : "border-line-2"}`}
+                        >
+                          <input
+                            type="checkbox"
+                            className="checkbox mt-0.5"
+                            checked={on}
+                            onChange={(e) => {
+                              setScopeError(undefined);
+                              setScopes((all) =>
+                                e.target.checked
+                                  ? SCOPES.map((s) => s.id).filter(
+                                      (id) => id === scope.id || all.includes(id),
+                                    )
+                                  : all.filter((id) => id !== scope.id),
+                              );
+                            }}
+                          />
+                          <span>
+                            <span className="block font-medium">{scope.label}</span>
+                            <span className="block text-caption text-ink-3">{scope.detail}</span>
+                          </span>
+                        </label>
+                      );
+                    })}
                   </div>
-                </div>
+                  {scopeError ? (
+                    <p
+                      id="scope-error"
+                      role="alert"
+                      className="text-caption font-medium text-error"
+                    >
+                      {scopeError}
+                    </p>
+                  ) : null}
+                </fieldset>
                 <ErrorNote error={create.error} />
                 <div className="flex justify-end gap-2 border-t border-line pt-4">
                   <Button
@@ -174,15 +230,17 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
       </header>
       <ErrorNote error={revoke.error} />
       <div className="overflow-x-auto">
-        <table className="sw-table compact min-w-[760px]">
+        <table className="sw-table compact min-w-[820px]">
           <caption className="sr-only">Agent keys</caption>
           <thead>
             <tr>
-              {["Name", "Key", "Status", "Expires", "Last used", "Created by"].map((h) => (
-                <th key={h} scope="col">
-                  {h}
-                </th>
-              ))}
+              {["Name", "Key", "Allowed to", "Status", "Expires", "Last used", "Created by"].map(
+                (h) => (
+                  <th key={h} scope="col">
+                    {h}
+                  </th>
+                ),
+              )}
               <th scope="col">
                 <span className="sr-only">Actions</span>
               </th>
@@ -193,10 +251,22 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
               const expired = !k.revoked_at && new Date(k.expires_at) < now();
               return (
                 <tr key={k.id} className={k.revoked_at || expired ? "text-ink-3" : ""}>
-                  <th scope="row" className="font-mono text-[12.5px]">
+                  <th scope="row" className="font-mono text-[12.5px] whitespace-nowrap">
                     {k.name}
                   </th>
                   <td className="font-mono text-[12px]">{k.prefix}…</td>
+                  <td>
+                    <ul
+                      className="flex flex-wrap gap-1"
+                      aria-label={`${k.name} ${describeScopes(k.scopes)}`}
+                    >
+                      {SCOPES.filter((s) => k.scopes.includes(s.id)).map((s) => (
+                        <li key={s.id}>
+                          <Badge>{s.label}</Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  </td>
                   <td>
                     {k.revoked_at ? (
                       <Badge>Revoked {shortDate(k.revoked_at)}</Badge>

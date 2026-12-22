@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { ErrorNote } from "@/components/ui/ErrorNote";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { Switch } from "@/components/ui/Switch";
-import { useUpdateProjectSettings } from "@/lib/api/hooks/projects";
+import { useRenameProject, useUpdateProjectSettings } from "@/lib/api/hooks/projects";
 import type { Commitment, Project, ProjectSettings } from "@/lib/api/types";
 
 type Provider = Commitment["provider"];
@@ -21,6 +21,46 @@ const KINDS: { id: Commitment["kind"]; label: string }[] = [
   { id: "savings_plan", label: "Savings plan" },
   { id: "reserved", label: "Reserved capacity" },
 ];
+
+/** Common regions per provider, offered as suggestions; any region name the provider uses works. */
+export const REGION_SUGGESTIONS: Record<Provider, string[]> = {
+  aws: [
+    "us-east-1",
+    "us-east-2",
+    "us-west-2",
+    "eu-west-1",
+    "eu-central-1",
+    "ap-south-1",
+    "ap-southeast-1",
+    "ap-northeast-1",
+  ],
+  azure: [
+    "eastus",
+    "eastus2",
+    "westus2",
+    "westeurope",
+    "northeurope",
+    "centralindia",
+    "southeastasia",
+  ],
+  gcp: [
+    "us-central1",
+    "us-east1",
+    "europe-west1",
+    "europe-west4",
+    "asia-south1",
+    "asia-southeast1",
+  ],
+};
+
+const REGION = /^[a-z][a-z0-9-]{1,39}$/;
+
+/** Returns an error sentence for a region field, or null when it is blank or valid. */
+export function regionError(text: string): string | null {
+  const t = text.trim();
+  if (t === "" || REGION.test(t)) return null;
+  return "Use the provider's region name in lowercase, for example ap-south-1.";
+}
 
 /** The server keeps at most this many commitments per project. */
 export const MAX_COMMITMENTS = 20;
@@ -42,19 +82,24 @@ export function percentError(text: string, required: boolean): string | null {
   return null;
 }
 
-/** Turns the form's text into the settings the server stores; blank discounts are dropped. */
+/** Turns the form's text into the settings the server stores; blank fields are dropped. */
 export function toSettings(
   retain: boolean,
   discounts: Record<Provider, string>,
   commitments: CommitmentRow[],
+  regions: Record<Provider, string> = { aws: "", azure: "", gcp: "" },
 ): Partial<ProjectSettings> {
   const kept: Record<string, string> = {};
+  const defaults: Record<string, string> = {};
   for (const { id } of PROVIDERS) {
     const t = discounts[id].trim();
     if (t !== "") kept[id] = String(Number(t));
+    const r = regions[id].trim();
+    if (r !== "") defaults[id] = r;
   }
   return {
     retain_uploads: retain,
+    default_regions: defaults,
     discounts: kept,
     commitments: commitments.map((c) => ({
       provider: c.provider,
@@ -65,11 +110,21 @@ export function toSettings(
   };
 }
 
-/** Upload retention, per-provider discounts and commitments. Read only without permission. */
+/**
+ * The project's name, default regions, display currency, upload retention, per-provider
+ * discounts and commitments. Read only without permission.
+ */
 export function ProjectSettingsForm({ org, project }: { org: string; project: Project }) {
   const canEdit = project.my_permissions.includes("project.settings.update");
   const save = useUpdateProjectSettings(org, project.slug, project.id);
+  const rename = useRenameProject(org, project.slug, project.id);
   const initial = project.settings;
+  const [name, setName] = useState(project.name);
+  const [regions, setRegions] = useState<Record<Provider, string>>({
+    aws: initial.default_regions?.aws ?? "",
+    azure: initial.default_regions?.azure ?? "",
+    gcp: initial.default_regions?.gcp ?? "",
+  });
   const [retain, setRetain] = useState(initial.retain_uploads);
   const [discounts, setDiscounts] = useState<Record<Provider, string>>({
     aws: initial.discounts?.aws ?? "",
@@ -93,7 +148,15 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
     PROVIDERS.map(({ id }) => [id, percentError(discounts[id], false)]),
   ) as Record<Provider, string | null>;
   const rowErrors = rows.map((r) => percentError(r.coverage, true));
-  const invalid = Object.values(discountErrors).some(Boolean) || rowErrors.some((e) => e !== null);
+  const regionErrors = Object.fromEntries(
+    PROVIDERS.map(({ id }) => [id, regionError(regions[id])]),
+  ) as Record<Provider, string | null>;
+  const nameError = name.trim() === "" ? "Enter a name." : null;
+  const invalid =
+    Object.values(discountErrors).some(Boolean) ||
+    Object.values(regionErrors).some(Boolean) ||
+    nameError !== null ||
+    rowErrors.some((e) => e !== null);
 
   const change = () => {
     setSaved(false);
@@ -106,11 +169,17 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
     e.preventDefault();
     setTried(true);
     if (invalid || !canEdit) return;
-    save.mutate(toSettings(retain, discounts, rows), {
-      onSuccess: () => {
+    const settings = toSettings(retain, discounts, rows, regions);
+    const renamed = name.trim() !== project.name;
+    void (async () => {
+      try {
+        if (renamed) await rename.mutateAsync(name.trim());
+        await save.mutateAsync(settings);
         setSaved(true);
-      },
-    });
+      } catch {
+        /* The error shows from the mutation's state. */
+      }
+    })();
   };
   const show = (error: string | null) => (tried && error ? error : undefined);
 
@@ -126,6 +195,101 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
           Only maintainers can change these settings. You are a {project.my_role}.
         </p>
       )}
+      <fieldset className="sheet flex flex-col gap-4 overflow-hidden px-[18px] pb-[18px] [&>*:not(legend)]:clear-both">
+        <legend className="float-left mb-4 flex w-full items-center border-b border-line px-[18px] py-3.5 text-h3 font-semibold text-ink">
+          Project
+          <span className="ml-auto font-mono text-[11px] font-normal tracking-[0.04em] text-ink-3">
+            {project.slug}
+          </span>
+        </legend>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Name" error={show(nameError)}>
+            {({ id, describedBy, invalid: bad }) => (
+              <Input
+                id={id}
+                aria-describedby={describedBy}
+                aria-invalid={bad}
+                disabled={!canEdit}
+                maxLength={200}
+                value={name}
+                onChange={(e) => {
+                  change();
+                  setName(e.target.value);
+                }}
+              />
+            )}
+          </Field>
+          <Field label="Slug" hint="Part of every address; it does not change.">
+            {({ id, describedBy }) => (
+              <Input
+                id={id}
+                aria-describedby={describedBy}
+                readOnly
+                className="font-mono"
+                value={`/${org}/p/${project.slug}`}
+              />
+            )}
+          </Field>
+        </div>
+        <div className="border-t border-line pt-4">
+          <p className="font-medium text-ink">Default region when a resource has none</p>
+          <p className="max-w-[68ch] text-caption text-ink-3">
+            Used for pricing when the stack does not say where a resource runs. Every source badge
+            marks it as a default. Leave blank to keep such resources unpriced.
+          </p>
+          <div className="mt-3 grid gap-4 sm:grid-cols-3">
+            {PROVIDERS.map(({ id, label }) => (
+              <Field key={id} label={`${label} region`} error={show(regionErrors[id])}>
+                {({ id: inputId, describedBy, invalid: bad }) => (
+                  <>
+                    <Input
+                      id={inputId}
+                      list={`regions-${id}`}
+                      placeholder="None"
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="font-mono"
+                      aria-describedby={describedBy}
+                      aria-invalid={bad}
+                      disabled={!canEdit}
+                      value={regions[id]}
+                      onChange={(e) => {
+                        change();
+                        setRegions((r) => ({ ...r, [id]: e.target.value }));
+                      }}
+                    />
+                    <datalist id={`regions-${id}`}>
+                      {REGION_SUGGESTIONS[id].map((r) => (
+                        <option key={r} value={r} />
+                      ))}
+                    </datalist>
+                  </>
+                )}
+              </Field>
+            ))}
+          </div>
+        </div>
+        <div className="grid items-start gap-4 border-t border-line pt-4 sm:grid-cols-2">
+          <Field label="Display currency" hint="USD only for now.">
+            {({ id, describedBy }) => (
+              <Select
+                id={id}
+                aria-describedby={describedBy}
+                disabled
+                value="USD"
+                onChange={() => {}}
+              >
+                <option value="USD">USD, US dollar</option>
+              </Select>
+            )}
+          </Field>
+          <p className="text-caption text-ink-3 sm:mt-6">
+            Catalog prices are in US dollars. Other currencies need an exchange rate source, which
+            the server does not have yet.
+          </p>
+        </div>
+      </fieldset>
+
       <fieldset className="sheet flex flex-col gap-2 overflow-hidden px-[18px] pb-[18px] [&>*:not(legend)]:clear-both">
         <legend className="float-left mb-4 w-full border-b border-line px-[18px] py-3.5 text-h3 font-semibold text-ink">
           Uploads
@@ -301,7 +465,7 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
 
       {canEdit ? (
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" variant="primary" pending={save.isPending}>
+          <Button type="submit" variant="primary" pending={save.isPending || rename.isPending}>
             Save settings
           </Button>
           {saved ? (
@@ -315,7 +479,7 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
               Fix the highlighted fields first.
             </p>
           ) : null}
-          <ErrorNote error={save.error} />
+          <ErrorNote error={rename.error ?? save.error} />
         </div>
       ) : null}
     </form>

@@ -34,6 +34,18 @@ describe("projects", () => {
     expect(screen.getByText("Upload the first scan")).toBeInTheDocument();
   });
 
+  it("Mine keeps the projects the user created or was granted in their own name", async () => {
+    renderWithClient(<ProjectsScreen org="atlas-team" />);
+    await screen.findByRole("link", { name: "dating-app" });
+    await userEvent.click(screen.getByRole("button", { name: "Mine" }));
+    expect(screen.getByRole("button", { name: "Mine" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("link", { name: "dating-app" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ops-tooling" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "payments-edge" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "analytics-gcp" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Editable" })).not.toBeInTheDocument();
+  });
+
   it("viewer sees no upload control", async () => {
     renderWithClient(<ProjectHome org="atlas-team" slug="analytics-gcp" />);
     expect(await screen.findByText(/You have view access/)).toBeInTheDocument();

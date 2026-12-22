@@ -87,6 +87,7 @@ export function toProject(p: ProjectOut): Project {
     baseline: toBaseline(p.baseline),
     last_agent_contact: null,
     settings: p.settings,
+    mine: p.mine,
   };
 }
 
@@ -234,6 +235,7 @@ export function createHttpSource(client: ApiClient, options: WorkspaceOptions = 
       last_used_at: k.last_used_at ?? null,
       last_used_ip: k.last_used_ip ?? null,
       created_by: creator ? displayName(creator) : "A former member",
+      scopes: k.scopes,
     };
   };
 
@@ -477,6 +479,23 @@ export function createHttpSource(client: ApiClient, options: WorkspaceOptions = 
         ),
       ),
 
+    renameProject: async (projectId, name) =>
+      toProject(
+        await unwrap(
+          client.PATCH("/api/v1/projects/{project_id}", {
+            params: { path: { project_id: projectId } },
+            body: { name },
+          }),
+        ),
+      ),
+    deleteProject: async (projectId) => {
+      await unwrap(
+        client.DELETE("/api/v1/projects/{project_id}", {
+          params: { path: { project_id: projectId } },
+        }),
+      );
+    },
+
     /* ---- Scans and the workspace ---- */
     ...workspace,
     ...createDefinitionsSource(client),
@@ -552,11 +571,16 @@ export function createHttpSource(client: ApiClient, options: WorkspaceOptions = 
       ]);
       return keys.map((k) => toKey(k, m));
     },
-    createAgentKey: async (projectId, name, expiresInDays = DEFAULT_KEY_DAYS) => {
+    createAgentKey: async (
+      projectId,
+      name,
+      expiresInDays = DEFAULT_KEY_DAYS,
+      scopes = ["scan.submit"],
+    ) => {
       const created = await unwrap(
         client.POST("/api/v1/projects/{project_id}/agent-keys", {
           params: { path: { project_id: projectId } },
-          body: { name, expires_in_days: expiresInDays },
+          body: { name, expires_in_days: expiresInDays, scopes },
         }),
       );
       const { members: m } = await people(projectId);

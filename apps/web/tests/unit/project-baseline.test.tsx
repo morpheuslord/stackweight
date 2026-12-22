@@ -44,9 +44,11 @@ const out: Schema<"ProjectOut"> = {
   slug: "shop",
   created_at: "2026-12-01T00:00:00Z",
   baseline: summary,
-  settings: { retain_uploads: false, discounts: {}, commitments: [] },
+  settings: { retain_uploads: false, discounts: {}, commitments: [], display_currency: "USD" },
   my_role: "viewer",
   my_permissions: ["project.read", "scan.read"],
+  created_by: null,
+  mine: false,
 };
 
 describe("project list baseline from the server", () => {

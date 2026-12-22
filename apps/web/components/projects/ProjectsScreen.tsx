@@ -20,7 +20,7 @@ import { useSettle } from "@/lib/motion";
 import { NewProject } from "./NewProject";
 import { bottleneckBand, ProjectTable } from "./ProjectTable";
 
-type Show = "all" | "editable" | "risk";
+type Show = "all" | "mine" | "risk";
 type Sort = "monthly" | "name" | "coverage" | "recent";
 
 const SORTS: { id: Sort; label: string }[] = [
@@ -36,14 +36,15 @@ export const atRisk = (p: Project) =>
     ? bottleneckBand(p.baseline.first_bottleneck.util) === "high"
     : false;
 
-/** Filters and sorts the project list the way the toolbar says. */
+/**
+ * Filters and sorts the project list the way the toolbar says. "Mine" keeps the projects the
+ * signed-in user created or holds a grant on in their own name (the server's `mine`).
+ */
 export function arrangeProjects(list: Project[], q: string, show: Show, sort: Sort): Project[] {
   const needle = q.trim().toLowerCase();
   const kept = list
     .filter((p) => !needle || `${p.name} ${p.summary}`.toLowerCase().includes(needle))
-    .filter((p) =>
-      show === "editable" ? p.my_role !== "viewer" : show === "risk" ? atRisk(p) : true,
-    );
+    .filter((p) => (show === "mine" ? p.mine : show === "risk" ? atRisk(p) : true));
   const by: Record<Sort, (a: Project, b: Project) => number> = {
     monthly: (a, b) => (b.baseline?.monthly ?? -1) - (a.baseline?.monthly ?? -1),
     coverage: (a, b) => (a.baseline?.coverage ?? 2) - (b.baseline?.coverage ?? 2),
@@ -132,7 +133,7 @@ export function ProjectsScreen({ org }: { org: string }) {
               {(
                 [
                   ["all", "All"],
-                  ["editable", "Editable"],
+                  ["mine", "Mine"],
                   ["risk", "At risk"],
                 ] as const
               ).map(([id, label]) => (

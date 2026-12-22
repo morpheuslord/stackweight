@@ -63,3 +63,26 @@ export function useUpdateProjectSettings(orgSlug: string, projectSlug: string, p
     },
   });
 }
+
+export function useRenameProject(orgSlug: string, projectSlug: string, projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => api.renameProject(projectId, name),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: qk.project(orgSlug, projectSlug) });
+      void client.invalidateQueries({ queryKey: qk.projects(orgSlug) });
+    },
+  });
+}
+
+/** Deletes the project; the caller moves away from its pages on success. */
+export function useDeleteProject(orgSlug: string, projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.deleteProject(projectId),
+    onSuccess: () => {
+      client.removeQueries({ queryKey: ["projects", projectId] });
+      void client.invalidateQueries({ queryKey: qk.projects(orgSlug) });
+    },
+  });
+}

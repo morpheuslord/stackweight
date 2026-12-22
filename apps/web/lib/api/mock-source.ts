@@ -19,6 +19,7 @@ import type {
   CreatedAgentKey,
   Diagnostic,
   Grant,
+  Permission,
   Scenario,
   ScenarioInput,
   UploadProgress,
@@ -110,6 +111,23 @@ function validate(yaml: string): Diagnostic[] {
   return out;
 }
 
+/** A provider region as the server accepts it, for example ap-south-1. */
+const REGION = /^[a-z][a-z0-9-]{1,39}$/;
+
+/** Returns the project when the mock user holds `permission` on it, as the server checks. */
+function mustManage(projectId: string, permission: Permission) {
+  const p = mockProjects.find((x) => x.id === projectId);
+  if (!p) throw notFound("The project");
+  if (!p.my_permissions.includes(permission))
+    throw new ApiError({
+      type: "about:blank",
+      title: "Forbidden",
+      status: 403,
+      detail: "Your role does not allow this action on the project.",
+    });
+  return p;
+}
+
 export const mockSource: ApiSource = {
   ...mockAccountSource,
   projects: (org) =>
@@ -135,7 +153,13 @@ export const mockSource: ApiSource = {
       latest_scan: null,
       baseline: null,
       last_agent_contact: null,
-      settings: { retain_uploads: false, discounts: {}, commitments: [] },
+      settings: {
+        retain_uploads: false,
+        discounts: {},
+        commitments: [],
+        display_currency: "USD" as const,
+      },
+      mine: true,
     };
     mockProjects.push(project);
     return delay(project);
@@ -161,8 +185,27 @@ export const mockSource: ApiSource = {
         status: 422,
         detail: "One of the settings is not valid.",
       });
+    const regions = Object.values(settings.default_regions ?? {});
+    if (regions.some((r) => !REGION.test(r)))
+      throw new ApiError({
+        type: "about:blank",
+        title: "Unprocessable",
+        status: 422,
+        detail: "One of the settings is not valid.",
+      });
     p.settings = { ...p.settings, ...settings };
     return delay(p);
+  },
+  renameProject: async (projectId, name) => {
+    const p = mustManage(projectId, "project.settings.update");
+    p.name = name;
+    return delay(p);
+  },
+  deleteProject: async (projectId) => {
+    mustManage(projectId, "project.delete");
+    const i = mockProjects.findIndex((x) => x.id === projectId);
+    mockProjects.splice(i, 1);
+    await delay(null);
   },
   project: async (_org, slug) => {
     const p = mockProjects.find((x) => x.slug === slug);
@@ -327,18 +370,26 @@ export const mockSource: ApiSource = {
   },
   directory: () => delay(mockDirectory.filter((d) => !grants.some((g) => g.id === `g_${d.id}`))),
   agentKeys: () => delay(keys),
-  createAgentKey: async (_projectId, name) => {
+  createAgentKey: async (_projectId, name, days = 90, scopes = ["scan.submit"]) => {
+    if (scopes.length === 0)
+      throw new ApiError({
+        type: "about:blank",
+        title: "Unprocessable",
+        status: 422,
+        detail: "An agent key needs at least one scope.",
+      });
     const key = randomKey();
     const created: CreatedAgentKey = {
       id: `k_${String(keys.length + 1)}`,
       name,
       prefix: key.slice(0, 12),
       key,
-      expires_at: new Date(Date.now() + 90 * 86_400_000).toISOString(),
+      expires_at: new Date(Date.now() + days * 86_400_000).toISOString(),
       revoked_at: null,
       last_used_at: null,
       last_used_ip: null,
       created_by: "CJ",
+      scopes: [...new Set(scopes)].sort(),
     };
     const { key: _secret, ...stored } = created;
     keys.splice(1, 0, stored);

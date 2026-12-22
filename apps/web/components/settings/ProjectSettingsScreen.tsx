@@ -6,9 +6,10 @@ import { QueryState } from "@/components/ui/QueryState";
 import { SheetFoot } from "@/components/ui/TitleBlock";
 import { useProject } from "@/lib/api/hooks/projects";
 import { useSettle } from "@/lib/motion";
+import { DeleteProject } from "./DeleteProject";
 import { ProjectSettingsForm } from "./ProjectSettingsForm";
 
-/** Project settings: uploads, negotiated discounts and commitments. */
+/** Project settings: name, default regions, currency, uploads, discounts, commitments, delete. */
 export function ProjectSettingsScreen({ org, slug }: { org: string; slug: string }) {
   const project = useProject(org, slug);
   const p = project.data;
@@ -24,7 +25,12 @@ export function ProjectSettingsScreen({ org, slug }: { org: string; slug: string
       <QueryState query={project} what="the project">
         {p ? (
           <div data-settle>
-            <ProjectSettingsForm key={JSON.stringify(p.settings)} org={org} project={p} />
+            <ProjectSettingsForm
+              key={`${p.name}\n${JSON.stringify(p.settings)}`}
+              org={org}
+              project={p}
+            />
+            <DeleteProject org={org} project={p} />
           </div>
         ) : null}
       </QueryState>

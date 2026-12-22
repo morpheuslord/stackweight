@@ -525,6 +525,8 @@ export interface Project {
   } | null;
   last_agent_contact: { key_name: string; at: string; scan_number: number } | null;
   settings: ProjectSettings;
+  /** The caller created it or holds a grant on it in their own name (not through a team). */
+  mine: boolean;
 }
 
 export interface UploadProgress {
@@ -549,6 +551,9 @@ export interface Grant {
   granted_by: string | null;
 }
 
+/** What an agent key may do on its project. */
+export type AgentKeyScope = "scan.submit" | "results.read";
+
 export interface AgentKey {
   id: string;
   name: string;
@@ -558,6 +563,7 @@ export interface AgentKey {
   last_used_at: string | null;
   last_used_ip: string | null;
   created_by: string;
+  scopes: AgentKeyScope[];
 }
 
 /** Returned once by POST /projects/{id}/agent-keys. The server keeps only a hash. */

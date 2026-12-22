@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../source";
-import type { ProjectRole } from "../types";
+import type { AgentKeyScope, ProjectRole } from "../types";
 import { qk } from "./keys";
 
 export function useGrants(projectId: string | undefined) {
@@ -43,8 +43,15 @@ export function useAgentKeys(projectId: string | undefined) {
 export function useCreateAgentKey(projectId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ name, days }: { name: string; days?: number }) =>
-      api.createAgentKey(projectId, name, days),
+    mutationFn: ({
+      name,
+      days,
+      scopes,
+    }: {
+      name: string;
+      days?: number;
+      scopes?: AgentKeyScope[];
+    }) => api.createAgentKey(projectId, name, days, scopes),
     onSuccess: () => client.invalidateQueries({ queryKey: qk.agentKeys(projectId) }),
   });
 }

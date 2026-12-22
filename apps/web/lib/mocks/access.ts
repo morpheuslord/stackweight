@@ -70,6 +70,7 @@ export const mockAgentKeys: AgentKey[] = [
     last_used_at: "2026-12-19T09:00:00Z",
     last_used_ip: "10.20.4.17",
     created_by: "CJ",
+    scopes: ["results.read", "scan.submit"],
   },
   {
     id: "k3",
@@ -80,6 +81,7 @@ export const mockAgentKeys: AgentKey[] = [
     last_used_at: "2026-11-29T00:00:00Z",
     last_used_ip: "192.168.1.40",
     created_by: "Dev K",
+    scopes: ["scan.submit"],
   },
 ];
 

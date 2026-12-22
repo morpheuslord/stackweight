@@ -26,6 +26,8 @@ const PROJECT = {
   created_at: "2026-12-01T00:00:00Z",
   settings: {},
   my_permissions: ["project.read", "scan.create", "project.access.manage"],
+  created_by: "usr-1",
+  mine: true,
 };
 
 const MEMBER = {
@@ -141,6 +143,8 @@ describe("organisations and projects", () => {
       name: "Billing",
       my_role: "editor",
       my_permissions: ["project.read", "scan.read", "scan.create"],
+      created_by: null,
+      mine: false,
     };
     const { api, requests } = source({
       "GET /api/v1/orgs": { body: [ORG] },
@@ -153,6 +157,7 @@ describe("organisations and projects", () => {
     ]);
     expect(list[1]?.my_permissions).toEqual(editor.my_permissions);
     expect(list[0]).toMatchObject({ settings: {}, latest_scan: null });
+    expect(list.map((p) => p.mine)).toEqual([true, false]);
     expect(requests.map((r) => r.path)).toEqual(["/api/v1/orgs", "/api/v1/orgs/org-1/projects"]);
   });
 
@@ -241,6 +246,7 @@ describe("access grants and agent keys", () => {
       revoked_at: null,
       last_used_at: null,
       last_used_ip: null,
+      scopes: ["scan.submit"],
     };
     const { api, requests } = source({
       ...people,
@@ -251,6 +257,36 @@ describe("access grants and agent keys", () => {
     });
     const created = await api.createAgentKey("prj-1", "ci");
     expect(created).toMatchObject({ key: "swk_ab12_secret", created_by: "asha" }); // gitleaks:allow
-    expect(requests[0]?.body).toEqual({ name: "ci", expires_in_days: 90 });
+    expect(created.scopes).toEqual(["scan.submit"]);
+    expect(requests[0]?.body).toEqual({ name: "ci", expires_in_days: 90, scopes: ["scan.submit"] });
+  });
+
+  it("sends the chosen scopes when a key may also read results", async () => {
+    const key = {
+      id: "key-2",
+      name: "gate",
+      prefix: "swk_ab12_x",
+      created_by: "usr-2",
+      created_at: "2026-12-20T00:00:00Z",
+      expires_at: "2027-01-20T00:00:00Z",
+      revoked_at: null,
+      last_used_at: null,
+      last_used_ip: null,
+      scopes: ["results.read", "scan.submit"],
+    };
+    const { api, requests } = source({
+      ...people,
+      "POST /api/v1/projects/prj-1/agent-keys": {
+        status: 201,
+        body: { key, token: "swk_ab12_secret2" }, // gitleaks:allow (made-up test token)
+      },
+    });
+    const created = await api.createAgentKey("prj-1", "gate", 30, ["scan.submit", "results.read"]);
+    expect(created.scopes).toEqual(["results.read", "scan.submit"]);
+    expect(requests[0]?.body).toEqual({
+      name: "gate",
+      expires_in_days: 30,
+      scopes: ["scan.submit", "results.read"],
+    });
   });
 });
