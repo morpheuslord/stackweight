@@ -1,9 +1,11 @@
 import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ProjectTable, bottleneckBand } from "@/components/projects/ProjectTable";
 import { toBaseline, toProject } from "@/lib/api/http-source";
 import type { Schema } from "@/lib/api/paths";
 import { renderWithClient } from "../render";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const summary: Schema<"BaselineSummaryOut"> = {
   scan_id: "s1",
@@ -75,8 +77,8 @@ describe("project list baseline from the server", () => {
     const cells = within(row);
     expect(cells.getByText("$111")).toBeInTheDocument();
     expect(cells.getByRole("img", { name: "Coverage 94%" })).toBeInTheDocument();
-    expect(cells.getByText("aws_db_instance.main")).toHaveClass("text-band-mid");
+    expect(cells.getByText("aws_db_instance.main")).toBeInTheDocument();
+    expect(cells.getByText("72%")).toHaveClass("t-mid");
     expect(cells.getByText("iops at 72% at peak")).toBeInTheDocument();
-    expect(cells.getByText(/Evaluated/)).toBeInTheDocument();
   });
 });

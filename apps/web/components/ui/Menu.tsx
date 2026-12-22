@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import { DropdownMenu as M } from "radix-ui";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { animateFrom } from "@/lib/motion";
+import { useEnter } from "@/lib/motion";
 
 export const Menu = M.Root;
 export const MenuTrigger = M.Trigger;
@@ -22,15 +22,14 @@ export function MenuContent({
   align?: "start" | "center" | "end";
   sideOffset?: number;
 }) {
+  const enter = useEnter<HTMLDivElement>({ opacity: 0, y: -4, duration: 0.18 });
   return (
     <M.Portal>
       <M.Content
         align={align}
         sideOffset={sideOffset}
         className={cn("menu", className)}
-        ref={(el) => {
-          if (el) animateFrom(el, { opacity: 0, y: -4, duration: 0.18 });
-        }}
+        ref={enter}
       >
         {children}
       </M.Content>

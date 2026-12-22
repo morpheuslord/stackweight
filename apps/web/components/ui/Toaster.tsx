@@ -3,7 +3,7 @@
 import { Check, CircleAlert, TriangleAlert } from "lucide-react";
 import { Toast as T } from "radix-ui";
 import { useSyncExternalStore } from "react";
-import { animateFrom } from "@/lib/motion";
+import { useEnter } from "@/lib/motion";
 import { dismissToast, readToasts, readToastsServer, subscribeToasts } from "@/lib/toast";
 
 const ICON = { ok: Check, warn: TriangleAlert, err: CircleAlert } as const;
@@ -11,6 +11,7 @@ const ICON = { ok: Check, warn: TriangleAlert, err: CircleAlert } as const;
 /** Shows queued toasts in the bottom right (Radix Toast: F8 focuses the region). */
 export function Toaster() {
   const items = useSyncExternalStore(subscribeToasts, readToasts, readToastsServer);
+  const enter = useEnter<HTMLLIElement>({ opacity: 0, y: 12, duration: 0.26 });
   return (
     <T.Provider duration={5000} label="Notifications">
       {items.map((t) => {
@@ -18,9 +19,7 @@ export function Toaster() {
         return (
           <T.Root
             key={t.id}
-            ref={(el) => {
-              if (el) animateFrom(el, { opacity: 0, y: 12, duration: 0.26 });
-            }}
+            ref={enter}
             onOpenChange={(open) => {
               if (!open) dismissToast(t.id);
             }}

@@ -45,6 +45,11 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Changed
 
+- Web: the projects page and the project overview follow the new sheets. Projects shows four
+  readouts across projects (monthly with its range, hidden costs, weighted coverage, how many
+  saturate at baseline), a filter, a show toggle and a sort; New project opens a dialog.
+  The overview has the baseline readouts, the scan history with the monthly change from the
+  scan before, and upload and agent cards. New Scans page.
 - Web: a new app shell. The top bar has the organisation switcher, where you are, a search
   button for the command palette, the theme switch and the account menu; under it, tabs for
   the organisation (Projects, Members, Teams, Invitations, Audit log, Settings) or the project

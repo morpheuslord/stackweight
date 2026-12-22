@@ -14,10 +14,12 @@ class ResizeObserverStub {
 }
 if (!("ResizeObserver" in globalThis)) globalThis.ResizeObserver = ResizeObserverStub;
 
-if (typeof window !== "undefined" && !("matchMedia" in window)) {
+// Tests run with reduced motion, so GSAP leaves every element in its final state.
+if (typeof window !== "undefined") {
   Object.defineProperty(window, "matchMedia", {
+    configurable: true,
     value: (query: string) => ({
-      matches: false,
+      matches: query.includes("prefers-reduced-motion: reduce"),
       media: query,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,

@@ -95,7 +95,11 @@ describe("agent setup", () => {
   it("creates a project with a slug taken from its name and opens it", async () => {
     renderWithClient(<ProjectsScreen org="atlas-team" />);
     await userEvent.click(await screen.findByRole("button", { name: "New project" }));
-    await userEvent.type(screen.getByLabelText("Project name"), "Billing API");
+    const name = await screen.findByLabelText("Project name");
+    await waitFor(() => {
+      expect(name).toHaveFocus();
+    });
+    await userEvent.type(name, "Billing API");
     expect(screen.getByLabelText("Slug")).toHaveValue("billing-api");
     await userEvent.click(screen.getByRole("button", { name: "Create project" }));
     await waitFor(() => {

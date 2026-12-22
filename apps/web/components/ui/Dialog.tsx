@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { Dialog as D } from "radix-ui";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { animateFrom } from "@/lib/motion";
+import { useEnter } from "@/lib/motion";
 
 export const Dialog = D.Root;
 export const DialogTrigger = D.Trigger;
@@ -32,18 +32,13 @@ export function DialogContent({
   className,
   width = 480,
 }: DialogContentProps) {
+  const overlay = useEnter<HTMLDivElement>({ opacity: 0, duration: 0.2 });
+  const content = useEnter<HTMLDivElement>({ opacity: 0, y: 10, scale: 0.985, duration: 0.28 });
   return (
     <D.Portal>
-      <D.Overlay
-        className="scrim z-50"
-        ref={(el) => {
-          if (el) animateFrom(el, { opacity: 0, duration: 0.2 });
-        }}
-      />
+      <D.Overlay className="scrim z-50" ref={overlay} />
       <D.Content
-        ref={(el) => {
-          if (el) animateFrom(el, { opacity: 0, y: 10, scale: 0.985, duration: 0.28 });
-        }}
+        ref={content}
         className={cn(
           "floating fixed top-1/2 left-1/2 z-50 flex max-h-[min(88dvh,760px)] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-sheet",
           className,

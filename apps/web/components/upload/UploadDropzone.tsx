@@ -45,14 +45,14 @@ export function UploadDropzone({
         }}
         onDrop={onDrop}
         className={cn(
-          "flex flex-col items-center gap-2 rounded-panel border-2 border-dashed px-6 py-7 text-center transition-colors",
-          over ? "border-ink bg-surface-3" : "border-line-strong bg-surface-2",
+          "flex flex-col items-center gap-2 rounded-panel border border-dashed px-6 py-8 text-center transition-colors",
+          over ? "border-ink bg-surface-3" : "border-line-strong bg-surface",
         )}
       >
-        <Upload aria-hidden size={20} className="text-ink-2" />
-        <p className="font-medium text-ink">Drop a .zip of your Terraform or Ansible stack</p>
-        <p className="text-caption text-ink-3">
-          Up to 200 MiB. Nothing in it runs. The archive is deleted after parsing.
+        <Upload aria-hidden size={18} strokeWidth={1.6} className="text-ink-2" />
+        <p className="text-[15px] font-medium text-ink">Drop a zip of Terraform or Ansible</p>
+        <p className="max-w-[34ch] text-caption text-ink-3">
+          Up to 200 MiB. Include .terraform/modules for full coverage. Nothing in it runs.
         </p>
         <Button size="sm" onClick={() => input.current?.click()} className="mt-1">
           Choose file
@@ -70,10 +70,7 @@ export function UploadDropzone({
         />
       </div>
       {upload.isError ? (
-        <p
-          role="alert"
-          className="rounded-control border border-band-high bg-band-high-weak px-3 py-2 text-caption text-ink"
-        >
+        <p role="alert" className="note err">
           {upload.error.message}
         </p>
       ) : null}

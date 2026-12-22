@@ -1,63 +1,112 @@
+import Link from "next/link";
+import { Badge } from "@/components/ui/Badge";
 import { BandSwatch } from "@/components/ui/BandSwatch";
+import { Meter } from "@/components/ui/Meter";
 import { RangeRule } from "@/components/ui/RangeRule";
-import { Readout } from "@/components/ui/Readout";
+import { Ring } from "@/components/ui/Ring";
+import { bottleneckBand } from "@/components/projects/ProjectTable";
 import type { Project } from "@/lib/api/types";
-import { money, percent, costTotal } from "@/lib/format";
+import { costTotal, money, percent } from "@/lib/format";
 
-/** The baseline at a glance: four readouts in one strip, split by hairlines. */
-export function ProjectStats({ baseline }: { baseline: NonNullable<Project["baseline"]> }) {
+/** The baseline at a glance: four readouts on one sheet, split by hairlines. */
+export function ProjectStats({
+  baseline,
+  coverageHref,
+}: {
+  baseline: NonNullable<Project["baseline"]>;
+  coverageHref?: string;
+}) {
+  const total = costTotal(baseline.monthly, baseline.unpriced);
+  const fb = baseline.first_bottleneck;
+  const band = fb ? bottleneckBand(fb.util) : null;
+  const items = baseline.unpriced + baseline.assumed;
   return (
     <section
       aria-label="Baseline"
-      className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-line bg-line lg:grid-cols-4"
+      data-settle
+      className="sheet grid grid-cols-1 overflow-hidden sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.25fr]"
     >
-      <div className="bg-surface px-5 py-4">
-        <Readout
-          label="Monthly estimate, baseline"
-          value={costTotal(baseline.monthly, baseline.unpriced).text}
-        />
-        {costTotal(baseline.monthly, baseline.unpriced).note ? (
-          <span className="block text-micro font-medium text-band-mid">
-            {costTotal(baseline.monthly, baseline.unpriced).note}
-          </span>
+      <div className="px-6 py-5 lg:border-r lg:border-line">
+        <p className="readout-k">Monthly estimate, baseline</p>
+        <p className="readout-v mt-1 text-hero">
+          {total.text}
+          {total.text !== "Unknown" ? <small>/mo</small> : null}
+        </p>
+        {total.note ? (
+          <Badge tone="mid" dashed className="mt-1">
+            {total.note}
+          </Badge>
         ) : null}
         <RangeRule
           low={baseline.range.low}
           expected={baseline.monthly}
           high={baseline.range.high}
-          className="block max-w-[200px]"
+          bare
+          className="mt-4 max-w-[370px]"
         />
+        <p className="rr-labels max-w-[370px]">
+          <span>{money(baseline.range.low)} if usage runs low</span>
+          <span>{money(baseline.range.high)} at the high estimate</span>
+        </p>
       </div>
-      <div className="bg-surface px-5 py-4">
-        <Readout
-          label="Coverage"
-          value={percent(baseline.coverage)}
-          detail={`${String(baseline.unpriced)} unpriced, ${String(baseline.assumed)} assumed`}
-        />
+      <div className="border-t border-line px-6 py-5 sm:border-t-0 lg:border-r">
+        <p className="readout-k">Hidden costs</p>
+        <p className="readout-v mt-1">
+          {money(baseline.hidden_monthly)}
+          <small>/mo</small>
+        </p>
+        <p className="mt-2 text-caption text-ink-3">
+          {baseline.monthly > 0
+            ? `${percent(baseline.hidden_monthly / baseline.monthly)} of the monthly total, from charges the code does not name: NAT processing, cross-zone transfer, log ingestion, public IPv4.`
+            : "Charges the code does not name: NAT processing, cross-zone transfer, log ingestion, public IPv4."}
+        </p>
       </div>
-      <div className="bg-surface px-5 py-4">
-        {baseline.first_bottleneck ? (
-          <Readout
-            label="First bottleneck"
-            tone="high"
-            value={
-              <span className="flex items-center gap-2">
-                <BandSwatch band="high" className="size-4" />
-                {baseline.first_bottleneck.label}
-              </span>
-            }
-            detail={baseline.first_bottleneck.detail}
+      <div className="border-t border-line px-6 py-5 lg:border-t-0 lg:border-r">
+        <p className="readout-k">Coverage</p>
+        <div className="mt-1 flex items-center gap-3">
+          <Ring
+            value={baseline.coverage}
+            size={40}
+            showValue={false}
+            label={`Coverage ${percent(baseline.coverage)}`}
           />
-        ) : (
-          <Readout label="First bottleneck" value="None" detail="Nothing passes 90% at this load" />
-        )}
+          <p className="readout-v text-hero">{percent(baseline.coverage)}</p>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {baseline.unpriced ? <Badge tone="mid">{baseline.unpriced} unpriced</Badge> : null}
+          {baseline.assumed ? <Badge>{baseline.assumed} assumed</Badge> : null}
+        </div>
+        {coverageHref && items > 0 ? (
+          <Link href={coverageHref} className="link mt-2 inline-block text-caption">
+            Review {items} {items === 1 ? "item" : "items"}
+          </Link>
+        ) : null}
       </div>
-      <div className="bg-surface px-5 py-4">
-        <Readout
-          label="Hidden costs"
-          value={money(baseline.hidden_monthly)}
-          detail={`${percent(baseline.hidden_monthly / baseline.monthly)} of the monthly total`}
-        />
+      <div className="border-t border-line px-6 py-5 lg:border-t-0">
+        <p className="readout-k">First bottleneck</p>
+        {fb && band ? (
+          <>
+            <p className="mt-1 flex items-center gap-2.5 text-h2 font-semibold">
+              <BandSwatch band={band} className="size-4" />
+              {fb.label}
+            </p>
+            {fb.util !== null && fb.util !== undefined ? (
+              <Meter
+                value={fb.util}
+                band={band}
+                label={percent(fb.util)}
+                name={`${fb.label} at peak`}
+                className="mt-3"
+              />
+            ) : null}
+            <p className="mt-3 text-caption text-ink-3">{fb.detail}</p>
+          </>
+        ) : (
+          <>
+            <p className="readout-v mt-1">None</p>
+            <p className="mt-1 text-caption text-ink-3">Nothing passes 90% at this load.</p>
+          </>
+        )}
       </div>
     </section>
   );

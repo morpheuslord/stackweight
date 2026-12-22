@@ -5,7 +5,7 @@ import { Search } from "lucide-react";
 import { Dialog as D } from "radix-ui";
 import { Kbd } from "@/components/ui/Kbd";
 import { useCommands, type Command } from "@/lib/commands";
-import { animateFrom } from "@/lib/motion";
+import { useEnter } from "@/lib/motion";
 
 /**
  * Ctrl+K: search resources and run actions from anywhere. Arrow keys move, Enter runs,
@@ -13,6 +13,7 @@ import { animateFrom } from "@/lib/motion";
  */
 export function CommandPalette() {
   const { open, setOpen, commands } = useCommands();
+  const enter = useEnter<HTMLDivElement>({ opacity: 0, y: -8, scale: 0.99, duration: 0.22 });
   const groups = new Map<string, Command[]>();
   for (const c of commands) groups.set(c.group, [...(groups.get(c.group) ?? []), c]);
   const counts = [...groups.entries()].map(([g, list]) => `${String(list.length)} ${g}`);
@@ -23,9 +24,7 @@ export function CommandPalette() {
         <D.Content
           aria-describedby={undefined}
           className="fixed top-[12vh] left-1/2 z-[60] w-[min(680px,calc(100vw-32px))] -translate-x-1/2"
-          ref={(el) => {
-            if (el) animateFrom(el, { opacity: 0, y: -8, scale: 0.99, duration: 0.22 });
-          }}
+          ref={enter}
         >
           <D.Title className="sr-only">Search or run a command</D.Title>
           <Cmdk
