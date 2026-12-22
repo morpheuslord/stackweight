@@ -90,7 +90,7 @@ What is not fully met today, and what meets it:
 
 | Criterion | What is missing | What meets it |
 |---|---|---|
-| `version_tags` | No release has been tagged | Push the first signed tag (`v0.0.1a1` or later) as described in `docs/RELEASING.md` |
+| `version_tags` | No release has been tagged | Push the first signed tag (`v1.0.0.dev1` or later) as described in `docs/RELEASING.md` |
 | `release_notes` | Met in form (`CHANGELOG.md` is human written and the release workflow publishes its section), but no release has shipped with notes yet | The first tagged release |
 
 Every other passing criterion is met by the repository as it is.

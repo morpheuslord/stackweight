@@ -27,9 +27,9 @@ runs on your own hardware.
   <img src="docs/assets/screenshots/workspace-load-light.png" alt="The scan workspace: load drivers on the left, the stack drawn as nested provider, region, network, zone and subnet frames with a capacity meter on each resource, and the inspector for db primary at 208 percent of its write capacity on the right." width="100%">
 </picture>
 
-> **Status: early development (0.0.1a1, unreleased).** This README describes what is on
-> `main` today. Anything not yet built is listed under [Planned](#planned). There is no
-> release on PyPI or GHCR yet.
+> **Status: early development (1.0.0.dev1, the first development release).** This README
+> describes what is on `main` today. Anything not yet built is listed under
+> [Planned](#planned).
 
 ## What works today
 
