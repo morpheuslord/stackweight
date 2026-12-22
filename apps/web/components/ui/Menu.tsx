@@ -22,7 +22,7 @@ export function MenuContent({
   align?: "start" | "center" | "end";
   sideOffset?: number;
 }) {
-  const enter = useEnter<HTMLDivElement>({ opacity: 0, y: -4, duration: 0.18 });
+  const enter = useEnter({ opacity: 0, y: -4, duration: 0.18 });
   return (
     <M.Portal>
       <M.Content

@@ -32,8 +32,8 @@ export function DialogContent({
   className,
   width = 480,
 }: DialogContentProps) {
-  const overlay = useEnter<HTMLDivElement>({ opacity: 0, duration: 0.2 });
-  const content = useEnter<HTMLDivElement>({ opacity: 0, y: 10, scale: 0.985, duration: 0.28 });
+  const overlay = useEnter({ opacity: 0, duration: 0.2 });
+  const content = useEnter({ opacity: 0, y: 10, scale: 0.985, duration: 0.28 });
   return (
     <D.Portal>
       <D.Overlay className="scrim z-50" ref={overlay} />

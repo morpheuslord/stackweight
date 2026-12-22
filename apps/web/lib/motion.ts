@@ -3,6 +3,7 @@
 import { gsap } from "gsap";
 import {
   useCallback,
+  useRef,
   useLayoutEffect,
   useEffect,
   type RefObject,
@@ -84,12 +85,11 @@ const entered = new WeakSet<Element>();
  * A ref callback that plays an entrance once for each element it is attached to, however often
  * the component renders. For floating things: dialogs, menus, toasts, the command palette.
  */
-export function useEnter<T extends Element>(vars: gsap.TweenVars): (el: T | null) => void {
-  // The vars are a fixed literal at each call site.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useCallback((el: T | null) => {
+export function useEnter(vars: gsap.TweenVars): (el: Element | null) => void {
+  const saved = useRef(vars);
+  return useCallback((el: Element | null) => {
     if (!el || entered.has(el)) return;
     entered.add(el);
-    animateFrom(el, vars);
+    animateFrom(el, saved.current);
   }, []);
 }

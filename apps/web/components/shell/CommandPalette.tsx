@@ -13,7 +13,7 @@ import { useEnter } from "@/lib/motion";
  */
 export function CommandPalette() {
   const { open, setOpen, commands } = useCommands();
-  const enter = useEnter<HTMLDivElement>({ opacity: 0, y: -8, scale: 0.99, duration: 0.22 });
+  const enter = useEnter({ opacity: 0, y: -8, scale: 0.99, duration: 0.22 });
   const groups = new Map<string, Command[]>();
   for (const c of commands) groups.set(c.group, [...(groups.get(c.group) ?? []), c]);
   const counts = [...groups.entries()].map(([g, list]) => `${String(list.length)} ${g}`);
