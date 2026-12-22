@@ -226,7 +226,16 @@ class SandboxEnvironment(ImmutableSandboxedEnvironment):
         self.tick()
         return super().getitem(obj, argument)
 
-    def call(self, context: Any, obj: Any, /, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+    # Jinja spells these positional-only through dunder names (__self, __context, __obj); this
+    # uses the real positional-only marker, which pylint reads as a different signature.
+    def call(  # pylint: disable=arguments-differ
+        self,
+        context: Any,  # noqa: ANN401
+        obj: Any,  # noqa: ANN401
+        /,
+        *args: Any,  # noqa: ANN401
+        **kwargs: Any,  # noqa: ANN401
+    ) -> Any:  # noqa: ANN401
         """Call a function, allowing only safe string methods and small numbers.
 
         ``context`` and ``obj`` are positional-only, as in Jinja, so a template can still pass
