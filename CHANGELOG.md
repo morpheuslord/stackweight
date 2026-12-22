@@ -27,8 +27,7 @@ for Python packaging. The first development release is 1.0.0.dev1.
   `GET /api/v1/auth/oidc/login?remember=true`) gives persistent cookies and a session that
   lasts `SESSION_REMEMBER_DAYS` (default 30) without the idle timeout.
 - `POST /api/v1/orgs/{org_id}/invites/{invite_id}/resend` gives a pending invitation a new
-  link valid for 7 days, expired ones included, and emails it. Pending invitations show
-  `expired`.
+  link valid for 7 days, expired ones included, and emails it.
 - The audit log filters by `action_prefix`, `target_type`, `target_id` and `after`, pages
   without losing events recorded in the same instant (`before` with `before_id`), names
   each user actor (`actor_email`, `actor_name`) and lists its actions at

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Request, Response
@@ -46,8 +46,6 @@ class InviteOut(BaseModel):
     email: str
     role: OrgRole
     expires_at: datetime
-    expired: bool
-    """The link no longer works; ``POST .../resend`` renews it."""
     created_at: datetime
     created_by: uuid.UUID | None
 
@@ -59,7 +57,6 @@ class InviteOut(BaseModel):
             email=invite.email,
             role=invite.role,
             expires_at=invite.expires_at,
-            expired=invite.expires_at <= datetime.now(UTC),
             created_at=invite.created_at,
             created_by=invite.created_by,
         )

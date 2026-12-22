@@ -2488,8 +2488,6 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
-            /** Expired */
-            expired: boolean;
             /**
              * Created At
              * Format: date-time
@@ -2646,11 +2644,8 @@ export interface components {
             email: string;
             /** Password */
             password: string;
-            /**
-             * Remember
-             * @default false
-             */
-            remember: boolean;
+            /** Remember */
+            remember?: boolean | null;
         };
         /**
          * MailStatusOut

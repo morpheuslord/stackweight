@@ -193,15 +193,12 @@ async def test_resend_renews_an_expired_invite_and_mails_it(app: FastAPI) -> Non
     world = await build_world(app)
     first = await _invite(app, world)
     url = f"/api/v1/orgs/{world.org.id}/invites/{first['invite']['id']}/resend"
-    assert first["invite"]["expired"] is False
     mailer = RecordingMailer()
     services(app).mailer = mailer
     with time_machine.travel(datetime.now(UTC) + timedelta(days=8)):
         admin = await sign_in(app, world.admin.user)
         async with client_for(app, admin) as http:
-            pending = (await http.get(f"/api/v1/orgs/{world.org.id}/invites")).json()
             renewed = await http.post(url)
-    assert pending[0]["expired"] is True
     assert renewed.status_code == 200, renewed.text
     assert renewed.json()["emailed"] is True and renewed.json()["link"] is None
     [(to, _, text)] = mailer.sent

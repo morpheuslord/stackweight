@@ -8931,10 +8931,6 @@
             "format": "date-time",
             "title": "Expires At"
           },
-          "expired": {
-            "type": "boolean",
-            "title": "Expired"
-          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -8959,7 +8955,6 @@
           "email",
           "role",
           "expires_at",
-          "expired",
           "created_at",
           "created_by"
         ],
@@ -9309,9 +9304,15 @@
             "title": "Password"
           },
           "remember": {
-            "type": "boolean",
-            "title": "Remember",
-            "default": false
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remember"
           }
         },
         "additionalProperties": false,

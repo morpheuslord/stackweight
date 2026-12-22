@@ -57,9 +57,10 @@ class LoginIn(StrictModel):
 
     email: Email
     password: LoginPassword
-    remember: bool = False
-    """"Keep me signed in": a persistent cookie for ``SESSION_REMEMBER_DAYS``. Otherwise the
-    cookie ends with the browser and the session after ``SESSION_IDLE_HOURS`` idle."""
+    remember: bool | None = None
+    """"Keep me signed in": a persistent cookie for ``SESSION_REMEMBER_DAYS``. Left out or
+    false, the cookie ends with the browser and the session after ``SESSION_IDLE_HOURS``
+    idle."""
 
 
 class SessionOut(StrictModel):
@@ -219,7 +220,9 @@ async def login(
         user.password_hash = services.passwords.hash(body.password)
         await db.commit()
     _log.info("password_accepted", user_id=str(user.id))
-    return await complete_sign_in(services, db, request, response, user, remember=body.remember)
+    return await complete_sign_in(
+        services, db, request, response, user, remember=bool(body.remember)
+    )
 
 
 @router.get("/config", summary="What the sign-in page may offer")

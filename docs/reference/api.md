@@ -78,8 +78,8 @@ organisation. Without mail, an administrator runs `stackweight-server reset-pass
 | `GET,POST /orgs` | session | List and create organisations |
 | `GET,PATCH,DELETE /orgs/{org_id}` | `org.read` / `org.settings.update` / `org.delete` | One organisation; `GET` includes `my_permissions` |
 | `GET,POST /orgs/{org_id}/members`, `PATCH,DELETE /orgs/{org_id}/members/{user_id}` | `org.read` / `org.members.manage` | Members and roles |
-| `GET,POST /orgs/{org_id}/invites`, `DELETE /orgs/{org_id}/invites/{invite_id}`, `POST /invites/{token}/accept` | `org.members.manage` / invitee | Invitations. Each pending one has `expires_at` and `expired` |
-| `POST /orgs/{org_id}/invites/{invite_id}/resend` | `org.members.manage` | Replace a pending invitation's link with a new one valid 7 days (expired ones too) and email it; the answer has `link` only when no email was sent |
+| `GET,POST /orgs/{org_id}/invites`, `DELETE /orgs/{org_id}/invites/{invite_id}`, `POST /invites/{token}/accept` | `org.members.manage` / invitee | Invitations |
+| `POST /orgs/{org_id}/invites/{invite_id}/resend` | `org.members.manage` | Replace a pending invitation's link with a new one valid 7 days (expired ones too, whose `expires_at` has passed) and email it; the answer has `link` only when no email was sent |
 | `GET /orgs/{org_id}/audit` | `org.audit.read` | Audit log, newest first. Filters: `actor_id`, `action`, `action_prefix` (such as `invite.`), `target_type`, `target_id`, `after`, `before`, `limit` (1 to 500). For the next page pass the last event's `at` as `before` and its `id` as `before_id`. Each event names its user actor in `actor_email` and `actor_name` |
 | `GET /orgs/{org_id}/audit/actions` | `org.audit.read` | Every action name in the organisation's log, for a filter menu |
 | `GET,POST /orgs/{org_id}/teams`, `PATCH,DELETE /teams/{team_id}`, `PUT,DELETE /teams/{team_id}/members/{user_id}` | `org.read` / `org.teams.manage` | Teams |

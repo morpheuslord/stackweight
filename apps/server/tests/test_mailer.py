@@ -23,7 +23,7 @@ from stackweight_server.services.mailer import (
 from stackweight_server.settings import Settings
 
 APP_PASSWORD = "abcd efgh ijkl mnop"
-RESEND_KEY = "re_test_0123456789abcdef"
+RESEND_KEY = "re_test_0123456789abcdef"  # gitleaks:allow
 
 
 def _settings(**extra: object) -> Settings:
