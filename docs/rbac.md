@@ -63,8 +63,17 @@ Superadmins hold only instance permissions: `instance.pricing.refresh`,
 who should work inside an organisation is added to it like anyone else. Create the first
 superadmin with `stackweight-server create-superadmin`.
 
-Agent keys hold exactly one permission, `scan.submit`, on exactly one project. They cannot
-read anything. See the [agent guide](getting-started/agent.md).
+Agent keys work on exactly one project and hold what their scopes give there:
+
+| Scope | Permissions |
+| --- | --- |
+| `scan.submit` (the default) | `scan.submit` |
+| `results.read` | `project.read`, `scan.read` (what a viewer reads) |
+
+A key chooses one or both scopes when it is created; keys made before scopes existed hold
+`scan.submit` only. A key that calls an endpoint of its own project that its scopes do not
+allow gets 403 with the code `agent_key_scope_missing`; any other project or organisation
+answers 404. See the [agent guide](getting-started/agent.md).
 
 ## How refusals look
 

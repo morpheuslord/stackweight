@@ -49,9 +49,12 @@ There is no prebuilt macOS executable for now. On a Mac, install the package wit
 ## Create an agent key
 
 On the project page in the web app, open **Agent setup** and create a key. A key looks like
-`swk_<id>_<secret>`, can only submit scans to that one project, and cannot read anything.
-It is shown once. Keys expire (90 days by default) and can be revoked on the project's
-settings page.
+`swk_<id>_<secret>` and works on that one project only. By default it can only send scans
+and cannot read anything. On the project's **Access** page you can also allow **Read
+results**, so a CI job can read the project's scans and evaluations (as a viewer can, and
+nothing else) and fail a build when cost or load crosses a limit. A key without that scope
+gets 403 on every read endpoint. The key is shown once. Keys expire (90 days by default) and
+can be revoked on the **Access** page.
 
 ## Set up a workstation
 

@@ -84,9 +84,9 @@ organisation. Without mail, an administrator runs `stackweight-server reset-pass
 | `GET /orgs/{org_id}/audit/actions` | `org.audit.read` | Every action name in the organisation's log, for a filter menu |
 | `GET,POST /orgs/{org_id}/teams`, `PATCH,DELETE /teams/{team_id}`, `PUT,DELETE /teams/{team_id}/members/{user_id}` | `org.read` / `org.teams.manage` | Teams |
 | `GET,POST /orgs/{org_id}/projects` | `org.read` / `project.create` | Projects the caller can read, each in the same shape as `GET /projects/{project_id}`: `settings`, `my_role`, `my_permissions` and `baseline` (the latest baseline evaluation summary or `null`) |
-| `GET,PATCH,DELETE /projects/{project_id}` | `project.read` / `project.settings.update` / `project.delete` | One project; includes `my_role`, `my_permissions` and `baseline`; `PATCH` takes `settings` |
+| `GET,PATCH,DELETE /projects/{project_id}` | `project.read` / `project.settings.update` / `project.delete` | One project; includes `my_role`, `my_permissions`, `baseline`, `created_by` and `mine`; `PATCH` takes `name` and `settings` (including `default_regions` and `display_currency`, `USD` only); `DELETE` removes the scans, scenarios, definitions, grants, agent keys and kept uploads |
 | `GET,PUT /projects/{project_id}/grants`, `DELETE /projects/{project_id}/grants/{grant_id}` | `project.read` / `project.access.manage` | Access grants; `PUT` replaces the whole list |
-| `GET,POST /projects/{project_id}/agent-keys`, `DELETE .../agent-keys/{key_id}` | `agentkey.manage` | Agent keys; the secret is returned once, on creation |
+| `GET,POST /projects/{project_id}/agent-keys`, `DELETE .../agent-keys/{key_id}` | `agentkey.manage` | Agent keys with their `scopes` (`scan.submit`, `results.read`); the secret is returned once, on creation |
 | `GET /agent/whoami` | agent key | The key's project and expiry |
 
 `my_role` is the caller's effective project role: `maintainer` for organisation owners and

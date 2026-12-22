@@ -28,6 +28,25 @@ for Python packaging. The first development release is 1.0.0.dev1.
   `GET /api/v1/projects/{id}/scans` carries `summary` (monthly, coverage and the top
   bottleneck with `util_peak` and `saturation_scale`) from each scan's latest baseline
   evaluation, in a fixed number of queries.
+- Agent key scopes. `POST /projects/{project_id}/agent-keys` takes `scopes`: `scan.submit`
+  (the default) and `results.read`, which lets the key read its own project's scans and
+  evaluations as a viewer can, so CI can fail a build on cost or load. Keys list their scopes
+  and `GET /agent/whoami` returns them. Existing keys keep `scan.submit` only. A key calling
+  an endpoint of its own project that its scopes do not allow gets 403
+  (`agent_key_scope_missing`) instead of 404. The create-key dialog has a **Read results**
+  choice and the keys table shows what each key may do.
+- Project default regions: `default_regions` in the project settings names, per provider, the
+  region priced for a resource whose region the stack does not say. The value is marked
+  `default` in source badges and is part of the evaluation's input hash. The settings page
+  has a Project card with the name, the slug, the default regions and the display currency
+  (`display_currency`, US dollars only for now).
+- Deleting a project from its settings page, after typing its slug. The server also removes
+  the kept upload archives from disk, and the `project.deleted` audit event records the
+  name and how many scans and agent keys went with it.
+- Projects record who created them (`created_by`), and every project carries `mine`: the
+  caller created it or holds a grant on it in their own name. The project list's filter is
+  now **Mine** (it was **Editable**). Projects made before this release count as mine only by
+  grant.
 
 - Outgoing mail through Gmail (an app password on `smtp.gmail.com`), the Resend HTTP API or
   any SMTP server, picked with `MAIL_PROVIDER` (`none`, `smtp`, `gmail`, `resend`), with

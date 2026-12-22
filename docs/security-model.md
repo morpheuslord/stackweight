@@ -116,8 +116,9 @@ Keys are hashed before they reach Redis, so emails and addresses are not stored 
 - A caller who cannot read an organisation or project gets 404; one who can read it but lacks
   the action gets 403. Project grants count only while the user is a member of the
   organisation; removing a member removes their team memberships and direct grants.
-- Agent keys hold `scan.submit` on their own project and nothing else. Superadmins hold only
-  instance permissions.
+- Agent keys act on their own project only: `scan.submit` by default, and `project.read` with
+  `scan.read` when created with the `results.read` scope. Superadmins hold only instance
+  permissions.
 - Every change to organisations, members, invitations, teams, projects, grants, agent keys,
   passwords and second factors writes an audit event with the actor, address and user agent.
 
