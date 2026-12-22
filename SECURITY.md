@@ -6,7 +6,7 @@ Stackweight is in alpha and has not had a release yet. Once releases start, secu
 go into the latest release only.
 
 | Version | Supported |
-|---|---|
+| --- | --- |
 | `main` branch | Yes |
 | Latest `0.x` release (once published) | Yes |
 | Older releases | No |
@@ -16,9 +16,9 @@ go into the latest release only.
 Please do not report security problems in public issues, discussions or pull requests.
 
 Report privately through GitHub private vulnerability reporting:
-https://github.com/morpheuslord/stackweight/security/advisories/new
+<https://github.com/morpheuslord/stackweight/security/advisories/new>
 (or open the repository's **Security** tab and choose **Report a vulnerability**).
-If you cannot use GitHub, email morpheuslord@protonmail.com with "Stackweight security" in
+If you cannot use GitHub, email <morpheuslord@protonmail.com> with "Stackweight security" in
 the subject.
 
 Include:

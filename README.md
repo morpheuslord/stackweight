@@ -224,7 +224,7 @@ proxy](docs/deploy/reverse-proxy.md) and [backups and upgrades](docs/deploy/back
 ## Repository layout
 
 | Path | What it is |
-|---|---|
+| --- | --- |
 | `packages/core` | The `stackweight` Python package: ingestion, parsers, models, expressions, catalog, pricing, estimate and load engines, benchmarks, scenarios, CLI and scan agent |
 | `apps/server` | The `stackweight-server` package: FastAPI API, authentication, access control, background jobs and price storage |
 | `apps/web` | The Next.js web app ([design notes](apps/web/DESIGN.md)) |
@@ -247,7 +247,7 @@ These are designed but not built yet:
 
 ## Documentation
 
-The documentation site is at https://morpheuslord.github.io/stackweight/ (built from
+The documentation site is at <https://morpheuslord.github.io/stackweight/> (built from
 `docs/` on every push to `main`).
 
 ## Contributing and security

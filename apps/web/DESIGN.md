@@ -3,6 +3,7 @@ Stackweight web design direction
 
 What the product is for
 -----------------------
+
 Stackweight is read by platform and security engineers who want two answers about a
 Terraform or Ansible stack: what it costs each month, and which part gives way first as
 load grows. The interface is a working instrument, not a marketing page. Every visual
@@ -10,6 +11,7 @@ choice below follows from that.
 
 The idea: a structural drawing of a stack
 -----------------------------------------
+
 The name is about weight on a structure, so the visual language borrows from structural
 and engineering drawings rather than from dashboard kits.
 
@@ -34,27 +36,30 @@ The one memorable thing is the hatch language. Everything around it stays quiet.
 
 Colour tokens (styles/tokens.css)
 ---------------------------------
+
 Light / dark values. All text pairs are checked to WCAG 2.2 AA (4.5:1) and all control,
 focus and chart-mark pairs to 3:1 by tests/unit/tokens.test.ts, in both themes.
 
-  paper        #eef1f4 / #0c1520   page background
-  surface      #ffffff / #131e2b   sheets and panels
-  surface-2/3  insets and hovers
-  canvas       #f4f6f8 / #0f1925   diagram background with a dot grid
-  ink          #14212e / #e8eef5   primary text
-  ink-2, ink-3 secondary and muted text (ink-3 still passes 4.5:1 on every surface)
-  line         hairlines (decorative only)
-  line-strong  control borders (3:1 against surfaces)
-  accent       #2f44d0 / #95a3ff   ultramarine: the only interactive colour (links,
-               primary buttons, selection, focus ring)
-  band-low     #0e7552 / #4cd6a0   under 60 percent
-  band-mid     #935700 / #f2b648   60 to 90 percent (boundaries inclusive)
-  band-high    #be1d34 / #ff7b8c   over 90 percent
-  src-*        one colour per value source (code, variable, default, assumed, hidden,
-               usage, override, unknown); badges always print the source name too
-  series-1..6  categorical colours for drivers, actions and chart series, chosen to stay
-               apart from the band colours
-  code-*       a dark code surface used in both themes for commands, scripts and traces
+```text
+paper        #eef1f4 / #0c1520   page background
+surface      #ffffff / #131e2b   sheets and panels
+surface-2/3  insets and hovers
+canvas       #f4f6f8 / #0f1925   diagram background with a dot grid
+ink          #14212e / #e8eef5   primary text
+ink-2, ink-3 secondary and muted text (ink-3 still passes 4.5:1 on every surface)
+line         hairlines (decorative only)
+line-strong  control borders (3:1 against surfaces)
+accent       #2f44d0 / #95a3ff   ultramarine: the only interactive colour (links,
+             primary buttons, selection, focus ring)
+band-low     #0e7552 / #4cd6a0   under 60 percent
+band-mid     #935700 / #f2b648   60 to 90 percent (boundaries inclusive)
+band-high    #be1d34 / #ff7b8c   over 90 percent
+src-*        one colour per value source (code, variable, default, assumed, hidden,
+             usage, override, unknown); badges always print the source name too
+series-1..6  categorical colours for drivers, actions and chart series, chosen to stay
+             apart from the band colours
+code-*       a dark code surface used in both themes for commands, scripts and traces
+```
 
 Why ultramarine: the band colours already use green, amber and red, so the interactive
 colour must not look like a band. A saturated blue reads as "you can act on this" and
@@ -62,6 +67,7 @@ stays clear of all three.
 
 Type
 ----
+
 Two families, with clearly different jobs:
 
 - Instrument Sans (variable, weight 400 to 700 and width 75 to 100 percent) for all
@@ -77,6 +83,7 @@ case everywhere, no all-caps labels, prose kept under about 75 characters per li
 
 Space, radius, elevation
 ------------------------
+
 - 4 px base spacing (space-1 to space-12).
 - Radius by role, not one value for everything: chips 3, controls 6, diagram nodes 7,
   panels 10, sheets 14. Smaller things are sharper, like drawn parts.
@@ -85,6 +92,7 @@ Space, radius, elevation
 
 Motion
 ------
+
 - Durations: 120 ms for feedback, 240 ms for meters filling, 320 ms for sheets.
 - Ease-out curve cubic-bezier(0.2, 0.7, 0.2, 1).
 - One orchestrated moment: the slabs of the sign-in drawing settle in sequence. In the
@@ -94,6 +102,7 @@ Motion
 
 Accessibility
 -------------
+
 - WCAG 2.2 AA contrast, enforced by a unit test on the token pairs.
 - Visible 2 px focus ring in the accent colour on every interactive element.
 - Bands use colour, hatch pattern and a printed percentage. Chart series use ECharts decal
@@ -111,6 +120,7 @@ Accessibility
 
 Copy
 ----
+
 Buttons start with a verb ("Create key", "Apply 2 fills"). No "please", no exclamation
 marks. Errors say what happened and what to do next. Mock mode is labelled on every
 screen ("Mock data") because the server is not wired to the web app yet.

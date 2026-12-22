@@ -4,7 +4,7 @@
 
 - **Maintainer**: reviews and merges changes, cuts releases, handles security reports and
   decides the project's direction. Stackweight currently has one maintainer:
-  morpheuslord (https://github.com/morpheuslord).
+  morpheuslord (<https://github.com/morpheuslord>).
 - **Contributor**: anyone who opens an issue, a discussion or a pull request.
 
 ## Decisions

@@ -328,6 +328,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 
 ### Security
 
+- Codacy findings fixed: the GCP fetcher's page tokens default to `None` rather than an empty
+  string, the container health check opens only HTTP(S) URLs, agent retry jitter comes from
+  `secrets.SystemRandom`, and Pylint and markdownlint findings are fixed in code, or disabled
+  on the line with a reason where the check does not fit.
 - The web image runs on Node.js 24 (long-term support) and Compose on Redis 8; Node majors
   are moved by hand rather than by Dependabot.
 - Codacy analysis (Bandit, Pylint, ESLint, Lizard and markdownlint) on every push, pull request

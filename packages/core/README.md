@@ -5,6 +5,6 @@ Azure and GCP into a resource graph and estimates monthly cost, hidden costs, lo
 bottlenecks.
 
 Project home, documentation and the self-hosted server:
-https://github.com/morpheuslord/stackweight
+<https://github.com/morpheuslord/stackweight>
 
 Licensed under the Apache License 2.0.
