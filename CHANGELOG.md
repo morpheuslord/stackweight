@@ -8,6 +8,8 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+## [1.0.0.dev3] - 2026-12-23
+
 ### Added
 
 - The scan diagram has three views next to "Jump to a resource": Network (containment

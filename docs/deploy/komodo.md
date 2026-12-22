@@ -27,7 +27,7 @@ Compared with the [Docker Compose guide](homelab.md) it is deliberately simple:
     | `LAN_HOST` | The host's LAN IP or LAN name, such as `192.168.1.20` |
     | `HTTP_PORT`, `HTTPS_PORT` | Host ports, `8080` and `8443` by default |
     | `POSTGRES_DIR`, `REDIS_DIR`, `UPLOADS_DIR`, `CADDY_DIR` | Host folders for data, `./data/...` next to the compose file by default |
-    | `STACKWEIGHT_VERSION` | Image tag, `1.0.0.dev2` |
+    | `STACKWEIGHT_VERSION` | Image tag, `1.0.0.dev3` |
     | `PRICING_REGIONS` | Regions to fetch prices for, as a JSON list such as `["ap-south-1"]`, or `null` for every region |
     | `CLOUDFLARE_TUNNEL_TOKEN` | The tunnel's token (see below). Not using Cloudflare? Delete the `cloudflared` service from the compose file |
     | `MAIL_PROVIDER` and its settings | Optional. `gmail`, `resend` or `smtp` for invitation emails and password resets; leave empty to send no mail. See [Email](email.md) |

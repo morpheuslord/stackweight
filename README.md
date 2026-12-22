@@ -27,7 +27,7 @@ runs on your own hardware.
   <img src="docs/assets/screenshots/workspace-load-light.png" alt="The scan workspace: load drivers on the left, the stack drawn as nested provider, region, network, zone and subnet frames with a capacity meter on each resource, and the inspector for db primary at 208 percent of its write capacity on the right." width="100%">
 </picture>
 
-> **Status: early development (1.0.0.dev2, a development release).** This README
+> **Status: early development (1.0.0.dev3, a development release).** This README
 > describes what is on `main` today. Anything not yet built is listed under
 > [Planned](#planned).
 
