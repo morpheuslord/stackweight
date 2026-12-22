@@ -29,6 +29,8 @@ jobs:
       # 1.0.0.dev1 are the same release. Pre-releases (a, b, rc, dev) are marked as such.
       - name: Compare tag with stackweight.__version__
         id: version
+        # bash (rather than the default bash -e) adds pipefail, so a mismatch fails the step.
+        shell: bash
         env:
           TAG: ${{ github.ref_name }}
         run: |
@@ -39,6 +41,10 @@ jobs:
           TAG: ${{ github.ref_name }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          if [ -z "${VERSION}" ]; then
+            echo "The tag check gave no version" >&2
+            exit 1
+          fi
           for heading in "${VERSION}" "${TAG#v}"; do
             if grep -qF "## [${heading}]" CHANGELOG.md; then
               echo "heading=${heading}" >> "$GITHUB_OUTPUT"

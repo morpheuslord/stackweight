@@ -30,7 +30,8 @@ def check(tag: str, version: str) -> tuple[str, bool]:
     if tagged != package:
         raise ValueError(
             f"tag {tag} is version {tagged}, but stackweight.__version__ is {package}; "
-            f"set __version__ in packages/core/src/stackweight/version.py and tag v{tagged}"
+            f"tag v{package} instead, or set __version__ in "
+            f"packages/core/src/stackweight/version.py to {tagged} and tag that commit"
         )
     return version, package.is_prerelease
 
