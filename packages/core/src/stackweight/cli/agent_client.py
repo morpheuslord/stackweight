@@ -9,7 +9,7 @@ from __future__ import annotations
 import email.utils
 import gzip
 import json
-import random
+import secrets
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -39,6 +39,8 @@ TIMEOUT = httpx.Timeout(connect=10.0, read=60.0, write=120.0, pool=10.0)
 _RETRY_STATUSES = frozenset({429, 502, 503, 504})
 _CONNECT_ERRORS = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
 _MAX_DETAIL_CHARS = 300
+# Jitter for retry waits, taken from the operating system random source.
+_JITTER = secrets.SystemRandom()
 
 
 class AgentError(StackweightError):
@@ -211,7 +213,7 @@ class AgentClient:
 
 def _backoff(attempt: int) -> float:
     """Exponential backoff with a little jitter so many agents do not retry together."""
-    return float(BACKOFF_BASE_SECONDS * 2**attempt + random.uniform(0, 0.25))  # noqa: S311
+    return float(BACKOFF_BASE_SECONDS * 2**attempt + _JITTER.uniform(0, 0.25))
 
 
 def _retry_after(response: httpx.Response) -> float | None:

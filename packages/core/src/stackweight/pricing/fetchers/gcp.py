@@ -56,7 +56,7 @@ class GcpCatalogFetcher:
         FetchError: When ``api_key`` is empty or ``base_url`` is not HTTPS.
     """
 
-    provider: Final = "gcp"
+    provider: Final = "gcp"  # pylint: disable=invalid-name  # PriceFetcher protocol name
 
     def __init__(
         self,
@@ -90,22 +90,22 @@ class GcpCatalogFetcher:
         service_id: str,
         service: str,
         regions: set[str] | None,
-        page_token: str = "",
+        page_token: str | None = None,
     ) -> Iterator[PriceRow]:
-        """Yield the rows of one service from ``page_token`` on.
+        """Yield the rows of one service from ``page_token`` on (the first page when ``None``).
 
         Raises:
             FetchError: When a page fails or the page tokens loop.
         """
         seen: set[str] = set()
-        token: str | None = page_token
-        while token is not None:
-            if token in seen:
-                msg = "the GCP price list returned a page token it had already returned"
-                raise FetchError(msg)
-            seen.add(token)
+        token = page_token or None
+        while True:
             params = {"key": self._key, "currencyCode": "USD"}
-            if token:
+            if token is not None:
+                if token in seen:
+                    msg = "the GCP price list returned a page token it had already returned"
+                    raise FetchError(msg)
+                seen.add(token)
                 params["pageToken"] = token
             try:
                 page = decode_json_object(
@@ -113,19 +113,22 @@ class GcpCatalogFetcher:
                     "GCP SKU page",
                 )
             except FetchError as exc:
-                raise FetchError(str(exc), resume_from=f"{service_id}:{token}") from exc
+                where = f"{service_id}:{token or ''}"
+                raise FetchError(str(exc), resume_from=where) from exc
             for sku in _list(page, "skus"):
                 yield from _rows(sku, service, regions)
             token = text(page.get("nextPageToken")) or None
+            if token is None:
+                return
 
     def _service_ids(self, services: set[str]) -> dict[str, str]:
         found: dict[str, str] = {}
-        token = ""
+        token: str | None = None
         seen: set[str] = set()
         while True:
-            seen.add(token)
             params = {"key": self._key, "pageSize": "5000"}
-            if token:
+            if token is not None:
+                seen.add(token)
                 params["pageToken"] = token
             page = decode_json_object(
                 self._http.get(f"{self._base}/services", params), "GCP service list"
@@ -135,9 +138,10 @@ class GcpCatalogFetcher:
                 for name in (text(entry.get("displayName")), service_id):
                     if name in services and service_id:
                         found.setdefault(name, service_id)
-            token = text(page.get("nextPageToken"))
-            if not token or token in seen:
+            next_token = text(page.get("nextPageToken"))
+            if not next_token or next_token in seen:
                 break
+            token = next_token
         missing = sorted(services - found.keys())
         if missing:
             msg = f"GCP services not found in the billing catalog: {', '.join(missing)}"

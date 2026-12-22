@@ -15,8 +15,12 @@ from __future__ import annotations
 import sys
 import urllib.request
 from pathlib import Path
+from typing import Final
+from urllib.parse import urlsplit
 
-_TIMEOUT_SECONDS = 4.0
+_TIMEOUT_SECONDS: Final = 4.0
+_API_HEALTH_URL: Final = "http://127.0.0.1:8000/healthz"
+_ALLOWED_SCHEMES: Final = frozenset({"http", "https"})
 
 
 def _main_process() -> str:
@@ -27,11 +31,15 @@ def _main_process() -> str:
     return raw.replace(b"\0", b" ").decode("utf-8", errors="replace")
 
 
-def _api_healthy() -> bool:
+def _api_healthy(url: str = _API_HEALTH_URL) -> bool:
+    """Return whether ``url`` answers 200; only plain HTTP(S) URLs with a host are opened."""
+    parts = urlsplit(url)
+    if parts.scheme not in _ALLOWED_SCHEMES or not parts.hostname:
+        return False
+    # The scheme is checked above, so file: and custom schemes never reach urlopen.
+    request = urllib.request.Request(url, method="GET")  # noqa: S310
     try:
-        with urllib.request.urlopen(
-            "http://127.0.0.1:8000/healthz", timeout=_TIMEOUT_SECONDS
-        ) as response:
+        with urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS) as response:  # noqa: S310  # nosec B310
             return bool(response.status == 200)
     except OSError:
         return False
@@ -45,7 +53,7 @@ def _redis_healthy() -> bool:
     try:
         client = Redis.from_url(str(Settings().redis_url), socket_timeout=_TIMEOUT_SECONDS)
         return bool(client.ping())
-    except Exception:  # process boundary: any failure means unhealthy
+    except Exception:  # pylint: disable=broad-exception-caught  # any failure means unhealthy
         return False
 
 

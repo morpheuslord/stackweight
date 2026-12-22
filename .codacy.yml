@@ -5,6 +5,7 @@ exclude_paths:
   - "packages/core/tests/**"
   - "apps/server/tests/**"
   - "apps/web/tests/**"
+  - "tests/**"
   - "fuzz/**"
   - "docs/**"
   - "site/**"
@@ -15,6 +16,9 @@ exclude_paths:
   - "apps/web/lib/definitions/schema.json"
   - "packages/core/src/stackweight/schema/parsed_stack.schema.json"
   - "tools/ci/*.txt"
+  # Alembic migrations: file names start with the revision number and Alembic reads the
+  # lower-case revision variables, so the naming checks do not apply.
+  - "apps/server/src/stackweight_server/db/migrations/versions/**"
 
 # The tools also read their own settings from the repository root:
 #   .pylintrc           - same line length and Python version as ruff; checks ruff or mypy
