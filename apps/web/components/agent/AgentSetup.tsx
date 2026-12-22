@@ -45,12 +45,15 @@ export function AgentSetup({
       setError("Use 2 to 40 lowercase letters, digits or hyphens, for example ci-runner.");
       return;
     }
-    create.mutate(name, {
-      onSuccess: () => {
-        setNaming(false);
-        setName("");
+    create.mutate(
+      { name },
+      {
+        onSuccess: () => {
+          setNaming(false);
+          setName("");
+        },
       },
-    });
+    );
   };
 
   return (

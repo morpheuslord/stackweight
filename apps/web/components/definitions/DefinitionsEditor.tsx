@@ -109,17 +109,15 @@ export function DefinitionsEditor({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-[70ch]">
-          <h1 className="type-heading text-display leading-none">{set.name}</h1>
-          <p className="mt-2 text-ink-2">{set.description || ABOUT}</p>
+      <div className="page-head mb-0">
+        <div className="min-w-0 max-w-[70ch] flex-1">
+          <p className="eyebrow">definitions · {set.name}</p>
+          <h1 className="page-title mt-1.5">Definitions</h1>
+          <p className="lede mt-1.5">{set.description || ABOUT}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-caption text-ink-2">{editing(version)}</span>
-          <span
-            role="status"
-            className={`rounded-chip px-2 py-1 text-caption font-medium ${errors ? "bg-band-high-weak text-band-high" : warnings ? "bg-band-mid-weak text-band-mid" : "bg-band-low-weak text-band-low"}`}
-          >
+          <span className="badge soft">{editing(version)}</span>
+          <span role="status" className={`badge ${errors ? "err" : warnings ? "warn" : "ok"}`}>
             {errors} {errors === 1 ? "error" : "errors"}, {warnings}{" "}
             {warnings === 1 ? "warning" : "warnings"}
           </span>
@@ -127,6 +125,7 @@ export function DefinitionsEditor({
             <Button
               variant="primary"
               disabled={errors > 0}
+              className="ml-1"
               pending={save.isPending}
               onClick={() => {
                 save.mutate(text, {
@@ -143,24 +142,49 @@ export function DefinitionsEditor({
       </div>
       <ErrorNote error={save.error} />
       {saved ? (
-        <p
-          role="status"
-          className="rounded-control bg-band-low-weak px-3 py-2 text-caption text-ink"
-        >
+        <p role="status" className="note">
           Saved as version {saved}. Scenarios that use the latest version pick it up on their next
           evaluation.
         </p>
       ) : null}
       {!parsedOk ? (
-        <p
-          role="alert"
-          className="rounded-control bg-band-high-weak px-3 py-2 text-caption text-ink"
-        >
+        <p role="alert" className="note err">
           The script is not valid YAML, so the form is paused. Fix the script to edit with the form
           again.
         </p>
       ) : null}
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-5">
+          <section aria-labelledby="script-heading" className="sheet overflow-hidden">
+            <div className="flex items-baseline justify-between gap-3 border-b border-line px-[18px] py-3">
+              <h2 id="script-heading" className="text-h3 font-semibold">
+                Script
+              </h2>
+              <span className="text-caption text-ink-3">
+                YAML with CEL expressions. No code runs on the server.
+              </span>
+            </div>
+            <div className="p-2">
+              <ScriptEditor
+                value={text}
+                onChange={(t) => {
+                  setText(t);
+                  setSaved(null);
+                }}
+                diagnostics={lineDiagnostics}
+              />
+            </div>
+          </section>
+          {current && evaluation.data ? (
+            <PreviewTrace
+              actions={actions.map((a) => a.name)}
+              action={current.name}
+              onAction={setAction}
+              scanLabel={scanLabel}
+              lines={previewTrace(current, relations, evaluation.data, new Set(targets))}
+            />
+          ) : null}
+        </div>
         <div className="flex min-w-0 flex-col gap-5">
           <DriverForm
             drivers={drivers}
@@ -196,38 +220,6 @@ export function DefinitionsEditor({
               });
             }}
           />
-        </div>
-        <div className="flex min-w-0 flex-col gap-5">
-          <section
-            aria-labelledby="script-heading"
-            className="rounded-panel border border-line bg-surface p-4"
-          >
-            <div className="mb-3 flex items-baseline justify-between gap-3">
-              <h2 id="script-heading" className="type-heading text-lead">
-                Script
-              </h2>
-              <span className="text-caption text-ink-3">
-                YAML with CEL expressions. No code runs on the server.
-              </span>
-            </div>
-            <ScriptEditor
-              value={text}
-              onChange={(t) => {
-                setText(t);
-                setSaved(null);
-              }}
-              diagnostics={lineDiagnostics}
-            />
-          </section>
-          {current && evaluation.data ? (
-            <PreviewTrace
-              actions={actions.map((a) => a.name)}
-              action={current.name}
-              onAction={setAction}
-              scanLabel={scanLabel}
-              lines={previewTrace(current, relations, evaluation.data, new Set(targets))}
-            />
-          ) : null}
         </div>
       </div>
     </div>

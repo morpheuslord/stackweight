@@ -1,16 +1,18 @@
 "use client";
 
-import Link from "next/link";
-import { Panel } from "@/components/ui/Panel";
+import { useRef } from "react";
+import { Note } from "@/components/ui/Note";
+import { PageHead } from "@/components/ui/PageHead";
 import { QueryState } from "@/components/ui/QueryState";
+import { SheetFoot } from "@/components/ui/TitleBlock";
 import { useAudit, useGrants } from "@/lib/api/hooks/access";
 import { useProject } from "@/lib/api/hooks/projects";
 import { ago } from "@/lib/format";
+import { useSettle } from "@/lib/motion";
 import { now } from "@/lib/now";
 import { AddAccess } from "./AddAccess";
 import { AgentKeys } from "./AgentKeys";
 import { GrantsTable } from "./GrantsTable";
-import { ProjectSettingsForm } from "./ProjectSettingsForm";
 
 const ROLES = [
   {
@@ -34,69 +36,54 @@ export function AccessScreen({ org, slug }: { org: string; slug: string }) {
   const allowed = p?.my_permissions.includes("project.access.manage") ?? false;
   const grants = useGrants(allowed ? p?.id : undefined);
   const audit = useAudit(allowed ? p?.id : undefined);
+  const ref = useRef<HTMLElement>(null);
+  useSettle(ref, [Boolean(p)]);
   return (
-    <main id="main" className="mx-auto w-full max-w-[1180px] px-6 py-8">
+    <main id="main" ref={ref} className="page">
+      <PageHead
+        eyebrow={`project · ${slug}`}
+        title="Access and agent keys"
+        lede={`Who can see and change ${p?.name ?? slug}, and which agents can send it scans.`}
+      />
       <QueryState query={project} what="the project">
         {p && !allowed ? (
-          <div className="max-w-xl rounded-panel border border-line bg-surface p-6">
-            <h1 className="type-heading text-h1">Access and agent keys</h1>
-            <p className="mt-2 text-ink-2">
-              You need maintainer access to manage who can use {p.name} and its agent keys. You are
-              a {p.my_role}. Ask a maintainer, or an organisation owner or admin.
-            </p>
-          </div>
-        ) : null}
-        {p && !allowed ? (
-          <section
-            aria-labelledby="settings-heading"
-            className="mt-8 flex max-w-3xl flex-col gap-3"
-          >
-            <h2 id="settings-heading" className="type-heading text-h1">
-              Estimates and uploads
-            </h2>
-            <ProjectSettingsForm key={JSON.stringify(p.settings)} org={org} project={p} />
-          </section>
+          <Note className="max-w-2xl">
+            You need maintainer access to manage who can use {p.name} and its agent keys. You are a{" "}
+            {p.my_role}. Ask a maintainer, or an organisation owner or admin.
+          </Note>
         ) : null}
         {p && allowed ? (
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-            <div className="flex min-w-0 flex-col gap-8">
-              <section aria-labelledby="access-heading" className="flex flex-col gap-3">
-                <h1 id="access-heading" className="type-heading text-display leading-none">
-                  Who can use this project
-                </h1>
-                <p className="max-w-[70ch] text-ink-2">
-                  Organisation owners and admins are maintainers on every project. Everyone else
-                  needs a grant here, directly or through a team.
-                </p>
-                <AddAccess projectId={p.id} />
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
+            <div className="flex min-w-0 flex-col gap-5">
+              <section aria-labelledby="access-heading" className="sheet" data-settle>
+                <header className="flex flex-wrap items-center gap-2.5 border-b border-line px-[18px] py-3.5">
+                  <h2 id="access-heading" className="text-h3 font-semibold">
+                    Who can use this project
+                  </h2>
+                  <span className="crumb-pill">{grants.data?.length ?? 0}</span>
+                  <span className="flex-1" />
+                  <p className="text-caption text-ink-3">
+                    viewer reads · editor changes scenarios · maintainer also manages access
+                  </p>
+                </header>
+                <div className="border-b border-line px-[18px] py-4">
+                  <AddAccess projectId={p.id} />
+                </div>
                 <QueryState query={grants} what="access grants">
                   <GrantsTable projectId={p.id} grants={grants.data ?? []} />
                 </QueryState>
               </section>
-              <section aria-labelledby="settings-heading" className="flex flex-col gap-3">
-                <h2 id="settings-heading" className="type-heading text-h1">
-                  Estimates and uploads
-                </h2>
-                <p className="max-w-[70ch] text-ink-2">
-                  Discounts and commitments apply to every scenario in this project.
-                </p>
-                <ProjectSettingsForm key={JSON.stringify(p.settings)} org={org} project={p} />
-              </section>
-              <section aria-labelledby="keys-heading" className="flex flex-col gap-3">
-                <h2 id="keys-heading" className="type-heading text-h1">
-                  Agent keys
-                </h2>
-                <p className="text-ink-2">
-                  A key can submit scans to this project and nothing else. It cannot read results.
-                </p>
-                <AgentKeys projectId={p.id} />
-              </section>
-              <Panel
-                title="Recent changes"
-                actions={<span className="text-caption text-ink-3">From the audit log</span>}
-              >
+              <AgentKeys projectId={p.id} projectName={p.name} />
+              <section aria-labelledby="changes-heading" className="sheet" data-settle>
+                <header className="flex items-center gap-2.5 border-b border-line px-[18px] py-3.5">
+                  <h2 id="changes-heading" className="text-h3 font-semibold">
+                    Recent changes
+                  </h2>
+                  <span className="flex-1" />
+                  <span className="text-caption text-ink-3">From the audit log</span>
+                </header>
                 {audit.data?.length === 0 ? (
-                  <p className="text-caption text-ink-3">
+                  <p className="px-[18px] py-4 text-caption text-ink-3">
                     No changes recorded yet. Grants and agent key changes appear here.
                   </p>
                 ) : null}
@@ -104,7 +91,7 @@ export function AccessScreen({ org, slug }: { org: string; slug: string }) {
                   {(audit.data ?? []).map((a) => (
                     <li
                       key={a.id}
-                      className="flex items-baseline justify-between gap-3 border-t border-line py-2 first:border-t-0"
+                      className="flex items-baseline justify-between gap-3 border-t border-line px-[18px] py-2.5 first:border-t-0"
                     >
                       <span className="text-caption">
                         <code className="text-ink">{a.action}</code> {a.target}
@@ -115,13 +102,10 @@ export function AccessScreen({ org, slug }: { org: string; slug: string }) {
                     </li>
                   ))}
                 </ul>
-              </Panel>
+              </section>
             </div>
-            <aside
-              aria-label="Roles"
-              className="h-fit rounded-panel border border-line bg-surface p-5 lg:sticky lg:top-[76px]"
-            >
-              <h2 className="type-heading text-h3">What each role can do</h2>
+            <aside aria-label="Roles" className="sheet p-5 xl:sticky xl:top-[110px]" data-settle>
+              <h2 className="text-h3 font-semibold">What each role can do</h2>
               <dl className="mt-3 flex flex-col gap-3">
                 {ROLES.map((r) => (
                   <div key={r.name}>
@@ -134,16 +118,11 @@ export function AccessScreen({ org, slug }: { org: string; slug: string }) {
                 People without access to this project get &ldquo;not found&rdquo;, so its name stays
                 private.
               </p>
-              <Link
-                href={`/${org}/p/${slug}`}
-                className="mt-3 inline-block text-caption font-medium text-ink underline underline-offset-4"
-              >
-                Back to {p.name}
-              </Link>
             </aside>
           </div>
         ) : null}
       </QueryState>
+      <SheetFoot sheet="11" title="Access" extra={[{ k: "ref", v: slug }]} />
     </main>
   );
 }

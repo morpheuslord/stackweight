@@ -196,22 +196,25 @@ export function BenchmarksScreen({ org, slug }: { org: string; slug: string }) {
   const replacedBy = (e: BenchmarkEntry) => lib.filter((l) => overrides(e, l));
 
   return (
-    <main id="main" className="mx-auto w-full max-w-[1280px] px-6 py-8">
+    <main id="main" className="page max-w-[1280px]">
       <QueryState query={project} what="the project">
         {p ? (
           <div className="flex flex-col gap-6">
-            <div className="flex flex-col gap-2">
-              <h1 className="type-heading text-display leading-none">Benchmarks</h1>
-              <p className="max-w-[72ch] text-ink-2">
-                The capacity figures the load engine divides demand by. Every figure carries its
-                source. Results this project measures itself replace library entries for the
-                configuration that was tested.
-              </p>
+            <div className="page-head mb-0">
+              <div className="min-w-0 flex-1">
+                <p className="eyebrow">project · {p.slug}</p>
+                <h1 className="page-title mt-1.5">Benchmarks</h1>
+                <p className="lede mt-1.5 max-w-[80ch]">
+                  The capacity figures the load engine divides demand by. Every figure carries its
+                  source. Results this project measures itself replace library entries for the
+                  configuration that was tested.
+                </p>
+              </div>
             </div>
 
             <ul
               aria-label="Summary"
-              className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-line bg-line sm:grid-cols-4"
+              className="sheet grid grid-cols-2 gap-px overflow-hidden bg-line sm:grid-cols-4"
             >
               {[
                 {
@@ -238,7 +241,7 @@ export function BenchmarksScreen({ org, slug }: { org: string; slug: string }) {
                       : `Replace ${String(replaced)} library entries`,
                 },
               ].map((r) => (
-                <li key={r.label} className="bg-surface px-5 py-4">
+                <li key={r.label} className="bg-surface px-6 py-5">
                   <Readout label={r.label} value={r.value} detail={r.detail} />
                 </li>
               ))}

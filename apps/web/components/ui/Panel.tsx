@@ -20,7 +20,7 @@ export function Panel({
   description,
   eyebrow,
   as: Tag = "section",
-  ruled = false,
+  ruled = true,
   className,
   bodyClassName,
   children,

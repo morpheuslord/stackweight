@@ -69,6 +69,13 @@ function themeFrom(t: ThemeTokens, app: AppTheme): MonacoThemeData {
       { token: "keyword", foreground: bare(t["code-key"]) },
       { token: "operators", foreground: bare(t["code-muted"]) },
       { token: "delimiter", foreground: bare(t["code-muted"]) },
+      // Black and white: every other token class Monaco's YAML grammar uses is ink or grey.
+      ...["tag", "attribute.name", "variable", "constant", "type.yaml", "keyword.yaml"].map(
+        (token) => ({ token, foreground: bare(t["code-key"]) }),
+      ),
+      ...["attribute.value", "string.yaml", "number.yaml", "number.float.yaml", "regexp"].map(
+        (token) => ({ token, foreground: bare(t["code-string"]) }),
+      ),
     ],
     colors: {
       "editor.background": t["code-bg"],

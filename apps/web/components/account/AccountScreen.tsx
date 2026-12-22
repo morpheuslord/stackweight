@@ -16,15 +16,16 @@ export function AccountScreen({ enrol }: { enrol: boolean }) {
   const user = me.data;
   const mustEnrol = enrol || (user?.mfa_enrolment_required ?? false);
   return (
-    <main id="main" className="mx-auto w-full max-w-[860px] px-6 py-8">
+    <main id="main" className="page max-w-[860px]">
       <QueryState query={me} what="your account">
         {user ? (
           <div className="flex flex-col gap-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <h1 className="type-heading text-display leading-none">Account</h1>
-                <p className="mt-2 text-ink-2">
-                  {user.name} <span className="text-ink-3">{user.email}</span>
+                <p className="eyebrow">you</p>
+                <h1 className="page-title mt-1.5">Account</h1>
+                <p className="lede mt-1.5">
+                  {user.name} <span className="font-mono text-[12.5px]">{user.email}</span>
                 </p>
               </div>
               <Button
@@ -41,10 +42,7 @@ export function AccountScreen({ enrol }: { enrol: boolean }) {
               </Button>
             </div>
             {mustEnrol && !user.totp_enabled ? (
-              <p
-                role="alert"
-                className="rounded-control border border-band-mid bg-band-mid-weak px-3 py-2.5 text-ink"
-              >
+              <p role="alert" className="note warn">
                 An organisation you belong to requires two-step sign-in. Set up an authenticator app
                 below to continue.
               </p>

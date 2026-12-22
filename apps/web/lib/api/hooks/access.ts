@@ -43,7 +43,8 @@ export function useAgentKeys(projectId: string | undefined) {
 export function useCreateAgentKey(projectId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (name: string) => api.createAgentKey(projectId, name),
+    mutationFn: ({ name, days }: { name: string; days?: number }) =>
+      api.createAgentKey(projectId, name, days),
     onSuccess: () => client.invalidateQueries({ queryKey: qk.agentKeys(projectId) }),
   });
 }

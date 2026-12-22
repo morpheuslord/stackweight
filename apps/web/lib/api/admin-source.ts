@@ -2,7 +2,8 @@
  * Instance administration for superadmins: price snapshot status, refresh and import, every
  * user and every organisation. Pricing calls `GET /pricing/status`, `POST /pricing/refresh`
  * and `POST /pricing/import`; users and organisations call `GET /admin/users`,
- * `PATCH /admin/users/{user_id}` and `GET /admin/orgs`.
+ * `PATCH /admin/users/{user_id}` and `GET /admin/orgs`; mail calls `GET /admin/mail` and
+ * `POST /admin/mail/test`, and the instance log `GET /admin/audit`.
  */
 import type { Client } from "openapi-fetch";
 import { MOCK_MODE } from "../env";
@@ -77,7 +78,22 @@ export type InstanceUserUpdate = Schema<"InstanceUserUpdateIn">;
 /** An organisation with its member and project counts. */
 export type InstanceOrg = Schema<"InstanceOrgOut">;
 
+/** How this server sends mail (GET /admin/mail). */
+export type MailStatus = Schema<"MailStatusOut">;
+/** The outcome of a test message (POST /admin/mail/test). */
+export type MailTestResult = Schema<"MailTestOut">;
+export type InstanceAuditEvent = Schema<"AuditEventOut">;
+
 export interface AdminSource {
+  mailStatus(): Promise<MailStatus>;
+  /** Sends a test message to `to`, or to the caller when it is left out. */
+  sendTestMail(to?: string): Promise<MailTestResult>;
+  /** Instance-wide audit events, newest first. */
+  audit(filter: {
+    action_prefix?: string;
+    before_id?: string;
+    limit?: number;
+  }): Promise<InstanceAuditEvent[]>;
   pricingStatus(): Promise<ProviderStatus[]>;
   refreshPricing(providers: Provider[], force: boolean): Promise<Queued>;
   /** Uploads a gzip snapshot written by `stackweight pricing snapshot`. */
@@ -114,6 +130,10 @@ export function createHttpAdminSource(base: () => ApiClient): AdminSource {
         }),
       ),
     orgs: () => unwrap(base().GET("/api/v1/admin/orgs")),
+    mailStatus: () => unwrap(base().GET("/api/v1/admin/mail")),
+    sendTestMail: (to) =>
+      unwrap(base().POST("/api/v1/admin/mail/test", { body: to ? { to } : {} })),
+    audit: (filter) => unwrap(base().GET("/api/v1/admin/audit", { params: { query: filter } })),
   };
 }
 
@@ -324,6 +344,29 @@ export function createMockAdminSource(): AdminSource {
       return delay(next);
     },
     orgs: () => delay(mockOrgs),
+    mailStatus: () =>
+      delay({
+        provider: "resend",
+        enabled: true,
+        sender: "Stackweight <stackweight@atlas.example>",
+        smtp_host: null,
+        smtp_port: null,
+        smtp_security: null,
+        password_reset: true,
+      }),
+    sendTestMail: async (to) => {
+      await delay(null, 400);
+      const address = to ?? "cj@atlas.example";
+      if (address.endsWith("@bounce.example"))
+        return {
+          sent: false,
+          provider: "resend",
+          to: address,
+          error: "Resend refused the message: the address bounced.",
+        };
+      return { sent: true, provider: "resend", to: address, error: null };
+    },
+    audit: () => delay([]),
   };
 }
 

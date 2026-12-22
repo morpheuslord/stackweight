@@ -13,7 +13,7 @@ interface RelationFormProps {
 /** Which resource handles each operation. The picker lists resources from the latest scan. */
 export function RelationForm({ relations, targets, scanLabel, onTarget }: RelationFormProps) {
   return (
-    <Panel title="Relations" description={`Targets come from ${scanLabel}.`}>
+    <Panel ruled title="Relations" description={`Targets come from ${scanLabel}.`}>
       <ul className="flex flex-col">
         {relations.map((r) => {
           const missing = r.target !== null && !targets.includes(r.target);

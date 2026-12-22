@@ -5,7 +5,16 @@ export const adminKeys = {
   pricing: ["admin", "pricing"] as const,
   users: ["admin", "users"] as const,
   orgs: ["admin", "orgs"] as const,
+  mail: ["admin", "mail"] as const,
 };
+
+export function useMailStatus(enabled = true) {
+  return useQuery({ queryKey: adminKeys.mail, queryFn: () => admin.mailStatus(), enabled });
+}
+
+export function useSendTestMail() {
+  return useMutation({ mutationFn: (to?: string) => admin.sendTestMail(to) });
+}
 
 export function usePricingStatus(enabled = true) {
   return useQuery({ queryKey: adminKeys.pricing, queryFn: () => admin.pricingStatus(), enabled });

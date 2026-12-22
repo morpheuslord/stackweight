@@ -45,6 +45,13 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Changed
 
+- Web: Definitions puts the script beside the form, with a light code surface in the light
+  theme. New Coverage page: what the latest scan could not price or had to assume, grouped by
+  reason, with a field for each value, the effect of the fills on the monthly total, coverage
+  and unpriced count before you apply them, and Apply saving them as a new scenario. Access
+  has people and teams, agent keys (a dialog creates a key with an expiry) and recent changes;
+  project Settings has its own page. Instance administration gains a Mail tab: the provider,
+  sender and whether password reset works, and Send test email.
 - Web: the scan workspace in the new look. The instrument row carries the scenario, the view
   (Load, Cost, Bottlenecks, Division), the monthly total with its range, coverage and the
   first bottleneck, with Compare and Save as scenario; exports sit in a menu. Drivers show

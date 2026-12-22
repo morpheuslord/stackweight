@@ -17,7 +17,7 @@ interface ActionFormProps {
 /** Actions: the open one shows its rate expression and the operations each event causes. */
 export function ActionForm({ actions, selected, onSelect, evaluation, onRate }: ActionFormProps) {
   return (
-    <Panel title="Actions">
+    <Panel ruled title="Actions">
       <ul className="flex flex-col gap-2">
         {actions.map((a) => {
           const open = a.name === selected;

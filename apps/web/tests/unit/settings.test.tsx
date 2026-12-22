@@ -23,9 +23,11 @@ describe("project access settings", () => {
       expect(within(table).getByText("Dev K")).toBeInTheDocument();
     });
 
-    await userEvent.type(screen.getByLabelText("New key name"), "laptop-asha");
+    await userEvent.click(screen.getByRole("button", { name: "New key" }));
+    await userEvent.type(await screen.findByLabelText("New key name"), "laptop-asha");
     await userEvent.click(screen.getByRole("button", { name: "Create key" }));
     expect(await screen.findByText(/Key .laptop-asha. created/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
 
     const keys = screen.getByRole("table", { name: "Agent keys" });
     const ci = within(keys).getByText("ci-runner").closest("tr") as HTMLElement;

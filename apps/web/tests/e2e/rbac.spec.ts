@@ -130,6 +130,7 @@ test.describe("controls follow the role", () => {
     await expect(page.getByRole("button", { name: "Add access" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Agent keys" })).toBeVisible();
 
+    await page.getByRole("button", { name: "New key" }).click();
     await page.getByLabel("New key name").fill(`e2e-${String(Date.now()).slice(-6)}`);
     await page.getByRole("button", { name: "Create key" }).click();
     await expect(page.getByTestId("new-agent-key")).toHaveText(/\S{16,}/);

@@ -118,7 +118,7 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
     <form
       onSubmit={submit}
       aria-label="Project settings"
-      className="flex flex-col gap-6 rounded-panel border border-line bg-surface p-5"
+      className="flex max-w-[860px] flex-col gap-5"
       noValidate
     >
       {canEdit ? null : (
@@ -126,8 +126,10 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
           Only maintainers can change these settings. You are a {project.my_role}.
         </p>
       )}
-      <fieldset className="flex flex-col gap-2">
-        <legend className="type-heading text-lead text-ink">Uploads</legend>
+      <fieldset className="sheet flex flex-col gap-2 overflow-hidden px-[18px] pb-[18px] [&>*:not(legend)]:clear-both">
+        <legend className="float-left mb-4 w-full border-b border-line px-[18px] py-3.5 text-h3 font-semibold text-ink">
+          Uploads
+        </legend>
         <Switch
           label="Keep uploaded archives after parsing"
           checked={retain}
@@ -143,8 +145,10 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
         </p>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className="type-heading text-lead text-ink">Discounts</legend>
+      <fieldset className="sheet flex flex-col gap-3 overflow-hidden px-[18px] pb-[18px] [&>*:not(legend)]:clear-both">
+        <legend className="float-left mb-4 w-full border-b border-line px-[18px] py-3.5 text-h3 font-semibold text-ink">
+          Discounts
+        </legend>
         <p className="max-w-[68ch] text-caption text-ink-3">
           A negotiated discount on list prices, per provider. Estimates show it as an adjustment
           next to the list price. Leave blank for none.
@@ -172,8 +176,10 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
         </div>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className="type-heading text-lead text-ink">Commitments</legend>
+      <fieldset className="sheet flex flex-col gap-3 overflow-hidden px-[18px] pb-[18px] [&>*:not(legend)]:clear-both">
+        <legend className="float-left mb-4 w-full border-b border-line px-[18px] py-3.5 text-h3 font-semibold text-ink">
+          Commitments
+        </legend>
         <p className="max-w-[68ch] text-caption text-ink-3">
           Savings plans and reserved capacity you already hold. Coverage is the share of eligible
           usage the commitment pays for.
@@ -186,7 +192,7 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
               <li
                 key={r.key}
                 aria-label={`Commitment ${String(i + 1)}`}
-                className="grid items-start gap-3 rounded-control border border-line p-3 sm:grid-cols-[1fr_1.2fr_0.9fr_0.8fr_auto]"
+                className="inset grid items-start gap-3 p-3 sm:grid-cols-[1fr_1.2fr_0.9fr_0.8fr_auto]"
               >
                 <Field label="Provider">
                   {({ id }) => (
@@ -294,17 +300,18 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
       </fieldset>
 
       {canEdit ? (
-        <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
+        <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" variant="primary" pending={save.isPending}>
             Save settings
           </Button>
           {saved ? (
-            <p role="status" className="text-caption text-ink-2">
+            <p role="status" className="badge ok">
+              <span className="dot" />
               Saved. New estimates use these settings.
             </p>
           ) : null}
           {tried && invalid ? (
-            <p role="alert" className="text-caption font-medium text-band-high">
+            <p role="alert" className="text-caption font-medium text-error">
               Fix the highlighted fields first.
             </p>
           ) : null}

@@ -15,37 +15,29 @@ export function GrantsTable({ projectId, grants }: { projectId: string; grants: 
   return (
     <div className="flex flex-col gap-2">
       <ErrorNote error={update.error ?? remove.error} />
-      <div className="overflow-x-auto rounded-panel border border-line bg-surface">
-        <table className="w-full min-w-[640px] text-body">
+      <div className="overflow-x-auto">
+        <table className="sw-table compact min-w-[640px]">
           <caption className="sr-only">Who can use this project</caption>
           <thead>
-            <tr className="border-b border-line text-left text-caption text-ink-3">
-              <th scope="col" className="px-4 py-2.5 font-medium">
-                Who
-              </th>
-              <th scope="col" className="px-4 py-2.5 font-medium">
-                Type
-              </th>
-              <th scope="col" className="px-4 py-2.5 font-medium">
-                Role
-              </th>
-              <th scope="col" className="px-4 py-2.5 font-medium">
-                Granted
-              </th>
-              <th scope="col" className="px-4 py-2.5">
+            <tr>
+              <th scope="col">Who</th>
+              <th scope="col">Type</th>
+              <th scope="col">Role</th>
+              <th scope="col">Granted</th>
+              <th scope="col">
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
           </thead>
           <tbody>
             {grants.map((g) => (
-              <tr key={g.id} className="border-b border-line last:border-b-0">
-                <th scope="row" className="px-4 py-2.5 text-left font-medium">
+              <tr key={g.id}>
+                <th scope="row" className="text-left">
                   {g.label}
                   <span className="block text-caption font-normal text-ink-3">{g.detail}</span>
                 </th>
-                <td className="px-4 py-2.5 text-ink-2">{TYPE[g.subject_type]}</td>
-                <td className="px-4 py-2.5">
+                <td className="text-ink-2">{TYPE[g.subject_type]}</td>
+                <td>
                   {g.implicit ? (
                     <span className="text-ink-2">
                       Maintainer <span className="text-ink-3">(implicit)</span>
@@ -54,7 +46,8 @@ export function GrantsTable({ projectId, grants }: { projectId: string; grants: 
                     <Select
                       aria-label={`Role for ${g.label}`}
                       value={g.role}
-                      className="h-8 w-[140px] text-caption"
+                      compact
+                      className="w-[140px]"
                       onChange={(e) => {
                         update.mutate({ grantId: g.id, role: e.target.value as ProjectRole });
                       }}
@@ -65,12 +58,12 @@ export function GrantsTable({ projectId, grants }: { projectId: string; grants: 
                     </Select>
                   )}
                 </td>
-                <td className="px-4 py-2.5 text-caption text-ink-2">
+                <td className="text-caption text-ink-2">
                   {g.granted_at
                     ? `${shortDate(g.granted_at)} by ${g.granted_by ?? "unknown"}`
                     : "n/a"}
                 </td>
-                <td className="px-4 py-2.5 text-right">
+                <td className="text-right">
                   {g.implicit ? null : (
                     <Button
                       size="sm"

@@ -20,6 +20,7 @@ interface DriverFormProps {
 export function DriverForm({ drivers, onField, onAdd }: DriverFormProps) {
   return (
     <Panel
+      ruled
       title="Drivers"
       actions={
         <Button size="sm" onClick={onAdd}>

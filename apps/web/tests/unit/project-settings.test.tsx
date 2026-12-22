@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { AccessScreen } from "@/components/settings/AccessScreen";
+import { ProjectSettingsScreen } from "@/components/settings/ProjectSettingsScreen";
 import { percentError, toSettings } from "@/components/settings/ProjectSettingsForm";
 import { createHttpSource } from "@/lib/api/http-source";
 import { createApiClient } from "@/lib/api/client";
@@ -10,7 +10,7 @@ import { renderWithClient } from "../render";
 
 describe("project settings form", () => {
   it("maintainer changes retention, discounts and commitments", async () => {
-    renderWithClient(<AccessScreen org="atlas-team" slug="dating-app" />);
+    renderWithClient(<ProjectSettingsScreen org="atlas-team" slug="dating-app" />);
     const form = await screen.findByRole("form", { name: "Project settings" });
     expect(within(form).getByLabelText("AWS discount (%)")).toHaveValue("8");
     await userEvent.click(
@@ -37,7 +37,7 @@ describe("project settings form", () => {
   });
 
   it("refuses a percentage over 100 before calling the server", async () => {
-    renderWithClient(<AccessScreen org="atlas-team" slug="ops-tooling" />);
+    renderWithClient(<ProjectSettingsScreen org="atlas-team" slug="ops-tooling" />);
     const form = await screen.findByRole("form", { name: "Project settings" });
     await userEvent.type(within(form).getByLabelText("AWS discount (%)"), "140");
     await userEvent.click(within(form).getByRole("button", { name: "Save settings" }));
@@ -47,7 +47,7 @@ describe("project settings form", () => {
   });
 
   it("editor sees the settings read only", async () => {
-    renderWithClient(<AccessScreen org="atlas-team" slug="payments-edge" />);
+    renderWithClient(<ProjectSettingsScreen org="atlas-team" slug="payments-edge" />);
     const form = await screen.findByRole("form", { name: "Project settings" });
     expect(within(form).getByText(/Only maintainers can change these settings/)).toBeVisible();
     expect(within(form).getByLabelText("AWS discount (%)")).toBeDisabled();
