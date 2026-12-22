@@ -221,6 +221,12 @@ The web app image calls the API on the same origin. Build it with
 [Docker Compose guide](docs/deploy/homelab.md), [running behind a reverse
 proxy](docs/deploy/reverse-proxy.md) and [backups and upgrades](docs/deploy/backups-and-upgrades.md).
 
+For a simpler homelab setup, `deploy/compose` has a sibling: `deploy/komodo/compose.yaml` is
+one self-contained file for Komodo UI stacks or `docker compose up -d`. Passwords come from
+`.env`, data lives in host folders, the app is open on the LAN, and an optional `cloudflared`
+container publishes it through a Cloudflare Tunnel. See
+[Komodo and Cloudflare Tunnel](docs/deploy/komodo.md).
+
 ## Repository layout
 
 | Path | What it is |
@@ -228,7 +234,7 @@ proxy](docs/deploy/reverse-proxy.md) and [backups and upgrades](docs/deploy/back
 | `packages/core` | The `stackweight` Python package: ingestion, parsers, models, expressions, catalog, pricing, estimate and load engines, benchmarks, scenarios, CLI and scan agent |
 | `apps/server` | The `stackweight-server` package: FastAPI API, authentication, access control, background jobs and price storage |
 | `apps/web` | The Next.js web app ([design notes](apps/web/DESIGN.md)) |
-| `docker`, `deploy/compose` | Container images and the Docker Compose deployment |
+| `docker`, `deploy/compose`, `deploy/komodo` | Container images and the Docker Compose deployments |
 | `docs/adr` | Architecture decision records |
 | `docs/RELEASING.md` | How releases are cut |
 

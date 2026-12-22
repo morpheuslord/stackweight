@@ -74,7 +74,7 @@ updates:
       docker-images:
         patterns: ["*"]
   - package-ecosystem: docker-compose
-    directory: /deploy/compose
+    directories: [/deploy/compose, /deploy/komodo]
     schedule:
       interval: weekly
     cooldown:

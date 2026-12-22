@@ -8,6 +8,12 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+### Added
+
+- `deploy/komodo`: a single-file Compose stack for Komodo UI stacks, with passwords from
+  `.env`, bind-mounted data folders, LAN ports (HTTP and HTTPS) and an optional Cloudflare
+  Tunnel container.
+
 ### Changed
 
 - The release workflow no longer runs the tests a second time. It checks that CI already
