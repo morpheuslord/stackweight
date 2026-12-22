@@ -71,8 +71,25 @@ jobs:
           format: sarif
           output: trivy-web.sarif
           limit-severities-for-sarif: true
-      - name: List the Trivy findings
-        if: ${{ !cancelled() }}
-        run: tools/ci/sarif-summary.sh trivy-server.sarif trivy-web.sarif
+      - name: List the Trivy findings in the web image
+        if: ${{ failure() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: stackweight-web:smoke
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
+          format: table
+      - name: List the Trivy findings in the server image
+        if: ${{ failure() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: stackweight-server:smoke
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
+          format: table
       - name: Compose smoke test
         run: tools/ci/compose-smoke.sh stackweight-server:smoke stackweight-web:smoke

@@ -408,10 +408,15 @@ jobs:
           output: trivy-${{ matrix.image }}.sarif
           limit-severities-for-sarif: true
       - name: List the Trivy findings
-        if: ${{ !cancelled() }}
-        env:
-          SARIF: trivy-${{ matrix.image }}.sarif
-        run: tools/ci/sarif-summary.sh "${SARIF}"
+        if: ${{ failure() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: stackweight-${{ matrix.image }}:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
+          format: table
       - name: Upload the Trivy findings to code scanning
         if: ${{ !cancelled() && hashFiles(format('trivy-{0}.sarif', matrix.image)) != '' }}
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
