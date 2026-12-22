@@ -40,7 +40,7 @@ def tuple_keys(value: Any) -> Any:  # noqa: ANN401 - validator input is untyped
     return value
 
 
-def text_keys[V](value: Mapping[tuple[str, str], V]) -> dict[str, V]:
+def text_keys[T](value: Mapping[tuple[str, str], T]) -> dict[str, T]:
     """Return ``value`` with each tuple key written as :func:`pair_key` text."""
     return {pair_key(a, d): v for (a, d), v in value.items()}
 

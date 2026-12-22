@@ -76,7 +76,7 @@ class AzureRetailFetcher:
         FetchError: When ``url`` is not HTTPS.
     """
 
-    provider: Final = "azure"
+    provider: Final = "azure"  # pylint: disable=invalid-name  # PriceFetcher protocol name
 
     def __init__(
         self,

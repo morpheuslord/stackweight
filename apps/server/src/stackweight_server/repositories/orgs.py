@@ -61,7 +61,7 @@ class OrgRepository:
             .where(OrgMember.org_id == org_id)
             .order_by(User.email)
         )
-        return [(member, user) for member, user in result.all()]
+        return list(result.all())
 
     async def get_member(self, org_id: uuid.UUID, user_id: uuid.UUID) -> OrgMember | None:
         """Return a user's membership of an organisation."""
@@ -109,7 +109,7 @@ class OrgRepository:
             .where(OrgMember.user_id == user_id)
             .order_by(Organisation.name)
         )
-        return [(org, role) for org, role in result.all()]
+        return list(result.all())
 
     async def any_requires_mfa(self, user_id: uuid.UUID) -> bool:
         """Return whether an organisation the user belongs to requires a second factor."""

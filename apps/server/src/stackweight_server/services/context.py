@@ -45,6 +45,14 @@ class ServiceContext:
         Raises:
             ForbiddenProblem: The caller is an agent key.
         """
+        return self.require_user()
+
+    def require_user(self) -> uuid.UUID:
+        """Return the acting user's id, refusing agent keys.
+
+        Raises:
+            ForbiddenProblem: The caller is an agent key.
+        """
         if self.principal.user_id is None:
             raise ForbiddenProblem(
                 "Agent keys can only submit scans.", extra={"code": "agent_key_not_allowed"}

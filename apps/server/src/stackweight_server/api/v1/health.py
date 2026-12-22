@@ -32,7 +32,7 @@ async def _check_database(services: AppServices) -> bool:
     try:
         async with asyncio.timeout(_CHECK_TIMEOUT_SECONDS), services.engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
-    except Exception:  # process boundary: any failure means not ready
+    except Exception:  # pylint: disable=broad-exception-caught  # any failure: not ready
         return False
     return True
 
@@ -41,7 +41,7 @@ async def _check_redis(services: AppServices) -> bool:
     try:
         async with asyncio.timeout(_CHECK_TIMEOUT_SECONDS):
             await services.redis.ping()
-    except Exception:  # process boundary: any failure means not ready
+    except Exception:  # pylint: disable=broad-exception-caught  # any failure: not ready
         return False
     return True
 

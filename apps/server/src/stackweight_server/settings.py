@@ -52,7 +52,9 @@ class FileVariantSettingsSource(PydanticBaseSettingsSource):
         super().__init__(settings_cls)
         self._environ = environ
 
-    def get_field_value(self, field: FieldInfo, field_name: str) -> tuple[Any, str, bool]:
+    def get_field_value(  # pylint: disable=unused-argument  # pydantic-settings source hook
+        self, field: FieldInfo, field_name: str
+    ) -> tuple[Any, str, bool]:
         """Return the file contents for one field, or ``None`` when no file is named."""
         env_name = field_name.upper()
         file_var = f"{env_name}_FILE"
@@ -148,7 +150,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     @classmethod
-    def settings_customise_sources(
+    def settings_customise_sources(  # pylint: disable=unused-argument  # pydantic hook
         cls,
         settings_cls: type[BaseSettings],
         init_settings: PydanticBaseSettingsSource,

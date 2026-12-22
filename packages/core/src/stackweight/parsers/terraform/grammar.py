@@ -178,7 +178,7 @@ def _string_end(source: str, start: int) -> int:
 
 
 @v_args(inline=True)
-class _ToNodes(Transformer[Token, Node]):
+class _ToNodes(Transformer[Token, Node]):  # pylint: disable=too-many-public-methods  # one per rule
     """Turn the Lark tree into ``syntax`` nodes."""
 
     def __init__(self, templates: list[Template]) -> None:

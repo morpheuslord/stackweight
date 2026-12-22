@@ -281,7 +281,8 @@ class _Scope(Mapping[str, Any]):
             return _template_error(exc)
         except TemplateError as exc:
             return _template_error(exc)
-        except Exception as exc:
+        # Boundary: any other failure inside a template becomes an Unknown, not a crash.
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             return Unknown.of(f"template error: {type(exc).__name__}")
 
 
@@ -307,7 +308,8 @@ def _from_native(value: object, depth: int = 0) -> Rendered:
         return value.unknown
     if isinstance(value, Undefined):
         try:
-            value._fail_with_undefined_error()
+            # Jinja has no public way to raise an undefined's own error.
+            value._fail_with_undefined_error()  # pylint: disable=protected-access
         except UnknownUsed as exc:
             return exc.unknown
     if depth > 100:
@@ -321,7 +323,7 @@ def _from_native(value: object, depth: int = 0) -> Rendered:
         return {str(k): _from_native(v, depth + 1) for k, v in value.items()}
     if isinstance(value, list | tuple | range) or _is_iterator(value):
         items: list[Rendered] = []
-        for item in cast("Iterable[object]", value):
+        for item in cast(Iterable[object], value):
             items.append(_from_native(item, depth + 1))
             limit_size(len(items))
         return items

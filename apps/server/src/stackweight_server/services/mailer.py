@@ -34,7 +34,9 @@ class NullMailer:
         """Always ``False``."""
         return False
 
-    async def send(self, to: str, subject: str, body: str) -> bool:
+    async def send(  # pylint: disable=unused-argument  # Mailer protocol signature
+        self, to: str, subject: str, body: str
+    ) -> bool:
         """Do nothing and report that nothing was sent."""
         return False
 

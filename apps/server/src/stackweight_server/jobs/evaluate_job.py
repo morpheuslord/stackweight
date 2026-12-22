@@ -60,7 +60,7 @@ async def run_evaluate(rt: JobRuntime, scenario_id: uuid.UUID, *, with_sweep: bo
                 await ScanRepository(db).set_status(scan.id, ScanStatus.DONE)
             await db.commit()
             outcome = "done"
-        except Exception as exc:
+        except Exception as exc:  # pylint: disable=broad-exception-caught  # fails the job
             await db.rollback()
             if is_transient(exc):
                 outcome = "retry"

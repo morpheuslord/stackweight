@@ -254,7 +254,8 @@ def _keyring_get(url: str) -> str | None:
         return None
     try:
         return backend.get_password(KEYRING_SERVICE, url)
-    except Exception:  # any backend failure means "no key stored here"
+    # Any keyring backend failure means "no key stored here".
+    except Exception:  # pylint: disable=broad-exception-caught
         return None
 
 

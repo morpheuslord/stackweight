@@ -111,7 +111,7 @@ class AwsBulkFetcher:
         FetchError: When ``base_url`` is not HTTPS.
     """
 
-    provider: Final = "aws"
+    provider: Final = "aws"  # pylint: disable=invalid-name  # PriceFetcher protocol name
 
     def __init__(
         self,

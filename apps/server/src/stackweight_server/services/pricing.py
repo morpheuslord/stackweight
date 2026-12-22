@@ -96,7 +96,7 @@ class PricingService:
 
     async def status(self) -> list[ProviderStatusOut]:
         """Return the active and latest snapshot of each provider."""
-        self.ctx.user_id  # noqa: B018 - agent keys may not read this
+        self.ctx.require_user()
         out = []
         for provider in PROVIDERS:
             rows = await self.ctx.db.execute(

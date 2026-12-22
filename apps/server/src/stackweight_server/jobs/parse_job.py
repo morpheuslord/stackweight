@@ -100,7 +100,7 @@ async def run_parse(rt: JobRuntime, scan_id: uuid.UUID) -> None:
     except TimeLimitExceeded:
         await fail_scan(rt, scan_id, TIMED_OUT)
         raise
-    except Exception as exc:
+    except Exception as exc:  # pylint: disable=broad-exception-caught  # fails the scan
         if is_transient(exc):
             keep_archive = True
             outcome = "retry"

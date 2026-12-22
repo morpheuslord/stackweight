@@ -135,9 +135,9 @@ async def delete_scan(scan_id: uuid.UUID, ctx: Context) -> Response:
     return Response(status_code=204)
 
 
-def _sse(events: AsyncIterator[ScanEvent]) -> AsyncIterator[bytes]:
+def _sse(source: AsyncIterator[ScanEvent]) -> AsyncIterator[bytes]:
     async def stream() -> AsyncIterator[bytes]:
-        async for event in events:
+        async for event in source:
             yield f"event: {event.stage}\ndata: {event.model_dump_json()}\n\n".encode()
 
     return stream()

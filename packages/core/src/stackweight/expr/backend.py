@@ -10,7 +10,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Final
 
-import cel_expr_python.cel as cel
+from cel_expr_python import cel
 
 from stackweight.expr.errors import ExpressionError
 

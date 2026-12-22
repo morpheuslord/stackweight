@@ -67,7 +67,7 @@ def set_of(items: list[HclValue]) -> list[HclValue]:
     if all(isinstance(v, str) for v in values):
         return sorted(values, key=str)
     if all(isinstance(v, int | float) and not isinstance(v, bool) for v in values):
-        return sorted(values, key=lambda v: to_number(v))
+        return sorted(values, key=to_number)
     return values
 
 

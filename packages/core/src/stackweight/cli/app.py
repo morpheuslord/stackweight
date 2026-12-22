@@ -38,7 +38,7 @@ def _version_callback(value: bool) -> None:
 
 
 @app.callback()
-def root(
+def root(  # pylint: disable=unused-argument  # --version is handled by its callback
     version: Annotated[
         bool,
         typer.Option(

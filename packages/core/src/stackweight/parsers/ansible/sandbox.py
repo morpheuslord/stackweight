@@ -128,7 +128,8 @@ class UnknownValue:
     __hash__ = None  # type: ignore[assignment]
 
 
-def _lookup(name: object = "?", *_args: object, **_kwargs: object) -> UnknownValue:
+def _lookup(*args: object, **_kwargs: object) -> UnknownValue:
+    name = args[0] if args else "?"
     return UnknownValue(Unknown.of(f"lookup not evaluated: {name}"))
 
 
@@ -160,9 +161,9 @@ class SandboxEnvironment(ImmutableSandboxedEnvironment):
         kept = {k: v for k, v in self.filters.items() if k in JINJA_FILTERS}
         kept["mandatory"] = lambda value, _msg=None: value
         kept[CONCAT_FILTER] = concat_checked
-        self.filters = {
-            name: self.guard(name, f) for name, f in {**kept, **ANSIBLE_FILTERS}.items()
-        }
+        guarded = {name: self.guard(name, f) for name, f in {**kept, **ANSIBLE_FILTERS}.items()}
+        self.filters.clear()
+        self.filters.update(guarded)
 
     def tick(self) -> None:
         """End the render when its time budget is spent."""
@@ -225,12 +226,16 @@ class SandboxEnvironment(ImmutableSandboxedEnvironment):
         self.tick()
         return super().getitem(obj, argument)
 
-    def call(__self, __context: Any, __obj: Any, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
-        """Call a function, allowing only safe string methods and small numbers."""
-        __self.tick()
-        owner = getattr(__obj, "__self__", None)
-        if isinstance(owner, str | bytes) and getattr(__obj, "__name__", "") not in _STR_METHODS:
-            msg = f"template blocked: str.{getattr(__obj, '__name__', '?')} not allowed"
+    def call(self, context: Any, obj: Any, /, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+        """Call a function, allowing only safe string methods and small numbers.
+
+        ``context`` and ``obj`` are positional-only, as in Jinja, so a template can still pass
+        keyword arguments with those names to the function it calls.
+        """
+        self.tick()
+        owner = getattr(obj, "__self__", None)
+        if isinstance(owner, str | bytes) and getattr(obj, "__name__", "") not in _STR_METHODS:
+            msg = f"template blocked: str.{getattr(obj, '__name__', '?')} not allowed"
             raise TemplateBlocked(msg)
         for arg in (*args, *kwargs.values()):
             raise_if_unknown(arg)
@@ -238,13 +243,13 @@ class SandboxEnvironment(ImmutableSandboxedEnvironment):
                 msg = "template blocked: number argument too large"
                 raise TemplateBlocked(msg)
         try:
-            if isinstance(owner, str) and __obj.__name__ == "replace":
+            if isinstance(owner, str) and obj.__name__ == "replace":
                 return checked_replace(owner, *args, **kwargs)
-            if isinstance(owner, str) and __obj.__name__ == "join":
+            if isinstance(owner, str) and obj.__name__ == "join":
                 return checked_join(args[0] if args else (), owner)
         except FilterBlocked as exc:
-            raise TemplateBlocked(f"template blocked: str.{__obj.__name__}: {exc}") from None
-        result = super().call(__context, __obj, *args, **kwargs)
+            raise TemplateBlocked(f"template blocked: str.{obj.__name__}: {exc}") from None
+        result = super().call(context, obj, *args, **kwargs)
         if isinstance(result, str | list):
             limit_size(len(result))
         return result
@@ -289,7 +294,8 @@ def raise_if_unknown(value: object, depth: int = 0) -> None:
     if isinstance(value, UnknownValue):
         raise UnknownUsed(value.unknown)
     if isinstance(value, Undefined):
-        value._fail_with_undefined_error()
+        # Jinja has no public way to raise an undefined's own error.
+        value._fail_with_undefined_error()  # pylint: disable=protected-access
     if depth > 20:
         return
     if isinstance(value, dict):

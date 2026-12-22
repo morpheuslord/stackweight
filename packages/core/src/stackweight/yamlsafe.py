@@ -242,7 +242,7 @@ class _Mark(Protocol):
 
 def _peek(loader: yaml.SafeLoader) -> yaml.Event:
     # The PyYAML stubs leave the parser methods unannotated.
-    peek = cast("Callable[[], yaml.Event]", loader.peek_event)
+    peek = cast(Callable[[], yaml.Event], loader.peek_event)
     return peek()
 
 
@@ -282,7 +282,7 @@ def _load(text: str, limits: _Limits, *, every: bool, loader_class: type[_Limite
         loader = loader_class(text, limits)
         if every:
             documents: list[Any] = []
-            more = cast("Callable[[], bool]", loader.check_data)
+            more = cast(Callable[[], bool], loader.check_data)
             while more():
                 documents.append(loader.get_data())
             return documents

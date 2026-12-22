@@ -8,7 +8,7 @@ from alembic import context
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
-import stackweight_server.db.models  # noqa: F401 - registers every table
+import stackweight_server.db.models  # noqa: F401  # pylint: disable=unused-import  # registers every table
 from stackweight_server.db.base import Base
 
 target_metadata = Base.metadata

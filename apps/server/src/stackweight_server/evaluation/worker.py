@@ -27,15 +27,21 @@ from stackweight_server.evaluation.evaluator import (
 from stackweight_server.evaluation.scenario import ScenarioSpec
 from stackweight_server.settings import Settings
 
-_evaluator: ScenarioEvaluator | None = None
+
+class _WorkerState:
+    """This process's evaluator, set once by :func:`init_worker`."""
+
+    evaluator: ScenarioEvaluator | None = None
+
+
+_STATE = _WorkerState()
 
 
 def init_worker(settings: Settings) -> None:
     """Build this process's evaluator; the pool calls this once per process."""
-    global _evaluator
     from stackweight_server.jobs.runtime import default_evaluator
 
-    _evaluator = default_evaluator(settings)
+    _STATE.evaluator = default_evaluator(settings)
 
 
 def evaluate_in_worker(
@@ -50,10 +56,11 @@ def evaluate_in_worker(
     Raises:
         RuntimeError: The process was not started by :func:`process_pool`.
     """
-    if _evaluator is None:
+    evaluator = _STATE.evaluator
+    if evaluator is None:
         msg = "the evaluation worker was not initialised"
         raise RuntimeError(msg)
-    return _evaluator.evaluate(stack, spec, adjustments, inputs, with_sweep=with_sweep)
+    return evaluator.evaluate(stack, spec, adjustments, inputs, with_sweep=with_sweep)
 
 
 def process_pool(settings: Settings) -> ProcessPoolExecutor:

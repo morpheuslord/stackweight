@@ -41,3 +41,8 @@ disable =
     duplicate-code,
     # TODO notes are tracked on purpose.
     fixme,
+
+[VARIABLES]
+# "type" (a Terraform resource type, an RFC 9457 problem type) and "format" (the export query
+# parameter) are names in the public Python and HTTP API, so they stay.
+allowed-redefined-builtins = type, format

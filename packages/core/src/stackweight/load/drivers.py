@@ -121,7 +121,7 @@ def resolve_drivers(
         label = _driver_label(name, driver, given, overridden)
         if driver.kind == "rate":
             # DriverDef requires ``every`` on rate drivers.
-            value = per_second(given, cast("Every", driver.every))
+            value = per_second(given, cast(Every, driver.every))
             node = trace.add(label, value, _driver_unit(driver))
         elif name == PEAK_FACTOR_DRIVER or inputs.scale == 1.0:
             value = given
