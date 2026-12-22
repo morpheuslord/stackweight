@@ -465,15 +465,22 @@ jobs:
             on {print}
           ' CHANGELOG.md > notes.md
           test -s notes.md
-      - name: Create release
+      # A release made first in the GitHub UI (which also creates the tag) is kept: its title
+      # and notes stay, and the signed assets are added to it.
+      - name: Create the release or add the assets to it
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           PRERELEASE: ${{ needs.verify.outputs.prerelease }}
         run: |
-          prerelease=""
-          if [ "${PRERELEASE}" = "true" ]; then prerelease="--prerelease"; fi
-          gh release create "$TAG" dist/* --verify-tag --title "$TAG" --notes-file notes.md $prerelease
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --prerelease="${PRERELEASE}"
+          else
+            prerelease=""
+            if [ "${PRERELEASE}" = "true" ]; then prerelease="--prerelease"; fi
+            gh release create "$TAG" dist/* --verify-tag --title "$TAG" --notes-file notes.md $prerelease
+          fi
 
   pypi:
     name: Publish to PyPI

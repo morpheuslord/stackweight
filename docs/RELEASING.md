@@ -72,7 +72,7 @@ The workflow runs these jobs, and each one waits for the jobs it depends on:
 | `prices` | Fetches every service the catalog prices from the public AWS and Azure price lists into verified snapshot files, and from GCP when the `GCP_PRICING_API_KEY` secret is set |
 | `sign` | Writes `SHA256SUMS` over every asset, signs each asset and the checksums with Sigstore (keyless), and creates a build provenance attestation |
 | `build-images` | Builds the server and web images, scans each with Trivy (it fails on HIGH or CRITICAL findings that have a fix, and uploads the findings to code scanning), then builds for amd64 and arm64 with SBOM and provenance attestations, pushes to `ghcr.io/morpheuslord/stackweight-server` and `ghcr.io/morpheuslord/stackweight-web` (tagged with the version, plus `latest` for releases that are not pre-releases) and signs them with cosign keyless |
-| `github-release` | Publishes a GitHub release with the changelog section as its notes and every signed asset attached |
+| `github-release` | Publishes a GitHub release with the changelog section as its notes and every signed asset attached. If you already made the release in the GitHub UI (which also creates the tag), it keeps your title and notes and adds the assets |
 | `pypi` | Publishes the wheel and sdist to PyPI with PEP 740 attestations, after you approve the `pypi` environment |
 
 Release assets, where `X.Y.Z` is the version:
