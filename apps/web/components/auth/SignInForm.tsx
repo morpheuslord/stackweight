@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { KeyRound } from "lucide-react";
+import { ArrowRight, KeyRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -81,6 +81,7 @@ export function SignInForm({ next, ssoError }: SignInFormProps) {
               id={id}
               type="email"
               autoComplete="username"
+              className="h-11"
               autoFocus
               aria-describedby={describedBy}
               aria-invalid={invalid}
@@ -94,14 +95,25 @@ export function SignInForm({ next, ssoError }: SignInFormProps) {
               id={id}
               type="password"
               autoComplete="current-password"
+              className="h-11"
               aria-describedby={describedBy}
               aria-invalid={invalid}
               {...register("password")}
             />
           )}
         </Field>
-        <Button type="submit" variant="primary" pending={signIn.isPending} className="mt-1 w-full">
+        <Button
+          type="submit"
+          variant="primary"
+          pending={signIn.isPending}
+          className="group mt-2 h-11 w-full text-[15px] shadow-[0_8px_24px_-10px_var(--accent)]"
+        >
           Sign in
+          <ArrowRight
+            aria-hidden
+            size={16}
+            className="transition-transform duration-[var(--dur-quick)] group-hover:translate-x-0.5"
+          />
         </Button>
       </form>
       {oidc?.enabled ? (
@@ -113,7 +125,7 @@ export function SignInForm({ next, ssoError }: SignInFormProps) {
           </div>
           <a
             href={MOCK_MODE ? target : "/api/v1/auth/oidc/login"}
-            className="inline-flex h-9 items-center justify-center gap-2 rounded-control border border-line-strong bg-surface font-medium hover:bg-surface-2"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-control border border-line-strong bg-surface font-medium hover:bg-surface-2"
           >
             <KeyRound aria-hidden size={15} />
             Sign in with {oidc.label}
