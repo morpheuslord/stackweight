@@ -1,19 +1,64 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChartsDock } from "@/components/charts/ChartsDock";
+import { EChart } from "@/components/charts/EChart";
 import { UnknownsDrawer } from "@/components/coverage/UnknownsDrawer";
 import { Diagram } from "@/components/diagram/Diagram";
-import { LensSwitcher } from "@/components/diagram/LensSwitcher";
+import { CombineSwitch, LensSwitcher } from "@/components/diagram/LensSwitcher";
 import { Legend } from "@/components/diagram/Legend";
 import { DriversPanel } from "@/components/drivers/DriversPanel";
 import { Inspector } from "@/components/inspector/Inspector";
 import { ScenarioBar } from "@/components/scenarios/ScenarioBar";
+import { BandSwatch } from "@/components/ui/BandSwatch";
 import { Button } from "@/components/ui/Button";
 import { QueryState } from "@/components/ui/QueryState";
 import { cn } from "@/lib/cn";
-import type { LensId } from "@/lib/lenses/types";
+import { toSankey, type ChartPalette } from "@/lib/charts/adapters";
+import { useRegisterCommands, type Command } from "@/lib/commands";
+import { serviceTag } from "@/lib/diagram/tag";
+import { count, percent } from "@/lib/format";
+import { bandOf } from "@/lib/lenses/bands";
+import { LENS_LABEL, LENS_ORDER, type LensId } from "@/lib/lenses/types";
 import { useWorkspace } from "./useWorkspace";
+
+/** The foot of the workspace: what the scan holds and whether the figures are current. */
+function StatusBar({
+  resources,
+  free,
+  unpriced,
+  assumed,
+  definitions,
+  pending,
+}: {
+  resources: number;
+  free: number;
+  unpriced: number;
+  assumed: number;
+  definitions: string | null;
+  pending: boolean;
+}) {
+  return (
+    <footer className="flex h-[30px] shrink-0 items-center gap-4 border-t border-line bg-surface px-4 text-caption text-ink-3">
+      <span>{count(resources)} resources</span>
+      <span aria-hidden>·</span>
+      <span>{count(free)} free</span>
+      <span aria-hidden>·</span>
+      <span className={unpriced ? "text-warn" : undefined}>{count(unpriced)} unpriced</span>
+      <span aria-hidden>·</span>
+      <span>{count(assumed)} assumed</span>
+      <span className="flex-1" />
+      {definitions ? <span className="font-mono text-[11px]">{definitions}</span> : null}
+      <span className="flex items-center gap-1.5">
+        <span
+          aria-hidden
+          className={cn("size-[7px] rounded-full", pending ? "bg-line-strong" : "bg-band-low")}
+        />
+        {pending ? "evaluating" : "up to date"}
+      </span>
+    </footer>
+  );
+}
 
 /** The scan workspace: scenario bar, drivers, diagram, inspector, charts and the coverage drawer. */
 export function Workspace({ org, slug, scanId }: { org: string; slug: string; scanId: string }) {
@@ -28,6 +73,85 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
   const evaluation = editor.evaluation;
   const view = w.graph.data;
 
+  const loadRes = evaluation?.load.resources;
+  const bands = useMemo(() => {
+    const out: Record<string, "low" | "mid" | "high"> = {};
+    for (const [a, r] of Object.entries(loadRes ?? {})) {
+      const u = r.peak_utilisation;
+      out[a] = u === null ? "high" : bandOf(u);
+    }
+    return out;
+  }, [loadRes]);
+  const division = evaluation?.load.division;
+  const sankey = useCallback(
+    (p: ChartPalette) =>
+      division && view
+        ? toSankey(division, p, view, bands)
+        : { option: {}, table: { caption: "", headers: [], rows: [] } },
+    [division, view, bands],
+  );
+  const divisionOnly = lenses.length === 1 && lenses[0] === "division";
+
+  // Keys 1 to 4 pick a lens and / jumps to the resource search, unless typing in a field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (t?.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
+      const n = Number(e.key);
+      if (n >= 1 && n <= LENS_ORDER.length) {
+        const id = LENS_ORDER[n - 1];
+        if (id) setLenses([id]);
+      } else if (e.key === "/") {
+        const input = document.querySelector<HTMLInputElement>("[data-diagram-search]");
+        if (input) {
+          e.preventDefault();
+          input.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  const resources = view?.resources;
+  const commands = useMemo<Command[]>(() => {
+    const list: Command[] = LENS_ORDER.map((id, i) => ({
+      id: `lens-${id}`,
+      group: "actions",
+      label: `Switch to the ${LENS_LABEL[id]} view`,
+      keys: [String(i + 1)],
+      run: () => {
+        setLenses([id]);
+      },
+    }));
+    for (const r of resources ?? []) {
+      const u = loadRes?.[r.address]?.peak_utilisation;
+      const b = u === null || u === undefined ? null : bandOf(u);
+      list.push({
+        id: `res-${r.address}`,
+        group: "resources in this scan",
+        label: r.label,
+        tag: serviceTag(r.type),
+        detail: r.address,
+        aside:
+          b && u !== null && u !== undefined ? (
+            <span className={`fig flex items-center gap-1.5 font-semibold t-${b}`}>
+              <BandSwatch band={b} />
+              {percent(u)}
+            </span>
+          ) : null,
+        run: () => {
+          setSelected(r.address);
+        },
+      });
+    }
+    return list;
+  }, [resources, loadRes]);
+  useRegisterCommands("workspace", commands);
+
   const deltas = useMemo(() => {
     if (!w.comparing || !w.comparison) return null;
     return Object.fromEntries(
@@ -39,7 +163,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
   }, [w.comparing, w.comparison]);
 
   return (
-    <main id="main" className="flex h-[calc(100dvh-52px)] min-h-[640px] flex-col">
+    <main id="main" className="flex h-[calc(100dvh-53px)] min-h-[640px] flex-col">
       <h1 className="sr-only">Scan workspace</h1>
       <ScenarioBar
         scenarios={w.scenarios}
@@ -72,11 +196,12 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
           }
         }}
         onExport={w.exportScenario}
+        lenses={<LensSwitcher active={lenses} combine={combine} onChange={setLenses} />}
       />
       {w.conflict ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center gap-3 border-b border-band-high bg-band-high-weak px-4 py-2 text-caption text-ink"
+          className="flex flex-wrap items-center gap-3 border-b border-line bg-error-weak px-4 py-2 text-caption text-ink"
         >
           <span>
             Someone else saved &ldquo;{w.conflict.name}&rdquo; after you opened it (now version{" "}
@@ -95,7 +220,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
       {w.error ? (
         <p
           role="alert"
-          className="border-b border-band-high bg-band-high-weak px-4 py-1.5 text-caption text-ink"
+          className="border-b border-line bg-error-weak px-4 py-1.5 text-caption text-ink"
         >
           {w.error}
         </p>
@@ -103,14 +228,14 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
       {!w.canSave && w.project.data ? (
         <p
           role="status"
-          className="border-b border-band-mid bg-band-mid-weak px-4 py-1.5 text-caption text-ink"
+          className="border-b border-line bg-warn-weak px-4 py-1.5 text-caption text-ink"
         >
           Changes are not saved. You have view access.
         </p>
       ) : null}
       <QueryState query={w.graph} what="the diagram">
         {view && evaluation && editor.input ? (
-          <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[264px_minmax(0,1fr)_356px]">
+          <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[288px_minmax(0,1fr)_350px]">
             <aside
               aria-label="Load drivers"
               className="min-h-0 overflow-y-auto border-r border-line bg-surface"
@@ -127,16 +252,33 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                 }
                 onDriver={editor.setDriver}
                 onLoad={editor.setLoad}
+                onReset={editor.reset}
+                dirty={editor.dirty}
+                scenarioName={w.scenario?.name ?? "this scenario"}
               />
             </aside>
-            <section
-              aria-label="Diagram"
-              className={cn(
-                "flex min-h-[420px] flex-col transition-opacity",
-                editor.pending && "opacity-70",
-              )}
-            >
-              <div className="min-h-0 flex-1">
+            <section aria-label="Diagram" className="relative flex min-h-[420px] flex-col">
+              {divisionOnly ? (
+                <div className="canvas-grid relative flex min-h-0 flex-1 flex-col p-4">
+                  <div className="mb-2 flex items-center gap-2">
+                    <span className="eyebrow">drivers → actions → resources, load at peak</span>
+                  </div>
+                  <div className="min-h-0 flex-1 rounded-panel border border-line bg-surface p-3">
+                    <EChart title="Which driver loads which resource" build={sankey} />
+                  </div>
+                  <div className="legend mt-3 rounded-control border border-line-2 bg-surface px-3 py-2 self-start">
+                    <span>
+                      <span className="swatch bg-ink-3 opacity-40" /> operations per second
+                    </span>
+                    <span>
+                      <span className="swatch fill-low" />
+                      <span className="swatch fill-mid" />
+                      <span className="swatch fill-high" /> a flow takes the band of its resource
+                    </span>
+                  </div>
+                </div>
+              ) : null}
+              <div className={divisionOnly ? "hidden" : "min-h-0 flex-1"}>
                 <Diagram
                   view={view}
                   evaluation={evaluation}
@@ -146,18 +288,26 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                   onOpen={() => inspectorHeading.current?.focus()}
                   deltas={deltas}
                   toolbar={
-                    <LensSwitcher
-                      active={lenses}
-                      combine={combine}
-                      onChange={setLenses}
-                      onCombineChange={setCombine}
-                    />
+                    <div className="flex h-8 items-center rounded-control border border-line-2 bg-surface px-2.5 shadow-[var(--shadow-1)]">
+                      <CombineSwitch
+                        active={lenses}
+                        combine={combine}
+                        onChange={setLenses}
+                        onCombineChange={setCombine}
+                      />
+                    </div>
                   }
+                  footer={<Legend active={lenses} actions={evaluation.load.division.actions} />}
                 />
               </div>
-              <div className="border-t border-line bg-surface px-3 py-2">
-                <Legend active={lenses} actions={evaluation.load.division.actions} />
-              </div>
+              {editor.pending ? (
+                <span
+                  role="status"
+                  className="absolute top-14 left-1/2 z-20 -translate-x-1/2 rounded-full border border-line-2 bg-surface px-3 py-1 text-caption text-ink-2 shadow-[var(--shadow-2)]"
+                >
+                  Updating the estimate
+                </span>
+              ) : null}
             </section>
             <aside
               aria-label="Inspector"
@@ -172,6 +322,9 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                 canEdit
                 onOverride={editor.applyOverride}
                 onToggle={editor.toggle}
+                onClose={() => {
+                  setSelected(null);
+                }}
               />
             </aside>
           </div>
@@ -181,6 +334,23 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
           </p>
         )}
       </QueryState>
+      {view && evaluation ? (
+        <StatusBar
+          resources={view.resources.length}
+          free={
+            view.resources.filter((r) => evaluation.estimate.resources[r.address]?.monthly === 0)
+              .length
+          }
+          unpriced={evaluation.estimate.coverage.unpriced}
+          assumed={w.unknowns.data?.items.filter((i) => i.group === "assumption").length ?? 0}
+          definitions={
+            w.definitions.data
+              ? `definitions v${String(w.definitions.data.versions[0]?.version ?? 1)}`
+              : null
+          }
+          pending={editor.pending}
+        />
+      ) : null}
       {view && evaluation ? (
         <div className={cn("shrink-0 overflow-y-auto", dockOpen && "max-h-[42vh]")}>
           <ChartsDock

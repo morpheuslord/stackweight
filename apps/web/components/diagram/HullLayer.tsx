@@ -39,12 +39,19 @@ export function HullLayer({
           <g key={g.address}>
             <path
               d={d}
-              fill="color-mix(in srgb, var(--src-variable) 5%, transparent)"
-              stroke="var(--src-variable)"
+              fill="color-mix(in srgb, var(--ink) 3%, transparent)"
+              stroke="var(--line-strong)"
               strokeWidth={1.2}
               strokeDasharray="5 4"
             />
-            <text x={label.x} y={label.y} fontSize={11} fill="var(--src-variable)" fontWeight={600}>
+            <text
+              x={label.x}
+              y={label.y}
+              fontSize={11}
+              fill="var(--ink-3)"
+              fontFamily="var(--font-mono)"
+              fontWeight={500}
+            >
               {g.label}
             </text>
           </g>

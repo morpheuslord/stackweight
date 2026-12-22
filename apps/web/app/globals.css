@@ -176,3 +176,13 @@
 .react-flow .react-flow__attribution a {
   color: inherit;
 }
+
+/* An indeterminate progress line under the instrument row while a scenario evaluates. */
+@keyframes sw-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}

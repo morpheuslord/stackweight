@@ -101,7 +101,7 @@ const shots: { name: string; path: string; ready: (page: Page) => Promise<void> 
 ];
 
 async function workspaceReady(page: Page) {
-  await expect(page.getByTestId("monthly-total")).toHaveText("$897");
+  await expect(page.getByTestId("monthly-total")).toHaveText(/^\$897/);
   await expect(page.locator(".react-flow__node-resource").first()).toBeVisible();
   await page.waitForTimeout(600);
 }

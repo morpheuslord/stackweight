@@ -15,15 +15,18 @@ export function Tooltip({
   children: ReactElement;
   side?: "top" | "bottom" | "left" | "right";
 }) {
+  // Its own provider, so a tooltip also works outside the app's providers (tests, portals).
   return (
-    <T.Root>
-      <T.Trigger asChild>{children}</T.Trigger>
-      <T.Portal>
-        <T.Content side={side} sideOffset={6} className="tip">
-          {content}
-          <T.Arrow width={10} height={5} className="fill-ink" />
-        </T.Content>
-      </T.Portal>
-    </T.Root>
+    <T.Provider delayDuration={350}>
+      <T.Root>
+        <T.Trigger asChild>{children}</T.Trigger>
+        <T.Portal>
+          <T.Content side={side} sideOffset={6} className="tip">
+            {content}
+            <T.Arrow width={10} height={5} className="fill-ink" />
+          </T.Content>
+        </T.Portal>
+      </T.Root>
+    </T.Provider>
   );
 }

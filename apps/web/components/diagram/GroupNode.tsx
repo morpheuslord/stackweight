@@ -7,11 +7,11 @@ import type { GroupNode as GNode } from "@/lib/diagram/types";
 import { useDiagram } from "./context";
 
 const FRAME: Record<GNode["data"]["kind"], string> = {
-  provider: "border-line bg-transparent",
-  region: "border-line bg-transparent",
-  network: "border-line-strong bg-surface-2/40",
-  zone: "border-dashed border-line-strong bg-surface/50",
-  subnet: "border-line bg-surface-3/40",
+  provider: "border-line-strong/70 bg-transparent",
+  region: "border-line-2 bg-transparent",
+  network: "border-line-2 bg-transparent",
+  zone: "border-dashed border-line-strong/80 bg-transparent",
+  subnet: "border-line bg-surface/60",
 };
 
 const KIND_LABEL = {
@@ -27,8 +27,8 @@ export function GroupNodeView({ id, data }: NodeProps<GNode>) {
   const { toggleGroup } = useDiagram();
   return (
     <div className={cn("h-full w-full rounded-panel border", FRAME[data.kind])}>
-      <div className="flex items-center gap-1.5 px-2.5 pt-1.5 text-micro">
-        <span className="font-semibold text-ink-2">{data.label}</span>
+      <div className="flex items-center gap-1.5 px-2.5 pt-1.5 font-mono text-[11px]">
+        <span className="font-medium text-ink-2">{data.label}</span>
         <span className="text-ink-3">{KIND_LABEL[data.kind]}</span>
         {data.kind === "zone" || data.kind === "subnet" || data.kind === "network" ? (
           <button

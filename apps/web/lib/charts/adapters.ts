@@ -76,8 +76,16 @@ const axis = (p: ChartPalette) => ({
   splitLine: { lineStyle: { color: p.line, type: "dashed" as const } },
 });
 
-/** Drivers to actions to resources, in operations per second. */
-export function toSankey(division: Division, p: ChartPalette, view: Labels): ChartSpec {
+/**
+ * Drivers to actions to resources, in operations per second. Drivers and actions are ink;
+ * a resource, and every flow into it, takes the colour of its load band when `bands` is given.
+ */
+export function toSankey(
+  division: Division,
+  p: ChartPalette,
+  view: Labels,
+  bands?: Record<string, "low" | "mid" | "high">,
+): ChartSpec {
   const sums = new Map<string, number>();
   const add = (s: string, t: string, v: number) =>
     sums.set(`${s}\u0000${t}`, (sums.get(`${s}\u0000${t}`) ?? 0) + v);
@@ -101,16 +109,36 @@ export function toSankey(division: Division, p: ChartPalette, view: Labels): Cha
     ...division.actions,
     ...new Set(division.resources.map((r) => labelOf(view, r))),
   ];
-  const data = names.map((name, i) => ({ name, itemStyle: { color: color(p, i) } }));
+  const bandOfLabel = new Map<string, "low" | "mid" | "high">();
+  if (bands)
+    for (const r of division.resources) {
+      const b = bands[r];
+      if (b) bandOfLabel.set(labelOf(view, r), b);
+    }
+  const data = names.map((name, i) => {
+    const b = bandOfLabel.get(name);
+    return {
+      name,
+      itemStyle: { color: bands ? (b ? p.bands[b] : p.ink) : color(p, i), borderWidth: 0 },
+    };
+  });
   const targets = new Set(division.resources.map((r) => labelOf(view, r)));
+  const coloured = bands
+    ? links.map((l) => {
+        const b = bandOfLabel.get(l.target);
+        return { ...l, lineStyle: { color: b ? p.bands[b] : p.ink3, opacity: b ? 0.28 : 0.16 } };
+      })
+    : links;
   return {
     option: {
       ...base(p),
+      // Band colours, the printed rates and the table already tell the flows apart.
+      ...(bands ? { aria: { enabled: true, decal: { show: false } } } : {}),
       series: [
         {
           type: "sankey",
           data,
-          links,
+          links: coloured,
           nodeGap: 10,
           nodeWidth: 12,
           left: 8,
@@ -118,7 +146,7 @@ export function toSankey(division: Division, p: ChartPalette, view: Labels): Cha
           top: 8,
           bottom: 8,
           emphasis: { focus: "adjacency" },
-          lineStyle: { color: "gradient", opacity: 0.35 },
+          lineStyle: bands ? { curveness: 0.5 } : { color: "gradient", opacity: 0.35 },
           label: {
             color: p.ink,
             fontSize: 12,

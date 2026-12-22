@@ -4,7 +4,7 @@ const WORKSPACE = "/atlas-team/p/dating-app/scans/scan_14";
 
 test.beforeEach(async ({ page }) => {
   await page.goto(WORKSPACE);
-  await expect(page.getByTestId("monthly-total")).toHaveText("$897");
+  await expect(page.getByTestId("monthly-total")).toHaveText(/^\$897/);
   await expect(page.locator(".react-flow__node-resource").first()).toBeVisible();
 });
 

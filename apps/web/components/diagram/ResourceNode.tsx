@@ -4,6 +4,7 @@ import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { Meter } from "@/components/ui/Meter";
 import { cn } from "@/lib/cn";
 import type { ResourceNode as RNode } from "@/lib/diagram/types";
+import { serviceTag } from "@/lib/diagram/tag";
 import { percent, signedMoney } from "@/lib/format";
 import { useDiagram } from "./context";
 
@@ -28,10 +29,10 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
   return (
     <div
       className={cn(
-        "relative flex h-[84px] w-[188px] flex-col gap-1 rounded-node border bg-surface px-2.5 pt-2 pb-1.5 text-left shadow-[var(--shadow-node)] transition-opacity duration-[var(--dur-meter)]",
-        derived ? "border-dashed border-line-strong" : "border-line-strong",
+        "relative flex h-[84px] w-[188px] flex-col gap-1 rounded-node border bg-surface px-2.5 pt-2 pb-1.5 text-left shadow-[var(--shadow-node)]",
+        derived ? "border-dashed border-line-strong" : "border-line-2",
         style.outline && "outline-2 outline-offset-2 outline-band-high",
-        selected && "ring-2 ring-ink ring-offset-2 ring-offset-canvas",
+        selected && "border-ink ring-1 ring-ink ring-offset-0 shadow-[var(--shadow-2)]",
         // Faded nodes recede through a quieter frame and muted meter, while their text keeps AA contrast.
         (style.faded || excluded) && "border-line bg-surface-2 shadow-none",
       )}
@@ -42,10 +43,11 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
         className="!size-1.5 !min-h-0 !min-w-0 !border-0 !bg-transparent"
         isConnectable={false}
       />
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex items-center gap-1.5">
+        <span className="tag">{serviceTag(r.type)}</span>
         <span
           className={cn(
-            "type-heading truncate text-body",
+            "min-w-0 flex-1 truncate text-[13px] font-semibold",
             style.faded || excluded ? "text-ink-3" : "text-ink",
           )}
         >
@@ -53,7 +55,7 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
         </span>
         {style.rank ? (
           <span
-            className="rounded-chip bg-band-high px-1 text-micro font-bold text-surface"
+            className="rounded-chip bg-band-high px-1 text-micro font-bold text-paper"
             title={`Bottleneck rank ${String(style.rank)}`}
           >
             #{style.rank}
@@ -62,7 +64,7 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
           <span className="type-figure text-caption text-ink-2">{style.label}</span>
         ) : null}
       </div>
-      <div className="flex items-center gap-1.5 truncate text-micro text-ink-3">
+      <div className="flex items-center gap-1.5 truncate font-mono text-[10.5px] text-ink-3">
         {derived ? <span className="font-semibold text-ink-2">derived</span> : null}
         <span className="truncate">
           {excluded ? "excluded in this scenario" : (cls ?? r.type.replace(/^aws_/, ""))}
@@ -77,6 +79,7 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
           label={style.bar.label}
           name={`${r.label}: ${style.bar.label}`}
           ticks={Boolean(style.bar.band)}
+          thickness={6}
         />
       ) : (
         <span className="text-micro text-ink-3">{excluded ? "" : "no capacity figure"}</span>
@@ -85,8 +88,7 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
         {r.security_groups.map((sg) => (
           <span
             key={sg}
-            className="rounded-chip border border-dashed px-1 text-[10px] leading-[14px] text-ink-2"
-            style={{ borderColor: "var(--src-variable)" }}
+            className="rounded-chip border border-dashed border-line-strong px-1 font-mono text-[10px] leading-[14px] text-ink-2"
           >
             {securityGroupLabels[sg] ?? sg}
           </span>

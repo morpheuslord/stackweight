@@ -12,21 +12,21 @@ interface LoadTableProps {
 /** Demand at peak against capacity per dimension. Choosing a row shows its "why" tree. */
 export function LoadTable({ dimensions, selected, onSelect }: LoadTableProps) {
   return (
-    <table className="w-full text-caption">
+    <table className="w-full text-control">
       <caption className="sr-only">Load at peak by dimension</caption>
       <thead>
-        <tr className="text-left text-ink-3">
+        <tr className="text-left text-caption text-ink-3">
           <th scope="col" className="py-1 font-medium">
             Dimension
           </th>
           <th scope="col" className="py-1 text-right font-medium">
-            Demand
+            Peak
           </th>
           <th scope="col" className="py-1 text-right font-medium">
             Capacity
           </th>
           <th scope="col" className="w-[38%] py-1 pl-3 font-medium">
-            Used
+            Load
           </th>
         </tr>
       </thead>
@@ -34,25 +34,25 @@ export function LoadTable({ dimensions, selected, onSelect }: LoadTableProps) {
         {dimensions.map((d) => (
           <tr
             key={d.dimension}
-            className={`border-t border-line ${selected === d.dimension ? "bg-surface-3" : ""}`}
+            className={`border-t border-line ${selected === d.dimension ? "bg-select" : ""}`}
           >
-            <th scope="row" className="py-1.5 text-left font-normal">
+            <th scope="row" className="py-2.5 text-left font-normal">
               <button
                 type="button"
                 onClick={() => {
                   onSelect(d.dimension);
                 }}
                 aria-pressed={selected === d.dimension}
-                className="text-left font-medium text-ink underline-offset-4 hover:underline"
+                className="text-left font-mono text-[12.5px] text-ink underline-offset-4 hover:underline"
               >
                 {d.dimension}
               </button>
             </th>
-            <td className="tnum py-1.5 text-right">{count(d.demand_peak)}</td>
-            <td className="tnum py-1.5 text-right">
+            <td className="fig py-2.5 text-right">{count(d.demand_peak)}</td>
+            <td className="fig py-2.5 text-right text-ink-3">
               {d.capacity === null ? "n/a" : count(d.capacity)}
             </td>
-            <td className="py-1.5 pl-3">
+            <td className="py-2.5 pl-3">
               {d.utilisation === null ? (
                 <span className="text-ink-3" title={d.reason ?? undefined}>
                   not assessable

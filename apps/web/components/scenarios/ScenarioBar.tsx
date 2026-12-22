@@ -1,15 +1,26 @@
 "use client";
 
+import { ArrowUpDown, Download, MoreHorizontal, Save, Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
 import { BandSwatch } from "@/components/ui/BandSwatch";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Field";
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@/components/ui/Menu";
 import { RangeRule } from "@/components/ui/RangeRule";
 import { Ring } from "@/components/ui/Ring";
 import type { Bottleneck, Evaluation, GraphView, Scenario } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { costTotal, count, percent } from "@/lib/format";
 import { bandOf } from "@/lib/lenses/bands";
-import { CompareToggle } from "./CompareToggle";
 
 interface ScenarioBarProps {
   scenarios: Scenario[];
@@ -26,6 +37,8 @@ interface ScenarioBarProps {
   onOpenCoverage: () => void;
   onSaveAs: () => void;
   onReset: () => void;
+  /** The view switch (lenses), shown beside the scenario. */
+  lenses?: ReactNode;
   /** The open scenario is the scan's baseline, which is never changed in place. */
   isBaseline?: boolean;
   /** A save, create or delete is running. */
@@ -45,7 +58,10 @@ function saturation(b: Bottleneck): string {
   return "does not saturate in the sweep";
 }
 
-/** Scenario selection, compare, and the three readouts: total with range, coverage, first bottleneck. */
+/**
+ * The workspace's instrument row: scenario and view on the left; the monthly total with its
+ * range, coverage and the first bottleneck in the middle; compare and save on the right.
+ */
 export function ScenarioBar(p: ScenarioBarProps) {
   const est = p.evaluation?.estimate;
   const total = est ? costTotal(est.total_monthly, est.coverage.unpriced) : null;
@@ -53,153 +69,204 @@ export function ScenarioBar(p: ScenarioBarProps) {
   const firstLabel = first
     ? (p.view?.resources.find((r) => r.address === first.address)?.label ?? first.address)
     : null;
+  const band = first ? (first.utilisation === null ? "high" : bandOf(first.utilisation)) : null;
+  const others = p.scenarios.filter((s) => s.id !== p.scenarioId);
+  const current = p.scenarios.find((s) => s.id === p.scenarioId);
   return (
-    <div className="flex flex-wrap items-stretch gap-x-6 gap-y-3 border-b border-line bg-surface px-4 py-2.5">
-      <div className="flex items-end gap-3">
-        <div className="flex flex-col gap-1">
-          <label htmlFor="scenario" className="text-caption text-ink-3">
-            Scenario
-          </label>
-          <Select
-            id="scenario"
-            value={p.scenarioId}
-            onChange={(e) => {
-              p.onScenario(e.target.value);
-            }}
-            className="w-[220px]"
-          >
-            {p.scenarios.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <CompareToggle
-          scenarios={p.scenarios.filter((s) => s.id !== p.scenarioId)}
-          value={p.compareWith}
-          onChange={p.onCompare}
-        />
+    <div
+      className="relative flex flex-wrap items-center gap-x-[18px] gap-y-3 border-b border-line bg-surface px-5 py-3 2xl:gap-x-7"
+      aria-busy={p.pending}
+    >
+      <div className="flex flex-col gap-1">
+        <label htmlFor="scenario" className="text-caption text-ink-3">
+          Scenario
+        </label>
+        <Select
+          id="scenario"
+          value={p.scenarioId}
+          onChange={(e) => {
+            p.onScenario(e.target.value);
+          }}
+          className="w-[170px] 2xl:w-[190px]"
+        >
+          {p.scenarios.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+              {p.dirty && s.id === p.scenarioId ? " (edited)" : ""}
+            </option>
+          ))}
+        </Select>
       </div>
-      <div
-        className={cn("flex items-stretch gap-6 transition-opacity", p.pending && "opacity-70")}
-        aria-busy={p.pending}
-      >
-        <div className="border-l border-line pl-6">
-          <span className="text-caption text-ink-3">Monthly</span>
-          <span className="type-figure block text-h1" data-testid="monthly-total">
+      {p.lenses ? (
+        <div className="flex flex-col gap-1">
+          <span className="text-caption text-ink-3">View</span>
+          {p.lenses}
+        </div>
+      ) : null}
+      <span className="flex-1" />
+      <div className="flex items-end gap-3">
+        <div>
+          <span className="readout-k">Monthly, expected</span>
+          <span className="readout-v block text-[28px]" data-testid="monthly-total">
             {total ? total.text : "…"}
+            {total && total.text !== "Unknown" ? <small>/mo</small> : null}
           </span>
           {total?.note ? (
-            <span className="block text-micro font-medium text-band-mid" data-testid="monthly-note">
+            <span className="badge warn dashed mt-0.5" data-testid="monthly-note">
               {total.note}
             </span>
           ) : null}
-          {est && total?.text !== "Unknown" ? (
-            <RangeRule
-              low={est.range.low}
-              expected={est.total_monthly}
-              high={est.range.high}
-              className="block w-[140px]"
-            />
-          ) : null}
         </div>
-        <button
-          type="button"
-          onClick={p.onOpenCoverage}
-          className="flex items-center gap-2.5 rounded-control border-l border-line pr-2 pl-6 text-left hover:bg-surface-2"
-        >
-          {est ? (
-            <Ring
-              value={est.coverage.score}
-              size={42}
-              label={`Coverage ${percent(est.coverage.score)}`}
-            />
-          ) : null}
-          <span>
-            <span className="block text-caption text-ink-3">Coverage</span>
-            <span className="block text-caption font-medium text-ink underline underline-offset-4">
-              {p.unknownCount} {p.unknownCount === 1 ? "item" : "items"} to review
+        {est && total?.text !== "Unknown" ? (
+          <RangeRule
+            low={est.range.low}
+            expected={est.total_monthly}
+            high={est.range.high}
+            className="mb-0.5 w-[150px] 2xl:w-[170px]"
+          />
+        ) : null}
+      </div>
+      <span aria-hidden className="h-10 w-px bg-line" />
+      <button
+        type="button"
+        onClick={p.onOpenCoverage}
+        className="flex items-center gap-2.5 rounded-control px-1 py-0.5 text-left hover:bg-surface-2"
+      >
+        {est ? (
+          <Ring
+            value={est.coverage.score}
+            size={30}
+            showValue={false}
+            label={`Coverage ${percent(est.coverage.score)}`}
+          />
+        ) : null}
+        <span>
+          <span className="block text-caption text-ink-3">Coverage</span>
+          <span className="fig block text-[17px] leading-tight font-semibold">
+            {est ? percent(est.coverage.score) : "…"}
+          </span>
+          <span className="block text-micro text-ink-3 underline decoration-line-strong underline-offset-2">
+            {p.unknownCount} {p.unknownCount === 1 ? "item" : "items"} to review
+          </span>
+        </span>
+      </button>
+      <span aria-hidden className="h-10 w-px bg-line" />
+      <div className="min-w-[170px]">
+        <span className="block text-caption text-ink-3">First bottleneck</span>
+        {first && firstLabel && band ? (
+          <span className="flex items-center gap-2">
+            <BandSwatch band={band} className="size-5" />
+            <span>
+              <span className="block text-[14.5px] leading-tight font-semibold">
+                {firstLabel} {first.dimension},{" "}
+                <span className={cn("fig", `t-${band}`)}>
+                  {first.utilisation === null ? "unbounded" : percent(first.utilisation)}
+                </span>
+              </span>
+              <span className="block text-micro text-ink-3">{saturation(first)}</span>
             </span>
           </span>
-        </button>
-        <div className="border-l border-line pl-6">
-          <span className="text-caption text-ink-3">First bottleneck</span>
-          {first && firstLabel ? (
-            <>
-              <span
-                className={cn(
-                  "type-figure flex items-center gap-1.5 text-h3",
-                  first.utilisation === null || first.utilisation > 0.9
-                    ? "text-band-high"
-                    : "text-ink",
-                )}
-              >
-                <BandSwatch
-                  band={first.utilisation === null ? "high" : bandOf(first.utilisation)}
-                />
-                {firstLabel} {first.dimension},{" "}
-                {first.utilisation === null ? "unbounded" : percent(first.utilisation)}
-              </span>
-              <span className="text-caption text-ink-2">{saturation(first)}</span>
-            </>
-          ) : (
-            <span className="block text-caption text-ink-2">None assessable</span>
-          )}
-        </div>
+        ) : (
+          <span className="block text-caption text-ink-2">None assessable</span>
+        )}
       </div>
-      <div className="ml-auto flex flex-wrap items-center gap-2">
-        <span role="status" className="text-caption text-ink-3">
-          {p.pending ? "Updating" : ""}
-        </span>
+      <div className="flex items-center gap-1.5">
+        <Menu>
+          <MenuTrigger asChild>
+            <Button disabled={!others.length} aria-pressed={p.compareWith !== null}>
+              <ArrowUpDown aria-hidden size={14} />
+              {p.compareWith ? "Comparing" : "Compare"}
+            </Button>
+          </MenuTrigger>
+          <MenuContent align="end" className="w-64">
+            <MenuLabel>compare {current?.name ?? "this scenario"} with</MenuLabel>
+            <MenuRadioGroup
+              value={p.compareWith ?? ""}
+              onValueChange={(id) => {
+                p.onCompare(id);
+              }}
+            >
+              {others.map((s) => (
+                <MenuRadioItem key={s.id} value={s.id}>
+                  {s.name}
+                </MenuRadioItem>
+              ))}
+            </MenuRadioGroup>
+            {p.compareWith ? (
+              <>
+                <MenuSeparator />
+                <MenuItem
+                  onSelect={() => {
+                    p.onCompare(null);
+                  }}
+                >
+                  Stop comparing
+                </MenuItem>
+              </>
+            ) : null}
+          </MenuContent>
+        </Menu>
         {p.dirty ? (
-          <Button size="sm" variant="ghost" onClick={p.onReset}>
+          <Button variant="ghost" onClick={p.onReset}>
             Discard changes
           </Button>
         ) : null}
         {p.canSave && p.dirty && !p.isBaseline && p.onSave ? (
-          <Button size="sm" variant="primary" onClick={p.onSave} pending={p.busy}>
+          <Button variant="primary" onClick={p.onSave} pending={p.busy}>
             Save changes
           </Button>
         ) : null}
         {p.canSave ? (
           <Button
-            size="sm"
-            variant={p.dirty && p.isBaseline !== false ? "primary" : "secondary"}
+            variant={p.dirty && !p.isBaseline ? "secondary" : "primary"}
             onClick={p.onSaveAs}
             pending={p.busy}
           >
+            <Save aria-hidden size={14} />
             Save as scenario
           </Button>
         ) : null}
-        {p.onExport ? (
-          <>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => p.onExport?.("csv")}
-              pending={p.exporting}
-              title="Line items of the saved scenario as CSV"
-            >
-              Export CSV
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => p.onExport?.("json")}
-              pending={p.exporting}
-              title="The saved scenario and its evaluation as JSON"
-            >
-              Export JSON
-            </Button>
-          </>
-        ) : null}
         {p.canSave && !p.isBaseline && p.onDelete ? (
-          <Button size="sm" variant="danger" onClick={p.onDelete} pending={p.busy}>
-            Delete scenario
+          <Button variant="ghost" icon onClick={p.onDelete} aria-label="Delete scenario">
+            <Trash2 aria-hidden size={14} />
           </Button>
         ) : null}
+        {p.onExport ? (
+          <Menu>
+            <MenuTrigger asChild>
+              <Button variant="ghost" icon aria-label="More actions">
+                <MoreHorizontal aria-hidden size={16} />
+              </Button>
+            </MenuTrigger>
+            <MenuContent align="end">
+              <MenuItem
+                disabled={p.exporting}
+                onSelect={() => {
+                  p.onExport?.("csv");
+                }}
+              >
+                <Download aria-hidden size={14} /> Export line items, CSV
+              </MenuItem>
+              <MenuItem
+                disabled={p.exporting}
+                onSelect={() => {
+                  p.onExport?.("json");
+                }}
+              >
+                <Download aria-hidden size={14} /> Export scenario, JSON
+              </MenuItem>
+            </MenuContent>
+          </Menu>
+        ) : null}
       </div>
+      <span role="status" className="sr-only">
+        {p.pending ? "Updating" : ""}
+      </span>
+      {p.pending ? (
+        <span aria-hidden className="absolute inset-x-0 -bottom-px h-0.5 overflow-hidden">
+          <span className="block h-full w-1/3 animate-[sw-progress_1.1s_ease-in-out_infinite] bg-ink" />
+        </span>
+      ) : null}
     </div>
   );
 }

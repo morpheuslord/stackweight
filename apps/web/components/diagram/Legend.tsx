@@ -5,7 +5,7 @@ import type { Band, LensId } from "@/lib/lenses/types";
 /** What the marks mean for the active lenses. Bands show their hatch next to the words. */
 export function Legend({ active, actions }: { active: LensId[]; actions: string[] }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-caption text-ink-2">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-caption text-ink-2">
       {active.includes("load") ? <span>Line width: operations per second</span> : null}
       {active.includes("load") || active.includes("bottlenecks")
         ? (["low", "mid", "high"] as Band[]).map((b) => (
@@ -55,7 +55,7 @@ export function Legend({ active, actions }: { active: LensId[]; actions: string[
             height="10"
             rx="5"
             fill="none"
-            stroke="var(--src-variable)"
+            stroke="var(--line-strong)"
             strokeDasharray="3 2"
           />
         </svg>

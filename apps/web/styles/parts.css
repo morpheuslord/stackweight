@@ -1157,3 +1157,59 @@
     font-weight: 400;
   }
 }
+
+@layer components {
+  /* A slider drawn as a scale: a hairline track filled with ink up to the thumb. */
+  .sw-range {
+    appearance: none;
+    width: 100%;
+    height: 16px;
+    background: transparent;
+    cursor: pointer;
+    margin: 0;
+  }
+  .sw-range::-webkit-slider-runnable-track {
+    height: 2px;
+    border-radius: 1px;
+    background: linear-gradient(
+      to right,
+      var(--ink) 0 var(--fill, 50%),
+      var(--line-strong) var(--fill, 50%) 100%
+    );
+  }
+  .sw-range::-moz-range-track {
+    height: 2px;
+    border-radius: 1px;
+    background: var(--line-strong);
+  }
+  .sw-range::-moz-range-progress {
+    height: 2px;
+    background: var(--ink);
+  }
+  .sw-range::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -6px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1.5px solid var(--ink);
+    box-shadow: var(--shadow-1);
+  }
+  .sw-range::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1.5px solid var(--ink);
+  }
+  .sw-range:focus-visible {
+    outline: none;
+  }
+  .sw-range:focus-visible::-webkit-slider-thumb {
+    box-shadow: var(--ring);
+  }
+  .sw-range:focus-visible::-moz-range-thumb {
+    box-shadow: var(--ring);
+  }
+}

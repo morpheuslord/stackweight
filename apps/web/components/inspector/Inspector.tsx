@@ -1,10 +1,15 @@
 "use client";
 
+import { X } from "lucide-react";
 import { forwardRef, useState, type ReactNode } from "react";
+import { BandSwatch } from "@/components/ui/BandSwatch";
 import { Switch } from "@/components/ui/Switch";
+import { panelId, tabId, Tabs } from "@/components/ui/Tabs";
 import type { Evaluation, GraphView, JSONValue } from "@/lib/api/types";
 import { CLASS_ATTRIBUTES } from "@/lib/diagram/classes";
-import { costTotal } from "@/lib/format";
+import { serviceTag } from "@/lib/diagram/tag";
+import { costTotal, count, percent } from "@/lib/format";
+import { bandOf } from "@/lib/lenses/bands";
 import { AttributeRow } from "./AttributeRow";
 import { LineItems } from "./LineItems";
 import { LoadTable } from "./LoadTable";
@@ -18,27 +23,32 @@ interface InspectorProps {
   canEdit: boolean;
   onOverride: (address: string, attribute: string, value: JSONValue) => void;
   onToggle: (address: string, on: boolean) => void;
+  /** Clears the selection. */
+  onClose?: () => void;
 }
 
+type Tab = "load" | "cost" | "attributes" | "why";
+
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="border-t border-line px-4 py-3">
-    <h3 className="mb-1.5 text-caption font-semibold text-ink-2">{title}</h3>
+  <section className="pt-4">
+    <h3 className="mb-2 text-caption font-medium text-ink-3">{title}</h3>
     {children}
   </section>
 );
 
 /** The selected resource: attributes with sources, include toggle, load, cost and the why tree. */
 export const Inspector = forwardRef<HTMLHeadingElement, InspectorProps>(function Inspector(
-  { view, evaluation, address, overrides, canEdit, onOverride, onToggle },
+  { view, evaluation, address, overrides, canEdit, onOverride, onToggle, onClose },
   headingRef,
 ) {
   const [dimension, setDimension] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("load");
   const r = view.resources.find((x) => x.address === address);
   if (!r) {
     const ext = view.externals.find((x) => x.id === address);
     return (
       <div className="p-5 text-caption text-ink-3">
-        <h2 ref={headingRef} tabIndex={-1} className="type-heading mb-2 text-h3 text-ink">
+        <h2 ref={headingRef} tabIndex={-1} className="mb-2 text-h2 font-semibold text-ink">
           {ext ? ext.label : "Inspector"}
         </h2>
         {ext
@@ -59,81 +69,169 @@ export const Inspector = forwardRef<HTMLHeadingElement, InspectorProps>(function
     dims.find((d) => d.dimension === dimension) ??
     [...dims].sort((a, b) => (b.utilisation ?? -1) - (a.utilisation ?? -1))[0];
   const classAttr = CLASS_ATTRIBUTES[r.type];
+  const peak = load?.peak_utilisation ?? null;
+  const band = peak === null ? null : bandOf(peak);
+  const breaks = evaluation.load.bottlenecks.find((b) => b.address === r.address);
+  const sgLabels = Object.fromEntries(view.security_groups.map((g) => [g.address, g.label]));
+  const chips = [
+    ...["availability_zone", "subnet", classAttr ?? "", "multi_az"]
+      .map((a) => {
+        const v = r.attributes[a]?.value;
+        if (a === "multi_az") return v === true ? "multi-AZ" : null;
+        return typeof v === "string" && v ? v : null;
+      })
+      .filter((v): v is string => v !== null),
+    ...r.security_groups.map((g) => sgLabels[g] ?? g),
+  ];
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "load", label: "Load" },
+    { id: "cost", label: "Cost" },
+    { id: "attributes", label: "Attributes" },
+    { id: "why", label: "Why" },
+  ];
+  const unpricedItems = items.filter((i) => i.monthly === null).length;
   return (
-    <div>
-      <header className="flex items-start justify-between gap-3 px-4 py-3">
-        <div className="min-w-0">
-          <h2 ref={headingRef} tabIndex={-1} className="type-heading text-h2 text-ink">
-            {r.label}
-          </h2>
-          <p className="truncate font-mono text-caption text-ink-3">{r.address}</p>
-          {r.derived ? (
-            <p className="mt-1 text-caption text-ink-2">
-              Derived from {r.derived.parent}. Its cost stays in the parent.
-            </p>
+    <div className="px-[18px] pt-4 pb-6">
+      <header>
+        <div className="flex items-center gap-2">
+          <span className="tag">{serviceTag(r.type)}</span>
+          <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-ink-3">
+            {r.address}
+          </span>
+          {onClose ? (
+            <button
+              type="button"
+              aria-label="Close the inspector"
+              className="icon-btn -mr-2 size-7"
+              onClick={onClose}
+            >
+              <X aria-hidden size={14} />
+            </button>
           ) : null}
         </div>
-        {!r.derived && !r.free ? (
-          <Switch
-            checked={included}
-            disabled={!canEdit}
-            onChange={(on) => {
-              onToggle(r.address, on);
-            }}
-            label={included ? "Included" : "Excluded"}
-          />
+        <div className="mt-2 flex items-start justify-between gap-3">
+          <h2 ref={headingRef} tabIndex={-1} className="text-[21px] font-semibold text-ink">
+            {r.label}
+          </h2>
+          {!r.derived && !r.free ? (
+            <Switch
+              checked={included}
+              disabled={!canEdit}
+              onChange={(on) => {
+                onToggle(r.address, on);
+              }}
+              label={included ? "Included" : "Excluded"}
+            />
+          ) : null}
+        </div>
+        {r.derived ? (
+          <p className="mt-1 text-caption text-ink-2">
+            Derived from {r.derived.parent}. Its cost stays in the parent.
+          </p>
+        ) : null}
+        {chips.length ? (
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {chips.map((c) => (
+              <span key={c} className="badge">
+                {c}
+              </span>
+            ))}
+          </div>
         ) : null}
       </header>
-      <Section title="Settings">
-        <dl>
-          {Object.entries(r.attributes).map(([name, value]) => (
-            <AttributeRow
-              key={name}
-              type={r.type}
-              name={name}
-              value={value}
-              override={overrides[owner]?.[name]}
-              editableClass={canEdit && !r.derived && name === classAttr}
-              onChange={(v) => {
-                onOverride(owner, name, v);
-              }}
-            />
-          ))}
-        </dl>
-      </Section>
-      {dims.length ? (
-        <Section title="Load at peak">
-          <LoadTable
-            dimensions={dims}
-            selected={active?.dimension ?? null}
-            onSelect={setDimension}
-          />
-          {active?.capacity !== null && active?.benchmark ? (
-            <p className="mt-1.5 text-caption text-ink-3">
-              Capacity from {active.benchmark.label}.
+      <Tabs
+        idBase="inspector"
+        label="Inspector sections"
+        items={tabs}
+        value={tab}
+        onChange={setTab}
+        variant="underline"
+        className="mt-4"
+      />
+      <div role="tabpanel" id={panelId("inspector", tab)} aria-labelledby={tabId("inspector", tab)}>
+        {tab === "load" ? (
+          dims.length ? (
+            <>
+              <div className="flex items-end gap-5 pt-4">
+                <div>
+                  <p className="readout-k">Peak load</p>
+                  <p className={`readout-v text-hero ${band ? `t-${band}` : ""}`}>
+                    {peak === null ? "n/a" : percent(peak)}
+                  </p>
+                </div>
+                {breaks?.saturation_driver_value ? (
+                  <div className="pb-1">
+                    <p className="readout-k">Breaks at</p>
+                    <p className="fig text-[19px] font-semibold">
+                      {count(breaks.saturation_driver_value)} users
+                    </p>
+                  </div>
+                ) : null}
+                <span className="flex-1" />
+                {band ? <BandSwatch band={band} className="mb-1.5 size-7" /> : null}
+              </div>
+              <Section title="Load at peak, by dimension">
+                <LoadTable
+                  dimensions={dims}
+                  selected={active?.dimension ?? null}
+                  onSelect={setDimension}
+                />
+                {active?.capacity !== null && active?.benchmark ? (
+                  <p className="mt-2 text-caption text-ink-3">
+                    Capacity for {active.dimension} from {active.benchmark.label}.
+                  </p>
+                ) : null}
+              </Section>
+            </>
+          ) : (
+            <p className="pt-4 text-caption text-ink-3">
+              No load reaches this resource, or it has no capacity figure.
             </p>
-          ) : null}
-        </Section>
-      ) : null}
-      {active?.trace ? (
-        <Section title={`Why ${active.dimension} is at this level`}>
-          <ul
-            aria-label={`Derivation of ${active.dimension}`}
-            className="rounded-control bg-code-bg px-3 py-2.5 font-mono text-[11.5px] leading-relaxed"
+          )
+        ) : null}
+        {tab === "cost" ? (
+          <Section
+            title={`Monthly cost${
+              cost ? `, ${costTotal(cost.monthly, unpricedItems).text.toLowerCase()}` : ""
+            }`}
           >
-            <WhyTree node={active.trace} />
-          </ul>
-        </Section>
-      ) : null}
-      <Section
-        title={`Monthly cost${
-          cost
-            ? `, ${costTotal(cost.monthly, items.filter((i) => i.monthly === null).length).text.toLowerCase()}`
-            : ""
-        }`}
-      >
-        <LineItems items={items} />
-      </Section>
+            <LineItems items={items} />
+          </Section>
+        ) : null}
+        {tab === "attributes" ? (
+          <Section title="Settings, with where each value comes from">
+            <dl>
+              {Object.entries(r.attributes).map(([name, value]) => (
+                <AttributeRow
+                  key={name}
+                  type={r.type}
+                  name={name}
+                  value={value}
+                  override={overrides[owner]?.[name]}
+                  editableClass={canEdit && !r.derived && name === classAttr}
+                  onChange={(v) => {
+                    onOverride(owner, name, v);
+                  }}
+                />
+              ))}
+            </dl>
+          </Section>
+        ) : null}
+        {tab === "why" ? (
+          active?.trace ? (
+            <Section title={`Why ${active.dimension} is at this level`}>
+              <ul
+                aria-label={`Derivation of ${active.dimension}`}
+                className="code font-mono text-[11.5px] leading-relaxed whitespace-normal"
+              >
+                <WhyTree node={active.trace} />
+              </ul>
+            </Section>
+          ) : (
+            <p className="pt-4 text-caption text-ink-3">No load derivation for this resource.</p>
+          )
+        ) : null}
+      </div>
     </div>
   );
 });

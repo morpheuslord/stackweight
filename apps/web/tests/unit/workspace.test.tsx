@@ -23,7 +23,7 @@ vi.mock("next/navigation", () => ({
 describe("inspector", () => {
   const noop = () => undefined;
 
-  it("every attribute renders with its source badge", () => {
+  it("every attribute renders with its source badge", async () => {
     renderWithClient(
       <Inspector
         view={graph}
@@ -35,6 +35,7 @@ describe("inspector", () => {
         onToggle={noop}
       />,
     );
+    await userEvent.click(screen.getByRole("tab", { name: "Attributes" }));
     const db = graph.resources.find((r) => r.address === "aws_db_instance.main");
     for (const [name, value] of Object.entries(db?.attributes ?? {})) {
       const row = screen.getByText(name).parentElement as HTMLElement;
@@ -55,6 +56,7 @@ describe("inspector", () => {
         onToggle={noop}
       />,
     );
+    await userEvent.click(screen.getByRole("tab", { name: "Attributes" }));
     const picker = await screen.findByRole("combobox", { name: "instance_class" });
     expect(
       within(picker)
@@ -81,6 +83,7 @@ describe("inspector", () => {
         onToggle={noop}
       />,
     );
+    await userEvent.click(screen.getByRole("tab", { name: "Why" }));
     const tree = screen.getByRole("list", { name: "Derivation of writes/s" });
     expect(within(tree).getByText(/pgbench, db.t3.medium/)).toBeInTheDocument();
     const [action] = within(tree).getAllByRole("button", { name: /send_message\s*=/ });
@@ -120,6 +123,7 @@ describe("inspector", () => {
       "aria-checked",
       "false",
     );
+    await userEvent.click(screen.getAllByRole("tab", { name: "Cost" }).at(-1) as HTMLElement);
     expect(screen.getByText("Monthly cost, $0")).toBeInTheDocument();
   });
 });
@@ -160,7 +164,7 @@ describe("drivers panel", () => {
     const slider = screen.getByRole("slider", { name: "messages per user, logarithmic scale" });
     expect(slider).toHaveAttribute("aria-valuetext", "1 per users per second");
     expect(screen.getByTestId("per-second-messages_per_user")).toHaveTextContent(
-      "1,000 per second in total",
+      "Total 1,000 per second",
     );
     // The slider midpoint of 0.01..100 is 1 on a log scale, not 50.
     expect(slider).toHaveValue("500");
@@ -210,13 +214,14 @@ describe("workspace", () => {
       },
       { timeout: 3000 },
     );
-    expect(screen.getByText(/db primary writes\/s, 208%/)).toBeInTheDocument();
+    const first = () => screen.getByText(/db primary writes\/s,/).closest("span") as HTMLElement;
+    expect(first()).toHaveTextContent(/db primary writes\/s, 208%/);
     const peak = screen.getByLabelText("Peak factor");
     await userEvent.clear(peak);
     await userEvent.type(peak, "3");
     await waitFor(
       () => {
-        expect(screen.getByText(/db primary writes\/s, 313%/)).toBeInTheDocument();
+        expect(first()).toHaveTextContent(/db primary writes\/s, 313%/);
       },
       { timeout: 3000 },
     );

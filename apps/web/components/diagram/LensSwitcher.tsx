@@ -1,18 +1,19 @@
 "use client";
 
 import { Switch } from "@/components/ui/Switch";
-import { cn } from "@/lib/cn";
 import { LENS_LABEL, LENS_ORDER, type LensId } from "@/lib/lenses/types";
 
 interface LensSwitcherProps {
   active: LensId[];
   combine: boolean;
   onChange: (active: LensId[]) => void;
-  onCombineChange: (combine: boolean) => void;
 }
 
-/** One lens at a time, or several when Combine is on. Buttons report their state with aria-pressed. */
-export function LensSwitcher({ active, combine, onChange, onCombineChange }: LensSwitcherProps) {
+/**
+ * The view: one lens at a time, or several when Combine is on. A segmented control; buttons
+ * report their state with aria-pressed. Keys 1 to 4 switch lens from anywhere in the workspace.
+ */
+export function LensSwitcher({ active, combine, onChange }: LensSwitcherProps) {
   const press = (id: LensId) => {
     if (!combine) {
       onChange([id]);
@@ -22,40 +23,38 @@ export function LensSwitcher({ active, combine, onChange, onCombineChange }: Len
     onChange(next.length ? LENS_ORDER.filter((x) => next.includes(x)) : [id]);
   };
   return (
-    <div className="flex items-center gap-3">
-      <div
-        role="group"
-        aria-label="Lenses"
-        className="flex rounded-control border border-line-strong bg-surface p-0.5"
-      >
-        {LENS_ORDER.map((id) => {
-          const on = active.includes(id);
-          return (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={on}
-              onClick={() => {
-                press(id);
-              }}
-              className={cn(
-                "h-7 rounded-[4px] px-2.5 text-caption font-medium transition-colors",
-                on ? "bg-ink text-surface" : "text-ink-2 hover:bg-surface-3 hover:text-ink",
-              )}
-            >
-              {LENS_LABEL[id]}
-            </button>
-          );
-        })}
-      </div>
-      <Switch
-        checked={combine}
-        onChange={(c) => {
-          onCombineChange(c);
-          if (!c && active[0]) onChange([active[0]]);
-        }}
-        label="Combine"
-      />
+    <div role="group" aria-label="Lenses" className="seg">
+      {LENS_ORDER.map((id) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={active.includes(id)}
+          onClick={() => {
+            press(id);
+          }}
+        >
+          {LENS_LABEL[id]}
+        </button>
+      ))}
     </div>
+  );
+}
+
+/** Lets several lenses show at once. Turning it off keeps the first lens. */
+export function CombineSwitch({
+  active,
+  combine,
+  onChange,
+  onCombineChange,
+}: LensSwitcherProps & { onCombineChange: (combine: boolean) => void }) {
+  return (
+    <Switch
+      checked={combine}
+      onChange={(c) => {
+        onCombineChange(c);
+        if (!c && active[0]) onChange([active[0]]);
+      }}
+      label="Combine"
+    />
   );
 }

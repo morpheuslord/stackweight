@@ -29,12 +29,12 @@ export function DiagramSearch({
     if (hit) onFound(hit.address);
   };
   return (
-    <form role="search" onSubmit={submit} className="relative">
-      <Search
-        aria-hidden
-        size={14}
-        className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-3"
-      />
+    <form
+      role="search"
+      onSubmit={submit}
+      className={`input-wrap sm w-[230px] bg-surface shadow-[var(--shadow-1)] ${miss ? "err" : ""}`}
+    >
+      <Search aria-hidden size={14} />
       <input
         aria-label="Find a resource"
         aria-invalid={miss || undefined}
@@ -44,9 +44,10 @@ export function DiagramSearch({
           setQ(e.target.value);
           setMiss(false);
         }}
-        placeholder="Find a resource"
-        className="h-8 w-[220px] rounded-control border border-line-strong bg-surface pr-2 pl-8 text-caption text-ink placeholder:text-ink-3 aria-[invalid=true]:border-band-high"
+        placeholder="Jump to a resource"
+        data-diagram-search
       />
+      <kbd className="kbd">/</kbd>
       <datalist id={listId}>
         {resources.map((r) => (
           <option key={r.address} value={r.address}>

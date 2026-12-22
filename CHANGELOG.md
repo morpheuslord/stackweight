@@ -45,6 +45,17 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Changed
 
+- Web: the scan workspace in the new look. The instrument row carries the scenario, the view
+  (Load, Cost, Bottlenecks, Division), the monthly total with its range, coverage and the
+  first bottleneck, with Compare and Save as scenario; exports sit in a menu. Drivers show
+  their definition names with a log scale and decade ticks, the time profile as a bar chart,
+  and Reset and Edit definitions. The diagram has floating search, zoom and fold controls,
+  service tags on nodes and a floating legend; Division shows the flows from drivers through
+  actions to resources, each in the band colour of its resource. The inspector has Load,
+  Cost, Attributes and Why tabs and a peak-load readout. A status line counts resources,
+  free, unpriced and assumed items. Keys 1 to 4 switch view, / jumps to the search, and the
+  command palette lists every resource. Evaluation no longer dims text (which lowered its
+  contrast); a progress line shows instead.
 - Web: the projects page and the project overview follow the new sheets. Projects shows four
   readouts across projects (monthly with its range, hidden costs, weighted coverage, how many
   saturate at baseline), a filter, a show toggle and a sort; New project opens a dialog.

@@ -34,7 +34,7 @@ export function LoadEdge(props: EdgeProps<FlowEdge>) {
             style={{
               transform: `translate(-50%, -50%) translate(${String(labelX)}px, ${String(labelY)}px)`,
             }}
-            className="nodrag nopan pointer-events-none absolute rounded-chip bg-canvas px-1 text-[10px] font-medium whitespace-nowrap text-ink-2"
+            className="nodrag nopan pointer-events-none absolute rounded-[3px] border border-line-2 bg-surface px-1 font-mono text-[10px] whitespace-nowrap text-ink-2"
           >
             {style.label}
           </span>

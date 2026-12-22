@@ -21,6 +21,7 @@ import type { LensId } from "@/lib/lenses/types";
 import { ChipNodeView } from "./ChipNode";
 import { DiagramContext, type DiagramContextValue } from "./context";
 import { DiagramControls } from "./DiagramControls";
+import { DiagramSearch } from "./DiagramSearch";
 import { ExternalNodeView } from "./ExternalNode";
 import { GroupNodeView } from "./GroupNode";
 import { HullLayer } from "./HullLayer";
@@ -51,6 +52,8 @@ export interface DiagramProps {
   onOpen: () => void;
   deltas: DiagramContextValue["deltas"];
   toolbar: ReactNode;
+  /** Floating at the canvas foot: the legend. */
+  footer?: ReactNode;
 }
 
 function DiagramInner({
@@ -62,6 +65,7 @@ function DiagramInner({
   onOpen,
   deltas,
   toolbar,
+  footer,
 }: DiagramProps) {
   const flowApi = useReactFlow();
   const wrapper = useRef<HTMLDivElement>(null);
@@ -189,20 +193,6 @@ function DiagramInner({
   return (
     <DiagramContext.Provider value={ctx}>
       <div className="flex h-full min-h-0 flex-col">
-        <div className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-3 py-2">
-          {toolbar}
-          <DiagramControls
-            resources={view.resources}
-            onFound={jumpTo}
-            anyCollapsed={collapsed.size > 0}
-            onToggleZones={() => {
-              const zones = flow.nodes
-                .filter((n) => n.type === "group" && n.data.kind === "zone")
-                .map((n) => n.id);
-              setCollapsed((s) => (s.size ? new Set() : new Set(zones)));
-            }}
-          />
-        </div>
         <div
           ref={wrapper}
           onKeyDownCapture={onKeyDown}
@@ -210,6 +200,31 @@ function DiagramInner({
           aria-label="Infrastructure diagram. Arrow keys move between resources, Enter opens the inspector, Escape clears the selection."
           role="region"
         >
+          <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap items-start gap-2">
+            <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+              <DiagramSearch resources={view.resources} onFound={jumpTo} />
+              {toolbar}
+            </div>
+            <span className="flex-1" />
+            <div className="pointer-events-auto">
+              <DiagramControls
+                anyCollapsed={collapsed.size > 0}
+                onToggleZones={() => {
+                  const zones = flow.nodes
+                    .filter((n) => n.type === "group" && n.data.kind === "zone")
+                    .map((n) => n.id);
+                  setCollapsed((s) => (s.size ? new Set() : new Set(zones)));
+                }}
+              />
+            </div>
+          </div>
+          {footer ? (
+            <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-end">
+              <div className="pointer-events-auto rounded-control border border-line-2 bg-surface px-3 py-2 shadow-[var(--shadow-1)]">
+                {footer}
+              </div>
+            </div>
+          ) : null}
           {laid ? null : (
             <p
               role="status"
