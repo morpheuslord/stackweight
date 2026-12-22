@@ -65,7 +65,7 @@ class LoginStart:
     """Where to send the browser, and the value of the cookie that binds the attempt to it."""
 
     url: str
-    browser_secret: str
+    browser_binding: str
 
 
 def _pkce_challenge(verifier: str) -> str:
@@ -109,9 +109,9 @@ class OidcService:
         discovery = await self._discover()
         state, nonce = new_token(), new_token()
         verifier = secrets.token_urlsafe(64)
-        browser_secret = new_token()
+        browser_binding = new_token()
         pending = _PendingLogin(
-            nonce=nonce, code_verifier=verifier, browser_hash=hash_token(browser_secret)
+            nonce=nonce, code_verifier=verifier, browser_hash=hash_token(browser_binding)
         )
         await self._redis.set(
             _STATE_KEY + hash_token(state), pending.model_dump_json(), ex=STATE_TTL_SECONDS
@@ -127,7 +127,7 @@ class OidcService:
             "code_challenge_method": "S256",
         }
         url = httpx.URL(str(discovery["authorization_endpoint"]), params=params)
-        return LoginStart(url=str(url), browser_secret=browser_secret)
+        return LoginStart(url=str(url), browser_binding=browser_binding)
 
     async def finish(
         self,
@@ -136,7 +136,7 @@ class OidcService:
         state: str | None,
         code: str | None,
         error: str | None,
-        browser_secret: str | None,
+        browser_binding: str | None,
     ) -> User:
         """Complete a sign-in and return the matching user.
 
@@ -145,13 +145,13 @@ class OidcService:
                 refused; the ID token is not valid; the email is not verified; or no account
                 matches and sign-up is not allowed.
         """
-        pending = await self._take_state(state, browser_secret)
+        pending = await self._take_state(state, browser_binding)
         if error is not None or not code:
             raise OidcError("provider_error", "the provider returned an error")
         claims = await self._exchange(code, pending)
         return await self._user_for(db, claims)
 
-    async def _take_state(self, state: str | None, browser_secret: str | None) -> _PendingLogin:
+    async def _take_state(self, state: str | None, browser_binding: str | None) -> _PendingLogin:
         if not state or len(state) > 128:
             raise OidcError("invalid_state", "missing state")
         raw = await self._redis.getdel(_STATE_KEY + hash_token(state))
@@ -161,7 +161,9 @@ class OidcService:
             pending = _PendingLogin.model_validate_json(raw)
         except ValidationError as exc:
             raise OidcError("invalid_state", "corrupt state") from exc
-        if not browser_secret or not tokens_equal(hash_token(browser_secret), pending.browser_hash):
+        if not browser_binding or not tokens_equal(
+            hash_token(browser_binding), pending.browser_hash
+        ):
             raise OidcError("invalid_state", "state belongs to another browser")
         return pending
 

@@ -36,13 +36,18 @@ def _service(services: AppServices) -> OidcService:
     return services.oidc
 
 
-def _seal_browser_secret(services: AppServices, secret: str) -> str:
-    """Encrypt the flow's browser secret for its cookie, so the cookie never holds it in clear."""
-    return services.secret_box.seal(secret.encode()).decode()
+def _seal_browser_binding(services: AppServices, binding: str) -> str:
+    """Encrypt the flow's random browser binding value for its cookie.
+
+    The value is a one-time random string that ties the callback to the browser that started
+    the sign-in; the server stores only its hash. It is still sealed with the server's Fernet
+    keys, so the cookie never carries it in clear.
+    """
+    return services.secret_box.seal(binding.encode()).decode()
 
 
-def _open_browser_secret(services: AppServices, sealed: str | None) -> str | None:
-    """Return the browser secret from its cookie, or ``None`` when it is missing or altered."""
+def _open_browser_binding(services: AppServices, sealed: str | None) -> str | None:
+    """Return the browser binding from its cookie, or ``None`` when it is missing or altered."""
     if not sealed:
         return None
     try:
@@ -62,7 +67,7 @@ async def login(services: Services) -> RedirectResponse:
     response = RedirectResponse(start.url, status_code=302)
     response.set_cookie(
         STATE_COOKIE,
-        _seal_browser_secret(services, start.browser_secret),
+        _seal_browser_binding(services, start.browser_binding),
         max_age=STATE_TTL_SECONDS,
         path=COOKIE_PATH,
         secure=True,
@@ -93,7 +98,7 @@ async def callback(
             state=state,
             code=code,
             error=error,
-            browser_secret=_open_browser_secret(services, sw_oidc),
+            browser_binding=_open_browser_binding(services, sw_oidc),
         )
     except OidcError as exc:
         await db.rollback()
