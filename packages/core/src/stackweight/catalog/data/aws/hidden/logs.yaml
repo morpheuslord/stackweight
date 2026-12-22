@@ -1,6 +1,7 @@
 # Log ingestion charged where the logs come from. Archived storage is priced on the log
 # group (aws_cloudwatch_log_group), so ingestion and storage are not counted twice.
 - id: aws.cloudwatch_logs
+  title: CloudWatch log ingestion
   provider: aws
   scope: resource
   applies_to: [aws_lambda_function, aws_ecs_task_definition, aws_api_gateway_stage, aws_flow_log]

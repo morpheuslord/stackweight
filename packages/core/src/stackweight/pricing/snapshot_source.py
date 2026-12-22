@@ -122,6 +122,34 @@ class SnapshotPriceSource:
             and filters_match(row.attributes, query.filters)
         ]
 
+    def attribute_values(
+        self,
+        provider: str,
+        service: str,
+        key: str,
+        *,
+        region: str | None,
+        filters: Mapping[str, str],
+        limit: int,
+    ) -> list[str]:
+        """Return the distinct values of one price attribute, sorted, at most ``limit``.
+
+        ``key`` ``region`` lists the regions; ``region`` keeps only that region's rows.
+        """
+        values: set[str] = set()
+        for (row_provider, row_service, row_region, _term), rows in self._rows.items():
+            if row_provider != provider or row_service != service:
+                continue
+            if region is not None and row_region != region:
+                continue
+            for row in rows:
+                if not filters_match(row.attributes, filters):
+                    continue
+                value = row_region if key == "region" else row.attributes.get(key)
+                if value:
+                    values.add(value)
+        return sorted(values)[:limit]
+
     def snapshot_id(self, provider: str) -> str:
         """Return the id of ``provider``'s snapshot.
 

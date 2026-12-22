@@ -231,6 +231,7 @@ class HiddenRule(_Model):
 
     Attributes:
         id: Unique rule id, such as ``aws.public_ipv4``.
+        title: A short name for lists, such as ``Public IPv4 addresses``.
         provider: The cloud provider.
         scope: ``resource`` rules run per resource; ``flow`` rules run per data flow.
         applies_to: Resource types; for ``flow`` scope, source types or ``"*"``.
@@ -241,6 +242,7 @@ class HiddenRule(_Model):
     """
 
     id: RuleId
+    title: str | None = Field(default=None, min_length=1, max_length=60)
     provider: ProviderName
     scope: Literal["resource", "flow"]
     applies_to: list[str] = Field(min_length=1)

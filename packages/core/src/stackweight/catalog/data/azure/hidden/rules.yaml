@@ -1,5 +1,6 @@
 # Hidden Azure charges. Price filters use the Azure Retail Prices API field names.
 - id: azure.public_ip
+  title: Public IP addresses
   provider: azure
   scope: resource
   applies_to: [azurerm_kubernetes_cluster, azurerm_linux_virtual_machine_scale_set]
@@ -30,6 +31,7 @@
     azurerm_public_ip are priced by their own cost model.
   reference: https://azure.microsoft.com/en-us/pricing/details/ip-addresses/
 - id: azure.bandwidth_egress
+  title: Internet egress
   provider: azure
   scope: flow
   applies_to: ["*"]
@@ -49,6 +51,7 @@
     zones in one region, so inter-zone flows add nothing here.
   reference: https://azure.microsoft.com/en-us/pricing/details/bandwidth/
 - id: azure.log_analytics_ingestion
+  title: Log Analytics ingestion
   provider: azure
   scope: resource
   applies_to: [azurerm_monitor_diagnostic_setting]
@@ -68,6 +71,7 @@
     per GB ingested by the workspace, on top of the resource it watches.
   reference: https://azure.microsoft.com/en-us/pricing/details/monitor/
 - id: azure.managed_disk_os
+  title: OS managed disks
   provider: azure
   scope: resource
   applies_to: [azurerm_linux_virtual_machine, azurerm_windows_virtual_machine, azurerm_linux_virtual_machine_scale_set]

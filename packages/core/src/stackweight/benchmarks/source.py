@@ -208,6 +208,12 @@ class LayeredBenchmarks:
         self._project = LibraryBenchmarks(project_entries)
         self._base = base
 
+    @property
+    def entries(self) -> list[BenchmarkEntry]:
+        """The project's entries, then the base's when the base can list them."""
+        base = getattr(self._base, "entries", None)
+        return self._project.entries + (list(base) if isinstance(base, list) else [])
+
     def lookup(
         self, resource: Resource, dimension: Dimension, spec: InstanceSpec | None
     ) -> CapacityFigure | Unknown:

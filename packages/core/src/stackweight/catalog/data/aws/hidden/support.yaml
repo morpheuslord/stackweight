@@ -2,6 +2,7 @@
 # The version lists follow the providers' release calendars as of 2026-12-19; update them
 # when a version leaves standard support.
 - id: aws.eks_extended_support
+  title: EKS extended support
   provider: aws
   scope: resource
   applies_to: [aws_eks_cluster]
@@ -19,6 +20,7 @@
     rate for its control plane, several times the standard rate.
   reference: https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html
 - id: aws.rds_extended_support
+  title: RDS extended support
   provider: aws
   scope: resource
   applies_to: [aws_db_instance, aws_rds_cluster_instance]

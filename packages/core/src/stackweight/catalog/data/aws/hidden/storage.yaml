@@ -1,5 +1,6 @@
 # Storage implied by other resources: root volumes and backup snapshots.
 - id: aws.ebs_root_volumes
+  title: EBS root volumes
   provider: aws
   scope: resource
   applies_to: [aws_instance]
@@ -19,6 +20,7 @@
     the code never declares it.
   reference: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/RootDeviceStorage.html
 - id: aws.ebs_snapshots
+  title: EBS snapshots
   provider: aws
   scope: resource
   applies_to: [aws_backup_plan, aws_dlm_lifecycle_policy]

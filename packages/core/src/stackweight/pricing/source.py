@@ -6,8 +6,9 @@ with PostgreSQL; tests use a fixture source; the CLI can back it with a snapshot
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from decimal import Decimal
-from typing import Literal, Protocol, Self
+from typing import Literal, Protocol, Self, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -106,4 +107,25 @@ class PriceSource(Protocol):
 
     def instance_spec(self, provider: str, instance_type: str, region: str) -> InstanceSpec | None:
         """Return the published size of ``instance_type`` in ``region``, or ``None``."""
+        ...
+
+
+@runtime_checkable
+class ValueLister(Protocol):
+    """A price source that can also list the distinct values of one price attribute."""
+
+    def attribute_values(
+        self,
+        provider: str,
+        service: str,
+        key: str,
+        *,
+        region: str | None,
+        filters: Mapping[str, str],
+        limit: int,
+    ) -> list[str]:
+        """Return the distinct values of ``key`` in rows that match, sorted, at most ``limit``.
+
+        ``key`` ``region`` lists regions; ``region`` keeps only that region's rows.
+        """
         ...

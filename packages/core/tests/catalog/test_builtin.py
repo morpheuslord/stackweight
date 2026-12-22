@@ -160,6 +160,12 @@ def test_every_hidden_rule_in_spec_exists(catalog: Catalog) -> None:
     assert ids >= SPEC_HIDDEN_RULE_IDS
 
 
+def test_every_hidden_rule_has_a_short_title(catalog: Catalog) -> None:
+    rules = catalog.hidden_rules()
+    assert rules
+    assert all(r.title and len(r.title) <= 60 for r in rules)
+
+
 def test_plan_cost_models_exist(catalog: Catalog) -> None:
     assert {t for t in PLAN_COST_MODELS if catalog.cost_model(t) is None} == set()
     assert catalog.is_free("aws_ec2_transit_gateway")

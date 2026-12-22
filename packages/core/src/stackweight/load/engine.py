@@ -122,6 +122,11 @@ class LoadEngine:
         self._benchmarks = benchmarks
         self._prices = prices
 
+    @property
+    def benchmarks(self) -> BenchmarkSource:
+        """Where capacities come from."""
+        return self._benchmarks
+
     def route(
         self,
         graph: StackGraph,

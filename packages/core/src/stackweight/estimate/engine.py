@@ -20,6 +20,7 @@ output, byte for byte, when serialised with sorted keys.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from decimal import Decimal
 from typing import Any
 
 from stackweight.catalog import Catalog
@@ -42,6 +43,7 @@ from stackweight.estimate.inputs import (
     usage_activation,
 )
 from stackweight.estimate.model import (
+    ZERO,
     Estimate,
     Flow,
     LineItem,
@@ -175,6 +177,29 @@ class EstimateEngine:
             snapshot_ids=dict(sorted(snapshot_ids.items())),
             display=display,
         )
+
+    def resource_cost(
+        self, resource: Resource, graph: EstimateGraph, usage: UsageMap
+    ) -> tuple[ResourceState, Decimal | None, str | None]:
+        """Price one resource on its own, without hidden-cost rules or adjustments.
+
+        ``resource`` may differ from the graph's copy at its address (another machine type,
+        say); its region and zone are still read from the graph.
+
+        Args:
+            resource: The resource to price.
+            graph: The graph the resource sits in.
+            usage: Monthly usage figures per address.
+
+        Returns:
+            The resource's state, its monthly cost (``None`` when unpriced) and the reason
+            it is unpriced, free or excluded.
+        """
+        state, reason, priced = self._resource(resource, graph, usage, frozenset())
+        if state is ResourceState.UNPRICED:
+            return state, None, reason
+        total = sum((pc.item.monthly_usd or ZERO for pc in priced), ZERO)
+        return state, total, reason
 
     def _resource(
         self,

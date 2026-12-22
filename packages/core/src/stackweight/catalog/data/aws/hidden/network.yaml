@@ -1,6 +1,7 @@
 # Hidden network charges: public IPv4 addresses, NAT processing, data transfer and load
 # balancer capacity units. Price filters use the AWS Price List API attribute names.
 - id: aws.public_ipv4
+  title: Public IPv4 addresses
   provider: aws
   scope: resource
   applies_to: [aws_instance, aws_lb]
@@ -28,6 +29,7 @@
     priced by their own cost model, so a NAT gateway's address is counted there.
   reference: https://aws.amazon.com/vpc/pricing/
 - id: aws.nat_data_processing
+  title: NAT gateway processing
   provider: aws
   scope: flow
   applies_to: ["*"]
@@ -47,6 +49,7 @@
     amount comes from the data flows that pass through it.
   reference: https://aws.amazon.com/vpc/pricing/
 - id: aws.cross_az_transfer
+  title: Cross-zone transfer
   provider: aws
   scope: flow
   applies_to: ["*"]
@@ -66,6 +69,7 @@
     once leaving the source zone and once entering the target zone.
   reference: https://aws.amazon.com/ec2/pricing/on-demand/#Data_Transfer_within_the_same_AWS_Region
 - id: aws.internet_egress
+  title: Internet egress
   provider: aws
   scope: flow
   applies_to: ["*"]
@@ -85,6 +89,7 @@
     priced by its own cost model.
   reference: https://aws.amazon.com/ec2/pricing/on-demand/#Data_Transfer
 - id: aws.lb_capacity_units
+  title: Load balancer capacity units
   provider: aws
   scope: resource
   applies_to: [aws_lb]

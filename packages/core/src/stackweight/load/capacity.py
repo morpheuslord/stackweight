@@ -39,6 +39,7 @@ __all__ = [
     "CapacityGraph",
     "Utilisation",
     "band_of",
+    "capacity_for",
     "instance_spec_of",
     "utilisation",
 ]
@@ -130,6 +131,43 @@ def _ratio(demand: float, capacity: float) -> float | None:
     return value if math.isfinite(value) else None
 
 
+def capacity_for(
+    resource: Resource,
+    dimension: str,
+    spec: InstanceSpec | None,
+    benchmarks: BenchmarkSource,
+) -> CapacityFigure | str:
+    """Return the capacity of ``resource`` on ``dimension``, or the reason there is none.
+
+    Args:
+        resource: The resource, as the graph holds it (or a copy with another machine type).
+        dimension: The capacity dimension.
+        spec: The published size of its machine type (:func:`instance_spec_of`), if known.
+        benchmarks: Where capacities come from.
+    """
+    if dimension not in Dimension.__members__.values():
+        return f"no benchmarks for the custom dimension {dimension}"
+    dim = Dimension(dimension)
+    if dim is Dimension.STORAGE_BYTES:
+        return "storage growth per month is not compared with a capacity"
+    if isinstance(benchmarks, _Explains):
+        found = benchmarks.lookup(resource, dim, spec)
+    else:
+        found = benchmarks.capacity(resource, dim, spec) or Unknown.of(
+            f"no benchmark for {resource.type} on {dim.value}"
+        )
+    if isinstance(found, Unknown):
+        return found.reason_text()
+    expected = DIMENSION_UNITS[dim]
+    if found.unit != expected:
+        return f"benchmark {found.entry_id} is in {found.unit}; demand is in {expected}"
+    return found
+
+
+_SIZED: Final = frozenset(d.value for d in Dimension if d is not Dimension.STORAGE_BYTES)
+"""Dimensions whose capacity lookup may read the instance size."""
+
+
 class _Lookup:
     """Capacity lookups for one graph, caching instance sizes per address."""
 
@@ -146,27 +184,12 @@ class _Lookup:
         resource = self.graph.resources.get(address)
         if resource is None:
             return f"{address} is not in the graph"
-        if dimension not in Dimension.__members__.values():
-            return f"no benchmarks for the custom dimension {dimension}"
-        dim = Dimension(dimension)
-        if dim is Dimension.STORAGE_BYTES:
-            return "storage growth per month is not compared with a capacity"
+        if dimension not in _SIZED:
+            return capacity_for(resource, dimension, None, self.benchmarks)
         if address not in self.specs:
             region = self.graph.region_of(address)
             self.specs[address] = instance_spec_of(resource, region, self.prices)
-        spec = self.specs[address]
-        if isinstance(self.benchmarks, _Explains):
-            found = self.benchmarks.lookup(resource, dim, spec)
-        else:
-            found = self.benchmarks.capacity(resource, dim, spec) or Unknown.of(
-                f"no benchmark for {resource.type} on {dim.value}"
-            )
-        if isinstance(found, Unknown):
-            return found.reason_text()
-        expected = DIMENSION_UNITS[dim]
-        if found.unit != expected:
-            return f"benchmark {found.entry_id} is in {found.unit}; demand is in {expected}"
-        return found
+        return capacity_for(resource, dimension, self.specs[address], self.benchmarks)
 
 
 def utilisation(

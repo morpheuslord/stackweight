@@ -31,10 +31,18 @@ from stackweight.load.division import division_costs, usage_from_load
 from stackweight.load.engine import LoadEngine, LoadResult
 from stackweight.load.sweep import Sweep, run_sweep, sweep_scales
 from stackweight.load.trace import TraceStore
+from stackweight.load.upsize import (
+    DEFAULT_TARGET,
+    ClassSuggestion,
+    class_attribute,
+    listed_classes,
+    suggest_class,
+)
 from stackweight.models.parsed_stack import ParsedStack
+from stackweight.models.resource import Resource
 from stackweight.pricing.source import PriceSource
 from stackweight.scenario.apply import apply_scenario
-from stackweight.scenario.model import Scenario
+from stackweight.scenario.model import Scenario, ScenarioError
 
 __all__ = [
     "Evaluation",
@@ -193,6 +201,60 @@ class Evaluator:
             sweep=sweep,
             input_hash=digest,
             duration_ms=round((time.perf_counter() - started) * 1000),
+        )
+
+    def suggest_class(
+        self,
+        stack: ParsedStack,
+        scenario: Scenario,
+        definitions: CompiledDefinitions,
+        address: str,
+        *,
+        dimension: str | None = None,
+        target: float = DEFAULT_TARGET,
+        usage: UsageMap | None = None,
+    ) -> ClassSuggestion:
+        """Suggest a bigger instance class for ``address`` under ``scenario``.
+
+        See :mod:`stackweight.load.upsize`. Class names are read from the price source when
+        it can list them, and from the benchmark entries.
+
+        Raises:
+            ScenarioError: When the scenario does not fit the stack or ``address`` is not in
+                its graph.
+        """
+        graph, excluded = apply_scenario(stack, scenario, self._catalog)
+        resource = graph.resources.get(address)
+        if resource is None:
+            msg = f"no resource at {address}"
+            raise ScenarioError(msg)
+        routed, utils = self._load.route(
+            graph, definitions, scenario.load_inputs, excluded, TraceStore()
+        )
+        loaded = usage_from_load(routed, graph, self._catalog)
+        merged = merge_usage({a: dict(k) for a, k in loaded.items()}, usage)
+        region = graph.region_of(address)
+        found = class_attribute(resource)
+        listed = (
+            listed_classes(self._catalog, self._prices, resource, found[0], region)
+            if found is not None
+            else []
+        )
+
+        def price_of(candidate: Resource) -> tuple[Decimal | None, str | None]:
+            _, monthly, reason = self._estimate.resource_cost(candidate, graph, merged)
+            return monthly, reason
+
+        return suggest_class(
+            resource,
+            region,
+            [u for u in utils if u.address == address],
+            listed,
+            self._load.benchmarks,
+            self._prices,
+            price_of,
+            dimension=dimension,
+            target=target,
         )
 
     def _sweep(

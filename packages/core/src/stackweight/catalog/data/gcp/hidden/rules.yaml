@@ -1,5 +1,6 @@
 # Hidden Google Cloud charges. Price filters use the Cloud Billing Catalog API SKU fields.
 - id: gcp.external_ip
+  title: External IP addresses
   provider: gcp
   scope: resource
   applies_to: [google_compute_instance]
@@ -20,6 +21,7 @@
     are covered by the forwarding rule's charge.
   reference: https://cloud.google.com/vpc/network-pricing#ipaddress
 - id: gcp.egress
+  title: Internet egress
   provider: gcp
   scope: flow
   applies_to: ["*"]
@@ -50,6 +52,7 @@
     the same region.
   reference: https://cloud.google.com/vpc/network-pricing
 - id: gcp.cloud_logging_ingestion
+  title: Cloud Logging ingestion
   provider: gcp
   scope: resource
   applies_to: [google_container_cluster, google_cloud_run_v2_service, google_cloudfunctions2_function, google_compute_instance]
@@ -71,6 +74,7 @@
     write logs by default. The free allotment is shared by the whole project.
   reference: https://cloud.google.com/stackdriver/pricing
 - id: gcp.boot_disks
+  title: Boot disks
   provider: gcp
   scope: resource
   applies_to: [google_compute_instance]
