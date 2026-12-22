@@ -46,5 +46,33 @@ jobs:
           push: false
           cache-from: type=gha,scope=web
           cache-to: type=gha,scope=web,mode=max
+      # The same Trivy gate as the release (release.yml), so a fixable HIGH or CRITICAL finding
+      # shows up on main before a version tag fails on it. Findings are printed in the log.
+      - name: Trivy scan of the server image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: stackweight-server:smoke
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: sarif
+          output: trivy-server.sarif
+          limit-severities-for-sarif: true
+      - name: Trivy scan of the web image
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: stackweight-web:smoke
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: sarif
+          output: trivy-web.sarif
+          limit-severities-for-sarif: true
+      - name: List the Trivy findings
+        if: ${{ !cancelled() }}
+        run: tools/ci/sarif-summary.sh trivy-server.sarif trivy-web.sarif
       - name: Compose smoke test
         run: tools/ci/compose-smoke.sh stackweight-server:smoke stackweight-web:smoke
