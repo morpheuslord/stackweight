@@ -1,5 +1,5 @@
 import type { LineItem } from "@/lib/api/types";
-import { money } from "@/lib/format";
+import { costTotal, money } from "@/lib/format";
 import { SourceBadge } from "./SourceBadge";
 
 /** Cost line items of one resource; hidden-cost items say so. */
@@ -10,7 +10,11 @@ export function LineItems({ items }: { items: LineItem[] }) {
         No cost lines. The cost sits in the parent resource.
       </p>
     );
-  const total = items.reduce((s, i) => s + (i.monthly ?? 0), 0);
+  const total = costTotal(
+    items.reduce((s, i) => s + (i.monthly ?? 0), 0),
+    items.filter((i) => i.monthly === null).length,
+    { cents: true },
+  );
   return (
     <table className="w-full text-caption">
       <caption className="sr-only">Monthly cost lines</caption>
@@ -40,8 +44,15 @@ export function LineItems({ items }: { items: LineItem[] }) {
           </tr>
         ))}
         <tr className="border-t border-line-strong font-semibold">
-          <td className="py-1.5">Total</td>
-          <td className="tnum py-1.5 text-right">{money(total, { cents: true })}</td>
+          <td className="py-1.5">
+            Total
+            {total.note ? (
+              <span className="block font-normal text-band-mid">{total.note}</span>
+            ) : null}
+          </td>
+          <td className="tnum py-1.5 text-right" data-testid="line-items-total">
+            {total.text}
+          </td>
         </tr>
       </tbody>
     </table>

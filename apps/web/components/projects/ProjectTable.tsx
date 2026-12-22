@@ -5,7 +5,7 @@ import { RangeRule } from "@/components/ui/RangeRule";
 import { Ring } from "@/components/ui/Ring";
 import type { Project } from "@/lib/api/types";
 import { bandOf } from "@/lib/lenses/bands";
-import { ago, money, percent } from "@/lib/format";
+import { ago, percent, costTotal } from "@/lib/format";
 import { now } from "@/lib/now";
 
 /** The band of the top bottleneck; unbounded or unknown utilisation reads as high. */
@@ -61,7 +61,14 @@ export function ProjectTable({ org, projects }: { org: string; projects: Project
               <td className="px-4 py-4 align-top">
                 {p.baseline ? (
                   <>
-                    <span className="type-figure text-h2">{money(p.baseline.monthly)}</span>
+                    <span className="type-figure text-h2">
+                      {costTotal(p.baseline.monthly, p.baseline.unpriced).text}
+                    </span>
+                    {costTotal(p.baseline.monthly, p.baseline.unpriced).note ? (
+                      <span className="block text-micro font-medium text-band-mid">
+                        {costTotal(p.baseline.monthly, p.baseline.unpriced).note}
+                      </span>
+                    ) : null}
                     <RangeRule
                       low={p.baseline.range.low}
                       expected={p.baseline.monthly}

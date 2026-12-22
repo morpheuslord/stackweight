@@ -2,7 +2,7 @@ import { BandSwatch } from "@/components/ui/BandSwatch";
 import { RangeRule } from "@/components/ui/RangeRule";
 import { Readout } from "@/components/ui/Readout";
 import type { Project } from "@/lib/api/types";
-import { money, percent } from "@/lib/format";
+import { money, percent, costTotal } from "@/lib/format";
 
 /** The baseline at a glance: four readouts in one strip, split by hairlines. */
 export function ProjectStats({ baseline }: { baseline: NonNullable<Project["baseline"]> }) {
@@ -12,7 +12,15 @@ export function ProjectStats({ baseline }: { baseline: NonNullable<Project["base
       className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-line bg-line lg:grid-cols-4"
     >
       <div className="bg-surface px-5 py-4">
-        <Readout label="Monthly estimate, baseline" value={money(baseline.monthly)} />
+        <Readout
+          label="Monthly estimate, baseline"
+          value={costTotal(baseline.monthly, baseline.unpriced).text}
+        />
+        {costTotal(baseline.monthly, baseline.unpriced).note ? (
+          <span className="block text-micro font-medium text-band-mid">
+            {costTotal(baseline.monthly, baseline.unpriced).note}
+          </span>
+        ) : null}
         <RangeRule
           low={baseline.range.low}
           expected={baseline.monthly}

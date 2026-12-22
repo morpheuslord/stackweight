@@ -8,6 +8,23 @@ export function money(n: number | null | undefined, opts: { cents?: boolean } = 
   return `$${opts.cents ? two.format(n) : whole.format(Math.round(n))}`;
 }
 
+/**
+ * A monthly total that may have unpriced items in it. A sum of only the priced items is never
+ * shown as the whole cost: with nothing priced it reads "Unknown", and with some items
+ * unpriced the note says the figure is partial and how many items are missing.
+ */
+export function costTotal(
+  total: number | null | undefined,
+  unpriced: number,
+  opts: { cents?: boolean } = {},
+): { text: string; note: string | null } {
+  const items = unpriced === 1 ? "1 item" : `${count(unpriced)} items`;
+  if (unpriced > 0 && (total === null || total === undefined || total <= 0))
+    return { text: "Unknown", note: `${items} not priced` };
+  if (unpriced > 0) return { text: money(total, opts), note: `Partial: ${items} not priced` };
+  return { text: money(total, opts), note: null };
+}
+
 export function moneyCompact(n: number): string {
   if (Math.abs(n) >= 1000) return `$${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k`;
   return money(n);

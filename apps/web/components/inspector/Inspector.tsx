@@ -4,7 +4,7 @@ import { forwardRef, useState, type ReactNode } from "react";
 import { Switch } from "@/components/ui/Switch";
 import type { Evaluation, GraphView, JSONValue } from "@/lib/api/types";
 import { CLASS_ATTRIBUTES } from "@/lib/diagram/classes";
-import { money } from "@/lib/format";
+import { costTotal } from "@/lib/format";
 import { AttributeRow } from "./AttributeRow";
 import { LineItems } from "./LineItems";
 import { LoadTable } from "./LoadTable";
@@ -125,7 +125,13 @@ export const Inspector = forwardRef<HTMLHeadingElement, InspectorProps>(function
           </ul>
         </Section>
       ) : null}
-      <Section title={`Monthly cost${cost ? `, ${money(cost.monthly)}` : ""}`}>
+      <Section
+        title={`Monthly cost${
+          cost
+            ? `, ${costTotal(cost.monthly, items.filter((i) => i.monthly === null).length).text.toLowerCase()}`
+            : ""
+        }`}
+      >
         <LineItems items={items} />
       </Section>
     </div>

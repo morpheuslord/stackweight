@@ -7,7 +7,7 @@ import { RangeRule } from "@/components/ui/RangeRule";
 import { Ring } from "@/components/ui/Ring";
 import type { Bottleneck, Evaluation, GraphView, Scenario } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
-import { count, money, percent } from "@/lib/format";
+import { costTotal, count, percent } from "@/lib/format";
 import { bandOf } from "@/lib/lenses/bands";
 import { CompareToggle } from "./CompareToggle";
 
@@ -48,6 +48,7 @@ function saturation(b: Bottleneck): string {
 /** Scenario selection, compare, and the three readouts: total with range, coverage, first bottleneck. */
 export function ScenarioBar(p: ScenarioBarProps) {
   const est = p.evaluation?.estimate;
+  const total = est ? costTotal(est.total_monthly, est.coverage.unpriced) : null;
   const first = p.evaluation?.load.bottlenecks[0];
   const firstLabel = first
     ? (p.view?.resources.find((r) => r.address === first.address)?.label ?? first.address)
@@ -87,9 +88,14 @@ export function ScenarioBar(p: ScenarioBarProps) {
         <div className="border-l border-line pl-6">
           <span className="text-caption text-ink-3">Monthly</span>
           <span className="type-figure block text-h1" data-testid="monthly-total">
-            {est ? money(est.total_monthly) : "…"}
+            {total ? total.text : "…"}
           </span>
-          {est ? (
+          {total?.note ? (
+            <span className="block text-micro font-medium text-band-mid" data-testid="monthly-note">
+              {total.note}
+            </span>
+          ) : null}
+          {est && total?.text !== "Unknown" ? (
             <RangeRule
               low={est.range.low}
               expected={est.total_monthly}
