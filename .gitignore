@@ -48,6 +48,11 @@ docs/superpowers/
 .aider*
 .codex/
 .agents/
+# Agent skill packs stay local and are never committed.
+skills/
+.skills/
+.codex/
+.cursor/
 CLAUDE.md
 AGENTS.md
 GEMINI.md
