@@ -8,6 +8,16 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+### Added
+
+- Outgoing mail through Gmail (an app password on `smtp.gmail.com`), the Resend HTTP API or
+  any SMTP server, picked with `MAIL_PROVIDER` (`none`, `smtp`, `gmail`, `resend`), with
+  `MAIL_FROM`, `SMTP_SECURITY` (`starttls`, `tls`, `none`) and `RESEND_API_KEY` (or
+  `RESEND_API_KEY_FILE`). Settings from older releases still work. The server refuses to
+  start when a provider is missing a setting. `GET /api/v1/admin/mail` shows the provider,
+  `POST /api/v1/admin/mail/test` and `stackweight-server mail test` send a test message.
+  New page: Deploy, Email. The Komodo stack passes the mail settings through.
+
 ### Fixed
 
 - A fresh installation had no prices until the first nightly refresh, so every cost line was

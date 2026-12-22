@@ -79,17 +79,32 @@ set. Setting only some of them is an error.
 
 ## Outgoing mail
 
-Mail is sent when `SMTP_HOST` and `SMTP_FROM` are set. Without them, invitation links are
-returned to the administrator who created the invitation.
+Mail carries invitations, password reset links and test messages. `MAIL_PROVIDER` picks the
+service; [Email](../deploy/email.md) has setup steps for each one. Without mail, invitation
+links are returned to the administrator who created the invitation, and people who forget
+their password ask an administrator to run `stackweight-server reset-password`.
+
+When `MAIL_PROVIDER` is unset, the server sends through SMTP if `SMTP_HOST` and a sender
+are set (as releases before `MAIL_PROVIDER` did) and sends nothing otherwise. The server
+refuses to start when the chosen provider is missing a setting it needs, and says which.
+An empty variable counts as unset.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `SMTP_HOST` | none | Mail server host. |
-| `SMTP_PORT` | `587` | Mail server port. |
-| `SMTP_USERNAME` | none | User name, when the server needs one. |
-| `SMTP_PASSWORD` | none (file) | Password, when the server needs one. |
-| `SMTP_FROM` | none | Sender address. |
-| `SMTP_STARTTLS` | `true` | Upgrade the connection with STARTTLS. |
+| `MAIL_PROVIDER` | see above | `none`, `smtp`, `gmail` (Google SMTP with an app password) or `resend` (the Resend HTTP API). |
+| `MAIL_FROM` | `SMTP_FROM`, or `SMTP_USERNAME` for Gmail | Sender, as `sw@example.com` or `Stackweight <sw@example.com>`. With Resend it must be on a domain verified there. |
+| `SMTP_HOST` | none (`smtp.gmail.com` for Gmail) | Mail server host. |
+| `SMTP_PORT` | `587`, or `465` with `SMTP_SECURITY=tls` | Mail server port. |
+| `SMTP_SECURITY` | `starttls` (from `SMTP_STARTTLS`) | `starttls` upgrades a plain connection, `tls` speaks TLS from the start (port 465), `none` sends in clear text (only for a relay on a trusted network). |
+| `SMTP_USERNAME` | none | User name, when the server needs one. For Gmail, the Gmail or Workspace address. |
+| `SMTP_PASSWORD` | none (file) | Password, set together with `SMTP_USERNAME`. For Gmail, a 16-character app password. |
+| `SMTP_FROM` | none | Older name of `MAIL_FROM`, still read. |
+| `SMTP_STARTTLS` | `true` | Older switch: `false` means `SMTP_SECURITY=none` when `SMTP_SECURITY` is unset. |
+| `RESEND_API_KEY` | none (file) | Resend API key, needed with `MAIL_PROVIDER=resend`. A sending-only key is enough. |
+
+Each delivery gives up after 15 seconds. Logs record the provider, the recipient's domain
+and the outcome, never the address, the message or a credential. Superadmins can send a test
+message from `POST /api/v1/admin/mail/test` or with `stackweight-server mail test`.
 
 ## Instance
 
@@ -123,6 +138,7 @@ In the server image the entry point starts each process by name: `api`, `worker`
 ```text
 stackweight-server migrate
 stackweight-server create-superadmin --email EMAIL
+stackweight-server mail test --to EMAIL
 stackweight-server pricing import FILE [--force]
 stackweight-server pricing refresh aws|azure|gcp [--force]
 stackweight-server openapi export [--out FILE] [--check]
@@ -131,3 +147,5 @@ stackweight-server openapi export [--out FILE] [--check]
 `pricing import` loads a snapshot file written by the core package and makes it the
 provider's active prices. `pricing refresh` downloads prices in the current process, so run
 it where internet access is allowed. `openapi export` prints or writes the API description.
+`mail test` sends a test message through the configured mail provider and prints the
+provider's answer when it fails.

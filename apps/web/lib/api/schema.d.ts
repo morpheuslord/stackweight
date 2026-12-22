@@ -1289,6 +1289,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the mail settings
+         * @description Return the mail provider and sender, without credentials.
+         *
+         *     Needs ``instance.settings.update``.
+         */
+        get: operations["mail_status_api_v1_admin_mail_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/mail/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test email
+         * @description Send a test message through the configured provider and report what happened.
+         *
+         *     A provider failure is not an HTTP error: ``sent`` is false and ``error`` says why.
+         *     Needs ``instance.settings.update``.
+         */
+        post: operations["mail_test_api_v1_admin_mail_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2423,6 +2468,54 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /**
+         * MailStatusOut
+         * @description How the server sends mail. Credentials are never shown.
+         */
+        MailStatusOut: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "none" | "smtp" | "gmail" | "resend";
+            /** Enabled */
+            enabled: boolean;
+            /** Sender */
+            sender: string | null;
+            /** Smtp Host */
+            smtp_host: string | null;
+            /** Smtp Port */
+            smtp_port: number | null;
+            /** Smtp Security */
+            smtp_security: ("starttls" | "tls" | "none") | null;
+            /** Password Reset */
+            password_reset: boolean;
+        };
+        /**
+         * MailTestIn
+         * @description Where to send the test message. The caller's own address when left out.
+         */
+        MailTestIn: {
+            /** To */
+            to?: string | null;
+        };
+        /**
+         * MailTestOut
+         * @description The outcome of a test message.
+         */
+        MailTestOut: {
+            /** Sent */
+            sent: boolean;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "none" | "smtp" | "gmail" | "resend";
+            /** To */
+            to: string;
+            /** Error */
+            error: string | null;
         };
         /**
          * MemberIn
@@ -8140,6 +8233,104 @@ export interface operations {
             };
             /** @description Signed in, but not allowed to do this */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    mail_status_api_v1_admin_mail_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailStatusOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    mail_test_api_v1_admin_mail_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailTestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailTestOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many test messages */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

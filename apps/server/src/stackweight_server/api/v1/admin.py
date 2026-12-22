@@ -9,10 +9,11 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from stackweight_server.api.v1.deps import Context
-from stackweight_server.api.v1.schemas import StrictModel
+from stackweight_server.api.v1.schemas import Email, StrictModel
 from stackweight_server.db.models import User
 from stackweight_server.repositories.admin import OrgCounts
 from stackweight_server.services.admin import AdminService
+from stackweight_server.settings import MailProvider, SmtpSecurity
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -110,3 +111,73 @@ async def list_orgs(ctx: Context) -> list[InstanceOrgOut]:
     Needs ``instance.settings.update``.
     """
     return [InstanceOrgOut.of(row) for row in await AdminService(ctx).list_orgs()]
+
+
+class MailStatusOut(BaseModel):
+    """How the server sends mail. Credentials are never shown."""
+
+    provider: MailProvider
+    """``none``, ``smtp``, ``gmail`` or ``resend``."""
+    enabled: bool
+    """Whether mail leaves the server. Invitations, password resets and tests need it."""
+    sender: str | None
+    """The From address."""
+    smtp_host: str | None
+    smtp_port: int | None
+    smtp_security: SmtpSecurity | None
+    password_reset: bool
+    """Whether people can reset a forgotten password by email."""
+
+
+class MailTestIn(StrictModel):
+    """Where to send the test message. The caller's own address when left out."""
+
+    to: Email | None = None
+
+
+class MailTestOut(BaseModel):
+    """The outcome of a test message."""
+
+    sent: bool
+    provider: MailProvider
+    to: str
+    error: str | None
+    """Why the provider did not accept the message. Safe to show; holds no credentials."""
+
+
+@router.get("/mail", summary="Read the mail settings")
+async def mail_status(ctx: Context) -> MailStatusOut:
+    """Return the mail provider and sender, without credentials.
+
+    Needs ``instance.settings.update``.
+    """
+    AdminService(ctx).mail_status()
+    settings = ctx.services.settings
+    mailer = ctx.services.mailer
+    smtp = mailer.provider in ("smtp", "gmail")
+    return MailStatusOut(
+        provider=mailer.provider,
+        enabled=mailer.enabled,
+        sender=settings.mail_sender if mailer.enabled else None,
+        smtp_host=settings.smtp_host_effective if smtp else None,
+        smtp_port=settings.smtp_port_effective if smtp else None,
+        smtp_security=settings.smtp_security_effective if smtp else None,
+        password_reset=mailer.enabled,
+    )
+
+
+@router.post(
+    "/mail/test",
+    summary="Send a test email",
+    responses={429: {"description": "Too many test messages"}},
+)
+async def mail_test(body: MailTestIn, ctx: Context) -> MailTestOut:
+    """Send a test message through the configured provider and report what happened.
+
+    A provider failure is not an HTTP error: ``sent`` is false and ``error`` says why.
+    Needs ``instance.settings.update``.
+    """
+    to, error = await AdminService(ctx).send_test_mail(body.to)
+    return MailTestOut(
+        sent=error is None, provider=ctx.services.mailer.provider, to=to, error=error
+    )

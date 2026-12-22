@@ -175,8 +175,9 @@ any email with the password `correct horse battery staple` and calls no API.
 To use OpenID Connect, set `OIDC_ISSUER` and `OIDC_CLIENT_ID` in `.env`, write the client
 secret to `secrets/oidc_client_secret`, and uncomment the `oidc_client_secret` lines in
 `compose.yaml` (the `OIDC_CLIENT_SECRET_FILE` line and the entries in both secret lists).
-Outgoing mail for invitations works the same way with the `SMTP_*` settings and
-`secrets/smtp_password`.
+Outgoing mail for invitations and password resets works the same way: pick a provider in
+`.env` and put its password or key in `secrets/smtp_password` or `secrets/resend_api_key`.
+[Email](email.md) has the steps for Gmail, Resend and other SMTP servers.
 
 ## Stop and remove
 

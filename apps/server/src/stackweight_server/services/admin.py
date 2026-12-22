@@ -6,11 +6,16 @@ import uuid
 from datetime import UTC, datetime
 
 from stackweight_server.db.models import User
-from stackweight_server.problems import ConflictProblem, NotFoundProblem
+from stackweight_server.problems import ConflictProblem, NotFoundProblem, TooManyRequestsProblem
 from stackweight_server.rbac.permissions import Permission
 from stackweight_server.repositories.admin import InstanceRepository, OrgCounts
 from stackweight_server.repositories.users import UserRepository
 from stackweight_server.services.context import ServiceContext
+from stackweight_server.services.mailer import MailError, recipient_domain
+from stackweight_server.state import AppServices
+
+#: Test messages one administrator may send per sign-in rate limit window.
+MAIL_TESTS_PER_WINDOW = 10
 
 _LAST_SUPERADMIN = (
     "The instance needs at least one enabled superadmin. Give someone else instance "
@@ -90,8 +95,65 @@ class AdminService:
         slugs = await self.instance.org_slugs_by_user([user.id])
         return user, slugs.get(user.id, [])
 
+    def mail_status(self) -> None:
+        """Check that the caller may read and test the mail settings."""
+        self._require(Permission.INSTANCE_SETTINGS_UPDATE)
+
+    async def send_test_mail(self, to: str | None) -> tuple[str, str | None]:
+        """Send a test message, to the caller unless ``to`` is given.
+
+        Returns:
+            The recipient, and ``None`` when the provider accepted the message or a safe
+            explanation when it did not.
+
+        Raises:
+            TooManyRequestsProblem: More than ``MAIL_TESTS_PER_WINDOW`` tests in one window.
+        """
+        self._require(Permission.INSTANCE_SETTINGS_UPDATE)
+        services = self.ctx.services
+        key = f"mail-test:{self.ctx.user_id}"
+        window = services.settings.login_window_seconds
+        if not await services.rate_limiter.hit(key, MAIL_TESTS_PER_WINDOW, window):
+            raise TooManyRequestsProblem(
+                "Too many test messages. Wait and try again.",
+                headers={"Retry-After": str(await services.rate_limiter.retry_after(key))},
+            )
+        if to is None:
+            caller = await self.users.get(self.ctx.user_id)
+            if caller is None:  # pragma: no cover - the session's user exists
+                raise NotFoundProblem("No user has that id.")
+            to = caller.email
+        error: str | None = None
+        try:
+            await services.mailer.deliver(to, "Stackweight test message", mail_test_body(services))
+        except MailError as exc:
+            error = str(exc)
+        await self.ctx.audit(
+            "instance.mail.tested",
+            "user",
+            self.ctx.user_id,
+            org_id=None,
+            data={
+                "provider": services.mailer.provider,
+                "recipient_domain": recipient_domain(to),
+                "sent": error is None,
+            },
+        )
+        await self.ctx.commit()
+        return to, error
+
     def _require(self, permission: Permission) -> None:
         self.ctx.authorizer.require_instance(self.ctx.principal, permission)
 
     async def _audit(self, action: str, user_id: uuid.UUID) -> None:
         await self.ctx.audit(action, "user", user_id, org_id=None)
+
+
+def mail_test_body(services: AppServices) -> str:
+    """The text of a test message: which server sent it and through which provider."""
+    base = str(services.settings.public_base_url).rstrip("/")
+    return (
+        f"This is a test message from the Stackweight server at {base}.\n\n"
+        f"It was sent through the {services.mailer.provider} mail provider. If you can read "
+        "it, invitations and password reset links will reach people too.\n"
+    )

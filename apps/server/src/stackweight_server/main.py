@@ -111,7 +111,7 @@ def create_app(
             mfa=MfaChallenges(redis, settings.mfa_token_minutes * 60),
             http=http,
             oidc=OidcService(settings, redis, http) if settings.oidc_enabled else None,
-            mailer=create_mailer(settings),
+            mailer=create_mailer(settings, http),
             jobs=JobQueue(broker or create_broker(settings)),
             events=JobEvents(redis, settings.events_retention_hours * 3600),
             evaluator=evaluator or default_evaluator(settings),

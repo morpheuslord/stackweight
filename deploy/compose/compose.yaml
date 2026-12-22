@@ -35,6 +35,7 @@ x-server-environment: &server-environment
   # the two lists further down.
   # OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
   # SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+  # RESEND_API_KEY_FILE: /run/secrets/resend_api_key
   # GCP_PRICING_API_KEY_FILE: /run/secrets/gcp_pricing_api_key
 
 x-server-secrets: &server-secrets
@@ -43,6 +44,7 @@ x-server-secrets: &server-secrets
   - secret_key_encryption
   # - oidc_client_secret
   # - smtp_password
+  # - resend_api_key
   # - gcp_pricing_api_key
 
 services:
@@ -251,5 +253,7 @@ secrets:
   #   file: ./secrets/oidc_client_secret
   # smtp_password:
   #   file: ./secrets/smtp_password
+  # resend_api_key:
+  #   file: ./secrets/resend_api_key
   # gcp_pricing_api_key:
   #   file: ./secrets/gcp_pricing_api_key

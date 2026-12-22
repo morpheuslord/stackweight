@@ -5981,6 +5981,120 @@
           }
         }
       }
+    },
+    "/api/v1/admin/mail": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Read the mail settings",
+        "description": "Return the mail provider and sender, without credentials.\n\nNeeds ``instance.settings.update``.",
+        "operationId": "mail_status_api_v1_admin_mail_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailStatusOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/mail/test": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Send a test email",
+        "description": "Send a test message through the configured provider and report what happened.\n\nA provider failure is not an HTTP error: ``sent`` is false and ``error`` says why.\nNeeds ``instance.settings.update``.",
+        "operationId": "mail_test_api_v1_admin_mail_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailTestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailTestOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many test messages",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8494,6 +8608,153 @@
         ],
         "title": "LoginIn",
         "description": "Email and password."
+      },
+      "MailStatusOut": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "none",
+              "smtp",
+              "gmail",
+              "resend"
+            ],
+            "title": "Provider"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "sender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender"
+          },
+          "smtp_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Smtp Host"
+          },
+          "smtp_port": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Smtp Port"
+          },
+          "smtp_security": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "starttls",
+                  "tls",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Smtp Security"
+          },
+          "password_reset": {
+            "type": "boolean",
+            "title": "Password Reset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "enabled",
+          "sender",
+          "smtp_host",
+          "smtp_port",
+          "smtp_security",
+          "password_reset"
+        ],
+        "title": "MailStatusOut",
+        "description": "How the server sends mail. Credentials are never shown."
+      },
+      "MailTestIn": {
+        "properties": {
+          "to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 320,
+                "minLength": 3,
+                "pattern": "^[^@\\s]+@[^@\\s]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MailTestIn",
+        "description": "Where to send the test message. The caller's own address when left out."
+      },
+      "MailTestOut": {
+        "properties": {
+          "sent": {
+            "type": "boolean",
+            "title": "Sent"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "none",
+              "smtp",
+              "gmail",
+              "resend"
+            ],
+            "title": "Provider"
+          },
+          "to": {
+            "type": "string",
+            "title": "To"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sent",
+          "provider",
+          "to",
+          "error"
+        ],
+        "title": "MailTestOut",
+        "description": "The outcome of a test message."
       },
       "MemberIn": {
         "properties": {

@@ -265,6 +265,8 @@ Superadmins only; everyone else gets 403.
 | `GET /admin/users` | `instance.users.manage` | Every user, by email, with `disabled`, `is_superadmin`, `totp_enabled` and their organisation slugs |
 | `PATCH /admin/users/{user_id}` | `instance.users.manage` | `{"disabled": true}` disables an account and ends its sessions; `{"is_superadmin": false}` revokes instance administration |
 | `GET /admin/orgs` | `instance.settings.update` | Every organisation with `member_count` and `project_count` |
+| `GET /admin/mail` | `instance.settings.update` | The mail `provider` (`none`, `smtp`, `gmail` or `resend`), whether it is `enabled`, the `sender`, the SMTP host, port and security, and whether `password_reset` works. Never a credential |
+| `POST /admin/mail/test` | `instance.settings.update` | Send a test message to `{"to": "..."}`, or to the caller with `{}`. Answers `{"sent", "provider", "to", "error"}`; a provider failure is `sent: false` with a safe `error`, not an HTTP error. Ten per sign-in window, then 429 |
 
 The last enabled superadmin cannot be disabled or demoted (409 with `code` `last_superadmin`),
 and nobody can disable their own account (409 with `code` `cannot_disable_self`). Each change

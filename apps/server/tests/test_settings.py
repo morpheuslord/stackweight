@@ -118,3 +118,23 @@ def test_every_setting_is_documented() -> None:
     text = page.read_text(encoding="utf-8")
     missing = [name for name in Settings.model_fields if f"`{name.upper()}`" not in text]
     assert missing == [], f"add these settings to {page.name}: {missing}"
+
+
+def test_empty_variables_count_as_unset(env: pytest.MonkeyPatch) -> None:
+    for name in ("MAIL_PROVIDER", "SMTP_HOST", "SMTP_PORT", "SMTP_SECURITY", "RESEND_API_KEY"):
+        env.setenv(name, "")
+    settings = Settings()  # type: ignore[call-arg]
+    assert settings.mail_provider_effective == "none"
+    assert settings.smtp_port is None and not settings.mail_enabled
+
+
+def test_mail_provider_from_environment(env: pytest.MonkeyPatch) -> None:
+    env.setenv("MAIL_PROVIDER", "gmail")
+    with pytest.raises(ValidationError, match="app password"):
+        Settings()  # type: ignore[call-arg]
+    env.setenv("SMTP_USERNAME", "me@gmail.com")
+    env.setenv("SMTP_PASSWORD", "abcd efgh ijkl mnop")
+    settings = Settings()  # type: ignore[call-arg]
+    assert settings.mail_sender == "me@gmail.com"
+    assert settings.smtp_host_effective == "smtp.gmail.com"
+    assert settings.smtp_port_effective == 587 and settings.smtp_security_effective == "starttls"

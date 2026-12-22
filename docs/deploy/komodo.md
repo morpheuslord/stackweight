@@ -30,6 +30,7 @@ Compared with the [Docker Compose guide](homelab.md) it is deliberately simple:
     | `STACKWEIGHT_VERSION` | Image tag, `1.0.0.dev2` |
     | `PRICING_REGIONS` | Regions to fetch prices for, as a JSON list such as `["ap-south-1"]`, or `null` for every region |
     | `CLOUDFLARE_TUNNEL_TOKEN` | The tunnel's token (see below). Not using Cloudflare? Delete the `cloudflared` service from the compose file |
+    | `MAIL_PROVIDER` and its settings | Optional. `gmail`, `resend` or `smtp` for invitation emails and password resets; leave empty to send no mail. See [Email](email.md) |
 
 3. Deploy the stack. Every container (`postgres`, `redis`, `server`, `worker`,
    `pricing-worker`, `scheduler`, `web`, `caddy`, `cloudflared`) stays running and shows as

@@ -57,6 +57,7 @@ nav:
       - Docker Compose: deploy/homelab.md
       - Komodo and Cloudflare Tunnel: deploy/komodo.md
       - Behind a reverse proxy: deploy/reverse-proxy.md
+      - Email: deploy/email.md
       - Backups and upgrades: deploy/backups-and-upgrades.md
       - Web app: getting-started/web.md
   - Reference:

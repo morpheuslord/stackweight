@@ -25,6 +25,16 @@ x-server-environment: &server-environment
   FORWARDED_ALLOW_IPS: "*"
   # Regions to download prices for, as a JSON list; null means every region.
   PRICING_REGIONS: ${PRICING_REGIONS:-null}
+  # Outgoing mail for invitations, password resets and test messages: none, smtp, gmail or
+  # resend. Empty values count as unset. See docs/deploy/email.md.
+  MAIL_PROVIDER: ${MAIL_PROVIDER:-}
+  MAIL_FROM: ${MAIL_FROM:-}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_SECURITY: ${SMTP_SECURITY:-}
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
 
 services:
   postgres:

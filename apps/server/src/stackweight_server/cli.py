@@ -131,6 +131,37 @@ def pricing_refresh(
         raise typer.Exit(code=1) from exc
 
 
+mail_app = typer.Typer(help="Outgoing mail.", no_args_is_help=True)
+app.add_typer(mail_app, name="mail")
+
+
+@mail_app.command("test")
+def mail_test(
+    to: Annotated[str, typer.Option(help="Address to send the test message to.")],
+) -> None:
+    """Send a test message through the configured mail provider."""
+    from stackweight_server.services.mailer import MailError, create_mailer
+
+    if "@" not in to or len(to) > 320:
+        raise typer.BadParameter("Enter an email address.", param_hint="--to")
+    settings = _settings()
+    mailer = create_mailer(settings)
+    if not mailer.enabled:
+        typer.echo("Mail is not configured. Set MAIL_PROVIDER and its settings.", err=True)
+        raise typer.Exit(code=1)
+    base = str(settings.public_base_url).rstrip("/")
+    body = (
+        f"This is a test message from the Stackweight server at {base}, sent with "
+        f"stackweight-server mail test through the {mailer.provider} mail provider.\n"
+    )
+    try:
+        asyncio.run(mailer.deliver(to, "Stackweight test message", body))
+    except MailError as exc:
+        typer.echo(f"The {mailer.provider} provider did not send the message: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Sent a test message to {to} through {mailer.provider}.")
+
+
 openapi_app = typer.Typer(help="The OpenAPI document.", no_args_is_help=True)
 app.add_typer(openapi_app, name="openapi")
 
