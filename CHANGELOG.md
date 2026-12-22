@@ -8,6 +8,12 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+### Fixed
+
+- A fresh installation had no prices until the first nightly refresh, so every cost line was
+  unknown. The scheduler now queues a price refresh on start for each provider that has no
+  prices yet. The Komodo stack takes `PRICING_REGIONS` to keep that first download short.
+
 ### Changed
 
 - `deploy/komodo`: no container runs once and exits any more. The `server` container gives

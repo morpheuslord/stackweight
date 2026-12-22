@@ -28,12 +28,18 @@ Compared with the [Docker Compose guide](homelab.md) it is deliberately simple:
     | `HTTP_PORT`, `HTTPS_PORT` | Host ports, `8080` and `8443` by default |
     | `POSTGRES_DIR`, `REDIS_DIR`, `UPLOADS_DIR`, `CADDY_DIR` | Host folders for data, `./data/...` next to the compose file by default |
     | `STACKWEIGHT_VERSION` | Image tag, `1.0.0.dev2` |
+    | `PRICING_REGIONS` | Regions to fetch prices for, as a JSON list such as `["ap-south-1"]`, or `null` for every region |
     | `CLOUDFLARE_TUNNEL_TOKEN` | The tunnel's token (see below). Not using Cloudflare? Delete the `cloudflared` service from the compose file |
 
 3. Deploy the stack. Every container (`postgres`, `redis`, `server`, `worker`,
    `pricing-worker`, `scheduler`, `web`, `caddy`, `cloudflared`) stays running and shows as
    healthy once ready. None of them runs once and exits.
-4. Create the first administrator from the `server` container's terminal in Komodo (or
+4. Wait for the first price download. On its first start the scheduler queues a price
+   refresh for AWS and Azure, and the `pricing-worker` downloads them. With
+   `PRICING_REGIONS` set to your regions this takes minutes; for every region it can take
+   hours. Until it finishes, costs show as Unknown, never as $0. After that, prices refresh
+   nightly at 02:00 UTC (`PRICING_REFRESH_CRON`). The worker's log in Komodo shows progress.
+5. Create the first administrator from the `server` container's terminal in Komodo (or
    `docker compose exec server ...`):
 
     ```sh

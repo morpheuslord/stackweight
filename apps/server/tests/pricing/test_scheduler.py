@@ -1,15 +1,22 @@
 import subprocess
 import sys
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import dramatiq
+import psycopg
 from dramatiq.brokers.stub import StubBroker
 from pydantic import SecretStr
 
 from stackweight_server.jobs.broker import PRICING_QUEUE, JobQueue
 from stackweight_server.jobs.scheduler import (
+    BUILDING_GRACE,
     REFRESH_JOB_ID,
     build_scheduler,
+    enqueue_missing_prices,
     enqueue_refreshes,
+    providers_without_prices,
     scheduled_providers,
 )
 from stackweight_server.settings import Settings
@@ -47,3 +54,49 @@ def test_build_scheduler_uses_cron(settings: Settings) -> None:
     assert job is not None
     fields = {f.name: str(f) for f in job.trigger.fields}
     assert fields["hour"] == "4" and fields["minute"] == "30" and fields["day_of_week"] == "1"
+
+
+def _queued(broker: StubBroker) -> list[tuple[str, tuple[object, ...]]]:
+    return [
+        (m.actor_name, m.args)
+        for m in (dramatiq.Message.decode(raw) for raw in list(broker.queues[PRICING_QUEUE].queue))
+    ]
+
+
+def _snapshot(conn: psycopg.Connection[Any], provider: str, status: str, started: datetime) -> None:
+    conn.execute(
+        "INSERT INTO price_snapshots (id, provider, status, source, started_at, row_count, meta) "
+        "VALUES (%s, %s, %s, 'fetch', %s, 0, '{}'::jsonb)",
+        [uuid.uuid4(), provider, status, started],
+    )
+
+
+def test_fresh_install_queues_a_refresh_for_every_provider(settings: Settings) -> None:
+    broker = StubBroker()
+    queued = enqueue_missing_prices(settings, JobQueue(broker))
+    assert queued == ["aws", "azure"]
+    assert _queued(broker) == [
+        ("refresh_prices", ("aws", False)),
+        ("refresh_prices", ("azure", False)),
+    ]
+
+
+def test_providers_with_prices_or_a_recent_build_are_skipped(settings: Settings) -> None:
+    now = datetime.now(UTC)
+    with psycopg.connect(settings.database_url_sync, autocommit=True) as conn:
+        _snapshot(conn, "aws", "active", now - timedelta(days=3))
+        _snapshot(conn, "azure", "building", now - timedelta(minutes=20))
+        assert providers_without_prices(settings, conn, now) == []
+        # A build that started long ago died with its worker, so azure is fetched again.
+        assert providers_without_prices(settings, conn, now + BUILDING_GRACE) == ["azure"]
+
+
+def test_unreachable_database_queues_nothing(settings: Settings) -> None:
+    def refuse() -> psycopg.Connection[Any]:
+        raise psycopg.OperationalError("connection refused")
+
+    broker = StubBroker()
+    assert (
+        enqueue_missing_prices(settings, JobQueue(broker), refuse, attempts=2, wait_seconds=0) == []
+    )
+    assert _queued(broker) == []

@@ -23,6 +23,8 @@ x-server-environment: &server-environment
   SECRET_KEY_ENCRYPTION: ${SECRET_KEY_ENCRYPTION:?required}
   # Only caddy can reach the API, so trust its X-Forwarded-* headers.
   FORWARDED_ALLOW_IPS: "*"
+  # Regions to download prices for, as a JSON list; null means every region.
+  PRICING_REGIONS: ${PRICING_REGIONS:-null}
 
 services:
   postgres:

@@ -3,11 +3,21 @@
 It only sends messages. It never imports the price fetchers or the job code, so it needs no
 internet access and holds no provider credentials beyond knowing whether GCP is configured.
 
+When it starts, it also queues a refresh for each scheduled provider that has no prices yet,
+so a fresh installation prices stacks without waiting for the first nightly run.
+
 Run it with ``python -m stackweight_server.jobs.scheduler``.
 """
 
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import psycopg
+import structlog
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 
@@ -16,6 +26,13 @@ from stackweight_server.logging import configure_logging
 from stackweight_server.settings import Settings
 
 REFRESH_JOB_ID = "refresh-prices"
+
+# A snapshot still building after this long is taken to have died with its worker.
+BUILDING_GRACE = timedelta(hours=6)
+
+_log = structlog.get_logger(__name__)
+
+type Connect = Callable[[], psycopg.Connection[Any]]
 
 
 def scheduled_providers(settings: Settings) -> list[str]:
@@ -29,6 +46,54 @@ def scheduled_providers(settings: Settings) -> list[str]:
 def enqueue_refreshes(settings: Settings, queue: JobQueue) -> list[str]:
     """Send one ``refresh_prices`` message per scheduled provider; return the message ids."""
     return [queue.refresh_prices(provider) for provider in scheduled_providers(settings)]
+
+
+def providers_without_prices(
+    settings: Settings, conn: psycopg.Connection[Any], now: datetime | None = None
+) -> list[str]:
+    """Return the scheduled providers with no active snapshot and none building recently."""
+    now = now or datetime.now(UTC)
+    rows = conn.execute(
+        "SELECT provider, status, started_at FROM price_snapshots "
+        "WHERE status IN ('active', 'building')"
+    ).fetchall()
+    covered = {
+        str(provider)
+        for provider, status, started_at in rows
+        if status == "active" or now - started_at < BUILDING_GRACE
+    }
+    return [p for p in scheduled_providers(settings) if p not in covered]
+
+
+def enqueue_missing_prices(
+    settings: Settings,
+    queue: JobQueue,
+    connect: Connect | None = None,
+    *,
+    attempts: int = 20,
+    wait_seconds: float = 15.0,
+) -> list[str]:
+    """Queue a refresh for each provider without prices; return the providers queued.
+
+    The database may still be starting or migrating when the scheduler starts, so a failed
+    query is retried ``attempts`` times. If it never answers, nothing is queued and the nightly
+    schedule still runs.
+    """
+    open_conn: Connect = connect or (lambda: psycopg.connect(settings.database_url_sync))
+    for attempt in range(1, attempts + 1):
+        try:
+            with open_conn() as conn:
+                missing = providers_without_prices(settings, conn)
+            break
+        except psycopg.Error as exc:
+            _log.warning("prices.startup_check_failed", attempt=attempt, error=str(exc)[:200])
+            if attempt == attempts:
+                return []
+            time.sleep(wait_seconds)
+    for provider in missing:
+        queue.refresh_prices(provider)
+        _log.info("prices.first_refresh_queued", provider=provider)
+    return missing
 
 
 def build_scheduler(settings: Settings, queue: JobQueue) -> BlockingScheduler:
@@ -50,7 +115,9 @@ def main() -> None:  # pragma: no cover - runs until stopped
     """Run the scheduler until the process is stopped."""
     settings = Settings()
     configure_logging(settings)
-    build_scheduler(settings, JobQueue(create_broker(settings))).start()
+    queue = JobQueue(create_broker(settings))
+    enqueue_missing_prices(settings, queue)
+    build_scheduler(settings, queue).start()
 
 
 if __name__ == "__main__":  # pragma: no cover
