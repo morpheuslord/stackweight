@@ -5,10 +5,11 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from stackweight_server.db.models import User
+from stackweight_server.db.models import AuditEvent, User
 from stackweight_server.problems import ConflictProblem, NotFoundProblem, TooManyRequestsProblem
 from stackweight_server.rbac.permissions import Permission
 from stackweight_server.repositories.admin import InstanceRepository, OrgCounts
+from stackweight_server.repositories.audit import AuditFilter, AuditRepository
 from stackweight_server.repositories.users import UserRepository
 from stackweight_server.services.context import ServiceContext
 from stackweight_server.services.mailer import MailError, recipient_domain
@@ -94,6 +95,15 @@ class AdminService:
             await self.ctx.services.sessions.revoke_all(user.id)
         slugs = await self.instance.org_slugs_by_user([user.id])
         return user, slugs.get(user.id, [])
+
+    async def audit_log(
+        self, where: AuditFilter, *, limit: int
+    ) -> tuple[list[AuditEvent], dict[uuid.UUID, User]]:
+        """Return instance events (those of no organisation), newest first, and their actors."""
+        self._require(Permission.INSTANCE_SETTINGS_UPDATE)
+        repo = AuditRepository(self.ctx.db)
+        events = await repo.list_events(where, limit=limit)
+        return events, await repo.actors(events)
 
     def mail_status(self) -> None:
         """Check that the caller may read and test the mail settings."""

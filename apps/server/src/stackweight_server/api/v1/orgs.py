@@ -14,6 +14,7 @@ from stackweight_server.api.v1.schemas import Email, Name, Slug, StrictModel
 from stackweight_server.db.models import AuditEvent, Organisation, OrgMember, User
 from stackweight_server.org_settings import OrgSettings
 from stackweight_server.rbac.permissions import OrgRole, Permission
+from stackweight_server.repositories.audit import AuditFilter
 from stackweight_server.services.orgs import OrgService
 
 router = APIRouter(tags=["organisations"])
@@ -106,6 +107,10 @@ class AuditEventOut(BaseModel):
     at: datetime
     actor_type: str
     actor_id: uuid.UUID | None
+    actor_email: str | None = None
+    """The acting user's email, while the account exists."""
+    actor_name: str | None = None
+    """The acting user's display name, when they set one."""
     action: str
     target_type: str
     target_id: uuid.UUID | None
@@ -114,13 +119,15 @@ class AuditEventOut(BaseModel):
     user_agent: str | None
 
     @classmethod
-    def of(cls, event: AuditEvent) -> AuditEventOut:
-        """Build from a row."""
+    def of(cls, event: AuditEvent, actor: User | None = None) -> AuditEventOut:
+        """Build from a row and, for a user's event, that user."""
         return cls(
             id=event.id,
             at=event.at,
             actor_type=event.actor_type.value,
             actor_id=event.actor_id,
+            actor_email=actor.email if actor else None,
+            actor_name=actor.display_name if actor else None,
             action=event.action,
             target_type=event.target_type,
             target_id=event.target_id,
@@ -197,17 +204,45 @@ async def remove_member(org_id: uuid.UUID, user_id: uuid.UUID, ctx: Context) -> 
     return Response(status_code=204)
 
 
+AuditAction = Annotated[str | None, Query(max_length=128)]
+
+
 @router.get("/orgs/{org_id}/audit", summary="Read the audit log")
 async def audit_log(
     org_id: uuid.UUID,
     ctx: Context,
     actor_id: uuid.UUID | None = None,
-    action: Annotated[str | None, Query(max_length=128)] = None,
+    action: AuditAction = None,
+    action_prefix: AuditAction = None,
+    target_type: Annotated[str | None, Query(max_length=64)] = None,
+    target_id: uuid.UUID | None = None,
+    after: datetime | None = None,
     before: datetime | None = None,
+    before_id: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
 ) -> list[AuditEventOut]:
-    """Return audit events, newest first, filtered by actor, action and time."""
-    events = await OrgService(ctx).audit_log(
-        org_id, actor_id=actor_id, action=action, before=before, limit=limit
+    """Return audit events, newest first, filtered by actor, action, target and time.
+
+    ``action_prefix`` matches a family such as ``invite.``. ``after`` and ``before`` bound
+    the time. For the next page, pass the last event's ``at`` as ``before`` and its ``id``
+    as ``before_id``.
+    """
+    where = AuditFilter(
+        org_id=org_id,
+        actor_id=actor_id,
+        action=action,
+        action_prefix=action_prefix,
+        target_type=target_type,
+        target_id=target_id,
+        after=after,
+        before=before,
+        before_id=before_id,
     )
-    return [AuditEventOut.of(e) for e in events]
+    events, actors = await OrgService(ctx).audit_log(where, limit=limit)
+    return [AuditEventOut.of(e, actors.get(e.actor_id) if e.actor_id else None) for e in events]
+
+
+@router.get("/orgs/{org_id}/audit/actions", summary="List the actions in the audit log")
+async def audit_actions(org_id: uuid.UUID, ctx: Context) -> list[str]:
+    """Return every action name recorded for the organisation, for a filter menu."""
+    return await OrgService(ctx).audit_actions(org_id)

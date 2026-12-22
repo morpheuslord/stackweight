@@ -78,8 +78,10 @@ organisation. Without mail, an administrator runs `stackweight-server reset-pass
 | `GET,POST /orgs` | session | List and create organisations |
 | `GET,PATCH,DELETE /orgs/{org_id}` | `org.read` / `org.settings.update` / `org.delete` | One organisation; `GET` includes `my_permissions` |
 | `GET,POST /orgs/{org_id}/members`, `PATCH,DELETE /orgs/{org_id}/members/{user_id}` | `org.read` / `org.members.manage` | Members and roles |
-| `GET,POST /orgs/{org_id}/invites`, `DELETE /orgs/{org_id}/invites/{invite_id}`, `POST /invites/{token}/accept` | `org.members.manage` / invitee | Invitations |
-| `GET /orgs/{org_id}/audit` | `org.audit.read` | Audit log |
+| `GET,POST /orgs/{org_id}/invites`, `DELETE /orgs/{org_id}/invites/{invite_id}`, `POST /invites/{token}/accept` | `org.members.manage` / invitee | Invitations. Each pending one has `expires_at` and `expired` |
+| `POST /orgs/{org_id}/invites/{invite_id}/resend` | `org.members.manage` | Replace a pending invitation's link with a new one valid 7 days (expired ones too) and email it; the answer has `link` only when no email was sent |
+| `GET /orgs/{org_id}/audit` | `org.audit.read` | Audit log, newest first. Filters: `actor_id`, `action`, `action_prefix` (such as `invite.`), `target_type`, `target_id`, `after`, `before`, `limit` (1 to 500). For the next page pass the last event's `at` as `before` and its `id` as `before_id`. Each event names its user actor in `actor_email` and `actor_name` |
+| `GET /orgs/{org_id}/audit/actions` | `org.audit.read` | Every action name in the organisation's log, for a filter menu |
 | `GET,POST /orgs/{org_id}/teams`, `PATCH,DELETE /teams/{team_id}`, `PUT,DELETE /teams/{team_id}/members/{user_id}` | `org.read` / `org.teams.manage` | Teams |
 | `GET,POST /orgs/{org_id}/projects` | `org.read` / `project.create` | Projects the caller can read, each in the same shape as `GET /projects/{project_id}`: `settings`, `my_role`, `my_permissions` and `baseline` (the latest baseline evaluation summary or `null`) |
 | `GET,PATCH,DELETE /projects/{project_id}` | `project.read` / `project.settings.update` / `project.delete` | One project; includes `my_role`, `my_permissions` and `baseline`; `PATCH` takes `settings` |
@@ -275,6 +277,7 @@ Superadmins only; everyone else gets 403.
 | `GET /admin/users` | `instance.users.manage` | Every user, by email, with `disabled`, `is_superadmin`, `totp_enabled` and their organisation slugs |
 | `PATCH /admin/users/{user_id}` | `instance.users.manage` | `{"disabled": true}` disables an account and ends its sessions; `{"is_superadmin": false}` revokes instance administration |
 | `GET /admin/orgs` | `instance.settings.update` | Every organisation with `member_count` and `project_count` |
+| `GET /admin/audit` | `instance.settings.update` | Events of no organisation (instance administration, password resets, mail tests), with the same filters and paging as an organisation's audit log |
 | `GET /admin/mail` | `instance.settings.update` | The mail `provider` (`none`, `smtp`, `gmail` or `resend`), whether it is `enabled`, the `sender`, the SMTP host, port and security, and whether `password_reset` works. Never a credential |
 | `POST /admin/mail/test` | `instance.settings.update` | Send a test message to `{"to": "..."}`, or to the caller with `{}`. Answers `{"sent", "provider", "to", "error"}`; a provider failure is `sent: false` with a safe `error`, not an HTTP error. Ten per sign-in window, then 429 |
 

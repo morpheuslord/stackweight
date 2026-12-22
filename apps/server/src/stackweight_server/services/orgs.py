@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 from typing import Any
 
 from pydantic import ValidationError
@@ -17,7 +16,7 @@ from stackweight_server.problems import (
     UnprocessableProblem,
 )
 from stackweight_server.rbac.permissions import OrgRole, Permission
-from stackweight_server.repositories.audit import AuditRepository
+from stackweight_server.repositories.audit import AuditFilter, AuditRepository
 from stackweight_server.repositories.orgs import OrgRepository, TeamRepository
 from stackweight_server.repositories.projects import GrantRepository
 from stackweight_server.repositories.users import UserRepository
@@ -191,19 +190,20 @@ class OrgService:
         await self.ctx.commit()
 
     async def audit_log(
-        self,
-        org_id: uuid.UUID,
-        *,
-        actor_id: uuid.UUID | None,
-        action: str | None,
-        before: datetime | None,
-        limit: int,
-    ) -> list[AuditEvent]:
-        """Return the organisation's audit events, newest first."""
+        self, where: AuditFilter, *, limit: int
+    ) -> tuple[list[AuditEvent], dict[uuid.UUID, User]]:
+        """Return the organisation's audit events, newest first, and the users who acted."""
+        if where.org_id is None:  # pragma: no cover - the route always passes one
+            raise NotFoundProblem("The organisation does not exist or you cannot see it.")
+        await self._require(where.org_id, Permission.ORG_AUDIT_READ)
+        repo = AuditRepository(self.ctx.db)
+        events = await repo.list_events(where, limit=limit)
+        return events, await repo.actors(events)
+
+    async def audit_actions(self, org_id: uuid.UUID) -> list[str]:
+        """Return the action names in the organisation's audit log, for filters."""
         await self._require(org_id, Permission.ORG_AUDIT_READ)
-        return await AuditRepository(self.ctx.db).list_for_org(
-            org_id, actor_id=actor_id, action=action, before=before, limit=limit
-        )
+        return await AuditRepository(self.ctx.db).actions(org_id)
 
     async def _require(self, org_id: uuid.UUID, permission: Permission) -> None:
         await self.ctx.authorizer.require_org(self.ctx.principal, org_id, permission)

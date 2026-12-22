@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import time_machine
 from fastapi import FastAPI
-from server_support.actors import client_for, make_actor, services
+from server_support.actors import client_for, make_actor, services, sign_in
 from server_support.world import World, build_world
 
 from stackweight_server.rbac.permissions import OrgRole
@@ -153,3 +153,66 @@ async def test_invite_acceptance_rate_limited(app: FastAPI) -> None:
         ]
     assert codes[:20] == [404] * 20
     assert codes[20] == 429
+
+
+async def test_resend_replaces_the_link(app: FastAPI) -> None:
+    world = await build_world(app)
+    first = await _invite(app, world)
+    invite_id = first["invite"]["id"]
+    url = f"/api/v1/orgs/{world.org.id}/invites/{invite_id}/resend"
+    async with client_for(app, world.member) as http:
+        assert (await http.post(url)).status_code == 403
+    async with client_for(app, world.admin) as http:
+        again = await http.post(url)
+    assert again.status_code == 200, again.text
+    body = again.json()
+    assert body["emailed"] is False and body["invite"]["id"] == invite_id
+    assert body["link"] != first["link"]
+    async with client_for(app) as http:
+        stale = await http.post(
+            f"/api/v1/invites/{_token(first['link'])}/accept",
+            json={"password": "a long new password"},
+        )
+        fresh = await http.post(
+            f"/api/v1/invites/{_token(body['link'])}/accept",
+            json={"password": "a long new password"},
+        )
+    assert stale.status_code == 404 and fresh.status_code == 200
+    async with client_for(app, world.admin) as http:
+        used = await http.post(url)
+        audit = (
+            await http.get(
+                f"/api/v1/orgs/{world.org.id}/audit", params={"action_prefix": "invite."}
+            )
+        ).json()
+    assert used.status_code == 404
+    assert [e["action"] for e in audit] == ["invite.accepted", "invite.resent", "invite.created"]
+
+
+async def test_resend_renews_an_expired_invite_and_mails_it(app: FastAPI) -> None:
+    world = await build_world(app)
+    first = await _invite(app, world)
+    url = f"/api/v1/orgs/{world.org.id}/invites/{first['invite']['id']}/resend"
+    assert first["invite"]["expired"] is False
+    mailer = RecordingMailer()
+    services(app).mailer = mailer
+    with time_machine.travel(datetime.now(UTC) + timedelta(days=8)):
+        admin = await sign_in(app, world.admin.user)
+        async with client_for(app, admin) as http:
+            pending = (await http.get(f"/api/v1/orgs/{world.org.id}/invites")).json()
+            renewed = await http.post(url)
+    assert pending[0]["expired"] is True
+    assert renewed.status_code == 200, renewed.text
+    assert renewed.json()["emailed"] is True and renewed.json()["link"] is None
+    [(to, _, text)] = mailer.sent
+    assert to == "new@example.com" and "https://sw.test/invite/" in text
+
+
+async def test_resend_unknown_or_other_org_is_404(app: FastAPI) -> None:
+    world = await build_world(app)
+    first = await _invite(app, world)
+    async with client_for(app, world.other_admin) as http:
+        other = await http.post(
+            f"/api/v1/orgs/{world.other_org.id}/invites/{first['invite']['id']}/resend"
+        )
+    assert other.status_code == 404

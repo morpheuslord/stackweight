@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Request, Response
@@ -46,6 +46,8 @@ class InviteOut(BaseModel):
     email: str
     role: OrgRole
     expires_at: datetime
+    expired: bool
+    """The link no longer works; ``POST .../resend`` renews it."""
     created_at: datetime
     created_by: uuid.UUID | None
 
@@ -57,6 +59,7 @@ class InviteOut(BaseModel):
             email=invite.email,
             role=invite.role,
             expires_at=invite.expires_at,
+            expired=invite.expires_at <= datetime.now(UTC),
             created_at=invite.created_at,
             created_by=invite.created_by,
         )
@@ -100,6 +103,22 @@ async def list_invites(org_id: uuid.UUID, ctx: Context) -> list[InviteOut]:
 async def create_invite(org_id: uuid.UUID, body: InviteIn, ctx: Context) -> InviteCreatedOut:
     """Create a single-use link valid for 7 days, emailed when SMTP is configured."""
     created = await InviteService(ctx).create(org_id, body.email, body.role)
+    return InviteCreatedOut(
+        invite=InviteOut.of(created.invite), link=created.link, emailed=created.emailed
+    )
+
+
+@router.post(
+    "/orgs/{org_id}/invites/{invite_id}/resend",
+    summary="Send an invitation again",
+    responses={404: {"description": "No pending invitation has that id"}},
+)
+async def resend_invite(org_id: uuid.UUID, invite_id: uuid.UUID, ctx: Context) -> InviteCreatedOut:
+    """Replace the link with a new one valid 7 days and email it when mail is configured.
+
+    The old link stops working. ``link`` is set only when no email was sent.
+    """
+    created = await InviteService(ctx).resend(org_id, invite_id)
     return InviteCreatedOut(
         invite=InviteOut.of(created.invite), link=created.link, emailed=created.emailed
     )

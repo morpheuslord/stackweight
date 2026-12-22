@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from stackweight_server.api.v1.deps import Context
+from stackweight_server.api.v1.orgs import AuditAction, AuditEventOut
 from stackweight_server.api.v1.schemas import Email, StrictModel
 from stackweight_server.db.models import User
 from stackweight_server.repositories.admin import OrgCounts
+from stackweight_server.repositories.audit import AuditFilter
 from stackweight_server.services.admin import AdminService
 from stackweight_server.settings import MailProvider, SmtpSecurity
 
@@ -181,3 +184,36 @@ async def mail_test(body: MailTestIn, ctx: Context) -> MailTestOut:
     return MailTestOut(
         sent=error is None, provider=ctx.services.mailer.provider, to=to, error=error
     )
+
+
+@router.get("/audit", summary="Read the instance audit log")
+async def instance_audit(
+    ctx: Context,
+    actor_id: uuid.UUID | None = None,
+    action: AuditAction = None,
+    action_prefix: AuditAction = None,
+    target_type: Annotated[str | None, Query(max_length=64)] = None,
+    target_id: uuid.UUID | None = None,
+    after: datetime | None = None,
+    before: datetime | None = None,
+    before_id: uuid.UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+) -> list[AuditEventOut]:
+    """Return events that belong to no organisation, newest first.
+
+    These are instance administration, password resets and mail tests. Filters and paging
+    work as in an organisation's audit log. Needs ``instance.settings.update``.
+    """
+    where = AuditFilter(
+        org_id=None,
+        actor_id=actor_id,
+        action=action,
+        action_prefix=action_prefix,
+        target_type=target_type,
+        target_id=target_id,
+        after=after,
+        before=before,
+        before_id=before_id,
+    )
+    events, actors = await AdminService(ctx).audit_log(where, limit=limit)
+    return [AuditEventOut.of(e, actors.get(e.actor_id) if e.actor_id else None) for e in events]

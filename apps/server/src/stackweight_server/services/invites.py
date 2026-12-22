@@ -94,11 +94,44 @@ class InviteService:
         emailed = await self._send(org, email, link)
         return CreatedInvite(invite=invite, link=None if emailed else link, emailed=emailed)
 
+    async def resend(self, org_id: uuid.UUID, invite_id: uuid.UUID) -> CreatedInvite:
+        """Give a pending invitation a new link, valid seven days from now, and send it again.
+
+        The old link stops working. Works on expired invitations too, so a lapsed one can be
+        renewed without inviting the person again.
+
+        Raises:
+            NotFoundProblem: No pending invitation of this organisation has that id.
+        """
+        await self._require(org_id, Permission.ORG_MEMBERS_MANAGE)
+        invite = await self.invites.get(invite_id)
+        if invite is None or invite.org_id != org_id or invite.accepted_at is not None:
+            raise NotFoundProblem("The invitation does not exist.")
+        if invite.role is OrgRole.OWNER:
+            await self._require(org_id, Permission.ORG_OWNERS_MANAGE)
+        org = await self.orgs.get(org_id)
+        if org is None:  # pragma: no cover - require_org already refused
+            raise NotFoundProblem("The organisation does not exist or you cannot see it.")
+        token = new_token()
+        invite.token_hash = hash_token(token)
+        invite.expires_at = datetime.now(UTC) + timedelta(days=INVITE_VALID_DAYS)
+        await self.ctx.audit(
+            "invite.resent",
+            "invite",
+            invite.id,
+            org_id=org_id,
+            data={"email": invite.email, "role": invite.role.value},
+        )
+        await self.ctx.commit()
+        link = invite_link(str(self.ctx.services.settings.public_base_url), token)
+        emailed = await self._send(org, invite.email, link)
+        return CreatedInvite(invite=invite, link=None if emailed else link, emailed=emailed)
+
     async def withdraw(self, org_id: uuid.UUID, invite_id: uuid.UUID) -> None:
         """Delete a pending invitation."""
         await self._require(org_id, Permission.ORG_MEMBERS_MANAGE)
         invite = await self.invites.get(invite_id)
-        if invite is None or invite.org_id != org_id:
+        if invite is None or invite.org_id != org_id or invite.accepted_at is not None:
             raise NotFoundProblem("The invitation does not exist.")
         await self.invites.delete(invite_id)
         await self.ctx.audit("invite.deleted", "invite", invite_id, org_id=org_id)
