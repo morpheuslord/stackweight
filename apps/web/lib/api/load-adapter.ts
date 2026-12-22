@@ -33,6 +33,7 @@ type ServerSweep = Schema<"Sweep">;
 const MAX_TRACE_DEPTH = 12;
 
 const DRIVER_LABEL = /^driver ([^\s:]+): /;
+const SCALED_DRIVER_LABEL = /^driver (\S+) at scale /;
 const ACTION_LABEL = /^action (.+) rate$/;
 
 /** A number from a decimal string, or null. */
@@ -103,7 +104,11 @@ export function traceTree(
   };
 }
 
-/** Driver values as the engine used them: counts as given, rates per second. */
+/**
+ * Driver values as the engine used them: counts as given, rates per second. A rate driver's
+ * trace value is per entity of its `per` driver ("100 orders per user per day" is per user),
+ * so `per_second` multiplies it by that count to give the total across all entities.
+ */
 export function driversFromTrace(trace: ServerTrace): DriverValue[] {
   const out: DriverValue[] = [];
   for (const node of Object.values(trace)) {
@@ -120,6 +125,17 @@ export function driversFromTrace(trace: ServerTrace): DriverValue[] {
       every: rate ? "second" : null,
       per_second: rate ? node.value : null,
     });
+  }
+  const counts = new Map(out.filter((d) => d.kind === "count").map((d) => [d.name, d.value]));
+  // A count driver under a scenario scale has a second node with the value the engine used.
+  for (const node of Object.values(trace)) {
+    const scaled = SCALED_DRIVER_LABEL.exec(node.label)?.[1];
+    if (scaled && node.value !== null && counts.has(scaled)) counts.set(scaled, node.value);
+  }
+  for (const d of out) {
+    if (d.kind !== "rate" || d.per === null) continue;
+    const entities = counts.get(d.per);
+    d.per_second = entities === undefined ? null : d.value * entities;
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }

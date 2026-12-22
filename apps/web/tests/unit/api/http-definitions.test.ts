@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createApiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { FIRST_SET_NAME, pickSet, providerOf } from "@/lib/api/http-definitions";
+import {
+  FIRST_SET_NAME,
+  pickSet,
+  providerOf,
+  STARTER_DEFINITIONS,
+} from "@/lib/api/http-definitions";
 import { createHttpSource } from "@/lib/api/http-source";
 import type { Schema } from "@/lib/api/types";
 import { fakeServer, ORG } from "./fake-server";
@@ -90,7 +95,9 @@ describe("definition sets", () => {
       "POST /api/v1/projects/prj-1/definition-sets": { status: 201, body: OLD },
     });
     const set = await api.definitionSet("prj-1");
-    expect(set).toMatchObject({ id: "", versions: [], source_yaml: "" });
+    expect(set).toMatchObject({ id: "", versions: [], source_yaml: STARTER_DEFINITIONS });
+    // A new set starts valid: the schema requires `version`.
+    expect(STARTER_DEFINITIONS).toMatch(/^version: 1$/m);
     const saved = await api.saveDefinitions("prj-1", set.id, "version: 1\n");
     expect(saved.id).toBe("ds-old");
     expect(requests.at(-1)?.body).toEqual({ name: FIRST_SET_NAME, source_yaml: "version: 1\n" });

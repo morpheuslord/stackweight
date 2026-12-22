@@ -79,10 +79,12 @@ describe("load result from the server", () => {
       value: 1000,
       per_second: null,
     });
+    // A rate driver is per entity of its `per` driver; per_second is the total across them.
     expect(load.drivers.find((d) => d.name === "images_per_user")).toMatchObject({
       kind: "rate",
       per: "users",
-      per_second: 1,
+      value: 1,
+      per_second: 1000,
     });
     expect(Object.keys(load.actions).sort()).toEqual([
       "send_message",
@@ -91,6 +93,34 @@ describe("load result from the server", () => {
     ]);
     expect(load.actions).toEqual(actionsFromTrace(golden.trace));
     expect(driversFromTrace({})).toEqual([]);
+  });
+
+  it("multiplies a per-entity rate by its count driver, scaled when the scenario scales", () => {
+    // 1,000,000 users at 100 orders per user per day is about 1,157 orders per second.
+    const trace = {
+      a: { label: "driver users: 1e+06 (scenario value)", value: 1_000_000, unit: "users" },
+      b: {
+        label: "driver orders: 100 per users per day (scenario value)",
+        value: 100 / 86_400,
+        unit: "/s per users",
+      },
+      c: {
+        label: "driver page_views: 100 per users per hour (scenario value)",
+        value: 100 / 3_600,
+        unit: "/s per users",
+      },
+    } as unknown as Parameters<typeof driversFromTrace>[0];
+    const drivers = driversFromTrace(trace);
+    expect(drivers.find((d) => d.name === "orders")?.per_second).toBeCloseTo(1157.41, 1);
+    expect(drivers.find((d) => d.name === "page_views")?.per_second).toBeCloseTo(27_777.78, 1);
+    const scaled = {
+      ...trace,
+      d: { label: "driver users at scale 2", value: 2_000_000, unit: "users" },
+    } as unknown as Parameters<typeof driversFromTrace>[0];
+    expect(driversFromTrace(scaled).find((d) => d.name === "orders")?.per_second).toBeCloseTo(
+      2314.81,
+      1,
+    );
   });
 
   it("turns data flow edges into edge loads with the target's operation rate", () => {

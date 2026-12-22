@@ -13,6 +13,26 @@ import type { DefinitionSet, Diagnostic, Schema } from "./types";
 type SetOut = Schema<"DefinitionSetOut">;
 type ServerDiagnostic = Schema<"Diagnostic">;
 
+/**
+ * What a new definition set starts with: a valid document (the schema requires `version`)
+ * with one driver and a commented example to copy.
+ */
+export const STARTER_DEFINITIONS = `# Load definitions: what your business does, what each action costs the infrastructure,
+# and which resource handles it. Uncomment the example below and rename things to match
+# your stack, or add drivers and actions with the form.
+version: 1
+drivers:
+  users: {kind: count, value: 1000}
+  # orders_per_user: {kind: rate, value: 2, per: users, every: day}
+actions: {}
+  # place_order:
+  #   rate: "drivers.orders_per_user * drivers.users"
+  #   ops: {api_request: 1, db_write: 1}
+relations: []
+  # - {op: api_request, to: aws_lb.edge}
+  # - {op: db_write, to: aws_db_instance.primary}
+`;
+
 /** The name a project's first definition set is saved under. */
 export const FIRST_SET_NAME = "Load definitions";
 
@@ -34,13 +54,19 @@ export function toDefinitionSet(s: SetOut): DefinitionSet {
         created_at: v.created_at,
         created_by: null,
       })),
-    source_yaml: s.latest?.source_yaml ?? "",
+    source_yaml: s.latest?.source_yaml.trim() ? s.latest.source_yaml : STARTER_DEFINITIONS,
   };
 }
 
 /** A project's empty set before its first save. */
 export function unsavedSet(): DefinitionSet {
-  return { id: "", name: FIRST_SET_NAME, description: "", versions: [], source_yaml: "" };
+  return {
+    id: "",
+    name: FIRST_SET_NAME,
+    description: "",
+    versions: [],
+    source_yaml: STARTER_DEFINITIONS,
+  };
 }
 
 /** The set the editor opens: the default, else the most recently changed. */
