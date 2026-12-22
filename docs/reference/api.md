@@ -57,9 +57,19 @@ member) and project roles (maintainer, editor, viewer) granted to users or teams
 |---|---|---|
 | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | anyone / session | Sign in, sign out, the signed-in user |
 | `POST /auth/password` | session | Change the password; ends other sessions |
+| `GET /auth/config` | anyone | What the sign-in page may offer: `{"oidc": {"enabled"}, "password_reset"}`. `password_reset` is true when a mail provider is configured |
+| `POST /auth/password-reset/request` | anyone | `{"email"}`. Always 202 with the same `{"detail"}`, whether or not the address has an account. An enabled account that signs in with a password gets a link to `/reset-password?token=...`, valid once for 30 minutes; a newer request replaces older links |
+| `POST /auth/password-reset/check` | anyone | `{"token"}`: 204 while the link works, 400 with `code` `reset_token_invalid` otherwise |
+| `POST /auth/password-reset/confirm` | anyone | `{"token", "new_password"}` (12 to 1024 characters): 204, the link is used up and every session of the account ends; nobody is signed in. A second factor stays on. 400 `reset_token_invalid` for an unknown, used, replaced or expired link |
 | `POST /auth/mfa/totp/setup`, `POST /auth/mfa/totp/confirm`, `DELETE /auth/mfa/totp` | session | Set up or turn off the authenticator app |
 | `POST /auth/mfa/totp/verify` | sign-in challenge | Second sign-in step |
 | `GET /auth/oidc/login`, `GET /auth/oidc/callback` | anyone | Single sign-on |
+
+Reset requests are limited to 10 per client address and 5 per email address in each
+`LOGIN_WINDOW_SECONDS` window, and link checks and uses to 20 per client address; past that
+the answer is 429 with `Retry-After`. The audit log records `password_reset.requested` for
+accounts that got a link and `password_reset.completed` for each reset, with no
+organisation. Without mail, an administrator runs `stackweight-server reset-password`.
 
 ### Organisations, teams and projects
 

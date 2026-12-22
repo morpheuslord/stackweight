@@ -86,6 +86,101 @@ def create_superadmin(
     typer.echo(f"Created administrator {email}.")
 
 
+async def _reset_password(
+    settings: Settings, email: str, password_hash: str | None
+) -> tuple[str, str | None]:
+    """Set a password or issue a reset link. Returns a status and the link, if one was made."""
+    from redis.asyncio import Redis
+
+    from stackweight_server.audit.service import AuditService
+    from stackweight_server.auth.sessions import SessionStore
+    from stackweight_server.services.password_reset import (
+        can_reset,
+        issue_reset_token,
+        reset_link,
+    )
+
+    engine = create_async_engine(settings.database_url_async)
+    try:
+        async with async_sessionmaker(engine, expire_on_commit=False)() as db:
+            user = await UserRepository(db).get_by_email(email)
+            if user is None:
+                return "missing", None
+            audit = AuditService(db)
+            if password_hash is None:
+                if not can_reset(user):
+                    return "cannot_link", None
+                token = await issue_reset_token(db, user, None)
+                await audit.record(
+                    None,
+                    "password_reset.requested",
+                    "user",
+                    user.id,
+                    org_id=None,
+                    data={"via": "cli"},
+                )
+                await db.commit()
+                return "linked", reset_link(str(settings.public_base_url), token)
+            user.password_hash = password_hash
+            await audit.record(
+                None, "password_reset.completed", "user", user.id, org_id=None, data={"via": "cli"}
+            )
+            await db.commit()
+            redis = Redis.from_url(str(settings.redis_url))
+            try:
+                await SessionStore(redis, settings).revoke_all(user.id)
+            finally:
+                await redis.aclose()
+            return "disabled" if user.disabled_at is not None else "set", None
+    finally:
+        await engine.dispose()
+
+
+@app.command("reset-password")
+def reset_password(
+    email: Annotated[str, typer.Option(help="Email address of the account.")],
+    link: Annotated[
+        bool,
+        typer.Option(
+            "--link",
+            help="Print a one-time reset link (valid 30 minutes) instead of asking for a password.",
+        ),
+    ] = False,
+) -> None:
+    """Set a new password for an account and end its sessions, or print a reset link.
+
+    For servers without mail, where "Forgot it?" cannot email a link. A second factor stays
+    on.
+    """
+    if "@" not in email or len(email) > 320:
+        raise typer.BadParameter("Enter an email address.", param_hint="--email")
+    password_hash: str | None = None
+    if not link:
+        password = typer.prompt("New password", hide_input=True, confirmation_prompt=True)
+        if not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
+            raise typer.BadParameter(
+                f"Use {MIN_PASSWORD_LENGTH} to {MAX_PASSWORD_LENGTH} characters."
+            )
+        password_hash = PasswordService().hash(password)
+    status, url = asyncio.run(_reset_password(_settings(), email, password_hash))
+    if status == "missing":
+        typer.echo("No account uses that email.", err=True)
+        raise typer.Exit(code=1)
+    if status == "cannot_link":
+        typer.echo(
+            "That account is disabled or signs in only with single sign-on, so a reset link "
+            "would not work. Run the command without --link to set a password.",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+    if status == "linked":
+        typer.echo(f"Reset link for {email}, valid once for 30 minutes:\n{url}")
+        return
+    typer.echo(f"Set a new password for {email} and ended their sessions.")
+    if status == "disabled":
+        typer.echo("The account is disabled; enable it before they can sign in.")
+
+
 pricing_app = typer.Typer(help="Load price snapshots.", no_args_is_help=True)
 app.add_typer(pricing_app, name="pricing")
 

@@ -12,6 +12,7 @@ EXPECTED_TABLES = {
     "users",
     "identities",
     "recovery_codes",
+    "password_reset_tokens",
     "organisations",
     "org_members",
     "teams",

@@ -91,7 +91,6 @@ sign-in links. Settings from older releases (`SMTP_FROM`, `SMTP_STARTTLS`) still
 The server refuses to start when a provider is missing a setting, and its log says which.
 Once it runs, send a test message:
 
-- In the web app, as a superadmin: instance settings, *Email*, *Send test email*.
 - Over the API: `POST /api/v1/admin/mail/test` with `{"to": "you@example.com"}` (or `{}` for
   your own address). The answer says whether the provider took the message and, if not, why.
 - From the command line, in the server container:

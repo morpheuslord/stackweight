@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Annotated, Literal
 
 import structlog
-from fastapi import APIRouter, Request, Response
-from pydantic import Field
+from fastapi import APIRouter, BackgroundTasks, Request, Response
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight_server.api.v1.schemas import Email, StrictModel, UserOut
@@ -25,6 +25,12 @@ from stackweight_server.db.models import User
 from stackweight_server.problems import TooManyRequestsProblem, UnauthorizedProblem
 from stackweight_server.repositories.orgs import OrgRepository
 from stackweight_server.repositories.users import UserRepository
+from stackweight_server.services.password_reset import (
+    MAX_TOKEN_LENGTH,
+    complete_reset,
+    deliver_reset_link,
+    find_live_token,
+)
 from stackweight_server.state import AppServices
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -32,6 +38,15 @@ _log = structlog.get_logger(__name__)
 
 _BAD_CREDENTIALS = "The email or password is not correct."
 _PASSWORD_WINDOW_LIMIT = 10
+#: Reset requests allowed per client address, and per email address, in one window.
+RESET_REQUESTS_PER_IP = 10
+RESET_REQUESTS_PER_EMAIL = 5
+#: Reset link checks and uses allowed per client address in one window.
+RESET_CONFIRMS_PER_IP = 20
+RESET_REQUESTED = (
+    "If an account uses that address and can reset its password, a reset link is on its way. "
+    "It works once, for 30 minutes."
+)
 
 LoginPassword = Annotated[str, Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)]
 NewPassword = Annotated[str, Field(min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH)]
@@ -57,6 +72,48 @@ class MfaChallengeOut(StrictModel):
 
     mfa_required: Literal[True] = True
     mfa_token: str
+
+
+class OidcConfigOut(BaseModel):
+    """Single sign-on as the sign-in page sees it."""
+
+    enabled: bool
+
+
+class AuthConfigOut(BaseModel):
+    """What the sign-in page may offer. Readable without signing in."""
+
+    oidc: OidcConfigOut
+    password_reset: bool
+    """Whether "Forgot it?" works: mail is configured, so reset links can be sent."""
+
+
+ResetToken = Annotated[str, Field(min_length=16, max_length=MAX_TOKEN_LENGTH)]
+
+
+class PasswordResetRequestIn(StrictModel):
+    """The address of the account whose password was forgotten."""
+
+    email: Email
+
+
+class PasswordResetRequestOut(BaseModel):
+    """The same answer for every address, whether or not it has an account."""
+
+    detail: str
+
+
+class PasswordResetCheckIn(StrictModel):
+    """A token from a reset link."""
+
+    token: ResetToken
+
+
+class PasswordResetConfirmIn(StrictModel):
+    """A token from a reset link and the new password."""
+
+    token: ResetToken
+    new_password: NewPassword
 
 
 class PasswordChangeIn(StrictModel):
@@ -144,6 +201,93 @@ async def login(
         await db.commit()
     _log.info("password_accepted", user_id=str(user.id))
     return await complete_sign_in(services, db, request, response, user)
+
+
+@router.get("/config", summary="What the sign-in page may offer")
+async def auth_config(services: Services) -> AuthConfigOut:
+    """Return whether single sign-on and password resets are available. No sign-in needed."""
+    settings = services.settings
+    return AuthConfigOut(
+        oidc=OidcConfigOut(enabled=settings.oidc_enabled),
+        password_reset=services.mailer.enabled,
+    )
+
+
+@router.post(
+    "/password-reset/request",
+    status_code=202,
+    summary="Ask for a password reset link",
+    responses={429: {"description": "Too many requests from this address or for this email"}},
+)
+async def request_password_reset(
+    body: PasswordResetRequestIn,
+    request: Request,
+    background: BackgroundTasks,
+    services: Services,
+) -> PasswordResetRequestOut:
+    """Email a single-use reset link valid for 30 minutes, when the account can use one.
+
+    The answer is the same for every address, and the account lookup and the mail happen
+    after it is sent, so the endpoint does not reveal who has an account. Disabled accounts
+    and accounts that sign in only with single sign-on get no mail. Without a mail provider
+    nothing is sent.
+    """
+    host = client_host(request)
+    await _rate_limit(services, f"reset-request-ip:{host}", RESET_REQUESTS_PER_IP)
+    await _rate_limit(
+        services, f"reset-request-email:{body.email.lower()}", RESET_REQUESTS_PER_EMAIL
+    )
+    background.add_task(_deliver_reset_link, services, body.email, host, request)
+    return PasswordResetRequestOut(detail=RESET_REQUESTED)
+
+
+async def _deliver_reset_link(
+    services: AppServices, email: str, host: str, request: Request
+) -> None:
+    try:
+        await deliver_reset_link(services, email, host, request)
+    except Exception:  # pylint: disable=broad-exception-caught  # after the response; log only
+        _log.exception("password_reset_failed")
+
+
+@router.post(
+    "/password-reset/check",
+    status_code=204,
+    summary="Check a password reset link",
+    responses={
+        400: {"description": "The link is unknown, used, replaced or expired"},
+        429: {"description": "Too many attempts"},
+    },
+)
+async def check_password_reset(
+    body: PasswordResetCheckIn, request: Request, services: Services, db: DbSession
+) -> Response:
+    """Answer 204 when the reset link still works, so the page can say so before typing."""
+    await _rate_limit(services, f"reset-confirm:{client_host(request)}", RESET_CONFIRMS_PER_IP)
+    await find_live_token(db, body.token)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/password-reset/confirm",
+    status_code=204,
+    summary="Choose a new password with a reset link",
+    responses={
+        400: {"description": "The link is unknown, used, replaced or expired"},
+        429: {"description": "Too many attempts"},
+    },
+)
+async def confirm_password_reset(
+    body: PasswordResetConfirmIn, request: Request, services: Services, db: DbSession
+) -> Response:
+    """Set the new password, use up the link and end every session of the account.
+
+    Nobody is signed in: the person signs in with the new password next, and with their
+    second factor when they have one, which a reset leaves on.
+    """
+    await _rate_limit(services, f"reset-confirm:{client_host(request)}", RESET_CONFIRMS_PER_IP)
+    await complete_reset(services, db, body.token, body.new_password, request)
+    return Response(status_code=204)
 
 
 @router.post("/logout", status_code=204, summary="Sign out")

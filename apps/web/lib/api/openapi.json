@@ -137,6 +137,190 @@
         }
       }
     },
+    "/api/v1/auth/config": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "What the sign-in page may offer",
+        "description": "Return whether single sign-on and password resets are available. No sign-in needed.",
+        "operationId": "auth_config_api_v1_auth_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthConfigOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password-reset/request": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Ask for a password reset link",
+        "description": "Email a single-use reset link valid for 30 minutes, when the account can use one.\n\nThe answer is the same for every address, and the account lookup and the mail happen\nafter it is sent, so the endpoint does not reveal who has an account. Disabled accounts\nand accounts that sign in only with single sign-on get no mail. Without a mail provider\nnothing is sent.",
+        "operationId": "request_password_reset_api_v1_auth_password_reset_request_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordResetRequestOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address or for this email",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password-reset/check": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Check a password reset link",
+        "description": "Answer 204 when the reset link still works, so the page can say so before typing.",
+        "operationId": "check_password_reset_api_v1_auth_password_reset_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The link is unknown, used, replaced or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password-reset/confirm": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Choose a new password with a reset link",
+        "description": "Set the new password, use up the link and end every session of the account.\n\nNobody is signed in: the person signs in with the new password next, and with their\nsecond factor when they have one, which a reset leaves on.",
+        "operationId": "confirm_password_reset_api_v1_auth_password_reset_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The link is unknown, used, replaced or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/logout": {
       "post": {
         "tags": [
@@ -6535,6 +6719,24 @@
         "title": "AuditEventOut",
         "description": "One audit log entry."
       },
+      "AuthConfigOut": {
+        "properties": {
+          "oidc": {
+            "$ref": "#/components/schemas/OidcConfigOut"
+          },
+          "password_reset": {
+            "type": "boolean",
+            "title": "Password Reset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "oidc",
+          "password_reset"
+        ],
+        "title": "AuthConfigOut",
+        "description": "What the sign-in page may offer. Readable without signing in."
+      },
       "Band": {
         "type": "string",
         "enum": [
@@ -8850,6 +9052,20 @@
         "title": "MfaChallengeOut",
         "description": "The password was right and a second factor is needed."
       },
+      "OidcConfigOut": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "OidcConfigOut",
+        "description": "Single sign-on as the sign-in page sees it."
+      },
       "OrgCreateIn": {
         "properties": {
           "name": {
@@ -9105,6 +9321,79 @@
         ],
         "title": "PasswordChangeIn",
         "description": "The current password and the new one."
+      },
+      "PasswordResetCheckIn": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 16,
+            "title": "Token"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "PasswordResetCheckIn",
+        "description": "A token from a reset link."
+      },
+      "PasswordResetConfirmIn": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 16,
+            "title": "Token"
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 12,
+            "title": "New Password"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token",
+          "new_password"
+        ],
+        "title": "PasswordResetConfirmIn",
+        "description": "A token from a reset link and the new password."
+      },
+      "PasswordResetRequestIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 320,
+            "minLength": 3,
+            "pattern": "^[^@\\s]+@[^@\\s]+$",
+            "title": "Email"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "PasswordResetRequestIn",
+        "description": "The address of the account whose password was forgotten."
+      },
+      "PasswordResetRequestOut": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "PasswordResetRequestOut",
+        "description": "The same answer for every address, whether or not it has an account."
       },
       "Permission": {
         "type": "string",

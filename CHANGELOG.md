@@ -17,6 +17,12 @@ for Python packaging. The first development release is 1.0.0.dev1.
   start when a provider is missing a setting. `GET /api/v1/admin/mail` shows the provider,
   `POST /api/v1/admin/mail/test` and `stackweight-server mail test` send a test message.
   New page: Deploy, Email. The Komodo stack passes the mail settings through.
+- Password reset by email. `POST /api/v1/auth/password-reset/request` answers the same for
+  every address and mails a single-use link valid for 30 minutes (stored only as a SHA-256);
+  `POST /api/v1/auth/password-reset/confirm` sets the new password and ends every session of
+  the account. Both are rate limited. `GET /api/v1/auth/config` tells the sign-in page
+  whether resets work. `stackweight-server reset-password` sets a password or prints a reset
+  link on servers without mail.
 
 ### Fixed
 

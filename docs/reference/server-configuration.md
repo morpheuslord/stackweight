@@ -138,6 +138,7 @@ In the server image the entry point starts each process by name: `api`, `worker`
 ```text
 stackweight-server migrate
 stackweight-server create-superadmin --email EMAIL
+stackweight-server reset-password --email EMAIL [--link]
 stackweight-server mail test --to EMAIL
 stackweight-server pricing import FILE [--force]
 stackweight-server pricing refresh aws|azure|gcp [--force]
@@ -147,5 +148,7 @@ stackweight-server openapi export [--out FILE] [--check]
 `pricing import` loads a snapshot file written by the core package and makes it the
 provider's active prices. `pricing refresh` downloads prices in the current process, so run
 it where internet access is allowed. `openapi export` prints or writes the API description.
-`mail test` sends a test message through the configured mail provider and prints the
+`reset-password` asks for a new password for an account and ends its sessions, or with
+`--link` prints a one-time reset link (valid 30 minutes) to pass on, for servers without
+mail. `mail test` sends a test message through the configured mail provider and prints the
 provider's answer when it fails.
