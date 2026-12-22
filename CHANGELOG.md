@@ -45,6 +45,11 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Changed
 
+- Web: the organisation pages have their own tabs. Teams are cards with their members, and
+  can be created, renamed and deleted; Invitations shows which are pending or expired and can
+  resend one, which shows the new link; the Audit log filters by who acted, kind of action,
+  action, target and time, shows the actor's name and email, and pages back by event.
+  Instance administration has an Audit log tab for events outside any organisation.
 - Web: Definitions puts the script beside the form, with a light code surface in the light
   theme. New Coverage page: what the latest scan could not price or had to assume, grouped by
   reason, with a field for each value, the effect of the fills on the monthly total, coverage

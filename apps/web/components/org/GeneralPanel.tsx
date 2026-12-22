@@ -60,7 +60,7 @@ export function GeneralPanel({ org }: { org: OrgDetail }) {
         );
       }}
     >
-      <h2 id="general-heading" className="type-heading text-h1">
+      <h2 id="general-heading" className="sr-only">
         General
       </h2>
       <Field label="Name" className="w-[320px]">
@@ -76,7 +76,7 @@ export function GeneralPanel({ org }: { org: OrgDetail }) {
           />
         )}
       </Field>
-      <fieldset className="flex flex-col gap-3 rounded-panel border border-line bg-surface p-4">
+      <fieldset className="sheet flex flex-col gap-3 p-[18px]">
         <legend className="px-1 text-caption font-medium text-ink-2">Policies</legend>
         <Switch
           label="Require two-step sign-in for every member"
@@ -100,7 +100,7 @@ export function GeneralPanel({ org }: { org: OrgDetail }) {
           }}
         />
       </fieldset>
-      <fieldset className="flex flex-wrap items-end gap-3 rounded-panel border border-line bg-surface p-4">
+      <fieldset className="sheet flex flex-wrap items-end gap-3 p-[18px]">
         <legend className="px-1 text-caption font-medium text-ink-2">Display currency</legend>
         <Field label="Currency" className="w-[110px]">
           {({ id }) => (
@@ -145,7 +145,7 @@ export function GeneralPanel({ org }: { org: OrgDetail }) {
         </p>
       </fieldset>
       {error ? (
-        <p role="alert" className="text-caption font-medium text-band-high">
+        <p role="alert" className="text-caption font-medium text-error">
           {error}
         </p>
       ) : null}

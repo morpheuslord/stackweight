@@ -205,62 +205,64 @@ export function CoverageScreen({ org, slug }: { org: string; slug: string }) {
                   ? `If you apply ${String(n)} ${n === 1 ? "fill" : "fills"}`
                   : "Fill a value to see its effect"}
               </h2>
-              <dl className="flex flex-col gap-3 px-[18px] py-4 text-control">
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-ink-3">Monthly</dt>
-                  <dd className="fig flex items-center gap-2">
-                    <span className={a ? "text-ink-3 line-through" : "font-semibold"}>
-                      {totalBefore
-                        ? `${totalBefore.text}${b && b.coverage.unpriced > 0 ? " + ?" : ""}`
-                        : "…"}
-                    </span>
-                    {a && b ? (
-                      <>
-                        <ArrowRight aria-hidden size={12} />
-                        <span className="text-[15px] font-semibold">
-                          {costTotal(a.total_monthly, a.coverage.unpriced).text}
-                        </span>
-                        <span
-                          className={`text-caption font-semibold ${a.total_monthly > b.total_monthly ? "up" : "down"}`}
-                        >
-                          {signedMoney(a.total_monthly - b.total_monthly)}
-                        </span>
-                      </>
-                    ) : null}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-ink-3">Coverage</dt>
-                  <dd className="fig flex items-center gap-2">
-                    <span className={a ? "text-ink-3" : "font-semibold"}>
-                      {b ? percent(b.coverage.score) : "…"}
-                    </span>
-                    {a ? (
-                      <>
-                        <ArrowRight aria-hidden size={12} />
-                        <span className="font-semibold">{percent(a.coverage.score)}</span>
-                      </>
-                    ) : null}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-ink-3">Unpriced items</dt>
-                  <dd className="fig flex items-center gap-2">
-                    <span className={a ? "text-ink-3" : "font-semibold"}>
-                      {b ? b.coverage.unpriced : "…"}
-                    </span>
-                    {a ? (
-                      <>
-                        <ArrowRight aria-hidden size={12} />
-                        <span className="font-semibold">{a.coverage.unpriced}</span>
-                      </>
-                    ) : null}
-                  </dd>
-                </div>
+              <div className="flex flex-col gap-3 px-[18px] py-4 text-control">
+                <dl className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-ink-3">Monthly</dt>
+                    <dd className="fig flex items-center gap-2">
+                      <span className={a ? "text-ink-3 line-through" : "font-semibold"}>
+                        {totalBefore
+                          ? `${totalBefore.text}${b && b.coverage.unpriced > 0 ? " + ?" : ""}`
+                          : "…"}
+                      </span>
+                      {a && b ? (
+                        <>
+                          <ArrowRight aria-hidden size={12} />
+                          <span className="text-[15px] font-semibold">
+                            {costTotal(a.total_monthly, a.coverage.unpriced).text}
+                          </span>
+                          <span
+                            className={`text-caption font-semibold ${a.total_monthly > b.total_monthly ? "up" : "down"}`}
+                          >
+                            {signedMoney(a.total_monthly - b.total_monthly)}
+                          </span>
+                        </>
+                      ) : null}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-ink-3">Coverage</dt>
+                    <dd className="fig flex items-center gap-2">
+                      <span className={a ? "text-ink-3" : "font-semibold"}>
+                        {b ? percent(b.coverage.score) : "…"}
+                      </span>
+                      {a ? (
+                        <>
+                          <ArrowRight aria-hidden size={12} />
+                          <span className="font-semibold">{percent(a.coverage.score)}</span>
+                        </>
+                      ) : null}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-ink-3">Unpriced items</dt>
+                    <dd className="fig flex items-center gap-2">
+                      <span className={a ? "text-ink-3" : "font-semibold"}>
+                        {b ? b.coverage.unpriced : "…"}
+                      </span>
+                      {a ? (
+                        <>
+                          <ArrowRight aria-hidden size={12} />
+                          <span className="font-semibold">{a.coverage.unpriced}</span>
+                        </>
+                      ) : null}
+                    </dd>
+                  </div>
+                </dl>
                 <p className="text-caption text-ink-3">
                   Fills are saved as a new scenario. The scan stays as it was read.
                 </p>
-              </dl>
+              </div>
             </section>
           </div>
         </div>

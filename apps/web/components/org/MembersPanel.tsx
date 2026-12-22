@@ -37,7 +37,7 @@ export function MembersPanel({ orgId, canManage, canManageOwners }: MembersPanel
 
   return (
     <section aria-labelledby="members-heading" className="flex flex-col gap-4">
-      <h2 id="members-heading" className="type-heading text-h1">
+      <h2 id="members-heading" className="sr-only">
         Members
       </h2>
       {canManage ? (
@@ -105,11 +105,11 @@ export function MembersPanel({ orgId, canManage, canManageOwners }: MembersPanel
       ) : null}
       <ErrorNote error={add.error ?? change.error ?? remove.error} />
       <QueryState query={members} what="members">
-        <div className="overflow-x-auto rounded-panel border border-line bg-surface">
-          <table className="w-full min-w-[640px] text-body">
+        <div className="sheet overflow-x-auto">
+          <table className="sw-table compact min-w-[640px]">
             <caption className="sr-only">Members of the organisation</caption>
             <thead>
-              <tr className="border-b border-line text-left text-caption text-ink-3">
+              <tr>
                 <th scope="col" className={th}>
                   Person
                 </th>
@@ -130,7 +130,7 @@ export function MembersPanel({ orgId, canManage, canManageOwners }: MembersPanel
                 const self = me.data?.id === m.user_id;
                 const editable = canManage && (m.role !== "owner" || canManageOwners);
                 return (
-                  <tr key={m.user_id} className="border-b border-line last:border-b-0">
+                  <tr key={m.user_id} className="">
                     <th scope="row" className={`${td} text-left font-medium`}>
                       {name}
                       {self ? <span className="font-normal text-ink-3"> (you)</span> : null}

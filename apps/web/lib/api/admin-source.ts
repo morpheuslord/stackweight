@@ -366,9 +366,80 @@ export function createMockAdminSource(): AdminSource {
         };
       return { sent: true, provider: "resend", to: address, error: null };
     },
-    audit: () => delay([]),
+    audit: (filter) =>
+      delay(
+        MOCK_INSTANCE_AUDIT.filter(
+          (e) => !filter.action_prefix || e.action.startsWith(filter.action_prefix),
+        )
+          .filter((_, i, list) => {
+            if (!filter.before_id) return true;
+            const at = list.findIndex((x) => x.id === filter.before_id);
+            return at < 0 || i > at;
+          })
+          .slice(0, filter.limit ?? 100),
+      ),
   };
 }
+
+/** MOCK FIXTURE. Instance events: administration, password resets and mail tests. */
+const MOCK_INSTANCE_AUDIT: InstanceAuditEvent[] = [
+  {
+    id: "iev_4",
+    at: "2026-12-19T09:12:00Z",
+    actor_type: "user",
+    actor_id: "usr_cj",
+    actor_email: "cj@atlas.example",
+    actor_name: "CJ",
+    action: "mail.test",
+    target_type: "mail",
+    target_id: null,
+    data: { to: "cj@atlas.example", sent: true },
+    ip: "10.20.4.9",
+    user_agent: null,
+  },
+  {
+    id: "iev_3",
+    at: "2026-12-18T16:40:00Z",
+    actor_type: "user",
+    actor_id: "usr_priya",
+    actor_email: "priya@atlas.example",
+    actor_name: "Priya N",
+    action: "auth.password_reset.completed",
+    target_type: "user",
+    target_id: "usr_priya",
+    data: {},
+    ip: "10.20.4.12",
+    user_agent: null,
+  },
+  {
+    id: "iev_2",
+    at: "2026-12-15T11:05:00Z",
+    actor_type: "user",
+    actor_id: "usr_cj",
+    actor_email: "cj@atlas.example",
+    actor_name: "CJ",
+    action: "instance.user.updated",
+    target_type: "user",
+    target_id: "usr_dev",
+    data: { email: "dev@atlas.example", disabled: false },
+    ip: "10.20.4.9",
+    user_agent: null,
+  },
+  {
+    id: "iev_1",
+    at: "2026-12-10T08:00:00Z",
+    actor_type: "system",
+    actor_id: null,
+    actor_email: null,
+    actor_name: null,
+    action: "pricing.snapshot.imported",
+    target_type: "pricing",
+    target_id: null,
+    data: { provider: "aws" },
+    ip: null,
+    user_agent: null,
+  },
+];
 
 export const admin: AdminSource = MOCK_MODE
   ? createMockAdminSource()

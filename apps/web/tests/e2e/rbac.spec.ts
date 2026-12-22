@@ -128,7 +128,7 @@ test.describe("controls follow the role", () => {
     await expect(page.getByRole("heading", { name: "Who can use this project" })).toBeVisible();
     await expect(page.getByLabel("Person or team")).toBeVisible();
     await expect(page.getByRole("button", { name: "Add access" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Agent keys" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Agent keys", exact: true })).toBeVisible();
 
     await page.getByRole("button", { name: "New key" }).click();
     await page.getByLabel("New key name").fill(`e2e-${String(Date.now()).slice(-6)}`);

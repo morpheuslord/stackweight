@@ -12,5 +12,6 @@ export function assignableRoles(canManageOwners: boolean): OrgRole[] {
   return canManageOwners ? ["owner", "admin", "member"] : ["admin", "member"];
 }
 
-export const th = "px-4 py-2.5 font-medium";
-export const td = "px-4 py-2.5";
+/** Cell classes: the sw-table part sets padding, height and the header band. */
+export const th = "";
+export const td = "";

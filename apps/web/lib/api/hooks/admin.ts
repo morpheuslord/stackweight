@@ -6,7 +6,21 @@ export const adminKeys = {
   users: ["admin", "users"] as const,
   orgs: ["admin", "orgs"] as const,
   mail: ["admin", "mail"] as const,
+  audit: (prefix: string, beforeId: string | undefined) =>
+    ["admin", "audit", prefix, beforeId ?? ""] as const,
 };
+
+export function useInstanceAudit(prefix: string, beforeId: string | undefined, limit: number) {
+  return useQuery({
+    queryKey: adminKeys.audit(prefix, beforeId),
+    queryFn: () =>
+      admin.audit({
+        limit,
+        ...(prefix ? { action_prefix: prefix } : {}),
+        ...(beforeId ? { before_id: beforeId } : {}),
+      }),
+  });
+}
 
 export function useMailStatus(enabled = true) {
   return useQuery({ queryKey: adminKeys.mail, queryFn: () => admin.mailStatus(), enabled });

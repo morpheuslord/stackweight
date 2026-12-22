@@ -6,12 +6,13 @@ import { useMe } from "@/lib/api/hooks/auth";
 import { QueryState } from "@/components/ui/QueryState";
 import { PageHead } from "@/components/ui/PageHead";
 import { SheetFoot } from "@/components/ui/TitleBlock";
+import { InstanceAuditPanel } from "./InstanceAuditPanel";
 import { MailPanel } from "./MailPanel";
 import { OrgsPanel } from "./OrgsPanel";
 import { PricingPanel } from "./PricingPanel";
 import { UsersPanel } from "./UsersPanel";
 
-type Section = "pricing" | "users" | "orgs" | "mail";
+type Section = "pricing" | "users" | "orgs" | "mail" | "audit";
 
 /** Instance administration, for superadmins only. The server checks every call too. */
 export function AdminScreen() {
@@ -45,6 +46,7 @@ export function AdminScreen() {
                 { id: "users", label: "Users" },
                 { id: "orgs", label: "Organisations" },
                 { id: "mail", label: "Mail" },
+                { id: "audit", label: "Audit log" },
               ]}
               value={section}
               onChange={setSection}
@@ -59,6 +61,7 @@ export function AdminScreen() {
               {section === "users" ? <UsersPanel /> : null}
               {section === "orgs" ? <OrgsPanel /> : null}
               {section === "mail" ? <MailPanel /> : null}
+              {section === "audit" ? <InstanceAuditPanel /> : null}
             </div>
           </div>
         ) : null}

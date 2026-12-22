@@ -5,7 +5,15 @@ import { Button } from "@/components/ui/Button";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { QueryState } from "@/components/ui/QueryState";
-import { useCreateInvite, useInvites, useWithdrawInvite } from "@/lib/api/hooks/org";
+import { RefreshCw, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/Badge";
+import {
+  useCreateInvite,
+  useInvites,
+  useResendInvite,
+  useWithdrawInvite,
+} from "@/lib/api/hooks/org";
+import { now } from "@/lib/now";
 import type { InviteCreated, OrgRole } from "@/lib/api/types";
 import { shortDate } from "@/lib/format";
 import { assignableRoles, ErrorNote, ROLE_LABEL, td, th } from "./shared";
@@ -14,7 +22,7 @@ import { assignableRoles, ErrorNote, ROLE_LABEL, td, th } from "./shared";
 export function InviteNotice({ created }: { created: InviteCreated }) {
   const { invite } = created;
   return (
-    <div role="status" className="rounded-panel border-2 border-band-low bg-band-low-weak p-4">
+    <div role="status" className="sheet border-ink p-4">
       <p className="font-semibold text-ink">
         {created.emailed
           ? `Invitation emailed to ${invite.email}`
@@ -55,19 +63,21 @@ export function InvitesPanel({
   const invites = useInvites(orgId);
   const create = useCreateInvite(orgId);
   const withdraw = useWithdrawInvite(orgId);
+  const resend = useResendInvite(orgId);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<OrgRole>("member");
   const [error, setError] = useState<string | undefined>();
   const list = invites.data ?? [];
 
   return (
-    <section aria-labelledby="invites-heading" className="flex flex-col gap-4">
-      <h2 id="invites-heading" className="type-heading text-h1">
+    <section aria-labelledby="invites-heading" className="flex flex-col gap-5">
+      <h2 id="invites-heading" className="sr-only">
         Invitations
       </h2>
       <form
         noValidate
-        className="flex flex-wrap items-end gap-2"
+        aria-label="Invite someone"
+        className="sheet flex flex-wrap items-end gap-2.5 p-[18px]"
         onSubmit={(e) => {
           e.preventDefault();
           const value = email.trim();
@@ -118,12 +128,20 @@ export function InvitesPanel({
             </Select>
           )}
         </Field>
-        <Button type="submit" variant="primary" pending={create.isPending}>
+        <Button
+          type="submit"
+          variant="primary"
+          pending={create.isPending}
+          onClick={() => {
+            resend.reset();
+          }}
+        >
           Send invitation
         </Button>
       </form>
-      <ErrorNote error={create.error ?? withdraw.error} />
+      <ErrorNote error={create.error ?? withdraw.error ?? resend.error} />
       {create.data ? <InviteNotice created={create.data} /> : null}
+      {resend.data && !create.data ? <InviteNotice created={resend.data} /> : null}
       <QueryState
         query={invites}
         what="invitations"
@@ -133,16 +151,19 @@ export function InvitesPanel({
             : null
         }
       >
-        <div className="overflow-x-auto rounded-panel border border-line bg-surface">
-          <table className="w-full min-w-[560px] text-body">
+        <div className="sheet overflow-x-auto">
+          <table className="sw-table compact min-w-[560px]">
             <caption className="sr-only">Pending invitations</caption>
             <thead>
-              <tr className="border-b border-line text-left text-caption text-ink-3">
+              <tr>
                 <th scope="col" className={th}>
                   Email
                 </th>
                 <th scope="col" className={th}>
                   Role
+                </th>
+                <th scope="col" className={th}>
+                  Status
                 </th>
                 <th scope="col" className={th}>
                   Expires
@@ -153,30 +174,57 @@ export function InvitesPanel({
               </tr>
             </thead>
             <tbody>
-              {list.map((i) => (
-                <tr key={i.id} className="border-b border-line last:border-b-0">
-                  <th scope="row" className={`${td} text-left font-medium`}>
-                    {i.email}
-                    <span className="block text-caption font-normal text-ink-3">
-                      Sent {shortDate(i.created_at)}
-                    </span>
-                  </th>
-                  <td className={`${td} text-ink-2`}>{ROLE_LABEL[i.role]}</td>
-                  <td className={`${td} text-caption text-ink-2`}>{shortDate(i.expires_at)}</td>
-                  <td className={`${td} text-right`}>
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      aria-label={`Withdraw the invitation for ${i.email}`}
-                      onClick={() => {
-                        withdraw.mutate(i.id);
-                      }}
-                    >
-                      Withdraw
-                    </Button>
-                  </td>
-                </tr>
-              ))}
+              {list.map((i) => {
+                const expired = new Date(i.expires_at) < now();
+                return (
+                  <tr key={i.id} className="">
+                    <th scope="row" className={`${td} text-left font-medium`}>
+                      {i.email}
+                      <span className="block text-caption font-normal text-ink-3">
+                        Sent {shortDate(i.created_at)}
+                      </span>
+                    </th>
+                    <td className={`${td} text-ink-2`}>{ROLE_LABEL[i.role]}</td>
+                    <td className={td}>
+                      {expired ? (
+                        <Badge tone="mid" dashed>
+                          expired
+                        </Badge>
+                      ) : (
+                        <Badge dot>pending</Badge>
+                      )}
+                    </td>
+                    <td className={`${td} fig text-ink-2`}>{shortDate(i.expires_at)}</td>
+                    <td className={`${td} text-right whitespace-nowrap`}>
+                      <span className="inline-flex gap-1.5">
+                        <Button
+                          size="sm"
+                          aria-label={`Resend the invitation for ${i.email}`}
+                          pending={resend.isPending && resend.variables === i.id}
+                          onClick={() => {
+                            create.reset();
+                            resend.mutate(i.id);
+                          }}
+                        >
+                          <RefreshCw aria-hidden size={12} />
+                          Resend
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          aria-label={`Withdraw the invitation for ${i.email}`}
+                          onClick={() => {
+                            withdraw.mutate(i.id);
+                          }}
+                        >
+                          <Trash2 aria-hidden size={12} />
+                          Withdraw
+                        </Button>
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

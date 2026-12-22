@@ -1,6 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { InstanceAuditPanel } from "@/components/admin/InstanceAuditPanel";
 import { MailPanel } from "@/components/admin/MailPanel";
 import { CoverageScreen, withFills } from "@/components/coverage/CoverageScreen";
 import { admin } from "@/lib/api/admin-source";
@@ -72,5 +73,24 @@ describe("admin mail", () => {
     expect(await screen.findByText(/Enter an email address/)).toBeInTheDocument();
     expect(send).not.toHaveBeenCalled();
     send.mockRestore();
+  });
+});
+
+describe("instance audit log", () => {
+  it("lists instance events and filters them by kind", async () => {
+    const spy = vi.spyOn(admin, "audit");
+    renderWithClient(<InstanceAuditPanel />);
+    const table = await screen.findByRole("table", { name: "Instance events, newest first" });
+    expect(table).toHaveTextContent("mail.test");
+    expect(table).toHaveTextContent("priya@atlas.example");
+    await userEvent.selectOptions(screen.getByLabelText("Kind"), "auth.");
+    await waitFor(() => {
+      expect(spy).toHaveBeenLastCalledWith({ limit: 50, action_prefix: "auth." });
+    });
+    expect(
+      await screen.findByText("auth.password_reset.completed", { selector: "code" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("mail.test", { selector: "code" })).not.toBeInTheDocument();
+    spy.mockRestore();
   });
 });

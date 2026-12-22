@@ -14,7 +14,7 @@ import {
   useRenameTeam,
   useTeams,
 } from "@/lib/api/hooks/org";
-import { displayName } from "@/lib/api/people";
+import { displayName, initialsOf } from "@/lib/api/people";
 import type { Member, Team } from "@/lib/api/types";
 import { ErrorNote } from "./shared";
 
@@ -41,10 +41,10 @@ function TeamCard({
   const unknown = team.member_ids.length - inTeam.length;
 
   return (
-    <li className="flex flex-col gap-3 rounded-panel border border-line bg-surface p-4">
+    <li className="sheet flex flex-col gap-3 p-[18px]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {name === null ? (
-          <h3 className="type-heading text-lead">
+          <h3 className="text-h3 font-semibold">
             {team.name}{" "}
             <span className="text-caption font-normal text-ink-3">
               {team.member_ids.length} member{team.member_ids.length === 1 ? "" : "s"}
@@ -148,8 +148,11 @@ function TeamCard({
         {inTeam.map((m) => (
           <li
             key={m.user_id}
-            className="inline-flex items-center gap-1 rounded-chip border border-line bg-surface-2 py-0.5 pr-1 pl-2.5 text-caption"
+            className="inline-flex items-center gap-1.5 rounded-full border border-line py-0.5 pr-1 pl-0.5 text-caption"
           >
+            <span aria-hidden className="avatar size-5 text-[9px]">
+              {initialsOf(displayName(m))}
+            </span>
             {displayName(m)}
             {canManage ? (
               <button
@@ -174,7 +177,7 @@ function TeamCard({
       </ul>
       {canManage && outside.length > 0 ? (
         <form
-          className="flex items-end gap-2"
+          className="flex items-end gap-2 border-t border-line pt-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!adding) return;
@@ -226,7 +229,7 @@ export function TeamsPanel({ orgId, canManage }: { orgId: string; canManage: boo
 
   return (
     <section aria-labelledby="teams-heading" className="flex flex-col gap-4">
-      <h2 id="teams-heading" className="type-heading text-h1">
+      <h2 id="teams-heading" className="sr-only">
         Teams
       </h2>
       <p className="max-w-[70ch] text-ink-2">
@@ -234,7 +237,8 @@ export function TeamsPanel({ orgId, canManage }: { orgId: string; canManage: boo
       </p>
       {canManage ? (
         <form
-          className="flex items-end gap-2"
+          aria-label="Create a team"
+          className="sheet flex flex-wrap items-end gap-2.5 p-[18px]"
           onSubmit={(e) => {
             e.preventDefault();
             if (!name.trim()) return;
