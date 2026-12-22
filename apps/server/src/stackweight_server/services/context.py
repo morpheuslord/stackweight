@@ -55,7 +55,8 @@ class ServiceContext:
         """
         if self.principal.user_id is None:
             raise ForbiddenProblem(
-                "Agent keys can only submit scans.", extra={"code": "agent_key_not_allowed"}
+                "Agent keys cannot do this; it needs a signed-in user.",
+                extra={"code": "agent_key_not_allowed"},
             )
         return self.principal.user_id
 

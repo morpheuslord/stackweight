@@ -2971,7 +2971,7 @@
           "projects"
         ],
         "summary": "Delete a project",
-        "description": "Delete the project and everything in it.",
+        "description": "Delete the project and everything in it.\n\nIts scans, scenarios, definitions, benchmarks, access grants, agent keys and the uploaded\narchives kept on disk go with it. Needs ``project.delete`` (project maintainers and\norganisation owners and admins). Recorded in the audit log.",
         "operationId": "delete_project_api_v1_projects__project_id__delete",
         "parameters": [
           {
@@ -3360,7 +3360,7 @@
           "agent keys"
         ],
         "summary": "Create an agent key",
-        "description": "Create a key. The plaintext is in this response only.",
+        "description": "Create a key. The plaintext is in this response only.\n\n``scopes`` decides what the key may do on this project; a key without ``results.read``\ngets 403 on every read endpoint of its project.",
         "operationId": "create_key_api_v1_projects__project_id__agent_keys_post",
         "parameters": [
           {
@@ -6947,6 +6947,15 @@
             "minimum": 1.0,
             "title": "Expires In Days",
             "default": 90
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/AgentKeyScope"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Scopes"
           }
         },
         "additionalProperties": false,
@@ -6955,7 +6964,7 @@
           "name"
         ],
         "title": "AgentKeyIn",
-        "description": "A new key's name and lifetime in days."
+        "description": "A new key's name, lifetime in days and scopes."
       },
       "AgentKeyOut": {
         "properties": {
@@ -7028,6 +7037,13 @@
               }
             ],
             "title": "Created By"
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/AgentKeyScope"
+            },
+            "type": "array",
+            "title": "Scopes"
           }
         },
         "type": "object",
@@ -7040,10 +7056,20 @@
           "revoked_at",
           "last_used_at",
           "last_used_ip",
-          "created_by"
+          "created_by",
+          "scopes"
         ],
         "title": "AgentKeyOut",
         "description": "An agent key without its secret."
+      },
+      "AgentKeyScope": {
+        "type": "string",
+        "enum": [
+          "scan.submit",
+          "results.read"
+        ],
+        "title": "AgentKeyScope",
+        "description": "What an agent key may do on its own project, chosen when the key is made."
       },
       "AttrValue-Input": {
         "properties": {
@@ -10604,6 +10630,22 @@
             },
             "type": "array",
             "title": "My Permissions"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "mine": {
+            "type": "boolean",
+            "title": "Mine"
           }
         },
         "type": "object",
@@ -10615,7 +10657,9 @@
           "created_at",
           "settings",
           "my_role",
-          "my_permissions"
+          "my_permissions",
+          "created_by",
+          "mine"
         ],
         "title": "ProjectOut",
         "description": "A project, its settings and what the caller may do with it.\n\nThe organisation project list returns the same shape for every project, so a screen\nneeds no extra request per project."
@@ -10670,12 +10714,33 @@
               }
             ],
             "title": "Default Definition Set Id"
+          },
+          "default_regions": {
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,39}$"
+            },
+            "propertyNames": {
+              "enum": [
+                "aws",
+                "azure",
+                "gcp"
+              ]
+            },
+            "type": "object",
+            "title": "Default Regions"
+          },
+          "display_currency": {
+            "type": "string",
+            "const": "USD",
+            "title": "Display Currency",
+            "default": "USD"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "ProjectSettings",
-        "description": "Settings one project controls.\n\nAttributes:\n    retain_uploads: Keep uploaded archives after parsing (deleted by default).\n    discounts: Discount percentage per provider, shown as an adjustment in estimates.\n    commitments: Commitment coverage, shown as an adjustment in estimates.\n    default_definition_set_id: Definition set used for new scenarios."
+        "description": "Settings one project controls.\n\nAttributes:\n    retain_uploads: Keep uploaded archives after parsing (deleted by default).\n    discounts: Discount percentage per provider, shown as an adjustment in estimates.\n    commitments: Commitment coverage, shown as an adjustment in estimates.\n    default_definition_set_id: Definition set used for new scenarios.\n    default_regions: Per provider, the region priced for a resource whose region the\n        stack does not say. The value is marked as a default in every source badge.\n    display_currency: Currency the project's figures are shown in."
       },
       "ProjectUpdateIn": {
         "properties": {
@@ -12618,6 +12683,13 @@
             "type": "string",
             "format": "date-time",
             "title": "Expires At"
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/AgentKeyScope"
+            },
+            "type": "array",
+            "title": "Scopes"
           }
         },
         "type": "object",
@@ -12626,10 +12698,11 @@
           "project_name",
           "key_id",
           "key_name",
-          "expires_at"
+          "expires_at",
+          "scopes"
         ],
         "title": "WhoAmIOut",
-        "description": "What the calling agent key may submit to."
+        "description": "The project the calling agent key acts on, and what it may do there."
       },
       "_NonNegative": {
         "type": "number"

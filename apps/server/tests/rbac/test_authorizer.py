@@ -6,7 +6,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from stackweight_server.auth.principal import Principal
 from stackweight_server.problems import ForbiddenProblem, NotFoundProblem
 from stackweight_server.rbac.authorizer import Authorizer
-from stackweight_server.rbac.permissions import OrgRole, Permission, ProjectRole, SubjectType
+from stackweight_server.rbac.permissions import (
+    AgentKeyScope,
+    OrgRole,
+    Permission,
+    ProjectRole,
+    SubjectType,
+)
 from stackweight_server.rbac.policy import PROJECT_ROLE_PERMISSIONS, SUPERADMIN_PERMISSIONS
 from stackweight_server.repositories.orgs import OrgRepository, TeamRepository
 from stackweight_server.repositories.projects import GrantRepository, GrantSpec, ProjectRepository
@@ -121,12 +127,48 @@ async def test_agent_key_only_scan_submit_on_own_project(db: AsyncSession) -> No
     assert await auth.org_permissions(agent, org.id) == frozenset()
     await auth.require_project(agent, project.id, Permission.SCAN_SUBMIT)
     for permission in (Permission.SCAN_READ, Permission.PROJECT_READ):
-        with pytest.raises(NotFoundProblem):
+        with pytest.raises(ForbiddenProblem) as refused:
             await auth.require_project(agent, project.id, permission)
+        assert refused.value.extra["code"] == "agent_key_scope_missing"
     with pytest.raises(NotFoundProblem):
         await auth.require_project(agent, other.id, Permission.SCAN_SUBMIT)
     with pytest.raises(NotFoundProblem):
         await auth.require_org(agent, org.id, Permission.ORG_READ)
+
+
+async def test_agent_key_results_scope_reads_own_project_only(db: AsyncSession) -> None:
+    org, project, _ = await _world(db)
+    other = await ProjectRepository(db).add(org.id, "Other", "other")
+    await db.commit()
+    reader = Principal.for_agent_key(uuid.uuid4(), project.id, [AgentKeyScope.RESULTS_READ])
+    both = Principal.for_agent_key(
+        uuid.uuid4(), project.id, [AgentKeyScope.SCAN_SUBMIT, AgentKeyScope.RESULTS_READ]
+    )
+    auth = Authorizer(db)
+    assert await auth.project_permissions(reader, project.id) == {
+        Permission.PROJECT_READ,
+        Permission.SCAN_READ,
+    }
+    assert await auth.project_permissions(both, project.id) == {
+        Permission.PROJECT_READ,
+        Permission.SCAN_READ,
+        Permission.SCAN_SUBMIT,
+    }
+    await auth.require_project(reader, project.id, Permission.SCAN_READ)
+    for permission in (
+        Permission.SCAN_SUBMIT,
+        Permission.SCAN_CREATE,
+        Permission.SCENARIO_WRITE,
+        Permission.PROJECT_SETTINGS_UPDATE,
+        Permission.AGENTKEY_MANAGE,
+    ):
+        with pytest.raises(ForbiddenProblem):
+            await auth.require_project(reader, project.id, permission)
+    assert await auth.project_permissions(reader, other.id) == frozenset()
+    with pytest.raises(NotFoundProblem):
+        await auth.require_project(reader, other.id, Permission.SCAN_READ)
+    with pytest.raises(NotFoundProblem):
+        await auth.require_org(reader, org.id, Permission.ORG_READ)
 
 
 async def test_member_project_create_setting(db: AsyncSession) -> None:

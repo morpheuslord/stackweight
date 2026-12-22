@@ -19,6 +19,7 @@ from stackweight.parsers.registry import parse_stack
 from stackweight_server.auth.agent_keys import AgentKeyService
 from stackweight_server.db.models import Project, Scan, ScenarioRecord
 from stackweight_server.db.models.enums import ScanSource
+from stackweight_server.rbac.permissions import AgentKeyScope
 from stackweight_server.repositories.scans import ScanRepository
 from stackweight_server.services.ingest import accept_stack
 
@@ -76,10 +77,14 @@ def gzip_json(document: bytes) -> bytes:
     return gzip.compress(document)
 
 
-async def agent_token(app: FastAPI, project: Project) -> str:
-    """Create an agent key on ``project`` and return its plaintext."""
+async def agent_token(
+    app: FastAPI,
+    project: Project,
+    scopes: tuple[AgentKeyScope, ...] = (AgentKeyScope.SCAN_SUBMIT,),
+) -> str:
+    """Create an agent key on ``project`` with ``scopes`` and return its plaintext."""
     async with services(app).sessionmaker() as db:
-        token, _ = await AgentKeyService(db).generate(project, "ci", created_by=None)
+        token, _ = await AgentKeyService(db).generate(project, "ci", created_by=None, scopes=scopes)
         await db.commit()
     return token
 

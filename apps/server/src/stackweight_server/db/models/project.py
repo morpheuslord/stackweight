@@ -12,7 +12,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from stackweight_server.db.base import Base, Keyed
 from stackweight_server.db.models.enums import text_enum
-from stackweight_server.rbac.permissions import ProjectRole, SubjectType
+from stackweight_server.rbac.permissions import AgentKeyScope, ProjectRole, SubjectType
 
 
 class Project(Keyed, Base):
@@ -27,6 +27,10 @@ class Project(Keyed, Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     slug: Mapped[str] = mapped_column(String(64), nullable=False)
     settings: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    """Who created the project; ``None`` for projects made before this was recorded."""
 
 
 class ProjectGrant(Keyed, Base):
@@ -65,3 +69,7 @@ class AgentKey(Keyed, Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+    scopes: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=lambda: [AgentKeyScope.SCAN_SUBMIT.value]
+    )
+    """What the key may do (:class:`AgentKeyScope` values); sending scans by default."""

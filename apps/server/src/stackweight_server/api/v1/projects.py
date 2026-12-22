@@ -206,6 +206,11 @@ class ProjectOut(BaseModel):
     """The highest project role that reaches the caller; organisation owners and admins
     count as maintainers. ``None`` when no role reaches the caller."""
     my_permissions: list[Permission]
+    created_by: uuid.UUID | None
+    """Who created the project; ``None`` for projects made before creators were recorded."""
+    mine: bool
+    """Whether the caller created the project or holds a grant on it in their own name (not
+    through a team or an organisation role). The project list's "Mine" filter uses it."""
 
     @classmethod
     def of(
@@ -213,8 +218,10 @@ class ProjectOut(BaseModel):
         project: Project,
         access: ProjectAccess,
         baseline: BaselineSummary | None = None,
+        *,
+        mine: bool = False,
     ) -> ProjectOut:
-        """Build from a row, the caller's access and the latest baseline figures."""
+        """Build from a row, the caller's access, the latest baseline figures and ``mine``."""
         return cls(
             id=project.id,
             org_id=project.org_id,
@@ -225,6 +232,8 @@ class ProjectOut(BaseModel):
             settings=ProjectSettings.of(project.settings),
             my_role=access.role,
             my_permissions=sorted(access.permissions),
+            created_by=project.created_by,
+            mine=mine,
         )
 
 
@@ -264,7 +273,7 @@ async def list_projects(org_id: uuid.UUID, ctx: Context) -> list[ProjectOut]:
     fixed number of queries, however many projects it holds.
     """
     rows = await ProjectService(ctx).list_with_baselines(org_id)
-    return [ProjectOut.of(p, a, b) for p, a, b in rows]
+    return [ProjectOut.of(p, a, b, mine=m) for p, a, b, m in rows]
 
 
 @router.post("/orgs/{org_id}/projects", status_code=201, summary="Create a project")
@@ -273,7 +282,7 @@ async def create_project(org_id: uuid.UUID, body: ProjectCreateIn, ctx: Context)
     service = ProjectService(ctx)
     project = await service.create(org_id, body.name, body.slug)
     _, access = await service.get(project.id)
-    return ProjectOut.of(project, access)
+    return ProjectOut.of(project, access, mine=await service.is_mine(project))
 
 
 @router.get("/projects/{project_id}", summary="Get a project")
@@ -281,7 +290,8 @@ async def get_project(project_id: uuid.UUID, ctx: Context) -> ProjectOut:
     """Return a project with the caller's ``my_role`` and ``my_permissions`` on it."""
     service = ProjectService(ctx)
     project, access = await service.get(project_id)
-    return ProjectOut.of(project, access, await service.baseline(project.id))
+    baseline = await service.baseline(project.id)
+    return ProjectOut.of(project, access, baseline, mine=await service.is_mine(project))
 
 
 @router.patch("/projects/{project_id}", summary="Update a project")
@@ -290,12 +300,18 @@ async def update_project(project_id: uuid.UUID, body: ProjectUpdateIn, ctx: Cont
     service = ProjectService(ctx)
     project = await service.update(project_id, name=body.name, settings=body.settings)
     access = await ctx.authorizer.project_access(ctx.principal, project_id)
-    return ProjectOut.of(project, access, await service.baseline(project.id))
+    baseline = await service.baseline(project.id)
+    return ProjectOut.of(project, access, baseline, mine=await service.is_mine(project))
 
 
 @router.delete("/projects/{project_id}", status_code=204, summary="Delete a project")
 async def delete_project(project_id: uuid.UUID, ctx: Context) -> Response:
-    """Delete the project and everything in it."""
+    """Delete the project and everything in it.
+
+    Its scans, scenarios, definitions, benchmarks, access grants, agent keys and the uploaded
+    archives kept on disk go with it. Needs ``project.delete`` (project maintainers and
+    organisation owners and admins). Recorded in the audit log.
+    """
     await ProjectService(ctx).delete(project_id)
     return Response(status_code=204)
 

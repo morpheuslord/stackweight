@@ -11,6 +11,7 @@ import base64
 import re
 import secrets
 import uuid
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import update
@@ -19,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from stackweight_server.auth.tokens import hash_token, tokens_equal
 from stackweight_server.db.models import AgentKey, Project
 from stackweight_server.problems import UnprocessableProblem
+from stackweight_server.rbac.permissions import AgentKeyScope
 from stackweight_server.repositories.projects import AgentKeyRepository
 
 DEFAULT_EXPIRY_DAYS = 90
@@ -64,19 +66,27 @@ class AgentKeyService:
         *,
         created_by: uuid.UUID | None,
         expires_in_days: int = DEFAULT_EXPIRY_DAYS,
+        scopes: Iterable[AgentKeyScope] = (AgentKeyScope.SCAN_SUBMIT,),
     ) -> tuple[str, AgentKey]:
-        """Create a key for ``project``.
+        """Create a key for ``project`` that may do what ``scopes`` allow.
 
         Returns:
             The plaintext key, which is shown once and never stored, and the stored record.
 
         Raises:
-            UnprocessableProblem: ``expires_in_days`` is below 1 or above 365.
+            UnprocessableProblem: ``expires_in_days`` is below 1 or above 365, or no scope
+                is given.
         """
         if not 1 <= expires_in_days <= MAX_EXPIRY_DAYS:
             raise UnprocessableProblem(
                 f"Agent keys expire after 1 to {MAX_EXPIRY_DAYS} days.",
                 extra={"code": "agent_key_expiry_out_of_range"},
+            )
+        names = sorted({AgentKeyScope(s).value for s in scopes})
+        if not names:
+            raise UnprocessableProblem(
+                "An agent key needs at least one scope.",
+                extra={"code": "agent_key_scope_required"},
             )
         short = project_short_id(project.id)
         while True:
@@ -92,6 +102,7 @@ class AgentKeyService:
             hash_token(token),
             datetime.now(UTC) + timedelta(days=expires_in_days),
             created_by,
+            names,
         )
         return token, key
 

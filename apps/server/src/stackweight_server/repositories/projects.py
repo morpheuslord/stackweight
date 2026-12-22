@@ -6,11 +6,11 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, delete, or_, select
+from sqlalchemy import ColumnElement, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from stackweight_server.db.models import AgentKey, Project, ProjectGrant, TeamMember
-from stackweight_server.rbac.permissions import ProjectRole, SubjectType
+from stackweight_server.db.models import AgentKey, Project, ProjectGrant, Scan, TeamMember
+from stackweight_server.rbac.permissions import AgentKeyScope, ProjectRole, SubjectType
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,9 +48,11 @@ class ProjectRepository:
         )
         return result.scalar_one_or_none()
 
-    async def add(self, org_id: uuid.UUID, name: str, slug: str) -> Project:
-        """Create a project."""
-        project = Project(org_id=org_id, name=name, slug=slug, settings={})
+    async def add(
+        self, org_id: uuid.UUID, name: str, slug: str, created_by: uuid.UUID | None = None
+    ) -> Project:
+        """Create a project, recording who created it."""
+        project = Project(org_id=org_id, name=name, slug=slug, settings={}, created_by=created_by)
         self.session.add(project)
         await self.session.flush()
         return project
@@ -72,6 +74,11 @@ class ProjectRepository:
             )
             .order_by(Project.name)
         )
+        return list(result.scalars())
+
+    async def scan_ids(self, project_id: uuid.UUID) -> list[uuid.UUID]:
+        """Return the ids of a project's scans, for removing their files from disk."""
+        result = await self.session.execute(select(Scan.id).where(Scan.project_id == project_id))
         return list(result.scalars())
 
 
@@ -160,6 +167,22 @@ class GrantRepository:
         )
         return set(result.scalars())
 
+    async def directly_granted_projects(
+        self, org_id: uuid.UUID, user_id: uuid.UUID
+    ) -> set[uuid.UUID]:
+        """Return the projects of one organisation where the user holds a grant of their own.
+
+        Grants that reach the user only through a team are not counted.
+        """
+        result = await self.session.execute(
+            select(ProjectGrant.project_id).where(
+                ProjectGrant.project_id.in_(select(Project.id).where(Project.org_id == org_id)),
+                ProjectGrant.subject_type == SubjectType.USER,
+                ProjectGrant.subject_id == user_id,
+            )
+        )
+        return set(result.scalars())
+
     async def roles_for_user_by_project(
         self, org_id: uuid.UUID, user_id: uuid.UUID
     ) -> dict[uuid.UUID, set[ProjectRole]]:
@@ -194,9 +217,11 @@ class AgentKeyRepository:
         key_hash: str,
         expires_at: datetime,
         created_by: uuid.UUID | None,
+        scopes: list[str] | None = None,
     ) -> AgentKey:
         """Create an agent key record. The plaintext key is never stored."""
         key = AgentKey(
+            scopes=scopes or [AgentKeyScope.SCAN_SUBMIT.value],
             project_id=project_id,
             name=name,
             prefix=prefix,
@@ -216,6 +241,13 @@ class AgentKeyRepository:
         """Return the agent key with this visible prefix."""
         result = await self.session.execute(select(AgentKey).where(AgentKey.prefix == prefix))
         return result.scalar_one_or_none()
+
+    async def count_for_project(self, project_id: uuid.UUID) -> int:
+        """Return how many agent keys a project has, revoked ones included."""
+        result = await self.session.execute(
+            select(func.count()).select_from(AgentKey).where(AgentKey.project_id == project_id)
+        )
+        return int(result.scalar_one())
 
     async def list_for_project(self, project_id: uuid.UUID) -> list[AgentKey]:
         """Return a project's agent keys, oldest first."""

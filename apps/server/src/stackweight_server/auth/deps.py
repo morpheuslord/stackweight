@@ -69,7 +69,7 @@ async def _authenticate(
                 "The agent key is not valid.", headers={"WWW-Authenticate": "Bearer"}
             )
         await db.commit()
-        return Authentication(Principal.for_agent_key(key.id, key.project_id))
+        return Authentication(Principal.for_agent_key(key.id, key.project_id, key.scopes))
 
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
@@ -151,7 +151,8 @@ def require_user(auth: Authentication) -> User:
     """Return the user of a session, refusing agent keys with 403."""
     if auth.user is None:
         raise ForbiddenProblem(
-            "Agent keys can only submit scans.", extra={"code": "agent_key_not_allowed"}
+            "Agent keys cannot do this; it needs a signed-in user.",
+            extra={"code": "agent_key_not_allowed"},
         )
     return auth.user
 

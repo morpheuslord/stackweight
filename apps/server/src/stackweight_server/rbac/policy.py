@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 
-from stackweight_server.rbac.permissions import OrgRole, Permission, ProjectRole
+from stackweight_server.rbac.permissions import AgentKeyScope, OrgRole, Permission, ProjectRole
 
 P = Permission
 
@@ -73,5 +73,27 @@ SUPERADMIN_PERMISSIONS: frozenset[Permission] = frozenset(
     }
 )
 
-#: What an agent key may do, on its own project only.
-AGENT_KEY_PERMISSIONS: frozenset[Permission] = frozenset({P.SCAN_SUBMIT})
+#: What an agent key may do, on its own project only: the union of its scopes.
+AGENT_KEY_SCOPE_PERMISSIONS: Mapping[AgentKeyScope, frozenset[Permission]] = MappingProxyType(
+    {
+        AgentKeyScope.SCAN_SUBMIT: frozenset({P.SCAN_SUBMIT}),
+        AgentKeyScope.RESULTS_READ: _VIEWER,
+    }
+)
+
+
+#: The permissions of a key made with the default scope (sending scans only).
+AGENT_KEY_PERMISSIONS: frozenset[Permission] = AGENT_KEY_SCOPE_PERMISSIONS[
+    AgentKeyScope.SCAN_SUBMIT
+]
+
+
+def agent_key_permissions(scopes: Iterable[str]) -> frozenset[Permission]:
+    """Return the permissions an agent key's scopes give; unknown scope names give none."""
+    out: set[Permission] = set()
+    for name in scopes:
+        try:
+            out |= AGENT_KEY_SCOPE_PERMISSIONS[AgentKeyScope(name)]
+        except ValueError:
+            continue
+    return frozenset(out)

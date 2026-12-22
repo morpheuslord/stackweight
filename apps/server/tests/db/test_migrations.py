@@ -73,3 +73,29 @@ async def test_models_match_migration(database_url: str) -> None:
     finally:
         await engine.dispose()
     assert diff == []
+
+
+async def test_0003_keeps_existing_keys_sending_scans(empty_database_url: str) -> None:
+    await migrate.upgrade_async(empty_database_url, "0002")
+    engine = create_async_engine(empty_database_url, poolclass=pool.NullPool)
+    try:
+        async with engine.begin() as conn:
+            for statement in (
+                "INSERT INTO organisations (id, name, slug, settings) "
+                "VALUES ('00000000-0000-0000-0000-000000000001', 'A', 'a', '{}')",
+                "INSERT INTO projects (id, org_id, name, slug, settings) VALUES "
+                "('00000000-0000-0000-0000-000000000002', "
+                "'00000000-0000-0000-0000-000000000001', 'P', 'p', '{}')",
+                "INSERT INTO agent_keys (id, project_id, name, prefix, key_hash, expires_at) "
+                "VALUES ('00000000-0000-0000-0000-000000000003', "
+                "'00000000-0000-0000-0000-000000000002', 'ci', 'swk_x', 'h', now())",
+            ):
+                await conn.execute(text(statement))
+        await migrate.upgrade_async(empty_database_url)
+        async with engine.connect() as conn:
+            scopes = (await conn.execute(text("SELECT scopes FROM agent_keys"))).scalar_one()
+            creator = (await conn.execute(text("SELECT created_by FROM projects"))).scalar_one()
+    finally:
+        await engine.dispose()
+    assert scopes == ["scan.submit"]
+    assert creator is None

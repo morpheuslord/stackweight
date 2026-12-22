@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterable
 from typing import Any
 
 from pydantic import ValidationError
@@ -10,10 +11,18 @@ from sqlalchemy.exc import IntegrityError
 
 from stackweight_server.auth.agent_keys import AgentKeyService
 from stackweight_server.db.models import AgentKey, Project, ProjectGrant
+from stackweight_server.ingest.bodies import remove_quietly
+from stackweight_server.jobs.runtime import upload_path
 from stackweight_server.problems import ConflictProblem, NotFoundProblem, UnprocessableProblem
 from stackweight_server.project_settings import ProjectSettings
 from stackweight_server.rbac.authorizer import ProjectAccess
-from stackweight_server.rbac.permissions import OrgRole, Permission, ProjectRole, SubjectType
+from stackweight_server.rbac.permissions import (
+    AgentKeyScope,
+    OrgRole,
+    Permission,
+    ProjectRole,
+    SubjectType,
+)
 from stackweight_server.repositories.orgs import OrgRepository, TeamRepository
 from stackweight_server.repositories.projects import (
     AgentKeyRepository,
@@ -55,15 +64,36 @@ class ProjectService:
 
     async def list_with_baselines(
         self, org_id: uuid.UUID
-    ) -> list[tuple[Project, ProjectAccess, BaselineSummary | None]]:
-        """Return the readable projects with the caller's access and latest baseline figures.
+    ) -> list[tuple[Project, ProjectAccess, BaselineSummary | None, bool]]:
+        """Return the readable projects with access, baseline figures and ``mine``.
+
+        Each row holds the caller's access, the latest baseline figures and whether the
+        project is the caller's own (see :meth:`is_mine`).
 
         The number of queries does not depend on how many projects there are.
         """
         projects = await self.list_for_org(org_id)
         access = await self.ctx.authorizer.projects_access(self.ctx.principal, projects)
         baselines = await SummaryRepository(self.ctx.db).latest_baselines([p.id for p in projects])
-        return [(p, access[p.id], baselines.get(p.id)) for p in projects]
+        user_id = self.ctx.user_id
+        direct = await self.grants.directly_granted_projects(org_id, user_id) if projects else set()
+        return [
+            (p, access[p.id], baselines.get(p.id), p.created_by == user_id or p.id in direct)
+            for p in projects
+        ]
+
+    async def is_mine(self, project: Project) -> bool:
+        """Whether the caller created the project or holds a grant on it in their own name.
+
+        A grant that reaches the caller only through a team does not count, and neither does
+        an organisation role. Projects made before creators were recorded count only by grant.
+        """
+        user_id = self.ctx.principal.user_id
+        if user_id is None:
+            return False
+        if project.created_by == user_id:
+            return True
+        return project.id in await self.grants.directly_granted_projects(project.org_id, user_id)
 
     async def baseline(self, project_id: uuid.UUID) -> BaselineSummary | None:
         """Return the latest baseline figures of a project the caller has already read."""
@@ -76,7 +106,7 @@ class ProjectService:
         await auth.require_org(principal, org_id, Permission.PROJECT_CREATE)
         if await self.projects.get_by_slug(org_id, slug) is not None:
             raise ConflictProblem(_SLUG_TAKEN)
-        project = await self.projects.add(org_id, name, slug)
+        project = await self.projects.add(org_id, name, slug, created_by=self.ctx.user_id)
         project.settings = ProjectSettings().model_dump(mode="json")
         if await auth.org_role(principal, org_id) is OrgRole.MEMBER:
             await self.grants.replace(
@@ -126,17 +156,31 @@ class ProjectService:
         return project
 
     async def delete(self, project_id: uuid.UUID) -> None:
-        """Delete a project with its scans, scenarios, grants and keys."""
+        """Delete a project with its scans, scenarios, definitions, grants and agent keys.
+
+        The database removes the rows; uploaded archives kept on disk are removed after the
+        commit. The audit event records the slug and how many scans and keys went with it.
+        """
         project = await self.require(project_id, Permission.PROJECT_DELETE)
+        scan_ids = await self.projects.scan_ids(project.id)
+        keys = await AgentKeyRepository(self.ctx.db).count_for_project(project.id)
         await self.ctx.audit(
             "project.deleted",
             "project",
             project.id,
             org_id=project.org_id,
-            data={"slug": project.slug},
+            data={
+                "slug": project.slug,
+                "name": project.name,
+                "scans": len(scan_ids),
+                "agent_keys": keys,
+            },
         )
         await self.ctx.db.delete(project)
         await self.ctx.commit()
+        settings = self.ctx.services.settings
+        for scan_id in scan_ids:
+            remove_quietly(upload_path(settings, scan_id))
 
     async def list_grants(self, project_id: uuid.UUID) -> list[ProjectGrant]:
         """Return a project's grants."""
@@ -202,19 +246,32 @@ class ProjectService:
         return await AgentKeyRepository(self.ctx.db).list_for_project(project_id)
 
     async def create_key(
-        self, project_id: uuid.UUID, name: str, expires_in_days: int
+        self,
+        project_id: uuid.UUID,
+        name: str,
+        expires_in_days: int,
+        scopes: Iterable[AgentKeyScope] = (AgentKeyScope.SCAN_SUBMIT,),
     ) -> tuple[str, AgentKey]:
         """Create an agent key; return the plaintext, which is shown only now."""
         project = await self.require(project_id, Permission.AGENTKEY_MANAGE)
         token, key = await AgentKeyService(self.ctx.db).generate(
-            project, name, created_by=self.ctx.user_id, expires_in_days=expires_in_days
+            project,
+            name,
+            created_by=self.ctx.user_id,
+            expires_in_days=expires_in_days,
+            scopes=scopes,
         )
         await self.ctx.audit(
             "agent_key.created",
             "agent_key",
             key.id,
             org_id=project.org_id,
-            data={"name": name, "prefix": key.prefix, "expires_at": key.expires_at.isoformat()},
+            data={
+                "name": name,
+                "prefix": key.prefix,
+                "expires_at": key.expires_at.isoformat(),
+                "scopes": list(key.scopes),
+            },
         )
         await self.ctx.commit()
         return token, key

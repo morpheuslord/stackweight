@@ -55,3 +55,12 @@ class SubjectType(StrEnum):
 
     USER = "user"
     TEAM = "team"
+
+
+class AgentKeyScope(StrEnum):
+    """What an agent key may do on its own project, chosen when the key is made."""
+
+    SCAN_SUBMIT = "scan.submit"
+    """Send scans read on the agent's machine."""
+    RESULTS_READ = "results.read"
+    """Read the project's scans and evaluation results, as a viewer can; nothing is changed."""

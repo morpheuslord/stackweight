@@ -25,6 +25,7 @@ from stackweight_server.problems import (
     TooManyRequestsProblem,
     UnprocessableProblem,
 )
+from stackweight_server.rbac.authorizer import is_own_agent_project
 from stackweight_server.rbac.permissions import Permission
 from stackweight_server.repositories.scans import ScanRepository
 from stackweight_server.repositories.summaries import ScanFigures, SummaryRepository
@@ -107,7 +108,8 @@ class ScanService:
         if scan is None:
             raise NotFoundProblem(SCAN_NOT_FOUND)
         perms = await self.ctx.authorizer.project_permissions(self.ctx.principal, scan.project_id)
-        if Permission.SCAN_READ not in perms:
+        own = is_own_agent_project(self.ctx.principal, scan.project_id)
+        if Permission.SCAN_READ not in perms and not own:
             raise NotFoundProblem(SCAN_NOT_FOUND)
         await self.ctx.authorizer.require_project(self.ctx.principal, scan.project_id, permission)
         return scan

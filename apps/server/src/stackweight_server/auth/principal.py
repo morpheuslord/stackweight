@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterable
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
+
+from stackweight_server.rbac.permissions import AgentKeyScope
 
 
 class Principal(BaseModel):
@@ -15,7 +18,8 @@ class Principal(BaseModel):
         kind: ``user`` or ``agent_key``.
         user_id: The user, for ``user`` principals.
         agent_key_id: The key, for ``agent_key`` principals.
-        agent_project_id: The one project an agent key may submit to.
+        agent_project_id: The one project an agent key may act on.
+        agent_scopes: The key's scopes (:class:`AgentKeyScope` values), sorted.
         is_superadmin: Whether the user holds instance administration.
     """
 
@@ -25,6 +29,7 @@ class Principal(BaseModel):
     user_id: uuid.UUID | None = None
     agent_key_id: uuid.UUID | None = None
     agent_project_id: uuid.UUID | None = None
+    agent_scopes: tuple[str, ...] = ()
     is_superadmin: bool = False
 
     @classmethod
@@ -33,9 +38,19 @@ class Principal(BaseModel):
         return cls(kind="user", user_id=user_id, is_superadmin=is_superadmin)
 
     @classmethod
-    def for_agent_key(cls, key_id: uuid.UUID, project_id: uuid.UUID) -> Principal:
-        """Return the principal of an agent key."""
-        return cls(kind="agent_key", agent_key_id=key_id, agent_project_id=project_id)
+    def for_agent_key(
+        cls,
+        key_id: uuid.UUID,
+        project_id: uuid.UUID,
+        scopes: Iterable[str] = (AgentKeyScope.SCAN_SUBMIT.value,),
+    ) -> Principal:
+        """Return the principal of an agent key with its scopes (sending scans by default)."""
+        return cls(
+            kind="agent_key",
+            agent_key_id=key_id,
+            agent_project_id=project_id,
+            agent_scopes=tuple(sorted(set(scopes))),
+        )
 
     @property
     def actor_id(self) -> uuid.UUID | None:

@@ -10,6 +10,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 Provider = Literal["aws", "azure", "gcp"]
 Percent = Annotated[Decimal, Field(ge=0, le=100)]
+Region = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{1,39}$")]
+"""A provider region name as the provider writes it: ``ap-south-1``, ``asia-south1``."""
+
+#: Currencies a project can show figures in. Prices are in US dollars and the server has no
+#: exchange rate source, so only US dollars for now.
+DisplayCurrency = Literal["USD"]
 
 
 class Commitment(BaseModel):
@@ -38,6 +44,9 @@ class ProjectSettings(BaseModel):
         discounts: Discount percentage per provider, shown as an adjustment in estimates.
         commitments: Commitment coverage, shown as an adjustment in estimates.
         default_definition_set_id: Definition set used for new scenarios.
+        default_regions: Per provider, the region priced for a resource whose region the
+            stack does not say. The value is marked as a default in every source badge.
+        display_currency: Currency the project's figures are shown in.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -46,6 +55,8 @@ class ProjectSettings(BaseModel):
     discounts: dict[Provider, Percent] = Field(default_factory=dict)
     commitments: list[Commitment] = Field(default_factory=list, max_length=20)
     default_definition_set_id: uuid.UUID | None = None
+    default_regions: dict[Provider, Region] = Field(default_factory=dict)
+    display_currency: DisplayCurrency = "USD"
 
     @classmethod
     def of(cls, raw: dict[str, Any] | None) -> ProjectSettings:

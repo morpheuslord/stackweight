@@ -691,6 +691,10 @@ export interface paths {
         /**
          * Delete a project
          * @description Delete the project and everything in it.
+         *
+         *     Its scans, scenarios, definitions, benchmarks, access grants, agent keys and the uploaded
+         *     archives kept on disk go with it. Needs ``project.delete`` (project maintainers and
+         *     organisation owners and admins). Recorded in the audit log.
          */
         delete: operations["delete_project_api_v1_projects__project_id__delete"];
         options?: never;
@@ -762,6 +766,9 @@ export interface paths {
         /**
          * Create an agent key
          * @description Create a key. The plaintext is in this response only.
+         *
+         *     ``scopes`` decides what the key may do on this project; a key without ``results.read``
+         *     gets 403 on every read endpoint of its project.
          */
         post: operations["create_key_api_v1_projects__project_id__agent_keys_post"];
         delete?: never;
@@ -1559,7 +1566,7 @@ export interface components {
         };
         /**
          * AgentKeyIn
-         * @description A new key's name and lifetime in days.
+         * @description A new key's name, lifetime in days and scopes.
          */
         AgentKeyIn: {
             /** Name */
@@ -1569,6 +1576,8 @@ export interface components {
              * @default 90
              */
             expires_in_days: number;
+            /** Scopes */
+            scopes?: components["schemas"]["AgentKeyScope"][];
         };
         /**
          * AgentKeyOut
@@ -1602,7 +1611,15 @@ export interface components {
             last_used_ip: string | null;
             /** Created By */
             created_by: string | null;
+            /** Scopes */
+            scopes: components["schemas"]["AgentKeyScope"][];
         };
+        /**
+         * AgentKeyScope
+         * @description What an agent key may do on its own project, chosen when the key is made.
+         * @enum {string}
+         */
+        AgentKeyScope: "scan.submit" | "results.read";
         /**
          * AttrValue
          * @description One attribute value with the source it came from.
@@ -3230,6 +3247,10 @@ export interface components {
             my_role: components["schemas"]["ProjectRole"] | null;
             /** My Permissions */
             my_permissions: components["schemas"]["Permission"][];
+            /** Created By */
+            created_by: string | null;
+            /** Mine */
+            mine: boolean;
         };
         /**
          * ProjectRole
@@ -3246,6 +3267,9 @@ export interface components {
          *         discounts: Discount percentage per provider, shown as an adjustment in estimates.
          *         commitments: Commitment coverage, shown as an adjustment in estimates.
          *         default_definition_set_id: Definition set used for new scenarios.
+         *         default_regions: Per provider, the region priced for a resource whose region the
+         *             stack does not say. The value is marked as a default in every source badge.
+         *         display_currency: Currency the project's figures are shown in.
          */
         ProjectSettings: {
             /**
@@ -3261,6 +3285,16 @@ export interface components {
             commitments?: components["schemas"]["stackweight_server__project_settings__Commitment"][];
             /** Default Definition Set Id */
             default_definition_set_id?: string | null;
+            /** Default Regions */
+            default_regions?: {
+                [key: string]: string;
+            };
+            /**
+             * Display Currency
+             * @default USD
+             * @constant
+             */
+            display_currency: "USD";
         };
         /**
          * ProjectUpdateIn
@@ -4102,7 +4136,7 @@ export interface components {
         };
         /**
          * WhoAmIOut
-         * @description What the calling agent key may submit to.
+         * @description The project the calling agent key acts on, and what it may do there.
          */
         WhoAmIOut: {
             /**
@@ -4124,6 +4158,8 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            /** Scopes */
+            scopes: components["schemas"]["AgentKeyScope"][];
         };
         _NonNegative: number;
         /**

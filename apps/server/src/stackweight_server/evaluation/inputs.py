@@ -108,7 +108,9 @@ async def evaluation_inputs(db: AsyncSession, scan: Scan, spec: ScenarioSpec) ->
     if project is None:  # pragma: no cover - the scan's project cascades on delete
         raise EvaluationInputError("the scan's project does not exist")
     version = await definition_version(db, project, spec.definition_set_version_id)
+    regions = ProjectSettings.of(project.settings).default_regions
     return EvaluationInputs(
+        default_regions=tuple(sorted(regions.items())),
         definitions_source=version.source_yaml if version is not None else None,
         definition_set_version_id=version.id if version is not None else None,
         benchmarks=await project_benchmarks(db, project.id),

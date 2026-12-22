@@ -14,11 +14,11 @@ from stackweight_server.org_settings import OrgSettings
 from stackweight_server.problems import ForbiddenProblem, NotFoundProblem
 from stackweight_server.rbac.permissions import OrgRole, Permission, ProjectRole
 from stackweight_server.rbac.policy import (
-    AGENT_KEY_PERMISSIONS,
     ORG_ROLE_PERMISSIONS,
     PROJECT_PERMISSIONS,
     PROJECT_ROLE_PERMISSIONS,
     SUPERADMIN_PERMISSIONS,
+    agent_key_permissions,
 )
 from stackweight_server.repositories.orgs import OrgRepository
 from stackweight_server.repositories.projects import GrantRepository, ProjectRepository
@@ -52,7 +52,6 @@ class ProjectAccess:
 
 
 _NO_ACCESS = ProjectAccess(_NONE, None)
-_AGENT_ACCESS = ProjectAccess(AGENT_KEY_PERMISSIONS, None)
 
 
 def _combine(org: _OrgAccess, roles: Iterable[ProjectRole]) -> ProjectAccess:
@@ -66,6 +65,11 @@ def _combine(org: _OrgAccess, roles: Iterable[ProjectRole]) -> ProjectAccess:
     held |= {r for r in _ROLE_ORDER if PROJECT_ROLE_PERMISSIONS[r] <= org.permissions}
     top = next((r for r in _ROLE_ORDER if r in held), None)
     return ProjectAccess(frozenset(perms), top)
+
+
+def is_own_agent_project(principal: Principal, project_id: uuid.UUID) -> bool:
+    """Whether the caller is an agent key of this project (it knows the project exists)."""
+    return principal.kind == "agent_key" and principal.agent_project_id == project_id
 
 
 class Authorizer:
@@ -185,9 +189,15 @@ class Authorizer:
         Raises:
             NotFoundProblem: The caller cannot read the project, or it does not exist.
             ForbiddenProblem: The caller can read it but lacks ``permission``, or its
-                organisation requires a second factor the user has not set up.
+                organisation requires a second factor the user has not set up, or the caller
+                is an agent key of this project whose scopes do not give ``permission``.
         """
         perms = await self.project_permissions(principal, project_id)
+        if is_own_agent_project(principal, project_id) and permission not in perms:
+            raise ForbiddenProblem(
+                "This agent key's scopes do not allow this action.",
+                extra={"code": "agent_key_scope_missing"},
+            )
         self._decide(perms, permission, Permission.PROJECT_READ, "project")
         org_id = self._project_orgs.get(project_id)
         if principal.kind == "user" and org_id is not None:
@@ -241,7 +251,7 @@ class Authorizer:
     @staticmethod
     def _agent_access(principal: Principal, project_id: uuid.UUID) -> ProjectAccess:
         if principal.kind == "agent_key" and principal.agent_project_id == project_id:
-            return _AGENT_ACCESS
+            return ProjectAccess(agent_key_permissions(principal.agent_scopes), None)
         return _NO_ACCESS
 
     async def _compute_project(self, principal: Principal, project_id: uuid.UUID) -> ProjectAccess:

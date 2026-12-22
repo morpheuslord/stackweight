@@ -33,6 +33,7 @@ from stackweight.load.engine import LoadResult
 from stackweight.load.sweep import Sweep
 from stackweight.load.upsize import DEFAULT_TARGET, ClassSuggestion
 from stackweight.models.parsed_stack import ParsedStack
+from stackweight.models.values import AttrValue, Source
 from stackweight.pricing.source import PriceSource
 from stackweight.scenario.evaluator import Evaluator
 from stackweight.scenario.model import ScenarioError
@@ -65,11 +66,44 @@ class EvaluationInputs:
         definitions_source: The YAML of the definition set version in use, or ``None``.
         definition_set_version_id: That version's id, or ``None``.
         benchmarks: The project's own benchmark entries, layered over the library.
+        default_regions: ``(provider, region)`` pairs from the project settings: the region
+            a resource of that provider is priced in when the stack does not say.
     """
 
     definitions_source: str | None = None
     definition_set_version_id: uuid.UUID | None = None
     benchmarks: tuple[BenchmarkEntry, ...] = ()
+    default_regions: tuple[tuple[str, str], ...] = ()
+
+
+DEFAULT_REGION_REASON = "project default region"
+"""Reason recorded on a region filled in from the project settings."""
+
+
+def apply_default_regions(stack: ParsedStack, regions: Iterable[tuple[str, str]]) -> ParsedStack:
+    """Return ``stack`` with each unknown region filled in from the project's defaults.
+
+    Only resources whose region is unknown and whose provider has a default change. The
+    value is marked ``default`` so every source badge shows that the stack did not say it.
+    The stack is returned unchanged (the same object) when nothing applies.
+    """
+    by_provider = dict(regions)
+    if not by_provider:
+        return stack
+    changed = False
+    resources = []
+    for resource in stack.resources:
+        region = by_provider.get(resource.provider)
+        if region is None or not resource.placement.region.is_unknown:
+            resources.append(resource)
+            continue
+        value = AttrValue(value=region, source=Source.DEFAULT, reason=DEFAULT_REGION_REASON)
+        placement = resource.placement.model_copy(update={"region": value})
+        resources.append(resource.model_copy(update={"placement": placement}))
+        changed = True
+    if not changed:
+        return stack
+    return stack.model_copy(update={"resources": resources})
 
 
 class EvaluationOutput(BaseModel):
@@ -199,6 +233,7 @@ class CoreScenarioEvaluator:
             EvaluationInputError: The scenario does not fit the stack, or the definition set
                 does not compile.
         """
+        stack = apply_default_regions(stack, inputs.default_regions)
         core, ignored = to_core_scenario(stack, scenario, adjustments)
         definitions = (
             compiled_definitions(inputs.definitions_source)
@@ -302,7 +337,8 @@ class EstimateOnlyEvaluator(CoreScenarioEvaluator):
         with_sweep: bool,
     ) -> EvaluationOutput:
         """Estimate the scenario's cost with no definitions."""
-        return super().evaluate(stack, scenario, adjustments, EvaluationInputs(), with_sweep=False)
+        only = EvaluationInputs(default_regions=inputs.default_regions)
+        return super().evaluate(stack, scenario, adjustments, only, with_sweep=False)
 
     def suggest_class(
         self,
@@ -365,11 +401,12 @@ def input_hash(
     """Return the SHA-256 of the canonical JSON of everything an evaluation depends on.
 
     The scenario's name and version are not part of it, so two scenarios with the same
-    content on the same stack share one stored evaluation. The definition set source and the
-    project's benchmark entries are, so editing either gives a new evaluation.
+    content on the same stack share one stored evaluation. The definition set source, the
+    project's benchmark entries and its default regions are, so editing any gives a new
+    evaluation. Default regions join the hash only when set, so older hashes stay the same.
     """
     inputs = inputs or EvaluationInputs()
-    payload = {
+    payload: dict[str, object] = {
         "engine": engine_id,
         "stack": str(stack_id),
         "scenario": scenario.model_dump(mode="json", exclude={"pricing"}),
@@ -380,5 +417,7 @@ def input_hash(
             json.dumps(e.model_dump(mode="json"), sort_keys=True) for e in inputs.benchmarks
         ),
     }
+    if inputs.default_regions:
+        payload["default_regions"] = [list(pair) for pair in sorted(inputs.default_regions)]
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

@@ -106,8 +106,8 @@ async def test_agent_key_cannot_manage_projects(app: FastAPI) -> None:
     created = await _create(app, world)
     async with _bearer(app, created["token"]) as http:
         pid = world.project.id  # type: ignore[union-attr]
-        assert (await http.get(f"/api/v1/projects/{pid}")).status_code == 404
-        assert (await http.get(f"/api/v1/projects/{pid}/agent-keys")).status_code == 404
+        assert (await http.get(f"/api/v1/projects/{pid}")).status_code == 403
+        assert (await http.get(f"/api/v1/projects/{pid}/agent-keys")).status_code == 403
         assert (await http.get(f"/api/v1/orgs/{world.org.id}")).status_code == 404
 
 
