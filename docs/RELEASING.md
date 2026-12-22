@@ -12,7 +12,7 @@ PyPI uploads use Trusted Publishing.
    - environment `pypi`
 2. In the GitHub repository settings, create the environment `pypi` and add yourself as a
    required reviewer, so every PyPI upload waits for your approval.
-3. Cut the first release (below) with version `0.0.1a1`. The first upload is what claims the
+3. Cut the first release (below) with version `1.0.0.dev1`. The first upload is what claims the
    name on PyPI; the pending publisher alone does not.
 4. After that first release, open the `stackweight-server` and `stackweight-web` packages
    under the account's Packages tab on GitHub and set their visibility to public. GHCR
@@ -46,15 +46,19 @@ script's list and to the notices.
    vulnerabilities with their advisory or CVE id under `### Security`), add a fresh
    `## [Unreleased]` heading above it, and commit both to `main`.
 2. Wait for CI on that commit to pass.
-3. Create and push a signed tag that matches the version:
+3. Create and push a signed tag that matches the version. The tag and the version are
+   compared as PEP 440 versions, so `v1.0.0-dev-1` and `v1.0.0.dev1` both match
+   `1.0.0.dev1`; using the version exactly as written in `version.py` keeps every name the
+   same. Releases with `a`, `b`, `rc` or `dev` in the version are published as pre-releases
+   and do not move the `latest` image tag.
 
    ```sh
-   git tag -s v0.0.1a1 -m "v0.0.1a1"
-   git push origin v0.0.1a1
+   git tag -s v1.0.0.dev1 -m "v1.0.0.dev1"
+   git push origin v1.0.0.dev1
    ```
 
 4. Approve the `pypi` environment deployment when the workflow asks.
-5. Check the result: `pip install stackweight==0.0.1a1 && stackweight --version`.
+5. Check the result: `pip install stackweight==1.0.0.dev1 && stackweight --version`.
 
 The workflow runs these jobs, and each one waits for the jobs it depends on:
 

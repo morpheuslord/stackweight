@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      notes_heading: ${{ steps.notes.outputs.heading }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -20,21 +22,28 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
+      # The tag and the package version are compared as PEP 440 versions, so v1.0.0-dev-1 and
+      # 1.0.0.dev1 are the same release. Pre-releases (a, b, rc, dev) are marked as such.
       - name: Compare tag with stackweight.__version__
         id: version
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          version=$(uv run --frozen python -c "import stackweight; print(stackweight.__version__)")
-          if [ "v${version}" != "${TAG}" ]; then
-            echo "Tag ${TAG} does not match package version ${version}" >&2
-            exit 1
-          fi
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          uv run --frozen python tools/ci/release_version.py "${TAG}" | tee -a "$GITHUB_OUTPUT"
       - name: Release notes exist in CHANGELOG.md
+        id: notes
         env:
           TAG: ${{ github.ref_name }}
-        run: grep -q "^## \[${TAG#v}\]" CHANGELOG.md
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          for heading in "${VERSION}" "${TAG#v}"; do
+            if grep -qF "## [${heading}]" CHANGELOG.md; then
+              echo "heading=${heading}" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "CHANGELOG.md has no '## [${VERSION}]' section" >&2
+          exit 1
       # The same test steps as the CI workflow (ci.yml): core, server and web app.
       - name: Core tests
         run: uv run --frozen pytest packages/core/tests tests -q -m "not perf"
@@ -362,15 +371,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Release kind
-        id: kind
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          case "${TAG#v}" in
-            *a*|*b*|*rc*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
-            *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
-          esac
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -385,8 +385,8 @@ jobs:
           images: ${{ env.IMAGE }}
           flavor: latest=false
           tags: |
-            type=match,pattern=v(.*),group=1
-            type=raw,value=latest,enable=${{ steps.kind.outputs.prerelease == 'false' }}
+            type=raw,value=${{ needs.verify.outputs.version }}
+            type=raw,value=latest,enable=${{ needs.verify.outputs.prerelease == 'false' }}
       # Nothing is pushed until the image passes the scan. The amd64 build is loaded into
       # the local Docker daemon for Trivy; the push below reuses its cached layers.
       - name: Build the amd64 image for scanning
@@ -435,7 +435,7 @@ jobs:
 
   github-release:
     name: GitHub release
-    needs: [sign, build-images]
+    needs: [verify, sign, build-images]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -449,9 +449,9 @@ jobs:
           path: dist/
       - name: Extract release notes from CHANGELOG.md
         env:
-          TAG: ${{ github.ref_name }}
+          HEADING: ${{ needs.verify.outputs.notes_heading }}
         run: |
-          awk -v v="${TAG#v}" '
+          awk -v v="${HEADING}" '
             $0 ~ "^## \\[" v "\\]" {on=1; next}
             on && /^## \[/ {exit}
             on {print}
@@ -461,9 +461,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
         run: |
           prerelease=""
-          case "$TAG" in *a*|*b*|*rc*) prerelease="--prerelease" ;; esac
+          if [ "${PRERELEASE}" = "true" ]; then prerelease="--prerelease"; fi
           gh release create "$TAG" dist/* --verify-tag --title "$TAG" --notes-file notes.md $prerelease
 
   pypi:
