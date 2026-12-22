@@ -3,6 +3,8 @@
 import { ArrowDown, ArrowUp, Bot, CircleAlert, Upload } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { bottleneckBand } from "@/components/projects/ProjectTable";
+import { BandSwatch } from "@/components/ui/BandSwatch";
 import type { ScanSummary } from "@/lib/api/types";
 import { money, percent } from "@/lib/format";
 
@@ -15,6 +17,36 @@ const when = (iso: string) =>
   });
 
 type Source = "all" | "agent" | "upload";
+
+/**
+ * The first bottleneck of a scan: its band swatch (pattern and colour) with the printed
+ * percentage, its name and where it saturates. Without a known utilisation, no swatch.
+ */
+export function BottleneckCell({
+  bottleneck,
+}: {
+  bottleneck: NonNullable<ScanSummary["first_bottleneck"]>;
+}) {
+  const util = bottleneck.util;
+  const known = util !== undefined;
+  const band = known ? bottleneckBand(util) : null;
+  return (
+    <span className="flex items-start gap-2.5">
+      {band ? <BandSwatch band={band} className="mt-[3px] size-3 flex-none" /> : null}
+      <span className="min-w-0">
+        <span className="flex items-baseline gap-2">
+          <span className="truncate">{bottleneck.label}</span>
+          {known ? (
+            <span className={`fig text-caption font-semibold t-${band ?? "high"}`}>
+              {util === null ? "unbounded" : percent(util)}
+            </span>
+          ) : null}
+        </span>
+        <span className="block text-caption text-ink-3">at {bottleneck.at}</span>
+      </span>
+    </span>
+  );
+}
 
 /** Scans newest first, with the monthly change from the scan before each one. */
 export function ScanHistory({
@@ -180,12 +212,7 @@ export function ScanHistory({
                       </td>
                       <td>
                         {s.first_bottleneck ? (
-                          <span>
-                            <span className="block">{s.first_bottleneck.label}</span>
-                            <span className="block text-caption text-ink-3">
-                              at {s.first_bottleneck.at}
-                            </span>
-                          </span>
+                          <BottleneckCell bottleneck={s.first_bottleneck} />
                         ) : (
                           <span className="text-ink-3">n/a</span>
                         )}

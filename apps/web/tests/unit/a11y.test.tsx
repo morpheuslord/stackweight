@@ -5,11 +5,14 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { AdminScreen } from "@/components/admin/AdminScreen";
 import { BenchmarksScreen } from "@/components/benchmarks/BenchmarksScreen";
+import { ClassSuggestionCard } from "@/components/inspector/ClassSuggestionCard";
 import { OrgScreen } from "@/components/org/OrgScreen";
 import { ProjectHome } from "@/components/project/ProjectHome";
 import { ProjectsScreen } from "@/components/projects/ProjectsScreen";
 import { AccessScreen } from "@/components/settings/AccessScreen";
 import { AppHeader } from "@/components/shell/AppHeader";
+import { suggestMock } from "@/lib/mocks/suggest";
+import { baseline, graph } from "../fixtures";
 import { renderWithClient } from "../render";
 
 vi.mock("next/navigation", () => ({
@@ -45,6 +48,15 @@ async function check(ui: ReactNode, ready: () => Promise<unknown>) {
 describe("axe: no serious or critical violations", () => {
   it("app header", async () => {
     await check(<AppHeader />, () => screen.findByRole("link", { name: "Benchmarks" }));
+  });
+
+  it("class suggestion card with the classes compared", async () => {
+    const suggestion = suggestMock(baseline, baseline.id, graph, "aws_db_instance.main");
+    const { container } = renderWithClient(
+      <ClassSuggestionCard suggestion={suggestion} canApply onApply={vi.fn()} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Compare classes" }));
+    expect(await serious(container)).toEqual([]);
   });
 
   it("benchmarks screen, library and import preview", async () => {

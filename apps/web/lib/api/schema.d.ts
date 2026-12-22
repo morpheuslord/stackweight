@@ -859,7 +859,9 @@ export interface paths {
         };
         /**
          * List scans
-         * @description Return the project's scans, newest first.
+         * @description Return the project's scans, newest first, with each one's latest baseline figures.
+         *
+         *     The whole list takes a fixed number of queries, however many scans it holds.
          */
         get: operations["list_scans_api_v1_projects__project_id__scans_get"];
         put?: never;
@@ -1040,6 +1042,30 @@ export interface paths {
          * @description Evaluate the scenario in the body without storing it.
          */
         post: operations["evaluate_inline_api_v1_scans__scan_id__evaluate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/class-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest a bigger instance class
+         * @description Compare bigger classes for one resource and suggest the cheapest under the target.
+         *
+         *     Capacity comes from the benchmarks and published sizes, cost from the active prices.
+         *     Classes without a known capacity are listed without a utilisation, and classes without
+         *     a price have no cost; neither is guessed. Nothing is stored.
+         */
+        post: operations["class_suggestion_api_v1_scans__scan_id__class_suggestion_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1708,6 +1734,16 @@ export interface components {
             /** Assumed */
             assumed: number;
             top_bottleneck: components["schemas"]["TopBottleneckOut"] | null;
+            /**
+             * Hidden Items
+             * @default []
+             */
+            hidden_items: components["schemas"]["HiddenCostOut"][];
+            /**
+             * Hidden Count
+             * @default 0
+             */
+            hidden_count: number;
         };
         /**
          * BenchmarkEntry
@@ -1822,6 +1858,109 @@ export interface components {
             unit: string;
             /** Scope */
             scope: string;
+        };
+        /**
+         * ClassOption
+         * @description One class compared with the current one.
+         *
+         *     Attributes:
+         *         instance_class: The class name.
+         *         capacity: Its capacity on the dimension, in the dimension's unit; None when unknown.
+         *         util_peak: The utilisation the current peak demand would give; None when unknown.
+         *         band: The load band of ``util_peak``; ``not_assessable`` without a capacity.
+         *         meets_target: Whether ``util_peak`` is at or under the target.
+         *         benchmark_id: The benchmark entry the capacity comes from.
+         *         monthly_usd: The resource's monthly cost with this class; None when unpriced.
+         *         delta_usd: ``monthly_usd`` minus the current monthly cost; None when either is unknown.
+         *         reason: Why the capacity or the price is unknown, when one is.
+         */
+        ClassOption: {
+            /** Instance Class */
+            instance_class: string;
+            /** Capacity */
+            capacity: number | null;
+            /** Util Peak */
+            util_peak: number | null;
+            band: components["schemas"]["Band"];
+            /** Meets Target */
+            meets_target: boolean;
+            /** Benchmark Id */
+            benchmark_id?: string | null;
+            /** Monthly Usd */
+            monthly_usd: string | null;
+            /** Delta Usd */
+            delta_usd: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
+         * ClassSuggestion
+         * @description A bigger class for one resource, or why there is none.
+         *
+         *     Attributes:
+         *         address: The resource address.
+         *         attribute: The attribute that names the class, such as ``instance_class``.
+         *         current_class: The class the resource has now.
+         *         dimension: The dimension compared (the resource's busiest one unless asked).
+         *         unit: The dimension's unit.
+         *         demand_peak: Peak demand on the dimension.
+         *         current_capacity: The current class's capacity on the dimension.
+         *         current_util_peak: The current peak utilisation; None when unbounded or unknown.
+         *         current_monthly_usd: The resource's monthly cost now; None when unpriced.
+         *         target: The utilisation a suggested class must stay at or under.
+         *         suggested: The cheapest class that meets the target, when one does.
+         *         options: Bigger classes, those with a known capacity first by capacity, then the
+         *             others by size.
+         *         reason: Why nothing is suggested, when nothing is.
+         */
+        ClassSuggestion: {
+            /** Address */
+            address: string;
+            /** Attribute */
+            attribute?: string | null;
+            /** Current Class */
+            current_class?: string | null;
+            /** Dimension */
+            dimension?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Demand Peak */
+            demand_peak?: number | null;
+            /** Current Capacity */
+            current_capacity?: number | null;
+            /** Current Util Peak */
+            current_util_peak?: number | null;
+            /** Current Monthly Usd */
+            current_monthly_usd?: string | null;
+            /**
+             * Target
+             * @default 0.7
+             */
+            target: number;
+            suggested?: components["schemas"]["ClassOption"] | null;
+            /**
+             * Options
+             * @default []
+             */
+            options: components["schemas"]["ClassOption"][];
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
+         * ClassSuggestionIn
+         * @description Which resource to resize, under which scenario, to what target.
+         */
+        ClassSuggestionIn: {
+            /** Address */
+            address: string;
+            scenario?: components["schemas"]["ScenarioSpec-Input"];
+            /** Dimension */
+            dimension?: string | null;
+            /**
+             * Target
+             * @default 0.7
+             */
+            target: number;
         };
         /**
          * Commitment
@@ -2384,6 +2523,22 @@ export interface components {
              * @default []
              */
             members: string[];
+        };
+        /**
+         * HiddenCostOut
+         * @description One hidden-cost rule that fired in an estimate, summed over its line items.
+         */
+        HiddenCostOut: {
+            /** Rule Id */
+            rule_id: string;
+            /** Title */
+            title: string;
+            /** Monthly Usd */
+            monthly_usd: string | null;
+            /** Partial */
+            partial: boolean;
+            /** Resources */
+            resources: number;
         };
         /**
          * InstanceOrgOut
@@ -3350,6 +3505,7 @@ export interface components {
             created_by_user_id: string | null;
             /** Created By Agent Key Id */
             created_by_agent_key_id: string | null;
+            summary?: components["schemas"]["ScanSummaryOut"] | null;
         };
         /**
          * ScanSource
@@ -3363,6 +3519,22 @@ export interface components {
          * @enum {string}
          */
         ScanStatus: "queued" | "parsing" | "evaluating" | "done" | "failed";
+        /**
+         * ScanSummaryOut
+         * @description Figures from the scan's latest baseline evaluation. Money is decimal text in USD.
+         */
+        ScanSummaryOut: {
+            /**
+             * Evaluated At
+             * Format: date-time
+             */
+            evaluated_at: string;
+            /** Monthly Usd */
+            monthly_usd: string | null;
+            /** Coverage Score */
+            coverage_score: number | null;
+            top_bottleneck: components["schemas"]["TopBottleneckOut"] | null;
+        };
         /**
          * ScenarioCreateIn
          * @description A new scenario: empty, with the given content, or copied from another scenario.
@@ -3723,6 +3895,8 @@ export interface components {
             dimension: string | null;
             /** Util Peak */
             util_peak: number | null;
+            /** Saturation Scale */
+            saturation_scale?: number | null;
         };
         /**
          * Totals
@@ -7560,6 +7734,77 @@ export interface operations {
             };
             /** @description The object does not exist or you cannot see it */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    class_suggestion_api_v1_scans__scan_id__class_suggestion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassSuggestionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassSuggestion"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The scenario or address does not fit the scan */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

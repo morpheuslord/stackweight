@@ -14,6 +14,21 @@ for Python packaging. The first development release is 1.0.0.dev1.
   frames), Flow (no frames, resources in request-flow layers left to right) and Flat (a
   sortable table of resources with type, zone, load meter and monthly cost with its share).
   The choice is a keyboard radio group and is remembered per user in the browser.
+- "Try a bigger class" in the workspace inspector: for the first bottleneck, or any resource
+  over 90%, `POST /api/v1/scans/{scan_id}/class-suggestion` compares bigger classes (same
+  family from the price list, and every benchmarked class of the type) by capacity, resulting
+  utilisation and monthly cost change, and suggests the cheapest one under 70%. "Apply as a
+  scenario" sets the class as a scenario override; "Compare classes" shows the table. Classes
+  without a known capacity or price say so instead of guessing.
+- Hidden costs on the project overview: the baseline summary in `GET /api/v1/projects/{id}`
+  and the project list carries `hidden_items` (the six largest hidden-cost rules with their
+  monthly amounts, `null` when unknown) and `hidden_count`. Hidden-cost rules have a short
+  `title` in the catalog.
+- Scan history shows each scan's first bottleneck with its band swatch and percentage:
+  `GET /api/v1/projects/{id}/scans` carries `summary` (monthly, coverage and the top
+  bottleneck with `util_peak` and `saturation_scale`) from each scan's latest baseline
+  evaluation, in a fixed number of queries.
+
 - Outgoing mail through Gmail (an app password on `smtp.gmail.com`), the Resend HTTP API or
   any SMTP server, picked with `MAIL_PROVIDER` (`none`, `smtp`, `gmail`, `resend`), with
   `MAIL_FROM`, `SMTP_SECURITY` (`starttls`, `tls`, `none`) and `RESEND_API_KEY` (or

@@ -8,6 +8,73 @@ import { bottleneckBand } from "@/components/projects/ProjectTable";
 import type { Project } from "@/lib/api/types";
 import { costTotal, money, percent } from "@/lib/format";
 
+const HIDDEN_KINDS = "NAT processing, cross-zone transfer, log ingestion, public IPv4";
+
+/**
+ * The hidden-cost readout: the total, then each rule found with its monthly amount. A rule
+ * with nothing priced reads "unknown", one with some items unpriced reads "at least".
+ */
+export function HiddenCosts({ baseline }: { baseline: NonNullable<Project["baseline"]> }) {
+  const items = baseline.hidden_items ?? [];
+  const unknown = items.filter((h) => h.monthly === null || h.partial).length;
+  const total = costTotal(baseline.hidden_monthly, items.length ? unknown : 0);
+  const more = (baseline.hidden_count ?? items.length) - items.length;
+  return (
+    <div className="border-t border-line px-6 py-5 sm:border-t-0 lg:border-r">
+      <p className="readout-k">Hidden costs</p>
+      <p className="readout-v mt-1">
+        {total.text}
+        {total.text !== "Unknown" ? <small>/mo</small> : null}
+      </p>
+      {total.note ? (
+        <Badge tone="mid" dashed className="mt-1">
+          {total.note}
+        </Badge>
+      ) : null}
+      {items.length ? (
+        <>
+          <p className="sr-only">
+            {baseline.hidden_count ?? items.length} hidden{" "}
+            {(baseline.hidden_count ?? items.length) === 1 ? "cost" : "costs"} found
+          </p>
+          <ul aria-label="Hidden costs found" className="mt-3 space-y-1.5">
+            {items.map((h) => (
+              <li key={h.rule_id} className="flex items-baseline gap-3 text-control">
+                <span className="min-w-0 flex-1 truncate text-ink-2" title={h.rule_id}>
+                  {h.title}
+                </span>
+                {h.monthly === null ? (
+                  <span className="text-caption text-ink-3">unknown</span>
+                ) : (
+                  <span className="fig text-ink">
+                    {h.partial ? <span className="text-caption text-ink-3">at least </span> : null}
+                    {money(h.monthly)}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {more > 0 ? (
+            <p className="mt-1.5 text-caption text-ink-3">
+              and {more} more {more === 1 ? "charge" : "charges"}
+            </p>
+          ) : null}
+        </>
+      ) : baseline.hidden_count === 0 ? (
+        <p className="mt-2 text-caption text-ink-3">
+          No charges outside the code were found, such as {HIDDEN_KINDS}.
+        </p>
+      ) : (
+        <p className="mt-2 text-caption text-ink-3">
+          {baseline.monthly > 0 && baseline.hidden_monthly > 0
+            ? `${percent(baseline.hidden_monthly / baseline.monthly)} of the monthly total, from charges the code does not name: ${HIDDEN_KINDS}.`
+            : `Charges the code does not name: ${HIDDEN_KINDS}.`}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** The baseline at a glance: four readouts on one sheet, split by hairlines. */
 export function ProjectStats({
   baseline,
@@ -49,18 +116,7 @@ export function ProjectStats({
           <span>{money(baseline.range.high)} at the high estimate</span>
         </p>
       </div>
-      <div className="border-t border-line px-6 py-5 sm:border-t-0 lg:border-r">
-        <p className="readout-k">Hidden costs</p>
-        <p className="readout-v mt-1">
-          {money(baseline.hidden_monthly)}
-          <small>/mo</small>
-        </p>
-        <p className="mt-2 text-caption text-ink-3">
-          {baseline.monthly > 0
-            ? `${percent(baseline.hidden_monthly / baseline.monthly)} of the monthly total, from charges the code does not name: NAT processing, cross-zone transfer, log ingestion, public IPv4.`
-            : "Charges the code does not name: NAT processing, cross-zone transfer, log ingestion, public IPv4."}
-        </p>
-      </div>
+      <HiddenCosts baseline={baseline} />
       <div className="border-t border-line px-6 py-5 lg:border-t-0 lg:border-r">
         <p className="readout-k">Coverage</p>
         <div className="mt-1 flex items-center gap-3">

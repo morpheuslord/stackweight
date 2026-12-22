@@ -55,6 +55,26 @@ export function useUnknowns(scanId: string) {
   });
 }
 
+/** A bigger class for one resource under the scenario as edited; only fetched when enabled. */
+export function useClassSuggestion(
+  scanId: string,
+  address: string,
+  input: ScenarioInput | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: qk.classSuggestion(scanId, address, input),
+    queryFn: () => {
+      if (!input) throw new Error("No scenario selected");
+      return api.suggestClass(scanId, input, address);
+    },
+    enabled: enabled && Boolean(input),
+    // Keep the last answer while an edit recomputes, but never show another resource's.
+    placeholderData: (previous, query) => (query?.queryKey[3] === address ? previous : undefined),
+    staleTime: 30_000,
+  });
+}
+
 export function useCatalogOptions(type: string, attribute: string, enabled = true) {
   return useQuery({
     queryKey: qk.catalogOptions(type, attribute),

@@ -18,6 +18,23 @@ const summary: Schema<"BaselineSummaryOut"> = {
   unpriced: 2,
   assumed: 3,
   top_bottleneck: { address: "aws_db_instance.main", dimension: "iops", util_peak: 0.72 },
+  hidden_items: [
+    {
+      rule_id: "aws.cross_az_transfer",
+      title: "Cross-zone transfer",
+      monthly_usd: "9.50",
+      partial: true,
+      resources: 2,
+    },
+    {
+      rule_id: "aws.cloudwatch_logs",
+      title: "CloudWatch log ingestion",
+      monthly_usd: null,
+      partial: false,
+      resources: 1,
+    },
+  ],
+  hidden_count: 3,
 };
 
 const out: Schema<"ProjectOut"> = {
@@ -46,6 +63,23 @@ describe("project list baseline from the server", () => {
         util: 0.72,
       },
       hidden_monthly: 12.5,
+      hidden_items: [
+        {
+          rule_id: "aws.cross_az_transfer",
+          title: "Cross-zone transfer",
+          monthly: 9.5,
+          partial: true,
+          resources: 2,
+        },
+        {
+          rule_id: "aws.cloudwatch_logs",
+          title: "CloudWatch log ingestion",
+          monthly: null,
+          partial: false,
+          resources: 1,
+        },
+      ],
+      hidden_count: 3,
       evaluated_at: "2026-12-20T10:00:00Z",
     });
     expect(toBaseline(null)).toBeNull();

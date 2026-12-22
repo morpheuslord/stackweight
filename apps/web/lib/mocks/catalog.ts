@@ -55,7 +55,7 @@ export const CLASS_CAPACITY: Record<
   },
   "db.r6g.large": {
     "writes/s": {
-      capacity: 6200,
+      capacity: 8200,
       benchmark: bench("pgbench.db.r6g.large", "pgbench, db.r6g.large"),
     },
     connections: {
@@ -79,8 +79,18 @@ export const CLASS_PRICE: Record<string, number> = {
   "t3.large": 60.74,
   "t3.xlarge": 121.47,
   "db.t3.medium": 98.0,
-  "db.r6g.large": 251.12,
+  "db.r6g.large": 216.08,
+  "db.t3.large": 196.0,
   "db.m6g.large": 227.76,
+};
+
+/**
+ * Class names a price list would hold for each type, beside the benchmarked ones, so mock
+ * suggestions show classes whose capacity (and, for db.t3.xlarge, price) is unknown.
+ */
+export const LISTED_CLASSES: Record<string, string[]> = {
+  aws_db_instance: ["db.t3.micro", "db.t3.medium", "db.t3.large", "db.t3.xlarge"],
+  aws_instance: ["t3.medium", "t3.large", "t3.xlarge", "t3.2xlarge"],
 };
 
 export const CLASS_ATTRIBUTE: Record<string, string> = {

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import functools
 import uuid
+from collections.abc import Mapping, Sequence
 from datetime import datetime
-from decimal import Decimal
-from typing import Annotated, Any
+from decimal import Decimal, InvalidOperation
+from typing import Annotated, Any, Final
 
 from fastapi import APIRouter, Body, Response
 from pydantic import BaseModel
@@ -13,6 +15,7 @@ from pydantic import BaseModel
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.schemas import Name, Slug, StrictModel
 from stackweight_server.db.models import Project, ProjectGrant
+from stackweight_server.jobs.runtime import builtin_catalog
 from stackweight_server.project_settings import ProjectSettings
 from stackweight_server.rbac.authorizer import ProjectAccess
 from stackweight_server.rbac.permissions import Permission, ProjectRole, SubjectType
@@ -37,6 +40,10 @@ class ProjectUpdateIn(StrictModel):
     settings: dict[str, Any] | None = None
 
 
+HIDDEN_ITEMS_SHOWN: Final = 6
+"""Most hidden-cost rules listed in a baseline summary."""
+
+
 class TopBottleneckOut(BaseModel):
     """The resource and dimension with the highest peak utilisation."""
 
@@ -44,6 +51,82 @@ class TopBottleneckOut(BaseModel):
     dimension: str | None
     util_peak: float | None
     """Peak utilisation as a fraction of capacity (1.0 is full); ``None`` when unbounded."""
+    saturation_scale: float | None = None
+    """The driver scale at which it reaches full utilisation, when one was found."""
+
+
+class HiddenCostOut(BaseModel):
+    """One hidden-cost rule that fired in an estimate, summed over its line items."""
+
+    rule_id: str
+    title: str
+    monthly_usd: Decimal | None
+    """The sum of its priced line items; ``None`` when none of them is priced (unknown)."""
+    partial: bool
+    """Some of its line items are priced and some are not, so ``monthly_usd`` is a floor."""
+    resources: int
+    """How many resources its line items are on."""
+
+
+@functools.cache
+def _rule_titles() -> Mapping[str, str]:
+    return {r.id: r.title for r in builtin_catalog().hidden_rules() if r.title}
+
+
+def _title(rule_id: str) -> str:
+    found = _rule_titles().get(rule_id)
+    if found:
+        return found
+    words = rule_id.split(".", 1)[-1].replace("_", " ").strip()
+    return words[:1].upper() + words[1:] if words else rule_id
+
+
+def _decimal(value: object) -> Decimal | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = Decimal(str(value))
+    except InvalidOperation:
+        return None
+    return number if number.is_finite() else None
+
+
+def hidden_costs(items: Sequence[Mapping[str, Any]]) -> list[HiddenCostOut]:
+    """Sum hidden-cost line items per rule: largest first, unknown amounts last.
+
+    An item counts as priced when it says so and has a monthly figure; a rule with no priced
+    item has no amount rather than zero.
+    """
+    by_rule: dict[str, tuple[Decimal | None, int, int, set[str]]] = {}
+    for item in items:
+        rule = item.get("rule_id") or item.get("component_id")
+        if not isinstance(rule, str) or not rule:
+            continue
+        total, priced, unpriced, addresses = by_rule.get(rule, (None, 0, 0, set()))
+        monthly = _decimal(item.get("monthly_usd")) if item.get("priced") else None
+        if monthly is None:
+            unpriced += 1
+        else:
+            total = (total or Decimal(0)) + monthly
+            priced += 1
+        address = item.get("address")
+        if isinstance(address, str):
+            addresses.add(address)
+        by_rule[rule] = (total, priced, unpriced, addresses)
+    out = [
+        HiddenCostOut(
+            rule_id=rule,
+            title=_title(rule),
+            monthly_usd=total,
+            partial=priced > 0 and unpriced > 0,
+            resources=len(addresses),
+        )
+        for rule, (total, priced, unpriced, addresses) in by_rule.items()
+    ]
+    out.sort(
+        key=lambda h: (h.monthly_usd is None, -(h.monthly_usd or Decimal(0)), h.title, h.rule_id)
+    )
+    return out
 
 
 class BaselineSummaryOut(BaseModel):
@@ -62,6 +145,10 @@ class BaselineSummaryOut(BaseModel):
     unpriced: int
     assumed: int
     top_bottleneck: TopBottleneckOut | None
+    hidden_items: list[HiddenCostOut] = []
+    """The largest hidden costs found (at most six), unknown amounts last."""
+    hidden_count: int = 0
+    """How many hidden-cost rules fired in all, listed or not."""
 
     @classmethod
     def of(cls, row: BaselineSummary | None) -> BaselineSummaryOut | None:
@@ -78,7 +165,13 @@ class BaselineSummaryOut(BaseModel):
                 address=row.top_address,
                 dimension=row.top_dimension,
                 util_peak=float(row.top_util_peak) if row.top_util_peak is not None else None,
+                saturation_scale=(
+                    float(row.top_saturation_scale)
+                    if row.top_saturation_scale is not None
+                    else None
+                ),
             )
+        hidden = hidden_costs(row.hidden_items)
         return cls(
             scan_id=row.scan_id,
             evaluated_at=row.evaluated_at,
@@ -90,6 +183,8 @@ class BaselineSummaryOut(BaseModel):
             unpriced=int(row.unpriced or 0),
             assumed=int(row.assumed or 0),
             top_bottleneck=top,
+            hidden_items=hidden[:HIDDEN_ITEMS_SHOWN],
+            hidden_count=len(hidden),
         )
 
 

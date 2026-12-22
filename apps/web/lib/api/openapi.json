@@ -3788,7 +3788,7 @@
           "scans"
         ],
         "summary": "List scans",
-        "description": "Return the project's scans, newest first.",
+        "description": "Return the project's scans, newest first, with each one's latest baseline figures.\n\nThe whole list takes a fixed number of queries, however many scans it holds.",
         "operationId": "list_scans_api_v1_projects__project_id__scans_get",
         "parameters": [
           {
@@ -4747,6 +4747,100 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EvaluationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scans/{scan_id}/class-suggestion": {
+      "post": {
+        "tags": [
+          "scenarios"
+        ],
+        "summary": "Suggest a bigger instance class",
+        "description": "Compare bigger classes for one resource and suggest the cheapest under the target.\n\nCapacity comes from the benchmarks and published sizes, cost from the active prices.\nClasses without a known capacity are listed without a utilisation, and classes without\na price have no cost; neither is guessed. Nothing is stored.",
+        "operationId": "class_suggestion_api_v1_scans__scan_id__class_suggestion_post",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClassSuggestionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassSuggestion"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The scenario or address does not fit the scan",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -7332,6 +7426,19 @@
                 "type": "null"
               }
             ]
+          },
+          "hidden_items": {
+            "items": {
+              "$ref": "#/components/schemas/HiddenCostOut"
+            },
+            "type": "array",
+            "title": "Hidden Items",
+            "default": []
+          },
+          "hidden_count": {
+            "type": "integer",
+            "title": "Hidden Count",
+            "default": 0
           }
         },
         "type": "object",
@@ -7602,6 +7709,278 @@
         ],
         "title": "CapacityFigure",
         "description": "The capacity found for one resource and dimension, and the entry it came from."
+      },
+      "ClassOption": {
+        "properties": {
+          "instance_class": {
+            "type": "string",
+            "title": "Instance Class"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
+          "util_peak": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Util Peak"
+          },
+          "band": {
+            "$ref": "#/components/schemas/Band"
+          },
+          "meets_target": {
+            "type": "boolean",
+            "title": "Meets Target"
+          },
+          "benchmark_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark Id"
+          },
+          "monthly_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Usd"
+          },
+          "delta_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta Usd"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "instance_class",
+          "capacity",
+          "util_peak",
+          "band",
+          "meets_target",
+          "monthly_usd",
+          "delta_usd"
+        ],
+        "title": "ClassOption",
+        "description": "One class compared with the current one.\n\nAttributes:\n    instance_class: The class name.\n    capacity: Its capacity on the dimension, in the dimension's unit; None when unknown.\n    util_peak: The utilisation the current peak demand would give; None when unknown.\n    band: The load band of ``util_peak``; ``not_assessable`` without a capacity.\n    meets_target: Whether ``util_peak`` is at or under the target.\n    benchmark_id: The benchmark entry the capacity comes from.\n    monthly_usd: The resource's monthly cost with this class; None when unpriced.\n    delta_usd: ``monthly_usd`` minus the current monthly cost; None when either is unknown.\n    reason: Why the capacity or the price is unknown, when one is."
+      },
+      "ClassSuggestion": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "attribute": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribute"
+          },
+          "current_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Class"
+          },
+          "dimension": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimension"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "demand_peak": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demand Peak"
+          },
+          "current_capacity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Capacity"
+          },
+          "current_util_peak": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Util Peak"
+          },
+          "current_monthly_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Monthly Usd"
+          },
+          "target": {
+            "type": "number",
+            "maximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Target",
+            "default": 0.7
+          },
+          "suggested": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClassOption"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/ClassOption"
+            },
+            "type": "array",
+            "title": "Options",
+            "default": []
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "title": "ClassSuggestion",
+        "description": "A bigger class for one resource, or why there is none.\n\nAttributes:\n    address: The resource address.\n    attribute: The attribute that names the class, such as ``instance_class``.\n    current_class: The class the resource has now.\n    dimension: The dimension compared (the resource's busiest one unless asked).\n    unit: The dimension's unit.\n    demand_peak: Peak demand on the dimension.\n    current_capacity: The current class's capacity on the dimension.\n    current_util_peak: The current peak utilisation; None when unbounded or unknown.\n    current_monthly_usd: The resource's monthly cost now; None when unpriced.\n    target: The utilisation a suggested class must stay at or under.\n    suggested: The cheapest class that meets the target, when one does.\n    options: Bigger classes, those with a known capacity first by capacity, then the\n        others by size.\n    reason: Why nothing is suggested, when nothing is."
+      },
+      "ClassSuggestionIn": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Address"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/ScenarioSpec-Input"
+          },
+          "dimension": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimension"
+          },
+          "target": {
+            "type": "number",
+            "maximum": 0.95,
+            "minimum": 0.1,
+            "title": "Target",
+            "default": 0.7
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "title": "ClassSuggestionIn",
+        "description": "Which resource to resize, under which scenario, to what target."
       },
       "Commitment-Input": {
         "properties": {
@@ -8714,6 +9093,47 @@
         ],
         "title": "GroupNode",
         "description": "One containment group.\n\nAttributes:\n    id: Path of the group from its provider, unique in the tree.\n    kind: The level.\n    label: Text shown on the diagram.\n    children: Nested groups, sorted by id.\n    members: Addresses of the resources placed directly in this group, sorted."
+      },
+      "HiddenCostOut": {
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "monthly_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Usd"
+          },
+          "partial": {
+            "type": "boolean",
+            "title": "Partial"
+          },
+          "resources": {
+            "type": "integer",
+            "title": "Resources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule_id",
+          "title",
+          "monthly_usd",
+          "partial",
+          "resources"
+        ],
+        "title": "HiddenCostOut",
+        "description": "One hidden-cost rule that fired in an estimate, summed over its line items."
       },
       "InstanceOrgOut": {
         "properties": {
@@ -10811,6 +11231,16 @@
               }
             ],
             "title": "Created By Agent Key Id"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScanSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -10851,6 +11281,56 @@
         ],
         "title": "ScanStatus",
         "description": "Where a scan is in its life."
+      },
+      "ScanSummaryOut": {
+        "properties": {
+          "evaluated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Evaluated At"
+          },
+          "monthly_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Usd"
+          },
+          "coverage_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Score"
+          },
+          "top_bottleneck": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopBottleneckOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "evaluated_at",
+          "monthly_usd",
+          "coverage_score",
+          "top_bottleneck"
+        ],
+        "title": "ScanSummaryOut",
+        "description": "Figures from the scan's latest baseline evaluation. Money is decimal text in USD."
       },
       "ScenarioCreateIn": {
         "properties": {
@@ -11626,6 +12106,17 @@
               }
             ],
             "title": "Util Peak"
+          },
+          "saturation_scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saturation Scale"
           }
         },
         "type": "object",

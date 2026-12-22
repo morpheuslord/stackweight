@@ -31,6 +31,7 @@ from stackweight.estimate.model import Estimate, ResourceState
 from stackweight.load.definitions import CompiledDefinitions, DefinitionError, compile_definitions
 from stackweight.load.engine import LoadResult
 from stackweight.load.sweep import Sweep
+from stackweight.load.upsize import DEFAULT_TARGET, ClassSuggestion
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.pricing.source import PriceSource
 from stackweight.scenario.evaluator import Evaluator
@@ -44,6 +45,11 @@ UNKNOWN_TYPE = "unknown_type"
 NO_DEFINITIONS = (
     "The project has no load definitions, so there are no load figures and usage-based costs "
     "are not priced."
+)
+
+
+NO_LOAD_FOR_CLASSES = (
+    "The project has no load definitions, so there is no load to compare classes against."
 )
 
 
@@ -111,6 +117,20 @@ class ScenarioEvaluator(Protocol):
         with_sweep: bool,
     ) -> EvaluationOutput:
         """Evaluate ``scenario`` on ``stack`` with the given pricing adjustments."""
+        ...
+
+    def suggest_class(
+        self,
+        stack: ParsedStack,
+        scenario: ScenarioSpec,
+        adjustments: PricingAdjustments,
+        inputs: EvaluationInputs,
+        address: str,
+        *,
+        dimension: str | None,
+        target: float,
+    ) -> ClassSuggestion:
+        """Suggest a bigger instance class for ``address`` under ``scenario``."""
         ...
 
 
@@ -203,6 +223,53 @@ class CoreScenarioEvaluator:
             notes=notes,
         )
 
+    def suggest_class(
+        self,
+        stack: ParsedStack,
+        scenario: ScenarioSpec,
+        adjustments: PricingAdjustments,
+        inputs: EvaluationInputs,
+        address: str,
+        *,
+        dimension: str | None = None,
+        target: float = DEFAULT_TARGET,
+    ) -> ClassSuggestion:
+        """Suggest a bigger class for ``address``; see :mod:`stackweight.load.upsize`.
+
+        Raises:
+            EvaluationInputError: The scenario does not fit the stack, ``address`` is not in
+                it, or the definition set does not compile.
+        """
+        if inputs.definitions_source is None:
+            return ClassSuggestion(address=address, target=target, reason=NO_LOAD_FOR_CLASSES)
+        definitions = compiled_definitions(inputs.definitions_source)
+        evaluator = self._base
+        if inputs.benchmarks:
+            layered = LayeredBenchmarks(inputs.benchmarks, self._library)
+            evaluator = Evaluator(self._catalog, self._prices, layered)
+        return _suggest(
+            evaluator, stack, scenario, adjustments, definitions, address, dimension, target
+        )
+
+
+def _suggest(
+    evaluator: Evaluator,
+    stack: ParsedStack,
+    scenario: ScenarioSpec,
+    adjustments: PricingAdjustments,
+    definitions: CompiledDefinitions,
+    address: str,
+    dimension: str | None,
+    target: float,
+) -> ClassSuggestion:
+    core, _ = to_core_scenario(stack, scenario, adjustments)
+    try:
+        return evaluator.suggest_class(
+            stack, core, definitions, address, dimension=dimension, target=target
+        )
+    except ScenarioError as exc:
+        raise EvaluationInputError(str(exc)) from exc
+
 
 class EstimateOnlyEvaluator(CoreScenarioEvaluator):
     """Prices a scenario without load figures, whatever the inputs say.
@@ -236,6 +303,28 @@ class EstimateOnlyEvaluator(CoreScenarioEvaluator):
     ) -> EvaluationOutput:
         """Estimate the scenario's cost with no definitions."""
         return super().evaluate(stack, scenario, adjustments, EvaluationInputs(), with_sweep=False)
+
+    def suggest_class(
+        self,
+        stack: ParsedStack,
+        scenario: ScenarioSpec,
+        adjustments: PricingAdjustments,
+        inputs: EvaluationInputs,
+        address: str,
+        *,
+        dimension: str | None = None,
+        target: float = DEFAULT_TARGET,
+    ) -> ClassSuggestion:
+        """Never suggests: there is no load."""
+        return super().suggest_class(
+            stack,
+            scenario,
+            adjustments,
+            EvaluationInputs(),
+            address,
+            dimension=dimension,
+            target=target,
+        )
 
 
 def mark_unknown_types(estimate: Estimate, stack: ParsedStack, catalog: Catalog) -> Estimate:

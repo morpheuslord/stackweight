@@ -7,6 +7,7 @@ import { mockAgentKeys, mockAudit, mockDirectory, mockGrants } from "../mocks/ac
 import { mockDefinitionSet } from "../mocks/definitions";
 import { compareMock, evaluateMock } from "../mocks/engine";
 import { mockGraph } from "../mocks/graph";
+import { suggestMock } from "../mocks/suggest";
 import { mockMe, mockProjects, mockScans, mockUpload } from "../mocks/projects";
 import { mockScenarios } from "../mocks/scenarios";
 import { mockUnknowns } from "../mocks/unknowns";
@@ -273,6 +274,8 @@ export const mockSource: ApiSource = {
         b.name,
       ]),
     ),
+  suggestClass: (_scanId, input, address) =>
+    delay(suggestMock(input, "draft", mockGraph, address), LATENCY * 2),
   unknowns: () => delay(mockUnknowns),
   catalogOptions: (type, attribute) => delay(CATALOG_OPTIONS[`${type}.${attribute}`] ?? []),
   definitionSet: () => delay(definitionSet),

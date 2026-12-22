@@ -11,6 +11,7 @@ import { createHttpSource } from "./http-source";
 import { mockSource } from "./mock-source";
 import type {
   AgentKey,
+  ClassSuggestion,
   AuditEvent,
   AuditFilter,
   AuthConfig,
@@ -123,6 +124,11 @@ export interface ApiSource {
   deleteScenario(scenarioId: string): Promise<void>;
   evaluate(scanId: string, scenarioId: string, input: ScenarioInput): Promise<Evaluation>;
   compare(scanId: string, a: Scenario, b: Scenario): Promise<Comparison>;
+  /**
+   * A bigger class for one resource under the scenario as edited: the cheapest whose
+   * utilisation stays under the target, the classes compared, or why there is none.
+   */
+  suggestClass(scanId: string, input: ScenarioInput, address: string): Promise<ClassSuggestion>;
   /** Line items as CSV, or the scenario and its evaluation as JSON, of the saved scenario. */
   exportScenario(scenarioId: string, format: "csv" | "json"): Promise<Blob>;
   unknowns(scanId: string): Promise<UnknownsView>;

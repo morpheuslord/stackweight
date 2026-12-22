@@ -341,6 +341,9 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                 canEdit
                 onOverride={editor.applyOverride}
                 onToggle={editor.toggle}
+                scanId={scanId}
+                input={editor.input}
+                settled={!editor.pending}
                 onClose={() => {
                   setSelected(null);
                 }}

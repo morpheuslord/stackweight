@@ -5,12 +5,16 @@ import { forwardRef, useState, type ReactNode } from "react";
 import { BandSwatch } from "@/components/ui/BandSwatch";
 import { Switch } from "@/components/ui/Switch";
 import { panelId, tabId, Tabs } from "@/components/ui/Tabs";
-import type { Evaluation, GraphView, JSONValue } from "@/lib/api/types";
+import { useClassSuggestion } from "@/lib/api/hooks/scans";
+import type { Evaluation, GraphView, JSONValue, ScenarioInput } from "@/lib/api/types";
 import { CLASS_ATTRIBUTES } from "@/lib/diagram/classes";
 import { serviceTag } from "@/lib/diagram/tag";
 import { costTotal, count, percent } from "@/lib/format";
 import { bandOf } from "@/lib/lenses/bands";
+import { useDebouncedValue } from "@/lib/scenario/debounce";
+import { EDIT_DEBOUNCE_MS } from "@/lib/scenario/useScenarioEditor";
 import { AttributeRow } from "./AttributeRow";
+import { ClassSuggestionCard } from "./ClassSuggestionCard";
 import { LineItems } from "./LineItems";
 import { LoadTable } from "./LoadTable";
 import { WhyTree } from "./WhyTree";
@@ -25,6 +29,47 @@ interface InspectorProps {
   onToggle: (address: string, on: boolean) => void;
   /** Clears the selection. */
   onClose?: () => void;
+  /** The scan and the scenario as edited, for the "try a bigger class" card. */
+  scanId?: string;
+  input?: ScenarioInput;
+  /** False while an edit waits for its evaluation; the card then keeps its last answer. */
+  settled?: boolean;
+}
+
+/** Peak utilisation above which the inspector suggests a bigger class. */
+const SUGGEST_ABOVE = 0.9;
+
+/** Fetches and shows the class suggestion for a saturated resource. */
+function SuggestionSlot({
+  scanId,
+  address,
+  input,
+  settled,
+  canApply,
+  onApply,
+}: {
+  scanId: string;
+  address: string;
+  input: ScenarioInput;
+  settled: boolean;
+  canApply: boolean;
+  onApply: (attribute: string, value: string) => void;
+}) {
+  const debounced = useDebouncedValue(input, EDIT_DEBOUNCE_MS);
+  const query = useClassSuggestion(scanId, address, debounced, settled);
+  if (query.error)
+    return (
+      <p role="status" className="mt-4 text-caption text-ink-3">
+        A bigger class could not be worked out just now.
+      </p>
+    );
+  if (!query.data)
+    return (
+      <p role="status" className="mt-4 text-caption text-ink-3">
+        Looking for a bigger class
+      </p>
+    );
+  return <ClassSuggestionCard suggestion={query.data} canApply={canApply} onApply={onApply} />;
 }
 
 type Tab = "load" | "cost" | "attributes" | "why";
@@ -38,7 +83,19 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 
 /** The selected resource: attributes with sources, include toggle, load, cost and the why tree. */
 export const Inspector = forwardRef<HTMLHeadingElement, InspectorProps>(function Inspector(
-  { view, evaluation, address, overrides, canEdit, onOverride, onToggle, onClose },
+  {
+    view,
+    evaluation,
+    address,
+    overrides,
+    canEdit,
+    onOverride,
+    onToggle,
+    onClose,
+    scanId,
+    input,
+    settled = true,
+  },
   headingRef,
 ) {
   const [dimension, setDimension] = useState<string | null>(null);
@@ -72,6 +129,10 @@ export const Inspector = forwardRef<HTMLHeadingElement, InspectorProps>(function
   const peak = load?.peak_utilisation ?? null;
   const band = peak === null ? null : bandOf(peak);
   const breaks = evaluation.load.bottlenecks.find((b) => b.address === r.address);
+  const first = evaluation.load.bottlenecks[0]?.address === r.address;
+  const suggest =
+    Boolean(scanId && input && classAttr && !r.derived && included) &&
+    (first || (peak !== null && peak > SUGGEST_ABOVE));
   const sgLabels = Object.fromEntries(view.security_groups.map((g) => [g.address, g.label]));
   const chips = [
     ...["availability_zone", "subnet", classAttr ?? "", "multi_az"]
@@ -182,6 +243,19 @@ export const Inspector = forwardRef<HTMLHeadingElement, InspectorProps>(function
                   </p>
                 ) : null}
               </Section>
+              {suggest && scanId && input ? (
+                <SuggestionSlot
+                  key={r.address}
+                  scanId={scanId}
+                  address={r.address}
+                  input={input}
+                  settled={settled}
+                  canApply={canEdit}
+                  onApply={(attribute, value) => {
+                    onOverride(r.address, attribute, value);
+                  }}
+                />
+              ) : null}
             </>
           ) : (
             <p className="pt-4 text-caption text-ink-3">

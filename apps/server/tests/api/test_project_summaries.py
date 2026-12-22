@@ -103,7 +103,14 @@ async def test_project_list_carries_latest_baseline_summary(app: FastAPI, tmp_pa
         "coverage_score": 0.94,
         "unpriced": 2,
         "assumed": 3,
-        "top_bottleneck": {"address": "db", "dimension": "cpu", "util_peak": 0.97},
+        "top_bottleneck": {
+            "address": "db",
+            "dimension": "cpu",
+            "util_peak": 0.97,
+            "saturation_scale": None,
+        },
+        "hidden_items": [],
+        "hidden_count": 0,
     }
     assert single.json()["baseline"] == summary
 
@@ -120,6 +127,119 @@ async def test_baseline_without_bottlenecks_or_range(app: FastAPI, tmp_path: Pat
     assert summary["monthly_usd"] == "0"
     assert summary["range_low_usd"] is None and summary["hidden_usd"] is None
     assert summary["unpriced"] == 0 and summary["top_bottleneck"] is None
+
+
+def _hidden(rule: str, address: str, monthly: str | None, *, priced: bool = True) -> dict[str, Any]:
+    return {
+        "address": address,
+        "component_id": "c",
+        "category": "hidden",
+        "rule_id": rule,
+        "monthly_usd": monthly,
+        "priced": priced,
+    }
+
+
+async def test_baseline_lists_hidden_costs_by_rule(app: FastAPI, tmp_path: Path) -> None:
+    world = await build_project_world(app)
+    assert world.project is not None
+    baseline = await _scan_at(app, world.project, T0, tmp_path)
+    items = [
+        _hidden("aws.nat_data_processing", "aws_nat_gateway.a", "38.25"),
+        _hidden("aws.cross_az_transfer", "aws_instance.api[0]", "30"),
+        _hidden("aws.cross_az_transfer", "aws_instance.api[1]", "24"),
+        _hidden("aws.cloudwatch_logs", "aws_instance.api[0]", None, priced=False),
+        _hidden("aws.public_ipv4", "aws_lb.api", "3.65"),
+        _hidden("aws.public_ipv4", "aws_instance.web", None, priced=False),
+        _hidden("aws.custom_rule", "aws_instance.web", "0"),
+        {"address": "aws_instance.web", "category": "fixed", "monthly_usd": "500", "priced": True},
+    ]
+    estimate = {**_estimate("200", 0.9), "line_items": items}
+    await _evaluate(app, baseline.id, T0, estimate, _load("db", 1.2))
+    async with client_for(app, world.viewer) as http:
+        single = await http.get(f"/api/v1/projects/{world.project.id}")
+        listed = await http.get(f"/api/v1/orgs/{world.org.id}/projects")
+    summary = single.json()["baseline"]
+    assert summary["hidden_count"] == 5
+    assert summary["hidden_items"] == [
+        {
+            "rule_id": "aws.cross_az_transfer",
+            "title": "Cross-zone transfer",
+            "monthly_usd": "54",
+            "partial": False,
+            "resources": 2,
+        },
+        {
+            "rule_id": "aws.nat_data_processing",
+            "title": "NAT gateway processing",
+            "monthly_usd": "38.25",
+            "partial": False,
+            "resources": 1,
+        },
+        {
+            "rule_id": "aws.public_ipv4",
+            "title": "Public IPv4 addresses",
+            "monthly_usd": "3.65",
+            "partial": True,
+            "resources": 2,
+        },
+        {
+            "rule_id": "aws.custom_rule",
+            "title": "Custom rule",
+            "monthly_usd": "0",
+            "partial": False,
+            "resources": 1,
+        },
+        {
+            "rule_id": "aws.cloudwatch_logs",
+            "title": "CloudWatch log ingestion",
+            "monthly_usd": None,
+            "partial": False,
+            "resources": 1,
+        },
+    ]
+    assert listed.json()[0]["baseline"]["hidden_items"] == summary["hidden_items"]
+
+
+async def test_baseline_lists_at_most_six_hidden_costs(app: FastAPI, tmp_path: Path) -> None:
+    world = await build_project_world(app)
+    assert world.project is not None
+    baseline = await _scan_at(app, world.project, T0, tmp_path)
+    items = [_hidden(f"aws.rule_{n}", "x", str(n + 1)) for n in range(8)]
+    await _evaluate(
+        app, baseline.id, T0, {**_estimate("1", 1.0), "line_items": items}, _load(None, None)
+    )
+    async with client_for(app, world.viewer) as http:
+        summary = (await http.get(f"/api/v1/projects/{world.project.id}")).json()["baseline"]
+    assert summary["hidden_count"] == 8
+    assert [h["monthly_usd"] for h in summary["hidden_items"]] == ["8", "7", "6", "5", "4", "3"]
+
+
+async def test_scan_list_carries_each_scans_baseline_figures(app: FastAPI, tmp_path: Path) -> None:
+    world = await build_project_world(app)
+    assert world.project is not None
+    first = await _scan_at(app, world.project, T0, tmp_path / "a")
+    second = await _scan_at(app, world.project, T0 + timedelta(days=1), tmp_path / "b")
+    load = _load("aws_db_instance.main", 2.08)
+    load["result"]["bottlenecks"][0]["saturation_scale"] = 0.48
+    await _evaluate(app, first.id, T0, _estimate("862", 0.94), load)
+    await _evaluate(app, first.id, T0 - timedelta(hours=1), _estimate("1", 0.1), _load(None, None))
+    async with client_for(app, world.viewer) as http:
+        listed = await http.get(f"/api/v1/projects/{world.project.id}/scans")
+    assert listed.status_code == 200, listed.text
+    by_id = {s["id"]: s for s in listed.json()}
+    assert by_id[str(second.scan_id)]["summary"] is None
+    assert by_id[str(first.scan_id)]["summary"] == {
+        "evaluated_at": "2026-12-01T00:00:00Z",
+        "monthly_usd": "862",
+        "coverage_score": 0.94,
+        "top_bottleneck": {
+            "address": "aws_db_instance.main",
+            "dimension": "cpu",
+            "util_peak": 2.08,
+            "saturation_scale": 0.48,
+        },
+    }
 
 
 async def test_project_list_query_count_does_not_grow_with_projects(

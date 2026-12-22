@@ -7,11 +7,12 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Header, Query, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from stackweight.estimate.model import Estimate
 from stackweight.load.engine import LoadResult
 from stackweight.load.sweep import Sweep
+from stackweight.load.upsize import DEFAULT_TARGET, ClassSuggestion
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.schemas import Name, StrictModel
 from stackweight_server.db.models import EvaluationRecord, ScenarioRecord
@@ -41,6 +42,18 @@ class ScenarioPatchIn(StrictModel):
 
     name: Name | None = None
     spec: ScenarioSpec | None = None
+
+
+class ClassSuggestionIn(StrictModel):
+    """Which resource to resize, under which scenario, to what target."""
+
+    address: str = Field(min_length=1, max_length=1024)
+    scenario: ScenarioSpec = Field(default_factory=ScenarioSpec)
+    """The scenario as the workspace holds it; empty for the baseline."""
+    dimension: str | None = Field(default=None, max_length=100)
+    """The dimension to relieve; the resource's busiest one when left out."""
+    target: float = Field(default=DEFAULT_TARGET, ge=0.1, le=0.95)
+    """The peak utilisation a suggested class must stay at or under."""
 
 
 class ScenarioOut(BaseModel):
@@ -196,6 +209,25 @@ async def evaluate_inline(scan_id: uuid.UUID, body: ScenarioSpec, ctx: Context) 
     """Evaluate the scenario in the body without storing it."""
     result = await EvaluationService(ctx).evaluate_inline(scan_id, body)
     return EvaluationOut(**evaluation_body(result))
+
+
+@router.post(
+    "/scans/{scan_id}/class-suggestion",
+    summary="Suggest a bigger instance class",
+    responses={409: {"description": "The scenario or address does not fit the scan"}},
+)
+async def class_suggestion(
+    scan_id: uuid.UUID, body: ClassSuggestionIn, ctx: Context
+) -> ClassSuggestion:
+    """Compare bigger classes for one resource and suggest the cheapest under the target.
+
+    Capacity comes from the benchmarks and published sizes, cost from the active prices.
+    Classes without a known capacity are listed without a utilisation, and classes without
+    a price have no cost; neither is guessed. Nothing is stored.
+    """
+    return await EvaluationService(ctx).suggest_class(
+        scan_id, body.scenario, body.address, dimension=body.dimension, target=body.target
+    )
 
 
 @router.get("/evaluations/{evaluation_id}", summary="Get a stored evaluation")

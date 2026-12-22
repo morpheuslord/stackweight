@@ -20,6 +20,7 @@ from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.model import Estimate, ResourceState
 from stackweight.graph.build import build_graph
 from stackweight.graph.grouping import GroupNode, group_tree, security_group_hulls
+from stackweight.load.upsize import ClassSuggestion
 from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import ParsedStack, StackWarning, UnknownRecord
 from stackweight.models.resource import Resource
@@ -254,6 +255,24 @@ class EvaluationService:
         """Evaluate an unsaved scenario; nothing is stored."""
         scan = await self.scans.require_scan(scan_id, Permission.SCAN_READ)
         return await self._run(scan, spec, None)
+
+    async def suggest_class(
+        self,
+        scan_id: uuid.UUID,
+        spec: ScenarioSpec,
+        address: str,
+        *,
+        dimension: str | None,
+        target: float,
+    ) -> ClassSuggestion:
+        """Suggest a bigger instance class for one resource under an unsaved scenario."""
+        scan = await self.scans.require_scan(scan_id, Permission.SCAN_READ)
+        try:
+            return await self.runner.suggest_class(
+                scan, spec, address, dimension=dimension, target=target
+            )
+        except EvaluationInputError as exc:
+            raise ConflictProblem(f"No class can be suggested: {exc}.") from exc
 
     async def get(self, evaluation_id: uuid.UUID) -> EvaluationRecord:
         """Return a stored evaluation the caller can read."""

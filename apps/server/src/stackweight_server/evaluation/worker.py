@@ -18,6 +18,7 @@ import os
 from concurrent.futures import ProcessPoolExecutor
 
 from stackweight.estimate.adjustments import PricingAdjustments
+from stackweight.load.upsize import ClassSuggestion
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight_server.evaluation.evaluator import (
     EvaluationInputs,
@@ -61,6 +62,29 @@ def evaluate_in_worker(
         msg = "the evaluation worker was not initialised"
         raise RuntimeError(msg)
     return evaluator.evaluate(stack, spec, adjustments, inputs, with_sweep=with_sweep)
+
+
+def suggest_in_worker(
+    stack: ParsedStack,
+    spec: ScenarioSpec,
+    adjustments: PricingAdjustments,
+    inputs: EvaluationInputs,
+    address: str,
+    dimension: str | None,
+    target: float,
+) -> ClassSuggestion:
+    """Suggest a bigger class with this process's evaluator.
+
+    Raises:
+        RuntimeError: The process was not started by :func:`process_pool`.
+    """
+    evaluator = _STATE.evaluator
+    if evaluator is None:
+        msg = "the evaluation worker was not initialised"
+        raise RuntimeError(msg)
+    return evaluator.suggest_class(
+        stack, spec, adjustments, inputs, address, dimension=dimension, target=target
+    )
 
 
 def process_pool(settings: Settings) -> ProcessPoolExecutor:

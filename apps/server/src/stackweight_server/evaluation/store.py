@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.load.drivers import LoadInputs
+from stackweight.load.upsize import ClassSuggestion
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight_server.db.models import (
     EvaluationRecord,
@@ -38,7 +39,7 @@ from stackweight_server.evaluation.evaluator import (
 )
 from stackweight_server.evaluation.inputs import evaluation_inputs
 from stackweight_server.evaluation.scenario import ScenarioSpec, default_adjustments
-from stackweight_server.evaluation.worker import evaluate_in_worker
+from stackweight_server.evaluation.worker import evaluate_in_worker, suggest_in_worker
 from stackweight_server.org_settings import OrgSettings
 from stackweight_server.project_settings import ProjectSettings
 from stackweight_server.repositories.scans import EvaluationRepository, ScanRepository
@@ -182,6 +183,42 @@ class Evaluations:
         else:
             call = functools.partial(
                 self.evaluator.evaluate, stack, spec, adjustments, inputs, with_sweep=with_sweep
+            )
+        return await loop.run_in_executor(self.executor, call)
+
+    async def suggest_class(
+        self,
+        scan: Scan,
+        spec: ScenarioSpec,
+        address: str,
+        *,
+        dimension: str | None,
+        target: float,
+    ) -> ClassSuggestion:
+        """Suggest a bigger class for ``address`` under ``spec``; nothing is stored.
+
+        Raises:
+            EvaluationInputError: The scan has no parsed stack, or the scenario or address
+                does not fit it.
+        """
+        _, stack = await self.stack_of(scan)
+        adjustments = await self.adjustments_for(scan, spec)
+        inputs = await evaluation_inputs(self.db, scan, spec)
+        loop = asyncio.get_running_loop()
+        if isinstance(self.executor, ProcessPoolExecutor):
+            call = functools.partial(
+                suggest_in_worker, stack, spec, adjustments, inputs, address, dimension, target
+            )
+        else:
+            call = functools.partial(
+                self.evaluator.suggest_class,
+                stack,
+                spec,
+                adjustments,
+                inputs,
+                address,
+                dimension=dimension,
+                target=target,
             )
         return await loop.run_in_executor(self.executor, call)
 

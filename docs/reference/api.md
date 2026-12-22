@@ -105,9 +105,14 @@ unknown key, answers 422.
 A project's `baseline` comes from the newest scan with a stored baseline evaluation, and that
 scenario's most recent evaluation: `scan_id`, `evaluated_at`, `monthly_usd`,
 `range_low_usd`, `range_high_usd`, `hidden_usd` (money as decimal text), `coverage_score`,
-`unpriced`, `assumed` and `top_bottleneck` (`{address, dimension, util_peak}`, where
-`util_peak` is a fraction of capacity and `null` when unbounded). The list reads these figures
-for every project in one query.
+`unpriced`, `assumed`, `top_bottleneck` (`{address, dimension, util_peak, saturation_scale}`,
+where `util_peak` is a fraction of capacity and `null` when unbounded, and `saturation_scale`
+is the driver scale at which it fills, when known), `hidden_items` and `hidden_count`.
+`hidden_items` lists the six largest hidden-cost rules that fired, each as
+`{rule_id, title, monthly_usd, partial, resources}`: `monthly_usd` sums the rule's priced
+line items and is `null` (unknown, never zero) when none is priced, `partial` is true when
+only some are, and rules with an unknown amount come last. `hidden_count` counts every rule
+that fired. The list reads these figures for every project in one query.
 
 ### Scans
 
@@ -115,7 +120,7 @@ for every project in one query.
 |---|---|---|
 | `POST /projects/{project_id}/scans/upload` | `scan.create` | Upload a zip archive; answers 202 with the queued scan |
 | `POST /projects/{project_id}/scans/agent` | agent key of the project | Submit a gzip `ParsedStack`; answers 202 |
-| `GET /projects/{project_id}/scans` | `scan.read` | The project's scans, newest first |
+| `GET /projects/{project_id}/scans` | `scan.read` | The project's scans, newest first; each carries `summary` from its latest baseline evaluation (`evaluated_at`, `monthly_usd`, `coverage_score`, `top_bottleneck`), or `null` before one exists |
 | `GET,DELETE /scans/{scan_id}` | `scan.read` / `scan.delete` | One scan |
 | `GET /scans/{scan_id}/events` | `scan.read` | Progress as server-sent events |
 | `GET /scans/{scan_id}/graph` | `scan.read` | Resources, edges, containment groups and security group hulls for the diagram |
@@ -153,6 +158,7 @@ Stages, in order: `queued`, `extracting`, `parsing`, `building_graph`, `evaluati
 | `GET,PATCH,DELETE /scenarios/{scenario_id}` | `scan.read` / `scenario.write` | One scenario |
 | `POST /scenarios/{scenario_id}/evaluate` | `scan.read` | Evaluate a saved scenario and store the result |
 | `POST /scans/{scan_id}/evaluate` | `scan.read` | Evaluate the scenario in the body without saving it |
+| `POST /scans/{scan_id}/class-suggestion` | `scan.read` | Suggest a bigger instance class for one resource under the scenario in the body |
 | `GET /evaluations/{evaluation_id}` | `scan.read` | A stored evaluation, including the sweep once computed |
 | `GET /scenarios/{scenario_id}/compare?with={other_id}` | `scan.read` | Cost and state differences |
 | `GET /scenarios/{scenario_id}/export?format=json\|csv` | `scan.read` | Line items as CSV, or the scenario and its evaluation as JSON |
@@ -190,6 +196,20 @@ stack with the usage the load produced. The response holds:
 (`default_definition_set_id` in the project settings); otherwise the newest version of the
 project's only set. A project with no set is evaluated for cost only. A scenario that names
 a version from another project gets 409.
+
+**Class suggestions.** `POST /scans/{scan_id}/class-suggestion` takes `{address, scenario,
+dimension, target}` (`scenario` as for `POST /scans/{scan_id}/evaluate`, `dimension` the
+resource's busiest one when left out, `target` a peak utilisation from 0.1 to 0.95, 0.7 by
+default). It compares bigger classes of the resource's type: other sizes of the same family
+from the active price list, and every class a benchmark entry (the project's or the
+library's) names for that type and dimension. For each it gives `capacity`, the `util_peak`
+the same peak demand would give, `band`, `meets_target`, `monthly_usd` and `delta_usd`
+against the current class. `suggested` is the cheapest class at or under the target. A class
+whose capacity no benchmark or published size gives has `capacity` and `util_peak` `null`
+and is never suggested; a class without a price has `monthly_usd` and `delta_usd` `null`.
+When nothing is suggested, `reason` says why (no load definitions, no capacity figure for
+the current class, already under the target, or no known class fits). Nothing is stored. An
+address the scenario's graph does not hold answers 409.
 
 Interactive evaluations run in a pool of worker processes (`EVAL_WORKERS`,
 `EVAL_PROCESSES`), so a slow evaluation does not hold up other requests.

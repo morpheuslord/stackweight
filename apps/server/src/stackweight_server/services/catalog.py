@@ -10,33 +10,18 @@ filter takes directly have no list; the answer says so instead of guessing.
 from __future__ import annotations
 
 import asyncio
-import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Final
 
-from stackweight.catalog.schema import CostModel
+from stackweight.catalog.options import PriceLookup, price_lookups
 from stackweight_server.jobs.runtime import builtin_catalog
 from stackweight_server.pricing.pg_source import NO_SNAPSHOT, PgPriceSource
 from stackweight_server.problems import UnprocessableProblem
 from stackweight_server.services.context import ServiceContext
 
+__all__ = ["MAX_OPTIONS", "AttributeOptions", "CatalogService", "PriceLookup", "price_lookups"]
+
 MAX_OPTIONS: Final = 1000
-_DIRECT: Final = re.compile(r"^\$\{attrs\.([A-Za-z_][A-Za-z0-9_]*)\}$")
-
-
-@dataclass(frozen=True, slots=True)
-class PriceLookup:
-    """Where one attribute's values are listed in the price table.
-
-    Attributes:
-        service: The service code.
-        key: The price attribute, or ``region``.
-        filters: The component's fixed filters.
-    """
-
-    service: str
-    key: str
-    filters: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,29 +39,6 @@ class AttributeOptions:
     snapshot_id: str | None = None
     reason: str | None = None
     truncated: bool = False
-
-
-def price_lookups(model: CostModel, attribute: str) -> list[PriceLookup]:
-    """Return where the values of ``attribute`` of ``model``'s type can be listed."""
-    out: list[PriceLookup] = []
-    seen: set[tuple[str, str]] = set()
-    for component in model.components:
-        selector = component.price
-        fixed = {k: v for k, v in selector.filters.items() if "${" not in v}
-        if attribute == "region":
-            keys = ["region"]
-        else:
-            keys = [
-                key
-                for key, value in selector.filters.items()
-                if (match := _DIRECT.match(value)) and match.group(1) == attribute
-            ]
-        for key in keys:
-            if (selector.service, key) in seen:
-                continue
-            seen.add((selector.service, key))
-            out.append(PriceLookup(selector.service, key, fixed if key != "region" else {}))
-    return out
 
 
 def _list(

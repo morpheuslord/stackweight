@@ -62,6 +62,14 @@ export function toBaseline(b: BaselineSummaryOut | null | undefined): Project["b
         }
       : null,
     hidden_monthly: num(b.hidden_usd) ?? 0,
+    hidden_items: b.hidden_items.map((h) => ({
+      rule_id: h.rule_id,
+      title: h.title,
+      monthly: num(h.monthly_usd),
+      partial: h.partial,
+      resources: h.resources,
+    })),
+    hidden_count: b.hidden_count,
     evaluated_at: b.evaluated_at,
   };
 }

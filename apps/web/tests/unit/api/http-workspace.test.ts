@@ -248,6 +248,40 @@ describe("evaluation, compare and export", () => {
     });
   });
 
+  it("asks for a class suggestion with the edited scenario and maps it", async () => {
+    const { api, requests } = source({
+      "POST /api/v1/scans/scan-1/class-suggestion": {
+        body: {
+          address: "aws_db_instance.main",
+          attribute: "instance_class",
+          current_class: "db.t3.medium",
+          target: 0.7,
+          current_monthly_usd: null,
+          suggested: {
+            instance_class: "db.r6g.large",
+            capacity: 6200,
+            util_peak: 0.5,
+            band: "low",
+            meets_target: true,
+            monthly_usd: "216.08",
+            delta_usd: null,
+          },
+          options: [],
+          reason: null,
+        },
+      },
+    });
+    const scenario = toScenario(scenarioOut("scn-base", 1));
+    const s = await api.suggestClass("scan-1", scenario, "aws_db_instance.main");
+    expect(requests[0]?.body).toMatchObject({
+      address: "aws_db_instance.main",
+      scenario: { load_inputs: { driver_values: { users: 1000 } } },
+    });
+    expect(s.suggested).toMatchObject({ instance_class: "db.r6g.large", monthly: 216.08 });
+    expect(s.suggested?.delta).toBeNull();
+    expect(s.current_monthly).toBeNull();
+  });
+
   it("asks the server to compare saved scenarios", async () => {
     const { api, requests } = source({
       [SCENARIOS]: { body: [scenarioOut("scn-base", 1), scenarioOut("scn-r6g", 2)] },

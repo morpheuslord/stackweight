@@ -7,6 +7,8 @@
  */
 import type {
   AttrValue,
+  ClassOption,
+  ClassSuggestion,
   Comparison,
   Estimate,
   Evaluation,
@@ -44,6 +46,9 @@ type ServerEstimate = Schema<"Estimate">;
 type ServerComparison = Schema<"Comparison">;
 type ServerResource = Schema<"ResourceView"> | Schema<"Resource-Output">;
 type ServerAttr = Schema<"AttrValue-Output">;
+type ServerTop = Schema<"TopBottleneckOut">;
+type ServerClassOption = Schema<"ClassOption">;
+type ServerClassSuggestion = Schema<"ClassSuggestion">;
 
 /** A number from a decimal string, or null. */
 export function num(value: string | number | null | undefined): number | null {
@@ -89,7 +94,19 @@ export function toScans(list: ScanOut[]): ScanSummary[] {
     .map((s) => toScan(s, numbers.get(s.id) ?? 0));
 }
 
+/** Where a bottleneck saturates: "2.1× load" from its saturation scale, else its dimension. */
+export function saturationText(top: ServerTop): string {
+  const scale = top.saturation_scale;
+  if (typeof scale === "number" && Number.isFinite(scale) && scale > 0) {
+    const shown = scale >= 10 ? Math.round(scale) : Math.round(scale * 100) / 100;
+    return `${String(shown)}× load`;
+  }
+  return top.dimension ?? "peak load";
+}
+
 export function toScan(s: ScanOut, number: number): ScanSummary {
+  const summary = s.summary ?? null;
+  const top = summary?.top_bottleneck ?? null;
   return {
     id: s.id,
     number,
@@ -97,12 +114,47 @@ export function toScan(s: ScanOut, number: number): ScanSummary {
     status: s.status,
     stack_kind: stackKind(s.stack_kind),
     resource_count: s.stats.resources ?? null,
-    monthly: null,
-    coverage: null,
-    first_bottleneck: null,
+    monthly: num(summary?.monthly_usd),
+    coverage: summary?.coverage_score ?? null,
+    first_bottleneck: top
+      ? { label: top.address, at: saturationText(top), util: top.util_peak }
+      : null,
     error: s.error,
     created_at: s.created_at,
     created_by: s.source === "agent" ? "Agent" : "Upload",
+  };
+}
+
+function toClassOption(o: ServerClassOption): ClassOption {
+  return {
+    instance_class: o.instance_class,
+    capacity: o.capacity,
+    util_peak: o.util_peak,
+    band: o.band,
+    meets_target: o.meets_target,
+    benchmark_id: o.benchmark_id ?? null,
+    monthly: num(o.monthly_usd),
+    delta: num(o.delta_usd),
+    reason: o.reason ?? null,
+  };
+}
+
+/** The server's class suggestion, with money as numbers and unknowns kept as null. */
+export function toClassSuggestion(s: ServerClassSuggestion): ClassSuggestion {
+  return {
+    address: s.address,
+    attribute: s.attribute ?? null,
+    current_class: s.current_class ?? null,
+    dimension: s.dimension ?? null,
+    unit: s.unit ?? null,
+    demand_peak: s.demand_peak ?? null,
+    current_capacity: s.current_capacity ?? null,
+    current_util_peak: s.current_util_peak ?? null,
+    current_monthly: num(s.current_monthly_usd),
+    target: s.target,
+    suggested: s.suggested ? toClassOption(s.suggested) : null,
+    options: s.options.map(toClassOption),
+    reason: s.reason ?? null,
   };
 }
 

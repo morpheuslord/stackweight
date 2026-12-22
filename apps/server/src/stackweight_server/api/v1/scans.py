@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import AsyncIterator
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, Final
 
 from fastapi import APIRouter, Request, Response
@@ -12,9 +13,11 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from stackweight_server.api.v1.deps import Context
+from stackweight_server.api.v1.projects import TopBottleneckOut
 from stackweight_server.db.models import Scan
 from stackweight_server.db.models.enums import ScanSource, ScanStatus
 from stackweight_server.jobs.events import ScanEvent
+from stackweight_server.repositories.summaries import ScanFigures
 from stackweight_server.services.evaluation import EvaluationService, GraphView, UnknownsView
 from stackweight_server.services.scans import ScanService
 
@@ -45,6 +48,40 @@ _AGENT_BODY: Final[dict[str, Any]] = {
 }
 
 
+class ScanSummaryOut(BaseModel):
+    """Figures from the scan's latest baseline evaluation. Money is decimal text in USD."""
+
+    evaluated_at: datetime
+    monthly_usd: Decimal | None
+    coverage_score: float | None
+    top_bottleneck: TopBottleneckOut | None
+    """The first bottleneck, with its peak utilisation and saturation scale."""
+
+    @classmethod
+    def of(cls, row: ScanFigures | None) -> ScanSummaryOut | None:
+        """Build from the figures the database extracted, or ``None`` without them."""
+        if row is None:
+            return None
+
+        def number(text: str | None) -> float | None:
+            return float(text) if text is not None else None
+
+        top = None
+        if row.top_address is not None:
+            top = TopBottleneckOut(
+                address=row.top_address,
+                dimension=row.top_dimension,
+                util_peak=number(row.top_util_peak),
+                saturation_scale=number(row.top_saturation_scale),
+            )
+        return cls(
+            evaluated_at=row.evaluated_at,
+            monthly_usd=Decimal(row.monthly_usd) if row.monthly_usd is not None else None,
+            coverage_score=number(row.coverage_score),
+            top_bottleneck=top,
+        )
+
+
 class ScanOut(BaseModel):
     """A scan as the API shows it."""
 
@@ -60,10 +97,12 @@ class ScanOut(BaseModel):
     created_at: datetime
     created_by_user_id: uuid.UUID | None
     created_by_agent_key_id: uuid.UUID | None
+    summary: ScanSummaryOut | None = None
+    """The latest baseline evaluation's figures; set in the scan list once evaluated."""
 
     @classmethod
-    def of(cls, scan: Scan) -> ScanOut:
-        """Build from a row."""
+    def of(cls, scan: Scan, figures: ScanFigures | None = None) -> ScanOut:
+        """Build from a row and, in the list, the scan's latest baseline figures."""
         return cls(
             id=scan.id,
             project_id=scan.project_id,
@@ -77,6 +116,7 @@ class ScanOut(BaseModel):
             created_at=scan.created_at,
             created_by_user_id=scan.created_by_user_id,
             created_by_agent_key_id=scan.created_by_agent_key_id,
+            summary=ScanSummaryOut.of(figures),
         )
 
 
@@ -118,8 +158,12 @@ async def submit(project_id: uuid.UUID, request: Request, ctx: Context) -> ScanO
 
 @router.get("/projects/{project_id}/scans", summary="List scans")
 async def list_scans(project_id: uuid.UUID, ctx: Context) -> list[ScanOut]:
-    """Return the project's scans, newest first."""
-    return [ScanOut.of(s) for s in await ScanService(ctx).list_for_project(project_id)]
+    """Return the project's scans, newest first, with each one's latest baseline figures.
+
+    The whole list takes a fixed number of queries, however many scans it holds.
+    """
+    rows = await ScanService(ctx).list_with_figures(project_id)
+    return [ScanOut.of(s, f) for s, f in rows]
 
 
 @router.get("/scans/{scan_id}", summary="Get a scan")

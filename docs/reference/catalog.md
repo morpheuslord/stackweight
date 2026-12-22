@@ -215,6 +215,7 @@ condition cannot be decided, the node is added and marked conditional.
 
 ```yaml
 - id: aws.ebs_root_volumes
+  title: EBS root volumes
   provider: aws
   scope: resource
   applies_to: [aws_instance]
@@ -226,8 +227,9 @@ condition cannot be decided, the node is added and marked conditional.
 
 `scope: resource` rules run for each resource of a type in `applies_to`. `scope: flow` rules
 run for each data flow between resources; `applies_to` lists source types or `"*"`.
-Components have the same fields as cost model components. `explanation` is the plain text
-shown to users next to the line items.
+Components have the same fields as cost model components. `title` is an optional short name
+(60 characters at most) used where hidden costs are listed, such as the project overview.
+`explanation` is the plain text shown to users next to the line items.
 
 ## Free types, edges and data source assumptions
 

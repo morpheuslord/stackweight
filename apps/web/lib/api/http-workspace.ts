@@ -4,6 +4,7 @@
  */
 import {
   diffEvaluations,
+  toClassSuggestion,
   toComparison,
   toEvaluation,
   toGraph,
@@ -134,6 +135,7 @@ export function createWorkspaceSource(
   | "compare"
   | "exportScenario"
   | "unknowns"
+  | "suggestClass"
 > {
   const base = options.baseUrl ?? "";
   const fetchImpl = options.fetch ?? ((request: Request) => fetch(request));
@@ -295,6 +297,16 @@ export function createWorkspaceSource(
     },
 
     evaluate: evaluateInline,
+
+    suggestClass: async (scanId, input, address) =>
+      toClassSuggestion(
+        await read<Schema<"ClassSuggestion">>(
+          client.POST("/api/v1/scans/{scan_id}/class-suggestion", {
+            params: { path: { scan_id: scanId } },
+            body: body({ address, scenario: toSpec(input) }),
+          }),
+        ),
+      ),
 
     compare: async (scanId, a, b) => {
       const names = { base: a.name, other: b.name };

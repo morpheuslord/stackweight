@@ -27,6 +27,7 @@ from stackweight_server.problems import (
 )
 from stackweight_server.rbac.permissions import Permission
 from stackweight_server.repositories.scans import ScanRepository
+from stackweight_server.repositories.summaries import ScanFigures, SummaryRepository
 from stackweight_server.services.context import ServiceContext
 from stackweight_server.services.ingest import accept_stack, flag_unknown_types
 
@@ -222,6 +223,14 @@ class ScanService:
             self.ctx.principal, project_id, Permission.SCAN_READ
         )
         return await self.scans.list_for_project(project_id)
+
+    async def list_with_figures(
+        self, project_id: uuid.UUID
+    ) -> list[tuple[Scan, ScanFigures | None]]:
+        """Return a project's scans, newest first, each with its latest baseline figures."""
+        scans = await self.list_for_project(project_id)
+        figures = await SummaryRepository(self.ctx.db).latest_by_scan([s.id for s in scans])
+        return [(s, figures.get(s.id)) for s in scans]
 
     async def delete(self, scan_id: uuid.UUID) -> None:
         """Delete a scan, its stack, scenarios and evaluations, and any kept upload."""

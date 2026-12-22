@@ -300,6 +300,46 @@ export interface Evaluation {
   load: LoadResult;
 }
 
+/* ---------- Class suggestion ---------- */
+
+export type ClassBand = "low" | "mid" | "high" | "not_assessable";
+
+/** One bigger class compared with the current one. Unknown figures stay null, never 0. */
+export interface ClassOption {
+  instance_class: string;
+  /** Capacity on the compared dimension; null when no benchmark or published size gives it. */
+  capacity: number | null;
+  /** Utilisation the current peak demand would give; null without a capacity. */
+  util_peak: number | null;
+  band: ClassBand;
+  meets_target: boolean;
+  benchmark_id: string | null;
+  /** Monthly cost of the resource with this class; null when not priced. */
+  monthly: number | null;
+  /** Change from the current monthly cost; null when either price is unknown. */
+  delta: number | null;
+  /** Why the capacity or the price is unknown. */
+  reason: string | null;
+}
+
+/** POST /scans/{scan_id}/class-suggestion: a bigger class for one resource, or why none. */
+export interface ClassSuggestion {
+  address: string;
+  attribute: string | null;
+  current_class: string | null;
+  dimension: string | null;
+  unit: string | null;
+  demand_peak: number | null;
+  current_capacity: number | null;
+  current_util_peak: number | null;
+  current_monthly: number | null;
+  /** Utilisation a suggested class must stay at or under, as a fraction. */
+  target: number;
+  suggested: ClassOption | null;
+  options: ClassOption[];
+  reason: string | null;
+}
+
 /* ---------- Scenarios (section 11) ---------- */
 
 export interface LoadInputs {
@@ -434,7 +474,11 @@ export interface ScanSummary {
   resource_count: number | null;
   monthly: number | null;
   coverage: number | null;
-  first_bottleneck: { label: string; at: string } | null;
+  /**
+   * `util` is peak utilisation as a fraction (null when unbounded); absent when the source
+   * does not know it. `at` says where it saturates, or the dimension when that is unknown.
+   */
+  first_bottleneck: { label: string; at: string; util?: number | null } | null;
   error: string | null;
   created_at: string;
   created_by: string;
@@ -443,6 +487,16 @@ export interface ScanSummary {
 /** Upload retention, discounts and commitments (``projects.settings`` on the server). */
 export type ProjectSettings = Schema<"ProjectSettings">;
 export type Commitment = Schema<"stackweight_server__project_settings__Commitment">;
+
+/** One hidden-cost rule in a baseline summary. `monthly` is null when no item is priced. */
+export interface HiddenSummaryItem {
+  rule_id: string;
+  title: string;
+  monthly: number | null;
+  /** Some of its items are priced and some are not, so `monthly` is a floor. */
+  partial: boolean;
+  resources: number;
+}
 
 export interface Project {
   id: string;
@@ -462,6 +516,10 @@ export interface Project {
     /** `util` is peak utilisation as a fraction (null when unbounded); absent in old data. */
     first_bottleneck: { label: string; detail: string; util?: number | null } | null;
     hidden_monthly: number;
+    /** The largest hidden costs found, unknown amounts last; absent in old data. */
+    hidden_items?: HiddenSummaryItem[];
+    /** How many hidden-cost rules fired in all, listed or not. */
+    hidden_count?: number;
     /** When the server evaluated this baseline. */
     evaluated_at?: string;
   } | null;
