@@ -20,8 +20,12 @@ export function LoadEdge(props: EdgeProps<FlowEdge>) {
           stroke: color,
           strokeWidth: style.width ?? 1.25,
           strokeDasharray: style.dashed || props.data?.kind === "reference" ? "6 4" : undefined,
-          opacity: style.faded ? 0.22 : 0.85,
-          transition: "stroke-width var(--dur-meter) var(--ease-out), opacity var(--dur-meter)",
+          // stroke-opacity, never opacity: an opacity change is composited on the GPU, which
+          // gives each edge's small overflow-visible <svg> its own layer clipped to that box,
+          // and Chrome then leaves stale copies of the edge behind while the diagram pans.
+          strokeOpacity: style.faded ? 0.22 : 0.85,
+          transition:
+            "stroke-width var(--dur-meter) var(--ease-out), stroke-opacity var(--dur-meter)",
         }}
       />
       {style.label && !style.faded ? (
