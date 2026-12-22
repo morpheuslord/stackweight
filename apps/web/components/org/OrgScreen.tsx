@@ -28,7 +28,7 @@ const SECTIONS: Record<
   },
   teams: {
     title: "Teams",
-    lede: "Teams group people so a project can be shared with all of them in one grant.",
+    lede: "Teams group people so a project can be shared with all of them in one grant: every member gets the role the team has.",
     needs: "org.read",
     sheet: "O3",
   },

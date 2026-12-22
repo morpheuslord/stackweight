@@ -74,7 +74,7 @@ export function ScenarioBar(p: ScenarioBarProps) {
   const current = p.scenarios.find((s) => s.id === p.scenarioId);
   return (
     <div
-      className="relative flex flex-wrap items-center gap-x-[18px] gap-y-3 border-b border-line bg-surface px-5 py-3 2xl:gap-x-7"
+      className="relative flex flex-wrap items-center gap-x-3.5 gap-y-3 border-b border-line bg-surface px-5 py-3 2xl:gap-x-4"
       aria-busy={p.pending}
     >
       <div className="flex flex-col gap-1">
@@ -87,7 +87,7 @@ export function ScenarioBar(p: ScenarioBarProps) {
           onChange={(e) => {
             p.onScenario(e.target.value);
           }}
-          className="w-[170px] 2xl:w-[190px]"
+          className="w-[170px]"
         >
           {p.scenarios.map((s) => (
             <option key={s.id} value={s.id}>
@@ -122,7 +122,7 @@ export function ScenarioBar(p: ScenarioBarProps) {
             low={est.range.low}
             expected={est.total_monthly}
             high={est.range.high}
-            className="mb-0.5 w-[150px] 2xl:w-[170px]"
+            className="mb-0.5 w-[120px] 2xl:w-[140px]"
           />
         ) : null}
       </div>
@@ -151,12 +151,12 @@ export function ScenarioBar(p: ScenarioBarProps) {
         </span>
       </button>
       <span aria-hidden className="h-10 w-px bg-line" />
-      <div className="min-w-[170px]">
+      <div className="max-w-[230px] min-w-[150px]">
         <span className="block text-caption text-ink-3">First bottleneck</span>
         {first && firstLabel && band ? (
           <span className="flex items-center gap-2">
             <BandSwatch band={band} className="size-5" />
-            <span>
+            <span className="min-w-0">
               <span className="block text-[14.5px] leading-tight font-semibold">
                 {firstLabel} {first.dimension},{" "}
                 <span className={cn("fig", `t-${band}`)}>

@@ -232,9 +232,6 @@ export function TeamsPanel({ orgId, canManage }: { orgId: string; canManage: boo
       <h2 id="teams-heading" className="sr-only">
         Teams
       </h2>
-      <p className="max-w-[70ch] text-ink-2">
-        Grant a team a role on a project and every member of the team gets it.
-      </p>
       {canManage ? (
         <form
           aria-label="Create a team"
