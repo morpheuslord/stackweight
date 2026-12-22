@@ -69,7 +69,7 @@ jobs:
       - run: uv sync
       # PostgreSQL 16 and Redis 7 start through testcontainers on the runner's Docker daemon.
       - name: Pull database images
-        run: docker pull postgres:16-alpine && docker pull redis:7-alpine
+        run: docker pull postgres:16-alpine && docker pull redis:8-alpine
       - name: Server tests with coverage floor
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
@@ -178,7 +178,7 @@ jobs:
           package_json_file: apps/web/package.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: "24"
           cache: pnpm
           cache-dependency-path: apps/web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile

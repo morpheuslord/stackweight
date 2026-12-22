@@ -33,7 +33,7 @@ email that starts with `totp@` gets the code step; the code is `246810`.
 
 ## Commands
 
-Run from `apps/web` with Node 22 and pnpm 10.
+Run from `apps/web` with Node 24 and pnpm 10.
 
 | Command                                              | What it does                                                             |
 | ---------------------------------------------------- | ------------------------------------------------------------------------ |

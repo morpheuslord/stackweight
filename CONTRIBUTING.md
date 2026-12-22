@@ -15,7 +15,7 @@ environment, the rules every change follows, and how changes get merged.
 
 ## Development setup
 
-You need Python 3.12 or newer, [uv](https://docs.astral.sh/uv/), Node.js 22 with pnpm
+You need Python 3.12 or newer, [uv](https://docs.astral.sh/uv/), Node.js 24 (22.12 or newer works) with pnpm
 (for the web app), and Docker (for server integration tests and the compose stack).
 
 ```sh

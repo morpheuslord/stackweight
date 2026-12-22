@@ -190,7 +190,7 @@ print(stack.stack_kind, len(stack.resources), "resources,", len(stack.unknowns),
 print(stack.to_canonical_json()[:200])
 ```
 
-The web app in mock mode (Node.js 22 and pnpm 10):
+The web app in mock mode (Node.js 24 and pnpm 10):
 
 ```sh
 cd apps/web

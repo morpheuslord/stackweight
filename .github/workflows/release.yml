@@ -40,7 +40,7 @@ jobs:
         run: uv run --frozen pytest packages/core/tests tests -q -m "not perf"
       # PostgreSQL 16 and Redis 7 start through testcontainers on the runner's Docker daemon.
       - name: Pull database images
-        run: docker pull postgres:16-alpine && docker pull redis:7-alpine
+        run: docker pull postgres:16-alpine && docker pull redis:8-alpine
       - name: Server tests
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
@@ -50,7 +50,7 @@ jobs:
           package_json_file: apps/web/package.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: "24"
       - name: Web app tests, type check and dependency audit
         working-directory: apps/web
         env:
@@ -139,7 +139,7 @@ jobs:
           package_json_file: apps/web/package.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: "24"
       - name: Install cyclonedx-npm (pinned in tools/ci/cyclonedx-npm/pnpm-lock.yaml)
         run: pnpm --dir tools/ci/cyclonedx-npm install --frozen-lockfile
       # cyclonedx-npm reads the tree with `npm ls`, which does not understand pnpm's

@@ -328,6 +328,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 
 ### Security
 
+- The web image runs on Node.js 24 (long-term support) and Compose on Redis 8; Node majors
+  are moved by hand rather than by Dependabot.
 - Codacy analysis (Bandit, Pylint, ESLint, Lizard and markdownlint) on every push, pull request
   and weekly, each tool uploaded to code scanning under its own category, with no project
   token needed (`.github/workflows/codacy.yml`, `.codacy.yml`).

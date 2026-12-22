@@ -18,7 +18,7 @@ Docker. Everything lives in `deploy/compose` in the repository.
 | `scheduler` | `stackweight-server` | Queues a price refresh on the `PRICING_REFRESH_CRON` schedule. Talks only to Redis. |
 | `web` | `stackweight-web` | The web app on port 3000 (Next.js). |
 | `postgres` | `postgres:16-alpine` | Database. |
-| `redis` | `redis:7-alpine` | Sessions, rate limits and the job queue. |
+| `redis` | `redis:8-alpine` | Sessions, rate limits and the job queue. |
 | `caddy` | `caddy:2-alpine` | Optional HTTPS front door, in the `tls` profile. |
 
 Data is kept in named volumes: `postgres-data`, `redis-data`, `uploads`, and for Caddy

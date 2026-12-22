@@ -65,6 +65,11 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      # Node.js majors are moved by hand to the next long-term support release (odd majors are
+      # short-lived, and Node 25 dropped corepack, which the web image uses for pnpm).
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
     groups:
       docker-images:
         patterns: ["*"]

@@ -25,7 +25,7 @@ from stackweight_server.settings import Settings
 os.environ.setdefault("TESTCONTAINERS_RYUK_DISABLED", "true")
 
 POSTGRES_IMAGE = "postgres:16-alpine"
-REDIS_IMAGE = "redis:7-alpine"
+REDIS_IMAGE = "redis:8-alpine"
 TEMPLATE_DB = "sw_template"
 BASE_URL = "https://sw.test"
 

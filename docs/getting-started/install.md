@@ -6,7 +6,7 @@ Stackweight is not on PyPI yet. Run it from a clone of the repository.
 
 - Python 3.12 or newer
 - [uv](https://docs.astral.sh/uv/)
-- For the web app: Node.js 22 and pnpm 10
+- For the web app: Node.js 24 and pnpm 10
 
 ## Set up
 
