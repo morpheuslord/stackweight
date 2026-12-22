@@ -2,7 +2,7 @@ import type { Band, BarSegment } from "@/lib/lenses/types";
 import { cn } from "@/lib/cn";
 
 interface MeterProps {
-  /** 0..1 fills the track; above 1 fills it and shows an overflow notch. */
+  /** 0..1 fills the track; above 1 fills it and shows a red overflow tick. */
   value: number;
   band?: Band | undefined;
   segments?: BarSegment[] | undefined;
@@ -13,11 +13,14 @@ interface MeterProps {
   ticks?: boolean;
   /** Recede the bar (not the printed figure), for faded diagram nodes. */
   muted?: boolean;
+  /** Track height in px (8 by default; diagram nodes use 6). */
+  thickness?: number;
 }
 
 /**
- * The gauge used across the app. Bands are told apart three ways: colour, the hatch
- * (solid, single, cross) and the printed percentage.
+ * The gauge used across the app. A band is told apart three ways: colour, pattern (solid
+ * under 60%, a hatch from 60 to 90%, a cross-hatch over 90%) and the printed percentage.
+ * Ticks mark 60% and 90%; a red tick past the end marks overflow.
  */
 export function Meter({
   value,
@@ -28,6 +31,7 @@ export function Meter({
   className,
   ticks = true,
   muted = false,
+  thickness = 8,
 }: MeterProps) {
   const width = `${String(Math.min(1, Math.max(0, value)) * 100)}%`;
   return (
@@ -40,12 +44,13 @@ export function Meter({
         aria-valuenow={Math.round(Math.min(value, 1) * 100)}
         aria-valuetext={label}
         className={cn(
-          "relative h-[7px] flex-1 overflow-hidden rounded-[2px] bg-surface-3",
-          muted && "opacity-40 grayscale",
+          "relative flex-1 rounded-[2px] bg-surface-3 shadow-[inset_0_0_0_1px_var(--line)]",
+          muted && "opacity-45 grayscale",
         )}
+        style={{ height: thickness }}
       >
         {segments?.length ? (
-          <div className="flex h-full" style={{ width }}>
+          <div className="flex h-full overflow-hidden rounded-[2px]" style={{ width }}>
             {segments.map((s) => (
               <span
                 key={s.key}
@@ -56,27 +61,34 @@ export function Meter({
           </div>
         ) : (
           <div
+            data-meter-fill
             className={cn(
-              "h-full transition-[width] duration-[var(--dur-meter)] ease-[var(--ease-out)]",
+              "absolute inset-y-0 left-0 rounded-[2px] transition-[width] duration-[var(--dur-meter)] ease-[var(--ease-out)]",
               band ? `hatch-${band}` : "bg-ink-3",
             )}
             style={{ width }}
           />
         )}
-        {ticks && band ? (
+        {ticks ? (
           <>
-            <span aria-hidden className="absolute inset-y-0 left-[60%] w-px bg-surface" />
-            <span aria-hidden className="absolute inset-y-0 left-[90%] w-px bg-surface" />
+            <span
+              aria-hidden
+              className="absolute -inset-y-0.5 left-[60%] w-px bg-line-strong opacity-50"
+            />
+            <span
+              aria-hidden
+              className="absolute -inset-y-0.5 left-[90%] w-px bg-line-strong opacity-50"
+            />
           </>
         ) : null}
         {value > 1 ? (
-          <span aria-hidden className="absolute inset-y-0 right-0 w-[3px] bg-ink" />
+          <span aria-hidden className="absolute -inset-y-[3px] -right-1 w-[2px] bg-band-high" />
         ) : null}
       </div>
       <span
         className={cn(
-          "type-figure min-w-[3.2ch] text-right text-caption",
-          band === "high" ? "text-band-high" : band === "mid" ? "text-band-mid" : "text-ink-2",
+          "type-figure min-w-[38px] text-right text-control",
+          band ? `t-${band}` : "text-ink-2",
         )}
       >
         {label}

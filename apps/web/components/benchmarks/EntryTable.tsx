@@ -129,9 +129,9 @@ export function EntryTable({ entries, caption, trailing, note }: EntryTableProps
                         href={e.source.url}
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="group inline-flex items-start gap-1 text-caption text-ink hover:text-accent"
+                        className="group inline-flex items-start gap-1 text-caption text-ink hover:text-ink"
                       >
-                        <span className="line-clamp-2 underline decoration-line-strong underline-offset-2 group-hover:decoration-accent">
+                        <span className="line-clamp-2 underline decoration-line-strong underline-offset-2 group-hover:decoration-ink">
                           {e.source.title}
                         </span>
                         <ExternalLink aria-hidden size={12} className="mt-0.5 shrink-0" />

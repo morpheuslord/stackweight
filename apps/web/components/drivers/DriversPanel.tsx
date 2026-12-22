@@ -39,7 +39,7 @@ export function DriversPanel({
           Definition set{" "}
           <Link
             href={definitionsHref}
-            className="font-medium text-accent underline underline-offset-4"
+            className="font-medium text-ink underline underline-offset-4"
           >
             {definitionLabel}
           </Link>

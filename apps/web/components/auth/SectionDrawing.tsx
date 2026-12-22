@@ -60,8 +60,8 @@ export function SectionDrawing() {
           <path d="M0 10 L10 0" stroke="var(--ink-3)" strokeWidth="1" />
         </pattern>
         <linearGradient id="sd-fade" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="var(--accent)" stopOpacity="0" />
-          <stop offset="1" stopColor="var(--accent)" stopOpacity="0.9" />
+          <stop offset="0" stopColor="var(--ink)" stopOpacity="0" />
+          <stop offset="1" stopColor="var(--ink)" stopOpacity="0.9" />
         </linearGradient>
         <marker
           id="sd-arrow"
@@ -72,7 +72,7 @@ export function SectionDrawing() {
           markerHeight="8"
           orient="auto"
         >
-          <path d="M0 0 L4 8 L8 0" fill="var(--accent)" />
+          <path d="M0 0 L4 8 L8 0" fill="var(--ink)" />
         </marker>
       </defs>
 
@@ -99,7 +99,7 @@ export function SectionDrawing() {
               y1="14"
               x2={x}
               y2="74"
-              stroke="var(--accent)"
+              stroke="var(--ink)"
               strokeWidth="1.6"
               strokeDasharray="4 10"
               markerEnd="url(#sd-arrow)"

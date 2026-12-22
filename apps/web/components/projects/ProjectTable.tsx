@@ -50,7 +50,7 @@ export function ProjectTable({ org, projects }: { org: string; projects: Project
                 <div className="flex items-center gap-2">
                   <Link
                     href={`/${org}/p/${p.slug}`}
-                    className="type-heading text-lead text-ink hover:text-accent hover:underline"
+                    className="type-heading text-lead text-ink hover:text-ink hover:underline"
                   >
                     {p.name}
                   </Link>
@@ -133,7 +133,7 @@ export function ProjectTable({ org, projects }: { org: string; projects: Project
                 ) : (
                   <Link
                     href={`/${org}/p/${p.slug}`}
-                    className="font-medium text-accent underline underline-offset-4"
+                    className="font-medium text-ink underline underline-offset-4"
                   >
                     Upload the first scan
                   </Link>

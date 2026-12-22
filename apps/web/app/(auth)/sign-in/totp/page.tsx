@@ -12,7 +12,7 @@ export default function TotpPage() {
       <TotpForm />
       <Link
         href="/sign-in"
-        className="mt-6 inline-block text-caption font-medium text-accent underline underline-offset-4"
+        className="mt-6 inline-block text-caption font-medium text-ink underline underline-offset-4"
       >
         Use a different account
       </Link>

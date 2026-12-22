@@ -45,7 +45,7 @@ export function DriverInput({ driver, value, perSecond, onChange }: DriverInputP
         onChange={(e) => {
           onChange(fromPosition(Number(e.target.value), min, max));
         }}
-        className="w-full accent-[var(--accent)]"
+        className="w-full accent-[var(--ink)]"
       />
       <div className="flex justify-between text-micro text-ink-3" aria-hidden>
         <span>{count(min)}</span>

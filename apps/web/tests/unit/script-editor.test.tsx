@@ -11,11 +11,7 @@ import { inlineStylesAllowed, reloadOnceForEditor } from "@/lib/definitions/inli
 import type * as InlineStyles from "@/lib/definitions/inlineStyles";
 import type { LineDiagnostic } from "@/lib/definitions/lineDiagnostic";
 import { toMarkers } from "@/lib/definitions/markers";
-import {
-  buildMonacoTheme,
-  CODE_PROBLEM_COLOURS,
-  THEME_TOKENS,
-} from "@/lib/definitions/monacoTheme";
+import { buildMonacoTheme, THEME_TOKENS } from "@/lib/definitions/monacoTheme";
 import schema from "@/lib/definitions/schema.json";
 
 vi.mock("@/lib/definitions/inlineStyles", () => ({
@@ -190,9 +186,12 @@ describe("Monaco themes", () => {
     >[0];
 
   it("take the code surface colours of each app theme", () => {
-    for (const tokens of [light, dark]) {
-      const theme = buildMonacoTheme(pick(tokens));
-      expect(theme.base).toBe("vs-dark");
+    for (const [app, tokens] of [
+      ["light", light],
+      ["dark", dark],
+    ] as const) {
+      const theme = buildMonacoTheme(pick(tokens), app);
+      expect(theme.base).toBe(app === "light" ? "vs" : "vs-dark");
       expect(theme.colors["editor.background"]).toBe(tokens["code-bg"]);
       expect(theme.colors["editor.foreground"]).toBe(tokens["code-ink"]);
       expect(theme.colors.focusBorder).toBe(tokens.focus);
@@ -205,18 +204,22 @@ describe("Monaco themes", () => {
   });
 
   it("leave out tokens that are not hex colours", () => {
-    const theme = buildMonacoTheme({ ...pick(light), "code-bg": "", accent: "var(--x)" });
+    const theme = buildMonacoTheme({ ...pick(light), "code-bg": "", ink: "var(--x)" });
     expect(theme.colors["editor.background"]).toBeUndefined();
     expect(theme.colors["editor.selectionBackground"]).toBeUndefined();
     expect(theme.colors["editor.foreground"]).toBe(light["code-ink"]);
   });
 
-  it("underline problems in the dark band colours, at 3:1 on both code surfaces", () => {
-    expect(CODE_PROBLEM_COLOURS.error).toBe(dark["band-high"]);
-    expect(CODE_PROBLEM_COLOURS.warning).toBe(dark["band-mid"]);
-    for (const tokens of [light, dark]) {
-      for (const colour of Object.values(CODE_PROBLEM_COLOURS)) {
-        expect(contrastRatio(colour, tokens["code-bg"] ?? "")).toBeGreaterThanOrEqual(3);
+  it("underline problems in each theme's band colours, at 3:1 on its code surface", () => {
+    for (const [app, tokens] of [
+      ["light", light],
+      ["dark", dark],
+    ] as const) {
+      const theme = buildMonacoTheme(pick(tokens), app);
+      expect(theme.colors["editorError.foreground"]).toBe(tokens["band-high"]);
+      expect(theme.colors["editorWarning.foreground"]).toBe(tokens["band-mid"]);
+      for (const colour of [tokens["band-high"], tokens["band-mid"]]) {
+        expect(contrastRatio(colour ?? "", tokens["code-bg"] ?? "")).toBeGreaterThanOrEqual(3);
       }
     }
   });

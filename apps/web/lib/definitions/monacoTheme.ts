@@ -1,10 +1,10 @@
 /**
  * Monaco themes for the definitions script, built from the design tokens (styles/tokens.css).
  *
- * DESIGN.md puts scripts on the dark code surface in both themes, so both Monaco themes are
- * dark: they differ by the code surface colour and the accent that each app theme uses.
- * Problem underlines use the dark theme's band colours, which keep 3:1 on the code surface;
- * a unit test checks these against tokens.css.
+ * The code surface follows the app theme: near-white with black ink on light, near-black
+ * with white ink on dark. Selection is ink at low alpha; problem underlines take the theme's
+ * band colours (error red, warning amber), which keep 3:1 on its code surface. A unit test
+ * checks these against tokens.css.
  */
 
 export type AppTheme = "light" | "dark";
@@ -14,9 +14,6 @@ export const MONACO_THEME: Record<AppTheme, string> = {
   dark: "stackweight-dark",
 };
 
-/** Dark theme --band-high and --band-mid, for underlines on the code surface. */
-export const CODE_PROBLEM_COLOURS = { error: "#ff7b8c", warning: "#f2b648" } as const;
-
 /** The tokens a theme reads. Values are hex colours. */
 export const THEME_TOKENS = [
   "code-bg",
@@ -24,13 +21,15 @@ export const THEME_TOKENS = [
   "code-muted",
   "code-key",
   "code-string",
-  "accent",
+  "ink",
   "focus",
+  "band-high",
+  "band-mid",
 ] as const;
 export type ThemeTokens = Record<(typeof THEME_TOKENS)[number], string>;
 
 export interface MonacoThemeData {
-  base: "vs-dark";
+  base: "vs" | "vs-dark";
   inherit: boolean;
   rules: { token: string; foreground?: string; fontStyle?: string }[];
   colors: Record<string, string>;
@@ -44,8 +43,8 @@ const HEX6 = /^#[0-9a-f]{6}$/i;
  * A token that is not a six-digit hex colour is left out, so Monaco keeps its own dark value
  * for it instead of failing on a colour it cannot parse.
  */
-export function buildMonacoTheme(t: ThemeTokens): MonacoThemeData {
-  const theme = themeFrom(t);
+export function buildMonacoTheme(t: ThemeTokens, app: AppTheme = "dark"): MonacoThemeData {
+  const theme = themeFrom(t, app);
   const valid = (v: string | undefined) => v !== undefined && HEX6.test(`#${bare(v).slice(0, 6)}`);
   return {
     ...theme,
@@ -54,9 +53,11 @@ export function buildMonacoTheme(t: ThemeTokens): MonacoThemeData {
   };
 }
 
-function themeFrom(t: ThemeTokens): MonacoThemeData {
+function themeFrom(t: ThemeTokens, app: AppTheme): MonacoThemeData {
+  const error = t["band-high"];
+  const warning = t["band-mid"];
   return {
-    base: "vs-dark",
+    base: app === "light" ? "vs" : "vs-dark",
     inherit: true,
     rules: [
       { token: "", foreground: bare(t["code-ink"]) },
@@ -76,17 +77,18 @@ function themeFrom(t: ThemeTokens): MonacoThemeData {
       "editorLineNumber.activeForeground": t["code-ink"],
       "editorCursor.foreground": t["code-ink"],
       "editor.lineHighlightBackground": `${t["code-ink"]}0f`,
-      "editor.selectionBackground": `${t.accent}66`,
-      "editor.inactiveSelectionBackground": `${t.accent}33`,
+      "editor.selectionBackground": `${t.ink}26`,
+      "editor.inactiveSelectionBackground": `${t.ink}14`,
       "editorGutter.background": t["code-bg"],
-      "editorError.foreground": CODE_PROBLEM_COLOURS.error,
-      "editorWarning.foreground": CODE_PROBLEM_COLOURS.warning,
-      "editorOverviewRuler.errorForeground": CODE_PROBLEM_COLOURS.error,
-      "editorOverviewRuler.warningForeground": CODE_PROBLEM_COLOURS.warning,
+      "editorError.foreground": error,
+      "editorWarning.foreground": warning,
+      "editorOverviewRuler.errorForeground": error,
+      "editorOverviewRuler.warningForeground": warning,
       focusBorder: t.focus,
       "editorWidget.background": t["code-bg"],
       "editorHoverWidget.background": t["code-bg"],
       "editorHoverWidget.border": t["code-muted"],
+      "editorIndentGuide.background1": `${t.ink}14`,
       "editorSuggestWidget.background": t["code-bg"],
       "editorSuggestWidget.border": t["code-muted"],
     },

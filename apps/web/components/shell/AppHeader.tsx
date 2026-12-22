@@ -120,9 +120,7 @@ export function AppHeader() {
               aria-current={t.active ? "page" : undefined}
               className={cn(
                 "rounded-control px-2.5 py-1.5 text-caption font-medium",
-                t.active
-                  ? "bg-accent-weak text-accent"
-                  : "text-ink-2 hover:bg-surface-3 hover:text-ink",
+                t.active ? "bg-surface-3 text-ink" : "text-ink-2 hover:bg-surface-3 hover:text-ink",
               )}
             >
               {t.label}

@@ -60,7 +60,7 @@ export function InviteAccept({ token }: { token: string }) {
           {failure.signIn ? (
             <Link
               href={signInHref}
-              className="mt-2 block font-medium text-accent underline underline-offset-4"
+              className="mt-2 block font-medium text-ink underline underline-offset-4"
             >
               Sign in and come back to this link
             </Link>
@@ -94,7 +94,7 @@ export function InviteAccept({ token }: { token: string }) {
           </Button>
           <button
             type="button"
-            className="self-start text-caption font-medium text-accent underline underline-offset-4"
+            className="self-start text-caption font-medium text-ink underline underline-offset-4"
             onClick={() => {
               signOut.mutate(undefined, {
                 onSettled: () => {
@@ -168,7 +168,7 @@ export function InviteAccept({ token }: { token: string }) {
           </Button>
           <Link
             href={signInHref}
-            className="text-caption font-medium text-accent underline underline-offset-4"
+            className="text-caption font-medium text-ink underline underline-offset-4"
           >
             I already have an account
           </Link>

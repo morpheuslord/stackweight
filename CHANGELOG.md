@@ -45,6 +45,11 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Changed
 
+- Web: a black and white look in light and dark themes. The ultramarine accent is gone;
+  buttons, focus, selection, links and active tabs are ink, and colour is used only for load
+  bands, cost going up or down, warnings and errors. New shared parts (styles/parts.css),
+  dialogs, menus, tooltips and toasts on Radix primitives, a Ctrl+K command palette (cmdk) and
+  GSAP motion that turns off with reduced motion. The definitions editor follows the theme.
 - Sessions started without "Keep me signed in" now use browser-session cookies, which the
   browser drops when it closes. The server-side idle timeout and absolute lifetime are
   unchanged.

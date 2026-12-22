@@ -31,7 +31,7 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
         "relative flex h-[84px] w-[188px] flex-col gap-1 rounded-node border bg-surface px-2.5 pt-2 pb-1.5 text-left shadow-[var(--shadow-node)] transition-opacity duration-[var(--dur-meter)]",
         derived ? "border-dashed border-line-strong" : "border-line-strong",
         style.outline && "outline-2 outline-offset-2 outline-band-high",
-        selected && "ring-2 ring-accent ring-offset-2 ring-offset-canvas",
+        selected && "ring-2 ring-ink ring-offset-2 ring-offset-canvas",
         // Faded nodes recede through a quieter frame and muted meter, while their text keeps AA contrast.
         (style.faded || excluded) && "border-line bg-surface-2 shadow-none",
       )}

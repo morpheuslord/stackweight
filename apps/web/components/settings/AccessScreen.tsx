@@ -136,7 +136,7 @@ export function AccessScreen({ org, slug }: { org: string; slug: string }) {
               </p>
               <Link
                 href={`/${org}/p/${slug}`}
-                className="mt-3 inline-block text-caption font-medium text-accent underline underline-offset-4"
+                className="mt-3 inline-block text-caption font-medium text-ink underline underline-offset-4"
               >
                 Back to {p.name}
               </Link>

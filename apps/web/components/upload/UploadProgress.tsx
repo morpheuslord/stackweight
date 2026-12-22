@@ -27,7 +27,7 @@ export function UploadProgress({ progress }: { progress: Progress }) {
         className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-3"
       >
         <div
-          className="h-full bg-accent transition-[width] duration-[var(--dur-meter)]"
+          className="h-full bg-primary transition-[width] duration-[var(--dur-meter)]"
           style={{ width: `${String(overall * 100)}%` }}
         />
       </div>
@@ -40,7 +40,7 @@ export function UploadProgress({ progress }: { progress: Progress }) {
               s.state === "done"
                 ? "text-band-low"
                 : s.state === "active"
-                  ? "font-medium text-accent"
+                  ? "font-medium text-ink"
                   : "text-ink-3",
             )}
           >

@@ -16,12 +16,18 @@ interface TabsProps<T extends string> {
   value: T;
   onChange: (id: T) => void;
   className?: string;
+  /** seg: a segmented control; underline: text tabs with an ink rule under the active one. */
+  variant?: "seg" | "underline";
+  size?: "sm" | "md";
 }
 
 export const tabId = (base: string, id: string) => `${base}-tab-${id}`;
 export const panelId = (base: string, id: string) => `${base}-panel-${id}`;
 
-/** WAI-ARIA tabs with roving focus: arrows, Home and End move between tabs. */
+/**
+ * WAI-ARIA tabs with roving focus: arrows, Home and End move between tabs. Drawn as a
+ * segmented control or as underline tabs; the selected tab is ink either way.
+ */
 export function Tabs<T extends string>({
   idBase,
   label,
@@ -29,6 +35,8 @@ export function Tabs<T extends string>({
   value,
   onChange,
   className,
+  variant = "seg",
+  size = "md",
 }: TabsProps<T>) {
   const refs = useRef(new Map<T, HTMLButtonElement>());
   const onKey = (e: KeyboardEvent) => {
@@ -52,7 +60,11 @@ export function Tabs<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className={cn("flex items-center gap-0.5", className)}
+      className={cn(
+        variant === "seg" ? "seg" : "utabs",
+        variant === "seg" && size === "sm" && "sm",
+        className,
+      )}
       onKeyDown={onKey}
     >
       {items.map((t) => {
@@ -72,12 +84,6 @@ export function Tabs<T extends string>({
             onClick={() => {
               onChange(t.id);
             }}
-            className={cn(
-              "relative h-8 rounded-control px-2.5 text-caption font-medium whitespace-nowrap transition-colors",
-              selected
-                ? "bg-accent-weak text-accent"
-                : "text-ink-2 hover:bg-surface-3 hover:text-ink",
-            )}
           >
             {t.label}
           </button>

@@ -133,13 +133,13 @@ function RefreshForm() {
               className={cn(
                 "inline-flex h-8 cursor-pointer items-center gap-2 rounded-control border px-2.5 text-caption font-medium",
                 "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)]",
-                on ? "border-accent bg-accent-weak text-accent" : "border-line-strong text-ink-2",
+                on ? "border-ink bg-surface-3 text-ink" : "border-line-strong text-ink-2",
               )}
             >
               <input
                 type="checkbox"
                 checked={on}
-                className="accent-[var(--accent)]"
+                className="accent-[var(--ink)]"
                 onChange={() => {
                   refresh.reset();
                   setChosen((c) => (on ? c.filter((x) => x !== p.id) : [...c, p.id]));
@@ -154,7 +154,7 @@ function RefreshForm() {
         <input
           type="checkbox"
           checked={force}
-          className="mt-0.5 accent-[var(--accent)]"
+          className="mt-0.5 accent-[var(--ink)]"
           onChange={(e) => {
             setForce(e.target.checked);
           }}
@@ -206,7 +206,7 @@ function ImportSnapshotForm() {
   };
   return (
     <form onSubmit={submit} className="flex flex-col gap-3" aria-label="Import a price snapshot">
-      <label className="flex cursor-pointer flex-col items-center gap-1 rounded-node border border-dashed border-line-strong bg-surface-2 px-4 py-5 text-center hover:border-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)]">
+      <label className="flex cursor-pointer flex-col items-center gap-1 rounded-node border border-dashed border-line-strong bg-surface-2 px-4 py-5 text-center hover:border-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)]">
         <FileUp aria-hidden size={18} className="text-ink-3" />
         <span className="text-caption font-medium text-ink">
           {file ? file.name : "Choose a snapshot file (.json.gz)"}
@@ -242,7 +242,7 @@ function ImportSnapshotForm() {
         <input
           type="checkbox"
           checked={force}
-          className="accent-[var(--accent)]"
+          className="accent-[var(--ink)]"
           onChange={(e) => {
             setForce(e.target.checked);
           }}

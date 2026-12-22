@@ -92,7 +92,7 @@ function EChartView({ title, build, height = 260 }: EChartProps) {
             setShowTable((v) => !v);
           }}
           aria-expanded={showTable}
-          className="rounded-control px-1.5 py-0.5 text-micro font-medium text-accent hover:bg-accent-weak"
+          className="rounded-control px-1.5 py-0.5 text-micro font-medium text-ink hover:bg-surface-3"
         >
           {showTable ? "Show chart" : "Show table"}
         </button>

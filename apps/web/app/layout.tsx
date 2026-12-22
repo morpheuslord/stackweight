@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import "./globals.css";
@@ -11,8 +12,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#eef1f4" },
-    { media: "(prefers-color-scheme: dark)", color: "#0c1520" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f6f5" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
   ],
 };
 
@@ -22,13 +23,15 @@ export const viewport: Viewport = {
  */
 export default async function RootLayout({ children }: { children: ReactNode }) {
   await connection();
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en-GB" suppressHydrationWarning>
+      <head>
+        {/* Applies a saved theme before the first paint, so the page does not flash. */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
-        <a
-          href="#main"
-          className="sr-only-focusable fixed top-2 left-2 z-50 rounded-control bg-accent px-3 py-2 text-on-accent"
-        >
+        <a href="#main" className="sr-only-focusable fixed top-2 left-2 z-50 btn primary">
           Skip to content
         </a>
         <Providers>{children}</Providers>
@@ -36,3 +39,5 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     </html>
   );
 }
+
+const THEME_SCRIPT = `try{var t=localStorage.getItem("stackweight-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;

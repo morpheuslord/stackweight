@@ -25,7 +25,7 @@ export function ActionForm({ actions, selected, onSelect, evaluation, onRate }: 
           return (
             <li
               key={a.name}
-              className={cn("rounded-control border", open ? "border-accent" : "border-line")}
+              className={cn("rounded-control border", open ? "border-ink" : "border-line")}
             >
               <button
                 type="button"

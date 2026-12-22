@@ -6,7 +6,7 @@ import { errorMessage } from "@/lib/api/errors";
 export function ErrorNote({ error }: { error: unknown }) {
   if (!error) return null;
   return (
-    <p role="alert" className="text-caption font-medium text-band-high">
+    <p role="alert" className="text-caption font-medium text-error">
       {errorMessage(error)}
     </p>
   );

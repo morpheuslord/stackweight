@@ -10,7 +10,7 @@ export default function NotFound() {
       </p>
       <Link
         href="/atlas-team/projects"
-        className="font-medium text-accent underline underline-offset-4"
+        className="font-medium text-ink underline underline-offset-4"
       >
         Go to projects
       </Link>

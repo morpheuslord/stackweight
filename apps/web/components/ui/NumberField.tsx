@@ -53,10 +53,7 @@ export function NumberField({
       onBlur={() => {
         if (invalid) setText(String(value));
       }}
-      className={cn(
-        "type-figure h-9 w-full rounded-control border border-line-strong bg-surface px-2.5 text-h3 text-ink aria-[invalid=true]:border-band-high",
-        className,
-      )}
+      className={cn("input fig text-right font-semibold", className)}
     />
   );
 }

@@ -30,6 +30,8 @@ const REVIEWED = new Map([
   ["elkjs", "EPL-2.0 OR GPL-3.0-or-later"],
   // Dual licensed; used under Apache-2.0. Monaco's hover text sanitiser.
   ["dompurify", "(MPL-2.0 OR Apache-2.0)"],
+  // GSAP's no-charge standard licence: free use in any project, unmodified. Interface motion.
+  ["gsap", "Standard 'no charge' license: https://gsap.com/standard-license."],
 ]);
 
 const chunks = [];

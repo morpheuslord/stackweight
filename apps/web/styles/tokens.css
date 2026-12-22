@@ -1,79 +1,93 @@
 /*
  * Stackweight design tokens. DESIGN.md explains the choices.
- * Light values sit on :root; dark values apply when the system prefers dark
- * (unless the person picked light) or when data-theme="dark" is set.
+ * Black and white in both themes; colour only where it carries meaning (load bands, cost
+ * going up or down, warnings, errors). Light values sit on :root; dark values apply when the
+ * system prefers dark (unless the person picked light) or when data-theme="dark" is set.
  * tests/unit/tokens.test.ts checks the text and control contrast pairs.
  */
 
 :root {
   color-scheme: light;
 
-  /* Surfaces: cool drafting film, white sheets on top. */
-  --paper: #eef1f4;
+  /* Surfaces: white sheets on a warm-grey paper. */
+  --paper: #f6f6f5;
   --surface: #ffffff;
-  --surface-2: #f5f7f9;
-  --surface-3: #e7ecf1;
-  --canvas: #f4f6f8;
-  --canvas-dot: #c5cfd9;
+  --surface-2: #f9f9f8;
+  --surface-3: #efefee;
+  --canvas: #fbfbfa;
+  --canvas-dot: #d4d4d2;
 
-  /* Ink: a blue-black drafting ink, never pure black. */
-  --ink: #14212e;
-  --ink-2: #3b4a5a;
-  --ink-3: #566677;
-  --line: #d6dde4;
-  --line-strong: #7f8d9c;
+  /* Ink: black on light, white on dark. Everything you can act on is ink. */
+  --ink: #0a0a0a;
+  --ink-2: #3d3d3b;
+  --ink-3: #686866;
+  --line: #e7e7e5;
+  --line-2: #d9d9d6;
+  --line-strong: #848481;
+  --primary: #0a0a0a;
+  --primary-hover: #262626;
+  --on-primary: #ffffff;
+  --focus: #0a0a0a;
 
-  /* One interactive colour: ultramarine. */
-  --accent: #2f44d0;
-  --accent-hover: #2537b4;
-  --accent-weak: #e5e8fb;
-  --on-accent: #ffffff;
-  --focus: #2f44d0;
+  /* Load bands. Never used alone: meters add a hatch and a printed percentage. */
+  --band-low: #157a3c;
+  --band-mid: #9a5b00;
+  --band-high: #c11f2b;
+  --band-low-weak: #e9f5ec;
+  --band-mid-weak: #fbf1df;
+  --band-high-weak: #fcebec;
 
-  /* Load bands. Never used alone: meters add a hatch and a percentage. */
-  --band-low: #0e7552;
-  --band-mid: #935700;
-  --band-high: #be1d34;
-  --band-low-weak: #e1f3ea;
-  --band-mid-weak: #fbefd9;
-  --band-high-weak: #fbe4e7;
+  /* Meaning, not decoration: cost up and down, warnings, errors. */
+  --up: #c11f2b;
+  --down: #157a3c;
+  --warn: #9a5b00;
+  --warn-weak: #fbf1df;
+  --error: #c11f2b;
+  --error-weak: #fcebec;
 
-  /* Provenance of a value (source badges). */
-  --src-code: #3b4a5a;
-  --src-variable: #6b3fc2;
-  --src-default: #0e6c70;
-  --src-assumed: #935700;
-  --src-hidden: #9c3a00;
-  --src-usage: #2f44d0;
-  --src-override: #a3206e;
-  --src-unknown: #566677;
-  --src-derived: var(--src-default);
+  /* Value sources are grey; a glyph tells them apart. Assumed and hidden are muted amber. */
+  --src-code: #3d3d3b;
+  --src-variable: #3d3d3b;
+  --src-default: #3d3d3b;
+  --src-usage: #3d3d3b;
+  --src-override: #0a0a0a;
+  --src-unknown: #686866;
+  --src-assumed: #9a5b00;
+  --src-hidden: #9a5b00;
+  --src-derived: #3d3d3b;
 
-  /* Categorical series for drivers, actions and charts. */
-  --series-1: #3b4fe0;
-  --series-2: #0b8086;
-  --series-3: #8a3dc2;
-  --series-4: #c0357f;
-  --series-5: #687a10;
-  --series-6: #4d6884;
+  /* Series for charts: a grey ramp, told apart by line style and order. */
+  --series-1: #0a0a0a;
+  --series-2: #4a4a48;
+  --series-3: #686866;
+  --series-4: #7a7a78;
+  --series-5: #3d3d3b;
+  --series-6: #848481;
 
-  --code-bg: #142030;
-  --code-ink: #dbe4ee;
-  --code-muted: #8fa1b5;
-  --code-key: #9fb0ff;
-  --code-string: #8fdcb7;
+  --code-bg: #f9f9f8;
+  --code-ink: #1f1f1e;
+  --code-key: #0a0a0a;
+  --code-muted: #6b6b69;
+  --code-string: #3d3d3b;
+
+  --select: rgb(10 10 10 / 0.06);
+  --scrim: rgb(10 10 10 / 0.24);
+  --hatch: rgb(255 255 255 / 0.62);
 
   /* Type */
   --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --text-micro: 0.6875rem; /* 11 */
   --text-caption: 0.75rem; /* 12 */
+  --text-control: 0.8125rem; /* 13 */
   --text-body: 0.875rem; /* 14 */
   --text-lead: 1rem; /* 16 */
-  --text-h3: 1.125rem; /* 18 */
-  --text-h2: 1.3125rem; /* 21 */
-  --text-h1: 1.5rem; /* 24 */
-  --text-display: 2.25rem; /* 36 */
+  --text-h3: 0.9375rem; /* 15, card title */
+  --text-h2: 1.1875rem; /* 19, section title */
+  --text-h1: 1.625rem; /* 26, page title */
+  --text-readout: 1.875rem; /* 30 */
+  --text-hero: 2.5rem; /* 40 */
+  --text-display: 3.375rem; /* 54 */
   --leading-tight: 1.15;
   --leading-body: 1.45;
   --stretch-condensed: 78%;
@@ -91,15 +105,18 @@
   --space-12: 3rem;
 
   /* Radius by role, not one radius for everything. */
-  --radius-chip: 3px;
-  --radius-control: 6px;
-  --radius-node: 7px;
-  --radius-panel: 10px;
-  --radius-sheet: 14px;
+  --radius-chip: 4px;
+  --radius-control: 7px;
+  --radius-node: 8px;
+  --radius-panel: 12px;
+  --radius-sheet: 16px;
 
-  /* Elevation only for things that float above the page. */
-  --shadow-float: 0 1px 2px rgb(20 33 46 / 0.06), 0 8px 24px -6px rgb(20 33 46 / 0.18);
-  --shadow-node: 0 1px 0 rgb(20 33 46 / 0.05);
+  /* Depth stays subtle: hairline sheets; only floating things get a real shadow. */
+  --shadow-1: 0 1px 0 rgb(0 0 0 / 0.03), 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-2: 0 1px 2px rgb(0 0 0 / 0.05), 0 8px 24px -8px rgb(0 0 0 / 0.12);
+  --shadow-float: 0 2px 4px rgb(0 0 0 / 0.04), 0 24px 48px -12px rgb(0 0 0 / 0.22);
+  --shadow-node: 0 1px 0 rgb(0 0 0 / 0.03), 0 1px 2px rgb(0 0 0 / 0.04);
+  --ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus);
 
   /* Motion */
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -115,87 +132,119 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --paper: #0c1520;
-    --surface: #131e2b;
-    --surface-2: #192636;
-    --surface-3: #213043;
-    --canvas: #0f1925;
-    --canvas-dot: #283a50;
-    --ink: #e8eef5;
-    --ink-2: #b7c3d0;
-    --ink-3: #93a2b3;
-    --line: #26364a;
-    --line-strong: #6a7f97;
-    --accent: #95a3ff;
-    --accent-hover: #b0bbff;
-    --accent-weak: #1f2a58;
-    --on-accent: #0c1520;
-    --focus: #b0bbff;
-    --band-low: #4cd6a0;
-    --band-mid: #f2b648;
-    --band-high: #ff7b8c;
-    --band-low-weak: #10332a;
-    --band-mid-weak: #39290b;
-    --band-high-weak: #401822;
-    --src-code: #b7c3d0;
-    --src-variable: #c3a6ff;
-    --src-default: #6fd3d7;
-    --src-assumed: #f2b648;
-    --src-hidden: #ff9e66;
-    --src-usage: #95a3ff;
-    --src-override: #ff8fcb;
-    --src-unknown: #93a2b3;
-    --src-derived: var(--src-default);
-    --series-1: #8f9dff;
-    --series-2: #4cc9cf;
-    --series-3: #c99bff;
-    --series-4: #ff8ac4;
-    --series-5: #b9cf4a;
-    --series-6: #8fb0d3;
-    --code-bg: #0a121c;
-    --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -8px rgb(0 0 0 / 0.6);
+    --paper: #0a0a0a;
+    --surface: #111111;
+    --surface-2: #151515;
+    --surface-3: #1d1d1d;
+    --canvas: #0c0c0c;
+    --canvas-dot: #2a2a2a;
+    --ink: #f5f5f4;
+    --ink-2: #c8c8c6;
+    --ink-3: #969694;
+    --line: #222222;
+    --line-2: #2e2e2e;
+    --line-strong: #6e6e6c;
+    --primary: #f5f5f4;
+    --primary-hover: #dcdcda;
+    --on-primary: #0a0a0a;
+    --focus: #f5f5f4;
+    --band-low: #4fce7f;
+    --band-mid: #f0b440;
+    --band-high: #ff6b6b;
+    --band-low-weak: #10241a;
+    --band-mid-weak: #2a1f0b;
+    --band-high-weak: #2d1314;
+    --up: #ff6b6b;
+    --down: #4fce7f;
+    --warn: #f0b440;
+    --warn-weak: #2a1f0b;
+    --error: #ff6b6b;
+    --error-weak: #2d1314;
+    --src-code: #c8c8c6;
+    --src-variable: #c8c8c6;
+    --src-default: #c8c8c6;
+    --src-usage: #c8c8c6;
+    --src-override: #f5f5f4;
+    --src-unknown: #969694;
+    --src-assumed: #f0b440;
+    --src-hidden: #f0b440;
+    --src-derived: #c8c8c6;
+    --series-1: #f5f5f4;
+    --series-2: #c8c8c6;
+    --series-3: #a3a3a1;
+    --series-4: #8a8a88;
+    --series-5: #dcdcda;
+    --series-6: #767674;
+    --code-bg: #0d0d0d;
+    --code-ink: #e4e4e2;
+    --code-key: #ffffff;
+    --code-muted: #8a8a88;
+    --code-string: #c8c8c6;
+    --select: rgb(255 255 255 / 0.07);
+    --scrim: rgb(0 0 0 / 0.5);
+    --hatch: rgb(10 10 10 / 0.62);
+    --shadow-1: 0 0 0 1px rgb(255 255 255 / 0.02);
+    --shadow-2: 0 8px 24px -8px rgb(0 0 0 / 0.7);
+    --shadow-float: 0 24px 64px -12px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(255 255 255 / 0.04);
+    --shadow-node: 0 0 0 1px rgb(255 255 255 / 0.02);
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #0c1520;
-  --surface: #131e2b;
-  --surface-2: #192636;
-  --surface-3: #213043;
-  --canvas: #0f1925;
-  --canvas-dot: #283a50;
-  --ink: #e8eef5;
-  --ink-2: #b7c3d0;
-  --ink-3: #93a2b3;
-  --line: #26364a;
-  --line-strong: #6a7f97;
-  --accent: #95a3ff;
-  --accent-hover: #b0bbff;
-  --accent-weak: #1f2a58;
-  --on-accent: #0c1520;
-  --focus: #b0bbff;
-  --band-low: #4cd6a0;
-  --band-mid: #f2b648;
-  --band-high: #ff7b8c;
-  --band-low-weak: #10332a;
-  --band-mid-weak: #39290b;
-  --band-high-weak: #401822;
-  --src-code: #b7c3d0;
-  --src-variable: #c3a6ff;
-  --src-default: #6fd3d7;
-  --src-assumed: #f2b648;
-  --src-hidden: #ff9e66;
-  --src-usage: #95a3ff;
-  --src-override: #ff8fcb;
-  --src-unknown: #93a2b3;
-  --src-derived: var(--src-default);
-  --series-1: #8f9dff;
-  --series-2: #4cc9cf;
-  --series-3: #c99bff;
-  --series-4: #ff8ac4;
-  --series-5: #b9cf4a;
-  --series-6: #8fb0d3;
-  --code-bg: #0a121c;
-  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -8px rgb(0 0 0 / 0.6);
+  --paper: #0a0a0a;
+  --surface: #111111;
+  --surface-2: #151515;
+  --surface-3: #1d1d1d;
+  --canvas: #0c0c0c;
+  --canvas-dot: #2a2a2a;
+  --ink: #f5f5f4;
+  --ink-2: #c8c8c6;
+  --ink-3: #969694;
+  --line: #222222;
+  --line-2: #2e2e2e;
+  --line-strong: #6e6e6c;
+  --primary: #f5f5f4;
+  --primary-hover: #dcdcda;
+  --on-primary: #0a0a0a;
+  --focus: #f5f5f4;
+  --band-low: #4fce7f;
+  --band-mid: #f0b440;
+  --band-high: #ff6b6b;
+  --band-low-weak: #10241a;
+  --band-mid-weak: #2a1f0b;
+  --band-high-weak: #2d1314;
+  --up: #ff6b6b;
+  --down: #4fce7f;
+  --warn: #f0b440;
+  --warn-weak: #2a1f0b;
+  --error: #ff6b6b;
+  --error-weak: #2d1314;
+  --src-code: #c8c8c6;
+  --src-variable: #c8c8c6;
+  --src-default: #c8c8c6;
+  --src-usage: #c8c8c6;
+  --src-override: #f5f5f4;
+  --src-unknown: #969694;
+  --src-assumed: #f0b440;
+  --src-hidden: #f0b440;
+  --src-derived: #c8c8c6;
+  --series-1: #f5f5f4;
+  --series-2: #c8c8c6;
+  --series-3: #a3a3a1;
+  --series-4: #8a8a88;
+  --series-5: #dcdcda;
+  --series-6: #767674;
+  --code-bg: #0d0d0d;
+  --code-ink: #e4e4e2;
+  --code-key: #ffffff;
+  --code-muted: #8a8a88;
+  --code-string: #c8c8c6;
+  --select: rgb(255 255 255 / 0.07);
+  --scrim: rgb(0 0 0 / 0.5);
+  --hatch: rgb(10 10 10 / 0.62);
+  --shadow-1: 0 0 0 1px rgb(255 255 255 / 0.02);
+  --shadow-2: 0 8px 24px -8px rgb(0 0 0 / 0.7);
+  --shadow-float: 0 24px 64px -12px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --shadow-node: 0 0 0 1px rgb(255 255 255 / 0.02);
 }

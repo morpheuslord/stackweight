@@ -18,7 +18,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         className="absolute inset-0 -z-10"
         style={{
           background:
-            "radial-gradient(60rem 36rem at 72% 8%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 65%), radial-gradient(40rem 30rem at 8% 100%, color-mix(in srgb, var(--band-high) 7%, transparent), transparent 70%)",
+            "radial-gradient(60rem 36rem at 72% 8%, color-mix(in srgb, var(--ink) 16%, transparent), transparent 65%), radial-gradient(40rem 30rem at 8% 100%, color-mix(in srgb, var(--band-high) 7%, transparent), transparent 70%)",
         }}
       />
       <DrawingFrame />
@@ -34,7 +34,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
 
         <div className="grid flex-1 items-center gap-10 py-10 lg:grid-cols-[minmax(0,1.25fr)_minmax(360px,430px)] lg:gap-16">
           <section className="hidden lg:block">
-            <p className="font-mono text-micro tracking-[0.18em] text-accent uppercase">
+            <p className="font-mono text-micro tracking-[0.18em] text-ink uppercase">
               Cost and load, read from your code
             </p>
             <p className="type-heading mt-4 max-w-[17ch] text-[clamp(2.4rem,4.2vw,3.7rem)] leading-[1.02] text-ink">

@@ -123,7 +123,7 @@ describe("Monaco script editor", () => {
     renderScript();
     expect(fake.monaco.editor.defineTheme).toHaveBeenCalledWith(
       "stackweight-light",
-      expect.objectContaining({ base: "vs-dark" }),
+      expect.objectContaining({ base: "vs" }),
     );
   });
 

@@ -19,14 +19,14 @@ export function ChipNodeView({ id, data }: NodeProps<CNode>) {
           if (free) expandChip(id);
           else toggleGroup(data.groupId);
         }}
-        className="nodrag flex h-[40px] w-[168px] items-center gap-2 rounded-full border border-line-strong bg-surface px-3 text-left text-caption hover:border-accent"
+        className="nodrag flex h-[40px] w-[168px] items-center gap-2 rounded-full border border-line-strong bg-surface px-3 text-left text-caption hover:border-ink"
         aria-label={
           free
             ? `Show ${String(data.count)} free resources`
             : `Expand ${data.label}, ${String(data.count)} resources`
         }
       >
-        <Plus aria-hidden size={13} className="shrink-0 text-accent" />
+        <Plus aria-hidden size={13} className="shrink-0 text-ink" />
         <span className="min-w-0 truncate">
           <span className="font-semibold text-ink">
             {free ? `${String(data.count)} free` : data.label}

@@ -48,7 +48,7 @@ export function UserMenu({ me, org }: { me: Me | undefined; org: string | undefi
         onClick={() => {
           setOpen((o) => !o);
         }}
-        className="grid size-8 place-items-center rounded-full bg-accent-weak text-micro font-semibold text-accent"
+        className="grid size-8 place-items-center rounded-full bg-surface-3 text-micro font-semibold text-ink"
       >
         {me?.initials ?? ""}
       </button>

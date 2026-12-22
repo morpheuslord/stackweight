@@ -34,7 +34,7 @@ export function LoadTable({ dimensions, selected, onSelect }: LoadTableProps) {
         {dimensions.map((d) => (
           <tr
             key={d.dimension}
-            className={`border-t border-line ${selected === d.dimension ? "bg-accent-weak" : ""}`}
+            className={`border-t border-line ${selected === d.dimension ? "bg-surface-3" : ""}`}
           >
             <th scope="row" className="py-1.5 text-left font-normal">
               <button
@@ -43,7 +43,7 @@ export function LoadTable({ dimensions, selected, onSelect }: LoadTableProps) {
                   onSelect(d.dimension);
                 }}
                 aria-pressed={selected === d.dimension}
-                className="text-left font-medium text-accent underline-offset-4 hover:underline"
+                className="text-left font-medium text-ink underline-offset-4 hover:underline"
               >
                 {d.dimension}
               </button>

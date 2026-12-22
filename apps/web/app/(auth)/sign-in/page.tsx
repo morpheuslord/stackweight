@@ -15,7 +15,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
   return (
     <div className="w-full">
       <p className="flex items-center gap-2 font-mono text-micro tracking-[0.16em] text-ink-3 uppercase">
-        <span aria-hidden className="inline-block h-px w-6 bg-accent" />
+        <span aria-hidden className="inline-block h-px w-6 bg-primary" />
         Welcome back
       </p>
       <h1 className="type-heading mt-3 text-[2.6rem] leading-none">Sign in</h1>

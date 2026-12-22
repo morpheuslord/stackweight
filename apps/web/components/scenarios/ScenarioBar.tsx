@@ -118,7 +118,7 @@ export function ScenarioBar(p: ScenarioBarProps) {
           ) : null}
           <span>
             <span className="block text-caption text-ink-3">Coverage</span>
-            <span className="block text-caption font-medium text-accent underline underline-offset-4">
+            <span className="block text-caption font-medium text-ink underline underline-offset-4">
               {p.unknownCount} {p.unknownCount === 1 ? "item" : "items"} to review
             </span>
           </span>

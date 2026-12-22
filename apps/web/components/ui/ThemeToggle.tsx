@@ -32,6 +32,17 @@ export function useTheme(): Theme | null {
 }
 
 /** Switches between light and dark. Without a saved choice the system setting applies. */
+export function setTheme(next: Theme): void {
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem(KEY, next);
+  window.dispatchEvent(new Event(THEME_EVENT));
+}
+
+/** Flips the theme in effect. Ctrl+Shift+L (Cmd+Shift+L on a Mac) does the same. */
+export function toggleTheme(): void {
+  setTheme(readTheme() === "dark" ? "light" : "dark");
+}
+
 export function ThemeToggle() {
   const theme = useTheme();
   useEffect(() => {
@@ -40,20 +51,33 @@ export function ThemeToggle() {
       document.documentElement.dataset.theme = saved;
       window.dispatchEvent(new Event(THEME_EVENT));
     }
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "l") {
+        e.preventDefault();
+        toggleTheme();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
   }, []);
   const next: Theme = theme === "dark" ? "light" : "dark";
   return (
     <button
       type="button"
       onClick={() => {
-        document.documentElement.dataset.theme = next;
-        localStorage.setItem(KEY, next);
-        window.dispatchEvent(new Event(THEME_EVENT));
+        setTheme(next);
       }}
       aria-label={`Switch to ${next} theme`}
-      className="rounded-control p-2 text-ink-2 hover:bg-surface-3 hover:text-ink"
+      title={`Switch to ${next} theme (Ctrl+Shift+L)`}
+      className="icon-btn bordered"
     >
-      {theme === "dark" ? <Sun aria-hidden size={16} /> : <Moon aria-hidden size={16} />}
+      {theme === "dark" ? (
+        <Sun aria-hidden size={15} strokeWidth={1.75} />
+      ) : (
+        <Moon aria-hidden size={15} strokeWidth={1.75} />
+      )}
     </button>
   );
 }

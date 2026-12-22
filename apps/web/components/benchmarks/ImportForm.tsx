@@ -91,7 +91,7 @@ export function ImportForm({ projectId }: { projectId: string }) {
                 "relative grid h-9 cursor-pointer place-items-center rounded-control border text-caption font-medium",
                 "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)]",
                 tool === t.id
-                  ? "border-accent bg-accent-weak text-accent"
+                  ? "border-ink bg-surface-3 text-ink"
                   : "border-line-strong text-ink-2 hover:bg-surface-2",
               )}
             >
@@ -242,7 +242,7 @@ export function ImportForm({ projectId }: { projectId: string }) {
         <section
           aria-labelledby="import-preview-heading"
           aria-live="polite"
-          className="rounded-node border border-dashed border-accent bg-surface-2 p-3"
+          className="rounded-node border border-dashed border-ink bg-surface-2 p-3"
         >
           <h3 id="import-preview-heading" className="text-caption font-semibold text-ink">
             {entries.length === 1 ? "1 entry read" : `${String(entries.length)} entries read`}, not

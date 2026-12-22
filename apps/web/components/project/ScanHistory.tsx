@@ -47,7 +47,7 @@ export function ScanHistory({ base, scans }: { base: string; scans: ScanSummary[
                 {s.status === "done" ? (
                   <Link
                     href={`${base}/scans/${s.id}`}
-                    className="text-accent underline underline-offset-4"
+                    className="text-ink underline underline-offset-4"
                   >
                     {s.number}
                   </Link>

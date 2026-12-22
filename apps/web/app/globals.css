@@ -3,6 +3,7 @@
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 @import "../styles/tokens.css";
+@import "../styles/parts.css";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
@@ -16,17 +17,24 @@
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
   --color-line: var(--line);
+  --color-line-2: var(--line-2);
   --color-line-strong: var(--line-strong);
-  --color-accent: var(--accent);
-  --color-accent-hover: var(--accent-hover);
-  --color-accent-weak: var(--accent-weak);
-  --color-on-accent: var(--on-accent);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-select: var(--select);
   --color-band-low: var(--band-low);
   --color-band-mid: var(--band-mid);
   --color-band-high: var(--band-high);
   --color-band-low-weak: var(--band-low-weak);
   --color-band-mid-weak: var(--band-mid-weak);
   --color-band-high-weak: var(--band-high-weak);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-warn: var(--warn);
+  --color-warn-weak: var(--warn-weak);
+  --color-error: var(--error);
+  --color-error-weak: var(--error-weak);
   --color-code-bg: var(--code-bg);
   --color-code-ink: var(--code-ink);
   --color-code-muted: var(--code-muted);
@@ -34,17 +42,22 @@
   --font-mono: var(--font-mono);
   --text-micro: var(--text-micro);
   --text-caption: var(--text-caption);
+  --text-control: var(--text-control);
   --text-body: var(--text-body);
   --text-lead: var(--text-lead);
   --text-h3: var(--text-h3);
   --text-h2: var(--text-h2);
   --text-h1: var(--text-h1);
+  --text-readout: var(--text-readout);
+  --text-hero: var(--text-hero);
   --text-display: var(--text-display);
   --radius-chip: var(--radius-chip);
   --radius-control: var(--radius-control);
   --radius-node: var(--radius-node);
   --radius-panel: var(--radius-panel);
   --radius-sheet: var(--radius-sheet);
+  --shadow-1: var(--shadow-1);
+  --shadow-2: var(--shadow-2);
   --shadow-float: var(--shadow-float);
 }
 
@@ -61,6 +74,7 @@
     font-size: var(--text-body);
     line-height: var(--leading-body);
     min-height: 100dvh;
+    word-spacing: 0.05em;
   }
   code,
   kbd,
@@ -68,15 +82,27 @@
   samp {
     font-family: var(--font-mono);
     font-size: 0.92em;
+    letter-spacing: -0.01em;
   }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-stretch: var(--stretch-semi);
+    letter-spacing: -0.015em;
+    line-height: var(--leading-tight);
+  }
+  /* Focus: a 2 px ink ring with a 2 px gap, at least 3:1 in both themes. */
   :focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
-    border-radius: 2px;
   }
   ::selection {
-    background: var(--accent-weak);
-    color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+  }
+  a {
+    text-underline-offset: 3px;
   }
   @media (prefers-reduced-motion: reduce) {
     *,
@@ -85,73 +111,8 @@
       animation-duration: 1ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 1ms !important;
+      scroll-behavior: auto !important;
     }
-  }
-}
-
-@layer components {
-  /* Condensed width for figures and headings: a gauge readout, not a headline. */
-  .type-figure {
-    font-stretch: var(--stretch-condensed);
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    line-height: var(--leading-tight);
-  }
-  .type-heading {
-    font-stretch: var(--stretch-semi);
-    font-weight: 600;
-    letter-spacing: -0.012em;
-    line-height: var(--leading-tight);
-  }
-  .tnum {
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Band hatching. Low is solid; mid adds a diagonal; high adds a cross-hatch. */
-  .hatch-low {
-    background: var(--band-low);
-  }
-  .hatch-mid {
-    background:
-      repeating-linear-gradient(
-        135deg,
-        transparent 0 var(--hatch-gap),
-        color-mix(in srgb, var(--surface) 55%, transparent) var(--hatch-gap)
-          calc(var(--hatch-gap) + 1.5px)
-      ),
-      var(--band-mid);
-  }
-  .hatch-high {
-    background:
-      repeating-linear-gradient(
-        135deg,
-        transparent 0 var(--hatch-gap),
-        color-mix(in srgb, var(--surface) 55%, transparent) var(--hatch-gap)
-          calc(var(--hatch-gap) + 1.5px)
-      ),
-      repeating-linear-gradient(
-        45deg,
-        transparent 0 var(--hatch-gap),
-        color-mix(in srgb, var(--surface) 55%, transparent) var(--hatch-gap)
-          calc(var(--hatch-gap) + 1.5px)
-      ),
-      var(--band-high);
-  }
-
-  .canvas-grid {
-    background-color: var(--canvas);
-    background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1.2px);
-    background-size: 16px 16px;
-  }
-
-  .sr-only-focusable:not(:focus) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 }
 

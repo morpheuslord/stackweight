@@ -106,7 +106,7 @@ export function SignInForm({ next, ssoError }: SignInFormProps) {
           type="submit"
           variant="primary"
           pending={signIn.isPending}
-          className="group mt-2 h-11 w-full text-[15px] shadow-[0_8px_24px_-10px_var(--accent)]"
+          className="group mt-2 h-11 w-full text-[15px] shadow-[0_8px_24px_-10px_var(--ink)]"
         >
           Sign in
           <ArrowRight

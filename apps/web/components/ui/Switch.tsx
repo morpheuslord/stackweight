@@ -11,7 +11,7 @@ interface SwitchProps {
   disabled?: boolean;
 }
 
-/** On/off control. The state is also written as text, not only shown by position. */
+/** On/off control: ink when on, a grey track when off. The label always names it. */
 export function Switch({
   checked,
   onChange,
@@ -29,19 +29,19 @@ export function Switch({
       onClick={() => {
         onChange(!checked);
       }}
-      className="group inline-flex items-center gap-2 rounded-control text-caption font-medium text-ink-2 disabled:opacity-50"
+      className="group inline-flex items-center gap-2 rounded-control text-control text-ink disabled:cursor-not-allowed disabled:opacity-50"
     >
       <span
         aria-hidden
         className={cn(
-          "relative h-[18px] w-[30px] rounded-full border transition-colors",
-          checked ? "border-accent bg-accent" : "border-line-strong bg-surface-3",
+          "relative h-5 w-[34px] flex-none rounded-full border transition-colors duration-[var(--dur-quick)]",
+          checked ? "border-primary bg-primary" : "border-line-strong bg-surface-3",
         )}
       >
         <span
           className={cn(
-            "absolute top-[2px] left-0 size-3 rounded-full transition-transform duration-[var(--dur-quick)]",
-            checked ? "translate-x-[14px] bg-on-accent" : "translate-x-[2px] bg-ink-3",
+            "absolute top-[2px] left-0 size-3.5 rounded-full transition-transform duration-[var(--dur-quick)] ease-[var(--ease-out)]",
+            checked ? "translate-x-[16px] bg-on-primary" : "translate-x-[2px] bg-ink-3",
           )}
         />
       </span>

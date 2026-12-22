@@ -105,7 +105,7 @@ export function TotpForm() {
       </Button>
       <button
         type="button"
-        className="self-start text-caption font-medium text-accent underline underline-offset-4"
+        className="self-start text-caption font-medium text-ink underline underline-offset-4"
         onClick={() => {
           setRecovery((r) => !r);
           setCode("");

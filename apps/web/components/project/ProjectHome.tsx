@@ -32,7 +32,7 @@ export function ProjectHome({ org, slug }: { org: string; slug: string }) {
               {p.latest_scan ? (
                 <Link
                   href={`${base}/scans/${p.latest_scan.id}`}
-                  className="inline-flex h-9 items-center rounded-control bg-accent px-3.5 font-medium text-on-accent hover:bg-accent-hover"
+                  className="inline-flex h-9 items-center rounded-control bg-primary px-3.5 font-medium text-on-primary hover:bg-primary-hover"
                 >
                   Open scan {p.latest_scan.number}
                 </Link>

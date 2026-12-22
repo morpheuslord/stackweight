@@ -46,7 +46,7 @@ export function UploadDropzone({
         onDrop={onDrop}
         className={cn(
           "flex flex-col items-center gap-2 rounded-panel border-2 border-dashed px-6 py-7 text-center transition-colors",
-          over ? "border-accent bg-accent-weak" : "border-line-strong bg-surface-2",
+          over ? "border-ink bg-surface-3" : "border-line-strong bg-surface-2",
         )}
       >
         <Upload aria-hidden size={20} className="text-ink-2" />

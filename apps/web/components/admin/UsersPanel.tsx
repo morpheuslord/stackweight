@@ -239,7 +239,7 @@ export function UsersPanel() {
                     <div className="flex items-center gap-3">
                       <span
                         aria-hidden
-                        className="grid size-8 shrink-0 place-items-center rounded-full bg-accent-weak text-micro font-semibold text-accent"
+                        className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-3 text-micro font-semibold text-ink"
                       >
                         {initialsOf(displayName(u))}
                       </span>

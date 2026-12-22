@@ -40,7 +40,7 @@ export function MonacoScript({ value, onChange, diagnostics, describedBy }: Mona
 
   // The tokens in effect belong to the current app theme, so only that theme is (re)defined.
   const defineTheme = (monaco: Monaco) => {
-    monaco.editor.defineTheme(MONACO_THEME[theme], buildMonacoTheme(readThemeTokens()));
+    monaco.editor.defineTheme(MONACO_THEME[theme], buildMonacoTheme(readThemeTokens(), theme));
   };
 
   const beforeMount: BeforeMount = (monaco) => {
