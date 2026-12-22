@@ -61,6 +61,9 @@ jobs:
             echo "runs=$(jq '.runs | length' results.sarif) results=$(jq '.runs[0].results | length' results.sarif)"
             echo "upload=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: List ${{ matrix.tool }} findings
+        if: steps.found.outputs.upload == 'true'
+        run: tools/ci/sarif-summary.sh results.sarif
       - name: Keep ${{ matrix.tool }} results as an artifact
         if: steps.found.outputs.upload == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

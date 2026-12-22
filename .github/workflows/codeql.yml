@@ -34,6 +34,8 @@ jobs:
         with:
           category: /language:${{ matrix.language }}
           output: codeql-results
+      - name: List findings
+        run: tools/ci/sarif-summary.sh codeql-results/*.sarif
       # The SARIF is also kept as a workflow artifact, so findings can be read with read-only
       # Actions access when code scanning itself cannot be queried.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
