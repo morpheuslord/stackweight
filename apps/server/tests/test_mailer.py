@@ -275,6 +275,8 @@ def test_recipient_domain() -> None:
         ),
         ({"mail_provider": "gmail"}, "app password"),
         ({"mail_provider": "gmail", "smtp_username": "me", "smtp_password": "x"}, "email address"),
+        ({"mail_provider": "gmail", "smtp_username": "", "smtp_password": "x"}, "app password"),
+        ({"mail_provider": "gmail", "smtp_username": "me@gmail.com"}, "app password"),
         ({"mail_provider": "resend"}, "RESEND_API_KEY"),
         ({"mail_provider": "resend", "resend_api_key": "re_x"}, "verified in Resend"),
         ({"mail_provider": "sendmail"}, "mail_provider"),

@@ -238,12 +238,13 @@ class Settings(BaseSettings):
             if (self.smtp_username is None) != (self.smtp_password is None):
                 raise ValueError("set SMTP_USERNAME and SMTP_PASSWORD together, or neither")
         elif provider == "gmail":
-            if not self.smtp_username or self.smtp_password is None:
+            username = self.smtp_username or ""
+            if not username or self.smtp_password is None:
                 raise ValueError(
                     "MAIL_PROVIDER=gmail needs SMTP_USERNAME (the Gmail or Workspace address) "
                     "and SMTP_PASSWORD (a 16-character app password)"
                 )
-            if "@" not in self.smtp_username:
+            if "@" not in username:
                 raise ValueError("MAIL_PROVIDER=gmail needs SMTP_USERNAME to be an email address")
         elif provider == "resend":
             if self.resend_api_key is None or not self.resend_api_key.get_secret_value():
