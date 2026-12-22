@@ -76,7 +76,7 @@ not fully met yet are listed under [Open items](#open-items).
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| `static_analysis`, `static_analysis_common_vulnerabilities` | Met | CodeQL (`codeql.yml`), Semgrep with `p/python` and `p/owasp-top-ten`, ruff security rules (`S`), mypy `--strict` |
+| `static_analysis`, `static_analysis_common_vulnerabilities` | Met | CodeQL (`codeql.yml`), Semgrep with `p/python` and `p/owasp-top-ten`, ruff security rules (`S`), mypy `--strict`, and Codacy (Bandit, Pylint, ESLint, Lizard, markdownlint) in `codacy.yml` |
 | `static_analysis_fixed` | Met | Findings are fixed on `main` (for example the CodeQL regular expression alert) |
 | `static_analysis_often` | Met | On every push to `main`, every pull request, and weekly |
 | `dynamic_analysis` | Met | Coverage-guided Atheris fuzzing of the archive extractor, YAML loader, expression engine, Terraform parser and Ansible parser (`fuzz/`, `.github/workflows/fuzz.yml`: every change to the core and weekly), plus Hypothesis property-based tests |

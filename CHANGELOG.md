@@ -328,6 +328,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 
 ### Security
 
+- Codacy analysis (Bandit, Pylint, ESLint, Lizard and markdownlint) on every push, pull request
+  and weekly, each tool uploaded to code scanning under its own category, with no project
+  token needed (`.github/workflows/codacy.yml`, `.codacy.yml`).
 - The single sign-on browser cookie holds its flow secret encrypted with the server's
   Fernet keys, and the second-factor challenge token stays in memory in the web app instead
   of sessionStorage (CodeQL clear-text storage alerts).

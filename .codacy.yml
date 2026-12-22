@@ -1,0 +1,24 @@
+# Paths the Codacy analysis skips. Tests, docs, fixtures and generated files are checked by the
+# test suites, ruff, mypy, ESLint and the schema checks instead; scanning them only slows the job
+# down and buries real findings.
+exclude_paths:
+  - "packages/core/tests/**"
+  - "apps/server/tests/**"
+  - "apps/web/tests/**"
+  - "fuzz/**"
+  - "docs/**"
+  - "site/**"
+  - "apps/web/node_modules/**"
+  - "apps/web/.next/**"
+  - "apps/web/lib/api/openapi.json"
+  - "apps/web/lib/api/schema.d.ts"
+  - "apps/web/lib/definitions/schema.json"
+  - "packages/core/src/stackweight/schema/parsed_stack.schema.json"
+  - "tools/ci/*.txt"
+
+# The tools also read their own settings from the repository root:
+#   .pylintrc           - same line length and Python version as ruff; checks ruff or mypy
+#                         already own are off.
+#   .markdownlint.json  - long lines, inline HTML (the README logo) and a non-heading first
+#                         line are allowed; repeated headings only clash under the same parent
+#                         (the changelog repeats sections); code blocks are fenced.
