@@ -322,7 +322,7 @@ jobs:
         run: |
           ls -l dist
           for asset in stackweight-agent-linux-x86_64 stackweight-agent-linux-aarch64 \
-            stackweight-agent-windows-x86_64.exe stackweight-agent-macos-aarch64 \
+            stackweight-agent-windows-x86_64.exe \
             "stackweight-${VERSION}.cdx.json" "stackweight-server-${VERSION}.cdx.json" \
             "stackweight-web-${VERSION}.cdx.json" \
             "stackweight-openapi-${VERSION}.json" "stackweight-parsed-stack-${VERSION}.schema.json" \

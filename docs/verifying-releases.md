@@ -44,10 +44,9 @@ python -m sigstore verify github stackweight-1.0.0.dev2-py3-none-any.whl \
 ## Verify an agent executable
 
 The standalone agents (`stackweight-agent-linux-x86_64`, `stackweight-agent-linux-aarch64`,
-`stackweight-agent-windows-x86_64.exe`, `stackweight-agent-macos-aarch64`) are built by
-PyInstaller on GitHub-hosted runners in the release workflow. Each one is listed in
-`SHA256SUMS`, has a `.sigstore.json` bundle, and is covered by the build provenance
-attestation.
+`stackweight-agent-windows-x86_64.exe`) are built by PyInstaller on GitHub-hosted runners in
+the release workflow. Each one is listed in `SHA256SUMS`, has a `.sigstore.json` bundle, and
+is covered by the build provenance attestation.
 
 ```sh
 gh release download v1.0.0.dev2 --repo morpheuslord/stackweight \
@@ -74,10 +73,9 @@ On Windows, compare the checksum in PowerShell:
 Select-String stackweight-agent-windows-x86_64.exe SHA256SUMS
 ```
 
-The executables are not signed with an Authenticode or Apple Developer certificate, so
-Windows SmartScreen and macOS Gatekeeper may warn before the first run. The Sigstore
-signature and the provenance attestation are what show that a file came from this
-repository's release workflow.
+The executables are not signed with an Authenticode certificate, so Windows SmartScreen may
+warn before the first run. The Sigstore signature and the provenance attestation are what
+show that a file came from this repository's release workflow.
 
 ## Verify the SBOMs and other assets
 

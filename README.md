@@ -98,7 +98,7 @@ runs on your own hardware.
   [HTTP API reference](docs/reference/api.md).
 - **Scan agent.** `stackweight agent scan` parses a stack on your machine and sends only
   the parsed result to a server with an agent key; standalone executables are built for
-  Linux, Windows and macOS. See the [agent guide](docs/getting-started/agent.md).
+  Linux and Windows (no prebuilt macOS executable for now; `pip install stackweight` works there). See the [agent guide](docs/getting-started/agent.md).
 - **Units.** Size and duration literals (`2KiB`, `500ms`) and the 730-hour month.
 - **Web app.** Sign-in with TOTP and single sign-on, invitations, account and organisation
   settings (members, invitations, teams, audit log), projects with their latest baseline

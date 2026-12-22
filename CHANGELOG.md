@@ -25,6 +25,12 @@ for Python packaging. The first development release is 1.0.0.dev1.
 - A release created first in the GitHub UI is kept: the release workflow adds the signed assets
   to it and keeps its title and notes.
 
+### Removed
+
+- The prebuilt macOS agent executable. Hosted macOS runners can wait a long time for a
+  machine, which held up releases. Linux (x86_64, arm64) and Windows executables are still
+  published; on macOS, `pip install stackweight` runs the agent from source.
+
 ### Fixed
 
 - The web image installs current Alpine package updates, which fixes the busybox finding

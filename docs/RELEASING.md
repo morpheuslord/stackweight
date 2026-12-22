@@ -66,7 +66,7 @@ The workflow runs these jobs, and each one waits for the jobs it depends on:
 |---|---|
 | `verify` | Checks the tag against the package version and the changelog section, then checks that the CI workflow already passed on the tagged commit from a push to `main` (it waits up to 45 minutes if that run is still going). The tests are not run a second time, so tag a commit on `main` that CI has checked |
 | `build-python` | Builds the wheel and sdist and checks them with `twine check --strict` |
-| `build-agents` | Builds the agent executables with PyInstaller on Linux, Windows and macOS runners |
+| `build-agents` | Builds the agent executables with PyInstaller on Linux (x86_64 and arm64) and Windows runners. No macOS executable is built for now |
 | `sbom` | Writes CycloneDX SBOMs: `cyclonedx-py` for the core package and the server, `@cyclonedx/cyclonedx-npm` for the web app's production dependencies |
 | `contracts` | Generates the OpenAPI document and the `ParsedStack` JSON Schema from the tag and checks that both match the committed copies |
 | `prices` | Fetches every service the catalog prices from the public AWS and Azure price lists into verified snapshot files, and from GCP when the `GCP_PRICING_API_KEY` secret is set |
@@ -79,7 +79,7 @@ Release assets, where `X.Y.Z` is the version:
 
 - `stackweight-X.Y.Z-py3-none-any.whl`, `stackweight-X.Y.Z.tar.gz`
 - `stackweight-agent-linux-x86_64`, `stackweight-agent-linux-aarch64`,
-  `stackweight-agent-windows-x86_64.exe`, `stackweight-agent-macos-aarch64`
+  `stackweight-agent-windows-x86_64.exe`
 - `stackweight-X.Y.Z.cdx.json`, `stackweight-server-X.Y.Z.cdx.json`,
   `stackweight-web-X.Y.Z.cdx.json` (CycloneDX 1.6 JSON)
 - `stackweight-openapi-X.Y.Z.json`, `stackweight-parsed-stack-X.Y.Z.schema.json`

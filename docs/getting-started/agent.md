@@ -35,12 +35,12 @@ and runs the same `stackweight` commands:
 | Linux x86_64 | `stackweight-agent-linux-x86_64` |
 | Linux arm64 | `stackweight-agent-linux-aarch64` |
 | Windows x86_64 | `stackweight-agent-windows-x86_64.exe` |
-| macOS Apple silicon | `stackweight-agent-macos-aarch64` |
 
 Check a download before you run it, as [Verifying releases](../verifying-releases.md#verify-an-agent-executable)
-shows. On Linux and macOS, make it executable with `chmod +x`. The macOS file is not signed
-by Apple; macOS blocks it until you allow it in System Settings or remove the quarantine
-flag with `xattr -d com.apple.quarantine stackweight-agent-macos-aarch64`.
+shows. On Linux, make it executable with `chmod +x`.
+
+There is no prebuilt macOS executable for now. On a Mac, install the package with
+`pip install stackweight` (Python 3.12 or later) and run `stackweight agent` from it.
 
 !!! note
     No release has been published yet. Until then, run the agent from a clone with
