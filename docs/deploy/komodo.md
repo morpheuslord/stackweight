@@ -9,8 +9,8 @@ Compared with the [Docker Compose guide](homelab.md) it is deliberately simple:
 - passwords and the encryption key come straight from `.env`, with no secret files;
 - data lives in host folders (bind mounts) that you choose in `.env`;
 - no extra container hardening, one Docker network;
-- the app is open on your LAN, and an optional `cloudflared` container publishes it through
-  a Cloudflare Tunnel without opening ports on your router;
+- the app is open on your LAN, and a `cloudflared` container publishes it through a
+  Cloudflare Tunnel without opening ports on your router;
 - images come from `ghcr.io/morpheuslord/stackweight-*`, nothing is built.
 
 ## Set up the stack in Komodo
@@ -28,9 +28,11 @@ Compared with the [Docker Compose guide](homelab.md) it is deliberately simple:
     | `HTTP_PORT`, `HTTPS_PORT` | Host ports, `8080` and `8443` by default |
     | `POSTGRES_DIR`, `REDIS_DIR`, `UPLOADS_DIR`, `CADDY_DIR` | Host folders for data, `./data/...` next to the compose file by default |
     | `STACKWEIGHT_VERSION` | Image tag, `1.0.0.dev2` |
+    | `CLOUDFLARE_TUNNEL_TOKEN` | The tunnel's token (see below). Not using Cloudflare? Delete the `cloudflared` service from the compose file |
 
-3. Deploy the stack. `postgres`, `redis`, `server`, `worker`, `pricing-worker`, `scheduler`
-   and `web` show as healthy once ready; `uploads-owner` runs once and exits.
+3. Deploy the stack. Every container (`postgres`, `redis`, `server`, `worker`,
+   `pricing-worker`, `scheduler`, `web`, `caddy`, `cloudflared`) stays running and shows as
+   healthy once ready. None of them runs once and exits.
 4. Create the first administrator from the `server` container's terminal in Komodo (or
    `docker compose exec server ...`):
 
@@ -63,16 +65,18 @@ certificate on your devices: it is at `<CADDY_DIR>/caddy/pki/authorities/local/r
 3. In the stack's environment, set:
 
     ```sh
-    COMPOSE_PROFILES=cloudflare
     CLOUDFLARE_TUNNEL_TOKEN=<the token>
     PUBLIC_BASE_URL=https://stackweight.example.com
     ```
 
-4. Redeploy. The `cloudflared` container starts with the stack.
+4. Redeploy. The `cloudflared` container starts with the stack and shows as healthy once the
+   tunnel is connected. The token is required: without it, the stack doesn't start, rather
+   than leaving a container that restarts over and over.
 
 `cloudflared` uses the host's network (`network_mode: host`), so it reaches the app through
 the host's LAN IP and port exactly as a LAN browser does, rather than through a Docker
-service name. You can also run `cloudflared` somewhere else on your LAN instead; point the
+service name. Its health check uses a metrics port on the host's loopback,
+`127.0.0.1:20299`; set `CLOUDFLARED_METRICS_PORT` if something else uses that port. You can also run `cloudflared` somewhere else on your LAN instead; point the
 Public Hostname at the same `http://<host LAN IP>:<HTTP_PORT>`.
 
 ## Data folders and ownership
@@ -83,7 +87,7 @@ Docker creates missing folders as root. The containers then take ownership of th
 |---|---|
 | `POSTGRES_DIR` | `70` (postgres), set by the PostgreSQL image on first start |
 | `REDIS_DIR` | `999` (redis), set by the Redis image |
-| `UPLOADS_DIR` | `10001` (the Stackweight user), set by the one-off `uploads-owner` container |
+| `UPLOADS_DIR` | `10001` (the Stackweight user). The `server` container starts as root, gives this folder to `10001`, then runs the API as `10001` |
 | `CADDY_DIR` | root (Caddy runs as root) |
 
 If you create the folders yourself, or move them to an NFS share that squashes root, give

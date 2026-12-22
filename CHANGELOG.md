@@ -8,6 +8,13 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+### Changed
+
+- `deploy/komodo`: no container runs once and exits any more. The `server` container gives
+  the uploads folder to the app user itself before it drops to that user, and `cloudflared`
+  is a normal service (no profile, which Komodo's Environment box can't switch on) with a
+  health check. Caddy has a health check too.
+
 ## [1.0.0.dev2] - 2026-12-22
 
 ### Added

@@ -223,7 +223,7 @@ proxy](docs/deploy/reverse-proxy.md) and [backups and upgrades](docs/deploy/back
 
 For a simpler homelab setup, `deploy/compose` has a sibling: `deploy/komodo/compose.yaml` is
 one self-contained file for Komodo UI stacks or `docker compose up -d`. Passwords come from
-`.env`, data lives in host folders, the app is open on the LAN, and an optional `cloudflared`
+`.env`, data lives in host folders, the app is open on the LAN, and a `cloudflared`
 container publishes it through a Cloudflare Tunnel. See
 [Komodo and Cloudflare Tunnel](docs/deploy/komodo.md).
 
