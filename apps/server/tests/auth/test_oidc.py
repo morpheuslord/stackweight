@@ -197,3 +197,24 @@ async def test_oidc_disabled_user_refused(
     claims = {"sub": "ada", "email": "ada@example.com", "email_verified": True}
     async with client_for(oidc_app) as http:
         assert _error(await _sign_in(http, oidc_provider, claims)) == "no_account"
+
+
+async def test_oidc_browser_cookie_is_sealed_and_checked(
+    oidc_app: FastAPI, oidc_provider: FakeOidcProvider
+) -> None:
+    await make_user(oidc_app, "sealed@example.com")
+    claims = {"sub": "s-sealed", "email": "sealed@example.com", "email_verified": True}
+    async with client_for(oidc_app) as http:
+        query = await _start(http)
+        sealed = http.cookies.get("sw_oidc")
+        assert sealed
+        # The cookie holds the browser secret encrypted with the server's keys, not in clear.
+        secret = services(oidc_app).secret_box.open(sealed.encode()).decode()
+        assert secret and secret not in sealed
+        # An altered cookie is refused like a missing one.
+        http.cookies.set(
+            "sw_oidc", sealed[:-4] + "AAAA", domain="sw.test", path="/api/v1/auth/oidc"
+        )
+        code = oidc_provider.authorize(query, claims)
+        altered = await http.get(CALLBACK, params={"code": code, "state": query["state"]})
+        assert _error(altered) == "invalid_state"

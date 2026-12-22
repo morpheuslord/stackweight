@@ -328,6 +328,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Nothing has bee
 
 ### Security
 
+- The single sign-on browser cookie holds its flow secret encrypted with the server's
+  Fernet keys, and the second-factor challenge token stays in memory in the web app instead
+  of sessionStorage (CodeQL clear-text storage alerts).
 - The definitions page's Content-Security-Policy allows inline `<style>` elements without
   the nonce (`style-src-elem`), for the Monaco editor's run-time styles. Scripts still need
   the nonce, and every other page keeps the strict style policy. The web app pins DOMPurify,

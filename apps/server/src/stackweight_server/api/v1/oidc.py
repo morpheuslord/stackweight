@@ -11,6 +11,7 @@ from fastapi.responses import RedirectResponse
 
 from stackweight_server.api.v1.auth import start_session
 from stackweight_server.api.v1.mfa import set_mfa_cookie
+from stackweight_server.auth.crypto import SecretBoxError
 from stackweight_server.auth.deps import DbSession, Services
 from stackweight_server.auth.oidc import (
     COOKIE_PATH,
@@ -35,6 +36,21 @@ def _service(services: AppServices) -> OidcService:
     return services.oidc
 
 
+def _seal_browser_secret(services: AppServices, secret: str) -> str:
+    """Encrypt the flow's browser secret for its cookie, so the cookie never holds it in clear."""
+    return services.secret_box.seal(secret.encode()).decode()
+
+
+def _open_browser_secret(services: AppServices, sealed: str | None) -> str | None:
+    """Return the browser secret from its cookie, or ``None`` when it is missing or altered."""
+    if not sealed:
+        return None
+    try:
+        return services.secret_box.open(sealed.encode()).decode()
+    except SecretBoxError:
+        return None
+
+
 def _web_url(services: AppServices, path: str) -> str:
     return str(services.settings.public_base_url).rstrip("/") + path
 
@@ -46,7 +62,7 @@ async def login(services: Services) -> RedirectResponse:
     response = RedirectResponse(start.url, status_code=302)
     response.set_cookie(
         STATE_COOKIE,
-        start.browser_secret,
+        _seal_browser_secret(services, start.browser_secret),
         max_age=STATE_TTL_SECONDS,
         path=COOKIE_PATH,
         secure=True,
@@ -72,7 +88,13 @@ async def callback(
     """
     oidc = _service(services)
     try:
-        user = await oidc.finish(db, state=state, code=code, error=error, browser_secret=sw_oidc)
+        user = await oidc.finish(
+            db,
+            state=state,
+            code=code,
+            error=error,
+            browser_secret=_open_browser_secret(services, sw_oidc),
+        )
     except OidcError as exc:
         await db.rollback()
         _log.info("sso_failed", reason=exc.code, detail=str(exc))
