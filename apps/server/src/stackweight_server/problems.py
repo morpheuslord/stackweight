@@ -124,6 +124,13 @@ class TooManyRequestsProblem(Problem):
     title = "Too many requests"
 
 
+class BadGatewayProblem(Problem):
+    """A service the server called answered with an error (502)."""
+
+    status = 502
+    title = "Bad gateway"
+
+
 class ServiceUnavailableProblem(Problem):
     """A dependency the request needs is not reachable (503)."""
 

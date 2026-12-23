@@ -16,6 +16,7 @@ from stackweight_server import __version__
 from stackweight_server.api.v1 import (
     admin,
     agent_keys,
+    ai,
     auth,
     benchmarks,
     catalog,
@@ -151,6 +152,7 @@ def create_app(
     app.include_router(catalog.router, prefix=API_PREFIX)
     app.include_router(pricing.router, prefix=API_PREFIX)
     app.include_router(admin.router, prefix=API_PREFIX)
+    app.include_router(ai.router, prefix=API_PREFIX)
     app.add_middleware(BodyLimitMiddleware, settings=settings)
     app.add_middleware(MetricsMiddleware, metrics=metrics)
     app.add_middleware(RequestContextMiddleware)

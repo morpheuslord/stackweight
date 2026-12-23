@@ -37,6 +37,7 @@ FILE_VARIANT_FIELDS: frozenset[str] = frozenset(
         "oidc_client_secret",
         "smtp_password",
         "resend_api_key",
+        "ai_api_key",
     }
 )
 
@@ -88,6 +89,9 @@ SmtpSecurity = Literal["starttls", "tls", "none"]
 
 #: A bare address (``sw@example.com``) or a named one (``Stackweight <sw@example.com>``).
 _MAIL_FROM = r"^(?:[^<>@\r\n]*<[^<>@\s]+@[^<>@\s]+>|[^<>@\s]+@[^<>@\s]+)$"
+
+#: Services that can write AI explanations. ``none`` turns them off.
+AiProviderName = Literal["none", "openrouter", "anthropic", "openai", "ollama"]
 
 GMAIL_SMTP_HOST = "smtp.gmail.com"
 GMAIL_SMTP_PORT = 587
@@ -162,6 +166,15 @@ class Settings(BaseSettings):
     smtp_from: str | None = Field(default=None, max_length=320, pattern=_MAIL_FROM)
     smtp_starttls: bool = True
     resend_api_key: SecretStr | None = None
+
+    # AI explanations (optional; administrators change them in Admin settings).
+    ai_provider: AiProviderName | None = None
+    ai_model: str | None = Field(default=None, min_length=1, max_length=200)
+    ai_api_key: SecretStr | None = None
+    ai_base_url: HttpUrl | None = None
+    ai_timeout_seconds: int = Field(default=45, ge=5, le=300)
+    ai_max_output_tokens: int = Field(default=900, ge=64, le=8000)
+    ai_requests_per_hour: int = Field(default=30, ge=1, le=10_000)
 
     # Instance behaviour.
     self_service_orgs: bool = False
@@ -255,6 +268,13 @@ class Settings(BaseSettings):
                     "MAIL_PROVIDER=resend needs MAIL_FROM, on a domain verified in Resend"
                 )
         return self
+
+    @field_validator("ai_base_url")
+    @classmethod
+    def _check_ai_base_url(cls, value: HttpUrl | None) -> HttpUrl | None:
+        if value is not None and (value.username or value.password or value.query):
+            raise ValueError("AI_BASE_URL must be a plain http or https URL, without a login")
+        return value
 
     @property
     def mail_provider_effective(self) -> MailProvider:

@@ -114,6 +114,27 @@ Each delivery gives up after 15 seconds. Logs record the provider, the recipient
 and the outcome, never the address, the message or a credential. Superadmins can send a test
 message from `POST /api/v1/admin/mail/test` or with `stackweight-server mail test`.
 
+## AI explanations
+
+Optional. Members can ask an AI provider to explain the computed load, cost, bottlenecks and
+division in plain words. It is off by default, and each organisation must turn it on too.
+Superadmins set it up in **Admin settings, AI**; these variables only seed the first default,
+used until an administrator saves settings there. See
+[AI explanations](../deploy/ai-explanations.md).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `AI_PROVIDER` | none | `none`, `openrouter`, `anthropic`, `openai` or `ollama`. Setting it turns explanations on for the instance (organisations still opt in). |
+| `AI_MODEL` | none | The model id as the provider names it, for example `llama3.1:8b` for Ollama. |
+| `AI_API_KEY` | none (file) | The provider's API key. Not needed for Ollama. Saved settings keep their key sealed with `SECRET_KEY_ENCRYPTION`. |
+| `AI_BASE_URL` | `http://ollama:11434` | Ollama's address, `http://` or `https://` only. Ignored for the hosted providers, which are only called on their official hosts. |
+| `AI_TIMEOUT_SECONDS` | `45` | How long one call may take (5 to 300). |
+| `AI_MAX_OUTPUT_TOKENS` | `900` | The longest reply asked for (64 to 8000). |
+| `AI_REQUESTS_PER_HOUR` | `30` | Explanations one person may ask for per hour. |
+
+Only the API process calls the provider. Logs record the provider, model, token counts and
+duration of each call, never the prompt, the reply or the key.
+
 ## Instance
 
 | Variable | Default | Meaning |

@@ -10,6 +10,7 @@ from stackweight_server.db import migrate
 from stackweight_server.db.base import Base
 
 EXPECTED_TABLES = {
+    "ai_settings",
     "users",
     "identities",
     "recovery_codes",

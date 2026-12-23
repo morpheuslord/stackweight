@@ -1627,6 +1627,148 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the AI explanation settings
+         * @description Return the provider, model and base URL, and only the key's last four characters.
+         *
+         *     Needs ``instance.settings.update``.
+         */
+        get: operations["get_ai_settings_api_v1_admin_ai_get"];
+        /**
+         * Change the AI explanation settings
+         * @description Save the settings. The key is sealed with ``SECRET_KEY_ENCRYPTION``.
+         *
+         *     The audit log names the fields that changed, never the key. Changing the provider drops
+         *     the model and key unless new ones are given. Needs ``instance.settings.update``.
+         */
+        put: operations["put_ai_settings_api_v1_admin_ai_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List a provider's models
+         * @description Ask the provider which models the key can use. Nothing is saved.
+         *
+         *     Needs ``instance.settings.update``.
+         */
+        post: operations["ai_models_api_v1_admin_ai_models_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test prompt
+         * @description Send a short fixed prompt with the saved settings and report what happened.
+         *
+         *     A provider failure is not an HTTP error: ``ok`` is false and ``error`` says why. No scan
+         *     data is sent. Needs ``instance.settings.update``.
+         */
+        post: operations["ai_test_api_v1_admin_ai_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/ai-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Can I ask for AI explanations here?
+         * @description Whether the instance and the scan's organisation have explanations turned on.
+         */
+        get: operations["ai_status_api_v1_scans__scan_id__ai_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/explain/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show what an explanation would send
+         * @description Build the exact text an explanation sends, without sending it.
+         *
+         *     It holds the scan's resources (address, type, provider, region, size class), the links
+         *     between them and the computed estimate, load and bottlenecks; never file contents, other
+         *     attribute values, secrets or people's details.
+         */
+        post: operations["explain_preview_api_v1_scans__scan_id__explain_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Explain a scan's results in plain language
+         * @description Ask the instance's AI provider to explain the computed results.
+         *
+         *     The explanation only describes figures Stackweight already computed; it never changes the
+         *     estimate. The request is what ``/explain/preview`` shows. Limited to ``AI_REQUESTS_PER_HOUR``
+         *     per person.
+         */
+        post: operations["explain_api_v1_scans__scan_id__explain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1719,6 +1861,115 @@ export interface components {
          * @enum {string}
          */
         AgentKeyScope: "scan.submit" | "results.read" | "scans.manage";
+        /**
+         * AiModelsIn
+         * @description Which provider to list models for. The saved key is used when none is given.
+         */
+        AiModelsIn: {
+            provider: components["schemas"]["ModelProvider"];
+            /** Base Url */
+            base_url?: string | null;
+            /** Api Key */
+            api_key?: string | null;
+        };
+        /**
+         * AiModelsOut
+         * @description The model ids the provider offers.
+         */
+        AiModelsOut: {
+            /** Models */
+            models: string[];
+        };
+        /**
+         * AiSettingsIn
+         * @description Changes to the AI settings. Fields left out keep their value.
+         */
+        AiSettingsIn: {
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Provider */
+            provider?: ("none" | "openrouter" | "anthropic" | "openai" | "ollama") | null;
+            /** Model */
+            model?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            /** Api Key */
+            api_key?: string | null;
+            /**
+             * Clear Api Key
+             * @default false
+             */
+            clear_api_key: boolean;
+        };
+        /**
+         * AiSettingsOut
+         * @description The instance's AI settings. The API key is never returned, only its last four.
+         */
+        AiSettingsOut: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "none" | "openrouter" | "anthropic" | "openai" | "ollama";
+            /** Provider Label */
+            provider_label: string;
+            /** Model */
+            model: string | null;
+            /** Base Url */
+            base_url: string | null;
+            /** Api Key Set */
+            api_key_set: boolean;
+            /** Api Key Last4 */
+            api_key_last4: string | null;
+            source: components["schemas"]["SettingsSource"];
+            /** Egress Host */
+            egress_host: string | null;
+            /** Missing */
+            missing: string | null;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /**
+         * AiStatusOut
+         * @description Whether the caller can ask for explanations on a scan.
+         */
+        AiStatusOut: {
+            /** Available */
+            available: boolean;
+            reason: components["schemas"]["Unavailable"] | null;
+            /** Message */
+            message: string | null;
+            /** Provider */
+            provider: string | null;
+            /** Provider Label */
+            provider_label: string | null;
+            /** Model */
+            model: string | null;
+            /** Egress Host */
+            egress_host: string | null;
+            /** Can Enable Org */
+            can_enable_org: boolean;
+        };
+        /**
+         * AiTestOut
+         * @description The outcome of a test prompt.
+         */
+        AiTestOut: {
+            /** Ok */
+            ok: boolean;
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string | null;
+            /** Reply */
+            reply: string | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Error */
+            error: string | null;
+        };
         /**
          * AttrValue
          * @description One attribute value with the source it came from.
@@ -2550,6 +2801,62 @@ export interface components {
             unpriced: components["schemas"]["UnpricedNote"][];
         };
         /**
+         * ExplainIn
+         * @description What to explain, under the scenario as the workspace holds it.
+         */
+        ExplainIn: {
+            topic: components["schemas"]["Topic"];
+            scenario?: components["schemas"]["ScenarioSpec-Input"];
+            /** Address */
+            address?: string | null;
+            /** Question */
+            question?: string | null;
+        };
+        /**
+         * ExplainOut
+         * @description The provider's explanation and its metadata.
+         */
+        ExplainOut: {
+            /** Text */
+            text: string;
+            /** Provider */
+            provider: string;
+            /** Provider Label */
+            provider_label: string;
+            /** Model */
+            model: string;
+            /** Input Tokens */
+            input_tokens: number | null;
+            /** Output Tokens */
+            output_tokens: number | null;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Truncated */
+            truncated: boolean;
+        };
+        /**
+         * ExplainPreviewOut
+         * @description Exactly what would be sent to the provider.
+         */
+        ExplainPreviewOut: {
+            /** Provider */
+            provider: string;
+            /** Provider Label */
+            provider_label: string;
+            /** Model */
+            model: string;
+            /** Egress Host */
+            egress_host: string | null;
+            /** System */
+            system: string;
+            /** Prompt */
+            prompt: string;
+            /** Chars */
+            chars: number;
+            /** Truncated */
+            truncated: boolean;
+        };
+        /**
          * ExportOut
          * @description A scenario with its evaluation, for download.
          */
@@ -3061,6 +3368,8 @@ export interface components {
             /** Mfa Token */
             mfa_token: string;
         };
+        /** @enum {string} */
+        ModelProvider: "openrouter" | "anthropic" | "openai" | "ollama";
         /**
          * OidcConfigOut
          * @description Single sign-on as the sign-in page sees it.
@@ -3120,6 +3429,9 @@ export interface components {
          *         display_currency: Currency code for displayed amounts (stored amounts stay in USD).
          *         fx_rate: Units of ``display_currency`` per US dollar, set by an admin.
          *         fx_date: The date the rate was taken.
+         *         ai_explanations: Members may ask the instance's AI provider to explain results.
+         *             Off until an organisation admin turns it on, even when the instance has a
+         *             provider set up.
          */
         OrgSettings: {
             /**
@@ -3146,6 +3458,11 @@ export interface components {
             fx_rate?: string | null;
             /** Fx Date */
             fx_date?: string | null;
+            /**
+             * Ai Explanations
+             * @default false
+             */
+            ai_explanations: boolean;
         };
         /**
          * OrgSummaryOut
@@ -3939,6 +4256,8 @@ export interface components {
              */
             mfa_enrolment_required: boolean;
         };
+        /** @enum {string} */
+        SettingsSource: "saved" | "environment" | "default";
         /**
          * SnapshotOut
          * @description One price snapshot.
@@ -4187,6 +4506,8 @@ export interface components {
             /** Saturation Scale */
             saturation_scale?: number | null;
         };
+        /** @enum {string} */
+        Topic: "overview" | "load" | "cost" | "bottlenecks" | "division" | "resource" | "question";
         /**
          * Totals
          * @description Monthly totals in USD, over priced line items only.
@@ -4274,6 +4595,8 @@ export interface components {
             /** Ref */
             ref?: string | null;
         };
+        /** @enum {string} */
+        Unavailable: "instance_off" | "not_configured" | "org_off" | "agent_key";
         /**
          * UnknownRecord
          * @description A value the parser could not determine, listed so the user can see or fill it.
@@ -9790,6 +10113,429 @@ export interface operations {
             };
             /** @description The request is not valid */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_ai_settings_api_v1_admin_ai_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettingsOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_ai_settings_api_v1_admin_ai_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettingsOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    ai_models_api_v1_admin_ai_models_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiModelsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiModelsOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many lookups */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The provider refused or could not be reached */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    ai_test_api_v1_admin_ai_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiTestOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many test prompts */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    ai_status_api_v1_scans__scan_id__ai_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiStatusOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    explain_preview_api_v1_scans__scan_id__explain_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExplainIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplainPreviewOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Explanations are off, or the address is not in the scan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    explain_api_v1_scans__scan_id__explain_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExplainIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplainOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Explanations are off, or the address is not in the scan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many explanations this hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The provider refused, failed or timed out */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

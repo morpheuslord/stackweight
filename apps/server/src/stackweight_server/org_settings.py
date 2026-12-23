@@ -20,6 +20,9 @@ class OrgSettings(BaseModel):
         display_currency: Currency code for displayed amounts (stored amounts stay in USD).
         fx_rate: Units of ``display_currency`` per US dollar, set by an admin.
         fx_date: The date the rate was taken.
+        ai_explanations: Members may ask the instance's AI provider to explain results.
+            Off until an organisation admin turns it on, even when the instance has a
+            provider set up.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -30,6 +33,7 @@ class OrgSettings(BaseModel):
     display_currency: str = Field(default="USD", pattern=r"^[A-Z]{3}$")
     fx_rate: Decimal | None = Field(default=None, gt=0)
     fx_date: date | None = None
+    ai_explanations: bool = False
 
     @classmethod
     def of(cls, raw: dict[str, Any] | None) -> OrgSettings:
