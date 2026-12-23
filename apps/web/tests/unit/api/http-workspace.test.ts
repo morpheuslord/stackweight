@@ -54,11 +54,57 @@ describe("scans and the diagram", () => {
   it("lists scans newest first with numbers", async () => {
     const { api } = source({
       "GET /api/v1/projects/prj-1/scans": {
-        body: [scanOut("s1", "2026-12-01T00:00:00Z"), scanOut("s2", "2026-12-02T00:00:00Z")],
+        body: [
+          scanOut("s1", "2026-12-01T00:00:00Z"),
+          scanOut("s2", "2026-12-02T00:00:00Z", "done", 3),
+        ],
       },
     });
     const scans = await api.scans("prj-1");
-    expect(scans.map((s) => s.number)).toEqual([2, 1]);
+    expect(scans.map((s) => s.number)).toEqual([3, 1]);
+  });
+
+  it("renames, deletes, lists files and saves a revision", async () => {
+    const renamed = { ...scanOut("s1", "2026-12-01T00:00:00Z"), name: "Nightly" };
+    const child = {
+      ...scanOut("s2", "2026-12-02T00:00:00Z", "queued", 2),
+      parent_scan_id: "s1",
+    };
+    const { api, requests } = source({
+      "PATCH /api/v1/scans/s1": { body: renamed },
+      "DELETE /api/v1/scans/s1": { status: 204 },
+      "GET /api/v1/scans/s1/files": {
+        body: {
+          scan_id: "s1",
+          available: true,
+          unavailable_reason: null,
+          keeps_uploads: true,
+          editable_limit_bytes: 1048576,
+          files: [{ path: "main.tf", size: 12, editable: true }],
+        },
+      },
+      "GET /api/v1/scans/s1/files/content": { body: { path: "main.tf", content: "x = 1\n" } },
+      "POST /api/v1/scans/s1/revisions": { status: 202, body: child },
+    });
+    expect((await api.renameScan("s1", "  Nightly ")).label).toBe("Nightly");
+    const files = await api.scanFiles("s1");
+    expect(files).toMatchObject({ available: true, reason: null, editable_limit: 1048576 });
+    expect(await api.scanFile("s1", "main.tf")).toBe("x = 1\n");
+    const made = await api.reviseScan("s1", {
+      changes: [{ path: "main.tf", content: "x = 2\n" }],
+      deleted: [],
+      name: " ",
+    });
+    expect(made).toMatchObject({ number: 2, parent_id: "s1", label: "Scan #2" });
+    await api.deleteScan("s1");
+    const writes = requests.filter((r) => r.method !== "GET").map((r) => [r.method, r.body]);
+    expect(writes).toEqual([
+      ["PATCH", { name: "Nightly" }],
+      ["POST", { changes: [{ path: "main.tf", content: "x = 2\n" }], deleted: [], name: null }],
+      ["DELETE", undefined],
+    ]);
+    const read = requests.find((r) => r.path.endsWith("/files/content"));
+    expect(read?.search).toBe("?path=main.tf");
   });
 
   it("reads the graph and unknowns through the adapters", async () => {
@@ -82,7 +128,7 @@ describe("uploads", () => {
       onBytes(1000);
       return Promise.resolve({
         status: 202,
-        body: scanOut("s9", "2026-12-20T10:00:00Z", "queued"),
+        body: scanOut("s9", "2026-12-20T10:00:00Z", "queued", 2),
       });
     });
     const { api, raw } = source(

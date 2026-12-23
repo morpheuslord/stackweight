@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC, datetime
 
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
@@ -99,3 +100,65 @@ async def test_0003_keeps_existing_keys_sending_scans(empty_database_url: str) -
         await engine.dispose()
     assert scopes == ["scan.submit"]
     assert creator is None
+
+
+async def test_0005_numbers_existing_scans_by_age(empty_database_url: str) -> None:
+    await migrate.upgrade_async(empty_database_url, "0004")
+    engine = create_async_engine(empty_database_url, poolclass=pool.NullPool)
+    org = "00000000-0000-0000-0000-000000000001"
+    projects = ("00000000-0000-0000-0000-000000000002", "00000000-0000-0000-0000-000000000003")
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(
+                text(
+                    "INSERT INTO organisations (id, name, slug, settings) "
+                    "VALUES (:id, 'A', 'a', '{}')"
+                ),
+                {"id": org},
+            )
+            for i, project in enumerate(projects):
+                await conn.execute(
+                    text(
+                        "INSERT INTO projects (id, org_id, name, slug, settings) "
+                        "VALUES (:id, :org, 'P', :slug, '{}')"
+                    ),
+                    {"id": project, "org": org, "slug": f"p{i}"},
+                )
+            for scan, project, created in (
+                (
+                    "00000000-0000-0000-0000-00000000000a",
+                    projects[0],
+                    datetime(2026, 1, 2, tzinfo=UTC),
+                ),
+                (
+                    "00000000-0000-0000-0000-00000000000b",
+                    projects[0],
+                    datetime(2026, 1, 1, tzinfo=UTC),
+                ),
+                (
+                    "00000000-0000-0000-0000-00000000000c",
+                    projects[1],
+                    datetime(2026, 1, 3, tzinfo=UTC),
+                ),
+            ):
+                await conn.execute(
+                    text(
+                        "INSERT INTO scans (id, project_id, source, status, stats, created_at) "
+                        "VALUES (:id, :project, 'upload', 'done', '{}', :created)"
+                    ),
+                    {"id": scan, "project": project, "created": created},
+                )
+        await migrate.upgrade_async(empty_database_url)
+        async with engine.connect() as conn:
+            rows = await conn.execute(text("SELECT id::text, number FROM scans"))
+            numbers = {row[0]: row[1] for row in rows}
+            rows = await conn.execute(text("SELECT id::text, scan_count FROM projects"))
+            counts = {row[0]: row[1] for row in rows}
+    finally:
+        await engine.dispose()
+    assert numbers == {
+        "00000000-0000-0000-0000-00000000000a": 2,
+        "00000000-0000-0000-0000-00000000000b": 1,
+        "00000000-0000-0000-0000-00000000000c": 1,
+    }
+    assert counts == {projects[0]: 2, projects[1]: 1}

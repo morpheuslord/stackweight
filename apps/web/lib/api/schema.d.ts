@@ -849,6 +849,8 @@ export interface paths {
         /**
          * Submit a parsed stack from the agent
          * @description Accept a gzip ``ParsedStack`` from an agent key of this project.
+         *
+         *     ``web_url`` in the answer is the scan's page in the web app, for people to open.
          */
         post: operations["submit_api_v1_projects__project_id__scans_agent_post"];
         delete?: never;
@@ -895,9 +897,83 @@ export interface paths {
         post?: never;
         /**
          * Delete a scan
-         * @description Delete a scan with its stack, scenarios and evaluations.
+         * @description Delete a scan with its stack, scenarios, evaluations and kept upload.
+         *
+         *     Needs ``scan.delete``, or being the user who uploaded the scan while still holding
+         *     ``scan.create``. Scans edited from this one are kept. The change is audited.
          */
         delete: operations["delete_scan_api_v1_scans__scan_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a scan
+         * @description Set the scan's display name (``scan.update``). The change is audited.
+         */
+        patch: operations["rename_scan_api_v1_scans__scan_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a scan's source files
+         * @description Return the files of an uploaded scan the parser reads (``scan.create``).
+         *
+         *     Files come from the scan's kept archive, read with the same safe extractor as the
+         *     parser. A scan from the agent has none: the agent never sends file contents.
+         */
+        get: operations["list_files_api_v1_scans__scan_id__files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a scan's source file
+         * @description Return one editable source file of an uploaded scan as text (``scan.create``).
+         */
+        get: operations["file_content_api_v1_scans__scan_id__files_content_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save edited files as a new scan
+         * @description Make a new scan from this scan's files with the edits applied (``scan.create``).
+         *
+         *     The new scan records this one as its parent and is parsed and evaluated through the
+         *     normal upload pipeline, so both results stay and can be compared. Follow progress on
+         *     ``/scans/{id}/events``.
+         */
+        post: operations["revise_api_v1_scans__scan_id__revisions_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1642,7 +1718,7 @@ export interface components {
          * @description What an agent key may do on its own project, chosen when the key is made.
          * @enum {string}
          */
-        AgentKeyScope: "scan.submit" | "results.read";
+        AgentKeyScope: "scan.submit" | "results.read" | "scans.manage";
         /**
          * AttrValue
          * @description One attribute value with the source it came from.
@@ -3166,7 +3242,7 @@ export interface components {
          * @description Every permission the server checks.
          * @enum {string}
          */
-        Permission: "org.delete" | "org.owners.manage" | "org.settings.update" | "org.members.manage" | "org.teams.manage" | "org.audit.read" | "org.read" | "project.create" | "project.delete" | "project.settings.update" | "project.access.manage" | "project.read" | "agentkey.manage" | "scan.create" | "scan.delete" | "scan.read" | "scenario.write" | "definitions.write" | "benchmarks.import" | "scan.submit" | "instance.pricing.refresh" | "instance.settings.update" | "instance.orgs.create" | "instance.users.manage";
+        Permission: "org.delete" | "org.owners.manage" | "org.settings.update" | "org.members.manage" | "org.teams.manage" | "org.audit.read" | "org.read" | "project.create" | "project.delete" | "project.settings.update" | "project.access.manage" | "project.read" | "agentkey.manage" | "scan.create" | "scan.delete" | "scan.read" | "scan.update" | "scenario.write" | "definitions.write" | "benchmarks.import" | "scan.submit" | "instance.pricing.refresh" | "instance.settings.update" | "instance.orgs.create" | "instance.users.manage";
         /**
          * Placement
          * @description Where a resource runs: region, zone, network and subnet, each with provenance.
@@ -3581,6 +3657,27 @@ export interface components {
         /** @enum {string} */
         SaturationMethod: "linear" | "bisection";
         /**
+         * ScanFilesOut
+         * @description A scan's source files, or why there are none.
+         */
+        ScanFilesOut: {
+            /**
+             * Scan Id
+             * Format: uuid
+             */
+            scan_id: string;
+            /** Available */
+            available: boolean;
+            /** Unavailable Reason */
+            unavailable_reason: ("agent" | "not_kept") | null;
+            /** Keeps Uploads */
+            keeps_uploads: boolean;
+            /** Editable Limit Bytes */
+            editable_limit_bytes: number;
+            /** Files */
+            files: components["schemas"]["SourceFileOut"][];
+        };
+        /**
          * ScanOut
          * @description A scan as the API shows it.
          */
@@ -3595,6 +3692,14 @@ export interface components {
              * Format: uuid
              */
             project_id: string;
+            /** Number */
+            number: number;
+            /** Name */
+            name: string | null;
+            /** Display Name */
+            display_name: string;
+            /** Parent Scan Id */
+            parent_scan_id: string | null;
             source: components["schemas"]["ScanSource"];
             status: components["schemas"]["ScanStatus"];
             /** Error */
@@ -3619,6 +3724,20 @@ export interface components {
             /** Created By Agent Key Id */
             created_by_agent_key_id: string | null;
             summary?: components["schemas"]["ScanSummaryOut"] | null;
+            /** Web Url */
+            web_url?: string | null;
+        };
+        /**
+         * ScanRevisionIn
+         * @description Edits that make a new scan from an uploaded scan's files.
+         */
+        ScanRevisionIn: {
+            /** Changes */
+            changes?: components["schemas"]["SourceFileIn"][];
+            /** Deleted */
+            deleted?: string[];
+            /** Name */
+            name?: string | null;
         };
         /**
          * ScanSource
@@ -3652,6 +3771,14 @@ export interface components {
              * @default 0
              */
             unpriced: number;
+        };
+        /**
+         * ScanUpdateIn
+         * @description A scan's new display name; ``null`` or blank goes back to ``Scan #<number>``.
+         */
+        ScanUpdateIn: {
+            /** Name */
+            name: string | null;
         };
         /**
          * ScenarioCreateIn
@@ -3849,6 +3976,38 @@ export interface components {
          * @enum {string}
          */
         Source: "code" | "variable" | "default" | "assumed" | "hidden" | "usage" | "override" | "unknown" | "derived";
+        /**
+         * SourceFileContentOut
+         * @description The text of one source file.
+         */
+        SourceFileContentOut: {
+            /** Path */
+            path: string;
+            /** Content */
+            content: string;
+        };
+        /**
+         * SourceFileIn
+         * @description A file's new text. A path the scan does not have adds the file.
+         */
+        SourceFileIn: {
+            /** Path */
+            path: string;
+            /** Content */
+            content: string;
+        };
+        /**
+         * SourceFileOut
+         * @description One source file of a scan, as the parser reads it.
+         */
+        SourceFileOut: {
+            /** Path */
+            path: string;
+            /** Size */
+            size: number;
+            /** Editable */
+            editable: boolean;
+        };
         /**
          * SourceRef
          * @description Where a benchmark figure comes from.
@@ -7276,6 +7435,266 @@ export interface operations {
             };
             /** @description The object does not exist or you cannot see it */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rename_scan_api_v1_scans__scan_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScanUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_files_api_v1_scans__scan_id__files_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanFilesOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    file_content_api_v1_scans__scan_id__files_content_get: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceFileContentOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revise_api_v1_scans__scan_id__revisions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScanRevisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The scan's files are not kept, or it came from the agent */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The edited archive is too large */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

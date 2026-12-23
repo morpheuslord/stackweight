@@ -24,6 +24,7 @@ class Permission(StrEnum):
     SCAN_CREATE = "scan.create"
     SCAN_DELETE = "scan.delete"
     SCAN_READ = "scan.read"
+    SCAN_UPDATE = "scan.update"
     SCENARIO_WRITE = "scenario.write"
     DEFINITIONS_WRITE = "definitions.write"
     BENCHMARKS_IMPORT = "benchmarks.import"
@@ -64,3 +65,5 @@ class AgentKeyScope(StrEnum):
     """Send scans read on the agent's machine."""
     RESULTS_READ = "results.read"
     """Read the project's scans and evaluation results, as a viewer can; nothing is changed."""
+    SCANS_MANAGE = "scans.manage"
+    """Rename and delete the project's scans."""

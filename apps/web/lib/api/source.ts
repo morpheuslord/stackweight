@@ -39,6 +39,8 @@ import type {
   ProjectRole,
   Scenario,
   ScenarioInput,
+  ScanFiles,
+  ScanRevision,
   ScanSummary,
   ServerAuditEvent,
   Session,
@@ -117,6 +119,16 @@ export interface ApiSource {
   /** Deletes the project with its scans, scenarios, definitions, uploads and agent keys. */
   deleteProject(projectId: string): Promise<void>;
   scans(projectId: string): Promise<ScanSummary[]>;
+  /** Sets the scan's display name; null or blank goes back to "Scan #<number>". */
+  renameScan(scanId: string, name: string | null): Promise<ScanSummary>;
+  /** Deletes the scan with its scenarios, evaluations and kept upload. */
+  deleteScan(scanId: string): Promise<void>;
+  /** The files the parser reads, from the kept upload; agent scans have none. */
+  scanFiles(scanId: string): Promise<ScanFiles>;
+  /** One editable file's text. */
+  scanFile(scanId: string, path: string): Promise<string>;
+  /** Saves edited files as a new scan linked to this one, parsed and evaluated anew. */
+  reviseScan(scanId: string, revision: ScanRevision): Promise<ScanSummary>;
   uploadProgress(projectId: string): Promise<UploadProgress | null>;
   /** Uploads a zip and reports byte progress, then the scan's stage events, until done. */
   upload(

@@ -501,7 +501,16 @@ export type MailTestResult = Schema<"MailTestOut">;
 
 export interface ScanSummary {
   id: string;
+  /** The scan's number in its project, kept when other scans are deleted. */
   number: number;
+  /** The name given to the scan, or null. */
+  name: string | null;
+  /** The name, or "Scan #<number>". */
+  label: string;
+  /** The scan whose files were edited to make this one, while it still exists. */
+  parent_id: string | null;
+  /** Who uploaded it, for "the uploader may delete it"; null for agent scans. */
+  created_by_user_id: string | null;
   source: "upload" | "agent";
   status: "queued" | "parsing" | "evaluating" | "done" | "failed";
   stack_kind: StackKind;
@@ -519,6 +528,32 @@ export interface ScanSummary {
   error: string | null;
   created_at: string;
   created_by: string;
+}
+
+/** One source file of an uploaded scan, as the parser reads it. */
+export interface ScanFile {
+  path: string;
+  size: number;
+  /** Small enough and UTF-8 text, so it can be shown and edited. */
+  editable: boolean;
+}
+
+/** A scan's source files, or why there are none. */
+export interface ScanFiles {
+  available: boolean;
+  /** "agent": the agent sends only the parsed result. "not_kept": the archive is gone. */
+  reason: "agent" | "not_kept" | null;
+  /** Whether the project keeps uploaded files, so new uploads can be edited. */
+  keeps_uploads: boolean;
+  editable_limit: number;
+  files: ScanFile[];
+}
+
+/** Edits that make a new scan from an uploaded scan's files. */
+export interface ScanRevision {
+  changes: { path: string; content: string }[];
+  deleted: string[];
+  name: string | null;
 }
 
 /** Upload retention, discounts and commitments (``projects.settings`` on the server). */
@@ -591,7 +626,7 @@ export interface Grant {
 }
 
 /** What an agent key may do on its project. */
-export type AgentKeyScope = "scan.submit" | "results.read";
+export type AgentKeyScope = "scan.submit" | "results.read" | "scans.manage";
 
 export interface AgentKey {
   id: string;

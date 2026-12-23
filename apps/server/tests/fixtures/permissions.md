@@ -21,6 +21,7 @@ against it row by row; change both together.
 | `scan.create` | yes | yes | | yes | yes | |
 | `scan.delete` | yes | yes | | yes | | |
 | `scan.read` | yes | yes | | yes | yes | yes |
+| `scan.update` | yes | yes | | yes | yes | |
 | `scenario.write` | yes | yes | | yes | yes | |
 | `definitions.write` | yes | yes | | yes | yes | |
 | `benchmarks.import` | yes | yes | | yes | yes | |

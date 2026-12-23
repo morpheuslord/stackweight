@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -31,6 +31,10 @@ class Project(Keyed, Base):
         ForeignKey("users.id", ondelete="SET NULL")
     )
     """Who created the project; ``None`` for projects made before this was recorded."""
+    scan_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    """Scans made in the project, deleted ones included; the next scan's number is one more."""
 
 
 class ProjectGrant(Keyed, Base):

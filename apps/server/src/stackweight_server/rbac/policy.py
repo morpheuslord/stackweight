@@ -20,6 +20,7 @@ PROJECT_PERMISSIONS: frozenset[Permission] = frozenset(
         P.SCAN_CREATE,
         P.SCAN_DELETE,
         P.SCAN_READ,
+        P.SCAN_UPDATE,
         P.SCENARIO_WRITE,
         P.DEFINITIONS_WRITE,
         P.BENCHMARKS_IMPORT,
@@ -27,7 +28,13 @@ PROJECT_PERMISSIONS: frozenset[Permission] = frozenset(
 )
 
 _VIEWER = frozenset({P.PROJECT_READ, P.SCAN_READ})
-_EDITOR = _VIEWER | {P.SCAN_CREATE, P.SCENARIO_WRITE, P.DEFINITIONS_WRITE, P.BENCHMARKS_IMPORT}
+_EDITOR = _VIEWER | {
+    P.SCAN_CREATE,
+    P.SCAN_UPDATE,
+    P.SCENARIO_WRITE,
+    P.DEFINITIONS_WRITE,
+    P.BENCHMARKS_IMPORT,
+}
 _MAINTAINER = PROJECT_PERMISSIONS
 
 PROJECT_ROLE_PERMISSIONS: Mapping[ProjectRole, frozenset[Permission]] = MappingProxyType(
@@ -78,6 +85,7 @@ AGENT_KEY_SCOPE_PERMISSIONS: Mapping[AgentKeyScope, frozenset[Permission]] = Map
     {
         AgentKeyScope.SCAN_SUBMIT: frozenset({P.SCAN_SUBMIT}),
         AgentKeyScope.RESULTS_READ: _VIEWER,
+        AgentKeyScope.SCANS_MANAGE: frozenset({P.SCAN_UPDATE, P.SCAN_DELETE}),
     }
 )
 

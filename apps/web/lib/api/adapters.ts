@@ -23,6 +23,7 @@ import type {
   PricingState,
   Resource,
   ResourceCost,
+  ScanFiles,
   ScanSummary,
   Scenario,
   ScenarioInput,
@@ -84,15 +85,13 @@ function stackKind(value: string | null | undefined): StackKind {
 }
 
 /**
- * Scan list rows. The server has no scan number, so scans are numbered by age within the
- * project (the oldest is 1). Cost and bottleneck readouts need an evaluation and stay empty.
+ * Scan list rows, newest first, numbered as the server numbers them (numbers stay when
+ * other scans are deleted). Cost and bottleneck readouts need an evaluation and stay empty.
  */
 export function toScans(list: ScanOut[]): ScanSummary[] {
-  const byAge = [...list].sort((a, b) => a.created_at.localeCompare(b.created_at));
-  const numbers = new Map(byAge.map((s, i) => [s.id, i + 1]));
   return [...list]
-    .sort((a, b) => b.created_at.localeCompare(a.created_at))
-    .map((s) => toScan(s, numbers.get(s.id) ?? 0));
+    .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.number - a.number)
+    .map((s) => toScan(s));
 }
 
 /** Where a bottleneck saturates: "2.1× load" from its saturation scale, else its dimension. */
@@ -105,12 +104,16 @@ export function saturationText(top: ServerTop): string {
   return top.dimension ?? "peak load";
 }
 
-export function toScan(s: ScanOut, number: number): ScanSummary {
+export function toScan(s: ScanOut, number: number = s.number): ScanSummary {
   const summary = s.summary ?? null;
   const top = summary?.top_bottleneck ?? null;
   return {
     id: s.id,
     number,
+    name: s.name,
+    label: s.name ?? `Scan #${String(number)}`,
+    parent_id: s.parent_scan_id,
+    created_by_user_id: s.created_by_user_id,
     source: s.source,
     status: s.status,
     stack_kind: stackKind(s.stack_kind),
@@ -124,6 +127,17 @@ export function toScan(s: ScanOut, number: number): ScanSummary {
     error: s.error,
     created_at: s.created_at,
     created_by: s.source === "agent" ? "Agent" : "Upload",
+  };
+}
+
+/** A scan's files as the server lists them. */
+export function toScanFiles(f: Schema<"ScanFilesOut">): ScanFiles {
+  return {
+    available: f.available,
+    reason: f.unavailable_reason ?? null,
+    keeps_uploads: f.keeps_uploads,
+    editable_limit: f.editable_limit_bytes,
+    files: f.files.map((x) => ({ path: x.path, size: x.size, editable: x.editable })),
   };
 }
 

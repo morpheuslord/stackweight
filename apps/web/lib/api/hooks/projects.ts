@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../source";
-import type { ProjectSettings, UploadProgress } from "../types";
+import type { ProjectSettings, ScanRevision, UploadProgress } from "../types";
 import { qk } from "./keys";
 
 export function useProjects(org: string) {
@@ -83,6 +83,61 @@ export function useDeleteProject(orgSlug: string, projectId: string) {
     onSuccess: () => {
       client.removeQueries({ queryKey: ["projects", projectId] });
       void client.invalidateQueries({ queryKey: qk.projects(orgSlug) });
+    },
+  });
+}
+
+/** Renames a scan; the scan list and the projects' latest-scan rows read the new name. */
+export function useRenameScan(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ scanId, name }: { scanId: string; name: string | null }) =>
+      api.renameScan(scanId, name),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: qk.scans(projectId) });
+      void client.invalidateQueries({ queryKey: ["orgs"] });
+    },
+  });
+}
+
+/**
+ * Deletes a scan. The project's latest and baseline figures come from the scans left, so the
+ * project rows are read again too.
+ */
+export function useDeleteScan(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (scanId: string) => api.deleteScan(scanId),
+    onSuccess: (_done, scanId) => {
+      client.removeQueries({ queryKey: ["scans", scanId] });
+      void client.invalidateQueries({ queryKey: qk.scans(projectId) });
+      void client.invalidateQueries({ queryKey: ["orgs"] });
+    },
+  });
+}
+
+export function useScanFiles(scanId: string) {
+  return useQuery({ queryKey: qk.scanFiles(scanId), queryFn: () => api.scanFiles(scanId) });
+}
+
+/** One file's text; it does not change, so it is read once. */
+export function useScanFile(scanId: string, path: string | null) {
+  return useQuery({
+    queryKey: qk.scanFile(scanId, path ?? ""),
+    queryFn: () => api.scanFile(scanId, path ?? ""),
+    enabled: path !== null,
+    staleTime: Infinity,
+  });
+}
+
+/** Saves edited files as a new scan, which is parsed and evaluated like an upload. */
+export function useReviseScan(projectId: string, scanId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (revision: ScanRevision) => api.reviseScan(scanId, revision),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: qk.scans(projectId) });
+      void client.invalidateQueries({ queryKey: ["orgs"] });
     },
   });
 }

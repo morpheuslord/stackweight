@@ -3682,7 +3682,7 @@
           "scans"
         ],
         "summary": "Submit a parsed stack from the agent",
-        "description": "Accept a gzip ``ParsedStack`` from an agent key of this project.",
+        "description": "Accept a gzip ``ParsedStack`` from an agent key of this project.\n\n``web_url`` in the answer is the scan's page in the web app, for people to open.",
         "operationId": "submit_api_v1_projects__project_id__scans_agent_post",
         "parameters": [
           {
@@ -3933,12 +3933,94 @@
           }
         }
       },
+      "patch": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Rename a scan",
+        "description": "Set the scan's display name (``scan.update``). The change is audited.",
+        "operationId": "rename_scan_api_v1_scans__scan_id__patch",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanUpdateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "tags": [
           "scans"
         ],
         "summary": "Delete a scan",
-        "description": "Delete a scan with its stack, scenarios and evaluations.",
+        "description": "Delete a scan with its stack, scenarios, evaluations and kept upload.\n\nNeeds ``scan.delete``, or being the user who uploaded the scan while still holding\n``scan.create``. Scans edited from this one are kept. The change is audited.",
         "operationId": "delete_scan_api_v1_scans__scan_id__delete",
         "parameters": [
           {
@@ -3955,6 +4037,269 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scans/{scan_id}/files": {
+      "get": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "List a scan's source files",
+        "description": "Return the files of an uploaded scan the parser reads (``scan.create``).\n\nFiles come from the scan's kept archive, read with the same safe extractor as the\nparser. A scan from the agent has none: the agent never sends file contents.",
+        "operationId": "list_files_api_v1_scans__scan_id__files_get",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanFilesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scans/{scan_id}/files/content": {
+      "get": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Read a scan's source file",
+        "description": "Return one editable source file of an uploaded scan as text (``scan.create``).",
+        "operationId": "file_content_api_v1_scans__scan_id__files_content_get",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scan Id"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400,
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceFileContentOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scans/{scan_id}/revisions": {
+      "post": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Save edited files as a new scan",
+        "description": "Make a new scan from this scan's files with the edits applied (``scan.create``).\n\nThe new scan records this one as its parent and is parsed and evaluated through the\nnormal upload pipeline, so both results stay and can be compared. Follow progress on\n``/scans/{id}/events``.",
+        "operationId": "revise_api_v1_scans__scan_id__revisions_post",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanRevisionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The scan's files are not kept, or it came from the agent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The edited archive is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           },
           "422": {
             "description": "The request is not valid",
@@ -7167,7 +7512,8 @@
         "type": "string",
         "enum": [
           "scan.submit",
-          "results.read"
+          "results.read",
+          "scans.manage"
         ],
         "title": "AgentKeyScope",
         "description": "What an agent key may do on its own project, chosen when the key is made."
@@ -10536,6 +10882,7 @@
           "scan.create",
           "scan.delete",
           "scan.read",
+          "scan.update",
           "scenario.write",
           "definitions.write",
           "benchmarks.import",
@@ -11370,6 +11717,60 @@
           "bisection"
         ]
       },
+      "ScanFilesOut": {
+        "properties": {
+          "scan_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Scan Id"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "agent",
+                  "not_kept"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          },
+          "keeps_uploads": {
+            "type": "boolean",
+            "title": "Keeps Uploads"
+          },
+          "editable_limit_bytes": {
+            "type": "integer",
+            "title": "Editable Limit Bytes"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SourceFileOut"
+            },
+            "type": "array",
+            "title": "Files"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scan_id",
+          "available",
+          "unavailable_reason",
+          "keeps_uploads",
+          "editable_limit_bytes",
+          "files"
+        ],
+        "title": "ScanFilesOut",
+        "description": "A scan's source files, or why there are none."
+      },
       "ScanOut": {
         "properties": {
           "id": {
@@ -11381,6 +11782,37 @@
             "type": "string",
             "format": "uuid",
             "title": "Project Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "parent_scan_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Scan Id"
           },
           "source": {
             "$ref": "#/components/schemas/ScanSource"
@@ -11477,12 +11909,27 @@
                 "type": "null"
               }
             ]
+          },
+          "web_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Web Url"
           }
         },
         "type": "object",
         "required": [
           "id",
           "project_id",
+          "number",
+          "name",
+          "display_name",
+          "parent_scan_id",
           "source",
           "status",
           "error",
@@ -11496,6 +11943,44 @@
         ],
         "title": "ScanOut",
         "description": "A scan as the API shows it."
+      },
+      "ScanRevisionIn": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/SourceFileIn"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Changes"
+          },
+          "deleted": {
+            "items": {
+              "type": "string",
+              "maxLength": 400,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Deleted"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ScanRevisionIn",
+        "description": "Edits that make a new scan from an uploaded scan's files."
       },
       "ScanSource": {
         "type": "string",
@@ -11572,6 +12057,29 @@
         ],
         "title": "ScanSummaryOut",
         "description": "Figures from the scan's latest baseline evaluation. Money is decimal text in USD."
+      },
+      "ScanUpdateIn": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ScanUpdateIn",
+        "description": "A scan's new display name; ``null`` or blank goes back to ``Scan #<number>``."
       },
       "ScenarioCreateIn": {
         "properties": {
@@ -11996,6 +12504,72 @@
         ],
         "title": "Source",
         "description": "Where an attribute's value came from."
+      },
+      "SourceFileContentOut": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "content"
+        ],
+        "title": "SourceFileContentOut",
+        "description": "The text of one source file."
+      },
+      "SourceFileIn": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Path"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 1048576,
+            "title": "Content"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path",
+          "content"
+        ],
+        "title": "SourceFileIn",
+        "description": "A file's new text. A path the scan does not have adds the file."
+      },
+      "SourceFileOut": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "editable": {
+            "type": "boolean",
+            "title": "Editable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "size",
+          "editable"
+        ],
+        "title": "SourceFileOut",
+        "description": "One source file of a scan, as the parser reads it."
       },
       "SourceRef": {
         "properties": {

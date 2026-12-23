@@ -11,6 +11,14 @@ import { mockGraph } from "../mocks/graph";
 import { suggestMock } from "../mocks/suggest";
 import { mockMe, mockProjects, mockScans, mockUpload } from "../mocks/projects";
 import { mockScenarios } from "../mocks/scenarios";
+import {
+  hasMockFile,
+  MOCK_EDITABLE_LIMIT,
+  mockFiles,
+  mockFileText,
+  storeMockRevision,
+} from "../mocks/sources";
+import { sourcePathProblem } from "../scan-files";
 import { mockUnknowns } from "../mocks/unknowns";
 import { delay, LATENCY, mockAccountSource } from "./mock-account";
 import { ApiError, ScenarioConflictError } from "./errors";
@@ -24,6 +32,7 @@ import type {
   Permission,
   Scenario,
   ScenarioInput,
+  ScanSummary,
   UploadProgress,
 } from "./types";
 
@@ -144,6 +153,19 @@ function mustManage(projectId: string, permission: Permission) {
   return p;
 }
 
+const unprocessable = (detail: string): ApiError =>
+  new ApiError({ type: "about:blank", title: "Unprocessable", status: 422, detail });
+
+/** The mock scan, refusing a caller without `permission` on its project. */
+function mockScan(scanId: string, permission: Permission): ScanSummary {
+  const scan = mockScans.find((s) => s.id === scanId);
+  if (!scan) throw notFound("The scan");
+  mustManage("prj_7f3a", permission);
+  return scan;
+}
+
+const labelOf = (s: ScanSummary) => s.name ?? `Scan #${String(s.number)}`;
+
 export const mockSource: ApiSource = {
   ...mockAccountSource,
   projects: (org) =>
@@ -228,7 +250,87 @@ export const mockSource: ApiSource = {
     if (!p) throw notFound("The project");
     return delay(p);
   },
-  scans: (projectId) => delay(projectId === "prj_7f3a" ? mockScans : []),
+  scans: (projectId) =>
+    delay(projectId === "prj_7f3a" ? structuredClone(mockScans) : ([] as ScanSummary[])),
+  renameScan: async (scanId, name) => {
+    const scan = mockScan(scanId, "scan.update");
+    const cleaned = name?.trim() ? name.trim() : null;
+    if (cleaned && cleaned.length > 200) throw unprocessable("Use up to 200 characters.");
+    scan.name = cleaned;
+    scan.label = labelOf(scan);
+    return delay(structuredClone(scan));
+  },
+  deleteScan: async (scanId) => {
+    const scan = mockScans.find((s) => s.id === scanId);
+    if (!scan) throw notFound("The scan");
+    const own = scan.created_by_user_id === mockMe.id;
+    mustManage("prj_7f3a", own ? "scan.create" : "scan.delete");
+    mockScans.splice(mockScans.indexOf(scan), 1);
+    for (const s of mockScans) if (s.parent_id === scanId) s.parent_id = null;
+    await delay(null);
+  },
+  scanFiles: async (scanId) => {
+    const scan = mockScan(scanId, "scan.create");
+    return delay(mockFiles(scan.id, scan.source));
+  },
+  scanFile: async (scanId, path) => {
+    mockScan(scanId, "scan.create");
+    const text = mockFileText(scanId, path);
+    if (text === undefined) {
+      if (hasMockFile(scanId, path)) throw unprocessable("The file is too large or is not text.");
+      throw notFound("The file");
+    }
+    return delay(text, 120);
+  },
+  reviseScan: async (scanId, revision) => {
+    const parent = mockScan(scanId, "scan.create");
+    const files = mockFiles(parent.id, parent.source);
+    if (!files.available) {
+      throw new ApiError({
+        type: "about:blank",
+        title: "Conflict",
+        status: 409,
+        detail:
+          files.reason === "agent"
+            ? "The agent sent only the parsed result; re-scan with the agent instead."
+            : "This scan's files are not kept, so it cannot be edited.",
+      });
+    }
+    if (!revision.changes.length && !revision.deleted.length)
+      throw unprocessable("Nothing was changed.");
+    for (const c of revision.changes) {
+      const problem = sourcePathProblem(c.path);
+      if (problem) throw unprocessable(problem);
+      if (new TextEncoder().encode(c.content).length > MOCK_EDITABLE_LIMIT)
+        throw unprocessable(`${c.path} is larger than 1 MiB.`);
+    }
+    for (const d of revision.deleted)
+      if (!hasMockFile(parent.id, d)) throw unprocessable(`There is no file ${d} to delete.`);
+    const number = Math.max(...mockScans.map((s) => s.number), 16) + 1;
+    const name = revision.name?.trim() ? revision.name.trim() : null;
+    const created: ScanSummary = {
+      ...parent,
+      id: `scan_${String(number)}`,
+      number,
+      name,
+      label: name ?? `Scan #${String(number)}`,
+      parent_id: parent.id,
+      created_by_user_id: mockMe.id,
+      source: "upload",
+      status: "queued",
+      resource_count: null,
+      monthly: null,
+      unpriced: 0,
+      coverage: null,
+      first_bottleneck: null,
+      error: null,
+      created_at: new Date().toISOString(),
+      created_by: mockMe.name,
+    };
+    storeMockRevision(parent.id, created.id, revision.changes, revision.deleted);
+    mockScans.unshift(created);
+    return delay(structuredClone(created), 400);
+  },
   uploadProgress: (projectId) => delay(projectId === "prj_7f3a" ? mockUpload : null),
   upload: async (_projectId, file, onProgress) => {
     const LIMIT = 200 * 1024 * 1024;

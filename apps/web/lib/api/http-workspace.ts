@@ -8,6 +8,8 @@ import {
   toComparison,
   toEvaluation,
   toGraph,
+  toScan,
+  toScanFiles,
   toScans,
   toScenario,
   toSpec,
@@ -172,6 +174,11 @@ export function createWorkspaceSource(
 ): Pick<
   ApiSource,
   | "scans"
+  | "renameScan"
+  | "deleteScan"
+  | "scanFiles"
+  | "scanFile"
+  | "reviseScan"
   | "uploadProgress"
   | "upload"
   | "graph"
@@ -241,10 +248,57 @@ export function createWorkspaceSource(
 
   return {
     scans: listScans,
+
+    renameScan: async (scanId, name) =>
+      toScan(
+        await read<Schema<"ScanOut">>(
+          client.PATCH("/api/v1/scans/{scan_id}", {
+            params: { path: { scan_id: scanId } },
+            body: { name: name?.trim() ? name.trim() : null },
+          }),
+        ),
+      ),
+
+    deleteScan: async (scanId) => {
+      await read(
+        client.DELETE("/api/v1/scans/{scan_id}", { params: { path: { scan_id: scanId } } }),
+      );
+    },
+
+    scanFiles: async (scanId) =>
+      toScanFiles(
+        await read<Schema<"ScanFilesOut">>(
+          client.GET("/api/v1/scans/{scan_id}/files", { params: { path: { scan_id: scanId } } }),
+        ),
+      ),
+
+    scanFile: async (scanId, path) =>
+      (
+        await read<Schema<"SourceFileContentOut">>(
+          client.GET("/api/v1/scans/{scan_id}/files/content", {
+            params: { path: { scan_id: scanId }, query: { path } },
+          }),
+        )
+      ).content,
+
+    reviseScan: async (scanId, revision) =>
+      toScan(
+        await read<Schema<"ScanOut">>(
+          client.POST("/api/v1/scans/{scan_id}/revisions", {
+            params: { path: { scan_id: scanId } },
+            body: {
+              changes: revision.changes,
+              deleted: revision.deleted,
+              name: revision.name?.trim() ? revision.name.trim() : null,
+            },
+          }),
+        ),
+      ),
+
     uploadProgress: () => Promise.resolve(null),
 
     upload: async (projectId, file, onProgress) => {
-      const scanNumber = (await listScans(projectId)).length + 1;
+      const scanNumber = Math.max(0, ...(await listScans(projectId)).map((s) => s.number)) + 1;
       let progress = freshProgress(file, scanNumber);
       onProgress(progress);
       const headers: Record<string, string> = {
@@ -276,7 +330,12 @@ export function createWorkspaceSource(
         throw new ApiError(toProblem(answer.status, answer.body));
       }
       const scan = answer.body as Schema<"ScanOut">;
-      progress = { ...progress, uploaded_bytes: file.size, scan_id: scan.id };
+      progress = {
+        ...progress,
+        uploaded_bytes: file.size,
+        scan_id: scan.id,
+        scan_number: typeof scan.number === "number" ? scan.number : progress.scan_number,
+      };
       onProgress(progress);
       for await (const event of scanEvents(
         fetchImpl,

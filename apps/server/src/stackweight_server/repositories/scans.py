@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from stackweight_server.db.models import (
     EvaluationRecord,
     ParsedStackRecord,
+    Project,
     Scan,
     ScenarioRecord,
 )
@@ -36,8 +37,24 @@ class ScanRepository:
         *,
         created_by_user_id: uuid.UUID | None = None,
         created_by_agent_key_id: uuid.UUID | None = None,
+        parent_scan_id: uuid.UUID | None = None,
+        name: str | None = None,
     ) -> Scan:
-        """Create a queued scan."""
+        """Create a queued scan with the project's next number.
+
+        The number comes from the project's scan count, raised in the same statement, so two
+        scans made at once never share one and a deleted scan's number is never reused.
+        """
+        number = await self.session.scalar(
+            update(Project)
+            .where(Project.id == project_id)
+            .values(scan_count=Project.scan_count + 1)
+            .returning(Project.scan_count)
+            .execution_options(synchronize_session=False)
+        )
+        if number is None:
+            msg = f"project {project_id} does not exist"
+            raise LookupError(msg)
         scan = Scan(
             project_id=project_id,
             source=source,
@@ -45,6 +62,9 @@ class ScanRepository:
             stats={},
             created_by_user_id=created_by_user_id,
             created_by_agent_key_id=created_by_agent_key_id,
+            number=int(number),
+            name=name,
+            parent_scan_id=parent_scan_id,
         )
         self.session.add(scan)
         await self.session.flush()

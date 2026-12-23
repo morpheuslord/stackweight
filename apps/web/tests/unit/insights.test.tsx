@@ -291,6 +291,10 @@ describe("server answers", () => {
     const base = {
       id: "s1",
       project_id: "p1",
+      number: 14,
+      name: null,
+      display_name: "Scan #14",
+      parent_scan_id: null,
       source: "upload" as const,
       status: "done" as const,
       error: null,

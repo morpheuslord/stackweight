@@ -31,7 +31,8 @@ class AgentKeyIn(StrictModel):
         default_factory=lambda: [AgentKeyScope.SCAN_SUBMIT]
     )
     """What the key may do on its project: ``scan.submit`` sends scans, ``results.read``
-    reads scans and evaluation results as a viewer can. Sending scans only by default."""
+    reads scans and evaluation results as a viewer can, ``scans.manage`` renames and deletes
+    scans. Sending scans only by default."""
 
 
 class AgentKeyOut(BaseModel):

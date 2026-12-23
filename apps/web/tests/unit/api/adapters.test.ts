@@ -15,16 +15,16 @@ import {
 import { evaluationOut, GRAPH, scanOut, scenarioOut, UNKNOWNS } from "./server-fixtures";
 
 describe("scans", () => {
-  it("numbers scans by age and lists the newest first", () => {
+  it("keeps the server's numbers and lists the newest first", () => {
     const rows = toScans([
-      scanOut("b", "2026-12-02T00:00:00Z"),
-      scanOut("c", "2026-12-03T00:00:00Z", "parsing"),
-      scanOut("a", "2026-12-01T00:00:00Z"),
+      scanOut("b", "2026-12-02T00:00:00Z", "done", 2),
+      scanOut("c", "2026-12-03T00:00:00Z", "parsing", 4),
+      { ...scanOut("a", "2026-12-01T00:00:00Z"), name: "First try", parent_scan_id: null },
     ]);
-    expect(rows.map((r) => [r.id, r.number])).toEqual([
-      ["c", 3],
-      ["b", 2],
-      ["a", 1],
+    expect(rows.map((r) => [r.id, r.number, r.label])).toEqual([
+      ["c", 4, "Scan #4"],
+      ["b", 2, "Scan #2"],
+      ["a", 1, "First try"],
     ]);
     expect(rows[0]).toMatchObject({ status: "parsing", resource_count: 3, monthly: null });
   });

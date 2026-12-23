@@ -6,16 +6,18 @@ import uuid
 from collections.abc import AsyncIterator
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Final
+from typing import Annotated, Any, Final, Literal
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.projects import TopBottleneckOut
+from stackweight_server.api.v1.schemas import StrictModel
 from stackweight_server.db.models import Scan
 from stackweight_server.db.models.enums import ScanSource, ScanStatus
+from stackweight_server.ingest.sources import EDITABLE_FILE_BYTES, MAX_PATH_CHARS
 from stackweight_server.jobs.events import ScanEvent
 from stackweight_server.repositories.summaries import ScanFigures
 from stackweight_server.services.evaluation import EvaluationService, GraphView, UnknownsView
@@ -91,6 +93,14 @@ class ScanOut(BaseModel):
 
     id: uuid.UUID
     project_id: uuid.UUID
+    number: int
+    """The scan's number within its project, from 1; kept when other scans are deleted."""
+    name: str | None
+    """The display name given to the scan, or ``None``."""
+    display_name: str
+    """The name, or ``Scan #<number>`` without one."""
+    parent_scan_id: uuid.UUID | None
+    """The scan whose files were edited to make this one, while it still exists."""
     source: ScanSource
     status: ScanStatus
     error: str | None
@@ -103,13 +113,21 @@ class ScanOut(BaseModel):
     created_by_agent_key_id: uuid.UUID | None
     summary: ScanSummaryOut | None = None
     """The latest baseline evaluation's figures; set in the scan list once evaluated."""
+    web_url: str | None = None
+    """The scan's page in the web app; set when one scan is returned, not in the list."""
 
     @classmethod
-    def of(cls, scan: Scan, figures: ScanFigures | None = None) -> ScanOut:
+    def of(
+        cls, scan: Scan, figures: ScanFigures | None = None, web_url: str | None = None
+    ) -> ScanOut:
         """Build from a row and, in the list, the scan's latest baseline figures."""
         return cls(
             id=scan.id,
             project_id=scan.project_id,
+            number=scan.number,
+            name=scan.name,
+            display_name=scan.display_name,
+            parent_scan_id=scan.parent_scan_id,
             source=scan.source,
             status=scan.status,
             error=scan.error,
@@ -121,7 +139,71 @@ class ScanOut(BaseModel):
             created_by_user_id=scan.created_by_user_id,
             created_by_agent_key_id=scan.created_by_agent_key_id,
             summary=ScanSummaryOut.of(figures),
+            web_url=web_url,
         )
+
+
+ScanName = Annotated[str | None, Field(max_length=200)]
+SourcePath = Annotated[str, Field(min_length=1, max_length=MAX_PATH_CHARS)]
+
+
+class ScanUpdateIn(StrictModel):
+    """A scan's new display name; ``null`` or blank goes back to ``Scan #<number>``."""
+
+    name: ScanName
+
+
+class SourceFileOut(BaseModel):
+    """One source file of a scan, as the parser reads it."""
+
+    path: str
+    """Path inside the archive, with ``/`` separators."""
+    size: int
+    """Size in bytes."""
+    editable: bool
+    """Small enough and UTF-8 text, so it can be shown and edited."""
+
+
+class ScanFilesOut(BaseModel):
+    """A scan's source files, or why there are none."""
+
+    scan_id: uuid.UUID
+    available: bool
+    """Whether the files can be read and edited."""
+    unavailable_reason: Literal["agent", "not_kept"] | None
+    """``agent``: the agent sent only the parsed result, never file contents; re-scan with
+    the agent instead. ``not_kept``: the project does not keep uploaded files, or no longer
+    has this scan's archive."""
+    keeps_uploads: bool
+    """Whether the project keeps uploaded files, so new uploads can be edited."""
+    editable_limit_bytes: int
+    """Largest file shown and edited as text."""
+    files: list[SourceFileOut]
+
+
+class SourceFileContentOut(BaseModel):
+    """The text of one source file."""
+
+    path: str
+    content: str
+
+
+class SourceFileIn(StrictModel):
+    """A file's new text. A path the scan does not have adds the file."""
+
+    path: SourcePath
+    content: Annotated[str, Field(max_length=EDITABLE_FILE_BYTES)]
+
+
+class ScanRevisionIn(StrictModel):
+    """Edits that make a new scan from an uploaded scan's files."""
+
+    changes: Annotated[list[SourceFileIn], Field(max_length=1000)] = Field(default_factory=list)
+    """Files to change or add."""
+    deleted: Annotated[list[SourcePath], Field(max_length=1000)] = Field(default_factory=list)
+    """Paths of files to leave out."""
+    name: ScanName = None
+    """A display name for the new scan; ``Scan #<number>`` without one."""
 
 
 @router.post(
@@ -133,13 +215,14 @@ class ScanOut(BaseModel):
 )
 async def upload(project_id: uuid.UUID, request: Request, ctx: Context) -> ScanOut:
     """Store the archive and queue its parse. Follow progress on ``/scans/{id}/events``."""
-    scan = await ScanService(ctx).upload(
+    service = ScanService(ctx)
+    scan = await service.upload(
         project_id,
         request.stream(),
         request.headers.get("content-type", ""),
         request.headers.get("content-length"),
     )
-    return ScanOut.of(scan)
+    return ScanOut.of(scan, web_url=await service.web_url(scan))
 
 
 @router.post(
@@ -153,11 +236,13 @@ async def upload(project_id: uuid.UUID, request: Request, ctx: Context) -> ScanO
     },
 )
 async def submit(project_id: uuid.UUID, request: Request, ctx: Context) -> ScanOut:
-    """Accept a gzip ``ParsedStack`` from an agent key of this project."""
-    scan = await ScanService(ctx).submit(
-        project_id, request.stream(), request.headers.get("content-length")
-    )
-    return ScanOut.of(scan)
+    """Accept a gzip ``ParsedStack`` from an agent key of this project.
+
+    ``web_url`` in the answer is the scan's page in the web app, for people to open.
+    """
+    service = ScanService(ctx)
+    scan = await service.submit(project_id, request.stream(), request.headers.get("content-length"))
+    return ScanOut.of(scan, web_url=await service.web_url(scan))
 
 
 @router.get("/projects/{project_id}/scans", summary="List scans")
@@ -173,14 +258,86 @@ async def list_scans(project_id: uuid.UUID, ctx: Context) -> list[ScanOut]:
 @router.get("/scans/{scan_id}", summary="Get a scan")
 async def get_scan(scan_id: uuid.UUID, ctx: Context) -> ScanOut:
     """Return one scan with its status and counts."""
-    return ScanOut.of(await ScanService(ctx).get(scan_id))
+    service = ScanService(ctx)
+    scan = await service.get(scan_id)
+    return ScanOut.of(scan, web_url=await service.web_url(scan))
+
+
+@router.patch("/scans/{scan_id}", summary="Rename a scan")
+async def rename_scan(scan_id: uuid.UUID, body: ScanUpdateIn, ctx: Context) -> ScanOut:
+    """Set the scan's display name (``scan.update``). The change is audited."""
+    service = ScanService(ctx)
+    scan = await service.rename(scan_id, body.name)
+    return ScanOut.of(scan, web_url=await service.web_url(scan))
 
 
 @router.delete("/scans/{scan_id}", status_code=204, summary="Delete a scan")
 async def delete_scan(scan_id: uuid.UUID, ctx: Context) -> Response:
-    """Delete a scan with its stack, scenarios and evaluations."""
+    """Delete a scan with its stack, scenarios, evaluations and kept upload.
+
+    Needs ``scan.delete``, or being the user who uploaded the scan while still holding
+    ``scan.create``. Scans edited from this one are kept. The change is audited.
+    """
     await ScanService(ctx).delete(scan_id)
     return Response(status_code=204)
+
+
+@router.get("/scans/{scan_id}/files", summary="List a scan's source files")
+async def list_files(scan_id: uuid.UUID, ctx: Context) -> ScanFilesOut:
+    """Return the files of an uploaded scan the parser reads (``scan.create``).
+
+    Files come from the scan's kept archive, read with the same safe extractor as the
+    parser. A scan from the agent has none: the agent never sends file contents.
+    """
+    service = ScanService(ctx)
+    found = await service.sources(scan_id)
+    return ScanFilesOut(
+        scan_id=found.scan.id,
+        available=found.unavailable is None,
+        unavailable_reason=found.unavailable,
+        keeps_uploads=await service.keeps_uploads(found.scan.project_id),
+        editable_limit_bytes=EDITABLE_FILE_BYTES,
+        files=[SourceFileOut(path=f.path, size=f.size, editable=f.editable) for f in found.files],
+    )
+
+
+@router.get(
+    "/scans/{scan_id}/files/content",
+    summary="Read a scan's source file",
+    responses={404: {"description": "No such file"}, 422: {"description": "Not editable"}},
+)
+async def file_content(
+    scan_id: uuid.UUID,
+    ctx: Context,
+    path: Annotated[str, Query(min_length=1, max_length=MAX_PATH_CHARS)],
+) -> SourceFileContentOut:
+    """Return one editable source file of an uploaded scan as text (``scan.create``)."""
+    return SourceFileContentOut(
+        path=path, content=await ScanService(ctx).source_file(scan_id, path)
+    )
+
+
+@router.post(
+    "/scans/{scan_id}/revisions",
+    status_code=202,
+    summary="Save edited files as a new scan",
+    responses={
+        409: {"description": "The scan's files are not kept, or it came from the agent"},
+        413: {"description": "The edited archive is too large"},
+    },
+)
+async def revise(scan_id: uuid.UUID, body: ScanRevisionIn, ctx: Context) -> ScanOut:
+    """Make a new scan from this scan's files with the edits applied (``scan.create``).
+
+    The new scan records this one as its parent and is parsed and evaluated through the
+    normal upload pipeline, so both results stay and can be compared. Follow progress on
+    ``/scans/{id}/events``.
+    """
+    service = ScanService(ctx)
+    scan = await service.revise(
+        scan_id, {c.path: c.content for c in body.changes}, body.deleted, body.name
+    )
+    return ScanOut.of(scan, web_url=await service.web_url(scan))
 
 
 def sse_body(source: AsyncIterator[ScanEvent]) -> AsyncIterator[bytes]:

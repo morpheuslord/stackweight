@@ -21,6 +21,8 @@ export const qk = {
   compare: (scanId: string, a: string, b: string, inputs: unknown) =>
     ["scans", scanId, "compare", a, b, inputs] as const,
   unknowns: (scanId: string) => ["scans", scanId, "unknowns"] as const,
+  scanFiles: (scanId: string) => ["scans", scanId, "files"] as const,
+  scanFile: (scanId: string, path: string) => ["scans", scanId, "files", path] as const,
   classSuggestion: (scanId: string, address: string, input: unknown) =>
     ["scans", scanId, "class-suggestion", address, input] as const,
   catalogOptions: (type: string, attribute: string) => ["catalog", type, attribute] as const,

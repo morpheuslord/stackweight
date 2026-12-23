@@ -8,10 +8,19 @@ const attr = (value: unknown, source: Schema<"Source"> = "code") => ({
   origin: { file: "main.tf", line: 3 },
 });
 
-export function scanOut(id: string, createdAt: string, status: Schema<"ScanStatus"> = "done") {
+export function scanOut(
+  id: string,
+  createdAt: string,
+  status: Schema<"ScanStatus"> = "done",
+  number = 1,
+) {
   return {
     id,
     project_id: "prj-1",
+    number,
+    name: null,
+    display_name: `Scan #${String(number)}`,
+    parent_scan_id: null,
     source: "upload" as const,
     status,
     error: null,

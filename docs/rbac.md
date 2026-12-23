@@ -51,6 +51,7 @@ check the code against, row by row.
 | `scan.create` | yes | yes | | yes | yes | |
 | `scan.delete` | yes | yes | | yes | | |
 | `scan.read` | yes | yes | | yes | yes | yes |
+| `scan.update` | yes | yes | | yes | yes | |
 | `scenario.write` | yes | yes | | yes | yes | |
 | `definitions.write` | yes | yes | | yes | yes | |
 | `benchmarks.import` | yes | yes | | yes | yes | |
@@ -69,6 +70,7 @@ Agent keys work on exactly one project and hold what their scopes give there:
 | --- | --- |
 | `scan.submit` (the default) | `scan.submit` |
 | `results.read` | `project.read`, `scan.read` (what a viewer reads) |
+| `scans.manage` | `scan.update`, `scan.delete` (rename and delete the project's scans) |
 
 A key chooses one or both scopes when it is created; keys made before scopes existed hold
 `scan.submit` only. A key that calls an endpoint of its own project that its scopes do not
@@ -85,6 +87,9 @@ answers 404. See the [agent guide](getting-started/agent.md).
   permissions; projects also carry `my_role`, the caller's effective project role. The web
   app uses them to show or hide controls and to label the role; the server still checks
   every request.
+- Renaming a scan needs `scan.update`. Deleting one needs `scan.delete`, or being the user
+  who uploaded it while still holding `scan.create`. Reading and editing a scan's source
+  files needs `scan.create`, since the files can hold values the results do not show.
 - Viewers can evaluate an unsaved scenario (`POST /scans/{scan_id}/evaluate` needs only
   `scan.read`); saving one needs `scenario.write`.
 

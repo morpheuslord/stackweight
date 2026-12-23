@@ -14,6 +14,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -27,6 +28,7 @@ class Scan(Keyed, Base):
     """One ingestion of a project's stack, from an upload or the agent."""
 
     __tablename__ = "scans"
+    __table_args__ = (UniqueConstraint("project_id", "number"),)
 
     project_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
@@ -46,6 +48,19 @@ class Scan(Keyed, Base):
     created_by_agent_key_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("agent_keys.id", ondelete="SET NULL")
     )
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    """The scan's number within its project, from 1; kept when other scans are deleted."""
+    name: Mapped[str | None] = mapped_column(String(200))
+    """A display name; ``None`` shows as ``Scan #<number>``."""
+    parent_scan_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("scans.id", ondelete="SET NULL"), index=True
+    )
+    """The scan whose files were edited to make this one, for a revision."""
+
+    @property
+    def display_name(self) -> str:
+        """The name, or ``Scan #<number>`` without one."""
+        return self.name or f"Scan #{self.number}"
 
 
 class ParsedStackRecord(Keyed, Base):
