@@ -37,6 +37,9 @@ x-server-environment: &server-environment
   # SMTP_PASSWORD_FILE: /run/secrets/smtp_password
   # RESEND_API_KEY_FILE: /run/secrets/resend_api_key
   # GCP_PRICING_API_KEY_FILE: /run/secrets/gcp_pricing_api_key
+  # Optional AI explanations: a default API key for AI_PROVIDER (see .env.example). Most
+  # setups enter the key in Admin settings instead. Docs: docs/deploy/ai-explanations.md
+  # AI_API_KEY_FILE: /run/secrets/ai_api_key
 
 x-server-secrets: &server-secrets
   - database_url
@@ -46,6 +49,7 @@ x-server-secrets: &server-secrets
   # - smtp_password
   # - resend_api_key
   # - gcp_pricing_api_key
+  # - ai_api_key
 
 services:
   postgres:
@@ -176,6 +180,16 @@ services:
       server:
         condition: service_healthy
 
+  # Optional: Ollama for AI explanations without a hosted provider. Uncomment, then set
+  # AI_PROVIDER=ollama and AI_BASE_URL=http://ollama:11434 (or pick Ollama in Admin settings)
+  # and pull a model: docker compose exec ollama ollama pull llama3.1:8b
+  # ollama:
+  #   image: ollama/ollama:latest
+  #   restart: unless-stopped
+  #   volumes:
+  #     - ollama-data:/root/.ollama
+  #   networks: [frontend]
+
   web:
     image: ${STACKWEIGHT_WEB_IMAGE:-ghcr.io/morpheuslord/stackweight-web}:${STACKWEIGHT_VERSION:-latest}
     build:
@@ -235,6 +249,7 @@ volumes:
   uploads:
   caddy-data:
   caddy-config:
+  # ollama-data:
 
 secrets:
   postgres_password:
@@ -257,3 +272,5 @@ secrets:
   #   file: ./secrets/resend_api_key
   # gcp_pricing_api_key:
   #   file: ./secrets/gcp_pricing_api_key
+  # ai_api_key:
+  #   file: ./secrets/ai_api_key

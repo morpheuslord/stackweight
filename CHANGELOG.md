@@ -50,6 +50,24 @@ for Python packaging. The first development release is 1.0.0.dev1.
   fixtures, with made-up ap-south-1 prices. A parity test requires both to give the same
   resources, links, placement, priced attributes and estimate (370.63 USD per month with
   the fixture prices), with and without usage figures.
+- Optional AI explanations of computed results, off by default. A superadmin picks
+  OpenRouter, Anthropic, OpenAI or Ollama in Admin settings (new AI tab: provider, model
+  from the provider's list, API key or Ollama base URL, on/off, Send test prompt), and each
+  organisation turns them on in its settings (`ai_explanations`). The scan workspace's
+  Inspector then has Explain buttons for the Load, Cost, Bottlenecks and Division views and
+  the selected resource, an "Ask about this scan" box, and a "What gets sent" preview shown
+  before the first call. Only computed results are sent (addresses, types, regions, size
+  classes, links, costs, utilisation, bottlenecks, division, unpriced reasons), never file
+  contents, other attribute values, secrets or emails. New endpoints: `GET`/`PUT
+  /admin/ai`, `POST /admin/ai/models`, `POST /admin/ai/test`, `GET /scans/{id}/ai-status`,
+  `POST /scans/{id}/explain/preview` and `POST /scans/{id}/explain`. Keys are sealed with
+  `SECRET_KEY_ENCRYPTION` and only their last four characters are shown; calls are time
+  limited, token capped and rate limited per person; logs keep only provider, model, token
+  counts and duration; setting changes and tests are audited. New optional settings
+  `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY` (or `_FILE`), `AI_BASE_URL`,
+  `AI_TIMEOUT_SECONDS`, `AI_MAX_OUTPUT_TOKENS` and `AI_REQUESTS_PER_HOUR` seed the default;
+  the Komodo and Docker Compose files and the docs (Deploy, AI explanations; Explain results
+  with AI) cover them, including which hosts the API container must reach.
 
 - Every unpriced part of an estimate says why in a plain sentence. Evaluation responses
   (`POST /scenarios/{id}/evaluate`, `POST /scans/{id}/evaluate`, `GET /evaluations/{id}` and

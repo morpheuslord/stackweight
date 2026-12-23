@@ -239,6 +239,8 @@ from it.
 | Benchmarks: library with sources, this project's entries, import of pgbench, sysbench, k6 and JMeter output | `/{org}/p/{project}/benchmarks` | API. Read output is checked in the browser first; on save the server reads it again and stores its own entries. |
 | Instance administration: price snapshot status, refresh and snapshot import | `/admin` (superadmins, from the account menu) | API (`GET /pricing/status`, `POST /pricing/refresh`, `POST /pricing/import`) |
 | Instance administration: users and organisations | `/admin`, Users and Organisations tabs | API (`GET /admin/users`, `PATCH /admin/users/{user_id}`, `GET /admin/orgs`) |
+| Instance administration: AI explanations (provider, model, key, test prompt) | `/admin`, AI tab | API (`GET`/`PUT /admin/ai`, `POST /admin/ai/models`, `POST /admin/ai/test`) |
+| Explain with AI, under the scan workspace's inspector | `/{org}/p/{project}/scans/{scan}` | API (`GET /scans/{id}/ai-status`, `POST /scans/{id}/explain/preview`, `POST /scans/{id}/explain`). Off until an administrator sets up a provider and the organisation turns it on; see [Explain results with AI](ai-explanations.md). |
 
 ## Load results in the workspace
 

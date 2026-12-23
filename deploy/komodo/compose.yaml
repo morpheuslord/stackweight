@@ -44,6 +44,14 @@ x-server-environment: &server-environment
   SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   SMTP_SECURITY: ${SMTP_SECURITY:-}
   RESEND_API_KEY: ${RESEND_API_KEY:-}
+  # Optional AI explanations, off by default and usually set up in Admin settings, AI; these
+  # only seed the first default. Only the server container calls the provider. See
+  # docs/deploy/ai-explanations.md.
+  AI_PROVIDER: ${AI_PROVIDER:-}
+  AI_MODEL: ${AI_MODEL:-}
+  AI_API_KEY: ${AI_API_KEY:-}
+  AI_BASE_URL: ${AI_BASE_URL:-}
+  AI_REQUESTS_PER_HOUR: ${AI_REQUESTS_PER_HOUR:-30}
 
 services:
   postgres:
