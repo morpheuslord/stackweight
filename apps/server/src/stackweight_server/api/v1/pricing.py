@@ -1,14 +1,29 @@
-"""Price snapshots: status for signed-in users, refresh and import for instance admins."""
+"""Price snapshots: status for signed-in users, refresh and import for instance admins.
+
+The price library (``/pricing/library``, ``/pricing/coverage``, ``/pricing/search``) is for
+instance admins; ``/pricing/rows/{provider}/{sku}`` is for every signed-in user, so a line
+item can show the price row it was priced with.
+"""
 
 from __future__ import annotations
 
+import uuid
 from typing import Annotated, Any, Final
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Path, Query, Request
 from pydantic import BaseModel, Field
 
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.schemas import StrictModel
+from stackweight_server.db.models.enums import PriceTerm
+from stackweight_server.services.price_library import (
+    MAX_LIMIT,
+    CoverageOut,
+    LibraryOut,
+    PriceLibraryService,
+    PriceRowsOut,
+    PriceSearchOut,
+)
 from stackweight_server.services.pricing import (
     PROVIDERS,
     PricingService,
@@ -69,3 +84,70 @@ async def import_snapshot(
         request.stream(), request.headers.get("content-length"), force=force
     )
     return QueuedOut(job_ids=[job])
+
+
+@router.get("/pricing/library", summary="Price library: every kept snapshot")
+async def library(ctx: Context) -> LibraryOut:
+    """Return each provider's kept snapshots, the refresh schedule and the disk used."""
+    return await PriceLibraryService(ctx).library()
+
+
+@router.get("/pricing/coverage", summary="Price library: what a snapshot covers")
+async def coverage(
+    ctx: Context,
+    provider: Provider,
+    snapshot_id: Annotated[
+        uuid.UUID | None, Query(description="Defaults to the active snapshot.")
+    ] = None,
+) -> CoverageOut:
+    """Return a snapshot's rows by service and by region."""
+    return await PriceLibraryService(ctx).coverage(provider, snapshot_id)
+
+
+@router.get(
+    "/pricing/search",
+    summary="Price library: search price rows",
+    responses={422: {"description": "Too broad, or it ran longer than five seconds"}},
+)
+async def search(
+    ctx: Context,
+    provider: Provider,
+    snapshot_id: Annotated[
+        uuid.UUID | None, Query(description="Defaults to the active snapshot.")
+    ] = None,
+    service: Annotated[str | None, Query(max_length=128)] = None,
+    region: Annotated[str | None, Query(max_length=64)] = None,
+    sku: Annotated[str | None, Query(max_length=255)] = None,
+    q: Annotated[
+        str | None,
+        Query(max_length=100, description="Text in the SKU or any attribute."),
+    ] = None,
+    term: PriceTerm | None = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
+    cursor: Annotated[str | None, Query(max_length=600)] = None,
+) -> PriceSearchOut:
+    """Return a page of price rows, ordered by SKU. Needs a service, a region or a SKU."""
+    return await PriceLibraryService(ctx).search(
+        provider=provider,
+        snapshot_id=snapshot_id,
+        service=service,
+        region=region,
+        sku=sku,
+        q=q,
+        term=term,
+        limit=limit,
+        cursor=cursor,
+    )
+
+
+@router.get("/pricing/rows/{provider}/{sku}", summary="The price rows of one SKU")
+async def rows(
+    ctx: Context,
+    provider: Provider,
+    sku: Annotated[str, Path(max_length=255)],
+    snapshot_id: Annotated[
+        uuid.UUID | None, Query(description="Defaults to the active snapshot.")
+    ] = None,
+) -> PriceRowsOut:
+    """Return each tier of one SKU in a snapshot; for every signed-in user."""
+    return await PriceLibraryService(ctx).rows(provider, sku, snapshot_id)

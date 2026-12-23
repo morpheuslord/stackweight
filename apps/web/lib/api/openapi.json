@@ -6789,6 +6789,444 @@
         }
       }
     },
+    "/api/v1/pricing/library": {
+      "get": {
+        "tags": [
+          "pricing"
+        ],
+        "summary": "Price library: every kept snapshot",
+        "description": "Return each provider's kept snapshots, the refresh schedule and the disk used.",
+        "operationId": "library_api_v1_pricing_library_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pricing/coverage": {
+      "get": {
+        "tags": [
+          "pricing"
+        ],
+        "summary": "Price library: what a snapshot covers",
+        "description": "Return a snapshot's rows by service and by region.",
+        "operationId": "coverage_api_v1_pricing_coverage_get",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "aws",
+                "azure",
+                "gcp"
+              ],
+              "type": "string",
+              "title": "Provider"
+            }
+          },
+          {
+            "name": "snapshot_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Defaults to the active snapshot.",
+              "title": "Snapshot Id"
+            },
+            "description": "Defaults to the active snapshot."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pricing/search": {
+      "get": {
+        "tags": [
+          "pricing"
+        ],
+        "summary": "Price library: search price rows",
+        "description": "Return a page of price rows, ordered by SKU. Needs a service, a region or a SKU.",
+        "operationId": "search_api_v1_pricing_search_get",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "aws",
+                "azure",
+                "gcp"
+              ],
+              "type": "string",
+              "title": "Provider"
+            }
+          },
+          {
+            "name": "snapshot_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Defaults to the active snapshot.",
+              "title": "Snapshot Id"
+            },
+            "description": "Defaults to the active snapshot."
+          },
+          {
+            "name": "service",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Service"
+            }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Region"
+            }
+          },
+          {
+            "name": "sku",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sku"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Text in the SKU or any attribute.",
+              "title": "Q"
+            },
+            "description": "Text in the SKU or any attribute."
+          },
+          {
+            "name": "term",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PriceTerm"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Term"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 600
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceSearchOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pricing/rows/{provider}/{sku}": {
+      "get": {
+        "tags": [
+          "pricing"
+        ],
+        "summary": "The price rows of one SKU",
+        "description": "Return each tier of one SKU in a snapshot; for every signed-in user.",
+        "operationId": "rows_api_v1_pricing_rows__provider___sku__get",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "aws",
+                "azure",
+                "gcp"
+              ],
+              "type": "string",
+              "title": "Provider"
+            }
+          },
+          {
+            "name": "sku",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "title": "Sku"
+            }
+          },
+          {
+            "name": "snapshot_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Defaults to the active snapshot.",
+              "title": "Snapshot Id"
+            },
+            "description": "Defaults to the active snapshot."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceRowsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/users": {
       "get": {
         "tags": [
@@ -9619,6 +10057,111 @@
         "title": "Coverage",
         "description": "How much of the stack is priced.\n\nAttributes:\n    counts: Resources per state; every state is present.\n    unpriced_reasons: Unpriced resources per :class:`UnpricedReason` value.\n    score: ``(priced + priced_with_assumptions + free) / (total - excluded)``; 1.0 when\n        every resource is excluded or there are none."
       },
+      "CoverageCountOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "rows",
+          "count"
+        ],
+        "title": "CoverageCountOut",
+        "description": "Rows of one service or region."
+      },
+      "CoverageOut": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "aws",
+              "azure",
+              "gcp"
+            ],
+            "title": "Provider"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Snapshot Id"
+          },
+          "row_count": {
+            "type": "integer",
+            "title": "Row Count"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageCountOut"
+            },
+            "type": "array",
+            "title": "Services"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageCountOut"
+            },
+            "type": "array",
+            "title": "Regions"
+          },
+          "regions_limit": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regions Limit"
+          },
+          "missing_regions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Regions"
+          },
+          "estimated_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "snapshot_id",
+          "row_count",
+          "services",
+          "regions",
+          "regions_limit",
+          "missing_regions",
+          "estimated_bytes"
+        ],
+        "title": "CoverageOut",
+        "description": "What one snapshot holds, by service and by region."
+      },
       "DefinitionSetCreateIn": {
         "properties": {
           "name": {
@@ -9994,6 +10537,30 @@
         ],
         "title": "Dimension",
         "description": "Capacity dimensions that operations put demand on and benchmarks give capacity for."
+      },
+      "DiskOut": {
+        "properties": {
+          "table_bytes": {
+            "type": "integer",
+            "title": "Table Bytes"
+          },
+          "index_bytes": {
+            "type": "integer",
+            "title": "Index Bytes"
+          },
+          "total_bytes": {
+            "type": "integer",
+            "title": "Total Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "table_bytes",
+          "index_bytes",
+          "total_bytes"
+        ],
+        "title": "DiskOut",
+        "description": "Disk used by the ``prices`` table."
       },
       "DisplayCurrency-Input": {
         "properties": {
@@ -11158,6 +11725,36 @@
           }
         ]
       },
+      "LibraryOut": {
+        "properties": {
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderLibraryOut"
+            },
+            "type": "array",
+            "title": "Providers"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/ScheduleOut"
+          },
+          "keep_snapshots": {
+            "type": "integer",
+            "title": "Keep Snapshots"
+          },
+          "disk": {
+            "$ref": "#/components/schemas/DiskOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "providers",
+          "schedule",
+          "keep_snapshots",
+          "disk"
+        ],
+        "title": "LibraryOut",
+        "description": "Everything the Pulls section of the Prices page shows."
+      },
       "LineItem": {
         "properties": {
           "address": {
@@ -12183,6 +12780,208 @@
         "title": "Placement",
         "description": "Where a resource runs: region, zone, network and subnet, each with provenance."
       },
+      "PriceRowOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Snapshot Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "sku": {
+            "type": "string",
+            "title": "Sku"
+          },
+          "region": {
+            "type": "string",
+            "title": "Region"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "usd_per_unit": {
+            "type": "string",
+            "title": "Usd Per Unit"
+          },
+          "tier_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier Start"
+          },
+          "tier_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier End"
+          },
+          "term": {
+            "$ref": "#/components/schemas/PriceTerm"
+          },
+          "effective_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective From"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "usage_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usage Type"
+          },
+          "key_attributes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Key Attributes"
+          },
+          "attributes": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Attributes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "snapshot_id",
+          "provider",
+          "service",
+          "sku",
+          "region",
+          "unit",
+          "usd_per_unit",
+          "tier_start",
+          "tier_end",
+          "term",
+          "effective_from",
+          "description",
+          "usage_type",
+          "key_attributes",
+          "attributes"
+        ],
+        "title": "PriceRowOut",
+        "description": "One price row."
+      },
+      "PriceRowsOut": {
+        "properties": {
+          "snapshot": {
+            "$ref": "#/components/schemas/SnapshotOut"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PriceRowOut"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot",
+          "rows"
+        ],
+        "title": "PriceRowsOut",
+        "description": "The rows of one SKU (one per tier) and the snapshot they belong to."
+      },
+      "PriceSearchOut": {
+        "properties": {
+          "snapshot_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Snapshot Id"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PriceRowOut"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "title": "Elapsed Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot_id",
+          "rows",
+          "next_cursor",
+          "elapsed_ms"
+        ],
+        "title": "PriceSearchOut",
+        "description": "A page of price rows, ordered by SKU."
+      },
+      "PriceTerm": {
+        "type": "string",
+        "enum": [
+          "on_demand",
+          "reserved",
+          "savings_plan",
+          "spot"
+        ],
+        "title": "PriceTerm",
+        "description": "Purchase term of a price row."
+      },
       "PricingAdjustments-Input": {
         "properties": {
           "discount_pct": {
@@ -12570,6 +13369,97 @@
         "type": "object",
         "title": "ProjectUpdateIn",
         "description": "Changes to a project. Settings not listed keep their value."
+      },
+      "ProviderLibraryOut": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "aws",
+              "azure",
+              "gcp"
+            ],
+            "title": "Provider"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "configured": {
+            "type": "boolean",
+            "title": "Configured"
+          },
+          "not_configured": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Configured"
+          },
+          "regions_limit": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regions Limit"
+          },
+          "active": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotDetailOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "running": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotDetailOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "snapshots": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotDetailOut"
+            },
+            "type": "array",
+            "title": "Snapshots"
+          },
+          "estimated_bytes": {
+            "type": "integer",
+            "title": "Estimated Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "source",
+          "configured",
+          "not_configured",
+          "regions_limit",
+          "active",
+          "running",
+          "snapshots",
+          "estimated_bytes"
+        ],
+        "title": "ProviderLibraryOut",
+        "description": "One provider's snapshots."
       },
       "ProviderName": {
         "type": "string",
@@ -13699,6 +14589,35 @@
         "title": "ScenarioSpec",
         "description": "What a scenario changes. Every field is optional; an empty spec is the baseline.\n\nAttributes:\n    overrides: New attribute values per resource address. Placement fields (``region``,\n        ``zone``, ``network_id``, ``subnet_id``) can be overridden too.\n    toggles: ``false`` switches a resource off (excluded); ``true`` keeps it on.\n    added_resources: Resources added by the scenario; their addresses start with\n        ``added.``.\n    attribute_fills: Values for unknown attributes per address. ``count`` on a placeholder\n        instance (``aws_instance.api[*]``) makes that many instances.\n    variable_fills: Values for unknown variables; they fill every attribute whose unknown\n        record names the variable.\n    load_inputs: Driver values and peak factor for the load engine.\n    pricing: Discounts, commitments and range; the project's settings when ``None``.\n    definition_set_version_id: The definition set version the load engine uses."
       },
+      "ScheduleOut": {
+        "properties": {
+          "cron": {
+            "type": "string",
+            "title": "Cron"
+          },
+          "timezone": {
+            "type": "string",
+            "const": "UTC",
+            "title": "Timezone",
+            "default": "UTC"
+          },
+          "next_runs": {
+            "items": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "type": "array",
+            "title": "Next Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cron",
+          "next_runs"
+        ],
+        "title": "ScheduleOut",
+        "description": "When the scheduler next downloads prices."
+      },
       "SessionOut": {
         "properties": {
           "user": {
@@ -13730,6 +14649,116 @@
           "environment",
           "default"
         ]
+      },
+      "SnapshotDetailOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SnapshotStatus"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "activated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activated At"
+          },
+          "row_count": {
+            "type": "integer",
+            "title": "Row Count"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure"
+          },
+          "stalled": {
+            "type": "boolean",
+            "title": "Stalled"
+          },
+          "forced": {
+            "type": "boolean",
+            "title": "Forced"
+          },
+          "services": {
+            "type": "integer",
+            "title": "Services"
+          },
+          "estimated_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "provider",
+          "status",
+          "source",
+          "started_at",
+          "activated_at",
+          "row_count",
+          "origin",
+          "finished_at",
+          "failure",
+          "stalled",
+          "forced",
+          "services",
+          "estimated_bytes"
+        ],
+        "title": "SnapshotDetailOut",
+        "description": "A snapshot with what the Prices page shows about it."
       },
       "SnapshotOut": {
         "properties": {

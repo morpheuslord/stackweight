@@ -12,6 +12,23 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Added
 
+- Price library in Admin > Prices. Pulls: each provider's active snapshot (rows, when and
+  from which official source it was pulled, snapshot id, services, estimated disk use,
+  `PRICING_REGIONS` limit), a pull in progress, the last failed pull with its reason in plain
+  words, a Pull now button per provider (audited, disabled while a pull runs), the next
+  scheduled pull from `PRICING_REFRESH_CRON` in UTC and the viewer's time, and every kept
+  snapshot. Coverage: rows per service and per region of the active snapshot, with the
+  regions `PRICING_REGIONS` names that came back empty. Search: price rows by provider and
+  service, region or SKU, narrowed by attribute text and term, 50 a page, stopped after five
+  seconds. New endpoints `GET /pricing/library`, `/pricing/coverage` and `/pricing/search`
+  for instance administrators, and `GET /pricing/rows/{provider}/{sku}` for every signed-in
+  user.
+- Price used: each priced cost line in the Inspector shows the price row it was priced with
+  (SKU, price per unit, snapshot, pull date); superadmins can open the row on the Prices
+  page.
+- A hash index on the price SKU (migration 0008), so one row is found without reading a whole
+  snapshot, and per-service-and-region row counts recorded with each new snapshot.
+
 - Always-free allowances. Each provider's catalog has a `free_allowances.yaml` with what
   every account gets free each month (for AWS: CloudFront 1 TB and 10 million requests, 100
   GB of internet egress, SQS and SNS 1 million requests, CloudWatch Logs 5 GB, Lambda 1

@@ -324,6 +324,10 @@ attribute, and holds at most 1,000 values (`truncated` says when there were more
 | `GET /pricing/status` | session | Active and latest snapshot per provider |
 | `POST /pricing/refresh` | `instance.pricing.refresh` | Queue a download for the listed providers (`{"providers": ["aws"], "force": false}`) |
 | `POST /pricing/import?force=false` | `instance.pricing.refresh` | Upload a snapshot file (gzip) and queue its import |
+| `GET /pricing/library` | `instance.pricing.refresh` | Every kept snapshot per provider (source, state, plain failure reason, rows, estimated disk), the refresh schedule's next runs and the table's disk use |
+| `GET /pricing/coverage?provider=aws` | `instance.pricing.refresh` | Rows of a snapshot (the active one, or `snapshot_id`) by service and by region, and the regions `PRICING_REGIONS` names that have no rows |
+| `GET /pricing/search?provider=aws&service=&region=&sku=&q=&term=&limit=50&cursor=` | `instance.pricing.refresh` | Price rows ordered by SKU; needs a service, a region or a SKU; `next_cursor` gives the next page; stopped after five seconds (422 `search_timeout`) |
+| `GET /pricing/rows/{provider}/{sku}?snapshot_id=` | session | Every tier of one SKU in a snapshot: the price a line item was priced with. Open to every signed-in user, since price rows are the providers' public prices |
 
 ### Instance administration
 

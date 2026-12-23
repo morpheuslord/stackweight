@@ -175,3 +175,11 @@ def test_catalog_services_lists_price_services() -> None:
     services = catalog_services(Catalog.load_builtin(), "aws")
     assert "AmazonEC2" in services
     assert all(isinstance(s, str) and s for s in services)
+
+
+def test_activation_records_rows_per_service_and_region(settings: Settings) -> None:
+    items = [*rows(3), *rows(2, service="AmazonS3")]
+    _service(settings).refresh("aws", FakeFetcher(items), services={"AmazonEC2", "AmazonS3"})
+    with psycopg.connect(settings.database_url_sync) as conn:
+        meta = conn.execute("SELECT meta FROM price_snapshots").fetchone()[0]  # type: ignore[index]
+    assert meta["region_rows"] == {"AmazonEC2": {"us-east-1": 3}, "AmazonS3": {"us-east-1": 2}}

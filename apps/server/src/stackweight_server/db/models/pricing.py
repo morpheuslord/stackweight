@@ -60,6 +60,8 @@ class Price(Keyed, Base):
             "region",
             text("(attributes ->> 'productFamily')"),
         ),
+        # One row by SKU, for the Admin > Prices page and a line item's "Price used".
+        Index("ix_prices_sku", "sku", postgresql_using="hash"),
     )
 
     snapshot_id: Mapped[uuid.UUID] = mapped_column(

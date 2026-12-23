@@ -137,7 +137,7 @@ to draw says why in a sentence instead of drawing an empty frame.
 
 ![Sign in, with a section drawing of load on a stack.](../assets/screenshots/sign-in-light.png)
 
-![Instance administration: price snapshot status per provider, refresh and import.](../assets/screenshots/admin-dark.png)
+![Instance administration: the price library with each provider's pull, coverage and search.](../assets/screenshots/admin-dark.png)
 
 ### Refreshing the screenshots
 
@@ -237,7 +237,8 @@ from it.
 | Scan workspace: diagram, lenses, inspector, drivers, charts, coverage, scenarios, compare and export | `/{org}/p/{project}/scans/{scan}` | API. Load lenses and charts need a definition set; without one the evaluation prices cost only. |
 | Definitions editor | `/{org}/p/{project}/definitions` | API. Opens the project's default set, or the most recently changed one. A project without a set starts empty and the first save creates it. |
 | Benchmarks: library with sources, this project's entries, import of pgbench, sysbench, k6 and JMeter output | `/{org}/p/{project}/benchmarks` | API. Read output is checked in the browser first; on save the server reads it again and stores its own entries. |
-| Instance administration: price snapshot status, refresh and snapshot import | `/admin` (superadmins, from the account menu) | API (`GET /pricing/status`, `POST /pricing/refresh`, `POST /pricing/import`) |
+| Instance administration: price library (pulls, Pull now, coverage, search) and snapshot import | `/admin`, Prices tab (superadmins, from the account menu) | API (`GET /pricing/library`, `GET /pricing/coverage`, `GET /pricing/search`, `POST /pricing/refresh`, `POST /pricing/import`) |
+| Price used, under each priced cost line in the Inspector | `/{org}/p/{project}/scans/{scan}` | API (`GET /pricing/rows/{provider}/{sku}`) |
 | Instance administration: users and organisations | `/admin`, Users and Organisations tabs | API (`GET /admin/users`, `PATCH /admin/users/{user_id}`, `GET /admin/orgs`) |
 | Instance administration: AI explanations (provider, model, key, test prompt) | `/admin`, AI tab | API (`GET`/`PUT /admin/ai`, `POST /admin/ai/models`, `POST /admin/ai/test`) |
 | Explain with AI, under the scan workspace's inspector | `/{org}/p/{project}/scans/{scan}` | API (`GET /scans/{id}/ai-status`, `POST /scans/{id}/explain/preview`, `POST /scans/{id}/explain`). Off until an administrator sets up a provider and the organisation turns it on; see [Explain results with AI](ai-explanations.md). |
@@ -300,13 +301,43 @@ entries replace library entries for the same configuration and dimension in this
 
 ## Instance administration
 
-Superadmins see Instance administration in the account menu. The Pricing tab shows, per
-provider, the snapshot prices are answered from (row count, when it was activated) and the
-latest load attempt when it differs, for example a refresh that failed validation. Refresh
-from the providers queues a download on the pricing worker; skip the row count check only
-when a large change in a provider's catalogue is expected. Import a snapshot file builds
-prices on an instance without internet access, from a file written by
-`stackweight pricing snapshot` elsewhere.
+Superadmins see Instance administration in the account menu. The Prices tab is the price
+library: what this installation has pulled from each provider and what it holds.
+
+### Prices page
+
+Prices are never bundled with Stackweight. Each installation pulls them from the providers'
+official sources: the AWS Price List bulk files, the Azure Retail Prices API and the Google
+Cloud Billing Catalog API (with a key in `GCP_PRICING_API_KEY`). The scheduler pulls every
+configured provider on `PRICING_REFRESH_CRON` (UTC) and when it first starts.
+
+- **Pulls.** One card per provider: the active snapshot (rows, when it was pulled, its source
+  and id, services, disk used, and whether `PRICING_REGIONS` limits the regions), a pull in
+  progress, the last failed pull with the reason in plain words, and **Pull now**, which
+  queues a pull of that provider on the pricing worker and is disabled while one runs. A pull
+  replaces the active prices only when it passes the row count check, so a failed or partial
+  download never replaces good prices. The line above the cards gives the next scheduled
+  pull in UTC and in your own time. Kept snapshots lists every snapshot kept per provider
+  (`PRICING_KEEP_SNAPSHOTS`), newest first. The worker does not report how far a pull has
+  got; the page checks again every 10 seconds while one runs.
+- **Coverage.** For the active snapshot of a provider: rows per service and per region, and
+  the disk the prices take with their indexes. When `PRICING_REGIONS` is set, a warning
+  names the regions pulled and any of them that came back empty. Choose a service or region
+  to search its prices.
+- **Search prices.** Give the provider and a service, a region or a SKU; then narrow by text
+  in any attribute (such as `m6i.large` or `NatGateway-Bytes`) and by term. Each row shows
+  the SKU, the description and usage type, the price per unit, the tier, the term, the date
+  it took effect and the key attributes, with every attribute under All attributes. Results
+  come 50 at a time. A search stops after five seconds; on the full AWS table a service and
+  region search takes tens of milliseconds and a SKU lookup under one millisecond.
+- **Pull with options** pulls several providers at once or skips the row count check, for
+  when a large change in a provider's price list is expected. **Import a snapshot file**
+  loads prices on an instance without internet access, from a file written by
+  `stackweight pricing snapshot` elsewhere.
+
+In a scan workspace, each priced cost line in the Inspector has **Price used**: the SKU, the
+price per unit, the snapshot and the day it was pulled. Anyone who can see the scan can open
+it; superadmins also get **Open in Prices**, which opens that row in the search.
 
 The Users tab lists every account with its organisations, two-step sign-in and instance role.
 Disable signs a person out and blocks sign-in until you enable them again; Make admin and

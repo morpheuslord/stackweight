@@ -10,7 +10,9 @@ A load runs in this order:
    unless ``force`` is set, because a half-downloaded price list would otherwise replace a
    good one.
 4. In the same transaction the new snapshot becomes ``active`` and the previous one
-   ``superseded``. Readers see either the old prices or the new ones, never a mix.
+   ``superseded``. Its ``meta`` records the rows per service and per service and region,
+   which the Admin > Prices page shows. Readers see either the old prices or the new
+   ones, never a mix.
 5. Snapshots beyond ``keep`` for the provider are deleted with their rows.
 6. After the commit the table is analysed, so the planner knows about the new rows.
 
@@ -194,13 +196,14 @@ class SnapshotService:
             )
             conn.commit()
             try:
-                counts = self._copy(conn, snapshot_id, provider, rows)
+                regions: Counter[tuple[str, str]] = Counter()
+                counts = self._copy(conn, snapshot_id, provider, rows, regions)
                 previous = self._active_counts(conn, provider)
                 problems = [] if force else row_count_problems(previous, counts)
                 if problems:
                     raise SnapshotRejected(snapshot_id, problems)
                 total = sum(counts.values())
-                self._activate(conn, snapshot_id, provider, total, counts, force=force)
+                self._activate(conn, snapshot_id, provider, total, counts, regions, force=force)
                 pruned = self._prune(conn, provider)
                 conn.commit()
             except BaseException as exc:
@@ -223,8 +226,10 @@ class SnapshotService:
         snapshot_id: uuid.UUID,
         provider: str,
         rows: Iterable[PriceRow],
+        regions: Counter[tuple[str, str]] | None = None,
     ) -> Counter[str]:
         counts: Counter[str] = Counter()
+        by_region: Counter[tuple[str, str]] = Counter() if regions is None else regions
         statement = f"COPY prices ({', '.join(_COLUMNS)}) FROM STDIN"
         iterator: Iterator[PriceRow] = iter(rows)
         while batch := list(islice(iterator, self._batch)):
@@ -251,6 +256,7 @@ class SnapshotService:
                         )
                     )
                     counts[row.service] += 1
+                    by_region[row.service, row.region] += 1
         return counts
 
     @staticmethod
@@ -286,9 +292,13 @@ class SnapshotService:
         provider: str,
         total: int,
         counts: Counter[str],
+        regions: Counter[tuple[str, str]],
         *,
         force: bool,
     ) -> None:
+        coverage: dict[str, dict[str, int]] = {}
+        for (service, region), n in sorted(regions.items()):
+            coverage.setdefault(service, {})[region] = n
         conn.execute(
             "UPDATE price_snapshots SET status = 'superseded', updated_at = now() "
             "WHERE provider = %s AND status = 'active'",
@@ -299,7 +309,13 @@ class SnapshotService:
             "updated_at = now(), row_count = %s, meta = meta || %s WHERE id = %s",
             [
                 total,
-                Jsonb({"service_rows": dict(sorted(counts.items())), "forced": force}),
+                Jsonb(
+                    {
+                        "service_rows": dict(sorted(counts.items())),
+                        "region_rows": coverage,
+                        "forced": force,
+                    }
+                ),
                 snapshot_id,
             ],
         )
