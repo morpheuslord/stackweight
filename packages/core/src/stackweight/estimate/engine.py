@@ -30,6 +30,7 @@ from stackweight.catalog.expansions import cost_carrier
 from stackweight.catalog.schema import CostComponent, CostModel
 from stackweight.estimate.account import AccountPricing
 from stackweight.estimate.adjustments import PricingAdjustments
+from stackweight.estimate.alternatives import alternatives
 from stackweight.estimate.commitments import commitment_components
 from stackweight.estimate.components import (
     ComponentRequest,
@@ -188,6 +189,8 @@ class EstimateEngine:
         components.extend(commitment_components(components, adjustments.commitments, self._prices))
         components.extend(discount_components(components, adjustments.discount_pct))
         components.sort(key=_order)
+        line_items = [pc.item for pc in components]
+        offered = alternatives(graph, usage, line_items, self._catalog, excluded)
         totals = compute_totals(components)
         usd_range = cost_range(components, adjustments, allowances)
         display = (
@@ -199,7 +202,8 @@ class EstimateEngine:
             pc.provider: pc.item.snapshot_id for pc in components if pc.item.snapshot_id is not None
         }
         return Estimate(
-            line_items=[pc.item for pc in components],
+            line_items=line_items,
+            alternatives=offered,
             resource_states=states,
             resource_reasons=reasons,
             totals=totals,

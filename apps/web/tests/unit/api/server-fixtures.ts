@@ -249,6 +249,7 @@ export function evaluationOut(totalUsd: string, dbUsd: string): Schema<"Evaluati
       range_usd: [String(Number(totalUsd) * 0.9), String(Number(totalUsd) * 1.2)],
       snapshot_ids: { aws: "snap-1" },
       display: null,
+      alternatives: [],
     },
     load: null,
     sweep: null,

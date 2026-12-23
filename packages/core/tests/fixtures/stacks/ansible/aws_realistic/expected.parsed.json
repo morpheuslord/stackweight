@@ -2502,6 +2502,15 @@
           "source": "code",
           "value": "db.m6i.large"
         },
+        "manage_master_user_password": {
+          "origin": {
+            "file": "data.yml",
+            "line": 20
+          },
+          "reason": null,
+          "source": "code",
+          "value": true
+        },
         "multi_az": {
           "origin": {
             "file": "data.yml",

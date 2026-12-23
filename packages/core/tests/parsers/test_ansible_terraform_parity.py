@@ -147,7 +147,7 @@ TEST_STACK = Pair(
             "put_requests_per_month": 200_000,
         },
     },
-    baseline_total=Decimal("370.63"),
+    baseline_total=Decimal("371.03"),
 )
 
 REALISTIC = Pair(
@@ -230,7 +230,7 @@ REALISTIC = Pair(
         "aws_sqs_queue.jobs": {"requests_per_month": 2_000_000},
         "aws_sqs_queue.jobs_dlq": {"requests_per_month": 50_000},
     },
-    baseline_total=Decimal("1255.07"),
+    baseline_total=Decimal("1255.47"),
 )
 
 PAIRS = {"aws_test_stack": TEST_STACK, "aws_realistic": REALISTIC}

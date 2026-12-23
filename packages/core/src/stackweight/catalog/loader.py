@@ -13,6 +13,7 @@ Layout of a catalog directory::
         usage_map.yaml              list of UsageMapping
         assumptions.yaml            list of DataSourceAssumption
         free_allowances.yaml        list of FreeAllowance
+        plans.yaml                  list of FlatRatePlan
 
 Loading never raises for a bad file: the problem is kept and reported by
 :meth:`Catalog.validate`, so one command lists every problem at once.
@@ -35,6 +36,7 @@ from stackweight.catalog.schema import (
     EdgeRule,
     ExpansionRule,
     FreeAllowance,
+    FlatRatePlan,
     FreeTypes,
     HiddenRule,
     ManualUsageKey,
@@ -57,12 +59,14 @@ _LIST_FILES: Final[dict[str, type[BaseModel]]] = {
     "usage_map.yaml": UsageMapping,
     "assumptions.yaml": DataSourceAssumption,
     "free_allowances.yaml": FreeAllowance,
+    "plans.yaml": FlatRatePlan,
 }
 _LIST_FILE_ATTRS: Final[dict[str, str]] = {
     "edges.yaml": "edges",
     "usage_map.yaml": "usage_maps",
     "assumptions.yaml": "assumptions",
     "free_allowances.yaml": "allowances",
+    "plans.yaml": "plans",
 }
 
 
@@ -140,6 +144,11 @@ class Catalog:
     def usage_mappings(self, type: str) -> list[UsageMapping]:
         """Return the usage mappings declared for ``type``."""
         return list(self._usage_maps.get(type, ()))
+
+    def plans(self, type: str) -> list[FlatRatePlan]:
+        """Return the flat-rate plans for ``type``, cheapest first."""
+        found = [p.item for p in self._content.plans if p.item.type == type]
+        return sorted(found, key=lambda p: (p.monthly_usd, p.id))
 
     def is_free(self, type: str) -> bool:
         """Whether ``type`` is listed as costing nothing by itself."""

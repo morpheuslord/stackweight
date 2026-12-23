@@ -1,0 +1,43 @@
+# CloudFront flat-rate plans: one monthly price per distribution with no overage charges,
+# covering data out, requests and data sent to AWS origins (plus WAF and DDoS protection).
+# Limits as published in December 2026: 50 TB is 51,200 GB of 2^30 bytes.
+- id: aws.cloudfront_flat_rate.free
+  type: aws_cloudfront_distribution
+  title: CloudFront Free flat-rate plan
+  monthly_usd: "0"
+  limits: {requests_per_month: 1000000, bytes_out_per_month: 107374182400}
+  replaces: [data_out, https_requests, data_to_origin]
+  explanation: >-
+    One million requests and 100 GB a month for nothing, with no overage charges; a site that
+    outgrows it is slowed, not billed.
+  reference: https://aws.amazon.com/cloudfront/pricing/
+- id: aws.cloudfront_flat_rate.pro
+  type: aws_cloudfront_distribution
+  title: CloudFront Pro flat-rate plan
+  monthly_usd: "15"
+  limits: {requests_per_month: 10000000, bytes_out_per_month: 54975581388800}
+  replaces: [data_out, https_requests, data_to_origin]
+  explanation: >-
+    Ten million requests and 50 TB a month at a fixed price, origin transfer from AWS origins
+    included, no overage charges.
+  reference: https://aws.amazon.com/cloudfront/pricing/
+- id: aws.cloudfront_flat_rate.business
+  type: aws_cloudfront_distribution
+  title: CloudFront Business flat-rate plan
+  monthly_usd: "200"
+  limits: {requests_per_month: 125000000, bytes_out_per_month: 54975581388800}
+  replaces: [data_out, https_requests, data_to_origin]
+  explanation: >-
+    125 million requests and 50 TB a month at a fixed price, origin transfer from AWS origins
+    included, no overage charges.
+  reference: https://aws.amazon.com/cloudfront/pricing/
+- id: aws.cloudfront_flat_rate.premium
+  type: aws_cloudfront_distribution
+  title: CloudFront Premium flat-rate plan
+  monthly_usd: "1000"
+  limits: {requests_per_month: 500000000, bytes_out_per_month: 54975581388800}
+  replaces: [data_out, https_requests, data_to_origin]
+  explanation: >-
+    500 million requests and 50 TB a month at a fixed price, origin transfer from AWS origins
+    included, no overage charges. Larger allowances are priced on request.
+  reference: https://aws.amazon.com/cloudfront/pricing/

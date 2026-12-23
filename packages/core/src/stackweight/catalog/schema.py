@@ -41,6 +41,7 @@ from pydantic import (
 
 from stackweight.models.graph import EdgeKind
 from stackweight.models.values import JSONValue
+from stackweight.pricing.money import NonNegativeAmount
 from stackweight.pricing.selector import PriceSelector
 from stackweight.units import HOURS_PER_MONTH, SECONDS_PER_MONTH
 
@@ -54,6 +55,7 @@ __all__ = [
     "EdgeRule",
     "ExpansionRule",
     "FreeAllowance",
+    "FlatRatePlan",
     "FreeTypes",
     "HiddenRule",
     "ManualUsageKey",
@@ -403,6 +405,36 @@ def _fill_region(value: JSONValue, region: str) -> JSONValue:
     if isinstance(value, dict):
         return {k: _fill_region(v, region) for k, v in value.items()}
     return value
+
+
+class FlatRatePlan(_Model):
+    """A fixed monthly price that can replace a resource's pay-as-you-go charges.
+
+    The estimate keeps the pay-as-you-go lines and shows the cheapest plan whose limits the
+    usage fits as an alternative, with what it would save (see
+    :mod:`stackweight.estimate.alternatives`).
+
+    Attributes:
+        id: Unique plan id, such as ``aws.cloudfront_flat_rate.pro``.
+        type: The resource type the plan is for.
+        title: The plan's name as the provider writes it.
+        monthly_usd: The plan's price per resource and month.
+        limits: Usage key to the most the plan includes each month; usage above any limit
+            does not fit the plan.
+        replaces: Component ids (or id prefixes, matched up to ``_``) whose charges the plan
+            covers.
+        explanation: Plain words shown with the alternative.
+        reference: The provider page with the plan's price and limits.
+    """
+
+    id: RuleId
+    type: str
+    title: str = Field(min_length=1, max_length=80)
+    monthly_usd: NonNegativeAmount
+    limits: dict[Key, float] = Field(min_length=1)
+    replaces: list[RuleId] = Field(min_length=1)
+    explanation: str = Field(min_length=1)
+    reference: HttpUrl
 
 
 class FreeTypes(_Model):

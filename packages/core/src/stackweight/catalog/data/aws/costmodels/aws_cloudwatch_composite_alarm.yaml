@@ -1,0 +1,15 @@
+# aws_cloudwatch_composite_alarm: the monthly fee per composite alarm.
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_cloudwatch_composite_alarm
+provider: aws
+references:
+  - https://aws.amazon.com/cloudwatch/pricing/
+components:
+  - id: composite_alarm
+    unit: alarm-month
+    quantity: "1"
+    price:
+      service: AmazonCloudWatch
+      filters:
+        productFamily: Alarm
+        usagetype_suffix: CW:CompositeAlarmMonitorUsage

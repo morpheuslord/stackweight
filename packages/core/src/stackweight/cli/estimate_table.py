@@ -67,6 +67,12 @@ def summary_lines(estimate: Estimate) -> list[str]:
     counts = estimate.coverage.counts
     parts = ", ".join(f"{counts.get(state, 0)} {word}" for state, word in _STATE_WORDS)
     lines.append(f"Coverage: {estimate.coverage.score:.0%} of resources ({parts})")
+    for offer in estimate.alternatives:
+        lines.append(
+            f"Could save {money(offer.saving_usd)} USD per month: {offer.title} for "
+            f"{offer.address} ({money(offer.monthly_usd)} instead of "
+            f"{money(offer.replaces_usd)}; not in the total)"
+        )
     return lines
 
 

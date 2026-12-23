@@ -1,5 +1,6 @@
 {
   "estimate": {
+    "alternatives": [],
     "coverage": {
       "counts": {
         "excluded": 0,
@@ -128,6 +129,25 @@
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "GB-month",
         "unit_price_usd": "0.0950"
+      },
+      {
+        "address": "aws_db_instance.main",
+        "alternatives": [],
+        "category": "hidden",
+        "component_id": "secret_months",
+        "flow": null,
+        "input_sources": {
+          "manage_master_user_password": "code"
+        },
+        "monthly_usd": null,
+        "price_skus": [],
+        "priced": false,
+        "quantity": "1",
+        "reason": "price_not_found: AWSSecretsManager {productFamily=Secret, usagetype_suffix=AWSSecretsManager-Secrets} in eu-west-1",
+        "rule_id": "aws.rds_managed_secret",
+        "snapshot_id": null,
+        "unit": "secret-month",
+        "unit_price_usd": null
       },
       {
         "address": "aws_eip.nat",

@@ -8447,6 +8447,64 @@
         "title": "AiTestOut",
         "description": "The outcome of a test prompt."
       },
+      "Alternative": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "monthly_usd": {
+            "type": "string",
+            "title": "Monthly Usd"
+          },
+          "replaces_usd": {
+            "type": "string",
+            "title": "Replaces Usd"
+          },
+          "saving_usd": {
+            "type": "string",
+            "title": "Saving Usd"
+          },
+          "replaces": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Replaces"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "address",
+          "title",
+          "monthly_usd",
+          "replaces_usd",
+          "saving_usd",
+          "replaces",
+          "explanation",
+          "reference"
+        ],
+        "title": "Alternative",
+        "description": "Another way to pay for part of a resource's bill, cheaper than the lines it replaces.\n\nAlternatives are suggestions: they are not in the totals.\n\nAttributes:\n    id: What kind of alternative, such as a plan id or ``aws.s3_gateway_endpoint``.\n    address: The resource whose lines it replaces.\n    title: A short name, such as ``CloudFront Premium flat-rate plan``.\n    monthly_usd: What the alternative costs a month.\n    replaces_usd: What the lines it replaces cost a month now.\n    saving_usd: ``replaces_usd - monthly_usd``; above zero.\n    replaces: The component ids of the lines it replaces.\n    explanation: Plain words on what it is and what it covers.\n    reference: The provider page it follows."
+      },
       "AttrValue-Input": {
         "properties": {
           "value": {
@@ -10216,6 +10274,14 @@
                 "type": "null"
               }
             ]
+          },
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/Alternative"
+            },
+            "type": "array",
+            "title": "Alternatives",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -10228,7 +10294,7 @@
           "snapshot_ids"
         ],
         "title": "Estimate",
-        "description": "The result of one estimate run.\n\nAttributes:\n    line_items: Every line item, sorted by address, category and component.\n    resource_states: State per managed resource address.\n    resource_reasons: Why a resource is unpriced, free (listed as free, or its cost\n        carried by its parent) or excluded. Priced resources have no entry.\n    totals: The expected monthly totals.\n    coverage: Coverage counts and score.\n    range_usd: Totals at the low and high usage multipliers, or ``None`` when not\n        computed.\n    snapshot_ids: The price snapshot used per provider.\n    display: The total in the display currency, when one is set."
+        "description": "The result of one estimate run.\n\nAttributes:\n    line_items: Every line item, sorted by address, category and component.\n    resource_states: State per managed resource address.\n    resource_reasons: Why a resource is unpriced, free (listed as free, or its cost\n        carried by its parent) or excluded. Priced resources have no entry.\n    totals: The expected monthly totals.\n    coverage: Coverage counts and score.\n    range_usd: Totals at the low and high usage multipliers, or ``None`` when not\n        computed.\n    snapshot_ids: The price snapshot used per provider.\n    display: The total in the display currency, when one is set.\n    alternatives: Cheaper ways to pay for some lines (a flat-rate plan, a free gateway\n        endpoint), with the saving; not in the totals."
       },
       "EvaluationOut": {
         "properties": {

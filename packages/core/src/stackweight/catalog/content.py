@@ -11,6 +11,7 @@ from stackweight.catalog.schema import (
     EdgeRule,
     ExpansionRule,
     FreeAllowance,
+    FlatRatePlan,
     FreeTypes,
     HiddenRule,
     ManualUsageKey,
@@ -54,4 +55,5 @@ class CatalogContent:
     assumptions: list[Located[DataSourceAssumption]] = field(default_factory=list)
     allowances: list[Located[FreeAllowance]] = field(default_factory=list)
     manual_keys: list[Located[ManualUsageKey]] = field(default_factory=list)
+    plans: list[Located[FlatRatePlan]] = field(default_factory=list)
     issues: list[CatalogIssue] = field(default_factory=list)

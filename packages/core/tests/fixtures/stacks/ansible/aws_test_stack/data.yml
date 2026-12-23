@@ -27,8 +27,8 @@
         multi_az: true
         db_subnet_group_name: test-db
         master_username: app
-        master_user_password: "{{ vault_db_password }}"
         backup_retention_period: 7
+        manage_master_user_password: true
         skip_final_snapshot: true
         state: present
 

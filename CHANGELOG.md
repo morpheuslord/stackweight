@@ -67,6 +67,16 @@ for Python packaging. The first development release is 1.0.0.dev1.
   its largest dimension, figures from the load follow the hour and figures given by hand stay
   fixed, and the hours are summed. With no `new_connections_per_s`, the load balancer's
   requests open one new connection per ten requests (assumed).
+- Alternatives next to the estimate, not in its totals: the cheapest CloudFront flat-rate
+  plan (Free, Pro $15, Business $200, Premium $1,000 a month; figures in the catalog's
+  `plans.yaml`) whose request and data limits the usage fits, when it costs less than the
+  pay-as-you-go lines it replaces, and an S3 gateway endpoint where S3 traffic pays NAT
+  processing. The shop stack could save $334.34 with the Premium plan and $60.92 with an
+  endpoint. `stackweight estimate` and `evaluate` list them under the total.
+- Small charges implied by configuration: the Secrets Manager secret that
+  `manage_master_user_password` creates for an RDS instance or Aurora cluster ($0.40 a
+  month), CloudWatch metric alarms (standard and high resolution) and composite alarms, and
+  log groups in the Infrequent Access class ingesting at their own, lower rate.
 - DynamoDB request units are counted from the item size and a relation's new `consistency`
   (`eventual` by default, `strong` or `transactional`): half a unit per 4 KB for an
   eventually consistent read, one for a strong read, one per 1 KB for a write, twice that in a

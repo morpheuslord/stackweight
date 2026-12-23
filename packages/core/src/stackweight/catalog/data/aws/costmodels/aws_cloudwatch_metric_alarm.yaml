@@ -1,0 +1,27 @@
+# aws_cloudwatch_metric_alarm: the monthly fee per alarm. An alarm that evaluates a metric
+# more often than once a minute (period under 60 seconds) is a high-resolution alarm and costs
+# three times as much. The first ten standard alarms of an account are free.
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_cloudwatch_metric_alarm
+provider: aws
+references:
+  - https://aws.amazon.com/cloudwatch/pricing/
+components:
+  - id: standard_alarm
+    unit: alarm-month
+    quantity: "1"
+    when: "!has(attrs.period) || attrs.period >= 60"
+    price:
+      service: AmazonCloudWatch
+      filters:
+        productFamily: Alarm
+        usagetype_suffix: CW:AlarmMonitorUsage
+  - id: high_resolution_alarm
+    unit: alarm-month
+    quantity: "1"
+    when: "has(attrs.period) && attrs.period < 60"
+    price:
+      service: AmazonCloudWatch
+      filters:
+        productFamily: Alarm
+        usagetype_suffix: CW:HighResAlarmMonitorUsage

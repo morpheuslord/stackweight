@@ -18,6 +18,7 @@ from stackweight.models.values import Source, Unknown
 from stackweight.pricing.money import Amount
 
 __all__ = [
+    "Alternative",
     "Coverage",
     "DisplayTotal",
     "Estimate",
@@ -146,6 +147,34 @@ class LineItem(_Model):
     tier_pool: TierPool | None = None
 
 
+class Alternative(_Model):
+    """Another way to pay for part of a resource's bill, cheaper than the lines it replaces.
+
+    Alternatives are suggestions: they are not in the totals.
+
+    Attributes:
+        id: What kind of alternative, such as a plan id or ``aws.s3_gateway_endpoint``.
+        address: The resource whose lines it replaces.
+        title: A short name, such as ``CloudFront Premium flat-rate plan``.
+        monthly_usd: What the alternative costs a month.
+        replaces_usd: What the lines it replaces cost a month now.
+        saving_usd: ``replaces_usd - monthly_usd``; above zero.
+        replaces: The component ids of the lines it replaces.
+        explanation: Plain words on what it is and what it covers.
+        reference: The provider page it follows.
+    """
+
+    id: str
+    address: str
+    title: str
+    monthly_usd: Amount
+    replaces_usd: Amount
+    saving_usd: Amount
+    replaces: list[str]
+    explanation: str
+    reference: str
+
+
 class Coverage(_Model):
     """How much of the stack is priced.
 
@@ -204,6 +233,8 @@ class Estimate(_Model):
             computed.
         snapshot_ids: The price snapshot used per provider.
         display: The total in the display currency, when one is set.
+        alternatives: Cheaper ways to pay for some lines (a flat-rate plan, a free gateway
+            endpoint), with the saving; not in the totals.
     """
 
     line_items: list[LineItem]
@@ -214,6 +245,7 @@ class Estimate(_Model):
     range_usd: tuple[Amount, Amount] | None = None
     snapshot_ids: dict[str, str]
     display: DisplayTotal | None = None
+    alternatives: list[Alternative] = []
 
 
 ZERO = Decimal(0)

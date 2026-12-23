@@ -1,4 +1,20 @@
 {
+  "alternatives": [
+    {
+      "address": "aws_cloudfront_distribution.media",
+      "explanation": "Ten million requests and 50 TB a month at a fixed price, origin transfer from AWS origins included, no overage charges.",
+      "id": "aws.cloudfront_flat_rate.pro",
+      "monthly_usd": "15",
+      "reference": "https://aws.amazon.com/cloudfront/pricing/",
+      "replaces": [
+        "data_out",
+        "https_requests"
+      ],
+      "replaces_usd": "23.00000000",
+      "saving_usd": "8.00000000",
+      "title": "CloudFront Pro flat-rate plan"
+    }
+  ],
   "coverage": {
     "counts": {
       "excluded": 0,
@@ -221,6 +237,25 @@
       "tier_pool": null,
       "unit": "GB-month",
       "unit_price_usd": "0.0950"
+    },
+    {
+      "address": "aws_db_instance.main",
+      "alternatives": [],
+      "category": "hidden",
+      "component_id": "secret_months",
+      "flow": null,
+      "input_sources": {
+        "manage_master_user_password": "code"
+      },
+      "monthly_usd": null,
+      "price_skus": [],
+      "priced": false,
+      "quantity": "1",
+      "reason": "price_not_found: AWSSecretsManager {productFamily=Secret, usagetype_suffix=AWSSecretsManager-Secrets} in eu-west-1",
+      "rule_id": "aws.rds_managed_secret",
+      "snapshot_id": null,
+      "unit": "secret-month",
+      "unit_price_usd": null
     },
     {
       "address": "aws_eip.nat",

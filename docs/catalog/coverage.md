@@ -7,7 +7,7 @@ Do not edit it by hand.
 
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
-| AWS | 37 | 69 | 12 | 3 |
+| AWS | 39 | 69 | 13 | 3 |
 | Azure | 21 | 27 | 4 | 6 |
 | Google Cloud | 18 | 20 | 4 | 2 |
 
@@ -19,7 +19,9 @@ Do not edit it by hand.
 | `aws_apigatewayv2_api` | `http_requests` (usage), `websocket_messages` (usage), `websocket_connection_minutes` (usage) | yes |
 | `aws_autoscaling_group` | `instance_hours` (fixed) | yes |
 | `aws_cloudfront_distribution` | `data_out` (usage), `https_requests` (usage), `data_to_origin` (usage), `data_out_united_states` (usage), `https_requests_united_states` (usage), `data_to_origin_united_states` (usage), `data_out_canada` (usage), `https_requests_canada` (usage), `data_to_origin_canada` (usage), `data_out_europe` (usage), `https_requests_europe` (usage), `data_to_origin_europe` (usage), `data_out_india` (usage), `https_requests_india` (usage), `data_to_origin_india` (usage), `data_out_japan` (usage), `https_requests_japan` (usage), `data_to_origin_japan` (usage), `data_out_australia` (usage), `https_requests_australia` (usage), `data_to_origin_australia` (usage), `data_out_asia_pacific` (usage), `https_requests_asia_pacific` (usage), `data_to_origin_asia_pacific` (usage), `data_out_middle_east` (usage), `https_requests_middle_east` (usage), `data_to_origin_middle_east` (usage), `data_out_south_africa` (usage), `https_requests_south_africa` (usage), `data_to_origin_south_africa` (usage), `data_out_south_america` (usage), `https_requests_south_america` (usage), `data_to_origin_south_america` (usage) | yes |
-| `aws_cloudwatch_log_group` | `ingestion` (usage), `storage` (usage) | yes |
+| `aws_cloudwatch_composite_alarm` | `composite_alarm` (fixed) | no |
+| `aws_cloudwatch_log_group` | `ingestion` (usage), `ingestion_infrequent_access` (usage), `storage` (usage) | yes |
+| `aws_cloudwatch_metric_alarm` | `standard_alarm` (fixed), `high_resolution_alarm` (fixed) | no |
 | `aws_db_instance` | `instance_hours` (fixed), `storage` (fixed), `provisioned_iops` (fixed), `backup_storage` (usage) | yes |
 | `aws_dynamodb_table` | `read_capacity` (fixed), `write_capacity` (fixed), `read_requests` (usage), `write_requests` (usage), `storage` (usage) | yes |
 | `aws_ebs_volume` | `storage` (fixed), `provisioned_iops` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed) | yes |
@@ -242,6 +244,7 @@ Free types (no charge of their own):
 | `aws.nat_data_processing` | flow | `*` | A NAT gateway charges for every GB it processes, in addition to its hourly charge. The amount comes from the data flows that pass through it. |
 | `aws.public_ipv4` | resource | `aws_instance`, `aws_lb` | AWS charges by the hour for every public IPv4 address. An instance launched with a public address and each zone node of an internet-facing load balancer hold one. Elastic IPs are priced by their own cost model, so a NAT gateway's address is counted there. |
 | `aws.rds_extended_support` | resource | `aws_db_instance`, `aws_rds_cluster_instance` | RDS and Aurora charge per vCPU hour for an engine major version past the end of standard support. The rate shown is the one for the first two years; it rises in the third. |
+| `aws.rds_managed_secret` | resource | `aws_db_instance`, `aws_rds_cluster` | With manage_master_user_password, RDS keeps the master password in a Secrets Manager secret that it creates and rotates. The secret is charged by the month like any other. |
 | `aws.secrets_manager` | resource | `aws_secretsmanager_secret` | Secrets Manager charges for API calls in addition to the monthly fee per secret. Applications that read a secret on every request can make this the larger charge. |
 | `azure.bandwidth_egress` | flow | `*` | Data sent from Azure to the internet is charged per GB in tiers after the first 100 GB each month. The bandwidth pricing page lists no charge for transfer between availability zones in one region, so inter-zone flows add nothing here. |
 | `azure.log_analytics_ingestion` | resource | `azurerm_monitor_diagnostic_setting` | A diagnostic setting that sends logs or metrics to a Log Analytics workspace is charged per GB ingested by the workspace, on top of the resource it watches. |
@@ -318,8 +321,12 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `aws_cloudfront_distribution` | `data_out_south_america` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = SA-DataTransfer-Out-Bytes |
 | `aws_cloudfront_distribution` | `https_requests_south_america` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = SA-Requests-Tier2-HTTPS |
 | `aws_cloudfront_distribution` | `data_to_origin_south_america` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = SA-DataTransfer-Out-OBytes |
+| `aws_cloudwatch_composite_alarm` | `composite_alarm` | AmazonCloudWatch | productFamily = Alarm; usagetype_suffix = CW:CompositeAlarmMonitorUsage |
 | `aws_cloudwatch_log_group` | `ingestion` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessing-Bytes |
+| `aws_cloudwatch_log_group` | `ingestion_infrequent_access` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessingIA-Bytes |
 | `aws_cloudwatch_log_group` | `storage` | AmazonCloudWatch | productFamily = Storage Snapshot; usagetype_suffix = TimedStorage-ByteHrs |
+| `aws_cloudwatch_metric_alarm` | `standard_alarm` | AmazonCloudWatch | productFamily = Alarm; usagetype_suffix = CW:AlarmMonitorUsage |
+| `aws_cloudwatch_metric_alarm` | `high_resolution_alarm` | AmazonCloudWatch | productFamily = Alarm; usagetype_suffix = CW:HighResAlarmMonitorUsage |
 | `aws_db_instance` | `instance_hours` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}; deploymentOption = ${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}; instanceType = ${attrs.instance_class}; productFamily = Database Instance |
 | `aws_db_instance` | `storage` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}; deploymentOption = ${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}; productFamily = Database Storage; volumeType = ${attrs.storage_type == 'gp3' ? 'General Purpose-GP3' : (attrs.storage_type == 'io1' ? 'Provisioned IOPS' : (attrs.storage_type == 'io2' ? 'Provisioned IOPS-IO2' : (attrs.storage_type == 'standard' ? 'Magnetic' : 'General Purpose')))} |
 | `aws_db_instance` | `provisioned_iops` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}; deploymentOption = ${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}; productFamily = Provisioned IOPS |
@@ -483,6 +490,7 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | rule `aws.public_ipv4` | `instance_address` | AmazonVPC | usagetype_suffix = PublicIPv4:InUseAddress |
 | rule `aws.public_ipv4` | `load_balancer_node_addresses` | AmazonVPC | usagetype_suffix = PublicIPv4:InUseAddress |
 | rule `aws.rds_extended_support` | `extended_support_vcpu_hours` | AmazonRDS | usagetype_contains = ExtendedSupport:Yr1-Yr2 |
+| rule `aws.rds_managed_secret` | `secret_months` | AWSSecretsManager | productFamily = Secret; usagetype_suffix = AWSSecretsManager-Secrets |
 | rule `aws.secrets_manager` | `api_calls` | AWSSecretsManager | usagetype_suffix = AWSSecretsManager-APIRequest |
 | rule `azure.bandwidth_egress` | `internet_egress` | Bandwidth | meterName = Standard Data Transfer Out |
 | rule `azure.log_analytics_ingestion` | `ingestion` | Log Analytics | meterName_contains = Data Ingestion |

@@ -1974,6 +1974,43 @@ export interface components {
             error: string | null;
         };
         /**
+         * Alternative
+         * @description Another way to pay for part of a resource's bill, cheaper than the lines it replaces.
+         *
+         *     Alternatives are suggestions: they are not in the totals.
+         *
+         *     Attributes:
+         *         id: What kind of alternative, such as a plan id or ``aws.s3_gateway_endpoint``.
+         *         address: The resource whose lines it replaces.
+         *         title: A short name, such as ``CloudFront Premium flat-rate plan``.
+         *         monthly_usd: What the alternative costs a month.
+         *         replaces_usd: What the lines it replaces cost a month now.
+         *         saving_usd: ``replaces_usd - monthly_usd``; above zero.
+         *         replaces: The component ids of the lines it replaces.
+         *         explanation: Plain words on what it is and what it covers.
+         *         reference: The provider page it follows.
+         */
+        Alternative: {
+            /** Id */
+            id: string;
+            /** Address */
+            address: string;
+            /** Title */
+            title: string;
+            /** Monthly Usd */
+            monthly_usd: string;
+            /** Replaces Usd */
+            replaces_usd: string;
+            /** Saving Usd */
+            saving_usd: string;
+            /** Replaces */
+            replaces: string[];
+            /** Explanation */
+            explanation: string;
+            /** Reference */
+            reference: string;
+        };
+        /**
          * AttrValue
          * @description One attribute value with the source it came from.
          *
@@ -2749,6 +2786,8 @@ export interface components {
          *             computed.
          *         snapshot_ids: The price snapshot used per provider.
          *         display: The total in the display currency, when one is set.
+         *         alternatives: Cheaper ways to pay for some lines (a flat-rate plan, a free gateway
+         *             endpoint), with the saving; not in the totals.
          */
         Estimate: {
             /** Line Items */
@@ -2776,6 +2815,11 @@ export interface components {
                 [key: string]: string;
             };
             display?: components["schemas"]["DisplayTotal"] | null;
+            /**
+             * Alternatives
+             * @default []
+             */
+            alternatives: components["schemas"]["Alternative"][];
         };
         /**
          * EvaluationOut

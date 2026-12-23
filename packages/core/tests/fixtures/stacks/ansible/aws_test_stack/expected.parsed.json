@@ -1401,6 +1401,15 @@
           "source": "code",
           "value": "db.t3.medium"
         },
+        "manage_master_user_password": {
+          "origin": {
+            "file": "data.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "code",
+          "value": true
+        },
         "multi_az": {
           "origin": {
             "file": "data.yml",

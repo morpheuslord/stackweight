@@ -15,11 +15,25 @@ components:
     unit_bytes: 1073741824
     quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
     usage_keys: [log_bytes_ingested_per_month]
+    when: "!has(attrs.log_group_class) || attrs.log_group_class != 'INFREQUENT_ACCESS'"
     price:
       service: AmazonCloudWatch
       filters:
         productFamily: Data Payload
         usagetype_suffix: DataProcessing-Bytes
+  # The Infrequent Access log class ingests at half the Standard rate (no live tail or
+  # metric filters).
+  - id: ingestion_infrequent_access
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
+    usage_keys: [log_bytes_ingested_per_month]
+    when: "has(attrs.log_group_class) && attrs.log_group_class == 'INFREQUENT_ACCESS'"
+    price:
+      service: AmazonCloudWatch
+      filters:
+        productFamily: Data Payload
+        usagetype_suffix: DataProcessingIA-Bytes
   - id: storage
     unit: GB-month
     unit_bytes: 1073741824

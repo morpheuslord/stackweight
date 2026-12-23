@@ -192,8 +192,12 @@ def test_infracost_derived_files_carry_attribution(catalog: Catalog) -> None:
 
 
 def test_no_price_values_in_catalog_files() -> None:
-    # Prices come from price snapshots only; catalog files hold selectors.
+    # Prices come from price snapshots only; catalog files hold selectors. Flat-rate plans
+    # are the exception: no price list carries them, so plans.yaml keeps the published price
+    # with its source page, and the estimate shows a plan only as an alternative.
     for path in BUILTIN_DIR.rglob("*.yaml"):
+        if path.name == "plans.yaml":
+            continue
         text = path.read_text(encoding="utf-8")
         assert "usd" not in text.lower(), path
         assert "$0" not in text and "$1" not in text, path

@@ -172,6 +172,8 @@ modules:
       vpc_security_group_ids: vpc_security_group_ids
       username: master_username
       backup_retention_period: backup_retention_period
+      # RDS keeps the password in a Secrets Manager secret it creates (a monthly charge).
+      manage_master_user_password: manage_master_user_password
       # A read replica names its source; the module's read_replica flag alone names none.
       replicate_source_db: source_db_instance_identifier
       tags: tags

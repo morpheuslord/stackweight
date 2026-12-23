@@ -37,3 +37,22 @@
     Secrets Manager charges for API calls in addition to the monthly fee per secret.
     Applications that read a secret on every request can make this the larger charge.
   reference: https://aws.amazon.com/secrets-manager/pricing/
+- id: aws.rds_managed_secret
+  title: RDS-managed master password secret
+  provider: aws
+  scope: resource
+  applies_to: [aws_db_instance, aws_rds_cluster]
+  when: "has(resource.attrs.manage_master_user_password) && resource.attrs.manage_master_user_password == true"
+  components:
+    - id: secret_months
+      unit: secret-month
+      quantity: "1"
+      price:
+        service: AWSSecretsManager
+        filters:
+          productFamily: Secret
+          usagetype_suffix: AWSSecretsManager-Secrets
+  explanation: >-
+    With manage_master_user_password, RDS keeps the master password in a Secrets Manager
+    secret that it creates and rotates. The secret is charged by the month like any other.
+  reference: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html

@@ -192,6 +192,9 @@ def _check_rules(content: CatalogContent) -> list[CatalogIssue]:
         issues += _type_issue(mapping, m.type)
         key = ("usage", m.type, m.dimension, m.usage_key)
         once(mapping.path, key, f"usage mapping {m.type} {m.dimension} to {m.usage_key}")
+    for plan in content.plans:
+        issues += _type_issue(plan, plan.item.type)
+        once(plan.path, ("plan", plan.item.id), f"plan {plan.item.id}")
     for assumption in content.assumptions:
         a = assumption.item
         issues += _type_issue(assumption, a.type)
