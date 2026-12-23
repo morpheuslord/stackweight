@@ -61,7 +61,8 @@ from stackweight.pricing.source import PriceSource
 __all__ = ["INSTANCE_TYPE_ATTRIBUTES", "EstimateEngine", "machine_type_name"]
 
 INSTANCE_TYPE_ATTRIBUTES: Mapping[str, tuple[str, ...]] = {
-    "aws": ("instance_type",),
+    # instance_class: RDS; node_type: ElastiCache.
+    "aws": ("instance_type", "instance_class", "node_type"),
     "azure": ("size", "sku", "vm_size"),
     # settings.tier: the Cloud SQL tier, read from the first settings block.
     "gcp": ("machine_type", "settings.tier"),

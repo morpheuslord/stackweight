@@ -127,6 +127,8 @@ def _check_hidden(content: CatalogContent) -> list[CatalogIssue]:
                 issues += _type_issue(located, type_name)
         roots = HIDDEN_FLOW_ROOTS if rule.scope == "flow" else HIDDEN_RESOURCE_ROOTS
         issues += _cel(located.path, f"rule {rule.id} when", rule.when, roots)
+        if rule.unless is not None:
+            issues += _cel(located.path, f"rule {rule.id} unless", rule.unless, roots)
         for component in rule.components:
             issues += _component(located.path, f"rule {rule.id}", component, roots)
     return issues

@@ -81,3 +81,31 @@ def test_target_key() -> None:
     assert target_key("a.b") == "a.b"
     assert target_key(SelectorDef(type="t")) == "{type=t}"
     assert target_key(SelectorDef(type="t", tags={"b": "2", "a": "1"})) == "{type=t, tags=a=1,b=2}"
+
+
+def _derived(address: str, type_: str, parent: str, tags: object = None) -> Resource:
+    return res(address, type_, tags).model_copy(update={"derived_from": parent})
+
+
+DERIVED = {
+    **RESOURCES,
+    "aws_db_instance.main#standby": _derived(
+        "aws_db_instance.main#standby", "aws_db_instance", "aws_db_instance.main"
+    ),
+    "aws_lb.edge": res("aws_lb.edge", "aws_lb"),
+    'aws_lb.edge#node["a"]': _derived('aws_lb.edge#node["a"]', "aws_lb", "aws_lb.edge"),
+    'aws_lb.edge#node["b"]': _derived('aws_lb.edge#node["b"]', "aws_lb", "aws_lb.edge"),
+}
+
+
+def test_selector_leaves_out_derived_nodes() -> None:
+    assert resolve_target(SelectorDef(type="aws_db_instance"), DERIVED) == ["aws_db_instance.main"]
+    assert resolve_target(SelectorDef(type="aws_lb"), DERIVED) == ["aws_lb.edge"]
+
+
+def test_selector_derived_names_the_derived_nodes() -> None:
+    standby = SelectorDef(type="aws_db_instance", derived="standby")
+    assert resolve_target(standby, DERIVED) == ["aws_db_instance.main#standby"]
+    nodes = SelectorDef(type="aws_lb", derived="node")
+    assert resolve_target(nodes, DERIVED) == ['aws_lb.edge#node["a"]', 'aws_lb.edge#node["b"]']
+    assert target_key(nodes) == "{type=aws_lb, derived=node}"

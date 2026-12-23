@@ -11,21 +11,25 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from typing import Annotated, Final, Self, cast
+from typing import Annotated, Self, cast
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from stackweight.expr import ExpressionError
 from stackweight.load.definitions import CompiledDefinitions
-from stackweight.load.schema import PEAK_FACTOR_DRIVER, DefinitionError, Diagnostic, DriverDef
+from stackweight.load.schema import (
+    HOURS_PER_DAY,
+    PEAK_FACTOR_DRIVER,
+    DefinitionError,
+    Diagnostic,
+    DriverDef,
+    check_time_profile,
+)
 from stackweight.load.trace import TraceStore
 from stackweight.models.values import Unknown
 from stackweight.units import Every, per_second
 
 __all__ = ["HOURS_PER_DAY", "LoadInputs", "action_rates", "resolve_drivers", "resolve_peak_factor"]
-
-HOURS_PER_DAY: Final = 24
-_PROFILE_TOLERANCE: Final = 1e-6
 
 
 def _finite_non_negative(value: float) -> float:
@@ -60,16 +64,7 @@ class LoadInputs(BaseModel):
 
     @model_validator(mode="after")
     def _profile(self) -> Self:
-        profile = self.time_profile
-        if profile is None:
-            return self
-        if len(profile) != HOURS_PER_DAY:
-            msg = f"time_profile needs {HOURS_PER_DAY} hourly values, got {len(profile)}"
-            raise ValueError(msg)
-        mean = math.fsum(profile) / HOURS_PER_DAY
-        if abs(mean - 1.0) > _PROFILE_TOLERANCE:
-            msg = f"time_profile values must average 1.0, got {mean:.6g}"
-            raise ValueError(msg)
+        check_time_profile(self.time_profile)
         return self
 
 

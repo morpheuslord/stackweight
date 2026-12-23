@@ -19,7 +19,7 @@ Do not edit it by hand.
 | `aws_apigatewayv2_api` | `http_requests` (usage), `websocket_messages` (usage), `websocket_connection_minutes` (usage) | yes |
 | `aws_autoscaling_group` | `instance_hours` (fixed) | yes |
 | `aws_cloudfront_distribution` | `data_out` (usage), `https_requests` (usage) | yes |
-| `aws_cloudwatch_log_group` | `storage` (usage) | yes |
+| `aws_cloudwatch_log_group` | `ingestion` (usage), `storage` (usage) | yes |
 | `aws_db_instance` | `instance_hours` (fixed), `storage` (fixed), `provisioned_iops` (fixed), `backup_storage` (usage) | yes |
 | `aws_dynamodb_table` | `read_capacity` (fixed), `write_capacity` (fixed), `read_requests` (usage), `write_requests` (usage), `storage` (usage) | yes |
 | `aws_ebs_volume` | `storage` (fixed), `provisioned_iops` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed) | yes |
@@ -232,7 +232,7 @@ Free types (no charge of their own):
 | Rule | Scope | Applies to | What it catches |
 |---|---|---|---|
 | `aws.cloudwatch_logs` | resource | `aws_lambda_function`, `aws_ecs_task_definition`, `aws_api_gateway_stage`, `aws_flow_log` | CloudWatch Logs charges per GB ingested. Lambda functions, ECS tasks using the awslogs driver, API Gateway access logs and VPC flow logs all send logs there by default. |
-| `aws.cross_az_transfer` | flow | `*` | Data between availability zones in the same region is charged per GB in each direction: once leaving the source zone and once entering the target zone. |
+| `aws.cross_az_transfer` | flow | `*` | Data between availability zones in the same region is charged per GB in each direction: once leaving the source zone and once entering the target zone. Traffic to and from regional services and load balancers is not charged this way. |
 | `aws.ebs_root_volumes` | resource | `aws_instance` | Every instance has an EBS root volume that is charged like any other volume, even when the code never declares it. |
 | `aws.ebs_snapshots` | resource | `aws_backup_plan`, `aws_dlm_lifecycle_policy` | Backup plans and lifecycle policies keep EBS snapshots, which are charged per GB-month of changed blocks stored. |
 | `aws.eks_extended_support` | resource | `aws_eks_cluster` | An EKS cluster on a Kubernetes version past standard support pays the extended support rate for its control plane, several times the standard rate. |
@@ -287,6 +287,7 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `aws_autoscaling_group` | `instance_hours` | AmazonEC2 | capacitystatus = Used; instanceType = ${attrs.instance_type}; licenseModel = No License required; operatingSystem = ${attrs.operating_system}; preInstalledSw = NA; productFamily = Compute Instance; tenancy = Shared |
 | `aws_cloudfront_distribution` | `data_out` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound |
 | `aws_cloudfront_distribution` | `https_requests` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2 |
+| `aws_cloudwatch_log_group` | `ingestion` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessing-Bytes |
 | `aws_cloudwatch_log_group` | `storage` | AmazonCloudWatch | productFamily = Storage Snapshot; usagetype_suffix = TimedStorage-ByteHrs |
 | `aws_db_instance` | `instance_hours` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}; deploymentOption = ${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}; instanceType = ${attrs.instance_class}; productFamily = Database Instance |
 | `aws_db_instance` | `storage` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}; deploymentOption = ${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}; productFamily = Database Storage; volumeType = ${attrs.storage_type == 'gp3' ? 'General Purpose-GP3' : (attrs.storage_type == 'io1' ? 'Provisioned IOPS' : (attrs.storage_type == 'io2' ? 'Provisioned IOPS-IO2' : (attrs.storage_type == 'standard' ? 'Magnetic' : 'General Purpose')))} |

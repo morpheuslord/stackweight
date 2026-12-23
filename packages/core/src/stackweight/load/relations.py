@@ -39,9 +39,11 @@ def relation_targets(relation: RelationDef, index: int) -> Iterator[tuple[Target
     single = not isinstance(relation.replicate_to, list)
     for j, replica in enumerate(relation.replicas()):
         yield replica, f"{base}.replicate_to" + ("" if single else f"[{j}]")
-    if relation.miss_to is not None:
+    if isinstance(relation.miss_to, HopDef):
+        yield from _hops(relation.miss_to.to, relation.miss_to.then, f"{base}.miss_to")
+    elif relation.miss_to is not None:
         yield relation.miss_to, f"{base}.miss_to"
-    single = isinstance(relation.via, str)
+    single = not isinstance(relation.via, list)
     for j, via in enumerate(relation.vias()):
         yield via, f"{base}.via" + ("" if single else f"[{j}]")
 
@@ -55,8 +57,13 @@ def _chain_edges(relation: RelationDef) -> list[tuple[Target, Target]]:
     while then is not None:
         edges.append((current, then.to))
         current, then = then.to, then.then
-    if relation.miss_to is not None:
-        edges.append((relation.to, relation.miss_to))
+    miss = relation.miss_hop()
+    if miss is not None:
+        edges.append((relation.to, miss.to))
+        current, then = miss.to, miss.then
+        while then is not None:
+            edges.append((current, then.to))
+            current, then = then.to, then.then
     return edges
 
 
@@ -124,11 +131,20 @@ def validate_against_graph(defs: CompiledDefinitions, graph: ResourceGraph) -> l
         graph: The stack's resources by address.
 
     Returns:
-        A warning for every target or weight that matches no resource, and an error for each
-        operation whose relations route around a cycle of resources.
+        A warning for every target or weight that matches no resource (relations, an action's
+        ``runs_on`` and the ``usage`` figures), and an error for each operation whose
+        relations route around a cycle of resources.
     """
     out: list[Diagnostic] = []
     resources = graph.resources
+    for name, action in defs.doc.actions.items():
+        if action.runs_on is not None and not resolve_target(action.runs_on, resources):
+            message = f"{target_key(action.runs_on)} matches no resource in this scan"
+            out.append(Diagnostic(level="warning", path=f"actions.{name}.runs_on", message=message))
+    for j, entry in enumerate(defs.doc.usage):
+        if not resolve_target(entry.target, resources):
+            message = f"{target_key(entry.target)} matches no resource in this scan"
+            out.append(Diagnostic(level="warning", path=f"usage[{j}].target", message=message))
     for i, relation in enumerate(defs.doc.relations):
         for target, path in relation_targets(relation, i):
             if not resolve_target(target, resources):
@@ -141,6 +157,11 @@ def validate_against_graph(defs: CompiledDefinitions, graph: ResourceGraph) -> l
         while then is not None:
             hops.append((then.to, then.weights, hop_path))
             then, hop_path = then.then, f"{hop_path}.then"
+        miss: HopDef | None = relation.miss_to if isinstance(relation.miss_to, HopDef) else None
+        hop_path = f"relations[{i}].miss_to"
+        while miss is not None:
+            hops.append((miss.to, miss.weights, hop_path))
+            miss, hop_path = miss.then, f"{hop_path}.then"
         for target, weights, path in hops:
             matched = set(resolve_target(target, resources))
             for address in sorted((weights or {}).keys() - matched):

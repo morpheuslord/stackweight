@@ -32,7 +32,7 @@
         "quantity": "626564.0258789062",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "GB",
         "unit_price_usd": "0.06171602574611872159812659153"
       },
@@ -53,7 +53,7 @@
         "quantity": "1314000000.0",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "request",
         "unit_price_usd": "0.0000012"
       },
@@ -76,7 +76,7 @@
         "quantity": "730",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "hour",
         "unit_price_usd": "0.1440"
       },
@@ -100,7 +100,7 @@
         "quantity": "100.0",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "GB-month",
         "unit_price_usd": "0.2600"
       },
@@ -111,6 +111,7 @@
         "component_id": "backup_storage",
         "flow": null,
         "input_sources": {
+          "backup_retention_period": "code",
           "engine": "code",
           "usage.backup_stored_bytes": "usage"
         },
@@ -139,7 +140,7 @@
         "quantity": "730",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "hour",
         "unit_price_usd": "0.0050"
       },
@@ -162,7 +163,7 @@
         "quantity": "730",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "hour",
         "unit_price_usd": "0.0450"
       },
@@ -204,7 +205,7 @@
         "quantity": "30.0",
         "reason": null,
         "rule_id": "aws.ebs_root_volumes",
-        "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "GB-month",
         "unit_price_usd": "0.0880"
       },
@@ -275,7 +276,7 @@
         "quantity": "730",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "hour",
         "unit_price_usd": "0.0450"
       },
@@ -341,7 +342,7 @@
         "quantity": "30.0",
         "reason": null,
         "rule_id": "aws.ebs_root_volumes",
-        "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "GB-month",
         "unit_price_usd": "0.0880"
       },
@@ -412,7 +413,7 @@
         "quantity": "730",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "hour",
         "unit_price_usd": "0.0450"
       },
@@ -454,7 +455,7 @@
         "quantity": "30.0",
         "reason": null,
         "rule_id": "aws.ebs_root_volumes",
-        "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "GB-month",
         "unit_price_usd": "0.0880"
       },
@@ -523,81 +524,9 @@
         "quantity": "730",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "hour",
         "unit_price_usd": "0.0250"
-      },
-      {
-        "address": "aws_lb.api",
-        "alternatives": [],
-        "category": "hidden",
-        "component_id": "inter_zone_transfer",
-        "flow": {
-          "bytes_per_month": 226050048000000.0,
-          "source": "aws_lb.api",
-          "target": "aws_instance.api[0]",
-          "via": null
-        },
-        "input_sources": {
-          "flow.bytes_per_month": "usage"
-        },
-        "monthly_usd": null,
-        "price_skus": [],
-        "priced": false,
-        "quantity": null,
-        "reason": "unknown_input: zone not known",
-        "rule_id": "aws.cross_az_transfer",
-        "snapshot_id": null,
-        "unit": "GB",
-        "unit_price_usd": null
-      },
-      {
-        "address": "aws_lb.api",
-        "alternatives": [],
-        "category": "hidden",
-        "component_id": "inter_zone_transfer",
-        "flow": {
-          "bytes_per_month": 226050048000000.0,
-          "source": "aws_lb.api",
-          "target": "aws_instance.api[1]",
-          "via": null
-        },
-        "input_sources": {
-          "flow.bytes_per_month": "usage"
-        },
-        "monthly_usd": null,
-        "price_skus": [],
-        "priced": false,
-        "quantity": null,
-        "reason": "unknown_input: zone not known",
-        "rule_id": "aws.cross_az_transfer",
-        "snapshot_id": null,
-        "unit": "GB",
-        "unit_price_usd": null
-      },
-      {
-        "address": "aws_lb.api",
-        "alternatives": [],
-        "category": "hidden",
-        "component_id": "inter_zone_transfer",
-        "flow": {
-          "bytes_per_month": 226050048000000.0,
-          "source": "aws_lb.api",
-          "target": "aws_instance.api[2]",
-          "via": null
-        },
-        "input_sources": {
-          "flow.bytes_per_month": "usage"
-        },
-        "monthly_usd": null,
-        "price_skus": [],
-        "priced": false,
-        "quantity": null,
-        "reason": "unknown_input: zone not known",
-        "rule_id": "aws.cross_az_transfer",
-        "snapshot_id": null,
-        "unit": "GB",
-        "unit_price_usd": null
       },
       {
         "address": "aws_lb.api",
@@ -641,7 +570,7 @@
         "quantity": "1460.0",
         "reason": null,
         "rule_id": "aws.public_ipv4",
-        "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "hour",
         "unit_price_usd": "0.0050"
       },
@@ -660,7 +589,7 @@
         "quantity": "730",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "hour",
         "unit_price_usd": "0.0480"
       },
@@ -681,7 +610,7 @@
         "quantity": "65700000.0",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "request",
         "unit_price_usd": "4E-7"
       },
@@ -702,7 +631,7 @@
         "quantity": "1314000000.0",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "request",
         "unit_price_usd": "0.000005"
       },
@@ -726,25 +655,20 @@
         "unit_price_usd": null
       },
       {
-        "address": "aws_s3_bucket.media",
+        "address": "module.logs.aws_cloudwatch_log_group.this[\"alb\"]",
         "alternatives": [],
-        "category": "hidden",
-        "component_id": "inter_zone_transfer",
-        "flow": {
-          "bytes_per_month": 33638400000000.0,
-          "source": "aws_s3_bucket.media",
-          "target": "aws_cloudfront_distribution.media",
-          "via": null
-        },
+        "category": "usage",
+        "component_id": "ingestion",
+        "flow": null,
         "input_sources": {
-          "flow.bytes_per_month": "usage"
+          "usage.log_bytes_ingested_per_month": "usage"
         },
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
         "quantity": null,
-        "reason": "unknown_input: not set",
-        "rule_id": "aws.cross_az_transfer",
+        "reason": "unknown_input: usage figure log_bytes_ingested_per_month is not set for module.logs.aws_cloudwatch_log_group.this[\"alb\"]",
+        "rule_id": null,
         "snapshot_id": null,
         "unit": "GB",
         "unit_price_usd": null
@@ -766,6 +690,25 @@
         "rule_id": null,
         "snapshot_id": null,
         "unit": "GB-month",
+        "unit_price_usd": null
+      },
+      {
+        "address": "module.logs.aws_cloudwatch_log_group.this[\"api\"]",
+        "alternatives": [],
+        "category": "usage",
+        "component_id": "ingestion",
+        "flow": null,
+        "input_sources": {
+          "usage.log_bytes_ingested_per_month": "usage"
+        },
+        "monthly_usd": null,
+        "price_skus": [],
+        "priced": false,
+        "quantity": null,
+        "reason": "unknown_input: usage figure log_bytes_ingested_per_month is not set for module.logs.aws_cloudwatch_log_group.this[\"api\"]",
+        "rule_id": null,
+        "snapshot_id": null,
+        "unit": "GB",
         "unit_price_usd": null
       },
       {
@@ -824,8 +767,8 @@
       "aws_subnet.public_a": "free: the catalog lists aws_subnet as free",
       "aws_subnet.public_b": "free: the catalog lists aws_subnet as free",
       "aws_vpc.main": "free: the catalog lists aws_vpc as free",
-      "module.logs.aws_cloudwatch_log_group.this[\"alb\"]": "unknown_input: usage figure log_stored_bytes is not set for module.logs.aws_cloudwatch_log_group.this[\"alb\"]",
-      "module.logs.aws_cloudwatch_log_group.this[\"api\"]": "unknown_input: usage figure log_stored_bytes is not set for module.logs.aws_cloudwatch_log_group.this[\"api\"]"
+      "module.logs.aws_cloudwatch_log_group.this[\"alb\"]": "unknown_input: usage figure log_bytes_ingested_per_month is not set for module.logs.aws_cloudwatch_log_group.this[\"alb\"]",
+      "module.logs.aws_cloudwatch_log_group.this[\"api\"]": "unknown_input: usage figure log_bytes_ingested_per_month is not set for module.logs.aws_cloudwatch_log_group.this[\"api\"]"
     },
     "resource_states": {
       "aws_cloudfront_distribution.media": "priced",
@@ -867,7 +810,7 @@
       "module.logs.aws_cloudwatch_log_group.this[\"api\"]": "unpriced"
     },
     "snapshot_ids": {
-      "aws": "aws-20261201T000000Z-3a59396588f2"
+      "aws": "aws-20261201T000000Z-f31ed8416e6f"
     },
     "totals": {
       "by_category": {
@@ -888,7 +831,7 @@
       "total_usd": "47143.95155273437200"
     }
   },
-  "input_hash": "a017817f39e2c030c93c08526ccb4ac201929ae13e36a00a321938a692a3646e",
+  "input_hash": "fabc3757c76ddd0760211c2e57936362f0b21aa8b24afbbd8c9d6ff2915e4ebc",
   "load": {
     "bottlenecks": [
       {
@@ -1228,6 +1171,12 @@
           "to": "aws_db_instance.main"
         },
         {
+          "attribute": "cpu_ms",
+          "from": "aws_instance.api[0]",
+          "kind": "data_flow",
+          "to": "aws_instance.api[0]"
+        },
+        {
           "attribute": "push_notification",
           "from": "aws_instance.api[0]",
           "kind": "data_flow",
@@ -1252,6 +1201,12 @@
           "to": "aws_db_instance.main"
         },
         {
+          "attribute": "cpu_ms",
+          "from": "aws_instance.api[1]",
+          "kind": "data_flow",
+          "to": "aws_instance.api[1]"
+        },
+        {
           "attribute": "push_notification",
           "from": "aws_instance.api[1]",
           "kind": "data_flow",
@@ -1274,6 +1229,12 @@
           "from": "aws_instance.api[2]",
           "kind": "data_flow",
           "to": "aws_db_instance.main"
+        },
+        {
+          "attribute": "cpu_ms",
+          "from": "aws_instance.api[2]",
+          "kind": "data_flow",
+          "to": "aws_instance.api[2]"
         },
         {
           "attribute": "push_notification",
@@ -1636,36 +1597,6 @@
           "source": "internet",
           "target": "aws_cloudfront_distribution.media",
           "unit": "ops/s"
-        },
-        {
-          "by_action": {
-            "upload_image": 6666.666666666666
-          },
-          "operation": "cpu_ms",
-          "per_s_avg": 6666.666666666666,
-          "source": "internet",
-          "target": "aws_instance.api[0]",
-          "unit": "ms/s"
-        },
-        {
-          "by_action": {
-            "upload_image": 6666.666666666666
-          },
-          "operation": "cpu_ms",
-          "per_s_avg": 6666.666666666666,
-          "source": "internet",
-          "target": "aws_instance.api[1]",
-          "unit": "ms/s"
-        },
-        {
-          "by_action": {
-            "upload_image": 6666.666666666666
-          },
-          "operation": "cpu_ms",
-          "per_s_avg": 6666.666666666666,
-          "source": "internet",
-          "target": "aws_instance.api[2]",
-          "unit": "ms/s"
         },
         {
           "by_action": {

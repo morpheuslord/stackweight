@@ -8,6 +8,45 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+### Added
+
+- Load definitions: `actions` on a relation limits it to those actions' units, so one
+  operation can take different routes for different actions; `runs_on` starts an action's
+  operations on the resources it runs on (queue consumers, scheduled jobs); `miss_to` can be
+  a hop with its own `split` and `then`; `via` takes any target; selectors take `derived`
+  (`standby`, `node`) for derived nodes; a definition-level `time_profile` is used when the
+  scenario has none; and a `usage` section gives figures the load cannot measure (bytes
+  stored, backups, a load balancer's connections), which replace the load's own.
+- Capacities: EC2 CPU time from the published vCPU count (`aws.ec2.vcpu_time`) and RDS
+  connections from the default `max_connections` of PostgreSQL and MySQL. RDS and
+  ElastiCache classes now give `spec` sizes too (which also lets RDS extended support price).
+- Catalog: CloudFront counts API requests that pass through it as requests; log bytes a
+  definition sends to a CloudWatch log group are priced as ingestion there; hidden-cost rules
+  take an `unless` condition, checked before `when`.
+- Ansible: `community.aws.sqs_queue` and `community.aws.elasticache_subnet_group`; read
+  replicas (`source_db_instance_identifier`) and tags on `rds_instance`, log groups and NAT
+  gateways; a cache's `cache_subnet_group` links to its subnet group.
+
+### Changed
+
+- Selectors in load definitions no longer match derived nodes (a Multi-AZ standby, load
+  balancer zone nodes); name them by address or with `derived`.
+- A unit of work that starts at a resource a relation targets stays on it: the API servers'
+  `cpu_ms` no longer shows as a hop from the internet in the load flow, and a worker's CPU
+  time no longer moves to another worker.
+- Cross-zone transfer is not charged, and no longer reported as unpriced, for flows to or
+  from regional services (S3, CloudFront, CloudWatch Logs, SQS, SNS, DynamoDB, Lambda) and
+  load balancers.
+- Read replicas get no backup storage line unless they keep backups, and ElastiCache
+  clusters and replication groups none unless `snapshot_retention_limit` is above 0.
+
+### Fixed
+
+- An Ansible task's registered result points at the resource the module manages, not at
+  the children made from its arguments: a CloudFront origin that reads a load balancer's
+  `dns_name` links to the load balancer, not to its listeners. Listeners made from a load
+  balancer's `listeners` no longer take its zones and subnets, matching Terraform.
+
 ## [1.0.0.dev4] - 2026-12-23
 
 ### Added

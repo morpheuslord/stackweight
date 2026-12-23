@@ -3237,7 +3237,7 @@ export interface components {
          *         usage: Monthly usage per address for the estimate engine.
          *         trace: Every trace node, by id.
          *         diagnostics: Warnings from validation against the graph and from routing.
-         *         time_of_day: Hourly series, when the inputs carry a time profile.
+         *         time_of_day: Hourly series, when the inputs or the definitions carry a time profile.
          */
         LoadResult: {
             routing: components["schemas"]["RoutingResult"];

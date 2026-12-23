@@ -12,6 +12,11 @@
   dimension: object_get_per_s
   usage_key: requests_per_month
   factor: SECONDS_PER_MONTH
+# API requests through a distribution are requests too, cached or not.
+- type: aws_cloudfront_distribution
+  dimension: api_request_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
 - type: aws_cloudfront_distribution
   dimension: bytes_out_per_s
   usage_key: bytes_out_per_month
@@ -95,4 +100,9 @@
 - type: aws_rds_cluster
   dimension: io_requests_per_s
   usage_key: io_requests_per_month
+  factor: SECONDS_PER_MONTH
+# Log bytes a definition routes to a log group are ingested there.
+- type: aws_cloudwatch_log_group
+  dimension: log_bytes_per_s
+  usage_key: log_bytes_ingested_per_month
   factor: SECONDS_PER_MONTH

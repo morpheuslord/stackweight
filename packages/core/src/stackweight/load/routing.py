@@ -6,12 +6,20 @@ the operation's full rate. The result is demand per resource per dimension, the 
 the estimate engine prices (NAT processing, cross-zone transfer, internet egress), data-flow
 edges for the diagram, and the demand nobody serves.
 
+Which relations take an action's units: for one operation, an action that a relation names
+in ``actions`` uses only the relations that name it; every other action uses the relations
+without ``actions``.
+
 Where a relation's units start:
 
+- every operation of an action with ``runs_on`` starts at those resources, divided evenly
+  (work done inside the stack, such as a queue consumer);
 - ``api_request`` and actions without API requests start outside the stack (``internet``);
 - other operations of an action that makes API requests start at the resources that handle
-  those requests (the last hop of the ``api_request`` relations), unless the relation's
-  first hop is on the API request route itself (``bytes_in`` to the load balancer).
+  those requests (the last hop of the ``api_request`` relations that take the action),
+  unless the relation's first hop is on the API request route before them (``bytes_in`` to
+  the load balancer). Work whose first hop is those resources themselves (``cpu_ms`` on the
+  API servers) stays on each of them.
 
 Dimensions: rate operations give ``<op>_per_s``; ``bytes_in`` and ``bytes_out`` give
 ``network_bps`` on every resource that handles them and on every ``via`` resource;
@@ -46,6 +54,7 @@ from stackweight.load.operations import (
     dimension_of,
 )
 from stackweight.load.schema import Diagnostic, RelationDef
+from stackweight.load.targets import target_key
 from stackweight.load.trace import TraceStore
 from stackweight.load.walk import EXTERNAL, Reason, TargetResolver, Walk, walk_relation
 from stackweight.models.graph import Edge, EdgeKind
@@ -239,6 +248,81 @@ class _Routing:
         by_action[action] = by_action.get(action, 0.0) + value
 
 
+def _home(
+    relations: list[tuple[int, RelationDef]], resolver: TargetResolver
+) -> tuple[dict[str, float], set[str]]:
+    """Return where API requests end (as fractions) and every address on their route."""
+    home: dict[str, float] = {}
+    route: set[str] = set()
+    for _, relation in relations:
+        walk = walk_relation(resolver, relation, {EXTERNAL: 1.0})
+        route |= walk.route
+        for address, fraction in walk.last.items():
+            home[address] = home.get(address, 0.0) + fraction
+    total = sum(home.values())
+    return ({a: f / total for a, f in sorted(home.items())} if total else {}), route
+
+
+class _Starts:
+    """Where each action's units of an operation start (see the module docstring)."""
+
+    def __init__(
+        self,
+        defs: CompiledDefinitions,
+        resolver: TargetResolver,
+        api_relations: list[tuple[int, RelationDef]],
+        named: Mapping[str, frozenset[str]],
+        state: _Routing,
+    ) -> None:
+        self.defs = defs
+        self.resolver = resolver
+        self.api_relations = api_relations
+        self.api_named = named.get(Operation.API_REQUEST, frozenset())
+        self.state = state
+        self.homes: dict[tuple[int, ...], tuple[dict[str, float], set[str]]] = {}
+        self.runs_on: dict[str, dict[str, float]] = {}
+
+    def of(self, action: str, op: str, first: list[str], makes_requests: bool) -> dict[str, float]:
+        """Return the start distribution of ``action``'s units of ``op``."""
+        on = self._runs_on(action)
+        if on:
+            return on
+        if op == Operation.API_REQUEST or not makes_requests:
+            return {EXTERNAL: 1.0}
+        home, route = self._home(action)
+        if not home or (set(first) & route and not set(first) <= home.keys()):
+            return {EXTERNAL: 1.0}
+        return home
+
+    def _home(self, action: str) -> tuple[dict[str, float], set[str]]:
+        relations = [(i, r) for i, r in self.api_relations if r.applies_to(action, self.api_named)]
+        key = tuple(i for i, _ in relations)
+        if key not in self.homes:
+            self.homes[key] = _home(relations, self.resolver)
+        return self.homes[key]
+
+    def _runs_on(self, action: str) -> dict[str, float]:
+        if action in self.runs_on:
+            return self.runs_on[action]
+        found: dict[str, float] = {}
+        target = self.defs.doc.actions[action].runs_on if action in self.defs.doc.actions else None
+        if target is not None:
+            matched = self.resolver.resolve(target)
+            available = [a for a in matched if a not in self.resolver.excluded]
+            found = {a: 1.0 / len(available) for a in available}
+            if matched and not available:
+                message = (
+                    f"every resource {target_key(target)} names is switched off; "
+                    "its operations start outside the stack"
+                )
+                path = f"actions.{action}.runs_on"
+                self.state.diagnostics.append(
+                    Diagnostic(level="warning", path=path, message=message)
+                )
+        self.runs_on[action] = found
+        return found
+
+
 class Router:
     """Routes the operations of a definition set to the resources of a graph."""
 
@@ -270,27 +354,37 @@ class Router:
         by_op: dict[str, list[tuple[int, RelationDef]]] = {}
         for index, relation in enumerate(defs.doc.relations):
             by_op.setdefault(relation.op, []).append((index, relation))
+        named = {
+            op: frozenset(a for _, r in rels for a in (r.actions or ()))
+            for op, rels in by_op.items()
+        }
         for op in sorted(units.keys() - by_op.keys()):
             message = f"no relation routes {op}; it puts demand on no resource"
             state.diagnostics.append(Diagnostic(level="warning", path=f"ops.{op}", message=message))
-        home, route = self._home(by_op.get(Operation.API_REQUEST, []), resolver)
+        starts = _Starts(defs, resolver, by_op.get(Operation.API_REQUEST, []), named, state)
         api_actions = {action for action, _, _ in units.get(Operation.API_REQUEST, [])}
         for op in sorted(units.keys() & by_op.keys()):
-            for index, relation in by_op[op]:
-                first = resolver.resolve(relation.to) if relation.to is not None else []
-                on_route = bool(set(first) & route)
-                walks: dict[bool, tuple[Walk, Mapping[str, float]]] = {}
-                for action, value, node in units[op]:
-                    from_home = (
-                        bool(home)
-                        and op != Operation.API_REQUEST
-                        and action in api_actions
-                        and not on_route
+            relations = by_op[op]
+            for action, _, _ in units[op]:
+                if not any(r.applies_to(action, named[op]) for _, r in relations):
+                    message = (
+                        f"no relation routes {op} for {action}; the relations name other actions"
                     )
-                    if from_home not in walks:
-                        start = home if from_home else {EXTERNAL: 1.0}
-                        walks[from_home] = (walk_relation(resolver, relation, start), start)
-                    walk, sources = walks[from_home]
+                    path = f"actions.{action}.ops.{op}"
+                    state.diagnostics.append(
+                        Diagnostic(level="warning", path=path, message=message)
+                    )
+            for index, relation in relations:
+                first = resolver.resolve(relation.to) if relation.to is not None else []
+                walks: dict[tuple[tuple[str, float], ...], tuple[Walk, Mapping[str, float]]] = {}
+                for action, value, node in units[op]:
+                    if not relation.applies_to(action, named[op]):
+                        continue
+                    start = starts.of(action, op, first, action in api_actions)
+                    key = tuple(sorted(start.items()))
+                    if key not in walks:
+                        walks[key] = (walk_relation(resolver, relation, start), start)
+                    walk, sources = walks[key]
                     self._apply(state, index, relation, action, value, node, walk, sources)
         return self._result(state, peak_factor, trace)
 
@@ -330,21 +424,6 @@ class Router:
                 )
                 units.setdefault(op, []).append((action, value, node))
         return units
-
-    @staticmethod
-    def _home(
-        relations: list[tuple[int, RelationDef]], resolver: TargetResolver
-    ) -> tuple[dict[str, float], set[str]]:
-        """Return where API requests end (as fractions) and every address on their route."""
-        home: dict[str, float] = {}
-        route: set[str] = set()
-        for _, relation in relations:
-            walk = walk_relation(resolver, relation, {EXTERNAL: 1.0})
-            route |= walk.route
-            for address, fraction in walk.last.items():
-                home[address] = home.get(address, 0.0) + fraction
-        total = sum(home.values())
-        return ({a: f / total for a, f in sorted(home.items())} if total else {}), route
 
     @staticmethod
     def _apply(

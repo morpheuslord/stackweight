@@ -326,7 +326,9 @@ def test_via_only_hops_leave_through_the_gateway(routed: RoutingResult) -> None:
 def test_hops_carry_units_and_skip_self_loops(routed: RoutingResult) -> None:
     units = {h.operation: h.unit for h in routed.hops}
     assert units["bytes_in"] == "B/s"
-    assert units["cpu_ms"] == "ms/s"
+    assert units["api_request"] == "ops/s"
+    # The API servers' own CPU time stays on them: no hop carries it.
+    assert "cpu_ms" not in units
     assert all(h.source != h.target for h in routed.hops)
     assert all(h.per_s_avg > 0 for h in routed.hops)
 

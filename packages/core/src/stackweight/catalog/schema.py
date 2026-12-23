@@ -235,6 +235,9 @@ class HiddenRule(_Model):
         provider: The cloud provider.
         scope: ``resource`` rules run per resource; ``flow`` rules run per data flow.
         applies_to: Resource types; for ``flow`` scope, source types or ``"*"``.
+        unless: CEL condition checked before ``when``; the rule does not fire when it is
+            true. An unknown value lets ``when`` decide. Use it for cases that rule a charge
+            out whatever ``when`` would say (a flow to a service that has no zones).
         when: CEL condition; the rule fires when it is true.
         components: The line items the rule adds.
         explanation: Plain words shown in the UI.
@@ -246,6 +249,7 @@ class HiddenRule(_Model):
     provider: ProviderName
     scope: Literal["resource", "flow"]
     applies_to: list[str] = Field(min_length=1)
+    unless: str | None = None
     when: str
     components: Components
     explanation: str = Field(min_length=1)

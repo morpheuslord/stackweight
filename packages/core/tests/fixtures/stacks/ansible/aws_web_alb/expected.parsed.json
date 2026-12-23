@@ -267,15 +267,10 @@
           "value": "ap-south-1"
         },
         "subnet_id": {
-          "origin": {
-            "file": "provision.yml",
-            "line": 42
-          },
-          "reason": null,
-          "source": "variable",
-          "value": [
-            "subnet-0123456789abcdef0"
-          ]
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
         },
         "zone": {
           "origin": null,

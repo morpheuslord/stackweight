@@ -3,8 +3,8 @@
 :meth:`LoadEngine.evaluate` runs one scenario's load: it resolves drivers, computes action
 rates, routes operations, compares demand with capacity, ranks bottlenecks (with saturation
 scales unless asked not to), builds the division matrix and the usage for pricing, and, when
-the inputs carry a time profile, the time-of-day series. Sweeps need cost per point, so the
-evaluator computes them (:mod:`stackweight.scenario.evaluator`).
+the inputs (or else the definitions) carry a time profile, the time-of-day series. Sweeps
+need cost per point, so the evaluator computes them (:mod:`stackweight.scenario.evaluator`).
 """
 
 from __future__ import annotations
@@ -25,7 +25,12 @@ from stackweight.load.bottlenecks import (
 from stackweight.load.bottlenecks import with_saturation as fill_saturation
 from stackweight.load.capacity import Utilisation, utilisation
 from stackweight.load.definitions import CompiledDefinitions
-from stackweight.load.division import DivisionMatrix, division_matrix, usage_from_load
+from stackweight.load.division import (
+    DivisionMatrix,
+    division_matrix,
+    usage_from_load,
+    with_definition_usage,
+)
 from stackweight.load.drivers import LoadInputs, action_rates, resolve_drivers, resolve_peak_factor
 from stackweight.load.relations import validate_against_graph
 from stackweight.load.routing import Router, RoutingResult
@@ -68,7 +73,7 @@ class LoadResult(BaseModel):
         usage: Monthly usage per address for the estimate engine.
         trace: Every trace node, by id.
         diagnostics: Warnings from validation against the graph and from routing.
-        time_of_day: Hourly series, when the inputs carry a time profile.
+        time_of_day: Hourly series, when the inputs or the definitions carry a time profile.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -227,13 +232,13 @@ class LoadEngine:
             ranked = fill_saturation(ranked, scales)
         diagnostics = list(validate_against_graph(defs, graph))
         diagnostics += [d for d in routed.diagnostics if d not in diagnostics]
-        profile = inputs.time_profile
+        profile = inputs.time_profile or defs.doc.time_profile
         return LoadResult(
             routing=routed,
             utilisation=utils,
             bottlenecks=ranked,
             division=division_matrix(routed),
-            usage=usage_from_load(routed, graph, self._catalog),
+            usage=with_definition_usage(usage_from_load(routed, graph, self._catalog), defs, graph),
             trace=trace.to_json(),
             diagnostics=diagnostics,
             time_of_day=time_of_day(utils, profile) if profile is not None else None,

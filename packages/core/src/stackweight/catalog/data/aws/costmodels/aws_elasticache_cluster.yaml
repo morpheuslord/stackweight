@@ -22,11 +22,13 @@ components:
         cacheEngine: "${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}"
         usagetype_contains: "NodeUsage:"
         usagetype_not_contains: ExtendedSupport
+  # Only clusters that keep automatic snapshots (snapshot_retention_limit above 0) store any.
   - id: snapshot_storage
     unit: GB-month
     unit_bytes: 1073741824
     quantity: "usage.backup_stored_bytes / unit_bytes"
     usage_keys: [backup_stored_bytes]
+    when: "attrs.snapshot_retention_limit > 0"
     price:
       service: AmazonElastiCache
       filters:

@@ -13,10 +13,15 @@ from support.estimating import MemoryPrices
 from stackweight.benchmarks.source import LibraryBenchmarks
 from stackweight.catalog import Catalog
 from stackweight.graph.build import StackGraph
-from stackweight.load.definitions import CompiledDefinitions
+from stackweight.load.definitions import (
+    CompiledDefinitions,
+    compile_definitions,
+    validate_against_graph,
+)
 from stackweight.load.drivers import LoadInputs
 from stackweight.load.engine import LoadEngine, LoadResult
 from stackweight.load.operations import Dimension
+from stackweight.load.schema import DefinitionError
 from stackweight.load.sweep import peaks_of, run_sweep, sweep_scales
 
 GOLDEN = Path(__file__).parent.parent / "fixtures" / "definitions" / "dating_app.expected.load.json"
@@ -146,3 +151,63 @@ def test_run_sweep_collects_points(
     one, two = (p.util_peak[key] for p in sweep.points)
     assert two == pytest.approx(2 * one)
     assert sweep.points[0].total_usd is None
+
+
+def _with(dating_yaml: str, extra: str) -> CompiledDefinitions:
+    return compile_definitions(dating_yaml + "\n" + extra)
+
+
+def test_definition_time_profile_is_the_default(
+    engine: LoadEngine, stack_graph: StackGraph, dating_yaml: str
+) -> None:
+    profile = [1.0] * 24
+    profile[20], profile[4] = 1.5, 0.5
+    defs = _with(dating_yaml, f"time_profile: {profile}")
+    r = engine.evaluate(stack_graph, defs, LoadInputs(), frozenset(), with_saturation=False)
+    assert r.time_of_day is not None
+    assert [p.scale for p in r.time_of_day] == profile
+    flat = engine.evaluate(
+        stack_graph, defs, LoadInputs(time_profile=[1.0] * 24), frozenset(), with_saturation=False
+    )
+    assert flat.time_of_day is not None
+    assert {p.scale for p in flat.time_of_day} == {1.0}
+
+
+def test_definition_time_profile_is_checked(dating_yaml: str) -> None:
+    with pytest.raises(DefinitionError, match=r"average 1\.0"):
+        _with(dating_yaml, f"time_profile: {[2.0] * 24}")
+
+
+def test_definition_usage_fills_and_replaces_load_figures(
+    engine: LoadEngine, stack_graph: StackGraph, dating_yaml: str
+) -> None:
+    defs = _with(
+        dating_yaml,
+        "usage:\n"
+        "  - target: {type: aws_s3_bucket}\n"
+        "    figures: {stored_bytes: 1GiB, put_requests_per_month: 7}\n"
+        "  - target: aws_instance.api\n"
+        "    figures: {cpu_credit_vcpu_hours_per_month: 0}\n",
+    )
+    r = engine.evaluate(stack_graph, defs, LoadInputs(), frozenset(), with_saturation=False)
+    bucket = r.usage["aws_s3_bucket.media"]
+    assert bucket["stored_bytes"] == 2**30
+    assert bucket["put_requests_per_month"] == 7
+    assert bucket["get_requests_per_month"] > 0
+    for i in range(3):
+        assert r.usage[f"aws_instance.api[{i}]"]["cpu_credit_vcpu_hours_per_month"] == 0
+
+
+def test_definition_targets_that_match_nothing_are_warned(
+    stack_graph: StackGraph, dating_yaml: str
+) -> None:
+    defs = _with(
+        dating_yaml.replace(
+            "  view_image:\n",
+            '  job:\n    rate: "drivers.users"\n    runs_on: aws_instance.worker\n'
+            "    ops: {db_write: 1}\n  view_image:\n",
+        ),
+        "usage:\n  - target: {type: aws_sqs_queue}\n    figures: {requests_per_month: 1}\n",
+    )
+    paths = {d.path for d in validate_against_graph(defs, stack_graph)}
+    assert {"actions.job.runs_on", "usage[0].target"} <= paths

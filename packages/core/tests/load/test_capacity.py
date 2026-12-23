@@ -211,3 +211,62 @@ def test_instance_spec_of_reads_the_cloud_sql_tier() -> None:
     assert instance_spec_of(sql, None, prices) is None
     plain = resource("google_sql_database_instance.other", attrs={}, region="us-central1")
     assert instance_spec_of(plain, "us-central1", prices) is None
+
+
+def test_instance_spec_of_reads_rds_and_elasticache_classes() -> None:
+    from support.estimating import resource
+
+    from stackweight.load.capacity import instance_spec_of
+
+    spec = InstanceSpec(vcpu=2, memory_gib=8, network_gbps=None, ebs_mbps=None)
+    prices = MemoryPrices()
+    prices.specs[("aws", "db.m6i.large", "ap-south-1")] = spec
+    prices.specs[("aws", "cache.m6g.large", "ap-south-1")] = spec
+    db = resource("aws_db_instance.main", attrs={"instance_class": "db.m6i.large"})
+    cache = resource("aws_elasticache_cluster.c", attrs={"node_type": "cache.m6g.large"})
+    assert instance_spec_of(db, "ap-south-1", prices) == spec
+    assert instance_spec_of(cache, "ap-south-1", prices) == spec
+
+
+@pytest.mark.parametrize(
+    ("address", "attrs", "dimension", "spec", "expected"),
+    [
+        ("aws_instance.api", {"instance_type": "m6i.large"}, "cpu_ms_per_s", (2, 8), 2000.0),
+        (
+            "aws_db_instance.main",
+            {"instance_class": "db.m6i.large", "engine": "postgres"},
+            "connections",
+            (2, 8),
+            8 * 2**30 / 9531392,
+        ),
+        (
+            "aws_db_instance.big",
+            {"instance_class": "db.r6i.16xlarge", "engine": "postgres"},
+            "connections",
+            (64, 512),
+            5000.0,
+        ),
+        (
+            "aws_db_instance.my",
+            {"instance_class": "db.m6i.large", "engine": "mysql"},
+            "connections",
+            (2, 8),
+            8 * 2**30 / 12582880,
+        ),
+    ],
+)
+def test_builtin_compute_and_database_capacities(
+    address: str, attrs: dict, dimension: str, spec: tuple[int, int], expected: float
+) -> None:
+    from support.estimating import resource
+
+    from stackweight.load.capacity import capacity_for
+
+    found = capacity_for(
+        resource(address, attrs=attrs, region="ap-south-1"),
+        dimension,
+        InstanceSpec(vcpu=spec[0], memory_gib=spec[1], network_gbps=None, ebs_mbps=None),
+        LibraryBenchmarks.load_builtin(),
+    )
+    assert isinstance(found, CapacityFigure)
+    assert found.value == pytest.approx(expected)

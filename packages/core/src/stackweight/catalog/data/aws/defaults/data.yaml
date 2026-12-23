@@ -17,9 +17,19 @@
   source: default
   when: "!has(attrs.iops)"
   reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/db_instance
+- type: aws_elasticache_cluster
+  attribute: snapshot_retention_limit
+  value: 0
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/elasticache_cluster
 - type: aws_elasticache_replication_group
   attribute: engine
   value: redis
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/elasticache_replication_group
+- type: aws_elasticache_replication_group
+  attribute: snapshot_retention_limit
+  value: 0
   source: default
   reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/elasticache_replication_group
 - type: aws_dynamodb_table

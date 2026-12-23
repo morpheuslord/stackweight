@@ -718,3 +718,57 @@ def test_derived_nodes_carried_by_parent_get_no_resource_rules():
     ]
     out = hidden_line_items(SimpleGraph(items), {}, [], catalog, prices())
     assert [i.address for i in out] == ["aws_lb.l"]
+
+
+def _cross_az_with_unless(unless: str):
+    rule = {"id": "aws.cross_az_transfer", **RULES["aws.cross_az_transfer"], "unless": unless}
+    return make_catalog(hidden=[hidden_rule(rule)])
+
+
+def test_unless_rules_a_flow_out_before_its_zones_are_read():
+    catalog = _cross_az_with_unless("flow.target_type in ['aws_s3_bucket']")
+    items = [res("aws_instance.a"), res("aws_s3_bucket.b"), res("aws_db_instance.d")]
+    flows = [
+        Flow(source="aws_instance.a", target="aws_s3_bucket.b", bytes_per_month=GIB),
+        Flow(source="aws_instance.a", target="aws_db_instance.d", bytes_per_month=GIB),
+    ]
+    out = hidden_line_items(SimpleGraph(items), {}, flows, catalog, prices())
+    # The bucket has no zone, yet nothing is reported for it; the database flow still is.
+    assert [(i.flow.target if i.flow else None, i.priced) for i in out] == [
+        ("aws_db_instance.d", False)
+    ]
+
+
+def test_unknown_unless_leaves_the_decision_to_when():
+    catalog = _cross_az_with_unless("flow.source_attrs.kind == 'x'")
+    items = [res("aws_instance.a", zone="us-east-1a"), res("aws_instance.b", zone="us-east-1b")]
+    flows = [Flow(source="aws_instance.a", target="aws_instance.b", bytes_per_month=GIB)]
+    (item,) = hidden_line_items(SimpleGraph(items), {}, flows, catalog, prices())
+    assert item.priced
+
+
+def test_builtin_cross_az_skips_regional_services_and_load_balancers():
+    from stackweight.catalog.loader import Catalog
+
+    catalog = Catalog.load_builtin()
+    items = [
+        res("aws_instance.a", zone="us-east-1a"),
+        res("aws_instance.b", zone="us-east-1b"),
+        res("aws_s3_bucket.s"),
+        res("aws_sqs_queue.q"),
+        res("aws_cloudwatch_log_group.l"),
+        res("aws_lb.edge", {"load_balancer_type": "application"}),
+    ]
+    flows = [
+        Flow(source="aws_instance.a", target=t, bytes_per_month=GIB)
+        for t in ("aws_s3_bucket.s", "aws_sqs_queue.q", "aws_cloudwatch_log_group.l")
+    ]
+    flows += [
+        Flow(source="aws_lb.edge", target="aws_instance.a", bytes_per_month=GIB),
+        Flow(source="aws_instance.a", target="aws_instance.b", bytes_per_month=GIB),
+    ]
+    out = hidden_line_items(SimpleGraph(items), {}, flows, catalog, MemoryPrices())
+    cross = [i for i in out if i.rule_id == "aws.cross_az_transfer"]
+    assert [(i.flow.source, i.flow.target) for i in cross if i.flow] == [
+        ("aws_instance.a", "aws_instance.b")
+    ]

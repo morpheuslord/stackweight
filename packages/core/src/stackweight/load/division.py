@@ -8,7 +8,8 @@ millisecond and concurrency operations are left out, since they are not operatio
 second. The evaluator fills ``usd_per_month`` once the estimate is known.
 
 Usage for pricing turns load figures into the monthly usage keys cost models read, through
-the catalog's usage mappings (see the catalog reference).
+the catalog's usage mappings (see the catalog reference). A definition's ``usage`` figures are
+added on top and replace the load's figure for the same resource and key.
 """
 
 from __future__ import annotations
@@ -20,18 +21,22 @@ from typing import Final, Protocol
 from pydantic import BaseModel, ConfigDict
 
 from stackweight.catalog import Catalog
+from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.operations import CONCURRENCY_OPERATIONS, amount_kind
 from stackweight.load.routing import RoutingResult
+from stackweight.load.targets import resolve_target
 from stackweight.models.resource import Resource
 
 __all__ = [
     "BYTES_PROCESSED_KEY",
     "DivisionMatrix",
     "UsageGraph",
+    "definition_usage",
     "division_costs",
     "division_matrix",
     "load_figures",
     "usage_from_load",
+    "with_definition_usage",
 ]
 
 BYTES_PROCESSED_KEY: Final = "bytes_processed_per_month"
@@ -159,3 +164,26 @@ def usage_from_load(
         keys = usage.setdefault(via, {})
         keys.setdefault(BYTES_PROCESSED_KEY, total)
     return {a: dict(sorted(k.items())) for a, k in sorted(usage.items())}
+
+
+def definition_usage(defs: CompiledDefinitions, graph: UsageGraph) -> dict[str, dict[str, float]]:
+    """Return the definition's ``usage`` figures by resource address.
+
+    A target that matches several resources gives each of them the figures; a later entry
+    replaces an earlier one's figure for the same resource and key.
+    """
+    out: dict[str, dict[str, float]] = {}
+    for target, keys in defs.usage:
+        for address in resolve_target(target, graph.resources):
+            out.setdefault(address, {}).update(keys)
+    return {a: dict(sorted(k.items())) for a, k in sorted(out.items())}
+
+
+def with_definition_usage(
+    usage: Mapping[str, Mapping[str, float]], defs: CompiledDefinitions, graph: UsageGraph
+) -> dict[str, dict[str, float]]:
+    """Return ``usage`` with the definition's figures added or replacing its own."""
+    merged = {address: dict(keys) for address, keys in usage.items()}
+    for address, keys in definition_usage(defs, graph).items():
+        merged.setdefault(address, {}).update(keys)
+    return {a: dict(sorted(k.items())) for a, k in sorted(merged.items())}

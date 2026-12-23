@@ -78,6 +78,7 @@ modules:
       subnet_id: subnet_id
       allocation_id: allocation_id
       connectivity_type: connectivity_type
+      tags: tags
     skip_when: {state: [absent]}
     placement:
       region: [region, aws_region, ec2_region]
@@ -145,6 +146,8 @@ modules:
       - type: aws_lb_listener
         each: listeners
         link: load_balancer_arn
+        # A listener has no zone or subnet of its own, as in Terraform.
+        inherit_placement: false
         attributes:
           port: Port
           protocol: Protocol
@@ -169,6 +172,9 @@ modules:
       vpc_security_group_ids: vpc_security_group_ids
       username: master_username
       backup_retention_period: backup_retention_period
+      # A read replica names its source; the module's read_replica flag alone names none.
+      replicate_source_db: source_db_instance_identifier
+      tags: tags
     skip_when: {state: [absent, deleted]}
     placement:
       region: [region, aws_region, ec2_region]
@@ -177,6 +183,7 @@ modules:
     references:
       - {arg: db_subnet_group_name, type: aws_db_subnet_group}
       - {arg: vpc_security_group_ids, type: aws_security_group}
+      - {arg: source_db_instance_identifier, type: aws_db_instance, attribute: replicate_source_db}
   amazon.aws.rds_subnet_group:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/rds_subnet_group_module.html
     type: aws_db_subnet_group
@@ -222,6 +229,7 @@ modules:
     attributes:
       name: log_group_name
       retention_in_days: retention
+      tags: tags
     skip_when: {state: [absent]}
     placement:
       region: [region, aws_region, ec2_region]

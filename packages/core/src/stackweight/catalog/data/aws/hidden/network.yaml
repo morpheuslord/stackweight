@@ -57,6 +57,13 @@
   provider: aws
   scope: flow
   applies_to: ["*"]
+  # Regional services without zones (S3, CloudFront, CloudWatch Logs, SQS, SNS, DynamoDB,
+  # Lambda outside a VPC) are never one end of a charged transfer, and neither is a load
+  # balancer: an application load balancer is not charged between zones, and a network
+  # load balancer keeps traffic in the client's zone unless cross-zone load balancing is on.
+  unless: >-
+    flow.source_type in ['aws_s3_bucket', 'aws_cloudfront_distribution', 'aws_cloudwatch_log_group', 'aws_sqs_queue', 'aws_sns_topic', 'aws_dynamodb_table', 'aws_lambda_function', 'aws_lb']
+    || flow.target_type in ['aws_s3_bucket', 'aws_cloudfront_distribution', 'aws_cloudwatch_log_group', 'aws_sqs_queue', 'aws_sns_topic', 'aws_dynamodb_table', 'aws_lambda_function', 'aws_lb']
   when: "flow.crosses_zone && !flow.leaves_provider && flow.source_type.startsWith('aws_')"
   components:
     - id: inter_zone_transfer
@@ -72,7 +79,8 @@
           usagetype_not_contains: Global
   explanation: >-
     Data between availability zones in the same region is charged per GB in each direction:
-    once leaving the source zone and once entering the target zone.
+    once leaving the source zone and once entering the target zone. Traffic to and from
+    regional services and load balancers is not charged this way.
   reference: https://aws.amazon.com/ec2/pricing/on-demand/#Data_Transfer_within_the_same_AWS_Region
 - id: aws.internet_egress
   title: Internet egress

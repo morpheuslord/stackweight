@@ -226,12 +226,14 @@ describe("Monaco themes", () => {
 });
 
 describe("definitions schema", () => {
-  it("is the generated DefinitionDoc schema with the four sections", () => {
+  it("is the generated DefinitionDoc schema with its sections", () => {
     expect(schema.$id).toMatch(/definitions\.schema\.json$/);
     expect(Object.keys(schema.properties).sort()).toEqual([
       "actions",
       "drivers",
       "relations",
+      "time_profile",
+      "usage",
       "version",
     ]);
   });

@@ -165,7 +165,7 @@ def test_verify_good_and_bad(tmp_path: Path) -> None:
     result = run("verify", str(good))
     assert result.exit_code == 0, result.output
     assert "provider aws" in result.output
-    assert "22 rows" in result.output
+    assert "23 rows" in result.output
     assert "regions: eu-west-1" in result.output
     assert "AmazonEC2" in result.output
     bad = tmp_path / "bad.jsonl.gz"

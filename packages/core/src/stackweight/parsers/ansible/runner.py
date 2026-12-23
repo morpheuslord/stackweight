@@ -262,8 +262,15 @@ def _truth(value: Rendered) -> bool | Unknown:
 
 
 def _registered(mapped: MappedTask) -> Rendered:
+    """The task's result: unknown until apply, pointing at the resources it describes.
+
+    A module's result describes the resource it manages, not the children made from its
+    arguments (a load balancer's ``dns_name`` is not its listener's), so children are left out.
+    """
     reasons: set[str] = set()
     for resource in mapped.resources:
+        if resource.address in mapped.children:
+            continue
         if resource.mode == "data":
             reasons.add(f"data source requires live lookup: {resource.type}")
         else:

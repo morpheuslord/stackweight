@@ -2,7 +2,7 @@
   "$defs": {
     "ActionDef": {
       "additionalProperties": false,
-      "description": "Something the business does, at a rate, causing operations.",
+      "description": "Something the business does, at a rate, causing operations.\n\n``runs_on`` names the resources the action runs on when it is work done inside the stack,\nsuch as a queue consumer: its operations then start there (divided evenly) instead of\noutside the stack or where the API requests end.",
       "properties": {
         "description": {
           "anyOf": [
@@ -40,6 +40,17 @@
           "minLength": 1,
           "title": "Rate",
           "type": "string"
+        },
+        "runs_on": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Target"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -193,8 +204,24 @@
     },
     "RelationDef": {
       "additionalProperties": false,
-      "description": "Routes one operation to the resources that handle it.",
+      "description": "Routes one operation to the resources that handle it.\n\n``actions`` limits the relation to the units of those actions. For one operation, an\naction that some relation names uses only the relations that name it; every other action\nuses the relations without ``actions``. ``miss_to`` is a target, or a hop with its own\n``split`` and ``then`` (a CDN miss that goes to the load balancer and on to the servers).",
       "properties": {
+        "actions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actions"
+        },
         "bytes_each": {
           "anyOf": [
             {
@@ -223,13 +250,17 @@
         "miss_to": {
           "anyOf": [
             {
+              "$ref": "#/$defs/HopDef"
+            },
+            {
               "$ref": "#/$defs/Target"
             },
             {
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Miss To"
         },
         "op": {
           "title": "Op",
@@ -282,11 +313,11 @@
         "via": {
           "anyOf": [
             {
-              "type": "string"
+              "$ref": "#/$defs/Target"
             },
             {
               "items": {
-                "type": "string"
+                "$ref": "#/$defs/Target"
               },
               "type": "array"
             },
@@ -321,8 +352,21 @@
     },
     "SelectorDef": {
       "additionalProperties": false,
-      "description": "A target chosen by resource type and tag values.",
+      "description": "A target chosen by resource type and tag values.\n\nA selector matches the resources the stack declares, never the nodes Stackweight derives\nfrom them, so the same selector fits a Terraform and an Ansible version of a stack.\n``derived`` names a kind of derived node instead (``standby`` for a Multi-AZ standby,\n``node`` for a load balancer's zone nodes): the selector then matches those nodes of the\nresources it would match.",
       "properties": {
+        "derived": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,62}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Derived"
+        },
         "tags": {
           "additionalProperties": {
             "type": "string"
@@ -360,6 +404,29 @@
           "$ref": "#/$defs/SelectorDef"
         }
       ]
+    },
+    "UsageDef": {
+      "additionalProperties": false,
+      "description": "Usage figures for the resources a target matches.\n\nAttributes:\n    target: An address, pattern or selector; every resource it matches gets the figures.\n    figures: Usage key to amount, in the unit the cost model reads (monthly counts,\n        figures per second where the key says so); sizes such as ``800GiB`` are bytes.",
+      "properties": {
+        "figures": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Amount"
+          },
+          "minProperties": 1,
+          "title": "Figures",
+          "type": "object"
+        },
+        "target": {
+          "$ref": "#/$defs/Target"
+        }
+      },
+      "required": [
+        "target",
+        "figures"
+      ],
+      "title": "UsageDef",
+      "type": "object"
     }
   },
   "$id": "https://github.com/morpheuslord/stackweight/schemas/definitions.schema.json",
@@ -386,6 +453,28 @@
         "$ref": "#/$defs/RelationDef"
       },
       "title": "Relations",
+      "type": "array"
+    },
+    "time_profile": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/NonNegative"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Time Profile"
+    },
+    "usage": {
+      "items": {
+        "$ref": "#/$defs/UsageDef"
+      },
+      "title": "Usage",
       "type": "array"
     },
     "version": {

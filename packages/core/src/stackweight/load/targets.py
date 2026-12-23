@@ -7,8 +7,9 @@ A target is one of:
   instance ``aws_instance.api[...]`` that ``count`` or ``for_each`` made;
 - a pattern with ``*``: ``[*]`` matches any one index (``[0]``, ``["a"]``, the placeholder
   ``[*]``) and a bare ``*`` matches any run of characters within one address segment;
-- a selector ``{type, tags}``: every managed resource of that type whose ``tags`` attribute
-  holds each listed key with the listed value.
+- a selector ``{type, tags}``: every managed resource of that type, declared in the stack
+  (not derived), whose ``tags`` attribute holds each listed key with the listed value; with
+  ``derived`` (``standby``, ``node``), the derived nodes of that kind of those resources.
 
 Data sources never match. Results are sorted, so routing is deterministic.
 """
@@ -81,8 +82,18 @@ def resolve_target(target: Target, resources: Mapping[str, Resource]) -> list[st
     """
     managed = {a: r for a, r in resources.items() if r.mode == "managed"}
     if isinstance(target, SelectorDef):
+        chosen = {
+            a
+            for a, r in managed.items()
+            if r.derived_from is None and r.type == target.type and _tags_match(r, target.tags)
+        }
+        if target.derived is None:
+            return sorted(chosen)
+        prefix = f"#{target.derived}"
         return sorted(
-            a for a, r in managed.items() if r.type == target.type and _tags_match(r, target.tags)
+            a
+            for a, r in managed.items()
+            if r.derived_from in chosen and a.removeprefix(r.derived_from).startswith(prefix)
         )
     if target in managed:
         return [target]
@@ -94,5 +105,6 @@ def target_key(target: Target) -> str:
     """Return a stable text form of ``target``, for messages and cycle checks."""
     if isinstance(target, SelectorDef):
         tags = ",".join(f"{k}={v}" for k, v in sorted(target.tags.items()))
-        return f"{{type={target.type}" + (f", tags={tags}" if tags else "") + "}"
+        derived = f", derived={target.derived}" if target.derived else ""
+        return f"{{type={target.type}" + (f", tags={tags}" if tags else "") + derived + "}"
     return target

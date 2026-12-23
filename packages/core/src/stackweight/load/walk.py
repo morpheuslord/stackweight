@@ -1,11 +1,15 @@
 """Walking one relation: where each unit of an operation lands, as fractions.
 
-A walk starts from a source distribution (``internet`` for clients outside the stack, or the
-resources that handle the action's API requests) and follows the relation's ``to`` hop, each
-``then`` hop, ``miss_to`` and ``replicate_to``. It returns, as fractions of the operation's
-rate, what each resource handles, the hop-to-hop pairs data moves along, what passes through
-each ``via`` resource and what could not be served. :class:`~stackweight.load.routing.Router`
+A walk starts from a source distribution (``internet`` for clients outside the stack, the
+resources that handle the action's API requests, or the resources it runs on) and follows the
+relation's ``to`` hop, each ``then`` hop, ``miss_to`` (and the hops after it) and
+``replicate_to``. It returns, as fractions of the operation's rate, what each resource
+handles, the hop-to-hop pairs data moves along, what passes through each ``via`` resource and
+what could not be served. :class:`~stackweight.load.routing.Router`
 multiplies the fractions by each action's rate.
+
+Work stays where it is: a source that is itself one of a hop's targets keeps its whole share
+(a worker's own CPU time), whatever the split, except ``all``.
 
 Splits: ``even`` divides each source's share equally among the available targets; ``all``
 gives every target the full share; ``weighted`` divides by ``weights`` (a target with no
@@ -126,6 +130,8 @@ def _shares(
     """Return how one source's units divide among ``targets`` (all available)."""
     if split == "all":
         return [(t, 1.0) for t in targets]
+    if source in targets:
+        return [(source, 1.0)]
     if split == "weighted" and weights:
         total = sum(weights.get(t, 0.0) for t in targets)
         if total > 0:
@@ -178,17 +184,17 @@ def _add(into: dict[str, float], values: Mapping[str, float]) -> None:
 
 
 def _via(
-    resolver: TargetResolver, sources: Mapping[str, float], vias: Sequence[str], out: Walk
+    resolver: TargetResolver, sources: Mapping[str, float], vias: Sequence[Target], out: Walk
 ) -> None:
     for via in vias:
         matched = resolver.resolve(via)
         total = sum(sources.values())
         if not matched:
-            out.lost.append(Lost("no_match", via, total))
+            out.lost.append(Lost("no_match", target_key(via), total))
             continue
         available = [v for v in matched if v not in resolver.excluded]
         if not available:
-            out.lost.append(Lost("target_excluded", via, total))
+            out.lost.append(Lost("target_excluded", target_key(via), total))
             continue
         for source, fraction in sources.items():
             for v, share in _shares(resolver, source, available, "by_zone", None):
@@ -220,10 +226,15 @@ def walk_relation(
         return out
     if relation.vias():
         _via(resolver, sources, relation.vias(), out)
-    if relation.miss_to is not None and relation.miss_ratio:
+    miss = relation.miss_hop()
+    if miss is not None and relation.miss_ratio:
         ratio = relation.miss_ratio
-        missed = {a: f * ratio for a, f in first.items()}
-        _add(out.handled, _hop(resolver, missed, relation.miss_to, "even", None, out, first=False))
+        missed: dict[str, float] = {a: f * ratio for a, f in first.items()}
+        hop: HopDef | None = miss
+        while hop is not None and missed:
+            missed = _hop(resolver, missed, hop.to, hop.split, hop.weights, out, first=False)
+            _add(out.handled, missed)
+            hop = hop.then
     for replica in relation.replicas():
         _add(out.handled, _hop(resolver, first, replica, "all", None, out, first=False))
     current, then = first, relation.then

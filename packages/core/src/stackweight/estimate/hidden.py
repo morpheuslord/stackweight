@@ -13,9 +13,9 @@ not a resource in the stack, such as ``internet``), ``crosses_zone`` (both ends 
 in different zones; unknown when either zone is not known) and ``leaves_provider`` (the
 target is outside the stack or with another provider).
 
-A rule whose condition cannot be decided gives unpriced line items carrying the reason, so
-a possible charge is shown rather than dropped. Flows that touch an excluded resource are
-skipped; the load engine reports them as unserved.
+A rule whose ``unless`` is true does not fire. A rule whose condition cannot be decided gives
+unpriced line items carrying the reason, so a possible charge is shown rather than dropped.
+Flows that touch an excluded resource are skipped; the load engine reports them as unserved.
 """
 
 from __future__ import annotations
@@ -201,6 +201,14 @@ def _flow_rules(
     return out
 
 
+def _rules_out(unless: str, condition: Mapping[str, Any]) -> bool:
+    """Whether a rule's ``unless`` is true; an unknown value or a failure leaves it to ``when``."""
+    try:
+        return cached_expression(unless).evaluate(condition) is True
+    except ExpressionError:
+        return False
+
+
 def _run_rule(
     rule: HiddenRule,
     address: str,
@@ -217,6 +225,8 @@ def _run_rule(
     if unit_bytes is not None:
         # A condition may compare a byte figure in its components' unit.
         condition["unit_bytes"] = unit_bytes
+    if rule.unless is not None and _rules_out(rule.unless, condition):
+        return []
     try:
         fires = cached_expression(rule.when).evaluate(condition)
     except ExpressionError as exc:

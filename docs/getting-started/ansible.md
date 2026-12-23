@@ -54,8 +54,8 @@ covered collection that has no mapping is reported with the warning
 | `amazon.aws.ec2_vpc_nat_gateway` | `aws_nat_gateway` |
 | `amazon.aws.ec2_vpc_route_table` | `aws_route_table`, plus one `aws_route_table_association` per subnet |
 | `amazon.aws.ec2_security_group` | `aws_security_group` |
-| `amazon.aws.elb_application_lb` | `aws_lb`, plus one `aws_lb_listener` per listener |
-| `amazon.aws.rds_instance` | `aws_db_instance` |
+| `amazon.aws.elb_application_lb` | `aws_lb`, plus one `aws_lb_listener` per listener (a listener has no zone or subnet of its own) |
+| `amazon.aws.rds_instance` | `aws_db_instance` (`source_db_instance_identifier` makes a read replica of that instance) |
 | `amazon.aws.rds_subnet_group` | `aws_db_subnet_group` |
 | `amazon.aws.s3_bucket` | `aws_s3_bucket` |
 | `amazon.aws.lambda` | `aws_lambda_function` |
@@ -64,8 +64,10 @@ covered collection that has no mapping is reported with the warning
 | `community.aws.elb_target_group` | `aws_lb_target_group`, plus one `aws_lb_target_group_attachment` per entry of `targets` |
 | `community.aws.elb_target` | `aws_lb_target_group_attachment` |
 | `community.aws.elasticache` | `aws_elasticache_cluster` (the module's defaults apply: `memcached`, `cache.t2.small`, one node) |
-| `community.aws.cloudfront_distribution` | `aws_cloudfront_distribution` |
+| `community.aws.elasticache_subnet_group` | `aws_elasticache_subnet_group` |
+| `community.aws.cloudfront_distribution` | `aws_cloudfront_distribution` (an origin whose `domain_name` reads a registered result links to that resource) |
 | `community.aws.s3_lifecycle` | `aws_s3_bucket_lifecycle_configuration` |
+| `community.aws.sqs_queue` | `aws_sqs_queue` (`queue_type: fifo` is a FIFO queue) |
 | `azure.azcollection.azure_rm_resourcegroup` | `azurerm_resource_group` |
 | `azure.azcollection.azure_rm_virtualnetwork` | `azurerm_virtual_network` |
 | `azure.azcollection.azure_rm_subnet` | `azurerm_subnet` |
@@ -96,9 +98,12 @@ in two ways, and the parser follows both:
   `vpc_subnet_id: "{{ private_a.subnet.id }}"` or
   `target_id: "{{ api.results[item].instance_ids[0] }}"`, gets a reference edge to the
   resource that task created, as `aws_subnet.private_a.id` would in Terraform. Loops keep
-  their positions, so the second loop item links to the second instance.
+  their positions, so the second loop item links to the second instance. A result describes
+  the resource the module manages, not the ones made from its arguments: a load balancer's
+  `dns_name` links to the load balancer, not to its listeners.
 - **Cloud names.** An argument that names a resource by its cloud name links to the task
-  that creates a resource of that type and name: an RDS instance's `db_subnet_group_name`, a
+  that creates a resource of that type and name: an RDS instance's `db_subnet_group_name`
+  and a read replica's `source_db_instance_identifier`, a cache's `cache_subnet_group`, a
   listener's `TargetGroupName` in `DefaultActions`, a target registration's
   `target_group_name`, an Azure subnet's `virtual_network_name`.
 

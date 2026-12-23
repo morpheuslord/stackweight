@@ -236,6 +236,17 @@ Components have the same fields as cost model components. `title` is an optional
 (60 characters at most) used where hidden costs are listed, such as the project overview.
 `explanation` is the plain text shown to users next to the line items.
 
+The rule fires when `when` is true. A condition that reads an unknown value (a zone that is
+not known) gives unpriced line items with the reason, so a possible charge is shown. An
+optional `unless` is checked first: when it is true the rule does not fire at all, and when
+it is unknown `when` decides. Use it for facts that rule the charge out, such as a flow that
+ends at a service without zones:
+
+```yaml
+  unless: "flow.target_type in ['aws_s3_bucket', 'aws_sqs_queue']"
+  when: "flow.crosses_zone && !flow.leaves_provider"
+```
+
 ## Free types, edges and data source assumptions
 
 `free.yaml` lists types that cost nothing by themselves, with the pages that say so. They

@@ -44,11 +44,13 @@ components:
         productFamily: Provisioned IOPS
         databaseEngine: "${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}"
         deploymentOption: "${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}"
+  # Read replicas keep no automated backups unless a retention period is set on them.
   - id: backup_storage
     unit: GB-month
     unit_bytes: 1073741824
     quantity: "usage.backup_stored_bytes / unit_bytes"
     usage_keys: [backup_stored_bytes]
+    when: "!has(attrs.replicate_source_db) || (has(attrs.backup_retention_period) && attrs.backup_retention_period > 0)"
     price:
       service: AmazonRDS
       filters:

@@ -8,6 +8,22 @@ export interface PreviewLine {
   warning?: boolean;
 }
 
+/** The relations' `actions` list, or null when the relation takes every action. */
+function actionsOf(relation: RelationDef): string[] | null {
+  const list = relation.extra.actions;
+  return Array.isArray(list) ? list.filter((a): a is string => typeof a === "string") : null;
+}
+
+/**
+ * The relations that take `action`'s units of `op`: those that name the action, or, when none
+ * does, those without an `actions` list.
+ */
+export function relationsFor(action: string, op: string, relations: RelationDef[]): RelationDef[] {
+  const forOp = relations.filter((r) => r.op === op);
+  const naming = forOp.filter((r) => actionsOf(r)?.includes(action));
+  return naming.length ? naming : forOp.filter((r) => actionsOf(r) === null);
+}
+
 /** Explains one action: its rate, then each operation it causes and where the relations send it. */
 export function previewTrace(
   action: ActionDef,
@@ -24,7 +40,7 @@ export function previewTrace(
     const perSecond = Number.isFinite(n)
       ? `${count(rate * n)}/s`
       : `${String(amount)} × ${count(rate)}/s`;
-    const rels = relations.filter((r) => r.op === op);
+    const rels = relationsFor(action.name, op, relations);
     if (!rels.length) {
       lines.push({
         depth: 1,
@@ -34,11 +50,11 @@ export function previewTrace(
       continue;
     }
     for (const r of rels) {
-      const where = r.target ?? r.via ?? "?";
+      const where = r.targetLabel ?? r.viaLabel ?? "?";
       const unknown = r.target !== null && !knownTargets.has(r.target);
       lines.push({
         depth: 1,
-        text: `${op} ${perSecond} ${r.via ? "via" : "to"} ${where}${unknown ? ": matches no resource in the scan" : ""}`,
+        text: `${op} ${perSecond} ${r.targetLabel ? "to" : "via"} ${where}${unknown ? ": matches no resource in the scan" : ""}`,
         warning: unknown,
       });
     }

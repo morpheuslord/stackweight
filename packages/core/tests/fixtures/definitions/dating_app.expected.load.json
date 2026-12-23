@@ -306,6 +306,12 @@
         "to": "aws_db_instance.main"
       },
       {
+        "attribute": "cpu_ms",
+        "from": "aws_instance.api[0]",
+        "kind": "data_flow",
+        "to": "aws_instance.api[0]"
+      },
+      {
         "attribute": "push_notification",
         "from": "aws_instance.api[0]",
         "kind": "data_flow",
@@ -330,6 +336,12 @@
         "to": "aws_db_instance.main"
       },
       {
+        "attribute": "cpu_ms",
+        "from": "aws_instance.api[1]",
+        "kind": "data_flow",
+        "to": "aws_instance.api[1]"
+      },
+      {
         "attribute": "push_notification",
         "from": "aws_instance.api[1]",
         "kind": "data_flow",
@@ -352,6 +364,12 @@
         "from": "aws_instance.api[2]",
         "kind": "data_flow",
         "to": "aws_db_instance.main"
+      },
+      {
+        "attribute": "cpu_ms",
+        "from": "aws_instance.api[2]",
+        "kind": "data_flow",
+        "to": "aws_instance.api[2]"
       },
       {
         "attribute": "push_notification",
@@ -714,36 +732,6 @@
         "source": "internet",
         "target": "aws_cloudfront_distribution.media",
         "unit": "ops/s"
-      },
-      {
-        "by_action": {
-          "upload_image": 6666.666666666666
-        },
-        "operation": "cpu_ms",
-        "per_s_avg": 6666.666666666666,
-        "source": "internet",
-        "target": "aws_instance.api[0]",
-        "unit": "ms/s"
-      },
-      {
-        "by_action": {
-          "upload_image": 6666.666666666666
-        },
-        "operation": "cpu_ms",
-        "per_s_avg": 6666.666666666666,
-        "source": "internet",
-        "target": "aws_instance.api[1]",
-        "unit": "ms/s"
-      },
-      {
-        "by_action": {
-          "upload_image": 6666.666666666666
-        },
-        "operation": "cpu_ms",
-        "per_s_avg": 6666.666666666666,
-        "source": "internet",
-        "target": "aws_instance.api[2]",
-        "unit": "ms/s"
       },
       {
         "by_action": {

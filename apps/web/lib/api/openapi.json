@@ -11331,7 +11331,7 @@
           "diagnostics"
         ],
         "title": "LoadResult",
-        "description": "Everything the load engine produces for one scenario.\n\nAttributes:\n    routing: Demand, flows, edges and unserved demand.\n    utilisation: Demand against capacity per pair.\n    bottlenecks: Assessable pairs ranked by peak utilisation.\n    division: Operations per second per action and resource.\n    usage: Monthly usage per address for the estimate engine.\n    trace: Every trace node, by id.\n    diagnostics: Warnings from validation against the graph and from routing.\n    time_of_day: Hourly series, when the inputs carry a time profile."
+        "description": "Everything the load engine produces for one scenario.\n\nAttributes:\n    routing: Demand, flows, edges and unserved demand.\n    utilisation: Demand against capacity per pair.\n    bottlenecks: Assessable pairs ranked by peak utilisation.\n    division: Operations per second per action and resource.\n    usage: Monthly usage per address for the estimate engine.\n    trace: Every trace node, by id.\n    diagnostics: Warnings from validation against the graph and from routing.\n    time_of_day: Hourly series, when the inputs or the definitions carry a time profile."
       },
       "LoginIn": {
         "properties": {

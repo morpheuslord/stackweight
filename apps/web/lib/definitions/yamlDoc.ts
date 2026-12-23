@@ -25,9 +25,35 @@ export interface ActionDef {
 export interface RelationDef {
   index: number;
   op: string;
+  /** The `to` address or pattern; null when `to` is a selector or not set. */
   target: string | null;
   via: string | null;
+  /** `to` as text, a selector written as `{type=..., tags=k=v}` as the server writes it. */
+  targetLabel: string | null;
+  /** `via` as text, several gateways joined with commas. */
+  viaLabel: string | null;
   extra: Record<string, unknown>;
+}
+
+/** A target as text: an address as it is, a selector as the server writes it in messages. */
+export function targetLabel(value: unknown): string | null {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) {
+    const parts = value.map(targetLabel).filter((v): v is string => v !== null);
+    return parts.length ? parts.join(", ") : null;
+  }
+  if (!value || typeof value !== "object") return null;
+  const { type, tags, derived } = value as Record<string, unknown>;
+  if (typeof type !== "string") return null;
+  const pairs =
+    tags && typeof tags === "object"
+      ? Object.entries(tags as Record<string, unknown>)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([k, v]) => `${k}=${String(v)}`)
+      : [];
+  const tagText = pairs.length ? `, tags=${pairs.join(",")}` : "";
+  const derivedText = typeof derived === "string" ? `, derived=${derived}` : "";
+  return `{type=${type}${tagText}${derivedText}}`;
 }
 
 export function parse(text: string): DefDoc {
@@ -71,7 +97,15 @@ export function readRelations(doc: DefDoc): RelationDef[] {
   if (!Array.isArray(rel)) return [];
   return rel.map((r: Record<string, unknown>, index) => {
     const { op, to, via, ...extra } = r;
-    return { index, op: str(op) ?? "", target: str(to), via: str(via), extra };
+    return {
+      index,
+      op: str(op) ?? "",
+      target: str(to),
+      via: str(via),
+      targetLabel: targetLabel(to),
+      viaLabel: targetLabel(via),
+      extra,
+    };
   });
 }
 

@@ -36,6 +36,7 @@ from stackweight.load.schema import (
     DefinitionDoc,
     DefinitionError,
     Diagnostic,
+    Target,
 )
 from stackweight.load.targets import target_key
 from stackweight.units import UnitError, parse_ms, parse_size
@@ -65,6 +66,7 @@ class CompiledDefinitions:
             operations in bytes, ``*_ms`` operations in milliseconds.
         latency_ms: Each action's ``latency_ms`` in milliseconds, or None when not given.
         bytes_each: Each relation's ``bytes_each`` in bytes, by relation index, where set.
+        usage: The ``usage`` entries' targets and figures as plain numbers (sizes in bytes).
         warnings: Problems that did not stop compilation.
     """
 
@@ -74,6 +76,7 @@ class CompiledDefinitions:
     amounts: dict[str, dict[str, float]]
     latency_ms: dict[str, float | None] = field(default_factory=dict)
     bytes_each: dict[int, float] = field(default_factory=dict)
+    usage: list[tuple[Target, dict[str, float]]] = field(default_factory=list)
     warnings: list[Diagnostic] = field(default_factory=list)
 
 
@@ -238,6 +241,12 @@ def _check_relations(doc: DefinitionDoc, out: _Collector) -> dict[int, float]:
             continue
         if relation.op not in used:
             out.warning(f"{path}.op", f"no action causes {relation.op}")
+        for j, name in enumerate(relation.actions or []):
+            action = doc.actions.get(name)
+            if action is None:
+                out.error(f"{path}.actions[{j}]", f"no action named {name!r}")
+            elif relation.op not in action.ops:
+                out.warning(f"{path}.actions[{j}]", f"{name} causes no {relation.op}")
         if relation.bytes_each is None:
             continue
         if not relation.vias():
@@ -251,6 +260,38 @@ def _check_relations(doc: DefinitionDoc, out: _Collector) -> dict[int, float]:
                 out.error(f"{path}.bytes_each", str(e))
     out.items += cycle_errors(doc.relations, lambda t: [target_key(t)], "relations")
     return bytes_each
+
+
+def _usage_amount(value: int | float | str) -> float:
+    """Convert one usage figure: a number, or a size literal in bytes."""
+    if isinstance(value, str):
+        try:
+            return float(parse_size(value))
+        except UnitError:
+            msg = f"give a number or a size such as 800GiB, got {value!r}"
+            raise ValueError(msg) from None
+    if isinstance(value, bool) or not math.isfinite(value) or value < 0:
+        msg = f"give a number of zero or more, got {value!r}"
+        raise ValueError(msg)
+    return float(value)
+
+
+def _check_usage(doc: DefinitionDoc, out: _Collector) -> list[tuple[Target, dict[str, float]]]:
+    usage: list[tuple[Target, dict[str, float]]] = []
+    for i, entry in enumerate(doc.usage):
+        path = f"usage[{i}].figures"
+        figures: dict[str, float] = {}
+        for key, value in entry.figures.items():
+            if not NAME_PATTERN.match(key):
+                message = "usage keys are lower case letters, digits and underscores"
+                out.error(f"{path}.{key}", message)
+                continue
+            try:
+                figures[key] = _usage_amount(value)
+            except ValueError as e:
+                out.error(f"{path}.{key}", str(e))
+        usage.append((entry.target, figures))
+    return usage
 
 
 def compile_definitions(yaml_text: str, limits: ExprLimits = DEFAULT_LIMITS) -> CompiledDefinitions:
@@ -281,6 +322,7 @@ def compile_definitions(yaml_text: str, limits: ExprLimits = DEFAULT_LIMITS) -> 
     _check_drivers(doc, out)
     rates, amounts, latency = _check_actions(doc, limits, out)
     bytes_each = _check_relations(doc, out)
+    usage = _check_usage(doc, out)
     if out.errors:
         raise DefinitionError(out.items)
     return CompiledDefinitions(
@@ -290,5 +332,6 @@ def compile_definitions(yaml_text: str, limits: ExprLimits = DEFAULT_LIMITS) -> 
         amounts=amounts,
         latency_ms=latency,
         bytes_each=bytes_each,
+        usage=usage,
         warnings=out.items,
     )

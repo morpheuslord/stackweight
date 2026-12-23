@@ -7,7 +7,9 @@ import {
   readDrivers,
   readRelations,
   setDriverField,
+  targetLabel,
 } from "@/lib/definitions/yamlDoc";
+import { relationsFor } from "@/lib/definitions/preview";
 import { mockDefinitionYaml } from "@/lib/mocks/definitions";
 
 describe("definition document", () => {
@@ -54,5 +56,45 @@ describe("definition document", () => {
     const doc = parse(mockDefinitionYaml);
     addDriver(doc, "matches_per_user");
     expect(doc.toString()).toContain("matches_per_user: { kind: count, value: 0 }");
+  });
+});
+
+describe("relations with actions and selectors", () => {
+  const yaml = [
+    "version: 1",
+    "actions:",
+    "  view: {rate: '1', ops: {object_get: 1}}",
+    "  sync: {rate: '1', ops: {object_get: 1}}",
+    "relations:",
+    "  - op: object_get",
+    "    to: {type: aws_cloudfront_distribution}",
+    "  - op: object_get",
+    "    actions: [sync]",
+    "    to: {type: aws_s3_bucket, tags: {role: media, env: prod}}",
+    "    via: {type: aws_nat_gateway}",
+    "  - op: object_get",
+    "    to: {type: aws_db_instance, derived: standby}",
+    "",
+  ].join("\n");
+
+  it("writes selectors as the server does", () => {
+    const rel = readRelations(parse(yaml));
+    expect(rel[0]).toMatchObject({
+      target: null,
+      targetLabel: "{type=aws_cloudfront_distribution}",
+    });
+    expect(rel[1]).toMatchObject({
+      targetLabel: "{type=aws_s3_bucket, tags=env=prod,role=media}",
+      viaLabel: "{type=aws_nat_gateway}",
+    });
+    expect(rel[2]?.targetLabel).toBe("{type=aws_db_instance, derived=standby}");
+    expect(targetLabel(["a.b", { type: "t" }])).toBe("a.b, {type=t}");
+  });
+
+  it("gives each action the relations that name it, else the general ones", () => {
+    const rel = readRelations(parse(yaml));
+    expect(relationsFor("sync", "object_get", rel).map((r) => r.index)).toEqual([1]);
+    expect(relationsFor("view", "object_get", rel).map((r) => r.index)).toEqual([0, 2]);
+    expect(relationsFor("view", "db_read", rel)).toEqual([]);
   });
 });

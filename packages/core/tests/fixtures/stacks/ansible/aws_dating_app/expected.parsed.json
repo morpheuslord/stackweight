@@ -560,13 +560,10 @@
       "name": "api_load_balancer",
       "placement": {
         "network_id": {
-          "origin": {
-            "file": "network.yml",
-            "line": 16
-          },
-          "reason": null,
-          "source": "derived",
-          "value": "ansible.site.create_vpc.aws_vpc"
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
         },
         "region": {
           "origin": {
@@ -578,28 +575,16 @@
           "value": "eu-west-1"
         },
         "subnet_id": {
-          "origin": {
-            "file": "compute.yml",
-            "line": 49
-          },
-          "reason": null,
-          "source": "derived",
-          "value": [
-            "ansible.site.create_subnets.aws_subnet[0]",
-            "ansible.site.create_subnets.aws_subnet[1]"
-          ]
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
         },
         "zone": {
-          "origin": {
-            "file": "network.yml",
-            "line": 16
-          },
-          "reason": null,
-          "source": "derived",
-          "value": [
-            "eu-west-1a",
-            "eu-west-1b"
-          ]
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
         }
       },
       "provider": "aws",

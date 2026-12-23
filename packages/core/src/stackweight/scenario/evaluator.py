@@ -27,7 +27,11 @@ from stackweight.estimate.memo import PricingMemo
 from stackweight.estimate.model import Estimate, LineItem, ResourceState, UsageMap
 from stackweight.graph.build import StackGraph
 from stackweight.load.definitions import CompiledDefinitions
-from stackweight.load.division import division_costs, usage_from_load
+from stackweight.load.division import (
+    division_costs,
+    usage_from_load,
+    with_definition_usage,
+)
 from stackweight.load.engine import LoadEngine, LoadResult
 from stackweight.load.sweep import Sweep, run_sweep, sweep_scales
 from stackweight.load.trace import TraceStore
@@ -292,7 +296,9 @@ class Evaluator:
         routed, utils = self._load.route(
             graph, definitions, scenario.load_inputs, excluded, TraceStore()
         )
-        loaded = usage_from_load(routed, graph, self._catalog)
+        loaded = with_definition_usage(
+            usage_from_load(routed, graph, self._catalog), definitions, graph
+        )
         merged = merge_usage({a: dict(k) for a, k in loaded.items()}, usage)
         region = graph.region_of(address)
         found = class_attribute(resource)
@@ -344,7 +350,7 @@ class Evaluator:
             peaks, usage, flows = basis.at(self._load.action_rates(definitions, scaled))
             estimate = self._estimate.estimate(
                 graph,
-                merge_usage(usage, by_hand),
+                merge_usage(with_definition_usage(usage, definitions, graph), by_hand),
                 scenario.pricing,
                 flows,
                 excluded,

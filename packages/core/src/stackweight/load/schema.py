@@ -18,6 +18,7 @@ from stackweight.errors import StackweightError
 from stackweight.units import Every
 
 __all__ = [
+    "HOURS_PER_DAY",
     "NAME_PATTERN",
     "PEAK_FACTOR_DRIVER",
     "ActionDef",
@@ -29,6 +30,8 @@ __all__ = [
     "RelationDef",
     "SelectorDef",
     "Target",
+    "UsageDef",
+    "check_time_profile",
 ]
 
 PEAK_FACTOR_DRIVER: Final = "peak_factor"
@@ -108,23 +111,39 @@ class DriverDef(_Model):
         return self
 
 
+class SelectorDef(_Model):
+    """A target chosen by resource type and tag values.
+
+    A selector matches the resources the stack declares, never the nodes Stackweight derives
+    from them, so the same selector fits a Terraform and an Ansible version of a stack.
+    ``derived`` names a kind of derived node instead (``standby`` for a Multi-AZ standby,
+    ``node`` for a load balancer's zone nodes): the selector then matches those nodes of the
+    resources it would match.
+    """
+
+    type: str = Field(min_length=1)
+    tags: dict[str, str] = Field(default_factory=dict)
+    derived: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_]{0,62}$")
+
+
+type Target = str | SelectorDef
+
+
 class ActionDef(_Model):
-    """Something the business does, at a rate, causing operations."""
+    """Something the business does, at a rate, causing operations.
+
+    ``runs_on`` names the resources the action runs on when it is work done inside the stack,
+    such as a queue consumer: its operations then start there (divided evenly) instead of
+    outside the stack or where the API requests end.
+    """
 
     rate: str = Field(min_length=1)
     ops: dict[str, Amount] = Field(min_length=1)
     latency_ms: Amount | None = None
+    runs_on: Target | None = None
     description: str | None = Field(default=None, max_length=500)
 
 
-class SelectorDef(_Model):
-    """A target chosen by resource type and tag values."""
-
-    type: str = Field(min_length=1)
-    tags: dict[str, str] = Field(default_factory=dict)
-
-
-type Target = str | SelectorDef
 type Split = Literal["even", "weighted", "by_zone", "all"]
 
 
@@ -152,7 +171,13 @@ class HopDef(_Model):
 
 
 class RelationDef(_Model):
-    """Routes one operation to the resources that handle it."""
+    """Routes one operation to the resources that handle it.
+
+    ``actions`` limits the relation to the units of those actions. For one operation, an
+    action that some relation names uses only the relations that name it; every other action
+    uses the relations without ``actions``. ``miss_to`` is a target, or a hop with its own
+    ``split`` and ``then`` (a CDN miss that goes to the load balancer and on to the servers).
+    """
 
     op: str
     to: Target | None = None
@@ -161,9 +186,10 @@ class RelationDef(_Model):
     then: HopDef | None = None
     replicate_to: Target | list[Target] | None = None
     miss_ratio: Annotated[float, Field(ge=0, le=1)] | None = None
-    miss_to: Target | None = None
-    via: str | list[str] | None = None
+    miss_to: HopDef | Target | None = None
+    via: Target | list[Target] | None = None
     bytes_each: Amount | None = None
+    actions: list[str] | None = Field(default=None, min_length=1)
 
     @model_validator(mode="after")
     def _shape(self) -> Self:
@@ -187,17 +213,83 @@ class RelationDef(_Model):
             return list(self.replicate_to)
         return [self.replicate_to]
 
-    def vias(self) -> list[str]:
+    def vias(self) -> list[Target]:
         """Return ``via`` as a list."""
         if self.via is None:
             return []
-        return [self.via] if isinstance(self.via, str) else list(self.via)
+        return list(self.via) if isinstance(self.via, list) else [self.via]
+
+    def miss_hop(self) -> HopDef | None:
+        """Return ``miss_to`` as a hop (a plain target splits evenly with no further hop)."""
+        if self.miss_to is None or isinstance(self.miss_to, HopDef):
+            return self.miss_to
+        return HopDef(to=self.miss_to)
+
+    def applies_to(self, action: str, named: frozenset[str]) -> bool:
+        """Whether the relation takes ``action``'s units.
+
+        Args:
+            action: The action.
+            named: Every action that some relation for the same operation names.
+        """
+        if self.actions:
+            return action in self.actions
+        return action not in named
+
+
+HOURS_PER_DAY: Final = 24
+_PROFILE_TOLERANCE: Final = 1e-6
+
+
+def check_time_profile(profile: list[float] | None) -> list[float] | None:
+    """Check 24 hourly multipliers of average load whose mean is 1.0.
+
+    Raises:
+        ValueError: When there are not 24 values or they do not average 1.0.
+    """
+    if profile is None:
+        return None
+    if len(profile) != HOURS_PER_DAY:
+        msg = f"time_profile needs {HOURS_PER_DAY} hourly values, got {len(profile)}"
+        raise ValueError(msg)
+    mean = math.fsum(profile) / HOURS_PER_DAY
+    if abs(mean - 1.0) > _PROFILE_TOLERANCE:
+        msg = f"time_profile values must average 1.0, got {mean:.6g}"
+        raise ValueError(msg)
+    return profile
+
+
+class UsageDef(_Model):
+    """Usage figures for the resources a target matches.
+
+    Attributes:
+        target: An address, pattern or selector; every resource it matches gets the figures.
+        figures: Usage key to amount, in the unit the cost model reads (monthly counts,
+            figures per second where the key says so); sizes such as ``800GiB`` are bytes.
+    """
+
+    target: Target
+    figures: dict[str, Amount] = Field(min_length=1)
 
 
 class DefinitionDoc(_Model):
-    """A whole definition file."""
+    """A whole definition file.
+
+    Attributes:
+        version: The file format, 1.
+        drivers: Business inputs by name.
+        actions: Actions by name.
+        relations: How each operation is routed.
+        time_profile: 24 hourly multipliers of average load (hour 0 to 23, mean 1.0), used
+            when the scenario gives none.
+        usage: Usage figures for cost components the load cannot measure, such as bytes
+            stored. A figure here replaces the load's figure for the same resource and key;
+            it is not scaled by load sweeps.
+    """
 
     version: Literal[1]
     drivers: dict[str, DriverDef] = Field(default_factory=dict)
     actions: dict[str, ActionDef] = Field(default_factory=dict)
     relations: list[RelationDef] = Field(default_factory=list)
+    time_profile: Annotated[list[NonNegative] | None, AfterValidator(check_time_profile)] = None
+    usage: list[UsageDef] = Field(default_factory=list)

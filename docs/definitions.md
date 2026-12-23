@@ -1,12 +1,15 @@
 # Load definitions
 
 A definition set tells Stackweight how business activity turns into work for your
-infrastructure. It has three parts:
+infrastructure. It has three main parts:
 
 - **Drivers**: the business inputs, such as the number of users or messages per user.
 - **Actions**: things the business does at a rate, each causing a list of operations
   (one API request, two database writes, 2 KiB stored).
 - **Relations**: which resources in the scanned stack handle each operation.
+
+Two optional parts complete it: a **time profile** (how the day's load spreads over the
+hours) and **usage** figures for costs the load cannot measure, such as bytes stored.
 
 The load engine multiplies the action rates out, walks each operation along its relations,
 and compares the demand on each resource with the capacity in the benchmark library. Every
@@ -79,6 +82,7 @@ every count driver except `peak_factor`.
 | `rate` | A CEL expression giving events per second; it reads drivers as `drivers.<name>` |
 | `ops` | Operation name to amount per event |
 | `latency_ms` | How long one event holds resources; needed for `memory_mb` and `db_connection` |
+| `runs_on` | For work done inside the stack (a queue consumer, a scheduled job): the resources the action runs on. Every operation of the action starts there, divided evenly |
 | `description` | Free text |
 
 Names of drivers and actions are lower case letters, digits and underscores, starting with a
@@ -120,10 +124,40 @@ operation's full rate.
 | `then` | The next hop: `{to, split, weights, then}` |
 | `replicate_to` | Targets that receive a copy of every unit, such as a database standby |
 | `miss_ratio`, `miss_to` | The fraction that misses a cache or CDN and where it goes (set both) |
-| `via` | Gateways the traffic passes through, such as a NAT gateway |
+| `via` | Gateways the traffic passes through, such as a NAT gateway (targets, as for `to`) |
 | `bytes_each` | Bytes each unit carries through `via` |
+| `actions` | Only these actions' units take this relation (see below) |
 
 A relation needs `to`, `via` or both. `then`, `replicate_to` and `miss_to` need `to`.
+
+`miss_to` is a target, or a hop with its own `split` and `then`, for misses that travel on:
+
+```yaml
+- op: object_get
+  to: {type: aws_cloudfront_distribution}
+  miss_ratio: 0.03
+  miss_to:
+    to: {type: aws_lb}
+    then: {to: {type: aws_instance, tags: {role: api}}}
+```
+
+### Relations for some actions
+
+By default every relation for an operation takes every action's units of it. A relation with
+`actions` takes only the units of the actions it lists, and an action that some relation
+names uses only the relations that name it for that operation; the others keep using the
+relations without `actions`. So reads that must see the latest write can go to the primary
+while every other read goes to the replica:
+
+```yaml
+- op: db_read
+  to: {type: aws_db_instance, tags: {role: replica}}
+- op: db_read
+  actions: [login, place_order]
+  to: {type: aws_db_instance, tags: {role: primary}}
+```
+
+An action whose operation no relation takes gets a warning.
 
 Targets can be written as:
 
@@ -134,14 +168,22 @@ Targets can be written as:
 - a pattern: `[*]` matches any one index and `*` matches any run of characters within one
   address segment;
 - a selector `{type: aws_instance, tags: {role: api}}`, matching every resource of that type
-  whose tags hold each listed value.
+  the stack declares whose tags hold each listed value. Selectors never match the nodes
+  Stackweight derives (a Multi-AZ standby, a load balancer's zone nodes); add `derived` to
+  match those instead: `{type: aws_db_instance, tags: {role: primary}, derived: standby}`.
+
+Selectors do not depend on how the stack names its resources, so one definition file fits a
+Terraform and an Ansible version of the same stack, whose addresses differ.
 
 Splits: `even` divides each share equally; `all` gives every target the full share;
 `weighted` divides by `weights`; `by_zone` keeps each share in the source's zone and divides
 it among every target only when none is in that zone.
 
-Where traffic starts: API requests, and actions without API requests, start outside the
-stack. An action's other operations start at the resources that handle its API requests.
+Where traffic starts: an action with `runs_on` starts every operation on those resources.
+Otherwise API requests, and actions without API requests, start outside the stack, and an
+action's other operations start at the resources that handle its own API requests. Work
+stays where it is: a unit that starts at a resource the relation targets stays on it, so
+`cpu_ms` to the API servers lands on each server without moving between them.
 Byte operations make data flows along each hop; the estimate prices them as NAT
 processing, cross-zone transfer or internet egress. A `via` relation also adds a flow from
 the source to the gateway when the two are not known to share a zone.
@@ -154,13 +196,45 @@ reason `target_excluded`, and the bottlenecks list it, so it does not vanish. A 
 whose target matches nothing in the scan is reported with the reason `no_match`. Replicas
 and `all` splits do not move shares: a switched-off replica's share is not served.
 
+## Time profile
+
+`time_profile` gives 24 hourly multipliers of average load, hour 0 to 23, that average 1.0.
+The load engine uses it for the time-of-day chart when the scenario sets no profile of its
+own. The profile shapes the day; `peak_factor` still sets the peak used for utilisation, so
+set it at or above the profile's highest hour.
+
+```yaml
+time_profile: [0.60, 0.35, 0.22, 0.15, 0.12, 0.15, 0.30, 0.55, 0.86, 1.05, 1.10, 1.15,
+               1.25, 1.25, 1.10, 1.05, 1.10, 1.25, 1.50, 1.85, 2.10, 2.15, 1.70, 1.10]
+```
+
+## Usage figures
+
+Some costs depend on figures that requests and bytes do not give: bytes stored, backups,
+a load balancer's open connections. `usage` gives them for the resources a target matches:
+
+```yaml
+usage:
+  - target: {type: aws_s3_bucket}
+    figures: {stored_bytes: 900GiB}
+  - target: {type: aws_lb}
+    figures: {active_connections: 600, new_connections_per_s: 12, rule_evaluations_per_s: 0}
+```
+
+Keys are the usage keys of the cost models (see the catalog reference); sizes such as
+`900GiB` are bytes, and keys that end in `_per_s` are per second. A figure here replaces the
+load's figure for the same resource and key, and stays the same at every scale of a load
+sweep. Figures given by hand (`stackweight evaluate --usage`) replace both.
+
 ## Checking a definition set
 
 The server checks a set before it stores it and refuses one with errors (422 with
 `diagnostics`). Each diagnostic has a level, a path such as `actions.send_message.rate` and a
 message. Checks include unknown fields, unknown drivers in expressions, units that do not
-fit the operation, relation cycles, expressions over the limits and, against a scan,
-targets that match no resource (a warning).
+fit the operation, relation cycles, `actions` that name no action, usage figures that are
+not numbers or sizes, a time profile that does not average 1.0, expressions over the limits
+and, against a scan, targets, `runs_on` and usage targets that match no resource (a
+warning).
 
 - In the web app, the definitions screen checks the set with the server and previews each
   action's trace: its rate, each operation and where the relations send it. The script

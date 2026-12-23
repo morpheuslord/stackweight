@@ -81,13 +81,18 @@ class TypeChoice(BaseModel):
 
 
 class Child(BaseModel):
-    """One extra resource for each item of a list argument."""
+    """One extra resource for each item of a list argument.
+
+    A child takes its parent's placement unless ``inherit_placement`` is false; it then
+    takes only the parent's region.
+    """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     type: str
     each: str
     link: str | None = None
+    inherit_placement: bool = True
     attributes: dict[str, AttrSpec] = Field(default_factory=dict)
     placement: Placement = Field(default_factory=Placement)
     references: list[Reference] = Field(default_factory=list)

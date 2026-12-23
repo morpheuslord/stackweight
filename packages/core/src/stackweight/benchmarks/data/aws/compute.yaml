@@ -1,0 +1,16 @@
+# Compute limits derived from published instance sizes.
+- id: aws.ec2.vcpu_time
+  match: {provider: aws, type: aws_instance}
+  dimension: cpu_ms_per_s
+  formula: "spec.vcpu * 1000.0"
+  unit: ms/s
+  method: derived
+  source:
+    title: "Amazon EC2 instance type specifications - Amazon EC2"
+    url: "https://docs.aws.amazon.com/ec2/latest/instancetypes/gp.html"
+    retrieved: 2026-12-23
+  notes: >-
+    Each vCPU gives at most one second of CPU time per second, so an instance's ceiling is
+    its published vCPU count times 1,000 ms/s. Burstable types (T2, T3, T4g) sustain only
+    their baseline share of that (20% per vCPU for t3.medium) once their credits run out, so
+    the figure overstates them.
