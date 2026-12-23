@@ -8,7 +8,7 @@ from stackweight.graph.build import StackGraph
 from stackweight.load.definitions import CompiledDefinitions, compile_definitions
 from stackweight.load.drivers import LoadInputs, action_rates, resolve_drivers
 from stackweight.load.operations import Dimension
-from stackweight.load.routing import Router, RoutingResult
+from stackweight.load.routing import Hop, Router, RoutingResult
 from stackweight.load.trace import TraceStore
 from stackweight.models.graph import EdgeKind
 from stackweight.units import SECONDS_PER_MONTH
@@ -291,6 +291,56 @@ def test_trace_links_demand_to_actions(routed: RoutingResult, dating_defs, stack
     labels = {trace.get(c).label for c in node.children}
     assert labels == {"db_write from send_message", "db_write from upload_image"}
     assert "send_message.db_write" in (node.expression or "")
+
+
+def _hop(r: RoutingResult, source: str, target: str, op: str) -> Hop:
+    return next(h for h in r.hops if (h.source, h.target, h.operation) == (source, target, op))
+
+
+def test_hops_enter_from_the_internet_with_each_action_share(routed: RoutingResult) -> None:
+    entry = _hop(routed, "internet", "aws_lb.api", "api_request")
+    assert entry.unit == "ops/s"
+    assert entry.per_s_avg == pytest.approx(1500)
+    assert entry.by_action == pytest.approx({"send_message": 1000, "upload_image": 500})
+
+
+def test_hops_follow_each_split_and_miss(routed: RoutingResult) -> None:
+    for address in INSTANCES:
+        assert _hop(routed, "aws_lb.api", address, "api_request").per_s_avg == pytest.approx(500)
+        writes = _hop(routed, address, "aws_db_instance.main", "db_write")
+        assert writes.per_s_avg == pytest.approx(2500 / 3)
+    miss = _hop(routed, "aws_cloudfront_distribution.media", "aws_s3_bucket.media", "object_get")
+    assert miss.per_s_avg == pytest.approx(25)
+    replica = _hop(routed, "aws_db_instance.main", "aws_db_instance.main#standby", "db_write")
+    assert replica.per_s_avg == pytest.approx(2500)
+
+
+def test_via_only_hops_leave_through_the_gateway(routed: RoutingResult) -> None:
+    into = [h for h in routed.hops if h.target == "aws_nat_gateway.a"]
+    assert {h.source for h in into} == set(INSTANCES)
+    assert sum(h.per_s_avg for h in into) == pytest.approx(1000)
+    out = _hop(routed, "aws_nat_gateway.a", "internet", "push_notification")
+    assert out.per_s_avg == pytest.approx(1000)
+
+
+def test_hops_carry_units_and_skip_self_loops(routed: RoutingResult) -> None:
+    units = {h.operation: h.unit for h in routed.hops}
+    assert units["bytes_in"] == "B/s"
+    assert units["cpu_ms"] == "ms/s"
+    assert all(h.source != h.target for h in routed.hops)
+    assert all(h.per_s_avg > 0 for h in routed.hops)
+
+
+def test_excluded_target_gets_no_hop(dating_defs, stack_graph) -> None:
+    r, _ = route(dating_defs, stack_graph, excluded=frozenset({"aws_s3_bucket.media"}))
+    assert all("aws_s3_bucket.media" not in (h.source, h.target) for h in r.hops)
+
+
+def test_result_without_hops_still_loads() -> None:
+    empty = RoutingResult.model_validate(
+        {"demand": {}, "op_rates": {}, "flows": [], "unserved": [], "edges": []}
+    )
+    assert empty.hops == []
 
 
 def test_result_round_trips_through_json(routed: RoutingResult) -> None:

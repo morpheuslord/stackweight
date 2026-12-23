@@ -81,6 +81,10 @@ for Python packaging. The first development release is 1.0.0.dev1.
   while the charts are open, so the figures come back sooner. Before, an edited scenario's
   sweep chart said "Calculating…" and never filled; without load definitions the charts now
   say there is no sweep.
+- The load engine records `hops` in its routing result (and so in every evaluation's
+  `load.routing`): how much of each action moves from one end to the next along the load
+  definition's relations, by operation, with its unit, including where traffic enters from
+  `internet` and leaves through a gateway to `internet`. Results without hops still load.
 
 ## [1.0.0.dev3] - 2026-12-23
 

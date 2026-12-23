@@ -11,6 +11,7 @@ import type {
   Division,
   EdgeLoad,
   Evaluation,
+  LoadHop,
   GraphView,
   HiddenCost,
   LineItem,
@@ -205,6 +206,7 @@ export function evaluateMock(
     };
   }
 
+  const hops = hopsMock(edges);
   const estimate = estimateMock(input, graph, rates, excluded, classOf);
   const bottlenecks = rankBottlenecks(resources, users);
   return {
@@ -245,6 +247,10 @@ export function evaluateMock(
         },
       ],
       actions: { ...rates },
+      action_drivers: Object.fromEntries(
+        ACTIONS.map((a) => [a, [ACTION_DRIVER[a], "users"].sort()]),
+      ),
+      hops,
       peak_factor: pf,
       resources,
       edges,
@@ -255,6 +261,28 @@ export function evaluateMock(
         input.load_inputs.time_profile?.map((factor, hour) => ({ hour, factor })) ?? null,
     },
   };
+}
+
+/**
+ * Hops as the engine records them: people enter from "internet"; third-party services keep
+ * their external id. Log volume is in bytes, the rest are counted operations.
+ */
+function hopsMock(edges: Record<string, EdgeLoad>): LoadHop[] {
+  return Object.values(edges)
+    .filter((e) => e.ops_per_second > 0)
+    .map((e) => {
+      const [from = "", to = ""] = e.edge_id.split("->");
+      const bytes = e.operation.endsWith("KB");
+      const scale = bytes ? 1024 : 1;
+      return {
+        source: from === "ext:users" ? "internet" : from,
+        target: to,
+        operation: e.operation,
+        unit: bytes ? "B/s" : "ops/s",
+        per_second: e.ops_per_second * scale,
+        by_action: Object.fromEntries(Object.entries(e.by_action).map(([a, v]) => [a, v * scale])),
+      };
+    });
 }
 
 function estimateMock(

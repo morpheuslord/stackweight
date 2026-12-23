@@ -2596,6 +2596,39 @@ export interface components {
             resources: number;
         };
         /**
+         * Hop
+         * @description Traffic moving from one end to another along the relations, summed over relations.
+         *
+         *     ``source`` is ``internet`` where a relation's units start outside the stack; ``target``
+         *     is ``internet`` where a relation with only ``via`` sends them out through the via
+         *     resource. A ``via`` resource is a hop of its own (source to via, then via onwards).
+         *
+         *     Attributes:
+         *         source: Where the units come from: an address or ``internet``.
+         *         target: Where they go: an address or ``internet``.
+         *         operation: The operation.
+         *         unit: The operation's unit: ``ops/s``, ``B/s`` or ``ms/s`` for rates, ``MB`` or
+         *             ``connections`` for concurrency operations.
+         *         per_s_avg: The amount moving along the hop at average load, in ``unit``.
+         *         by_action: Each action's share of ``per_s_avg``.
+         */
+        Hop: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Operation */
+            operation: string;
+            /** Unit */
+            unit: string;
+            /** Per S Avg */
+            per_s_avg: number;
+            /** By Action */
+            by_action: {
+                [key: string]: number;
+            };
+        };
+        /**
          * InstanceOrgOut
          * @description An organisation as an instance administrator sees it.
          */
@@ -3510,6 +3543,9 @@ export interface components {
          *         flows: Data flows for the estimate engine, in bytes per average month.
          *         unserved: Demand nobody serves.
          *         edges: ``data_flow`` edges between resources; ``attribute`` names the operation.
+         *         hops: The amount each relation moves from one end to the next, by operation and
+         *             action, including where it enters from and leaves to ``internet``; the diagram's
+         *             load flow draws these.
          *         diagnostics: Warnings found while routing.
          *         peak_factor: The peak factor used.
          */
@@ -3526,6 +3562,11 @@ export interface components {
             unserved: components["schemas"]["Unserved"][];
             /** Edges */
             edges: components["schemas"]["Edge"][];
+            /**
+             * Hops
+             * @default []
+             */
+            hops: components["schemas"]["Hop"][];
             /**
              * Diagnostics
              * @default []

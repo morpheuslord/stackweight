@@ -3,8 +3,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { toEvaluation } from "@/lib/api/adapters";
 import {
+  actionDriversFromTrace,
   actionsFromTrace,
   driversFromTrace,
+  hopsOf,
   toLoad,
   toSweep,
   traceTree,
@@ -121,6 +123,28 @@ describe("load result from the server", () => {
       2314.81,
       1,
     );
+  });
+
+  it("names the drivers each action's rate reads", () => {
+    expect(load.action_drivers).toEqual({
+      send_message: ["messages_per_user", "users"],
+      upload_image: ["images_per_user", "users"],
+      view_image: ["images_per_user", "users"],
+    });
+    expect(actionDriversFromTrace({})).toEqual({});
+  });
+
+  it("keeps the routing's hops, entries from the internet included", () => {
+    expect(load.hops).toEqual(hopsOf(golden));
+    expect(load.hops).toHaveLength(golden.routing.hops.length);
+    expect(load.hops).toContainEqual({
+      source: "internet",
+      target: "aws_lb.api",
+      operation: "api_request",
+      unit: "ops/s",
+      per_second: 1500,
+      by_action: { send_message: 1000, upload_image: 500 },
+    });
   });
 
   it("turns data flow edges into edge loads with the target's operation rate", () => {

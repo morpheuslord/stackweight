@@ -52,7 +52,7 @@ from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.resource import Resource
 from stackweight.units import SECONDS_PER_MONTH
 
-__all__ = ["DemandFigure", "Router", "RoutingGraph", "RoutingResult", "Unserved"]
+__all__ = ["DemandFigure", "Hop", "Router", "RoutingGraph", "RoutingResult", "Unserved"]
 
 _FLOW_BYTE_OPS: Final = frozenset({Operation.BYTES_IN, Operation.BYTES_OUT, Operation.LOG_BYTES})
 _NETWORK_OPS: Final = frozenset({Operation.BYTES_IN, Operation.BYTES_OUT})
@@ -113,6 +113,31 @@ class Unserved(_Model):
     target: str
 
 
+class Hop(_Model):
+    """Traffic moving from one end to another along the relations, summed over relations.
+
+    ``source`` is ``internet`` where a relation's units start outside the stack; ``target``
+    is ``internet`` where a relation with only ``via`` sends them out through the via
+    resource. A ``via`` resource is a hop of its own (source to via, then via onwards).
+
+    Attributes:
+        source: Where the units come from: an address or ``internet``.
+        target: Where they go: an address or ``internet``.
+        operation: The operation.
+        unit: The operation's unit: ``ops/s``, ``B/s`` or ``ms/s`` for rates, ``MB`` or
+            ``connections`` for concurrency operations.
+        per_s_avg: The amount moving along the hop at average load, in ``unit``.
+        by_action: Each action's share of ``per_s_avg``.
+    """
+
+    source: str
+    target: str
+    operation: str
+    unit: str
+    per_s_avg: float = Field(ge=0)
+    by_action: dict[str, float]
+
+
 class RoutingResult(_Model):
     """Where every operation went.
 
@@ -124,6 +149,9 @@ class RoutingResult(_Model):
         flows: Data flows for the estimate engine, in bytes per average month.
         unserved: Demand nobody serves.
         edges: ``data_flow`` edges between resources; ``attribute`` names the operation.
+        hops: The amount each relation moves from one end to the next, by operation and
+            action, including where it enters from and leaves to ``internet``; the diagram's
+            load flow draws these.
         diagnostics: Warnings found while routing.
         peak_factor: The peak factor used.
     """
@@ -133,6 +161,7 @@ class RoutingResult(_Model):
     flows: list[Flow]
     unserved: list[Unserved]
     edges: list[Edge]
+    hops: list[Hop] = []
     diagnostics: list[Diagnostic] = []
     peak_factor: float = 1.0
 
@@ -168,6 +197,7 @@ class _Routing:
         self.op_rates: dict[tuple[str, str], dict[str, float]] = {}
         self.flows: dict[tuple[str, str, str | None], float] = {}
         self.edges: set[tuple[str, str, str]] = set()
+        self.hops: dict[tuple[str, str, str], dict[str, float]] = {}
         self.unserved: dict[tuple[str, int, str, Reason, str], float] = {}
         self.diagnostics: list[Diagnostic] = []
 
@@ -198,6 +228,15 @@ class _Routing:
     def edge(self, source: str, target: str, op: str) -> None:
         if self.resolver.is_resource(source) and self.resolver.is_resource(target):
             self.edges.add((source, target, op))
+
+    def hop(self, source: str, target: str, op: str, action: str, value: float) -> None:
+        if value <= 0 or source == target:
+            return
+        known = self.resolver.is_resource
+        if not (source == EXTERNAL or known(source)) or not (target == EXTERNAL or known(target)):
+            return
+        by_action = self.hops.setdefault((source, target, op), {})
+        by_action[action] = by_action.get(action, 0.0) + value
 
 
 class Router:
@@ -336,6 +375,9 @@ class Router:
         via_share: dict[str, list[tuple[str, float]]] = {}
         for source, via, fraction in walk.via:
             via_share.setdefault(source, []).append((via, fraction / sources[source]))
+            state.hop(source, via, op, action, value * fraction)
+            if relation.to is None:
+                state.hop(via, EXTERNAL, op, action, value * fraction)
             per_unit = 1.0 if carries else each
             if per_unit is None:
                 continue
@@ -347,6 +389,7 @@ class Router:
         reverse = op == Operation.BYTES_OUT
         for pair in walk.pairs:
             state.edge(pair.source, pair.target, op)
+            state.hop(pair.source, pair.target, op, action, value * pair.fraction)
             if carries:
                 pair_bytes = 1.0
             elif pair.first_hop and each is not None and relation.vias():
@@ -429,12 +472,24 @@ class Router:
             Edge(source=s, target=t, kind=EdgeKind.DATA_FLOW, attribute=op)
             for s, t, op in sorted(state.edges)
         ]
+        hops = [
+            Hop(
+                source=s,
+                target=t,
+                operation=op,
+                unit=_op_unit(op),
+                per_s_avg=sum(by_action.values()),
+                by_action=dict(sorted(by_action.items())),
+            )
+            for (s, t, op), by_action in sorted(state.hops.items())
+        ]
         return RoutingResult(
             demand=demand,
             op_rates={k: dict(sorted(v.items())) for k, v in sorted(state.op_rates.items())},
             flows=flows,
             unserved=unserved,
             edges=edges,
+            hops=hops,
             diagnostics=state.diagnostics,
             peak_factor=peak_factor,
         )

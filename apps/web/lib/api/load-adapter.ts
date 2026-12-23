@@ -17,6 +17,7 @@ import type {
   DivisionLink,
   DriverValue,
   EdgeLoad,
+  LoadHop,
   LoadResult,
   ResourceLoad,
   Schema,
@@ -48,6 +49,8 @@ export function emptyLoad(peakFactor: number): LoadResult {
   return {
     drivers: [],
     actions: {},
+    action_drivers: {},
+    hops: [],
     peak_factor: peakFactor,
     resources: {},
     edges: {},
@@ -148,6 +151,38 @@ export function actionsFromTrace(trace: ServerTrace): Record<string, number> {
     if (name && node.unit === "events/s" && node.value !== null) out[name] = node.value;
   }
   return out;
+}
+
+/**
+ * The drivers each action's rate reads: the engine adds every driver an action's rate reads
+ * as a child of the action's trace node.
+ */
+export function actionDriversFromTrace(trace: ServerTrace): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const node of Object.values(trace)) {
+    const action = ACTION_LABEL.exec(node.label)?.[1];
+    if (!action || node.unit !== "events/s") continue;
+    const names = new Set<string>();
+    for (const child of node.children ?? []) {
+      const label = trace[child]?.label ?? "";
+      const name = DRIVER_LABEL.exec(label)?.[1] ?? SCALED_DRIVER_LABEL.exec(label)?.[1];
+      if (name) names.add(name);
+    }
+    out[action] = [...names].sort();
+  }
+  return out;
+}
+
+/** Where the traffic goes, hop by hop (`routing.hops`). */
+export function hopsOf(load: ServerLoad): LoadHop[] {
+  return load.routing.hops.map((h) => ({
+    source: h.source,
+    target: h.target,
+    operation: h.operation,
+    unit: h.unit,
+    per_second: h.per_s_avg,
+    by_action: h.by_action,
+  }));
 }
 
 function dimensionLoad(
@@ -291,6 +326,8 @@ export function toLoad(
   return {
     drivers: driversFromTrace(load.trace),
     actions: actionsFromTrace(load.trace),
+    action_drivers: actionDriversFromTrace(load.trace),
+    hops: hopsOf(load),
     peak_factor: load.routing.peak_factor,
     resources: resourceLoads(load, sources),
     edges: edgeLoads(load),

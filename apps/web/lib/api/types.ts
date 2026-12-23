@@ -287,9 +287,29 @@ export interface DriverValue {
   per_second: number | null;
 }
 
+/**
+ * Traffic moving from one end to the next along the load definition's relations, summed over
+ * relations. An end is a resource address or "internet" (where traffic enters the stack, or
+ * leaves it through a gateway).
+ */
+export interface LoadHop {
+  source: string;
+  target: string;
+  operation: string;
+  /** "ops/s" for requests and other counted operations; "B/s", "ms/s", "MB" or "connections" otherwise. */
+  unit: string;
+  /** Amount at average load, in `unit`. */
+  per_second: number;
+  by_action: Record<string, number>;
+}
+
 export interface LoadResult {
   drivers: DriverValue[];
   actions: Record<string, number>;
+  /** The drivers each action's rate reads, by action. */
+  action_drivers: Record<string, string[]>;
+  /** Where the traffic goes, hop by hop. */
+  hops: LoadHop[];
   peak_factor: number;
   resources: Record<string, ResourceLoad>;
   edges: Record<string, EdgeLoad>;

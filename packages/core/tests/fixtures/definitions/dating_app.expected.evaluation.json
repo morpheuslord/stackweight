@@ -1385,6 +1385,310 @@
           "via": null
         }
       ],
+      "hops": [
+        {
+          "by_action": {
+            "view_image": 12800000.0
+          },
+          "operation": "bytes_out",
+          "per_s_avg": 12800000.0,
+          "source": "aws_cloudfront_distribution.media",
+          "target": "aws_s3_bucket.media",
+          "unit": "B/s"
+        },
+        {
+          "by_action": {
+            "view_image": 25.0
+          },
+          "operation": "object_get",
+          "per_s_avg": 25.0,
+          "source": "aws_cloudfront_distribution.media",
+          "target": "aws_s3_bucket.media",
+          "unit": "ops/s"
+        },
+        {
+          "by_action": {
+            "send_message": 2000.0,
+            "upload_image": 500.0
+          },
+          "operation": "db_write",
+          "per_s_avg": 2500.0,
+          "source": "aws_db_instance.main",
+          "target": "aws_db_instance.main#standby",
+          "unit": "ops/s"
+        },
+        {
+          "by_action": {
+            "send_message": 682666.6666666666
+          },
+          "operation": "bytes_stored",
+          "per_s_avg": 682666.6666666666,
+          "source": "aws_instance.api[0]",
+          "target": "aws_db_instance.main",
+          "unit": "B/s"
+        },
+        {
+          "by_action": {
+            "send_message": 666.6666666666666,
+            "upload_image": 166.66666666666666
+          },
+          "operation": "db_write",
+          "per_s_avg": 833.3333333333333,
+          "source": "aws_instance.api[0]",
+          "target": "aws_db_instance.main",
+          "unit": "ops/s"
+        },
+        {
+          "by_action": {
+            "send_message": 333.3333333333333
+          },
+          "operation": "push_notification",
+          "per_s_avg": 333.3333333333333,
+          "source": "aws_instance.api[0]",
+          "target": "aws_nat_gateway.a",
+          "unit": "ops/s"
+        },
+        {
+          "by_action": {
+            "upload_image": 166.66666666666666
+          },
+          "operation": "object_put",
+          "per_s_avg": 166.66666666666666,
+          "source": "aws_instance.api[0]",
+          "target": "aws_s3_bucket.media",
+          "unit": "ops/s"
+        },
+        {
+          "by_action": {
+            "send_message": 682666.6666666666
+          },
+          "operation": "bytes_stored",
+          "per_s_avg": 682666.6666666666,
+          "source": "aws_instance.api[1]",
+          "target": "aws_db_instance.main",
+          "unit": "B/s"
+        },
+        {
+          "by_action": {
+            "send_message": 666.6666666666666,
+            "upload_image": 166.66666666666666
+          },
+          "operation": "db_write",
+          "per_s_avg": 833.3333333333333,
+          "source": "aws_instance.api[1]",
+          "target": "aws_db_instance.main",
+          "unit": "ops/s"
+        },
+        {
+          "by_action": {
+            "send_message": 333.3333333333333
+          },
+          "operation": "push_notification",
+          "per_s_avg": 333.3333333333333,
+          "source": "aws_instance.api[1]",
+          "target": "aws_nat_gateway.a",
+          "unit": "ops/s"
+        },
+        {
+          "by_action": {
+            "upload_image": 166.66666666666666
+          },
+          "operation": "object_put",
+          "per_s_avg": 166.66666666666666,
+          "source": "aws_instance.api[1]",
+          "target": "aws_s3_bucket.media",
+          "unit": "ops/s"
+        },
+        {
+          "by_action": {
+            "send_message": 682666.6666666666
+          },
+          "operation": "bytes_stored",
+          "per_s_avg": 682666.6666666666,
+          "source": "aws_instance.api[2]",
+          "target": "aws_db_instance.main",
+          "unit": "B/s"
+        },
+        {
+          "by_action": {
+            "send_message": 666.6666666666666,
+            "upload_image": 166.66666666666666
+          },
+          "operation": "db_write",
+          "per_s_avg": 833.3333333333333,
+          "source": "aws_instance.api[2]",
+          "target": "aws_db_instance.main",
+          "unit": "ops/s"
+        },
+        {
+          "by_action": {
+            "send_message": 333.3333333333333
+          },
+          "operation": "push_notification",
+          "per_s_avg": 333.3333333333333,
+          "source": "aws_instance.api[2]",
+          "target": "aws_nat_gateway.a",
+          "unit": "ops/s"
+        },
+        {
+          "by_action": {
+            "upload_image": 166.66666666666666
+          },
+          "operation": "object_put",
+          "per_s_avg": 166.66666666666666,
+          "source": "aws_instance.api[2]",
+          "target": "aws_s3_bucket.media",
+          "unit": "ops/s"
+        },
+        {
+          "by_action": {
+            "send_message": 333.3333333333333,
+            "upload_image": 166.66666666666666
+          },
+          "operation": "api_request",
+          "per_s_avg": 500.0,
+          "source": "aws_lb.api",
+          "target": "aws_instance.api[0]",
+          "unit": "ops/s"
+        },
+        {
+          "by_action": {
+            "send_message": 682666.6666666666,
+            "upload_image": 85333333.33333333
+          },
+          "operation": "bytes_in",
+          "per_s_avg": 86016000.0,
+          "source": "aws_lb.api",
+          "target": "aws_instance.api[0]",
+          "unit": "B/s"
+        },
+        {
+          "by_action": {
+            "send_message": 333.3333333333333,
+            "upload_image": 166.66666666666666
+          },
+          "operation": "api_request",
+          "per_s_avg": 500.0,
+          "source": "aws_lb.api",
+          "target": "aws_instance.api[1]",
+          "unit": "ops/s"
+        },
+        {
+          "by_action": {
+            "send_message": 682666.6666666666,
+            "upload_image": 85333333.33333333
+          },
+          "operation": "bytes_in",
+          "per_s_avg": 86016000.0,
+          "source": "aws_lb.api",
+          "target": "aws_instance.api[1]",
+          "unit": "B/s"
+        },
+        {
+          "by_action": {
+            "send_message": 333.3333333333333,
+            "upload_image": 166.66666666666666
+          },
+          "operation": "api_request",
+          "per_s_avg": 500.0,
+          "source": "aws_lb.api",
+          "target": "aws_instance.api[2]",
+          "unit": "ops/s"
+        },
+        {
+          "by_action": {
+            "send_message": 682666.6666666666,
+            "upload_image": 85333333.33333333
+          },
+          "operation": "bytes_in",
+          "per_s_avg": 86016000.0,
+          "source": "aws_lb.api",
+          "target": "aws_instance.api[2]",
+          "unit": "B/s"
+        },
+        {
+          "by_action": {
+            "send_message": 1000.0
+          },
+          "operation": "push_notification",
+          "per_s_avg": 1000.0,
+          "source": "aws_nat_gateway.a",
+          "target": "internet",
+          "unit": "ops/s"
+        },
+        {
+          "by_action": {
+            "view_image": 256000000.0
+          },
+          "operation": "bytes_out",
+          "per_s_avg": 256000000.0,
+          "source": "internet",
+          "target": "aws_cloudfront_distribution.media",
+          "unit": "B/s"
+        },
+        {
+          "by_action": {
+            "view_image": 500.0
+          },
+          "operation": "object_get",
+          "per_s_avg": 500.0,
+          "source": "internet",
+          "target": "aws_cloudfront_distribution.media",
+          "unit": "ops/s"
+        },
+        {
+          "by_action": {
+            "upload_image": 6666.666666666666
+          },
+          "operation": "cpu_ms",
+          "per_s_avg": 6666.666666666666,
+          "source": "internet",
+          "target": "aws_instance.api[0]",
+          "unit": "ms/s"
+        },
+        {
+          "by_action": {
+            "upload_image": 6666.666666666666
+          },
+          "operation": "cpu_ms",
+          "per_s_avg": 6666.666666666666,
+          "source": "internet",
+          "target": "aws_instance.api[1]",
+          "unit": "ms/s"
+        },
+        {
+          "by_action": {
+            "upload_image": 6666.666666666666
+          },
+          "operation": "cpu_ms",
+          "per_s_avg": 6666.666666666666,
+          "source": "internet",
+          "target": "aws_instance.api[2]",
+          "unit": "ms/s"
+        },
+        {
+          "by_action": {
+            "send_message": 1000.0,
+            "upload_image": 500.0
+          },
+          "operation": "api_request",
+          "per_s_avg": 1500.0,
+          "source": "internet",
+          "target": "aws_lb.api",
+          "unit": "ops/s"
+        },
+        {
+          "by_action": {
+            "send_message": 2048000.0,
+            "upload_image": 256000000.0
+          },
+          "operation": "bytes_in",
+          "per_s_avg": 258048000.0,
+          "source": "internet",
+          "target": "aws_lb.api",
+          "unit": "B/s"
+        }
+      ],
       "op_rates": {
         "aws_cloudfront_distribution.media|bytes_out": {
           "view_image": 256000000.0

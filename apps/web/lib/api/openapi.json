@@ -9280,6 +9280,50 @@
         "title": "HiddenCostOut",
         "description": "One hidden-cost rule that fired in an estimate, summed over its line items."
       },
+      "Hop": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "operation": {
+            "type": "string",
+            "title": "Operation"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "per_s_avg": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Per S Avg"
+          },
+          "by_action": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "By Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "target",
+          "operation",
+          "unit",
+          "per_s_avg",
+          "by_action"
+        ],
+        "title": "Hop",
+        "description": "Traffic moving from one end to another along the relations, summed over relations.\n\n``source`` is ``internet`` where a relation's units start outside the stack; ``target``\nis ``internet`` where a relation with only ``via`` sends them out through the via\nresource. A ``via`` resource is a hop of its own (source to via, then via onwards).\n\nAttributes:\n    source: Where the units come from: an address or ``internet``.\n    target: Where they go: an address or ``internet``.\n    operation: The operation.\n    unit: The operation's unit: ``ops/s``, ``B/s`` or ``ms/s`` for rates, ``MB`` or\n        ``connections`` for concurrency operations.\n    per_s_avg: The amount moving along the hop at average load, in ``unit``.\n    by_action: Each action's share of ``per_s_avg``."
+      },
       "InstanceOrgOut": {
         "properties": {
           "id": {
@@ -11285,6 +11329,14 @@
             "type": "array",
             "title": "Edges"
           },
+          "hops": {
+            "items": {
+              "$ref": "#/components/schemas/Hop"
+            },
+            "type": "array",
+            "title": "Hops",
+            "default": []
+          },
           "diagnostics": {
             "items": {
               "$ref": "#/components/schemas/Diagnostic"
@@ -11309,7 +11361,7 @@
           "edges"
         ],
         "title": "RoutingResult",
-        "description": "Where every operation went.\n\nAttributes:\n    demand: Demand per ``(address, dimension)``.\n    op_rates: Average rate per ``(address, operation)`` and action, for operations the\n        resource handles as a target (not as a ``via``); byte operations in bytes per\n        second, ``*_ms`` operations in milliseconds per second.\n    flows: Data flows for the estimate engine, in bytes per average month.\n    unserved: Demand nobody serves.\n    edges: ``data_flow`` edges between resources; ``attribute`` names the operation.\n    diagnostics: Warnings found while routing.\n    peak_factor: The peak factor used."
+        "description": "Where every operation went.\n\nAttributes:\n    demand: Demand per ``(address, dimension)``.\n    op_rates: Average rate per ``(address, operation)`` and action, for operations the\n        resource handles as a target (not as a ``via``); byte operations in bytes per\n        second, ``*_ms`` operations in milliseconds per second.\n    flows: Data flows for the estimate engine, in bytes per average month.\n    unserved: Demand nobody serves.\n    edges: ``data_flow`` edges between resources; ``attribute`` names the operation.\n    hops: The amount each relation moves from one end to the next, by operation and\n        action, including where it enters from and leaves to ``internet``; the diagram's\n        load flow draws these.\n    diagnostics: Warnings found while routing.\n    peak_factor: The peak factor used."
       },
       "SaturationMethod": {
         "type": "string",
