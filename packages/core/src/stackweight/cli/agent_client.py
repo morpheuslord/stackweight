@@ -11,7 +11,8 @@ import gzip
 import json
 import secrets
 import time
-from collections.abc import Callable
+import uuid
+from collections.abc import Callable, Iterable, Iterator
 from datetime import UTC, datetime
 from types import TracebackType
 from typing import Self
@@ -88,6 +89,47 @@ class SubmitResult(BaseModel):
     scan_id: str
     scan_url: str
     status: str
+
+
+FOLLOW_SECONDS = 1800.0
+"""Longest time ``follow`` waits for a scan to finish."""
+_FOLLOW_TIMEOUT = httpx.Timeout(connect=10.0, read=120.0, write=10.0, pool=10.0)
+_TERMINAL = frozenset({"done", "failed"})
+
+
+class ScanProgress(BaseModel):
+    """One progress event of a scan, as ``GET /api/v1/scans/{id}/events`` sends it.
+
+    Fields the server adds later are ignored, so an older agent keeps working.
+    """
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    stage: str
+    message: str
+    progress: float | None = None
+    done: int | None = None
+    total: int | None = None
+    eta_seconds: float | None = None
+
+    @property
+    def terminal(self) -> bool:
+        """Whether no event follows this one."""
+        return self.stage in _TERMINAL
+
+
+def sse_data(lines: Iterable[str]) -> Iterator[str]:
+    """Yield the data of each server-sent event in ``lines``; comments are skipped."""
+    data: list[str] = []
+    for line in lines:
+        if line == "":
+            if data:
+                yield "\n".join(data)
+            data = []
+        elif line.startswith("data:"):
+            data.append(line[5:].removeprefix(" "))
+    if data:
+        yield "\n".join(data)
 
 
 def encode_payload(stack: ParsedStack) -> bytes:
@@ -176,6 +218,50 @@ class AgentClient:
             scan_url=f"{self.config.base_url}/api/v1/scans/{accepted.id}",
             status=accepted.status,
         )
+
+    def follow(
+        self, scan_id: str, *, max_seconds: float = FOLLOW_SECONDS
+    ) -> Iterator[ScanProgress]:
+        """Yield a scan's progress events until it is done or failed.
+
+        The server sends its last stored event first, so a stream that drops is opened
+        again. The key needs the ``results.read`` scope.
+
+        Raises:
+            AgentError: The scan id is not valid, the request was refused, the server could
+                not be reached, or the scan did not finish within ``max_seconds``.
+        """
+        try:
+            checked = uuid.UUID(scan_id)
+        except ValueError:
+            raise AgentError("the server answered with a scan id that is not valid") from None
+        path = f"/api/v1/scans/{checked}/events"
+        deadline = time.monotonic() + max_seconds
+        drops = 0
+        while time.monotonic() < deadline:
+            try:
+                with self._http.stream(
+                    "GET", path, headers={"Accept": "text/event-stream"}, timeout=_FOLLOW_TIMEOUT
+                ) as response:
+                    if not 200 <= response.status_code < 300:
+                        response.read()
+                        raise _status_error(response)
+                    for data in sse_data(response.iter_lines()):
+                        try:
+                            event = ScanProgress.model_validate_json(data)
+                        except ValidationError:
+                            continue
+                        yield event
+                        if event.terminal:
+                            return
+                self._sleep(BACKOFF_BASE_SECONDS)
+            except (httpx.ReadTimeout, httpx.RemoteProtocolError) as exc:
+                drops += 1
+                if drops > MAX_RETRIES:
+                    raise _transport_error(exc) from None
+            except httpx.TransportError as exc:
+                raise _transport_error(exc) from None
+        raise AgentError("the scan did not finish in time; see it on the project page")
 
     def _request(
         self,

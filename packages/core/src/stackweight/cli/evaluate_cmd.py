@@ -22,6 +22,7 @@ from stackweight.benchmarks.source import BenchmarkLoadError, LibraryBenchmarks
 from stackweight.cli.estimate_table import money
 from stackweight.cli.evaluate_table import DEFAULT_TOP, percent, render_evaluation
 from stackweight.cli.parse_cmd import ExtraVars, VarFiles, Vars, Workspace, parse_options
+from stackweight.cli.progress_line import ProgressLine, Quiet
 from stackweight.cli.stack_inputs import (
     EXIT_ERROR,
     InputFailure,
@@ -96,7 +97,13 @@ def _scenario(scenario_file: Path | None, adjustments_file: Path | None) -> Scen
 
 
 def _run(
-    path: Path, files: _Files, options: ParseOptions, flags_given: bool, *, with_sweep: bool
+    path: Path,
+    files: _Files,
+    options: ParseOptions,
+    flags_given: bool,
+    *,
+    with_sweep: bool,
+    quiet: bool,
 ) -> tuple[Scenario, Evaluation]:
     try:
         catalog = load_catalog(files.catalog)
@@ -108,9 +115,15 @@ def _run(
         stack: ParsedStack = load_stack(path, options, flags_given)
         graph, _ = apply_scenario(stack, scenario, catalog)
         warn_about_gaps(graph, prices, usage)
-        evaluation = Evaluator(catalog, prices, benchmarks).evaluate(
-            stack, scenario, definitions, with_sweep=with_sweep, usage=usage
-        )
+        with ProgressLine(quiet=quiet) as line:
+            evaluation = Evaluator(catalog, prices, benchmarks).evaluate(
+                stack,
+                scenario,
+                definitions,
+                with_sweep=with_sweep,
+                usage=usage,
+                progress=line if line.enabled else None,
+            )
     except StackweightError as exc:
         raise InputFailure(str(exc)) from None
     return scenario, evaluation
@@ -221,13 +234,14 @@ def evaluate_cmd(
     var: Vars = None,
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
+    quiet: Quiet = False,
 ) -> None:
     """Evaluate cost, load and bottlenecks of a stack under one scenario."""
     options = parse_options(var_file, var, workspace, extra_var)
     flags_given = bool(var_file or var or extra_var) or workspace != "default"
     files = _Files(prices, definitions, scenario, usage, adjustments, benchmarks, catalog)
     try:
-        chosen, evaluation = _run(path, files, options, flags_given, with_sweep=sweep)
+        chosen, evaluation = _run(path, files, options, flags_given, with_sweep=sweep, quiet=quiet)
     except InputFailure as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=EXIT_ERROR) from None

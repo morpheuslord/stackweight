@@ -23,6 +23,7 @@ from stackweight.cli.parse_cmd import (
     Workspace,
     parse_options,
 )
+from stackweight.cli.progress_line import ProgressLine, Quiet
 from stackweight.cli.stack_inputs import (
     EXIT_ERROR,
     InputFailure,
@@ -53,6 +54,7 @@ def _run(
     catalog_dir: Path | None,
     options: ParseOptions,
     parse_flags_given: bool,
+    quiet: bool,
 ) -> Estimate:
     try:
         catalog = load_catalog(catalog_dir)
@@ -68,7 +70,10 @@ def _run(
     except StackweightError as exc:
         raise InputFailure(str(exc)) from None
     warn_about_gaps(graph, prices, usage)
-    return EstimateEngine(catalog, prices).estimate(graph, usage, adjustments)
+    with ProgressLine(quiet=quiet) as line:
+        return EstimateEngine(catalog, prices).estimate(
+            graph, usage, adjustments, on_resource=line.stage("pricing")
+        )
 
 
 def estimate_cmd(
@@ -126,12 +131,13 @@ def estimate_cmd(
     var: Vars = None,
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
+    quiet: Quiet = False,
 ) -> None:
     """Estimate the monthly cost of a stack from price snapshot files."""
     options = parse_options(var_file, var, workspace, extra_var)
     flags_given = bool(var_file or var or extra_var) or workspace != "default"
     try:
-        estimate = _run(path, prices, usage, adjustments, catalog, options, flags_given)
+        estimate = _run(path, prices, usage, adjustments, catalog, options, flags_given, quiet)
     except InputFailure as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=EXIT_ERROR) from None

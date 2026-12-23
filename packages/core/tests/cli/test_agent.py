@@ -520,3 +520,121 @@ def test_status_reports_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     r = run("status", "--url", URL, "--project", PROJECT)
     assert r.exit_code == 3
     assert "refused" in r.output
+
+
+# --- following a scan -----------------------------------------------------------------------
+
+EVENTS = f"{URL}/api/v1/scans/{SCAN}/events"
+
+
+def sse(*events: dict[str, object]) -> httpx.Response:
+    body = "".join(f"event: {e['stage']}\ndata: {json.dumps(e)}\n\n" for e in events)
+    return httpx.Response(
+        200, text=": comment\n\n" + body, headers={"content-type": "text/event-stream"}
+    )
+
+
+def test_sse_data_joins_lines_and_skips_comments() -> None:
+    lines = [": hello", "event: x", "data: a", "data:b", "", "", "data: tail"]
+    assert list(agent_client.sse_data(lines)) == ["a\nb", "tail"]
+
+
+@respx.mock
+def test_scan_wait_follows_progress_until_done(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", KEY)
+    respx.post(SUBMIT).mock(return_value=accepted())
+    respx.get(EVENTS).mock(
+        return_value=sse(
+            {"stage": "evaluating", "message": "Load sweep: point 3 of 20", "progress": 0.2},
+            {"stage": "evaluating", "message": "Load sweep: point 9 of 20", "progress": 0.5},
+            {"stage": "pricing_unknown_field", "message": 1},
+            {"stage": "done", "message": "The estimate is ready.", "progress": 1.0},
+        )
+    )
+    r = run("scan", str(stack_dir(tmp_path)), "--url", URL, "--project", PROJECT, "--wait")
+    assert r.exit_code == 0, r.output
+    assert f"scan {SCAN} done: The estimate is ready." in r.stdout
+    # Not a terminal: one plain line per stage on standard error, no cursor control.
+    assert r.stderr.count("Load sweep") == 1
+    assert "\x1b" not in r.output
+
+
+@respx.mock
+def test_scan_wait_quiet_shows_only_the_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", KEY)
+    respx.post(SUBMIT).mock(return_value=accepted())
+    respx.get(EVENTS).mock(
+        return_value=sse(
+            {"stage": "parsing", "message": "Parsing"},
+            {"stage": "done", "message": "The estimate is ready."},
+        )
+    )
+    r = run("scan", str(stack_dir(tmp_path)), "--url", URL, "--project", PROJECT, "--wait", "-q")
+    assert r.exit_code == 0, r.output
+    assert r.stderr == ""
+
+
+@respx.mock
+def test_scan_wait_reports_a_failed_scan(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", KEY)
+    respx.post(SUBMIT).mock(return_value=accepted())
+    respx.get(EVENTS).mock(
+        return_value=sse({"stage": "failed", "message": "The estimate could not be computed."})
+    )
+    r = run("scan", str(stack_dir(tmp_path)), "--url", URL, "--project", PROJECT, "--wait")
+    assert r.exit_code == 4
+    assert "failed: The estimate could not be computed." in r.output
+
+
+@respx.mock
+def test_scan_wait_without_results_scope_warns(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", KEY)
+    respx.post(SUBMIT).mock(return_value=accepted())
+    respx.get(EVENTS).mock(return_value=httpx.Response(403, json={"detail": "no"}))
+    r = run("scan", str(stack_dir(tmp_path)), "--url", URL, "--project", PROJECT, "--wait")
+    assert r.exit_code == 0, r.output
+    assert "results.read" in r.stderr
+    assert f"scan {SCAN} queued" in r.stdout
+
+
+@respx.mock
+def test_follow_reopens_a_dropped_stream() -> None:
+    respx.get(EVENTS).mock(
+        side_effect=[
+            httpx.ReadTimeout("slow"),
+            sse({"stage": "parsing", "message": "Parsing"}),
+            sse({"stage": "done", "message": "ready"}),
+        ]
+    )
+    with AgentClient(cfg(), KEY) as client:
+        stages = [e.stage for e in client.follow(SCAN)]
+    assert stages == ["parsing", "done"]
+
+
+def test_follow_refuses_a_bad_scan_id() -> None:
+    with AgentClient(cfg(), KEY) as client, pytest.raises(AgentError, match="not valid"):
+        list(client.follow("../admin"))
+
+
+@respx.mock
+def test_follow_gives_up_after_repeated_drops() -> None:
+    respx.get(EVENTS).mock(side_effect=httpx.ReadTimeout("slow"))
+    with AgentClient(cfg(), KEY) as client, pytest.raises(AgentError, match="in time"):
+        list(client.follow(SCAN))
+
+
+def test_event_text_has_percentage_and_time_left() -> None:
+    from stackweight.cli.agent_client import ScanProgress
+    from stackweight.cli.agent_cmd import event_text
+
+    event = ScanProgress(
+        stage="evaluating", message="Load sweep: point 7 of 20", progress=0.35, eta_seconds=12
+    )
+    assert event_text(event) == "Load sweep: point 7 of 20, 35%, about 10 s left"
+    assert event_text(ScanProgress(stage="done", message="ready", progress=1.0)) == "ready"

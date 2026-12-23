@@ -204,3 +204,20 @@ def test_unwritable_out_exits_1(snapshot: Path, tmp_path: Path) -> None:
     result = run(*base(snapshot, "--out", str(tmp_path / "missing" / "x.json")))
     assert result.exit_code == 1
     assert "cannot write" in result.stderr
+
+
+def test_sweep_on_a_terminal_draws_progress_on_stderr(
+    snapshot: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from stackweight.cli import progress_line
+
+    monkeypatch.setattr(progress_line, "show_progress", lambda _stream, *, quiet: not quiet)
+    monkeypatch.setattr(progress_line, "SHOW_AFTER_SECONDS", 0.0)
+    result = run(*base(snapshot, "--sweep", "--format", "json"))
+    assert result.exit_code == 0, result.output
+    assert "Load sweep: point" in result.stderr
+    assert result.stderr.endswith("\r\x1b[2K")
+    assert json.loads(result.stdout)["sweep"] is not None  # stdout stays clean JSON
+    quiet = run(*base(snapshot, "--sweep", "--quiet"))
+    assert quiet.exit_code == 0, quiet.output
+    assert "Load sweep: point" not in quiet.stderr

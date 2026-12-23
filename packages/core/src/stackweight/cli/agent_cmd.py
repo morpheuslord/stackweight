@@ -5,13 +5,20 @@ from __future__ import annotations
 import json
 import os
 import sys
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
-from stackweight.cli.agent_client import AgentClient, AgentError, encode_payload
+from stackweight.cli.agent_client import (
+    AgentClient,
+    AgentError,
+    ScanProgress,
+    SubmitResult,
+    encode_payload,
+)
 from stackweight.cli.agent_config import (
     AgentConfig,
     AgentConfigError,
@@ -31,13 +38,17 @@ from stackweight.cli.parse_cmd import (
     parse_options,
     parse_path,
 )
+from stackweight.cli.progress_line import ProgressLine, Quiet
 from stackweight.errors import StackweightError
 from stackweight.models.parsed_stack import ParsedStack
+from stackweight.progress import format_eta
 
 EXIT_CONFIG_ERROR = 2
 """Exit code when the URL, project or key is missing or not valid."""
 EXIT_SERVER_ERROR = 3
 """Exit code when the server cannot be reached or refuses the request."""
+EXIT_SCAN_FAILED = 4
+"""Exit code when ``--wait`` saw the scan fail on the server."""
 EXPIRY_WARNING = timedelta(days=14)
 """``agent status`` warns when the key expires within this time."""
 
@@ -145,6 +156,17 @@ def scan_cmd(
     url: Url = None,
     ca_bundle: CaBundle = None,
     allow_http: AllowHttp = None,
+    wait: Annotated[
+        bool,
+        typer.Option(
+            "--wait",
+            help=(
+                "Wait until the server has estimated the scan, showing its progress. "
+                "The key needs the results.read scope."
+            ),
+        ),
+    ] = False,
+    quiet: Quiet = False,
 ) -> None:
     """Parse a stack here and submit the parsed result as a new scan.
 
@@ -177,12 +199,57 @@ def scan_cmd(
     try:
         with _client(config) as client:
             result = client.submit(stack)
+            typer.echo(f"sent {summary}")
+            typer.echo(f"scan {result.scan_id} {result.status}: {result.scan_url}")
+            if wait:
+                _wait(client, result, quiet=quiet)
     except AgentConfigError as exc:
         raise _fail(str(exc), EXIT_CONFIG_ERROR) from None
     except AgentError as exc:
         raise _fail(str(exc), EXIT_SERVER_ERROR) from None
-    typer.echo(f"sent {summary}")
-    typer.echo(f"scan {result.scan_id} {result.status}: {result.scan_url}")
+
+
+def event_text(event: ScanProgress) -> str:
+    """Return one progress line for a scan event, with the percentage and time left."""
+    parts = [event.message]
+    if event.progress is not None and not event.terminal:
+        parts.append(f"{round(event.progress * 100)}%")
+    eta = format_eta(event.eta_seconds)
+    if eta is not None:
+        parts.append(eta)
+    return ", ".join(parts)
+
+
+def _events(client: AgentClient, scan_id: str) -> Iterator[ScanProgress]:
+    """Yield the scan's events; a key that cannot read results yields none, with a warning."""
+    try:
+        yield from client.follow(scan_id)
+    except AgentError as exc:
+        if exc.status not in (403, 404):
+            raise
+        typer.echo(
+            "warning: the key cannot read results, so the scan's progress is not shown; "
+            "give the key the results.read scope to use --wait",
+            err=True,
+        )
+
+
+def _wait(client: AgentClient, result: SubmitResult, *, quiet: bool) -> None:
+    """Follow the scan's progress until it is done; a failed scan ends with an error."""
+    last_stage: str | None = None
+    with ProgressLine(quiet=quiet) as line:
+        for event in _events(client, result.scan_id):
+            if event.terminal:
+                line.close()
+                if event.stage == "failed":
+                    raise _fail(f"scan {result.scan_id} failed: {event.message}", EXIT_SCAN_FAILED)
+                typer.echo(f"scan {result.scan_id} done: {event.message}")
+                return
+            if line.enabled:
+                line.show(event_text(event))
+            elif not quiet and event.stage != last_stage:
+                typer.echo(event.message, err=True)
+            last_stage = event.stage
 
 
 def _write_stack(stack: ParsedStack, out: Path) -> None:
