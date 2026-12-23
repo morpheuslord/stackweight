@@ -8,6 +8,8 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+## [1.0.0.dev6] - 2026-12-23
+
 ### Added
 
 - Two reference pages on pricing: how AWS, Azure and Google Cloud build their prices
