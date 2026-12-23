@@ -7,8 +7,10 @@ from typing import Any
 import dramatiq
 import psycopg
 from dramatiq.brokers.stub import StubBroker
+from psycopg.types.json import Jsonb
 from pydantic import SecretStr
 
+from stackweight.catalog import Catalog
 from stackweight_server.jobs.broker import PRICING_QUEUE, JobQueue
 from stackweight_server.jobs.scheduler import (
     BUILDING_GRACE,
@@ -16,9 +18,11 @@ from stackweight_server.jobs.scheduler import (
     build_scheduler,
     enqueue_missing_prices,
     enqueue_refreshes,
+    providers_missing_services,
     providers_without_prices,
     scheduled_providers,
 )
+from stackweight_server.pricing.catalog_services import catalog_services
 from stackweight_server.settings import Settings
 
 
@@ -100,3 +104,39 @@ def test_unreachable_database_queues_nothing(settings: Settings) -> None:
         enqueue_missing_prices(settings, JobQueue(broker), refuse, attempts=2, wait_seconds=0) == []
     )
     assert _queued(broker) == []
+
+
+def _delayed(broker: StubBroker) -> list[tuple[str, tuple[object, ...]]]:
+    return [
+        (m.actor_name, m.args)
+        for m in (dramatiq.Message.decode(raw) for raw in list(broker.queues["default.DQ"].queue))
+    ]
+
+
+def _download(conn: psycopg.Connection[Any], provider: str, services: list[str]) -> None:
+    conn.execute(
+        "INSERT INTO price_snapshots (id, provider, status, source, started_at, row_count, meta) "
+        "VALUES (%s, %s, 'active', 'fetch', now(), 0, %s)",
+        [uuid.uuid4(), provider, Jsonb({"services": services})],
+    )
+
+
+def test_providers_with_prices_get_their_baselines_repriced(settings: Settings) -> None:
+    catalog = Catalog.load_builtin()
+    with psycopg.connect(settings.database_url_sync, autocommit=True) as conn:
+        _download(conn, "aws", sorted(catalog_services(catalog, "aws")))
+    broker = StubBroker()
+    assert enqueue_missing_prices(settings, JobQueue(broker), catalog=catalog) == ["azure"]
+    assert _queued(broker) == [("refresh_prices", ("azure", False))]
+    assert _delayed(broker) == [("reprice_baselines", ("aws",))]
+
+
+def test_a_download_missing_a_catalog_service_is_refreshed(settings: Settings) -> None:
+    catalog = Catalog.load_builtin()
+    with psycopg.connect(settings.database_url_sync, autocommit=True) as conn:
+        _download(conn, "aws", ["AmazonEC2"])
+        _snapshot(conn, "azure", "active", datetime.now(UTC))  # imported: no service list
+        assert providers_missing_services(settings, conn, catalog) == ["aws"]
+    broker = StubBroker()
+    assert enqueue_missing_prices(settings, JobQueue(broker), catalog=catalog) == ["aws"]
+    assert _queued(broker) == [("refresh_prices", ("aws", False))]

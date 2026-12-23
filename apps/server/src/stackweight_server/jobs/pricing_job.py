@@ -18,7 +18,7 @@ import structlog
 
 from stackweight.pricing.fetchers import AwsBulkFetcher, AzureRetailFetcher, GcpCatalogFetcher
 from stackweight.pricing.fetchers.base import PriceFetcher, build_client
-from stackweight_server.jobs.broker import PRICING_QUEUE, PRICING_TIME_LIMIT_MS
+from stackweight_server.jobs.broker import PRICING_QUEUE, PRICING_TIME_LIMIT_MS, JobQueue
 from stackweight_server.jobs.runtime import builtin_catalog
 from stackweight_server.pricing.snapshot_service import (
     SnapshotRejected,
@@ -106,12 +106,18 @@ def import_upload(
 def register_pricing_actors(
     broker: dramatiq.Broker, settings: Settings
 ) -> dict[str, dramatiq.Actor[..., None]]:
-    """Declare ``refresh_prices`` and ``import_prices`` on ``broker``."""
+    """Declare ``refresh_prices`` and ``import_prices`` on ``broker``.
+
+    After a snapshot becomes active, a ``reprice_baselines`` job is queued for its provider,
+    so stored baselines priced with older prices (or none) are evaluated again.
+    """
+    queue = JobQueue(broker)
 
     def run(name: str, job: Callable[[], SnapshotResult]) -> None:
         started = time.perf_counter()
         try:
-            job()
+            result = job()
+            queue.reprice_baselines(result.provider)
         except (SnapshotRejected, PricingNotConfigured) as exc:
             # Not worth a retry: the same input fails the same way.
             _log.warning("pricing_job_refused", job=name, error_type=type(exc).__name__)

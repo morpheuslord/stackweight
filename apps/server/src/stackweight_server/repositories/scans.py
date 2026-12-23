@@ -165,6 +165,7 @@ class EvaluationRepository:
         duration_ms: int,
         price_snapshot_id: uuid.UUID | None,
         definition_set_version_id: uuid.UUID | None,
+        snapshot_ids: dict[str, str] | None = None,
     ) -> EvaluationRecord:
         """Store an evaluation."""
         record = EvaluationRecord(
@@ -176,6 +177,7 @@ class EvaluationRepository:
             duration_ms=duration_ms,
             price_snapshot_id=price_snapshot_id,
             definition_set_version_id=definition_set_version_id,
+            snapshot_ids=snapshot_ids,
         )
         self.session.add(record)
         await self.session.flush()

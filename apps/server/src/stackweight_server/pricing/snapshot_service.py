@@ -33,10 +33,19 @@ import psycopg
 import structlog
 from psycopg.types.json import Jsonb
 
-from stackweight.catalog import Catalog
 from stackweight.pricing.fetchers.base import PriceFetcher, PriceRow
 from stackweight.pricing.snapshot_file import read_snapshot
 from stackweight_server.db.base import new_id
+from stackweight_server.pricing.catalog_services import catalog_services
+
+__all__ = [
+    "MAX_ROW_DROP",
+    "SnapshotRejected",
+    "SnapshotResult",
+    "SnapshotService",
+    "catalog_services",
+    "row_count_problems",
+]
 
 _log = structlog.get_logger(__name__)
 
@@ -94,22 +103,6 @@ class SnapshotResult:
     row_count: int
     services: dict[str, int] = field(default_factory=dict)
     pruned: int = 0
-
-
-def catalog_services(catalog: Catalog, provider: str) -> set[str]:
-    """Return the price list services the catalog reads for ``provider``."""
-    services = {
-        component.price.service
-        for model in catalog.cost_models()
-        if model.provider == provider
-        for component in model.components
-    }
-    services |= {
-        component.price.service
-        for rule in catalog.hidden_rules(provider)
-        for component in rule.components
-    }
-    return services
 
 
 def row_count_problems(previous: dict[str, int], new: dict[str, int]) -> list[str]:

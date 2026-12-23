@@ -10,6 +10,16 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Fixed
 
+- The project overview and scan list showed "Unknown" (and the scan list "$0") for a scan
+  uploaded before the first price download finished, while its workspace showed a price: a
+  baseline was evaluated once, at ingest, and never again. Now, when a provider's prices
+  become active (a refresh or an import), the new `reprice_baselines` job evaluates again
+  every done scan's baseline that read another snapshot of that provider, or none. The
+  scheduler queues it at start-up too, so existing installations catch up after the upgrade,
+  and it refreshes a provider whose last download lacks a price list the catalog now reads.
+  Evaluations record the snapshot of each provider they read (`evaluations.snapshot_ids`,
+  migration 0004); the job keeps the three newest evaluations of each baseline it requeues.
+
 - AWS EC2 instances and EBS volumes (instance roots included) came out unpriced with live
   prices: the live CSV offer files title the columns `CapacityStatus` and `Volume API Name`,
   which were read as `capacityStatus` and `volumeAPIName` while the catalog filters on

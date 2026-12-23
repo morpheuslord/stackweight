@@ -2,8 +2,8 @@
 
 Queues:
 
-- ``default``: ``parse_upload``, ``evaluate_scenario``. Served by the parse and evaluation
-  workers, which have no internet access.
+- ``default``: ``parse_upload``, ``evaluate_scenario``, ``reprice_baselines``. Served by the
+  parse and evaluation workers, which have no internet access.
 - ``pricing``: ``refresh_prices``, ``import_prices``. Served only by the pricing worker.
 
 The API and the scheduler send messages by actor name through :class:`JobQueue`, so neither
@@ -32,6 +32,8 @@ MAX_RETRIES: Final = 2
 MAX_MESSAGE_AGE_MS: Final = 24 * 3600 * 1000
 DEFAULT_TIME_LIMIT_MS: Final = 600_000
 PRICING_TIME_LIMIT_MS: Final = 6 * 3600 * 1000
+REPRICE_DELAY_MS: Final = 60_000
+"""Delay before baselines are repriced: longer than the price source's snapshot cache (30 s)."""
 
 #: Errors worth a retry: the database or Redis was briefly unreachable. Anything else is a
 #: problem with the input or the code, and a retry would fail the same way.
@@ -91,11 +93,11 @@ class JobQueue:
             if queue not in broker.get_declared_queues():
                 broker.declare_queue(queue)
 
-    def _send(self, queue: str, actor: str, *args: object) -> str:
+    def _send(self, queue: str, actor: str, *args: object, delay_ms: int | None = None) -> str:
         message: dramatiq.Message[object] = dramatiq.Message(
             queue_name=queue, actor_name=actor, args=args, kwargs={}, options={}
         )
-        self.broker.enqueue(message)
+        self.broker.enqueue(message, delay=delay_ms)
         return message.message_id
 
     def parse_upload(self, scan_id: uuid.UUID) -> str:
@@ -105,6 +107,10 @@ class JobQueue:
     def evaluate_scenario(self, scenario_id: uuid.UUID, *, with_sweep: bool) -> str:
         """Queue the evaluation of a saved scenario; return the message id."""
         return self._send(DEFAULT_QUEUE, "evaluate_scenario", str(scenario_id), with_sweep)
+
+    def reprice_baselines(self, provider: str, *, delay_ms: int = REPRICE_DELAY_MS) -> str:
+        """Queue the re-evaluation of baselines priced with an older ``provider`` snapshot."""
+        return self._send(DEFAULT_QUEUE, "reprice_baselines", provider, delay_ms=delay_ms)
 
     def refresh_prices(self, provider: str, *, force: bool = False) -> str:
         """Queue a price refresh for one provider; return the message id."""

@@ -104,3 +104,5 @@ class EvaluationRecord(Keyed, Base):
     sweep: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    snapshot_ids: Mapped[dict[str, str] | None] = mapped_column(JSONB)
+    """The price snapshot each provider's prices came from (``none`` when it had none)."""

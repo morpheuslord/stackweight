@@ -313,6 +313,7 @@ class Evaluations:
             existing.sweep = sweep
             existing.computed_at = now
             existing.duration_ms = duration_ms
+            existing.snapshot_ids = dict(snapshots)
             await self.db.flush()
             return existing
         if scenario_id is None:  # pragma: no cover - callers store only saved scenarios
@@ -328,6 +329,7 @@ class Evaluations:
                     duration_ms=duration_ms,
                     price_snapshot_id=_snapshot_uuid(snapshots),
                     definition_set_version_id=inputs.definition_set_version_id,
+                    snapshot_ids=dict(snapshots),
                 )
                 record.sweep = sweep
         except IntegrityError:
