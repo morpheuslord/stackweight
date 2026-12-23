@@ -19,7 +19,7 @@ import re
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from decimal import Decimal
 from typing import Any, Final
 
@@ -31,6 +31,7 @@ from stackweight.pricing.published_specs import PUBLISHED_PROVIDERS, published_s
 from stackweight.pricing.source import InstanceSpec, PricePoint, PriceQuery
 
 __all__ = [
+    "DEFAULT_CACHE_POINTS",
     "INDEXED_ATTRIBUTES",
     "NO_SNAPSHOT",
     "PgPriceSource",
@@ -44,6 +45,9 @@ NO_SNAPSHOT: Final = "none"
 _OPERATORS: Final = ("_not_contains", "_isuffix", "_suffix", "_prefix", "_contains")
 _NUMBER = re.compile(r"(\d+(?:\.\d+)?)")
 _AWS_SPEC_SERVICE: Final = "AmazonEC2"
+_STREAM_CHUNK: Final = 1000
+DEFAULT_CACHE_POINTS: Final = 20_000
+"""Most price points :class:`PgPriceSource` keeps cached (each holds its row's attributes)."""
 INDEXED_ATTRIBUTES: Final = ("instanceType", "productFamily")
 """Attributes with an index on ``(snapshot_id, service, region, attributes ->> key)``."""
 
@@ -177,9 +181,16 @@ class PgPriceSource:
     of each provider is re-read after ``snapshot_ttl_seconds``, so a newly activated snapshot
     is picked up without a restart.
 
+    Rows are streamed from the server in chunks and checked one by one, so a query that
+    reaches many rows (a whole region's EC2 prices is about 270,000 rows, several GB as
+    Python objects) never holds them all in memory. The result cache is bounded by entries
+    and by price points, since every point carries its row's attributes.
+
     Args:
         dsn: A ``postgresql://`` connection string.
         cache_size: Most query results kept.
+        cache_points: Most price points kept in the result cache, over all results; a result
+            with more points than this is returned but not kept.
         snapshot_ttl_seconds: How long an active snapshot id is trusted.
         connect: Opens a connection; tests can pass their own.
     """
@@ -189,6 +200,7 @@ class PgPriceSource:
         dsn: str,
         *,
         cache_size: int = 4096,
+        cache_points: int = DEFAULT_CACHE_POINTS,
         snapshot_ttl_seconds: float = 30.0,
         connect: Connect | None = None,
     ) -> None:
@@ -198,6 +210,8 @@ class PgPriceSource:
         self._lock = threading.RLock()
         self._cache: OrderedDict[tuple[str, str], tuple[PricePoint, ...]] = OrderedDict()
         self._cache_size = cache_size
+        self._cache_points = cache_points
+        self._cached_points = 0
         self._ttl = snapshot_ttl_seconds
         self._snapshots: dict[str, tuple[float, str]] = {}
         self._specs: OrderedDict[tuple[str, str, str], InstanceSpec | None] = OrderedDict()
@@ -213,6 +227,7 @@ class PgPriceSource:
         """Forget cached results and snapshot ids."""
         with self._lock:
             self._cache.clear()
+            self._cached_points = 0
             self._snapshots.clear()
             self._specs.clear()
 
@@ -225,6 +240,16 @@ class PgPriceSource:
             with self._conn.cursor() as cur:
                 cur.execute(query, params)
                 return list(cur.fetchall())
+
+    def _stream(
+        self, query: sql.SQL | sql.Composed, params: list[object]
+    ) -> Iterator[tuple[Any, ...]]:
+        """Yield the rows of ``query`` a chunk at a time; call it with the lock held."""
+        if self._conn is None or self._conn.closed or self._conn.broken:
+            self._conn = self._connect()
+        with self._conn.cursor() as cur:
+            size = _STREAM_CHUNK if psycopg.capabilities.has_stream_chunked() else 1
+            yield from cur.stream(query, params, size=size)
 
     def snapshot_id(self, provider: str) -> str:
         """Return the id of the provider's active snapshot, or ``"none"``."""
@@ -256,15 +281,23 @@ class PgPriceSource:
                 self._cache.move_to_end(key)
                 return list(hit)
             points = tuple(self._query(snapshot, query))
-            self._cache[key] = points
-            if len(self._cache) > self._cache_size:
-                self._cache.popitem(last=False)
+            self._keep(key, points)
             return list(points)
+
+    def _keep(self, key: tuple[str, str], points: tuple[PricePoint, ...]) -> None:
+        """Cache one result, evicting the oldest until both bounds hold."""
+        if len(points) > self._cache_points:
+            return
+        self._cache[key] = points
+        self._cached_points += len(points)
+        while len(self._cache) > self._cache_size or self._cached_points > self._cache_points:
+            _, dropped = self._cache.popitem(last=False)
+            self._cached_points -= len(dropped)
 
     def _query(self, snapshot: str, query: PriceQuery) -> list[PricePoint]:
         statement, params = find_statement(snapshot, query)
         points = []
-        for sku, unit, usd, start, end, attributes in self._execute(statement, params):
+        for sku, unit, usd, start, end, attributes in self._stream(statement, params):
             attrs = {str(k): str(v) for k, v in (attributes or {}).items()}
             if not filters_match(attrs, query.filters):
                 continue

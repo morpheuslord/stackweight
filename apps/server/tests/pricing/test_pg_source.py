@@ -299,3 +299,33 @@ def test_price_queries_use_the_attribute_indexes(
         assert len(source.find(query)) == (1 if "type7.large" in filters.values() else 1500)
     finally:
         source.close()
+
+
+def test_find_streams_rows_instead_of_fetching_them_all(source: PgPriceSource) -> None:
+    snapshot = source.snapshot_id("aws")
+    source._execute = None  # type: ignore[assignment,method-assign]
+    source._ttl = 3600
+    source._snapshots = {"aws": (float("inf"), snapshot)}
+    found = source.find(_query({"usagetype": "*"}))
+    assert sorted(p.sku for p in found) == [f"SKU{i}" for i in range(len(ATTRIBUTES))]
+
+
+def test_cache_is_bounded_by_price_points(settings: Settings) -> None:
+    SnapshotService(settings.database_url_sync).refresh(
+        "aws", Fetcher(), services={"AmazonEC2"}, force=True
+    )
+    small = PgPriceSource(settings.database_url_sync, cache_points=3)
+    try:
+        everything = _query({"usagetype": "*"})
+        assert len(small.find(everything)) == len(ATTRIBUTES)
+        assert small._cache == {}  # more points than the cap: returned, not kept
+        nat = _query({"usagetype": "*-NatGateway-Hours"})
+        box = _query({"usagetype": "BoxUsage*"})
+        assert len(small.find(nat)) == 2
+        assert len(small.find(box)) == 2
+        assert len(small._cache) == 1  # the older two-point result was evicted
+        assert small._cached_points == 2
+        small.clear_cache()
+        assert small._cached_points == 0
+    finally:
+        small.close()
