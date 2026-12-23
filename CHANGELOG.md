@@ -10,6 +10,14 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Added
 
+- A realistic test set: one web shop on AWS (ap-south-1) written in Terraform and in Ansible
+  (`aws_realistic`): CloudFront in front of an application load balancer and the uploads
+  bucket, API servers and queue workers in two zones, Redis, a Multi-AZ PostgreSQL primary
+  with a read replica, SQS with a dead-letter queue, NAT egress, route tables and log groups,
+  with a load definition that follows the whole traffic route and fits both versions. The
+  parity test now covers both test pairs and also requires the same utilisation, first
+  bottleneck, load flow and priced usage for the realistic pair. New docs page: A realistic
+  example.
 - Load definitions: `actions` on a relation limits it to those actions' units, so one
   operation can take different routes for different actions; `runs_on` starts an action's
   operations on the resources it runs on (queue consumers, scheduled jobs); `miss_to` can be
@@ -46,6 +54,8 @@ for Python packaging. The first development release is 1.0.0.dev1.
   the children made from its arguments: a CloudFront origin that reads a load balancer's
   `dns_name` links to the load balancer, not to its listeners. Listeners made from a load
   balancer's `listeners` no longer take its zones and subnets, matching Terraform.
+- The Terraform and Ansible parity test passed its usage figures as `Decimal`, which the
+  cost expressions refused, so the "with usage" case compared two unpriced estimates.
 
 ## [1.0.0.dev4] - 2026-12-23
 

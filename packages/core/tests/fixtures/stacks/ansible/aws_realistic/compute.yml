@@ -1,0 +1,59 @@
+---
+# API servers behind the load balancer and queue workers that make thumbnails and handle
+# order events. Even instances run in zone a, odd ones in zone b.
+- name: Compute
+  hosts: control
+  connection: local
+  gather_facts: false
+  module_defaults:
+    group/aws:
+      region: "{{ region }}"
+  tasks:
+    - name: API instances
+      amazon.aws.ec2_instance:
+        name: "{{ name }}-api-{{ item }}"
+        image_id: "{{ ami_id }}"
+        instance_type: "{{ api_instance_type }}"
+        vpc_subnet_id: "{{ [private_a, private_b][item % 2].subnet.id }}"
+        security_groups:
+          - "{{ api_sg.group_id }}"
+        volumes:
+          - device_name: /dev/xvda
+            ebs:
+              volume_type: gp3
+              volume_size: 30
+        tags: {role: api}
+        state: running
+      loop: "{{ range(api_count) | list }}"
+      register: api
+
+    - name: Worker instances
+      amazon.aws.ec2_instance:
+        name: "{{ name }}-worker-{{ item }}"
+        image_id: "{{ ami_id }}"
+        instance_type: "{{ worker_instance_type }}"
+        vpc_subnet_id: "{{ [private_a, private_b][item % 2].subnet.id }}"
+        security_groups:
+          - "{{ worker_sg.group_id }}"
+        volumes:
+          - device_name: /dev/xvda
+            ebs:
+              volume_type: gp3
+              volume_size: 50
+        tags: {role: worker}
+        state: running
+      loop: "{{ range(worker_count) | list }}"
+
+    - name: API log group
+      amazon.aws.cloudwatchlogs_log_group:
+        log_group_name: "/{{ name }}/api"
+        retention: 30
+        tags: {role: api}
+        state: present
+
+    - name: Worker log group
+      amazon.aws.cloudwatchlogs_log_group:
+        log_group_name: "/{{ name }}/worker"
+        retention: 30
+        tags: {role: worker}
+        state: present

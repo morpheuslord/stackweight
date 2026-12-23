@@ -1,0 +1,82 @@
+---
+# CloudFront in front of everything: /media/* comes from the uploads bucket, every other
+# path goes to the load balancer uncached.
+- name: Edge
+  hosts: control
+  connection: local
+  gather_facts: false
+  module_defaults:
+    group/aws:
+      region: "{{ region }}"
+  tasks:
+    - name: API target group
+      community.aws.elb_target_group:
+        name: "{{ name }}-api"
+        protocol: HTTP
+        port: 8000
+        vpc_id: "{{ vpc.vpc.id }}"
+        health_check_path: /healthz
+        health_check_protocol: HTTP
+        state: present
+
+    - name: Register API instances
+      community.aws.elb_target:
+        target_group_name: "{{ name }}-api"
+        target_id: "{{ api.results[item].instance_ids[0] }}"
+        state: present
+      loop: "{{ range(api_count) | list }}"
+
+    - name: Edge load balancer
+      amazon.aws.elb_application_lb:
+        name: "{{ name }}-edge"
+        subnets:
+          - "{{ public_a.subnet.id }}"
+          - "{{ public_b.subnet.id }}"
+        security_groups:
+          - "{{ alb_sg.group_id }}"
+        listeners:
+          - Protocol: HTTPS
+            Port: 443
+            Certificates:
+              - CertificateArn: "{{ certificate_arn }}"
+            DefaultActions:
+              - Type: forward
+                TargetGroupName: "{{ name }}-api"
+        state: present
+      register: edge_lb
+
+    - name: CDN distribution
+      community.aws.cloudfront_distribution:
+        enabled: true
+        price_class: PriceClass_200
+        aliases:
+          - shop.example.com
+        origins:
+          - id: api
+            domain_name: "{{ edge_lb.dns_name }}"
+            custom_origin_config:
+              http_port: 80
+              https_port: 443
+              origin_protocol_policy: https-only
+              origin_ssl_protocols: [TLSv1.2]
+          - id: media
+            domain_name: "{{ uploads.name }}.s3.{{ region }}.amazonaws.com"
+        default_cache_behavior:
+          target_origin_id: api
+          viewer_protocol_policy: redirect-to-https
+          allowed_methods:
+            items: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            cached_methods: [GET, HEAD]
+          cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+        cache_behaviors:
+          - path_pattern: /media/*
+            target_origin_id: media
+            viewer_protocol_policy: redirect-to-https
+            allowed_methods:
+              items: [GET, HEAD]
+              cached_methods: [GET, HEAD]
+            cache_policy_id: 658327ea-f89d-4fab-a63d-7e88639e58f6
+        viewer_certificate:
+          acm_certificate_arn: arn:aws:acm:us-east-1:111122223333:certificate/9a8b7c6d-5e4f-3a2b-1c0d-e9f8a7b6c5d4
+          ssl_support_method: sni-only
+        state: present

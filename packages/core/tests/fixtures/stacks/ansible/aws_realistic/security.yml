@@ -1,0 +1,74 @@
+---
+- name: Security groups
+  hosts: control
+  connection: local
+  gather_facts: false
+  module_defaults:
+    group/aws:
+      region: "{{ region }}"
+  tasks:
+    - name: ALB security group
+      amazon.aws.ec2_security_group:
+        name: "{{ name }}-alb"
+        description: Load balancer
+        vpc_id: "{{ vpc.vpc.id }}"
+        rules:
+          - proto: tcp
+            ports: [443]
+            cidr_ip: 0.0.0.0/0
+        rules_egress:
+          - proto: all
+            cidr_ip: 0.0.0.0/0
+      register: alb_sg
+
+    - name: API security group
+      amazon.aws.ec2_security_group:
+        name: "{{ name }}-api"
+        description: API servers
+        vpc_id: "{{ vpc.vpc.id }}"
+        rules:
+          - proto: tcp
+            ports: [8000]
+            group_id: "{{ alb_sg.group_id }}"
+        rules_egress:
+          - proto: all
+            cidr_ip: 0.0.0.0/0
+      register: api_sg
+
+    - name: Worker security group
+      amazon.aws.ec2_security_group:
+        name: "{{ name }}-worker"
+        description: Queue workers
+        vpc_id: "{{ vpc.vpc.id }}"
+        rules_egress:
+          - proto: all
+            cidr_ip: 0.0.0.0/0
+      register: worker_sg
+
+    - name: Cache security group
+      amazon.aws.ec2_security_group:
+        name: "{{ name }}-cache"
+        description: Redis
+        vpc_id: "{{ vpc.vpc.id }}"
+        rules:
+          - proto: tcp
+            ports: [6379]
+            group_id: "{{ api_sg.group_id }}"
+          - proto: tcp
+            ports: [6379]
+            group_id: "{{ worker_sg.group_id }}"
+      register: cache_sg
+
+    - name: Database security group
+      amazon.aws.ec2_security_group:
+        name: "{{ name }}-db"
+        description: PostgreSQL
+        vpc_id: "{{ vpc.vpc.id }}"
+        rules:
+          - proto: tcp
+            ports: [5432]
+            group_id: "{{ api_sg.group_id }}"
+          - proto: tcp
+            ports: [5432]
+            group_id: "{{ worker_sg.group_id }}"
+      register: db_sg

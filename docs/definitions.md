@@ -23,7 +23,9 @@ usage-based cost components stay unpriced.
 ## An example
 
 This set describes a small dating app on AWS. It runs against the `aws_dating_app` test
-stack in `packages/core/tests/fixtures`.
+stack in `packages/core/tests/fixtures`. For a full traffic route (CDN, load balancer, API,
+cache, database replica, queue workers and NAT egress) that fits a Terraform and an Ansible
+version of the same stack, see [the realistic example](getting-started/realistic-example.md).
 
 ```yaml
 version: 1

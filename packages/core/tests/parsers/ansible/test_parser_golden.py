@@ -33,6 +33,7 @@ FIXED = datetime(2026, 12, 1, tzinfo=UTC)
 GOLDEN = "expected.parsed.json"
 CASES = [
     "aws_dating_app",
+    "aws_realistic",
     "aws_test_stack",
     "aws_web_alb",
     "azure_vm",
@@ -210,3 +211,25 @@ def test_web_alb_stack_keeps_instances_and_flags_its_missing_target_group(
         "ansible.provision.web_servers.aws_instance[0]": Decimal("16.79"),
         "ansible.provision.web_servers.aws_instance[1]": Decimal("16.79"),
     }
+
+
+def test_registered_result_names_the_module_resource_not_its_children(tmp_path: Path) -> None:
+    stack = parse_fixture("aws_realistic", tmp_path)
+    cdn = "ansible.site.cdn_distribution.aws_cloudfront_distribution"
+    targets = {e.target for e in stack.edges if e.source == cdn and e.attribute == "origin"}
+    assert targets == {
+        "ansible.site.edge_load_balancer.aws_lb",
+        "ansible.site.uploads_bucket.aws_s3_bucket",
+    }
+    listener = next(r for r in stack.resources if r.type == "aws_lb_listener")
+    assert listener.placement.zone.reason == "not set"
+    assert listener.placement.subnet_id.reason == "not set"
+    assert listener.placement.region.value == "ap-south-1"
+
+
+def test_read_replica_queue_and_cache_subnet_group_are_linked(tmp_path: Path) -> None:
+    stack = parse_fixture("aws_realistic", tmp_path)
+    edges = {(e.source.split(".")[2], e.target.split(".")[2], e.attribute) for e in stack.edges}
+    assert ("read_replica", "primary_database", "replicate_source_db") in edges
+    assert ("jobs_queue", "jobs_dead_letter_queue", "redrive_policy") in edges
+    assert ("cache", "cache_subnet_group", "subnet_group_name") in edges

@@ -1,0 +1,9 @@
+# Same values as variables.tf in the Terraform realistic stack.
+region: ap-south-1
+name: shop
+api_count: 4
+api_instance_type: m6i.large
+worker_count: 2
+worker_instance_type: c6i.large
+ami_id: ami-0f58b397bc5c1f2e8
+certificate_arn: arn:aws:acm:ap-south-1:111122223333:certificate/0f1e2d3c-4b5a-6978-8091-a2b3c4d5e6f7

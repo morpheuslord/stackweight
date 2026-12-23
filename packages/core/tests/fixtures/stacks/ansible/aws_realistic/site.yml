@@ -1,0 +1,8 @@
+---
+# The Terraform realistic stack (terraform-realistic), resource for resource, with
+# amazon.aws and community.aws modules. Run with: ansible-playbook site.yml
+- import_playbook: network.yml
+- import_playbook: security.yml
+- import_playbook: data.yml
+- import_playbook: compute.yml
+- import_playbook: edge.yml

@@ -1,0 +1,93 @@
+---
+# Two zones: public subnets for the load balancer and the NAT gateway, private subnets for
+# the API, the workers, the cache and the database.
+- name: Network
+  hosts: control
+  connection: local
+  gather_facts: false
+  module_defaults:
+    group/aws:
+      region: "{{ region }}"
+  tasks:
+    - name: VPC
+      amazon.aws.ec2_vpc_net:
+        name: "{{ name }}-vpc"
+        cidr_block: 10.40.0.0/16
+        dns_hostnames: true
+      register: vpc
+
+    - name: Public subnet a
+      amazon.aws.ec2_vpc_subnet:
+        vpc_id: "{{ vpc.vpc.id }}"
+        cidr: 10.40.0.0/24
+        az: "{{ region }}a"
+        map_public: true
+        tags: {Name: "{{ name }}-public-a"}
+      register: public_a
+
+    - name: Public subnet b
+      amazon.aws.ec2_vpc_subnet:
+        vpc_id: "{{ vpc.vpc.id }}"
+        cidr: 10.40.1.0/24
+        az: "{{ region }}b"
+        map_public: true
+        tags: {Name: "{{ name }}-public-b"}
+      register: public_b
+
+    - name: Private subnet a
+      amazon.aws.ec2_vpc_subnet:
+        vpc_id: "{{ vpc.vpc.id }}"
+        cidr: 10.40.10.0/24
+        az: "{{ region }}a"
+        tags: {Name: "{{ name }}-private-a"}
+      register: private_a
+
+    - name: Private subnet b
+      amazon.aws.ec2_vpc_subnet:
+        vpc_id: "{{ vpc.vpc.id }}"
+        cidr: 10.40.11.0/24
+        az: "{{ region }}b"
+        tags: {Name: "{{ name }}-private-b"}
+      register: private_b
+
+    - name: Internet gateway
+      amazon.aws.ec2_vpc_igw:
+        vpc_id: "{{ vpc.vpc.id }}"
+        tags: {Name: "{{ name }}-igw"}
+      register: igw
+
+    # One NAT gateway, in zone a: private subnets reach the internet (and S3, which has no
+    # gateway endpoint here) through it.
+    - name: NAT address
+      amazon.aws.ec2_eip:
+        in_vpc: true
+      register: nat_eip
+
+    - name: NAT gateway
+      amazon.aws.ec2_vpc_nat_gateway:
+        subnet_id: "{{ public_a.subnet.id }}"
+        allocation_id: "{{ nat_eip.allocation_id }}"
+        tags: {Name: "{{ name }}-nat"}
+      register: nat
+
+    - name: Public route table
+      amazon.aws.ec2_vpc_route_table:
+        vpc_id: "{{ vpc.vpc.id }}"
+        subnets:
+          - "{{ public_a.subnet.id }}"
+          - "{{ public_b.subnet.id }}"
+        routes:
+          - dest: 0.0.0.0/0
+            gateway_id: "{{ igw.gateway_id }}"
+        tags: {Name: "{{ name }}-public"}
+
+    - name: Private route table
+      amazon.aws.ec2_vpc_route_table:
+        vpc_id: "{{ vpc.vpc.id }}"
+        subnets:
+          - "{{ private_a.subnet.id }}"
+          - "{{ private_b.subnet.id }}"
+        routes:
+          - dest: 0.0.0.0/0
+            nat_gateway_id: "{{ nat.nat_gateway_id }}"
+        tags: {Name: "{{ name }}-private"}

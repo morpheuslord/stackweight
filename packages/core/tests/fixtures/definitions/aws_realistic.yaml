@@ -1,0 +1,273 @@
+# Load definitions for the aws_realistic stack (terraform/aws_realistic and its Ansible twin):
+# a shop with a web front end, an API, image uploads and orders, served through CloudFront
+# from ap-south-1. Every request takes the route it takes in production:
+#
+#   viewer -> CloudFront -> ALB -> API servers -> Redis / PostgreSQL (primary or replica)
+#   viewer -> CloudFront -> S3 (images, cached at the edge)
+#   API -> SQS -> workers -> PostgreSQL / S3 (thumbnails) / payment and mail providers
+#
+# Private subnets reach S3, CloudWatch Logs and third-party APIs through the NAT gateway, as
+# the stack has no VPC endpoints. Test data: the figures describe a mid-size shop, not a
+# measured one. Targets are selectors (a resource type and tags), so the same file fits the
+# Terraform and the Ansible version of the stack.
+version: 1
+
+drivers:
+  daily_active_users: {kind: count, value: 50000, unit: users}
+  page_views_per_user: {kind: rate, value: 14, per: daily_active_users, every: day}
+  api_calls_per_user: {kind: rate, value: 45, per: daily_active_users, every: day}
+  logins_per_user: {kind: rate, value: 0.6, per: daily_active_users, every: day}
+  orders_per_user: {kind: rate, value: 0.05, per: daily_active_users, every: day}
+  uploads_per_user: {kind: rate, value: 0.15, per: daily_active_users, every: day}
+  image_views_per_user: {kind: rate, value: 30, per: daily_active_users, every: day}
+  # Idle long polls of the jobs queue: 8 pollers with 20-second waits. Not per user.
+  queue_polls: {kind: rate, value: 0.4, every: second}
+  # The busiest minute: 2.15x the daily average at 21:00 IST, with 20% burst on top.
+  peak_factor: {kind: count, value: 2.6}
+
+# Share of the day's traffic in each hour, hour 0 = midnight IST; the values average 1.0.
+time_profile: [0.60, 0.35, 0.22, 0.15, 0.12, 0.15, 0.30, 0.55, 0.86, 1.05, 1.10, 1.15,
+               1.25, 1.25, 1.10, 1.05, 1.10, 1.25, 1.50, 1.85, 2.10, 2.15, 1.70, 1.10]
+
+actions:
+  page_view:
+    description: >-
+      One page: the HTML from the API (not cached) and four static assets, which
+      CloudFront serves from cache 97% of the time; 250 KB in all, as browsers keep most
+      assets.
+    rate: "drivers.page_views_per_user * drivers.daily_active_users"
+    ops:
+      api_request: 1
+      object_get: 4
+      bytes_in: 3KB
+      bytes_out: 250KB
+      cache_read: 3
+      db_read: 1
+      cpu_ms: 30ms
+      log_bytes: 1KB
+      db_connection: 1
+    latency_ms: 45ms
+  api_call:
+    description: A JSON call from the single-page app; two cache reads, a read on a miss.
+    rate: "drivers.api_calls_per_user * drivers.daily_active_users"
+    ops:
+      api_request: 1
+      bytes_in: 2KB
+      bytes_out: 6KB
+      cache_read: 2
+      cache_write: 0.2
+      db_read: 0.4
+      db_write: 0.1
+      cpu_ms: 22ms
+      log_bytes: 600
+      db_connection: 1
+    latency_ms: 35ms
+  login:
+    description: Password check (argon2id is slow on purpose) and a new session in Redis.
+    rate: "drivers.logins_per_user * drivers.daily_active_users"
+    ops:
+      api_request: 1
+      bytes_in: 2KB
+      bytes_out: 4KB
+      db_read: 2
+      db_write: 1
+      cache_write: 1
+      cpu_ms: 250ms
+      log_bytes: 1KB
+      db_connection: 1
+    latency_ms: 300ms
+  place_order:
+    description: >-
+      Checkout: reads and writes on the primary, two calls to the payment provider, and an
+      order event on the queue.
+    rate: "drivers.orders_per_user * drivers.daily_active_users"
+    ops:
+      api_request: 1
+      bytes_in: 4KB
+      bytes_out: 8KB
+      db_read: 4
+      db_write: 6
+      cache_write: 2
+      queue_message: 1
+      "custom:payment_call": 2
+      cpu_ms: 90ms
+      log_bytes: 3KB
+      db_connection: 1
+    latency_ms: 450ms
+  process_order:
+    description: A worker takes the order event, updates stock and mails the receipt.
+    rate: "drivers.orders_per_user * drivers.daily_active_users"
+    runs_on: {type: aws_instance, tags: {role: worker}}
+    ops:
+      queue_message: 2
+      db_read: 3
+      db_write: 3
+      "custom:mail_send": 1
+      cpu_ms: 60ms
+      log_bytes: 2KB
+      db_connection: 1
+    latency_ms: 120ms
+  upload_image:
+    description: A 2.5 MB photo through CloudFront to the API, which stores it in S3.
+    rate: "drivers.uploads_per_user * drivers.daily_active_users"
+    ops:
+      api_request: 1
+      bytes_in: 2500KB
+      bytes_out: 2KB
+      object_put: 1
+      db_write: 1
+      queue_message: 1
+      cpu_ms: 40ms
+      log_bytes: 1KB
+      db_connection: 1
+    latency_ms: 900ms
+  process_upload:
+    description: A worker reads the original from S3 and writes three thumbnails.
+    rate: "drivers.uploads_per_user * drivers.daily_active_users"
+    runs_on: {type: aws_instance, tags: {role: worker}}
+    ops:
+      queue_message: 2
+      object_get: 1
+      object_put: 3
+      db_write: 1
+      cpu_ms: 700ms
+      log_bytes: 2KB
+      db_connection: 1
+    latency_ms: 1200ms
+  view_image:
+    description: A product or profile image, from CloudFront's cache 96% of the time.
+    rate: "drivers.image_views_per_user * drivers.daily_active_users"
+    ops:
+      object_get: 1
+      bytes_out: 80KB
+  poll_queue:
+    description: Long polls of the jobs queue that come back empty.
+    rate: "drivers.queue_polls"
+    runs_on: {type: aws_instance, tags: {role: worker}}
+    ops:
+      queue_message: 1
+
+relations:
+  # Every API request and its bytes go through CloudFront (uncached) and the load balancer.
+  - op: api_request
+    to: {type: aws_cloudfront_distribution}
+    then:
+      to: {type: aws_lb}
+      then: {to: {type: aws_instance, tags: {role: api}}, split: even}
+  - op: bytes_in
+    to: {type: aws_cloudfront_distribution}
+    then:
+      to: {type: aws_lb}
+      then: {to: {type: aws_instance, tags: {role: api}}, split: even}
+  - op: bytes_out
+    to: {type: aws_cloudfront_distribution}
+    then:
+      to: {type: aws_lb}
+      then: {to: {type: aws_instance, tags: {role: api}}, split: even}
+  # Page bytes: the HTML and the asset misses (30% of the bytes) come from the API.
+  - op: bytes_out
+    actions: [page_view]
+    to: {type: aws_cloudfront_distribution}
+    miss_ratio: 0.3
+    miss_to:
+      to: {type: aws_lb}
+      then: {to: {type: aws_instance, tags: {role: api}}, split: even}
+  - op: object_get
+    actions: [page_view]
+    to: {type: aws_cloudfront_distribution}
+    miss_ratio: 0.03
+    miss_to:
+      to: {type: aws_lb}
+      then: {to: {type: aws_instance, tags: {role: api}}, split: even}
+  # Images come from the uploads bucket on a cache miss.
+  - op: object_get
+    actions: [view_image]
+    to: {type: aws_cloudfront_distribution}
+    miss_ratio: 0.04
+    miss_to: {type: aws_s3_bucket}
+  - op: bytes_out
+    actions: [view_image]
+    to: {type: aws_cloudfront_distribution}
+    miss_ratio: 0.04
+    miss_to: {type: aws_s3_bucket}
+  # S3 from the private subnets goes through the NAT gateway (no gateway endpoint).
+  - op: object_put
+    actions: [upload_image]
+    to: {type: aws_s3_bucket}
+    via: {type: aws_nat_gateway}
+    bytes_each: 2500KB
+  - op: object_put
+    actions: [process_upload]
+    to: {type: aws_s3_bucket}
+    via: {type: aws_nat_gateway}
+    bytes_each: 40KB
+  - op: object_get
+    actions: [process_upload]
+    to: {type: aws_s3_bucket}
+    via: {type: aws_nat_gateway}
+    bytes_each: 2500KB
+  # Sessions and hot rows in Redis.
+  - op: cache_read
+    to: {type: aws_elasticache_cluster}
+  - op: cache_write
+    to: {type: aws_elasticache_cluster}
+  # Reads after a cache miss go to the replica; reads that must see the latest write
+  # (logins, checkout, order processing) go to the primary.
+  - op: db_read
+    to: {type: aws_db_instance, tags: {role: replica}}
+  - op: db_read
+    actions: [login, place_order, process_order]
+    to: {type: aws_db_instance, tags: {role: primary}}
+  # Every write lands on the primary, its Multi-AZ standby and the replica.
+  - op: db_write
+    to: {type: aws_db_instance, tags: {role: primary}}
+    replicate_to:
+      - {type: aws_db_instance, tags: {role: primary}, derived: standby}
+      - {type: aws_db_instance, tags: {role: replica}}
+  - op: db_connection
+    to: {type: aws_db_instance, tags: {role: primary}}
+  # Order and upload events for the workers; workers receive and delete them.
+  - op: queue_message
+    actions: [place_order, upload_image]
+    to: {type: aws_sqs_queue, tags: {role: jobs}}
+    then: {to: {type: aws_instance, tags: {role: worker}}, split: even}
+  - op: queue_message
+    actions: [process_order, process_upload, poll_queue]
+    to: {type: aws_sqs_queue, tags: {role: jobs}}
+  - op: cpu_ms
+    to: {type: aws_instance, tags: {role: api}}
+  - op: cpu_ms
+    actions: [process_order, process_upload]
+    to: {type: aws_instance, tags: {role: worker}}
+  # Logs go to CloudWatch Logs through the NAT gateway.
+  - op: log_bytes
+    to: {type: aws_cloudwatch_log_group, tags: {role: api}}
+    via: {type: aws_nat_gateway}
+  - op: log_bytes
+    actions: [process_order, process_upload]
+    to: {type: aws_cloudwatch_log_group, tags: {role: worker}}
+    via: {type: aws_nat_gateway}
+  # Third-party APIs on the internet.
+  - op: "custom:payment_call"
+    via: {type: aws_nat_gateway}
+    bytes_each: 6KiB
+  - op: "custom:mail_send"
+    via: {type: aws_nat_gateway}
+    bytes_each: 25KiB
+
+# Figures the load cannot measure, for the cost components that need them: stored bytes
+# (logs are kept 30 days and stored compressed), backups beyond the free allowance, and the
+# load balancer's connection figures for its capacity units.
+usage:
+  - target: {type: aws_s3_bucket}
+    figures: {stored_bytes: 900GiB}
+  - target: {type: aws_db_instance, tags: {role: primary}}
+    figures: {backup_stored_bytes: 60GiB}
+  - target: {type: aws_cloudwatch_log_group, tags: {role: api}}
+    figures: {log_stored_bytes: 15GiB}
+  - target: {type: aws_cloudwatch_log_group, tags: {role: worker}}
+    figures: {log_stored_bytes: 1GiB}
+  - target: {type: aws_lb}
+    figures: {active_connections: 600, new_connections_per_s: 12, rule_evaluations_per_s: 0}
+  - target: {type: aws_sqs_queue, tags: {role: dead-letter}}
+    figures: {requests_per_month: 50000}

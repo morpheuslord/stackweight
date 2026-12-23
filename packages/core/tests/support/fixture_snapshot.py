@@ -1,4 +1,4 @@
-"""Build the fixture price snapshot for the aws_dating_app stack.
+"""Build the fixture price snapshots for the test stacks.
 
 The rows hold made-up prices for tests (every SKU starts with ``FIXTURE-``). The snapshot is
 written with a fixed creation time so its snapshot id, and the golden estimate that records
@@ -43,6 +43,25 @@ def parity_snapshot(directory: Path) -> Path:
     path = directory / "aws-test-stack-fixture.jsonl.gz"
     write_snapshot(
         read_row_lines(TEST_STACK_ROWS),
+        path,
+        provider="aws",
+        source=SOURCE,
+        created_at=CREATED_AT,
+    )
+    return path
+
+
+REALISTIC_ROWS = FIXTURES / "pricing" / "snapshots" / "aws_realistic.rows.jsonl"
+REALISTIC_TERRAFORM = FIXTURES / "stacks" / "terraform" / "aws_realistic"
+REALISTIC_ANSIBLE = FIXTURES / "stacks" / "ansible" / "aws_realistic"
+REALISTIC_DEFINITIONS = FIXTURES / "definitions" / "aws_realistic.yaml"
+
+
+def realistic_snapshot(directory: Path) -> Path:
+    """Write the ap-south-1 fixture snapshot for the aws_realistic pair into ``directory``."""
+    path = directory / "aws-realistic-fixture.jsonl.gz"
+    write_snapshot(
+        read_row_lines(REALISTIC_ROWS),
         path,
         provider="aws",
         source=SOURCE,

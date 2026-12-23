@@ -1,0 +1,98 @@
+---
+- name: Data stores and queues
+  hosts: control
+  connection: local
+  gather_facts: false
+  module_defaults:
+    group/aws:
+      region: "{{ region }}"
+  tasks:
+    - name: DB subnet group
+      amazon.aws.rds_subnet_group:
+        name: "{{ name }}-db"
+        description: Database subnets
+        subnets:
+          - "{{ private_a.subnet.id }}"
+          - "{{ private_b.subnet.id }}"
+        state: present
+
+    # Writes go to the Multi-AZ primary; most reads go to the replica.
+    - name: Primary database
+      amazon.aws.rds_instance:
+        id: "{{ name }}-db-primary"
+        engine: postgres
+        engine_version: "16"
+        db_instance_class: db.m6i.large
+        allocated_storage: 200
+        storage_type: gp3
+        multi_az: true
+        db_subnet_group_name: "{{ name }}-db"
+        vpc_security_group_ids:
+          - "{{ db_sg.group_id }}"
+        master_username: app
+        manage_master_user_password: true
+        backup_retention_period: 7
+        skip_final_snapshot: true
+        tags: {role: primary}
+        state: present
+
+    - name: Read replica
+      amazon.aws.rds_instance:
+        id: "{{ name }}-db-replica"
+        read_replica: true
+        source_db_instance_identifier: "{{ name }}-db-primary"
+        engine: postgres
+        db_instance_class: db.m6i.large
+        allocated_storage: 200
+        storage_type: gp3
+        vpc_security_group_ids:
+          - "{{ db_sg.group_id }}"
+        skip_final_snapshot: true
+        tags: {role: replica}
+        state: present
+
+    - name: Cache subnet group
+      community.aws.elasticache_subnet_group:
+        name: "{{ name }}-cache"
+        description: Cache subnets
+        subnets:
+          - "{{ private_a.subnet.id }}"
+          - "{{ private_b.subnet.id }}"
+        state: present
+
+    - name: Cache
+      community.aws.elasticache:
+        name: "{{ name }}-cache"
+        engine: redis
+        node_type: cache.m6g.large
+        num_nodes: 1
+        cache_subnet_group: "{{ name }}-cache"
+        security_group_ids:
+          - "{{ cache_sg.group_id }}"
+        state: present
+
+    - name: Uploads bucket
+      amazon.aws.s3_bucket:
+        name: "{{ name }}-uploads-example"
+        state: present
+      register: uploads
+
+    # Upload and order events for the workers, with a dead-letter queue.
+    - name: Jobs dead-letter queue
+      community.aws.sqs_queue:
+        name: "{{ name }}-jobs-dlq"
+        message_retention_period: 1209600
+        tags: {role: dead-letter}
+        state: present
+      register: jobs_dlq
+
+    - name: Jobs queue
+      community.aws.sqs_queue:
+        name: "{{ name }}-jobs"
+        visibility_timeout: 120
+        receive_message_wait_time: 20
+        redrive_policy:
+          deadLetterTargetArn: "{{ jobs_dlq.queue_arn }}"
+          maxReceiveCount: 5
+        tags: {role: jobs}
+        state: present
