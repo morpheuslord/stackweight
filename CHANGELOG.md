@@ -8,6 +8,17 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+### Added
+
+- Two reference pages on pricing: how AWS, Azure and Google Cloud build their prices
+  (provisioned, accumulated and usage charges, billing granularity, free allowances, and the
+  relations between resources that create charges, with links to each provider's pricing
+  pages), and a list of known gaps in the estimate with their size and a proposed fix. The
+  gaps page includes a line-by-line check of the realistic shop stack against AWS's published
+  ap-south-1 prices: Stackweight's $2,633.81 is within 0.1% of the hand check, with CloudFront
+  origin transfer missing and the always-free allowances not applied as the two largest
+  differences.
+
 ### Fixed
 
 - Load and price calculations were slow once every AWS region was downloaded (8.7 million
