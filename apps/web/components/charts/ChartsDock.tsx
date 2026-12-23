@@ -6,8 +6,8 @@ import { CalcProgressView } from "@/components/ui/CalcProgress";
 import { panelId, tabId, Tabs } from "@/components/ui/Tabs";
 import type { Comparison, Evaluation, GraphView } from "@/lib/api/types";
 import {
+  toCapacity,
   toHeatmap,
-  toRadar,
   toSankey,
   toSunburst,
   toSweep,
@@ -54,18 +54,14 @@ export function ChartsToggle({ open, onToggle }: { open: boolean; onToggle: () =
 export function ChartsDock({ evaluation, view, comparison, sweepProgress, onClose }: DockProps) {
   const [tab, setTab] = useState<TabIdT>("overview");
   const { load, estimate } = evaluation;
-  const radarAddresses = [...new Set(load.bottlenecks.map((b) => b.address))]
-    .filter((a) => !a.includes("#"))
-    .slice(0, 3);
 
   const sankey = useCallback(
-    (p: ChartPalette) => toSankey(load.division, p, view),
+    (p: ChartPalette, width: number) => toSankey(load.division, p, view, undefined, width),
     [load.division, view],
   );
-  const radarKey = radarAddresses.join("|");
-  const radar = useCallback(
-    (p: ChartPalette) => toRadar(load.resources, radarKey.split("|"), p, view),
-    [load.resources, radarKey, view],
+  const capacity = useCallback(
+    (p: ChartPalette) => toCapacity(load.resources, p, view),
+    [load.resources, view],
   );
   const sunburst = useCallback(
     (p: ChartPalette) => toSunburst(estimate, p, view),
@@ -88,7 +84,23 @@ export function ChartsDock({ evaluation, view, comparison, sweepProgress, onClos
   const time = useCallback((p: ChartPalette) => toTimeOfDay(evaluation, p), [evaluation]);
 
   const noSweep = evaluation.sweep_status === "unavailable";
-  const pendingSweep = !noSweep && (evaluation.sweep_status === "pending" || !load.sweep);
+  const partialSweep = evaluation.sweep_status === "partial" && load.sweep !== null;
+  const pendingSweep =
+    !noSweep && !partialSweep && (evaluation.sweep_status === "pending" || !load.sweep);
+  // The first, coarse points are drawn while the rest are computed.
+  const refining = partialSweep ? (
+    <div className="mb-1 flex items-center gap-2 text-micro text-ink-3" data-sweep-refining="">
+      <CalcProgressView
+        variant="inline"
+        label="Load sweep progress"
+        idle="Refining"
+        progress={sweepProgress}
+      />
+      <span>
+        Showing the first {load.sweep?.scales.length ?? 0} points; the rest are on their way.
+      </span>
+    </div>
+  ) : null;
   const calculating = noSweep ? (
     <p role="status" className="grid h-[260px] place-items-center text-caption text-ink-3">
       No sweep: the project has no load definitions to scale.
@@ -155,13 +167,16 @@ export function ChartsDock({ evaluation, view, comparison, sweepProgress, onClos
                 <EChart title="Which driver loads which resource" build={sankey} />
               </Card>
               <Card>
-                <EChart title="Capacity used per dimension at peak" build={radar} />
+                <EChart title="Capacity used per dimension at peak" build={capacity} />
               </Card>
               <Card>
                 {pendingSweep || noSweep ? (
                   calculating
                 ) : (
-                  <EChart title="Load and cost as users grow" build={sweep} />
+                  <>
+                    {refining}
+                    <EChart title="Load and cost as users grow" build={sweep} />
+                  </>
                 )}
               </Card>
             </div>
@@ -175,7 +190,7 @@ export function ChartsDock({ evaluation, view, comparison, sweepProgress, onClos
                 />
               ) : null}
               {tab === "bottlenecks" ? (
-                <EChart title="Capacity used per dimension at peak" build={radar} height={300} />
+                <EChart title="Capacity used per dimension at peak" build={capacity} height={300} />
               ) : null}
               {tab === "sunburst" ? (
                 <EChart
@@ -188,22 +203,28 @@ export function ChartsDock({ evaluation, view, comparison, sweepProgress, onClos
                 pendingSweep || noSweep ? (
                   calculating
                 ) : (
-                  <EChart
-                    title="Utilisation and monthly cost as users grow"
-                    build={sweep}
-                    height={300}
-                  />
+                  <>
+                    {refining}
+                    <EChart
+                      title="Utilisation and monthly cost as users grow"
+                      build={sweep}
+                      height={300}
+                    />
+                  </>
                 )
               ) : null}
               {tab === "heatmap" ? (
                 pendingSweep || noSweep ? (
                   calculating
                 ) : (
-                  <EChart
-                    title="Utilisation by resource and load level"
-                    build={heatmap}
-                    height={300}
-                  />
+                  <>
+                    {refining}
+                    <EChart
+                      title="Utilisation by resource and load level"
+                      build={heatmap}
+                      height={300}
+                    />
+                  </>
                 )
               ) : null}
               {tab === "waterfall" ? (

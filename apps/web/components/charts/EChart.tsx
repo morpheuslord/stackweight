@@ -45,9 +45,16 @@ echarts.use([
 
 interface EChartProps {
   title: string;
-  build: (palette: ChartPalette) => ChartSpec;
+  /** Builds the chart; `width` is the drawing width in pixels, 0 until it is measured. */
+  build: (palette: ChartPalette, width: number) => ChartSpec;
   height?: number;
 }
+
+/** Widths are rounded to this step, so a resize rebuilds a chart only when labels may move. */
+const WIDTH_STEP = 40;
+
+/** The tallest a chart grows to keep its labels apart; past this, labels that collide hide. */
+export const MAX_CHART_HEIGHT = 640;
 
 /** The chart itself; EChart below wraps it in ChartBoundary. */
 function EChartView({ title, build, height = 260 }: EChartProps) {
@@ -56,16 +63,20 @@ function EChartView({ title, build, height = 260 }: EChartProps) {
   const theme = useTheme();
   const tableId = useId();
   const [showTable, setShowTable] = useState(false);
-  const spec = useMemo(() => (theme ? build(readPalette()) : null), [build, theme]);
+  const [width, setWidth] = useState(0);
+  const spec = useMemo(() => (theme ? build(readPalette(), width) : null), [build, theme, width]);
 
   useEffect(() => {
-    if (!box.current) return;
-    const instance = echarts.init(box.current, undefined, { renderer: "svg" });
+    const element = box.current;
+    if (!element) return;
+    const instance = echarts.init(element, undefined, { renderer: "svg" });
     chart.current = instance;
     const ro = new ResizeObserver(() => {
       instance.resize();
+      const measured = Math.round(element.clientWidth / WIDTH_STEP) * WIDTH_STEP;
+      setWidth((w) => (w === measured ? w : measured));
     });
-    ro.observe(box.current);
+    ro.observe(element);
     return () => {
       ro.disconnect();
       instance.dispose();
@@ -81,6 +92,7 @@ function EChartView({ title, build, height = 260 }: EChartProps) {
     else instance.setOption(spec.option, { notMerge: true });
   }, [spec]);
   const note = spec?.empty ?? null;
+  const drawn = Math.min(MAX_CHART_HEIGHT, Math.max(height, note ? 0 : (spec?.minHeight ?? 0)));
 
   return (
     <figure className="flex h-full min-w-0 flex-col">
@@ -97,7 +109,7 @@ function EChartView({ title, build, height = 260 }: EChartProps) {
           {showTable ? "Show chart" : "Show table"}
         </button>
       </figcaption>
-      <div className={showTable ? "hidden" : "relative w-full"} style={{ height }}>
+      <div className={showTable ? "hidden" : "relative w-full"} style={{ height: drawn }}>
         <div
           ref={box}
           role="img"
@@ -111,6 +123,11 @@ function EChartView({ title, build, height = 260 }: EChartProps) {
           </p>
         ) : null}
       </div>
+      {spec?.note && !showTable ? (
+        <p className="mt-1 text-micro text-ink-3" data-chart-note="">
+          {spec.note}
+        </p>
+      ) : null}
       <div id={tableId} className={showTable ? "max-h-[260px] overflow-auto" : "sr-only"}>
         {spec ? (
           <table className="w-full text-caption">

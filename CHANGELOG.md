@@ -114,6 +114,21 @@ for Python packaging. The first development release is 1.0.0.dev1.
 - Ansible: `amazon.aws.ec2_instance`'s `name` is the instance's `Name` tag, so tag
   selectors in load definitions match Ansible instances as they match Terraform ones.
 
+- Charts (reported on 1.0.0.dev3): "Capacity used per dimension at peak" drew a vertical
+  line with one dot when only two dimensions had a capacity figure. It now shows every
+  resource and dimension with a figure, as a radar only with three dimensions or more and a
+  few resources, otherwise as bars in the band's colour and pattern with the percentage
+  printed, and a sentence names the resources with no capacity figure. The Bottlenecks tab
+  uses the same chart.
+- The division sankey drew driver and action labels over each other ("place_order" on
+  "upload_image") and cut off rates on the right ("primary#standby"). Labels are one line,
+  nodes keep a label line apart, the chart grows taller for a long column, long names are
+  cut with an ellipsis (whole in the tooltip), and the right margin fits the longest label.
+- The other chart tabs handle thin data: the sweep draws the eight busiest lines and gaps
+  where cost was not computed (never $0), scales its axis to the data and reads multiples of
+  today's load; the heatmap draws the twelve busiest rows with band patterns and readable
+  cell labels; the sunburst has room for its labels; the waterfall names the ten largest
+  changes and sums the rest; each says in a sentence why it has nothing to draw.
 - The scan list showed "$0" for a scan whose estimate had nothing priced. Each scan's
   `summary` in `GET /projects/{id}/scans` carries `unpriced`, and the list shows "Unknown"
   or "Partial: N items not priced" as the overview does, with no change arrow against an

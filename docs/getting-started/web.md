@@ -108,6 +108,33 @@ The diagram keeps every node in place when the estimate changes: moving a driver
 meters, costs and the inspector without laying the stack out again, so the zoom, scroll and
 selection stay where you left them.
 
+### Charts
+
+The Charts switch at the right of the status bar opens a sheet of charts over the scenario
+as it is edited. Every chart has "Show table" with the same numbers, and a chart with nothing
+to draw says why in a sentence instead of drawing an empty frame.
+
+- **Overview** puts the division sankey, the capacity chart and the load sweep side by side.
+- **Division** is a sankey from drivers to actions to resources, in operations per second.
+  Each label is one line, name then rate, and neighbouring nodes keep a label line apart, so
+  labels never draw over each other; a long name is cut with an ellipsis and the tooltip
+  gives it whole. A column with many nodes makes the chart taller.
+- **Bottlenecks** shows capacity used at peak for every resource and dimension that has a
+  capacity figure. With three dimensions or more and a few resources it is a radar;
+  otherwise (one or two dimensions, or many resources) it is a bar per resource and
+  dimension, busiest first, in the band's colour and pattern (solid under 60%, hatched from
+  60 to 90%, dotted over 90%) with the percentage printed. Under it a sentence names the
+  resources that have no capacity figure, so they cannot be assessed.
+- **Cost sunburst** splits the monthly cost by provider, service, resource and component,
+  darkest at the centre; items without a price are counted under it.
+- **Load sweep** and **Heatmap** show utilisation, and the monthly cost, from 0.1 to 5 times
+  today's load. The busiest eight lines and twelve rows are drawn and the table lists all.
+  A scale where nothing is priced leaves a gap in the cost line rather than reading $0.
+  The sweep is computed when the charts are open; its first five points (both ends, the
+  middle and the quarters) are drawn as soon as they arrive, and the rest fill in.
+- **Waterfall** steps from one scenario's total to another's when Compare is on: the ten
+  largest changes each get a step, and the rest are summed in "Other changes".
+
 ![Sign in, with a section drawing of load on a stack.](../assets/screenshots/sign-in-light.png)
 
 ![Instance administration: price snapshot status per provider, refresh and import.](../assets/screenshots/admin-dark.png)

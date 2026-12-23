@@ -13,6 +13,7 @@ export function readPalette(): ChartPalette {
     line: read(s, "--line"),
     surface: read(s, "--surface"),
     bands: { low: read(s, "--band-low"), mid: read(s, "--band-mid"), high: read(s, "--band-high") },
+    hatch: read(s, "--hatch"),
     series: [1, 2, 3, 4, 5, 6].map((i) => read(s, `--series-${String(i)}`)),
     font: read(s, "--font-sans"),
   };
