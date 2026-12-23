@@ -46,6 +46,18 @@ for Python packaging. The first development release is 1.0.0.dev1.
   each on its own line; without the setting every viewer is near the stack's region, as
   before. Snapshots now hold every geography's CloudFront edge prices in each region, so
   download prices again to price viewers outside the region's own geography.
+- Stored data grows: data that `bytes_stored` operations keep (S3, DynamoDB, Aurora, EFS,
+  Azure Storage, Cloud Storage) grows every month, and a new month setting (scenario
+  `load_inputs.month`, `stackweight evaluate --month`, a project default on the server; month
+  1 by default) prices stored data as the starting `stored_bytes` figure plus that many months
+  of growth. The shop's bucket holds 1,457 GB in month 1 instead of 900 GB.
+- Archived CloudWatch logs are derived when no `log_stored_bytes` is given: what the group
+  ingests each month, kept for its `retention_in_days` (for ever when 0) up to the priced
+  month, compressed to an assumed 15%.
+- RDS and Aurora backup storage is derived when no `backup_stored_bytes` is given: a full
+  copy plus the changed data written each day, kept for `backup_retention_period` days, less
+  AWS's free allowance of the database storage provisioned in the region, shared among the
+  region's databases. Figures that rest on an assumption mark their line items as assumed.
 - DynamoDB request units are counted from the item size and a relation's new `consistency`
   (`eventual` by default, `strong` or `transactional`): half a unit per 4 KB for an
   eventually consistent read, one for a strong read, one per 1 KB for a write, twice that in a

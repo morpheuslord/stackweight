@@ -5,12 +5,12 @@
         "excluded": 0,
         "free": 26,
         "priced": 4,
-        "priced_with_assumptions": 0,
-        "unpriced": 7
+        "priced_with_assumptions": 1,
+        "unpriced": 6
       },
-      "score": 0.8108108108108109,
+      "score": 0.8378378378378378,
       "unpriced_reasons": {
-        "unknown_input": 7
+        "unknown_input": 6
       }
     },
     "display": null,
@@ -115,17 +115,19 @@
         "input_sources": {
           "backup_retention_period": "code",
           "engine": "code",
-          "usage.backup_stored_bytes": "usage"
+          "usage.backup_stored_bytes": "assumed"
         },
-        "monthly_usd": null,
-        "price_skus": [],
-        "priced": false,
-        "quantity": null,
-        "reason": "unknown_input: usage figure backup_stored_bytes is not set for aws_db_instance.main",
+        "monthly_usd": "136.985778808593750",
+        "price_skus": [
+          "FIXTURE-RDS-BACKUP"
+        ],
+        "priced": true,
+        "quantity": "1441.95556640625",
+        "reason": null,
         "rule_id": null,
-        "snapshot_id": null,
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "unit": "GB-month",
-        "unit_price_usd": null
+        "unit_price_usd": "0.0950"
       },
       {
         "address": "aws_eip.nat",
@@ -819,12 +821,11 @@
       }
     ],
     "range_usd": [
-      "33413.875086914060400",
-      "70027.412329101558000"
+      "33509.7651320800760250",
+      "70232.8909973144486250"
     ],
     "resource_reasons": {
       "aws_cloudfront_origin_access_control.media": "free: the catalog lists aws_cloudfront_origin_access_control as free",
-      "aws_db_instance.main": "unknown_input: usage figure backup_stored_bytes is not set for aws_db_instance.main",
       "aws_db_instance.main#standby": "cost carried by parent aws_db_instance.main",
       "aws_db_subnet_group.main": "free: the catalog lists aws_db_subnet_group as free",
       "aws_instance.api[0]": "unknown_input: usage figure cpu_credit_vcpu_hours_per_month is not set for aws_instance.api[0]",
@@ -860,7 +861,7 @@
     "resource_states": {
       "aws_cloudfront_distribution.media": "priced",
       "aws_cloudfront_origin_access_control.media": "free",
-      "aws_db_instance.main": "unpriced",
+      "aws_db_instance.main": "priced_with_assumptions",
       "aws_db_instance.main#standby": "free",
       "aws_db_subnet_group.main": "free",
       "aws_eip.nat": "priced",
@@ -903,22 +904,22 @@
       "by_category": {
         "fixed": "286.61000",
         "hidden": "15.22000",
-        "usage": "46842.12155273437200"
+        "usage": "46979.107331542965750"
       },
       "by_provider": {
-        "aws": "47143.95155273437200"
+        "aws": "47280.937331542965750"
       },
       "by_service": {
         "AmazonCloudFront": "40245.84155273437200",
         "AmazonEC2": "159.76000",
-        "AmazonRDS": "131.12000",
+        "AmazonRDS": "268.105778808593750",
         "AmazonS3": "6596.28000000",
         "AmazonVPC": "10.95000"
       },
-      "total_usd": "47143.95155273437200"
+      "total_usd": "47280.937331542965750"
     }
   },
-  "input_hash": "22be7fb721c9329af778626d9e08458cf826aca5b5d86c28916c55d3ae74a5eb",
+  "input_hash": "bcc19818f55f15d4ff1605e05008104c4f72928204f50056ad84092e811a46ae",
   "load": {
     "bottlenecks": [
       {
@@ -1022,7 +1023,7 @@
       "usd_per_month": [
         [
           "0E-15",
-          "104.896000",
+          "214.4846230468750000",
           "0",
           "23.659999999999997634000",
           "23.659999999999997634000",
@@ -1032,7 +1033,7 @@
         ],
         [
           "0E-15",
-          "26.224000",
+          "53.6211557617187500",
           "0",
           "11.829999999999998817000",
           "11.829999999999998817000",
@@ -1042,7 +1043,7 @@
         ],
         [
           "40245.841552734372000",
-          "0.000000",
+          "0E-16",
           "0",
           "0.000000",
           "0.000000",
@@ -1053,6 +1054,10 @@
       ]
     },
     "routing": {
+      "call_bytes": {
+        "aws_db_instance.main#standby|db_write": 2560000.0,
+        "aws_db_instance.main|db_write": 2560000.0
+      },
       "demand": {
         "aws_cloudfront_distribution.media|network_bps": {
           "by_action": {
@@ -2382,6 +2387,13 @@
       "aws_cloudfront_distribution.media": {
         "bytes_out_per_month": 672768000000000.0,
         "requests_per_month": 1314000000.0
+      },
+      "aws_db_instance.main": {
+        "changed_bytes_per_month": 6727680000000.0,
+        "stored_bytes_growth_per_month": 5382144000000.0
+      },
+      "aws_db_instance.main#standby": {
+        "changed_bytes_per_month": 6727680000000.0
       },
       "aws_lb.api": {
         "bytes_processed_per_month": 678150144000000.0

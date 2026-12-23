@@ -44,7 +44,9 @@ from stackweight.estimate.components import (
 )
 from stackweight.estimate.inputs import (
     EstimateGraph,
+    assumed_keys,
     input_sources,
+    mark_assumed,
     usage_activation,
 )
 from stackweight.estimate.memo import FlowDecisionKey, PricingMemo, usage_key
@@ -86,11 +88,13 @@ def hidden_components(
     prices: PriceSource,
     excluded: frozenset[str] = frozenset(),
     memo: PricingMemo | None = None,
+    assumed: frozenset[tuple[str, str]] = frozenset(),
 ) -> list[PricedComponent]:
     """Like :func:`hidden_line_items`, keeping what the engine needs for totals and range.
 
     ``memo`` keeps resource-scope items between estimates of the same graph (see
-    :class:`~stackweight.estimate.memo.PricingMemo`).
+    :class:`~stackweight.estimate.memo.PricingMemo`); ``assumed`` names the ``(address,
+    key)`` usage figures the engine derived from an assumption.
     """
     out: list[PricedComponent] = []
     for address in sorted(graph.resources):
@@ -99,16 +103,17 @@ def hidden_components(
             continue
         if cost_carrier(resource, graph.resources, catalog) is not None:
             continue
-        key = usage_key(address, usage.get(address, {})) if memo is not None else None
+        mine = assumed_keys(assumed, address)
+        key = usage_key(address, usage.get(address, {}), mine) if memo is not None else None
         for rule in catalog.hidden_rules(resource.provider):
             if rule.scope != "resource" or not _applies(rule, resource.type):
                 continue
             if memo is None or key is None:
-                out.extend(_resource_rule(rule, resource, graph, usage, prices))
+                out.extend(_resource_rule(rule, resource, graph, usage, prices, mine))
                 continue
             found = memo.hidden.get((rule.id, key))
             if found is None:
-                found = _resource_rule(rule, resource, graph, usage, prices)
+                found = _resource_rule(rule, resource, graph, usage, prices, mine)
                 memo.hidden[(rule.id, key)] = found
             out.extend(found)
     region_zones: Mapping[str, frozenset[str]] = {}
@@ -197,6 +202,7 @@ def _resource_rule(
     graph: EstimateGraph,
     usage: UsageMap,
     prices: PriceSource,
+    assumed: frozenset[str] = frozenset(),
 ) -> list[PricedComponent]:
     region = _region(graph, resource)
     keys = sorted({k for c in rule.components for k in c.usage_keys})
@@ -220,6 +226,7 @@ def _resource_rule(
         prices,
         resource,
         skip=frozenset(c.id for c in rule.components if c.missing_usage(figures)),
+        assumed=assumed,
     )
 
 
@@ -343,6 +350,7 @@ def _run_rule(
     zone_assumed: bool = False,
     skip: frozenset[str] = frozenset(),
     decisions: dict[FlowDecisionKey, tuple[bool, str | None]] | None = None,
+    assumed: frozenset[str] = frozenset(),
 ) -> list[PricedComponent]:
     key = (rule.id, flow.source, flow.target, flow.via, flow.assumed) if flow else None
     decision = decisions.get(key) if decisions is not None and key is not None else None
@@ -362,7 +370,7 @@ def _run_rule(
         except ExpressionError:
             refs = frozenset()
         sources = (
-            input_sources(refs, resource)
+            mark_assumed(input_sources(refs, resource), assumed)
             if resource is not None
             else _flow_sources(refs, flow, zone_assumed)
         )

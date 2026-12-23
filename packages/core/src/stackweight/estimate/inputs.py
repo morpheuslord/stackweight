@@ -13,7 +13,7 @@ from typing import Protocol
 from stackweight.models.resource import Resource
 from stackweight.models.values import Source, Unknown
 
-__all__ = ["EstimateGraph", "input_sources", "usage_activation"]
+__all__ = ["EstimateGraph", "assumed_keys", "input_sources", "mark_assumed", "usage_activation"]
 
 
 class EstimateGraph(Protocol):
@@ -52,6 +52,19 @@ def usage_activation(
         if key not in out:
             out[key] = Unknown.of(f"usage figure {key} is not set for {address}")
     return out
+
+
+def assumed_keys(assumed: frozenset[tuple[str, str]], address: str) -> frozenset[str]:
+    """Return the usage keys of ``address`` whose derived figure rests on an assumption."""
+    return frozenset(key for a, key in assumed if a == address)
+
+
+def mark_assumed(sources: dict[str, Source], keys: frozenset[str]) -> dict[str, Source]:
+    """Mark the usage figures in ``keys`` as assumed in ``sources``."""
+    for key in keys:
+        if f"usage.{key}" in sources:
+            sources[f"usage.{key}"] = Source.ASSUMED
+    return sources
 
 
 def input_sources(references: Iterable[str], resource: Resource) -> dict[str, Source]:

@@ -101,6 +101,10 @@
     "usd_per_month": null
   },
   "routing": {
+    "call_bytes": {
+      "aws_db_instance.main#standby|db_write": 2560000.0,
+      "aws_db_instance.main|db_write": 2560000.0
+    },
     "demand": {
       "aws_cloudfront_distribution.media|network_bps": {
         "by_action": {
@@ -1430,6 +1434,13 @@
     "aws_cloudfront_distribution.media": {
       "bytes_out_per_month": 672768000000000.0,
       "requests_per_month": 1314000000.0
+    },
+    "aws_db_instance.main": {
+      "changed_bytes_per_month": 6727680000000.0,
+      "stored_bytes_growth_per_month": 5382144000000.0
+    },
+    "aws_db_instance.main#standby": {
+      "changed_bytes_per_month": 6727680000000.0
     },
     "aws_lb.api": {
       "bytes_processed_per_month": 678150144000000.0

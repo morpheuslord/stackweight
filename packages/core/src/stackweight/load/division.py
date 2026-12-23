@@ -8,8 +8,12 @@ millisecond and concurrency operations are left out, since they are not operatio
 second. The evaluator fills ``usd_per_month`` once the estimate is known.
 
 Usage for pricing turns load figures into the monthly usage keys cost models read, through
-the catalog's usage mappings (see the catalog reference). A definition's ``usage`` figures are
-added on top and replace the load's figure for the same resource and key.
+the catalog's usage mappings (see the catalog reference), and fills three keys for every type:
+``bytes_processed_per_month`` on ``via`` resources, ``stored_bytes_growth_per_month`` where
+data is stored and ``changed_bytes_per_month`` where databases are written; the estimate
+engine derives storage from the last two (:mod:`stackweight.estimate.derived`). A
+definition's ``usage`` figures are added on top and replace the load's figure for the same
+resource and key.
 """
 
 from __future__ import annotations
@@ -21,14 +25,18 @@ from typing import Final, Protocol
 from pydantic import BaseModel, ConfigDict
 
 from stackweight.catalog import Catalog
+from stackweight.estimate.derived import CHANGED_KEY, GROWTH_KEY
 from stackweight.load.definitions import CompiledDefinitions
-from stackweight.load.operations import CONCURRENCY_OPERATIONS, amount_kind
+from stackweight.load.operations import CONCURRENCY_OPERATIONS, Dimension, Operation, amount_kind
 from stackweight.load.routing import RoutingResult
 from stackweight.load.targets import resolve_target
 from stackweight.models.resource import Resource
+from stackweight.units import SECONDS_PER_MONTH
 
 __all__ = [
     "BYTES_PROCESSED_KEY",
+    "CHANGED_KEY",
+    "GROWTH_KEY",
     "DivisionMatrix",
     "UsageGraph",
     "definition_usage",
@@ -132,6 +140,8 @@ def load_figures(routing: RoutingResult) -> dict[str, dict[str, float]]:
         figures[f"{op}_per_s"] = sum(by_action.values())
     for (address, op), units in routing.request_units.items():
         out.setdefault(address, {})[f"{op}_units_per_s"] = units
+    for (address, op), moved in routing.call_bytes.items():
+        out.setdefault(address, {})[f"{op}_bytes_per_s"] = moved
     return out
 
 
@@ -160,6 +170,15 @@ def usage_from_load(
                 continue
             keys = usage.setdefault(address, {})
             keys[mapping.usage_key] = keys.get(mapping.usage_key, 0.0) + value * mapping.factor
+    for address in sorted(figures):
+        if address not in graph.resources:
+            continue
+        growth = figures[address].get(Dimension.STORAGE_BYTES, 0.0)
+        written = figures[address].get(f"{Operation.DB_WRITE}_bytes_per_s", 0.0)
+        if growth > 0:
+            usage.setdefault(address, {})[GROWTH_KEY] = growth
+        if written > 0:
+            usage.setdefault(address, {})[CHANGED_KEY] = written * SECONDS_PER_MONTH
     via_bytes: dict[str, float] = {}
     for flow in routing.flows:
         if flow.via is not None and flow.via in graph.resources:

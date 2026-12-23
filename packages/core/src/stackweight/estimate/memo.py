@@ -8,7 +8,7 @@ change gives the same line items, so they are kept by address and figures.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
 from stackweight.estimate.components import PricedComponent
@@ -23,9 +23,12 @@ type FlowDecisionKey = tuple[str, str, str, str | None, bool]
 """A flow-scope rule and the flow it decided: rule id, source, target, via, assumed."""
 
 
-def usage_key(address: str, figures: Mapping[str, float | Unknown]) -> UsageKey:
-    """Return a key for one resource and its usage figures."""
-    return address, tuple(sorted((k, repr(v)) for k, v in figures.items()))
+def usage_key(
+    address: str, figures: Mapping[str, float | Unknown], assumed: Iterable[str] = ()
+) -> UsageKey:
+    """Return a key for one resource and its usage figures, and which of them are assumed."""
+    marks = tuple(sorted((k, "assumed") for k in assumed))
+    return address, tuple(sorted((k, repr(v)) for k, v in figures.items())) + marks
 
 
 @dataclass(slots=True)

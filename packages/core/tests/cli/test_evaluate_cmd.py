@@ -7,7 +7,14 @@ import json
 from pathlib import Path
 
 import pytest
-from support.fixture_snapshot import DATING_APP_STACK, FIXTURES, dating_app_snapshot
+from support.fixture_snapshot import (
+    DATING_APP_STACK,
+    FIXTURES,
+    REALISTIC_DEFINITIONS,
+    REALISTIC_TERRAFORM,
+    dating_app_snapshot,
+    realistic_snapshot,
+)
 from typer.testing import CliRunner
 
 from stackweight.cli.app import app
@@ -221,3 +228,30 @@ def test_sweep_on_a_terminal_draws_progress_on_stderr(
     quiet = run(*base(snapshot, "--sweep", "--quiet"))
     assert quiet.exit_code == 0, quiet.output
     assert "Load sweep: point" not in quiet.stderr
+
+
+def test_month_grows_stored_data(tmp_path: Path) -> None:
+    prices = realistic_snapshot(tmp_path)
+    args = [
+        str(REALISTIC_TERRAFORM),
+        "--prices",
+        str(prices),
+        "--definitions",
+        str(REALISTIC_DEFINITIONS),
+        "--benchmarks",
+        str(BENCHMARKS),
+        "--format",
+        "json",
+    ]
+
+    def bucket_gb(*extra: str) -> float:
+        result = run(*args, *extra)
+        assert result.exit_code == 0, result.output
+        items = json.loads(result.stdout)["estimate"]["line_items"]
+        line = next(i for i in items if i["component_id"] == "standard_storage")
+        return float(line["quantity"])
+
+    # 900 GiB to start with, and about 557 GB of uploads and thumbnails each month.
+    first, sixth = bucket_gb(), bucket_gb("--month", "6")
+    assert first == pytest.approx(900 + 556.64, abs=0.01)
+    assert sixth - 900 == pytest.approx(6 * (first - 900))

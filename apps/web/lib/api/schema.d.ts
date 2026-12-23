@@ -3230,6 +3230,9 @@ export interface components {
          *         viewers: Where the users are, as a share per geography adding up to 1 (see
          *             :attr:`~stackweight.load.schema.DefinitionDoc.viewers`); replaces the
          *             definitions' own.
+         *         month: Which month of the stack's life to price, from 1. Stored data is the starting
+         *             figure plus that many months of growth (see :mod:`stackweight.estimate.derived`).
+         *             ``None`` means month 1 (a server uses the project's setting).
          */
         LoadInputs: {
             /** Driver Values */
@@ -3249,6 +3252,8 @@ export interface components {
             viewers?: {
                 [key: string]: components["schemas"]["_NonNegative"];
             } | null;
+            /** Month */
+            month?: number | null;
         };
         /**
          * LoadResult
@@ -3534,6 +3539,9 @@ export interface components {
             [key: string]: {
                 [key: string]: number;
             };
+        };
+        PairDict_float_: {
+            [key: string]: number;
         };
         /**
          * PasswordChangeIn
@@ -3984,6 +3992,10 @@ export interface components {
          *             resource handles as a target (not as a ``via``); byte operations in bytes per
          *             second, ``*_ms`` operations in milliseconds per second.
          *         flows: Data flows for the estimate engine, in bytes per average month.
+         *         call_bytes: Bytes per second at average load that counted calls (``db_write``,
+         *             ``cache_read`` ...) move at each resource that handles them, per
+         *             ``(address, op)``, from each relation's ``bytes_each`` or the default size; the
+         *             estimate reads a database's written bytes as its changed data for backups.
          *         request_units: Request units per second at average load per ``(address, op)`` for
          *             ``db_read`` and ``db_write``, counted the way DynamoDB counts them from each
          *             relation's item size (``bytes_each`` or the default) and ``consistency``.
@@ -4009,6 +4021,9 @@ export interface components {
             /** Edges */
             edges: components["schemas"]["Edge"][];
             request_units?: {
+                [key: string]: unknown;
+            };
+            call_bytes?: {
                 [key: string]: unknown;
             };
             /**

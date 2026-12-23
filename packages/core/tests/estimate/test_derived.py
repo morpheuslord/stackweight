@@ -11,10 +11,19 @@ from support.fixture_snapshot import realistic_snapshot
 from stackweight.catalog import Catalog
 from stackweight.catalog.filters import cached_expression
 from stackweight.estimate.adjustments import PricingAdjustments
-from stackweight.estimate.derived import UsageContext, derive_usage
+from stackweight.estimate.derived import (
+    BACKUP_KEY,
+    CHANGED_KEY,
+    DAYS_PER_MONTH,
+    GROWTH_KEY,
+    LOG_COMPRESSION_RATIO,
+    UsageContext,
+    derive_usage,
+)
 from stackweight.estimate.engine import EstimateEngine
-from stackweight.estimate.model import Estimate, LineItem
+from stackweight.estimate.model import Estimate, LineItem, ResourceState
 from stackweight.load.drivers import LoadInputs
+from stackweight.models.values import Source
 from stackweight.pricing.edge import EDGE_GEOGRAPHY, check_viewers, edge_geography
 from stackweight.pricing.snapshot_source import SnapshotPriceSource
 
@@ -85,7 +94,7 @@ def test_viewer_shares_fill_only_cdn_distributions() -> None:
     graph = SimpleGraph(
         [resource(CDN, region="ap-south-1"), resource("aws_s3_bucket.b", region="ap-south-1")]
     )
-    out = derive_usage(graph, {}, UsageContext(viewers={"europe": 1.0}))
+    out = derive_usage(graph, {}, UsageContext(viewers={"europe": 1.0})).usage
     assert out == {CDN: {"viewer_share_home": 0.0, "viewer_share_europe": 1.0}}
 
 
@@ -112,3 +121,88 @@ def test_the_cost_model_picks_the_home_geography_like_the_fetcher(region: str) -
         {"region": region}
     )
     assert code == (edge_geography(region) or "none")
+
+
+def test_stored_data_is_the_starting_figure_plus_growth_for_each_month() -> None:
+    graph = SimpleGraph([resource("aws_s3_bucket.b"), resource("aws_dynamodb_table.t")])
+    usage = {
+        "aws_s3_bucket.b": {"stored_bytes": 900 * GIB, GROWTH_KEY: 50 * GIB},
+        "aws_dynamodb_table.t": {GROWTH_KEY: 2 * GIB},
+    }
+    month1 = derive_usage(graph, usage, UsageContext()).usage
+    assert month1["aws_s3_bucket.b"] == {"stored_bytes": 950 * GIB}
+    assert month1["aws_dynamodb_table.t"] == {"stored_bytes": 2 * GIB}
+    month12 = derive_usage(graph, usage, UsageContext(month=12)).usage
+    assert month12["aws_s3_bucket.b"]["stored_bytes"] == 1500 * GIB
+
+
+@pytest.mark.parametrize(
+    ("retention", "month", "months_kept"),
+    [(30, 1, 30 / DAYS_PER_MONTH), (30, 6, 30 / DAYS_PER_MONTH), (0, 6, 6), (365, 3, 3)],
+)
+def test_log_storage_follows_retention_and_compression(
+    retention: int, month: int, months_kept: float
+) -> None:
+    group = resource("aws_cloudwatch_log_group.api", attrs={"retention_in_days": retention})
+    usage = {group.address: {"log_bytes_ingested_per_month": 10 * GIB}}
+    derived = derive_usage(SimpleGraph([group]), usage, UsageContext(month=month))
+    stored = derived.usage[group.address]["log_stored_bytes"]
+    assert stored == pytest.approx(10 * GIB * months_kept * LOG_COMPRESSION_RATIO)
+    assert derived.assumed == {(group.address, "log_stored_bytes")}
+
+
+def test_a_given_log_figure_is_kept() -> None:
+    group = resource("aws_cloudwatch_log_group.api", attrs={"retention_in_days": 30})
+    usage = {group.address: {"log_bytes_ingested_per_month": GIB, "log_stored_bytes": 5.0}}
+    derived = derive_usage(SimpleGraph([group]), usage, UsageContext())
+    assert derived.usage[group.address]["log_stored_bytes"] == 5.0
+    assert not derived.assumed
+
+
+def test_backups_beyond_the_regions_free_allowance_are_shared_by_need() -> None:
+    primary = resource(
+        "aws_db_instance.primary",
+        attrs={"allocated_storage": 100, "backup_retention_period": 7},
+    )
+    other = resource(
+        "aws_db_instance.other", attrs={"allocated_storage": 50, "backup_retention_period": 14}
+    )
+    replica = resource(
+        "aws_db_instance.replica",
+        attrs={"allocated_storage": 100, "replicate_source_db": "primary"},
+    )
+    given = resource("aws_db_instance.given", attrs={"allocated_storage": 500})
+    usage = {
+        primary.address: {CHANGED_KEY: 30 * DAYS_PER_MONTH * GIB},  # 30 GiB a day
+        other.address: {CHANGED_KEY: 10 * DAYS_PER_MONTH * GIB},
+        given.address: {"backup_stored_bytes": 7.0},
+    }
+    derived = derive_usage(SimpleGraph([primary, other, replica, given]), usage, UsageContext())
+    out = derived.usage
+    # Needs: primary 100 + 7 x 30 = 310, other 50 + 14 x 10 = 190, replica none (no backups).
+    # Free: 100 + 50 + 100 = 250 GiB of database storage; 500 - 250 = 250 GiB is charged.
+    assert out[primary.address][BACKUP_KEY] == pytest.approx(250 * GIB * 310 / 500)
+    assert out[other.address][BACKUP_KEY] == pytest.approx(250 * GIB * 190 / 500)
+    assert out[replica.address][BACKUP_KEY] == 0.0
+    assert out[given.address][BACKUP_KEY] == 7.0
+    assert (given.address, BACKUP_KEY) not in derived.assumed
+
+
+def test_backups_inside_the_allowance_cost_nothing() -> None:
+    db = resource("aws_db_instance.db", attrs={"allocated_storage": 200})
+    derived = derive_usage(SimpleGraph([db]), {}, UsageContext())
+    assert derived.usage[db.address] == {BACKUP_KEY: 0.0}
+
+
+def test_assumed_derived_figures_mark_their_line_items(engine: EstimateEngine) -> None:
+    group = resource(
+        "aws_cloudwatch_log_group.api", attrs={"retention_in_days": 30}, region="ap-south-1"
+    )
+    estimate = engine.estimate(
+        SimpleGraph([group]),
+        {group.address: {"log_bytes_ingested_per_month": 10 * GIB}},
+        PricingAdjustments(),
+    )
+    storage = next(li for li in estimate.line_items if li.component_id == "storage")
+    assert storage.input_sources["usage.log_stored_bytes"] is Source.ASSUMED
+    assert estimate.resource_states[group.address] is ResourceState.PRICED_WITH_ASSUMPTIONS

@@ -42,7 +42,9 @@ from stackweight.estimate.derived import UsageContext, derive_usage
 from stackweight.estimate.hidden import hidden_components
 from stackweight.estimate.inputs import (
     EstimateGraph,
+    assumed_keys,
     input_sources,
+    mark_assumed,
     usage_activation,
 )
 from stackweight.estimate.memo import PricedResource, PricingMemo, usage_key
@@ -156,7 +158,8 @@ class EstimateEngine:
         Returns:
             The estimate.
         """
-        usage = derive_usage(graph, usage, context or UsageContext())
+        derived = derive_usage(graph, usage, context or UsageContext())
+        usage, assumed = derived.usage, derived.assumed
         components: list[PricedComponent] = []
         states: dict[str, ResourceState] = {}
         reasons: dict[str, str] = {}
@@ -167,7 +170,7 @@ class EstimateEngine:
             on_resource(0, total)
         for done, address in enumerate(addresses, start=1):
             state, reason, priced = self._memo_resource(
-                graph.resources[address], graph, usage, excluded, memo
+                graph.resources[address], graph, usage, excluded, memo, assumed
             )
             states[address] = state
             if reason is not None:
@@ -176,7 +179,9 @@ class EstimateEngine:
             if on_resource is not None and (done % stride == 0 or done == total):
                 on_resource(done, total)
         components.extend(
-            hidden_components(graph, usage, flows, self._catalog, self._prices, excluded, memo)
+            hidden_components(
+                graph, usage, flows, self._catalog, self._prices, excluded, memo, assumed
+            )
         )
         allowances = self._catalog.free_allowances()
         components = AccountPricing(components, allowances).settled(adjustments.free_allowances)
@@ -234,13 +239,15 @@ class EstimateEngine:
         usage: UsageMap,
         excluded: frozenset[str],
         memo: PricingMemo | None,
+        assumed: frozenset[tuple[str, str]] = frozenset(),
     ) -> PricedResource:
         if memo is None:
-            return self._resource(resource, graph, usage, excluded)
-        key = usage_key(resource.address, usage.get(resource.address, {}))
+            return self._resource(resource, graph, usage, excluded, assumed)
+        mine = assumed_keys(assumed, resource.address)
+        key = usage_key(resource.address, usage.get(resource.address, {}), mine)
         found = memo.resources.get(key)
         if found is None:
-            found = self._resource(resource, graph, usage, excluded)
+            found = self._resource(resource, graph, usage, excluded, assumed)
             memo.resources[key] = found
         return found
 
@@ -250,6 +257,7 @@ class EstimateEngine:
         graph: EstimateGraph,
         usage: UsageMap,
         excluded: frozenset[str],
+        assumed: frozenset[tuple[str, str]] = frozenset(),
     ) -> tuple[ResourceState, str | None, list[PricedComponent]]:
         if resource.address in excluded:
             return ResourceState.EXCLUDED, "excluded in this scenario", []
@@ -262,14 +270,20 @@ class EstimateEngine:
                 return ResourceState.FREE, f"free: the catalog lists {resource.type} as free", []
             code = UnpricedReason.NO_COST_MODEL.value
             return ResourceState.UNPRICED, f"{code}: {resource.type}", []
-        priced = self._price_model(model, resource, graph, usage.get(resource.address, {}))
+        priced = self._price_model(
+            model,
+            resource,
+            graph,
+            usage.get(resource.address, {}),
+            assumed_keys(assumed, resource.address),
+        )
         unpriced = [pc.item.reason for pc in priced if not pc.item.priced]
         if unpriced:
             return ResourceState.UNPRICED, unpriced[0], priced
-        assumed = any(
+        with_assumptions = any(
             src is Source.ASSUMED for pc in priced for src in pc.item.input_sources.values()
         )
-        state = ResourceState.PRICED_WITH_ASSUMPTIONS if assumed else ResourceState.PRICED
+        state = ResourceState.PRICED_WITH_ASSUMPTIONS if with_assumptions else ResourceState.PRICED
         return state, None, priced
 
     def _price_model(
@@ -278,6 +292,7 @@ class EstimateEngine:
         resource: Resource,
         graph: EstimateGraph,
         figures: Mapping[str, float | Unknown],
+        assumed: frozenset[str] = frozenset(),
     ) -> list[PricedComponent]:
         region = _placement(graph.region_of(resource.address), resource.placement.region)
         zone = _placement(graph.zone_of(resource.address), resource.placement.zone)
@@ -308,7 +323,9 @@ class EstimateEngine:
                 provider=resource.provider,
                 region=region if isinstance(region, str | Unknown) else _not_text(region),
                 activation=activation,
-                sources=_present(input_sources(refs, resource), component, figures),
+                sources=mark_assumed(
+                    _present(input_sources(refs, resource), component, figures), assumed
+                ),
                 category="fixed",
             )
             priced = price_component(component, request, self._prices)

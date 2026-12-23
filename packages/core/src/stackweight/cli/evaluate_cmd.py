@@ -36,6 +36,7 @@ from stackweight.cli.stack_inputs import (
 from stackweight.errors import StackweightError
 from stackweight.estimate.files import load_adjustments, load_usage
 from stackweight.load.definitions import CompiledDefinitions, compile_definitions
+from stackweight.load.drivers import MAX_MONTH
 from stackweight.load.schema import DefinitionError
 from stackweight.load.sweep import DEFAULT_HIGH, DEFAULT_LOW, DEFAULT_POINTS
 from stackweight.models.parsed_stack import ParsedStack
@@ -104,6 +105,7 @@ def _run(
     *,
     with_sweep: bool,
     quiet: bool,
+    month: int | None = None,
 ) -> tuple[Scenario, Evaluation]:
     try:
         catalog = load_catalog(files.catalog)
@@ -111,6 +113,9 @@ def _run(
         benchmarks = _benchmarks(files.benchmarks)
         definitions = _definitions(files.definitions)
         scenario = _scenario(files.scenario, files.adjustments)
+        if month is not None:
+            inputs = scenario.load_inputs.model_copy(update={"month": month})
+            scenario = scenario.model_copy(update={"load_inputs": inputs})
         usage = load_usage(read_text(files.usage)) if files.usage else {}
         stack: ParsedStack = load_stack(path, options, flags_given)
         graph, _ = apply_scenario(stack, scenario, catalog)
@@ -215,6 +220,18 @@ def evaluate_cmd(
     top: Annotated[
         int, typer.Option("--top", help="Bottlenecks to list in the table.", min=1)
     ] = DEFAULT_TOP,
+    month: Annotated[
+        int | None,
+        typer.Option(
+            "--month",
+            help=(
+                "Month of the stack's life to price: stored data is the starting figure plus "
+                "this many months of growth. Replaces the scenario's; 1 when neither says."
+            ),
+            min=1,
+            max=MAX_MONTH,
+        ),
+    ] = None,
     output_format: Annotated[
         OutputFormat, typer.Option("--format", help="Output format.")
     ] = OutputFormat.TABLE,
@@ -241,7 +258,9 @@ def evaluate_cmd(
     flags_given = bool(var_file or var or extra_var) or workspace != "default"
     files = _Files(prices, definitions, scenario, usage, adjustments, benchmarks, catalog)
     try:
-        chosen, evaluation = _run(path, files, options, flags_given, with_sweep=sweep, quiet=quiet)
+        chosen, evaluation = _run(
+            path, files, options, flags_given, with_sweep=sweep, quiet=quiet, month=month
+        )
     except InputFailure as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=EXIT_ERROR) from None

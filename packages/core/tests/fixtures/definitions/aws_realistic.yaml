@@ -114,6 +114,7 @@ actions:
       api_request: 1
       bytes_in: 2500KB
       bytes_out: 2KB
+      bytes_stored: 2500KB
       object_put: 1
       db_write: 1
       queue_message: 1
@@ -129,6 +130,7 @@ actions:
       queue_message: 2
       object_get: 1
       object_put: 3
+      bytes_stored: 120KB
       db_write: 1
       cpu_ms: 700ms
       log_bytes: 2KB
@@ -206,6 +208,9 @@ relations:
     to: {type: aws_s3_bucket}
     via: {type: aws_nat_gateway}
     bytes_each: 2500KB
+  # Originals and thumbnails stay in the bucket, so it grows every month.
+  - op: bytes_stored
+    to: {type: aws_s3_bucket}
   # Sessions and hot rows in Redis.
   - op: cache_read
     to: {type: aws_elasticache_cluster}
@@ -255,18 +260,13 @@ relations:
     via: {type: aws_nat_gateway}
     bytes_each: 25KiB
 
-# Figures the load cannot measure, for the cost components that need them: stored bytes
-# (logs are kept 30 days and stored compressed), backups beyond the free allowance, and the
-# load balancer's connection figures for its capacity units.
+# Figures the load cannot measure, for the cost components that need them: what the bucket
+# held when the estimate starts (it grows by the uploads each month) and the load balancer's
+# connection figures for its capacity units. Archived logs (kept 30 days) and backups beyond
+# the free allowance are derived by the estimate.
 usage:
   - target: {type: aws_s3_bucket}
     figures: {stored_bytes: 900GiB}
-  - target: {type: aws_db_instance, tags: {role: primary}}
-    figures: {backup_stored_bytes: 60GiB}
-  - target: {type: aws_cloudwatch_log_group, tags: {role: api}}
-    figures: {log_stored_bytes: 15GiB}
-  - target: {type: aws_cloudwatch_log_group, tags: {role: worker}}
-    figures: {log_stored_bytes: 1GiB}
   - target: {type: aws_lb}
     figures: {active_connections: 600, new_connections_per_s: 12, rule_evaluations_per_s: 0}
   - target: {type: aws_sqs_queue, tags: {role: dead-letter}}

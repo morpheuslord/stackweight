@@ -136,7 +136,7 @@ def usage_context(
     viewers = inputs.viewers
     if viewers is None and definitions is not None:
         viewers = definitions.doc.viewers
-    return UsageContext(viewers=viewers)
+    return UsageContext(month=inputs.month or 1, viewers=viewers)
 
 
 # Rough share of the run time per stage, measured on the 500-resource synthetic stack: one
@@ -319,7 +319,7 @@ class Evaluator:
             graph,
             merge_usage({a: dict(k) for a, k in loaded.items()}, usage),
             usage_context(scenario, definitions),
-        )
+        ).usage
         region = graph.region_of(address)
         found = class_attribute(resource)
         listed = (

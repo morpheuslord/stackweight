@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from typing import Annotated, Self, cast
+from typing import Annotated, Final, Self, cast
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
@@ -30,7 +30,14 @@ from stackweight.models.values import Unknown
 from stackweight.pricing.edge import check_viewers
 from stackweight.units import Every, per_second
 
-__all__ = ["HOURS_PER_DAY", "LoadInputs", "action_rates", "resolve_drivers", "resolve_peak_factor"]
+__all__ = [
+    "HOURS_PER_DAY",
+    "MAX_MONTH",
+    "LoadInputs",
+    "action_rates",
+    "resolve_drivers",
+    "resolve_peak_factor",
+]
 
 
 def _finite_non_negative(value: float) -> float:
@@ -41,6 +48,10 @@ def _finite_non_negative(value: float) -> float:
 
 
 type _NonNegative = Annotated[float, AfterValidator(_finite_non_negative)]
+
+
+MAX_MONTH: Final = 120
+"""The latest month a scenario can price: ten years."""
 
 
 class LoadInputs(BaseModel):
@@ -57,6 +68,9 @@ class LoadInputs(BaseModel):
         viewers: Where the users are, as a share per geography adding up to 1 (see
             :attr:`~stackweight.load.schema.DefinitionDoc.viewers`); replaces the
             definitions' own.
+        month: Which month of the stack's life to price, from 1. Stored data is the starting
+            figure plus that many months of growth (see :mod:`stackweight.estimate.derived`).
+            ``None`` means month 1 (a server uses the project's setting).
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -66,6 +80,7 @@ class LoadInputs(BaseModel):
     scale: Annotated[float, Field(gt=0, allow_inf_nan=False)] = 1.0
     time_profile: list[_NonNegative] | None = None
     viewers: dict[str, _NonNegative] | None = None
+    month: Annotated[int, Field(ge=1, le=MAX_MONTH)] | None = None
 
     @model_validator(mode="after")
     def _profile(self) -> Self:

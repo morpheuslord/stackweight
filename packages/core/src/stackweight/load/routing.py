@@ -164,6 +164,10 @@ class RoutingResult(_Model):
             resource handles as a target (not as a ``via``); byte operations in bytes per
             second, ``*_ms`` operations in milliseconds per second.
         flows: Data flows for the estimate engine, in bytes per average month.
+        call_bytes: Bytes per second at average load that counted calls (``db_write``,
+            ``cache_read`` ...) move at each resource that handles them, per
+            ``(address, op)``, from each relation's ``bytes_each`` or the default size; the
+            estimate reads a database's written bytes as its changed data for backups.
         request_units: Request units per second at average load per ``(address, op)`` for
             ``db_read`` and ``db_write``, counted the way DynamoDB counts them from each
             relation's item size (``bytes_each`` or the default) and ``consistency``.
@@ -182,11 +186,12 @@ class RoutingResult(_Model):
     unserved: list[Unserved]
     edges: list[Edge]
     request_units: PairDict[float] = {}
+    call_bytes: PairDict[float] = {}
     hops: list[Hop] = []
     diagnostics: list[Diagnostic] = []
     peak_factor: float = 1.0
 
-    @field_serializer("demand", "op_rates", "request_units")
+    @field_serializer("demand", "op_rates", "request_units", "call_bytes")
     def _text_keys(self, value: Mapping[tuple[str, str], object]) -> dict[str, object]:
         return text_keys(value)
 
@@ -233,6 +238,7 @@ class _Routing:
         self.op_rates: dict[tuple[str, str], dict[str, float]] = {}
         self.flows: dict[_FlowKey, float] = {}
         self.request_units: dict[tuple[str, str], float] = {}
+        self.call_bytes: dict[tuple[str, str], float] = {}
         self.edges: set[tuple[str, str, str]] = set()
         self.hops: dict[tuple[str, str, str], dict[str, float]] = {}
         self.unserved: dict[tuple[str, int, str, Reason, str], float] = {}
@@ -482,11 +488,13 @@ class Router:
         units = _request_units(op, each, relation)
         for address, fraction in sorted(walk.handled.items()):
             state.handled(address, op, action, node, value * fraction, value)
+            slot = (address, op)
             if units:
-                slot = (address, op)
                 state.request_units[slot] = (
                     state.request_units.get(slot, 0.0) + value * fraction * units
                 )
+            if each is not None and not carries:
+                state.call_bytes[slot] = state.call_bytes.get(slot, 0.0) + value * fraction * each
         for lost in walk.lost:
             key = (op, index, action, lost.reason, lost.target)
             state.unserved[key] = state.unserved.get(key, 0.0) + value * lost.fraction
@@ -632,6 +640,7 @@ class Router:
             edges=edges,
             hops=hops,
             request_units={k: v for k, v in sorted(state.request_units.items()) if v > 0},
+            call_bytes={k: v for k, v in sorted(state.call_bytes.items()) if v > 0},
             diagnostics=state.diagnostics,
             peak_factor=peak_factor,
         )
