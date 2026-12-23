@@ -46,6 +46,11 @@ for Python packaging. The first development release is 1.0.0.dev1.
   `aws_lb_target_group_attachment`) and `community.aws.elasticache` (as
   `aws_elasticache_cluster`, with the module's defaults) are mapped. A new page, "Parse an
   Ansible stack", lists every covered module and how links between tasks are inferred.
+- The test stacks `aws_test_stack` (Terraform and Ansible, the same infrastructure) are test
+  fixtures, with made-up ap-south-1 prices. A parity test requires both to give the same
+  resources, links, placement, priced attributes and estimate (370.63 USD per month with
+  the fixture prices), with and without usage figures.
+
 - Every unpriced part of an estimate says why in a plain sentence. Evaluation responses
   (`POST /scenarios/{id}/evaluate`, `POST /scans/{id}/evaluate`, `GET /evaluations/{id}` and
   the JSON export) carry `unpriced`: one note per unpriced line item, and per unpriced

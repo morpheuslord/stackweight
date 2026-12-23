@@ -1,0 +1,52 @@
+---
+- name: Data stores
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  module_defaults:
+    group/aws:
+      region: "{{ region }}"
+  tasks:
+    - name: DB subnet group
+      amazon.aws.rds_subnet_group:
+        name: test-db
+        description: test-db
+        subnets:
+          - "{{ private_a.subnet.id }}"
+          - "{{ private_b.subnet.id }}"
+        state: present
+
+    - name: Primary database
+      amazon.aws.rds_instance:
+        id: test-db-primary
+        engine: postgres
+        engine_version: "16"
+        db_instance_class: db.t3.medium
+        allocated_storage: 100
+        storage_type: gp3
+        multi_az: true
+        db_subnet_group_name: test-db
+        master_username: app
+        master_user_password: "{{ vault_db_password }}"
+        backup_retention_period: 7
+        skip_final_snapshot: true
+        state: present
+
+    - name: Cache
+      community.aws.elasticache:
+        name: test-cache
+        engine: redis
+        node_type: cache.t3.micro
+        num_nodes: 1
+        state: present
+
+    - name: Uploads bucket
+      amazon.aws.s3_bucket:
+        name: stackweight-test-uploads-example
+        state: present
+
+    - name: API log group
+      amazon.aws.cloudwatchlogs_log_group:
+        log_group_name: /test/api
+        retention: 30
+        state: present

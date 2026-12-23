@@ -1,0 +1,79 @@
+---
+- name: Compute
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  module_defaults:
+    group/aws:
+      region: "{{ region }}"
+  tasks:
+    - name: ALB security group
+      amazon.aws.ec2_security_group:
+        name: test-alb
+        description: test-alb
+        vpc_id: "{{ vpc.vpc.id }}"
+        rules:
+          - proto: tcp
+            ports: [443]
+            cidr_ip: 0.0.0.0/0
+        rules_egress:
+          - proto: all
+            cidr_ip: 0.0.0.0/0
+      register: alb_sg
+
+    - name: API security group
+      amazon.aws.ec2_security_group:
+        name: test-api
+        description: test-api
+        vpc_id: "{{ vpc.vpc.id }}"
+        rules:
+          - proto: tcp
+            ports: [8000]
+            group_id: "{{ alb_sg.group_id }}"
+        rules_egress:
+          - proto: all
+            cidr_ip: 0.0.0.0/0
+      register: api_sg
+
+    # Even instances in private subnet a, odd ones in private subnet b.
+    - name: API instances
+      amazon.aws.ec2_instance:
+        name: "api-{{ item }}"
+        image_id: "{{ ami_id }}"
+        instance_type: t3.medium
+        vpc_subnet_id: "{{ [private_a, private_b][item % 2].subnet.id }}"
+        security_groups:
+          - "{{ api_sg.group_id }}"
+        volumes:
+          - device_name: /dev/xvda
+            ebs:
+              volume_type: gp3
+              volume_size: 30
+        state: running
+      loop: "{{ range(api_count) | list }}"
+      register: api
+
+    - name: Edge load balancer
+      amazon.aws.elb_application_lb:
+        name: test-edge
+        subnets:
+          - "{{ public_a.subnet.id }}"
+          - "{{ public_b.subnet.id }}"
+        security_groups:
+          - "{{ alb_sg.group_id }}"
+        state: present
+
+    - name: API target group
+      community.aws.elb_target_group:
+        name: test-api
+        protocol: HTTP
+        port: 8000
+        vpc_id: "{{ vpc.vpc.id }}"
+        state: present
+
+    - name: Register API instances
+      community.aws.elb_target:
+        target_group_name: test-api
+        target_id: "{{ api.results[item].instance_ids[0] }}"
+        state: present
+      loop: "{{ range(api_count) | list }}"

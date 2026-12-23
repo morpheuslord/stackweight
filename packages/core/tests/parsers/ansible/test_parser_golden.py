@@ -33,6 +33,7 @@ FIXED = datetime(2026, 12, 1, tzinfo=UTC)
 GOLDEN = "expected.parsed.json"
 CASES = [
     "aws_dating_app",
+    "aws_test_stack",
     "aws_web_alb",
     "azure_vm",
     "gcp_instance",

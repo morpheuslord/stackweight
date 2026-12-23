@@ -1,0 +1,6 @@
+---
+# The Terraform test stack (terraform-test), resource for resource, with amazon.aws and
+# community.aws modules. Run with: ansible-playbook site.yml
+- import_playbook: network.yml
+- import_playbook: compute.yml
+- import_playbook: data.yml

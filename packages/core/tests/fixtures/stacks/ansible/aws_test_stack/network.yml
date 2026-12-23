@@ -1,0 +1,60 @@
+---
+- name: Network
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  module_defaults:
+    group/aws:
+      region: "{{ region }}"
+  tasks:
+    - name: VPC
+      amazon.aws.ec2_vpc_net:
+        name: test-vpc
+        cidr_block: 10.20.0.0/16
+        dns_hostnames: true
+      register: vpc
+
+    - name: Public subnet a
+      amazon.aws.ec2_vpc_subnet:
+        vpc_id: "{{ vpc.vpc.id }}"
+        cidr: 10.20.1.0/24
+        az: "{{ region }}a"
+        map_public: true
+      register: public_a
+
+    - name: Public subnet b
+      amazon.aws.ec2_vpc_subnet:
+        vpc_id: "{{ vpc.vpc.id }}"
+        cidr: 10.20.2.0/24
+        az: "{{ region }}b"
+        map_public: true
+      register: public_b
+
+    - name: Private subnet a
+      amazon.aws.ec2_vpc_subnet:
+        vpc_id: "{{ vpc.vpc.id }}"
+        cidr: 10.20.11.0/24
+        az: "{{ region }}a"
+      register: private_a
+
+    - name: Private subnet b
+      amazon.aws.ec2_vpc_subnet:
+        vpc_id: "{{ vpc.vpc.id }}"
+        cidr: 10.20.12.0/24
+        az: "{{ region }}b"
+      register: private_b
+
+    - name: Internet gateway
+      amazon.aws.ec2_vpc_igw:
+        vpc_id: "{{ vpc.vpc.id }}"
+
+    # Hidden cost: NAT gateway hourly charge plus per-GB processing.
+    - name: NAT address
+      amazon.aws.ec2_eip:
+        in_vpc: true
+      register: nat_eip
+
+    - name: NAT gateway
+      amazon.aws.ec2_vpc_nat_gateway:
+        subnet_id: "{{ public_a.subnet.id }}"
+        allocation_id: "{{ nat_eip.allocation_id }}"

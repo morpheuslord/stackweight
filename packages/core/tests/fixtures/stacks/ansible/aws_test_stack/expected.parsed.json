@@ -1,0 +1,2089 @@
+{
+  "created_at": "2026-12-01T00:00:00Z",
+  "edges": [
+    {
+      "attribute": "vpc_id",
+      "from": "ansible.site.alb_security_group.aws_security_group",
+      "kind": "reference",
+      "to": "ansible.site.vpc.aws_vpc"
+    },
+    {
+      "attribute": "vpc_security_group_ids",
+      "from": "ansible.site.api_instances.aws_instance[0]",
+      "kind": "reference",
+      "to": "ansible.site.api_security_group.aws_security_group"
+    },
+    {
+      "attribute": "subnet_id",
+      "from": "ansible.site.api_instances.aws_instance[0]",
+      "kind": "reference",
+      "to": "ansible.site.private_subnet_a.aws_subnet"
+    },
+    {
+      "attribute": "vpc_security_group_ids",
+      "from": "ansible.site.api_instances.aws_instance[1]",
+      "kind": "reference",
+      "to": "ansible.site.api_security_group.aws_security_group"
+    },
+    {
+      "attribute": "subnet_id",
+      "from": "ansible.site.api_instances.aws_instance[1]",
+      "kind": "reference",
+      "to": "ansible.site.private_subnet_b.aws_subnet"
+    },
+    {
+      "attribute": "vpc_security_group_ids",
+      "from": "ansible.site.api_instances.aws_instance[2]",
+      "kind": "reference",
+      "to": "ansible.site.api_security_group.aws_security_group"
+    },
+    {
+      "attribute": "subnet_id",
+      "from": "ansible.site.api_instances.aws_instance[2]",
+      "kind": "reference",
+      "to": "ansible.site.private_subnet_a.aws_subnet"
+    },
+    {
+      "attribute": "ingress",
+      "from": "ansible.site.api_security_group.aws_security_group",
+      "kind": "reference",
+      "to": "ansible.site.alb_security_group.aws_security_group"
+    },
+    {
+      "attribute": "vpc_id",
+      "from": "ansible.site.api_security_group.aws_security_group",
+      "kind": "reference",
+      "to": "ansible.site.vpc.aws_vpc"
+    },
+    {
+      "attribute": "vpc_id",
+      "from": "ansible.site.api_target_group.aws_lb_target_group",
+      "kind": "reference",
+      "to": "ansible.site.vpc.aws_vpc"
+    },
+    {
+      "attribute": "subnet_ids",
+      "from": "ansible.site.db_subnet_group.aws_db_subnet_group",
+      "kind": "reference",
+      "to": "ansible.site.private_subnet_a.aws_subnet"
+    },
+    {
+      "attribute": "subnet_ids",
+      "from": "ansible.site.db_subnet_group.aws_db_subnet_group",
+      "kind": "reference",
+      "to": "ansible.site.private_subnet_b.aws_subnet"
+    },
+    {
+      "attribute": "security_groups",
+      "from": "ansible.site.edge_load_balancer.aws_lb",
+      "kind": "reference",
+      "to": "ansible.site.alb_security_group.aws_security_group"
+    },
+    {
+      "attribute": "subnets",
+      "from": "ansible.site.edge_load_balancer.aws_lb",
+      "kind": "reference",
+      "to": "ansible.site.public_subnet_a.aws_subnet"
+    },
+    {
+      "attribute": "subnets",
+      "from": "ansible.site.edge_load_balancer.aws_lb",
+      "kind": "reference",
+      "to": "ansible.site.public_subnet_b.aws_subnet"
+    },
+    {
+      "attribute": "vpc_id",
+      "from": "ansible.site.internet_gateway.aws_internet_gateway",
+      "kind": "reference",
+      "to": "ansible.site.vpc.aws_vpc"
+    },
+    {
+      "attribute": "allocation_id",
+      "from": "ansible.site.nat_gateway.aws_nat_gateway",
+      "kind": "reference",
+      "to": "ansible.site.nat_address.aws_eip"
+    },
+    {
+      "attribute": "subnet_id",
+      "from": "ansible.site.nat_gateway.aws_nat_gateway",
+      "kind": "reference",
+      "to": "ansible.site.public_subnet_a.aws_subnet"
+    },
+    {
+      "attribute": "db_subnet_group_name",
+      "from": "ansible.site.primary_database.aws_db_instance",
+      "kind": "reference",
+      "to": "ansible.site.db_subnet_group.aws_db_subnet_group"
+    },
+    {
+      "attribute": "vpc_id",
+      "from": "ansible.site.private_subnet_a.aws_subnet",
+      "kind": "reference",
+      "to": "ansible.site.vpc.aws_vpc"
+    },
+    {
+      "attribute": "vpc_id",
+      "from": "ansible.site.private_subnet_b.aws_subnet",
+      "kind": "reference",
+      "to": "ansible.site.vpc.aws_vpc"
+    },
+    {
+      "attribute": "vpc_id",
+      "from": "ansible.site.public_subnet_a.aws_subnet",
+      "kind": "reference",
+      "to": "ansible.site.vpc.aws_vpc"
+    },
+    {
+      "attribute": "vpc_id",
+      "from": "ansible.site.public_subnet_b.aws_subnet",
+      "kind": "reference",
+      "to": "ansible.site.vpc.aws_vpc"
+    },
+    {
+      "attribute": "target_id",
+      "from": "ansible.site.register_api_instances.aws_lb_target_group_attachment[0]",
+      "kind": "reference",
+      "to": "ansible.site.api_instances.aws_instance[0]"
+    },
+    {
+      "attribute": "target_group_arn",
+      "from": "ansible.site.register_api_instances.aws_lb_target_group_attachment[0]",
+      "kind": "reference",
+      "to": "ansible.site.api_target_group.aws_lb_target_group"
+    },
+    {
+      "attribute": "target_id",
+      "from": "ansible.site.register_api_instances.aws_lb_target_group_attachment[1]",
+      "kind": "reference",
+      "to": "ansible.site.api_instances.aws_instance[1]"
+    },
+    {
+      "attribute": "target_group_arn",
+      "from": "ansible.site.register_api_instances.aws_lb_target_group_attachment[1]",
+      "kind": "reference",
+      "to": "ansible.site.api_target_group.aws_lb_target_group"
+    },
+    {
+      "attribute": "target_id",
+      "from": "ansible.site.register_api_instances.aws_lb_target_group_attachment[2]",
+      "kind": "reference",
+      "to": "ansible.site.api_instances.aws_instance[2]"
+    },
+    {
+      "attribute": "target_group_arn",
+      "from": "ansible.site.register_api_instances.aws_lb_target_group_attachment[2]",
+      "kind": "reference",
+      "to": "ansible.site.api_target_group.aws_lb_target_group"
+    }
+  ],
+  "inventory": {
+    "config_tasks": 0,
+    "files_parsed": 7,
+    "files_skipped": 0,
+    "files_total": 7
+  },
+  "resources": [
+    {
+      "address": "ansible.site.alb_security_group.aws_security_group",
+      "attributes": {
+        "description": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 10
+          },
+          "reason": null,
+          "source": "code",
+          "value": "test-alb"
+        },
+        "egress": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 10
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "cidr_ip": "0.0.0.0/0",
+              "proto": "all"
+            }
+          ]
+        },
+        "ingress": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 10
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "cidr_ip": "0.0.0.0/0",
+              "ports": [
+                443
+              ],
+              "proto": "tcp"
+            }
+          ]
+        },
+        "name": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 10
+          },
+          "reason": null,
+          "source": "code",
+          "value": "test-alb"
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 10
+          },
+          "reason": "known after apply: ansible.site.vpc.aws_vpc",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "alb_security_group",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 10
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.vpc.aws_vpc"
+        },
+        "region": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 10
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.yml",
+        "line": 10
+      },
+      "type": "aws_security_group"
+    },
+    {
+      "address": "ansible.site.api_instances.aws_instance[0]",
+      "attributes": {
+        "ami": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ami-0f58b397bc5c1f2e8"
+        },
+        "instance_type": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "code",
+          "value": "t3.medium"
+        },
+        "root_block_device": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "volume_size": 30,
+              "volume_type": "gp3"
+            }
+          ]
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": "known after apply: ansible.site.private_subnet_a.aws_subnet",
+          "source": "unknown",
+          "value": null
+        },
+        "tags": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "variable",
+          "value": {
+            "Name": "api-0"
+          }
+        },
+        "vpc_security_group_ids": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": "known after apply: ansible.site.api_security_group.aws_security_group",
+          "source": "unknown",
+          "value": [
+            null
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "api_instances",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 33
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.vpc.aws_vpc"
+        },
+        "region": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.private_subnet_a.aws_subnet"
+        },
+        "zone": {
+          "origin": {
+            "file": "network.yml",
+            "line": 33
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ap-south-1a"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.yml",
+        "line": 39
+      },
+      "type": "aws_instance"
+    },
+    {
+      "address": "ansible.site.api_instances.aws_instance[1]",
+      "attributes": {
+        "ami": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ami-0f58b397bc5c1f2e8"
+        },
+        "instance_type": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "code",
+          "value": "t3.medium"
+        },
+        "root_block_device": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "volume_size": 30,
+              "volume_type": "gp3"
+            }
+          ]
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": "known after apply: ansible.site.private_subnet_b.aws_subnet",
+          "source": "unknown",
+          "value": null
+        },
+        "tags": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "variable",
+          "value": {
+            "Name": "api-1"
+          }
+        },
+        "vpc_security_group_ids": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": "known after apply: ansible.site.api_security_group.aws_security_group",
+          "source": "unknown",
+          "value": [
+            null
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "api_instances",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 40
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.vpc.aws_vpc"
+        },
+        "region": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.private_subnet_b.aws_subnet"
+        },
+        "zone": {
+          "origin": {
+            "file": "network.yml",
+            "line": 40
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ap-south-1b"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.yml",
+        "line": 39
+      },
+      "type": "aws_instance"
+    },
+    {
+      "address": "ansible.site.api_instances.aws_instance[2]",
+      "attributes": {
+        "ami": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ami-0f58b397bc5c1f2e8"
+        },
+        "instance_type": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "code",
+          "value": "t3.medium"
+        },
+        "root_block_device": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "volume_size": 30,
+              "volume_type": "gp3"
+            }
+          ]
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": "known after apply: ansible.site.private_subnet_a.aws_subnet",
+          "source": "unknown",
+          "value": null
+        },
+        "tags": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "variable",
+          "value": {
+            "Name": "api-2"
+          }
+        },
+        "vpc_security_group_ids": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": "known after apply: ansible.site.api_security_group.aws_security_group",
+          "source": "unknown",
+          "value": [
+            null
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "api_instances",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 33
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.vpc.aws_vpc"
+        },
+        "region": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 39
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.private_subnet_a.aws_subnet"
+        },
+        "zone": {
+          "origin": {
+            "file": "network.yml",
+            "line": 33
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ap-south-1a"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.yml",
+        "line": 39
+      },
+      "type": "aws_instance"
+    },
+    {
+      "address": "ansible.site.api_log_group.aws_cloudwatch_log_group",
+      "attributes": {
+        "name": {
+          "origin": {
+            "file": "data.yml",
+            "line": 48
+          },
+          "reason": null,
+          "source": "code",
+          "value": "/test/api"
+        },
+        "retention_in_days": {
+          "origin": {
+            "file": "data.yml",
+            "line": 48
+          },
+          "reason": null,
+          "source": "code",
+          "value": 30
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "api_log_group",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "data.yml",
+            "line": 48
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "data.yml",
+        "line": 48
+      },
+      "type": "aws_cloudwatch_log_group"
+    },
+    {
+      "address": "ansible.site.api_security_group.aws_security_group",
+      "attributes": {
+        "description": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 24
+          },
+          "reason": null,
+          "source": "code",
+          "value": "test-api"
+        },
+        "egress": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 24
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "cidr_ip": "0.0.0.0/0",
+              "proto": "all"
+            }
+          ]
+        },
+        "ingress": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 24
+          },
+          "reason": "known after apply: ansible.site.alb_security_group.aws_security_group",
+          "source": "unknown",
+          "value": [
+            {
+              "group_id": null,
+              "ports": [
+                8000
+              ],
+              "proto": "tcp"
+            }
+          ]
+        },
+        "name": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 24
+          },
+          "reason": null,
+          "source": "code",
+          "value": "test-api"
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 24
+          },
+          "reason": "known after apply: ansible.site.vpc.aws_vpc",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "api_security_group",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 24
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.vpc.aws_vpc"
+        },
+        "region": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 24
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.yml",
+        "line": 24
+      },
+      "type": "aws_security_group"
+    },
+    {
+      "address": "ansible.site.api_target_group.aws_lb_target_group",
+      "attributes": {
+        "name": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 66
+          },
+          "reason": null,
+          "source": "code",
+          "value": "test-api"
+        },
+        "port": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 66
+          },
+          "reason": null,
+          "source": "code",
+          "value": 8000
+        },
+        "protocol": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 66
+          },
+          "reason": null,
+          "source": "code",
+          "value": "HTTP"
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 66
+          },
+          "reason": "known after apply: ansible.site.vpc.aws_vpc",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "api_target_group",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 66
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.vpc.aws_vpc"
+        },
+        "region": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 66
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.yml",
+        "line": 66
+      },
+      "type": "aws_lb_target_group"
+    },
+    {
+      "address": "ansible.site.cache.aws_elasticache_cluster",
+      "attributes": {
+        "cluster_id": {
+          "origin": {
+            "file": "data.yml",
+            "line": 35
+          },
+          "reason": null,
+          "source": "code",
+          "value": "test-cache"
+        },
+        "engine": {
+          "origin": {
+            "file": "data.yml",
+            "line": 35
+          },
+          "reason": null,
+          "source": "code",
+          "value": "redis"
+        },
+        "node_type": {
+          "origin": {
+            "file": "data.yml",
+            "line": 35
+          },
+          "reason": null,
+          "source": "code",
+          "value": "cache.t3.micro"
+        },
+        "num_cache_nodes": {
+          "origin": {
+            "file": "data.yml",
+            "line": 35
+          },
+          "reason": null,
+          "source": "code",
+          "value": 1
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "cache",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "data.yml",
+            "line": 35
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "data.yml",
+        "line": 35
+      },
+      "type": "aws_elasticache_cluster"
+    },
+    {
+      "address": "ansible.site.db_subnet_group.aws_db_subnet_group",
+      "attributes": {
+        "name": {
+          "origin": {
+            "file": "data.yml",
+            "line": 10
+          },
+          "reason": null,
+          "source": "code",
+          "value": "test-db"
+        },
+        "subnet_ids": {
+          "origin": {
+            "file": "data.yml",
+            "line": 10
+          },
+          "reason": "known after apply: ansible.site.private_subnet_a.aws_subnet; known after apply: ansible.site.private_subnet_b.aws_subnet",
+          "source": "unknown",
+          "value": [
+            null,
+            null
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "db_subnet_group",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 33
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.vpc.aws_vpc"
+        },
+        "region": {
+          "origin": {
+            "file": "data.yml",
+            "line": 10
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "data.yml",
+            "line": 10
+          },
+          "reason": null,
+          "source": "derived",
+          "value": [
+            "ansible.site.private_subnet_a.aws_subnet",
+            "ansible.site.private_subnet_b.aws_subnet"
+          ]
+        },
+        "zone": {
+          "origin": {
+            "file": "network.yml",
+            "line": 33
+          },
+          "reason": null,
+          "source": "derived",
+          "value": [
+            "ap-south-1a",
+            "ap-south-1b"
+          ]
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "data.yml",
+        "line": 10
+      },
+      "type": "aws_db_subnet_group"
+    },
+    {
+      "address": "ansible.site.edge_load_balancer.aws_lb",
+      "attributes": {
+        "internal": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 56
+          },
+          "reason": null,
+          "source": "code",
+          "value": false
+        },
+        "load_balancer_type": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 56
+          },
+          "reason": null,
+          "source": "default",
+          "value": "application"
+        },
+        "name": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 56
+          },
+          "reason": null,
+          "source": "code",
+          "value": "test-edge"
+        },
+        "security_groups": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 56
+          },
+          "reason": "known after apply: ansible.site.alb_security_group.aws_security_group",
+          "source": "unknown",
+          "value": [
+            null
+          ]
+        },
+        "subnets": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 56
+          },
+          "reason": "known after apply: ansible.site.public_subnet_a.aws_subnet; known after apply: ansible.site.public_subnet_b.aws_subnet",
+          "source": "unknown",
+          "value": [
+            null,
+            null
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "edge_load_balancer",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 17
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.vpc.aws_vpc"
+        },
+        "region": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 56
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 56
+          },
+          "reason": null,
+          "source": "derived",
+          "value": [
+            "ansible.site.public_subnet_a.aws_subnet",
+            "ansible.site.public_subnet_b.aws_subnet"
+          ]
+        },
+        "zone": {
+          "origin": {
+            "file": "network.yml",
+            "line": 17
+          },
+          "reason": null,
+          "source": "derived",
+          "value": [
+            "ap-south-1a",
+            "ap-south-1b"
+          ]
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.yml",
+        "line": 56
+      },
+      "type": "aws_lb"
+    },
+    {
+      "address": "ansible.site.internet_gateway.aws_internet_gateway",
+      "attributes": {
+        "vpc_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 47
+          },
+          "reason": "known after apply: ansible.site.vpc.aws_vpc",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "internet_gateway",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 47
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.vpc.aws_vpc"
+        },
+        "region": {
+          "origin": {
+            "file": "network.yml",
+            "line": 47
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.yml",
+        "line": 47
+      },
+      "type": "aws_internet_gateway"
+    },
+    {
+      "address": "ansible.site.nat_address.aws_eip",
+      "attributes": {
+        "domain": {
+          "origin": {
+            "file": "network.yml",
+            "line": 52
+          },
+          "reason": null,
+          "source": "code",
+          "value": "vpc"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "nat_address",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "network.yml",
+            "line": 52
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.yml",
+        "line": 52
+      },
+      "type": "aws_eip"
+    },
+    {
+      "address": "ansible.site.nat_gateway.aws_nat_gateway",
+      "attributes": {
+        "allocation_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 57
+          },
+          "reason": "known after apply: ansible.site.nat_address.aws_eip",
+          "source": "unknown",
+          "value": null
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 57
+          },
+          "reason": "known after apply: ansible.site.public_subnet_a.aws_subnet",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "nat_gateway",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 17
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.vpc.aws_vpc"
+        },
+        "region": {
+          "origin": {
+            "file": "network.yml",
+            "line": 57
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 57
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.public_subnet_a.aws_subnet"
+        },
+        "zone": {
+          "origin": {
+            "file": "network.yml",
+            "line": 17
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ap-south-1a"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.yml",
+        "line": 57
+      },
+      "type": "aws_nat_gateway"
+    },
+    {
+      "address": "ansible.site.primary_database.aws_db_instance",
+      "attributes": {
+        "allocated_storage": {
+          "origin": {
+            "file": "data.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "code",
+          "value": 100
+        },
+        "backup_retention_period": {
+          "origin": {
+            "file": "data.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "code",
+          "value": 7
+        },
+        "db_subnet_group_name": {
+          "origin": {
+            "file": "data.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "code",
+          "value": "test-db"
+        },
+        "engine": {
+          "origin": {
+            "file": "data.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "code",
+          "value": "postgres"
+        },
+        "engine_version": {
+          "origin": {
+            "file": "data.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "code",
+          "value": "16"
+        },
+        "identifier": {
+          "origin": {
+            "file": "data.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "code",
+          "value": "test-db-primary"
+        },
+        "instance_class": {
+          "origin": {
+            "file": "data.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "code",
+          "value": "db.t3.medium"
+        },
+        "multi_az": {
+          "origin": {
+            "file": "data.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "code",
+          "value": true
+        },
+        "storage_type": {
+          "origin": {
+            "file": "data.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "code",
+          "value": "gp3"
+        },
+        "username": {
+          "origin": {
+            "file": "data.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "code",
+          "value": "app"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "primary_database",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "data.yml",
+            "line": 19
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "data.yml",
+        "line": 19
+      },
+      "type": "aws_db_instance"
+    },
+    {
+      "address": "ansible.site.private_subnet_a.aws_subnet",
+      "attributes": {
+        "availability_zone": {
+          "origin": {
+            "file": "network.yml",
+            "line": 33
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1a"
+        },
+        "cidr_block": {
+          "origin": {
+            "file": "network.yml",
+            "line": 33
+          },
+          "reason": null,
+          "source": "code",
+          "value": "10.20.11.0/24"
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 33
+          },
+          "reason": "known after apply: ansible.site.vpc.aws_vpc",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "private_subnet_a",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 33
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.vpc.aws_vpc"
+        },
+        "region": {
+          "origin": {
+            "file": "network.yml",
+            "line": 33
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": {
+            "file": "network.yml",
+            "line": 33
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1a"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.yml",
+        "line": 33
+      },
+      "type": "aws_subnet"
+    },
+    {
+      "address": "ansible.site.private_subnet_b.aws_subnet",
+      "attributes": {
+        "availability_zone": {
+          "origin": {
+            "file": "network.yml",
+            "line": 40
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1b"
+        },
+        "cidr_block": {
+          "origin": {
+            "file": "network.yml",
+            "line": 40
+          },
+          "reason": null,
+          "source": "code",
+          "value": "10.20.12.0/24"
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 40
+          },
+          "reason": "known after apply: ansible.site.vpc.aws_vpc",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "private_subnet_b",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 40
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.vpc.aws_vpc"
+        },
+        "region": {
+          "origin": {
+            "file": "network.yml",
+            "line": 40
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": {
+            "file": "network.yml",
+            "line": 40
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1b"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.yml",
+        "line": 40
+      },
+      "type": "aws_subnet"
+    },
+    {
+      "address": "ansible.site.public_subnet_a.aws_subnet",
+      "attributes": {
+        "availability_zone": {
+          "origin": {
+            "file": "network.yml",
+            "line": 17
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1a"
+        },
+        "cidr_block": {
+          "origin": {
+            "file": "network.yml",
+            "line": 17
+          },
+          "reason": null,
+          "source": "code",
+          "value": "10.20.1.0/24"
+        },
+        "map_public_ip_on_launch": {
+          "origin": {
+            "file": "network.yml",
+            "line": 17
+          },
+          "reason": null,
+          "source": "code",
+          "value": true
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 17
+          },
+          "reason": "known after apply: ansible.site.vpc.aws_vpc",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "public_subnet_a",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 17
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.vpc.aws_vpc"
+        },
+        "region": {
+          "origin": {
+            "file": "network.yml",
+            "line": 17
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": {
+            "file": "network.yml",
+            "line": 17
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1a"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.yml",
+        "line": 17
+      },
+      "type": "aws_subnet"
+    },
+    {
+      "address": "ansible.site.public_subnet_b.aws_subnet",
+      "attributes": {
+        "availability_zone": {
+          "origin": {
+            "file": "network.yml",
+            "line": 25
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1b"
+        },
+        "cidr_block": {
+          "origin": {
+            "file": "network.yml",
+            "line": 25
+          },
+          "reason": null,
+          "source": "code",
+          "value": "10.20.2.0/24"
+        },
+        "map_public_ip_on_launch": {
+          "origin": {
+            "file": "network.yml",
+            "line": 25
+          },
+          "reason": null,
+          "source": "code",
+          "value": true
+        },
+        "vpc_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 25
+          },
+          "reason": "known after apply: ansible.site.vpc.aws_vpc",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "public_subnet_b",
+      "placement": {
+        "network_id": {
+          "origin": {
+            "file": "network.yml",
+            "line": 25
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.vpc.aws_vpc"
+        },
+        "region": {
+          "origin": {
+            "file": "network.yml",
+            "line": 25
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": {
+            "file": "network.yml",
+            "line": 25
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1b"
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.yml",
+        "line": 25
+      },
+      "type": "aws_subnet"
+    },
+    {
+      "address": "ansible.site.register_api_instances.aws_lb_target_group_attachment[0]",
+      "attributes": {
+        "target_id": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 74
+          },
+          "reason": "known after apply: ansible.site.api_instances.aws_instance[0]",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "register_api_instances",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 74
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.yml",
+        "line": 74
+      },
+      "type": "aws_lb_target_group_attachment"
+    },
+    {
+      "address": "ansible.site.register_api_instances.aws_lb_target_group_attachment[1]",
+      "attributes": {
+        "target_id": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 74
+          },
+          "reason": "known after apply: ansible.site.api_instances.aws_instance[1]",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "register_api_instances",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 74
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.yml",
+        "line": 74
+      },
+      "type": "aws_lb_target_group_attachment"
+    },
+    {
+      "address": "ansible.site.register_api_instances.aws_lb_target_group_attachment[2]",
+      "attributes": {
+        "target_id": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 74
+          },
+          "reason": "known after apply: ansible.site.api_instances.aws_instance[2]",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "register_api_instances",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "compute.yml",
+            "line": 74
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "compute.yml",
+        "line": 74
+      },
+      "type": "aws_lb_target_group_attachment"
+    },
+    {
+      "address": "ansible.site.uploads_bucket.aws_s3_bucket",
+      "attributes": {
+        "bucket": {
+          "origin": {
+            "file": "data.yml",
+            "line": 43
+          },
+          "reason": null,
+          "source": "code",
+          "value": "stackweight-test-uploads-example"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "uploads_bucket",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "data.yml",
+            "line": 43
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "data.yml",
+        "line": 43
+      },
+      "type": "aws_s3_bucket"
+    },
+    {
+      "address": "ansible.site.vpc.aws_vpc",
+      "attributes": {
+        "cidr_block": {
+          "origin": {
+            "file": "network.yml",
+            "line": 10
+          },
+          "reason": null,
+          "source": "code",
+          "value": "10.20.0.0/16"
+        },
+        "enable_dns_hostnames": {
+          "origin": {
+            "file": "network.yml",
+            "line": 10
+          },
+          "reason": null,
+          "source": "code",
+          "value": true
+        },
+        "tags": {
+          "origin": {
+            "file": "network.yml",
+            "line": 10
+          },
+          "reason": null,
+          "source": "code",
+          "value": {
+            "Name": "test-vpc"
+          }
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "vpc",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "network.yml",
+            "line": 10
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "network.yml",
+        "line": 10
+      },
+      "type": "aws_vpc"
+    }
+  ],
+  "schema_version": "1.0",
+  "stack_kind": "ansible",
+  "tool_version": "test",
+  "unknowns": [],
+  "warnings": []
+}

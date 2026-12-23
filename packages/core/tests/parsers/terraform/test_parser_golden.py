@@ -23,6 +23,7 @@ GOLDEN = "expected.parsed.json"
 GOLDENS = "expected.*.json"  # every golden file kept next to a fixture stack
 CASES = [
     "aws_dating_app",
+    "aws_test_stack",
     "azure_web",
     "gcp_gke",
     *sorted(f"edge_cases/{p.name}" for p in (FIX / "edge_cases").iterdir() if p.is_dir()),
