@@ -63,11 +63,11 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto(WORKSPACE);
     const inspector = page.getByRole("complementary", { name: "Inspector" });
     await inspector.getByRole("tab", { name: "Whole stack" }).click();
-    // Every view at once: one summary each.
+    // Every view at once: one summary section each (the Explain panel has its own heading).
     await page.getByRole("switch", { name: "Combine" }).click();
     for (const lens of ["Cost", "Bottlenecks", "Division"])
       await page.getByRole("button", { name: lens, exact: true }).click();
-    await expect(inspector.getByRole("heading", { level: 3 })).toHaveCount(4);
+    await expect(inspector.locator('section[aria-label$=" summary"]')).toHaveCount(4);
     for (const d of await inspector.locator("details").all()) await d.locator("summary").click();
     const result = await new AxeBuilder({ page })
       .include('[aria-label="Inspector"]')

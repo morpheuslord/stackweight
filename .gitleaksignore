@@ -4,3 +4,5 @@
 6a33b2ca48b4460b52f48edaade0c3ca6f9dac99:apps/web/tests/unit/api/http-source.test.ts:generic-api-key:228
 # A made-up Resend API key in the mailer unit tests (later marked with gitleaks:allow).
 4f454f3d1c23f2dbb1d9c450e04c72a9ea14fd00:apps/server/tests/test_mailer.py:generic-api-key:26
+# A made-up OpenAI-style key in the AI settings tests (now built at run time).
+5cd2ba3b0c28875ef1924ae66f8a57ae911cd0f5:apps/server/tests/ai/test_store.py:generic-api-key:51

@@ -18,6 +18,10 @@ BASE = {
 }
 
 
+# Built at run time so it never reads as a real key: "test-" and filler, ending in 3456.
+FAKE_KEY = "test-" + "x" * 7 + "3456"
+
+
 def _settings(**values: object) -> Settings:
     return Settings(secret_key_encryption=Fernet.generate_key().decode(), **BASE, **values)  # type: ignore[arg-type]
 
@@ -48,11 +52,11 @@ def test_good_base_urls() -> None:
 def test_environment_seeds_the_defaults() -> None:
     assert from_environment(_settings()).source == "default"
     seeded = from_environment(
-        _settings(ai_provider="openai", ai_model="gpt-test", ai_api_key="sk-abcdef123456")
+        _settings(ai_provider="openai", ai_model="gpt-test", ai_api_key=FAKE_KEY)
     )
     assert seeded.source == "environment" and seeded.enabled
     assert seeded.usable and seeded.key_last4 == "3456"
-    assert "sk-abcdef" not in repr(seeded)
+    assert FAKE_KEY[:10] not in repr(seeded)
     ollama = from_environment(_settings(ai_provider="ollama", ai_model="llama3"))
     assert ollama.usable and ollama.api_key is None
 
