@@ -113,6 +113,9 @@ for Python packaging. The first development release is 1.0.0.dev1.
   the homelab `.env.example` takes `GCP_PRICING_API_KEY` as an alternative to the secret
   file. The Komodo and homelab guides have a Prices section with measured download times and
   disk use, and the steps to create a free Cloud Billing API key for GCP.
+- The Load lens shows a resource's share of the stack's traffic (`15% · 1,500/s`) where it
+  has no capacity figure, instead of only "no cap.", and "no traffic" where the load
+  definition sends it none, so the distribution of load is visible on every resource.
 
 ### Fixed
 
@@ -222,12 +225,6 @@ for Python packaging. The first development release is 1.0.0.dev1.
   entry or press Enter on it to draw only its path. Resources no traffic reaches are grouped
   as "Not on a traffic path". Keyboard navigation, both themes, and flow marks along traced
   lines that stop under reduced motion.
-
-### Changed
-
-- The Load lens shows a resource's share of the stack's traffic (`15% · 1,500/s`) where it
-  has no capacity figure, instead of only "no cap.", and "no traffic" where the load
-  definition sends it none, so the distribution of load is visible on every resource.
 
 ## [1.0.0.dev3] - 2026-12-23
 
