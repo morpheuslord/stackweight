@@ -31,3 +31,21 @@ def dating_app_snapshot(directory: Path) -> Path:
         created_at=CREATED_AT,
     )
     return path
+
+
+TEST_STACK_ROWS = FIXTURES / "pricing" / "snapshots" / "aws_test_stack.rows.jsonl"
+TEST_STACK_TERRAFORM = FIXTURES / "stacks" / "terraform" / "aws_test_stack"
+TEST_STACK_ANSIBLE = FIXTURES / "stacks" / "ansible" / "aws_test_stack"
+
+
+def parity_snapshot(directory: Path) -> Path:
+    """Write the ap-south-1 fixture snapshot for the aws_test_stack pair into ``directory``."""
+    path = directory / "aws-test-stack-fixture.jsonl.gz"
+    write_snapshot(
+        read_row_lines(TEST_STACK_ROWS),
+        path,
+        provider="aws",
+        source=SOURCE,
+        created_at=CREATED_AT,
+    )
+    return path

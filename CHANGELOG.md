@@ -42,6 +42,10 @@ for Python packaging. The first development release is 1.0.0.dev1.
 - A selected resource opens with a few plain sentences (what and where it is, load at peak,
   bottleneck rank, monthly cost), and its Attributes tab names settings in words ("Multi
   AZ: Yes") with the code's names under "The raw values".
+- Ansible: `community.aws.elb_target` (one target registration, as
+  `aws_lb_target_group_attachment`) and `community.aws.elasticache` (as
+  `aws_elasticache_cluster`, with the module's defaults) are mapped. A new page, "Parse an
+  Ansible stack", lists every covered module and how links between tasks are inferred.
 - Every unpriced part of an estimate says why in a plain sentence. Evaluation responses
   (`POST /scenarios/{id}/evaluate`, `POST /scans/{id}/evaluate`, `GET /evaluations/{id}` and
   the JSON export) carry `unpriced`: one note per unpriced line item, and per unpriced
@@ -80,6 +84,16 @@ for Python packaging. The first development release is 1.0.0.dev1.
   (moving a driver slider, typing a value): before, each update left only the empty frames
   until the view was switched. An update no longer lays the diagram out again, so the zoom,
   the scroll position and the selection stay where they were.
+- Ansible: a listener's `TargetGroupName` in `DefaultActions` now links the listener to the
+  target group, as Terraform's `default_action` does. A name that no task creates (a target
+  group, subnet group or security group the playbook never makes) is reported with the
+  warning `ansible_reference_not_found` instead of being dropped without a word.
+- Ansible: a load balancer and a database subnet group record every subnet they are placed
+  in, and their zones and network, as Terraform does, so an internet-facing ALB's zone-node
+  public addresses are priced (they were "not set") and the diagram groups it by zone.
+- Ansible: `amazon.aws.ec2_instance`'s `name` is the instance's `Name` tag, so tag
+  selectors in load definitions match Ansible instances as they match Terraform ones.
+
 - The scan list showed "$0" for a scan whose estimate had nothing priced. Each scan's
   `summary` in `GET /projects/{id}/scans` carries `unpriced`, and the list shows "Unknown"
   or "Partial: N items not priced" as the overview does, with no change arrow against an

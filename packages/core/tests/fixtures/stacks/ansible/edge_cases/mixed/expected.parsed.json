@@ -28,6 +28,17 @@
           "reason": null,
           "source": "code",
           "value": "t3.small"
+        },
+        "tags": {
+          "origin": {
+            "file": "deploy/site.yml",
+            "line": 5
+          },
+          "reason": null,
+          "source": "code",
+          "value": {
+            "Name": "api"
+          }
         }
       },
       "conditional": false,

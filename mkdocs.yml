@@ -49,6 +49,7 @@ nav:
   - Getting started:
       - Install and try it: getting-started/install.md
       - Parse a Terraform stack: getting-started/terraform.md
+      - Parse an Ansible stack: getting-started/ansible.md
       - Estimate monthly cost: getting-started/estimate.md
       - Evaluate load and bottlenecks: getting-started/load.md
       - Scan with the agent: getting-started/agent.md

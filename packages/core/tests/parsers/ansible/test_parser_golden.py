@@ -8,16 +8,24 @@ import json
 import shutil
 from collections import Counter
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from support.fixture_snapshot import parity_snapshot
 
+from stackweight.catalog.loader import Catalog
+from stackweight.estimate.adjustments import PricingAdjustments
+from stackweight.estimate.engine import EstimateEngine
+from stackweight.graph.build import build_graph
+from stackweight.graph.grouping import group_tree
 from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import Source
 from stackweight.parsers.ansible.parser import AnsibleParser, slug
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.registry import StackParser, parse_stack
+from stackweight.pricing.snapshot_source import SnapshotPriceSource
 
 STACKS = Path(__file__).parents[2] / "fixtures" / "stacks"
 FIX = STACKS / "ansible"
@@ -25,6 +33,7 @@ FIXED = datetime(2026, 12, 1, tzinfo=UTC)
 GOLDEN = "expected.parsed.json"
 CASES = [
     "aws_dating_app",
+    "aws_web_alb",
     "azure_vm",
     "gcp_instance",
     *sorted(f"edge_cases/{p.name}" for p in (FIX / "edge_cases").iterdir() if p.is_dir()),
@@ -145,3 +154,58 @@ def test_parser_on_its_own(tmp_path: Path) -> None:
 )
 def test_slug(text: str, expected: str) -> None:
     assert slug(text) == expected
+
+
+def test_web_alb_stack_keeps_instances_and_flags_its_missing_target_group(
+    tmp_path: Path,
+) -> None:
+    """The first Ansible test stack: two web servers, a database server, a bucket and an ALB.
+
+    Every instance and the bucket must reach the graph and the diagram groups, priced with
+    the fixture prices; the listener forwards to a target group that no task creates, which
+    is reported instead of silently dropped. The subnet id is a literal cloud id, so it is
+    an existing subnet and not reported.
+    """
+    stack = parse_fixture("aws_web_alb", tmp_path)
+    catalog = Catalog.load_builtin()
+    graph = build_graph(stack, catalog)
+    types = Counter(r.type for r in graph.resources.values() if r.derived_from is None)
+    assert types == {
+        "aws_instance": 3,
+        "aws_s3_bucket": 1,
+        "aws_lb": 1,
+        "aws_lb_listener": 1,
+    }
+    sizes = {
+        a: r.attributes["instance_type"].value
+        for a, r in graph.resources.items()
+        if r.type == "aws_instance"
+    }
+    assert sizes == {
+        "ansible.provision.database_server.aws_instance": "r6g.large",
+        "ansible.provision.web_servers.aws_instance[0]": "t3.small",
+        "ansible.provision.web_servers.aws_instance[1]": "t3.small",
+    }
+    grouped = set()
+    pending = list(group_tree(graph))
+    while pending:
+        node = pending.pop()
+        grouped.update(node.members)
+        pending.extend(node.children)
+    assert grouped == set(graph.resources)
+    [warning] = stack.warnings
+    assert warning.code == "ansible_reference_not_found"
+    assert "'ansible-test-web'" in warning.message
+
+    prices = SnapshotPriceSource.load([parity_snapshot(tmp_path)])
+    estimate = EstimateEngine(catalog, prices).estimate(graph, {}, PricingAdjustments())
+    hours = {
+        li.address: li.monthly_usd
+        for li in estimate.line_items
+        if li.component_id == "instance_hours"
+    }
+    assert hours == {
+        "ansible.provision.database_server.aws_instance": Decimal("51.10"),
+        "ansible.provision.web_servers.aws_instance[0]": Decimal("16.79"),
+        "ansible.provision.web_servers.aws_instance[1]": Decimal("16.79"),
+    }

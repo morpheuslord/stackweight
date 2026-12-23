@@ -19,6 +19,17 @@
           "reason": null,
           "source": "variable",
           "value": "m5.large"
+        },
+        "tags": {
+          "origin": {
+            "file": "roles/app/tasks/main.yml",
+            "line": 1
+          },
+          "reason": null,
+          "source": "variable",
+          "value": {
+            "Name": "app-prod"
+          }
         }
       },
       "conditional": false,
@@ -72,6 +83,17 @@
           "reason": null,
           "source": "variable",
           "value": "c5.xlarge"
+        },
+        "tags": {
+          "origin": {
+            "file": "roles/app/tasks/main.yml",
+            "line": 1
+          },
+          "reason": null,
+          "source": "variable",
+          "value": {
+            "Name": "app-prod"
+          }
         }
       },
       "conditional": false,

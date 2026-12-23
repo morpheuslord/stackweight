@@ -306,6 +306,14 @@ class _Run:
     def assemble(self, created_at: datetime, root_dir: Path) -> ParsedStack:
         linker = Linker(self.resources, self.names, self.region_via)
         edges = linker.link(self.references)
+        for missing in linker.missing:
+            source = self.resources.get(missing.source)
+            self._warn(
+                "ansible_reference_not_found",
+                f"{missing.source} names {missing.type} {missing.name!r} in {missing.attribute}, "
+                "which no task in the stack creates, so it is not linked",
+                source.source_ref if source else None,
+            )
         resources = sorted(linker.resources.values(), key=lambda r: r.address)
         unknowns = {u.model_dump_json(): u for u in [*self.unknowns, *self._variable_records()]}
         total = len(walk_files(root_dir.resolve(), skip={".git"}))

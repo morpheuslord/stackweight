@@ -1,0 +1,70 @@
+---
+- name: Provision AWS infrastructure
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Web servers
+      amazon.aws.ec2_instance:
+        name: "web-{{ item }}"
+        region: "{{ aws_region }}"
+        instance_type: t3.small
+        image_id: ami-0f58b397bc5c1f2e8
+        vpc_subnet_id: "{{ vpc_subnet_id }}"
+        volumes:
+          - device_name: /dev/xvda
+            ebs:
+              volume_type: gp3
+              volume_size: 20
+        state: running
+      loop: [1, 2]
+
+    - name: Database server
+      amazon.aws.ec2_instance:
+        name: db-1
+        region: "{{ aws_region }}"
+        instance_type: r6g.large
+        image_id: ami-0f58b397bc5c1f2e8
+        vpc_subnet_id: "{{ vpc_subnet_id }}"
+        volumes:
+          - device_name: /dev/xvda
+            ebs:
+              volume_type: gp3
+              volume_size: 200
+        state: running
+
+    - name: Static assets bucket
+      amazon.aws.s3_bucket:
+        name: stackweight-ansible-test-assets
+        region: "{{ aws_region }}"
+        state: present
+
+    - name: Load balancer
+      amazon.aws.elb_application_lb:
+        name: ansible-test-alb
+        region: "{{ aws_region }}"
+        subnets:
+          - "{{ vpc_subnet_id }}"
+        listeners:
+          - Protocol: HTTP
+            Port: 80
+            DefaultActions:
+              - Type: forward
+                TargetGroupName: ansible-test-web
+        state: present
+
+- name: Configure web servers
+  hosts: web
+  become: true
+  roles:
+    - web
+
+- name: Configure database
+  hosts: db
+  become: true
+  tasks:
+    - name: Install PostgreSQL
+      ansible.builtin.apt:
+        name: postgresql-16
+        state: present
+        update_cache: true

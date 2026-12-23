@@ -72,6 +72,17 @@
           "reason": null,
           "source": "code",
           "value": "t3.micro"
+        },
+        "tags": {
+          "origin": {
+            "file": "site.yml",
+            "line": 25
+          },
+          "reason": null,
+          "source": "code",
+          "value": {
+            "Name": "cache"
+          }
         }
       },
       "conditional": true,

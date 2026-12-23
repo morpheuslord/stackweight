@@ -1,0 +1,560 @@
+{
+  "created_at": "2026-12-01T00:00:00Z",
+  "edges": [
+    {
+      "attribute": "load_balancer_arn",
+      "from": "ansible.provision.load_balancer.aws_lb_listener[0]",
+      "kind": "reference",
+      "to": "ansible.provision.load_balancer.aws_lb"
+    }
+  ],
+  "inventory": {
+    "config_tasks": 3,
+    "files_parsed": 4,
+    "files_skipped": 0,
+    "files_total": 4
+  },
+  "resources": [
+    {
+      "address": "ansible.provision.database_server.aws_instance",
+      "attributes": {
+        "ami": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 22
+          },
+          "reason": null,
+          "source": "code",
+          "value": "ami-0f58b397bc5c1f2e8"
+        },
+        "instance_type": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 22
+          },
+          "reason": null,
+          "source": "code",
+          "value": "r6g.large"
+        },
+        "root_block_device": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 22
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "volume_size": 200,
+              "volume_type": "gp3"
+            }
+          ]
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 22
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "subnet-0123456789abcdef0"
+        },
+        "tags": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 22
+          },
+          "reason": null,
+          "source": "code",
+          "value": {
+            "Name": "db-1"
+          }
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "database_server",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 22
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 22
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "subnet-0123456789abcdef0"
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "provision.yml",
+        "line": 22
+      },
+      "type": "aws_instance"
+    },
+    {
+      "address": "ansible.provision.load_balancer.aws_lb",
+      "attributes": {
+        "internal": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 42
+          },
+          "reason": null,
+          "source": "code",
+          "value": false
+        },
+        "load_balancer_type": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 42
+          },
+          "reason": null,
+          "source": "default",
+          "value": "application"
+        },
+        "name": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 42
+          },
+          "reason": null,
+          "source": "code",
+          "value": "ansible-test-alb"
+        },
+        "subnets": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 42
+          },
+          "reason": null,
+          "source": "variable",
+          "value": [
+            "subnet-0123456789abcdef0"
+          ]
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "load_balancer",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 42
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 42
+          },
+          "reason": null,
+          "source": "variable",
+          "value": [
+            "subnet-0123456789abcdef0"
+          ]
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "provision.yml",
+        "line": 42
+      },
+      "type": "aws_lb"
+    },
+    {
+      "address": "ansible.provision.load_balancer.aws_lb_listener[0]",
+      "attributes": {
+        "default_action": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 42
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "TargetGroupName": "ansible-test-web",
+              "Type": "forward"
+            }
+          ]
+        },
+        "load_balancer_arn": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 42
+          },
+          "reason": "known after apply: ansible.provision.load_balancer.aws_lb",
+          "source": "unknown",
+          "value": null
+        },
+        "port": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 42
+          },
+          "reason": null,
+          "source": "code",
+          "value": 80
+        },
+        "protocol": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 42
+          },
+          "reason": null,
+          "source": "code",
+          "value": "HTTP"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "load_balancer",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 42
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 42
+          },
+          "reason": null,
+          "source": "variable",
+          "value": [
+            "subnet-0123456789abcdef0"
+          ]
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "provision.yml",
+        "line": 42
+      },
+      "type": "aws_lb_listener"
+    },
+    {
+      "address": "ansible.provision.static_assets_bucket.aws_s3_bucket",
+      "attributes": {
+        "bucket": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 36
+          },
+          "reason": null,
+          "source": "code",
+          "value": "stackweight-ansible-test-assets"
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "static_assets_bucket",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 36
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "provision.yml",
+        "line": 36
+      },
+      "type": "aws_s3_bucket"
+    },
+    {
+      "address": "ansible.provision.web_servers.aws_instance[0]",
+      "attributes": {
+        "ami": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "code",
+          "value": "ami-0f58b397bc5c1f2e8"
+        },
+        "instance_type": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "code",
+          "value": "t3.small"
+        },
+        "root_block_device": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "volume_size": 20,
+              "volume_type": "gp3"
+            }
+          ]
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "subnet-0123456789abcdef0"
+        },
+        "tags": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "variable",
+          "value": {
+            "Name": "web-1"
+          }
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "web_servers",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "subnet-0123456789abcdef0"
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "provision.yml",
+        "line": 7
+      },
+      "type": "aws_instance"
+    },
+    {
+      "address": "ansible.provision.web_servers.aws_instance[1]",
+      "attributes": {
+        "ami": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "code",
+          "value": "ami-0f58b397bc5c1f2e8"
+        },
+        "instance_type": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "code",
+          "value": "t3.small"
+        },
+        "root_block_device": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "volume_size": 20,
+              "volume_type": "gp3"
+            }
+          ]
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "subnet-0123456789abcdef0"
+        },
+        "tags": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "variable",
+          "value": {
+            "Name": "web-2"
+          }
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "mode": "managed",
+      "name": "web_servers",
+      "placement": {
+        "network_id": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        },
+        "region": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "ap-south-1"
+        },
+        "subnet_id": {
+          "origin": {
+            "file": "provision.yml",
+            "line": 7
+          },
+          "reason": null,
+          "source": "variable",
+          "value": "subnet-0123456789abcdef0"
+        },
+        "zone": {
+          "origin": null,
+          "reason": "not set",
+          "source": "unknown",
+          "value": null
+        }
+      },
+      "provider": "aws",
+      "source_ref": {
+        "file": "provision.yml",
+        "line": 7
+      },
+      "type": "aws_instance"
+    }
+  ],
+  "schema_version": "1.0",
+  "stack_kind": "ansible",
+  "tool_version": "test",
+  "unknowns": [],
+  "warnings": [
+    {
+      "code": "ansible_reference_not_found",
+      "message": "ansible.provision.load_balancer.aws_lb_listener[0] names aws_lb_target_group 'ansible-test-web' in default_action, which no task in the stack creates, so it is not linked",
+      "origin": {
+        "file": "provision.yml",
+        "line": 42
+      }
+    }
+  ]
+}

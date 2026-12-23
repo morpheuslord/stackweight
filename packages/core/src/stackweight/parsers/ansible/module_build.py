@@ -341,9 +341,17 @@ class TaskBuild:
         item: Rendered | None = None,
     ) -> None:
         for ref in specs:
-            value = item if ref.arg == "." else get_path(args, ref.arg)
+            if ref.arg == ".":
+                values: list[Any] = [item]
+            elif "*" in ref.arg.split("."):
+                values = get_all(args, ref.arg)
+            else:
+                values = [get_path(args, ref.arg)]
             names = [
-                v for v in (value if isinstance(value, list) else [value]) if isinstance(v, str)
+                v
+                for value in values
+                for v in (value if isinstance(value, list) else [value])
+                if isinstance(v, str)
             ]
             if names:
                 self.out.references.append(
@@ -382,6 +390,30 @@ def get_path(value: object, path: str) -> Any:  # noqa: ANN401
         else:
             return _ABSENT
     return current
+
+
+def get_all(value: object, path: str) -> list[Any]:
+    """Read ``a.*.b``: like :func:`get_path`, where ``*`` takes every item of a list.
+
+    Returns:
+        Every value found, in order; paths that are not set are left out.
+    """
+    head, _, rest = path.partition("*")
+    base = get_path(value, head.rstrip(".")) if head.rstrip(".") else value
+    if not isinstance(base, list):
+        return []
+    tail = rest.lstrip(".")
+    found: list[Any] = []
+    for entry in base:
+        if not tail:
+            found.append(entry)
+        elif "*" in tail.split("."):
+            found.extend(get_all(entry, tail))
+        else:
+            got = get_path(entry, tail)
+            if got is not _ABSENT:
+                found.append(got)
+    return found
 
 
 def is_absent(value: object) -> bool:

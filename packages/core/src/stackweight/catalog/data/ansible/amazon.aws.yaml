@@ -14,7 +14,8 @@ modules:
       ami: [image_id, image.id]
       subnet_id: vpc_subnet_id
       vpc_security_group_ids: [security_groups, security_group]
-      tags: tags
+      # The module's name argument is the instance's Name tag.
+      tags: "{{ ({'Name': args.name} if args.name is defined else {}) | combine(args.tags | default({})) or omit }}"
       ebs_optimized: ebs_optimized
       root_block_device: "{{ [args.volumes[0].ebs] if args.volumes is defined and args.volumes and args.volumes[0].ebs is defined else omit }}"
     count_from: [exact_count, count]
@@ -136,6 +137,7 @@ modules:
     skip_when: {state: [absent]}
     placement:
       region: [region, aws_region, ec2_region]
+      subnet: [subnets]
     references:
       - {arg: subnets, type: aws_subnet}
       - {arg: security_groups, type: aws_security_group}
@@ -147,6 +149,10 @@ modules:
           port: Port
           protocol: Protocol
           default_action: DefaultActions
+        # A forward action names its target group; a TargetGroupArn read from a registered
+        # result links through the after-apply value of default_action instead.
+        references:
+          - {arg: "DefaultActions.*.TargetGroupName", type: aws_lb_target_group, attribute: default_action}
   amazon.aws.rds_instance:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/rds_instance_module.html
     type: aws_db_instance
@@ -181,6 +187,7 @@ modules:
     skip_when: {state: [absent]}
     placement:
       region: [region, aws_region, ec2_region]
+      subnet: [subnets]
     references:
       - {arg: subnets, type: aws_subnet, attribute: subnet_ids}
   amazon.aws.s3_bucket:

@@ -32,6 +32,12 @@
       "to": "ansible.site.api_load_balancer.aws_lb"
     },
     {
+      "attribute": "default_action",
+      "from": "ansible.site.api_load_balancer.aws_lb_listener[0]",
+      "kind": "reference",
+      "to": "ansible.site.api_target_group.aws_lb_target_group"
+    },
+    {
       "attribute": "ingress",
       "from": "ansible.site.api_security_group.aws_security_group",
       "kind": "reference",
@@ -454,10 +460,13 @@
       "name": "api_load_balancer",
       "placement": {
         "network_id": {
-          "origin": null,
-          "reason": "not set",
-          "source": "unknown",
-          "value": null
+          "origin": {
+            "file": "network.yml",
+            "line": 16
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.create_vpc.aws_vpc"
         },
         "region": {
           "origin": {
@@ -469,16 +478,28 @@
           "value": "eu-west-1"
         },
         "subnet_id": {
-          "origin": null,
-          "reason": "not set",
-          "source": "unknown",
-          "value": null
+          "origin": {
+            "file": "compute.yml",
+            "line": 49
+          },
+          "reason": null,
+          "source": "derived",
+          "value": [
+            "ansible.site.create_subnets.aws_subnet[0]",
+            "ansible.site.create_subnets.aws_subnet[1]"
+          ]
         },
         "zone": {
-          "origin": null,
-          "reason": "not set",
-          "source": "unknown",
-          "value": null
+          "origin": {
+            "file": "network.yml",
+            "line": 16
+          },
+          "reason": null,
+          "source": "derived",
+          "value": [
+            "eu-west-1a",
+            "eu-west-1b"
+          ]
         }
       },
       "provider": "aws",
@@ -539,10 +560,13 @@
       "name": "api_load_balancer",
       "placement": {
         "network_id": {
-          "origin": null,
-          "reason": "not set",
-          "source": "unknown",
-          "value": null
+          "origin": {
+            "file": "network.yml",
+            "line": 16
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.create_vpc.aws_vpc"
         },
         "region": {
           "origin": {
@@ -554,16 +578,28 @@
           "value": "eu-west-1"
         },
         "subnet_id": {
-          "origin": null,
-          "reason": "not set",
-          "source": "unknown",
-          "value": null
+          "origin": {
+            "file": "compute.yml",
+            "line": 49
+          },
+          "reason": null,
+          "source": "derived",
+          "value": [
+            "ansible.site.create_subnets.aws_subnet[0]",
+            "ansible.site.create_subnets.aws_subnet[1]"
+          ]
         },
         "zone": {
-          "origin": null,
-          "reason": "not set",
-          "source": "unknown",
-          "value": null
+          "origin": {
+            "file": "network.yml",
+            "line": 16
+          },
+          "reason": null,
+          "source": "derived",
+          "value": [
+            "eu-west-1a",
+            "eu-west-1b"
+          ]
         }
       },
       "provider": "aws",
@@ -2261,10 +2297,13 @@
       "name": "db_subnet_group",
       "placement": {
         "network_id": {
-          "origin": null,
-          "reason": "not set",
-          "source": "unknown",
-          "value": null
+          "origin": {
+            "file": "network.yml",
+            "line": 16
+          },
+          "reason": null,
+          "source": "derived",
+          "value": "ansible.site.create_vpc.aws_vpc"
         },
         "region": {
           "origin": {
@@ -2276,16 +2315,28 @@
           "value": "eu-west-1"
         },
         "subnet_id": {
-          "origin": null,
-          "reason": "not set",
-          "source": "unknown",
-          "value": null
+          "origin": {
+            "file": "data.yml",
+            "line": 8
+          },
+          "reason": null,
+          "source": "derived",
+          "value": [
+            "ansible.site.create_subnets.aws_subnet[2]",
+            "ansible.site.create_subnets.aws_subnet[3]"
+          ]
         },
         "zone": {
-          "origin": null,
-          "reason": "not set",
-          "source": "unknown",
-          "value": null
+          "origin": {
+            "file": "network.yml",
+            "line": 16
+          },
+          "reason": null,
+          "source": "derived",
+          "value": [
+            "eu-west-1a",
+            "eu-west-1b"
+          ]
         }
       },
       "provider": "aws",

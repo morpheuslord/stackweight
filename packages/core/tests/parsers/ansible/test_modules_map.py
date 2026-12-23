@@ -1,5 +1,6 @@
 """Cloud module mapping: types, counts, state, loops, conditions and configuration tasks."""
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +9,7 @@ import pytest
 from stackweight.models.values import Origin, Source, Unknown
 from stackweight.parsers.ansible.mapping_schema import CollectionMapping
 from stackweight.parsers.ansible.models import Task
+from stackweight.parsers.ansible.module_build import get_all
 from stackweight.parsers.ansible.modules_map import (
     MAPPING_DIR,
     ModuleMapper,
@@ -52,6 +54,13 @@ def test_every_mapping_file_is_valid_and_cites_docs() -> None:
             assert module.docs.startswith("https://docs.ansible.com/")
 
 
+def test_docs_list_every_mapped_module(mapper: ModuleMapper) -> None:
+    docs = Path(__file__).parents[5] / "docs" / "getting-started" / "ansible.md"
+    text = docs.read_text(encoding="utf-8")
+    listed = set(re.findall(r"^\| `([a-z_]+\.[a-z_]+\.[a-z0-9_]+)` \|", text, re.MULTILINE))
+    assert listed == mapper.known_modules
+
+
 def test_plan_module_coverage(mapper: ModuleMapper) -> None:
     expected = {
         "amazon.aws": [
@@ -63,6 +72,10 @@ def test_plan_module_coverage(mapper: ModuleMapper) -> None:
             "azure_rm_virtualmachine", "azure_rm_virtualnetwork", "azure_rm_subnet",
             "azure_rm_securitygroup", "azure_rm_publicipaddress", "azure_rm_storageaccount",
             "azure_rm_postgresqlflexibleserver", "azure_rm_loadbalancer",
+        ],
+        "community.aws": [
+            "elb_target_group", "elb_target", "elasticache", "cloudfront_distribution",
+            "s3_lifecycle",
         ],
         "google.cloud": [
             "gcp_compute_instance", "gcp_compute_network", "gcp_compute_subnetwork",
@@ -104,6 +117,7 @@ def test_ec2_instance_maps_to_aws_instance(runner: TaskRunner) -> None:
     assert attrs["ami"].value == "ami-123" and attrs["ami"].source is Source.CODE
     assert attrs["root_block_device"].value == [{"volume_size": 30}]
     assert attrs["vpc_security_group_ids"].value == ["api-sg"]
+    assert attrs["tags"].value == {"Name": "api"}  # the module's name is the Name tag
     assert res.placement.region.value == "eu-west-1"
     assert res.placement.zone.value == "eu-west-1a"
     assert res.placement.subnet_id.value == "subnet-1"
@@ -389,6 +403,84 @@ def test_get_path() -> None:
     assert is_absent(get_path(data, "a.z"))
     assert is_absent(get_path(data, "a.b.5"))
     assert get_path(data, "u.v") == Unknown.of("x")
+
+
+def test_get_all() -> None:
+    data = {"a": [{"b": 1}, {"c": 2}, {"b": [3]}], "n": 4}
+    assert get_all(data, "a.*.b") == [1, [3]]
+    assert get_all(data, "a.*") == data["a"]
+    assert get_all({"x": [{"y": [{"z": 1}, {"z": 2}]}]}, "x.*.y.*.z") == [1, 2]
+    assert get_all(data, "n.*.b") == []
+    assert get_all([{"b": 5}], "*.b") == [5]
+
+
+def test_ec2_instance_tags_keep_their_own_name(runner: TaskRunner) -> None:
+    t = task(EC2, {"name": "api", "instance_type": "t3.micro", "tags": {"Name": "x", "Env": "p"}})
+    [res] = runner.run(t, {}, address_prefix="ansible.s.api", name="api").resources
+    assert res.attributes["tags"].value == {"Name": "x", "Env": "p"}
+    [bare] = runner.run(task(EC2, {"instance_type": "t3.micro"}), {}).resources
+    assert "tags" not in bare.attributes
+
+
+def test_listener_names_its_target_group(runner: TaskRunner) -> None:
+    t = task(
+        "amazon.aws.elb_application_lb",
+        {
+            "name": "edge",
+            "subnets": ["subnet-a", "subnet-b"],
+            "listeners": [
+                {
+                    "Protocol": "HTTP",
+                    "Port": 80,
+                    "DefaultActions": [{"Type": "forward", "TargetGroupName": "web"}],
+                }
+            ],
+        },
+    )
+    out = runner.run(t, {}, address_prefix="ansible.s.lb", name="lb")
+    lb, listener = out.resources
+    assert lb.placement.subnet_id.value == ["subnet-a", "subnet-b"]
+    assert listener.type == "aws_lb_listener"
+    assert [(r.source, r.attribute, r.type, r.values) for r in out.references] == [
+        ("ansible.s.lb.aws_lb", "subnets", "aws_subnet", ["subnet-a", "subnet-b"]),
+        ("ansible.s.lb.aws_lb_listener[0]", "default_action", "aws_lb_target_group", ["web"]),
+    ]
+
+
+def test_elb_target_registers_one_target(runner: TaskRunner) -> None:
+    t = task(
+        "community.aws.elb_target",
+        {"target_group_name": "web", "target_id": "i-0abc", "target_port": 8080},
+    )
+    out = runner.run(t, {}, address_prefix="ansible.s.reg", name="reg")
+    [res] = out.resources
+    assert res.type == "aws_lb_target_group_attachment"
+    assert res.attributes["target_id"].value == "i-0abc"
+    assert res.attributes["port"].value == 8080
+    assert [(r.attribute, r.type, r.values) for r in out.references] == [
+        ("target_group_arn", "aws_lb_target_group", ["web"])
+    ]
+    gone = task("community.aws.elb_target", {"target_id": "i-0abc", "state": "absent"})
+    assert runner.run(gone, {}).resources == []
+
+
+def test_elasticache_uses_the_module_defaults(runner: TaskRunner) -> None:
+    t = task("community.aws.elasticache", {"name": "cache", "state": "present"})
+    [res] = runner.run(t, {}, address_prefix="ansible.s.c", name="c").resources
+    values = {k: v.value for k, v in res.attributes.items()}
+    assert values == {
+        "cluster_id": "cache",
+        "engine": "memcached",
+        "node_type": "cache.t2.small",
+        "num_cache_nodes": 1,
+    }
+    redis = task(
+        "community.aws.elasticache",
+        {"name": "c", "engine": "redis", "node_type": "cache.t3.micro", "num_nodes": 2},
+    )
+    [res] = runner.run(redis, {}).resources
+    assert res.attributes["num_cache_nodes"].value == 2
+    assert res.attributes["engine"].value == "redis"
 
 
 def test_load_dir(tmp_path: Path) -> None:
