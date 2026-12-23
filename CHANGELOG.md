@@ -10,13 +10,6 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [1.0.0.dev5] - 2026-12-23
 
-### Fixed
-
-- The Definitions form shows selector targets and routes in plain words ("every aws_lb, then
-  aws_instance with role=api (split evenly)", "3% miss and go to every aws_s3_bucket",
-  "copied to the standby of ...") instead of an empty target and raw JSON, and a rate with no
-  base driver reads "every second" instead of "per ?".
-
 ### Added
 
 - A realistic test set: one web shop on AWS (ap-south-1) written in Terraform and in Ansible
@@ -58,6 +51,12 @@ for Python packaging. The first development release is 1.0.0.dev1.
   clusters and replication groups none unless `snapshot_retention_limit` is above 0.
 
 ### Fixed
+
+- The Definitions form shows selector targets and routes in plain words ("every aws_lb, then
+  aws_instance with role=api (split evenly)", "3% miss and go to every aws_s3_bucket",
+  "copied to the standby of ...") instead of an empty target and raw JSON, and a rate with no
+  base driver reads "every second" instead of "per ?".
+
 
 - An Ansible task's registered result points at the resource the module manages, not at
   the children made from its arguments: a CloudFront origin that reads a load balancer's
