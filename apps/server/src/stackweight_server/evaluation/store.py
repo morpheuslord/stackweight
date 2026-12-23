@@ -38,8 +38,10 @@ from stackweight_server.evaluation.evaluator import (
     input_hash,
 )
 from stackweight_server.evaluation.inputs import evaluation_inputs
+from stackweight_server.evaluation.progress import ProgressTarget, ThreadReporter
 from stackweight_server.evaluation.scenario import ScenarioSpec, default_adjustments
 from stackweight_server.evaluation.worker import evaluate_in_worker, suggest_in_worker
+from stackweight_server.jobs.events import JobEvents
 from stackweight_server.org_settings import OrgSettings
 from stackweight_server.project_settings import ProjectSettings
 from stackweight_server.repositories.scans import EvaluationRepository, ScanRepository
@@ -151,6 +153,8 @@ class Evaluations:
             :mod:`stackweight_server.evaluation.worker`); ``evaluator`` then only answers
             snapshot ids and the engine id.
         observe: Called with the duration in seconds of each engine run.
+        events: The event publisher, for progress reports of engines run in a thread. Pool
+            processes publish with a client of their own.
     """
 
     def __init__(
@@ -159,12 +163,14 @@ class Evaluations:
         evaluator: ScenarioEvaluator,
         executor: Executor | None = None,
         observe: Callable[[float], None] | None = None,
+        events: JobEvents | None = None,
     ) -> None:
         """Keep the collaborators."""
         self.db = db
         self.evaluator = evaluator
         self.executor = executor
         self.observe = observe
+        self.events = events
         self.evaluations = EvaluationRepository(db)
 
     async def _engine(
@@ -174,17 +180,34 @@ class Evaluations:
         adjustments: PricingAdjustments,
         inputs: EvaluationInputs,
         with_sweep: bool,
+        progress: ProgressTarget | None,
     ) -> EvaluationOutput:
         loop = asyncio.get_running_loop()
+        reporter: ThreadReporter | None = None
         if isinstance(self.executor, ProcessPoolExecutor):
             call = functools.partial(
-                evaluate_in_worker, stack, spec, adjustments, inputs, with_sweep
+                evaluate_in_worker, stack, spec, adjustments, inputs, with_sweep, progress
+            )
+        elif progress is not None and self.events is not None:
+            reporter = ThreadReporter(loop, self.events, progress)
+            call = functools.partial(
+                self.evaluator.evaluate,
+                stack,
+                spec,
+                adjustments,
+                inputs,
+                with_sweep=with_sweep,
+                progress=reporter,
             )
         else:
             call = functools.partial(
                 self.evaluator.evaluate, stack, spec, adjustments, inputs, with_sweep=with_sweep
             )
-        return await loop.run_in_executor(self.executor, call)
+        try:
+            return await loop.run_in_executor(self.executor, call)
+        finally:
+            if reporter is not None:
+                await reporter.drain()
 
     async def suggest_class(
         self,
@@ -251,11 +274,14 @@ class Evaluations:
         *,
         scenario_id: uuid.UUID | None,
         with_sweep: bool = False,
+        progress: ProgressTarget | None = None,
     ) -> Evaluated:
         """Evaluate ``spec`` on ``scan``; store it when ``scenario_id`` is given.
 
         A stored evaluation with the same input hash is returned instead of computing again,
         unless a sweep is asked for, the engine can compute one and the stored one has none.
+        The engine's progress goes to ``progress`` when given; the caller publishes the
+        final event.
         """
         stack_id, stack = await self.stack_of(scan)
         adjustments = await self.adjustments_for(scan, spec)
@@ -278,7 +304,7 @@ class Evaluations:
         if existing is not None and (existing.sweep is not None or not want_sweep):
             return Evaluated(output_of(existing), digest, 0, existing, True, sweepable)
         start = time.perf_counter()
-        output = await self._engine(stack, spec, adjustments, inputs, want_sweep)
+        output = await self._engine(stack, spec, adjustments, inputs, want_sweep, progress)
         elapsed = time.perf_counter() - start
         if self.observe is not None:
             self.observe(elapsed)

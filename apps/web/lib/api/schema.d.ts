@@ -1055,6 +1055,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluation-progress/{token}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream an evaluation's progress
+         * @description Server-sent events for an inline evaluation started with ``?progress=<token>``.
+         *
+         *     The last event is sent first, then each new one: ``queued``, ``evaluating`` with the
+         *     engine's step, counts, fraction and time left, and finally ``done`` or ``failed``.
+         */
+        get: operations["evaluation_progress_api_v1_evaluation_progress__token__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/scans/{scan_id}/class-suggestion": {
         parameters: {
             query?: never;
@@ -7781,7 +7804,12 @@ export interface operations {
     };
     evaluate_inline_api_v1_scans__scan_id__evaluate_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Also compute the load sweep (cost and use at 20 scales). */
+                sweep?: boolean;
+                /** @description A token you choose for this evaluation. Its progress is then published on /evaluation-progress/{token}/events, readable only by you. */
+                progress?: string | null;
+            };
             header?: never;
             path: {
                 scan_id: string;
@@ -7801,6 +7829,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvaluationOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    evaluation_progress_api_v1_evaluation_progress__token__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Not signed in, or the credentials are not valid */

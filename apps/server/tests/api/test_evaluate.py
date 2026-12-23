@@ -53,6 +53,7 @@ class SweepingEvaluator:
         inputs: EvaluationInputs,
         *,
         with_sweep: bool,
+        progress: object = None,
     ) -> EvaluationOutput:
         self.calls.append(with_sweep)
         output = self.inner.evaluate(stack, scenario, adjustments, inputs, with_sweep=False)

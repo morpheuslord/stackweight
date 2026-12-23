@@ -14,9 +14,10 @@ import structlog
 
 from stackweight_server.db.models import Scan
 from stackweight_server.db.models.enums import ScanStatus
+from stackweight_server.evaluation.progress import ProgressTarget
 from stackweight_server.evaluation.store import EvaluationInputError, Evaluations, spec_of
 from stackweight_server.jobs.broker import is_transient
-from stackweight_server.jobs.events import ScanEvent
+from stackweight_server.jobs.events import ScanEvent, scan_stream
 from stackweight_server.jobs.runtime import JobRuntime
 from stackweight_server.repositories.scans import ScanRepository, ScenarioRepository
 from stackweight_server.services.ingest import fail_scan
@@ -52,9 +53,19 @@ async def run_evaluate(rt: JobRuntime, scenario_id: uuid.UUID, *, with_sweep: bo
             if rt.metrics is not None
             else None
         )
+        # The baseline's progress goes to the scan's stream, where the upload page reads it.
+        progress = (
+            ProgressTarget(scan_stream(scan.id), rt.events.retention_seconds)
+            if finishes_scan
+            else None
+        )
         try:
-            await Evaluations(db, rt.evaluator, observe=observe).evaluate(
-                scan, spec_of(scenario), scenario_id=scenario.id, with_sweep=with_sweep
+            await Evaluations(db, rt.evaluator, observe=observe, events=rt.events).evaluate(
+                scan,
+                spec_of(scenario),
+                scenario_id=scenario.id,
+                with_sweep=with_sweep,
+                progress=progress,
             )
             if finishes_scan:
                 await ScanRepository(db).set_status(scan.id, ScanStatus.DONE)

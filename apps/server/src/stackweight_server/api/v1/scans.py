@@ -23,7 +23,7 @@ from stackweight_server.services.scans import ScanService
 
 router = APIRouter(tags=["scans"])
 
-_SSE_HEADERS: Final = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
+SSE_HEADERS: Final = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
 _UPLOAD_BODY: Final[dict[str, Any]] = {
     "requestBody": {
         "required": True,
@@ -183,7 +183,9 @@ async def delete_scan(scan_id: uuid.UUID, ctx: Context) -> Response:
     return Response(status_code=204)
 
 
-def _sse(source: AsyncIterator[ScanEvent]) -> AsyncIterator[bytes]:
+def sse_body(source: AsyncIterator[ScanEvent]) -> AsyncIterator[bytes]:
+    """Return progress events as server-sent event bytes, named by stage."""
+
     async def stream() -> AsyncIterator[bytes]:
         async for event in source:
             yield f"event: {event.stage}\ndata: {event.model_dump_json()}\n\n".encode()
@@ -200,7 +202,7 @@ def _sse(source: AsyncIterator[ScanEvent]) -> AsyncIterator[bytes]:
 async def events(scan_id: uuid.UUID, ctx: Context) -> StreamingResponse:
     """Server-sent events: the last stored event first, then each new one until done."""
     stream = await ScanService(ctx).events(scan_id)
-    return StreamingResponse(_sse(stream), media_type="text/event-stream", headers=_SSE_HEADERS)
+    return StreamingResponse(sse_body(stream), media_type="text/event-stream", headers=SSE_HEADERS)
 
 
 @router.get("/scans/{scan_id}/graph", summary="Get the diagram view")

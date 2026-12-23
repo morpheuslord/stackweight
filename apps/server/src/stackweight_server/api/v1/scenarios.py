@@ -6,7 +6,8 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Header, Query, Response
+from fastapi import APIRouter, Header, Path, Query, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from stackweight.estimate.model import Estimate
@@ -14,6 +15,7 @@ from stackweight.load.engine import LoadResult
 from stackweight.load.sweep import Sweep
 from stackweight.load.upsize import DEFAULT_TARGET, ClassSuggestion
 from stackweight_server.api.v1.deps import Context
+from stackweight_server.api.v1.scans import SSE_HEADERS, sse_body
 from stackweight_server.api.v1.schemas import Name, StrictModel
 from stackweight_server.db.models import EvaluationRecord, ScenarioRecord
 from stackweight_server.evaluation.explain import UnpricedNote
@@ -28,6 +30,9 @@ from stackweight_server.services.evaluation import (
 from stackweight_server.services.scenarios import ScenarioService, parse_if_match, stored_spec
 
 router = APIRouter(tags=["scenarios"])
+
+PROGRESS_ID_PATTERN = r"^[A-Za-z0-9_-]{16,64}$"
+"""A progress token: 16 to 64 letters, digits, ``-`` or ``_``, chosen by the caller."""
 
 
 class ScenarioCreateIn(StrictModel):
@@ -212,12 +217,49 @@ async def evaluate_saved(scenario_id: uuid.UUID, ctx: Context) -> EvaluationOut:
 
 
 @router.post("/scans/{scan_id}/evaluate", summary="Evaluate an unsaved scenario")
-async def evaluate_inline(scan_id: uuid.UUID, body: ScenarioSpec, ctx: Context) -> EvaluationOut:
+async def evaluate_inline(
+    scan_id: uuid.UUID,
+    body: ScenarioSpec,
+    ctx: Context,
+    sweep: Annotated[
+        bool, Query(description="Also compute the load sweep (cost and use at 20 scales).")
+    ] = False,
+    progress: Annotated[
+        str | None,
+        Query(
+            pattern=PROGRESS_ID_PATTERN,
+            description=(
+                "A token you choose for this evaluation. Its progress is then published on "
+                "/evaluation-progress/{token}/events, readable only by you."
+            ),
+        ),
+    ] = None,
+) -> EvaluationOut:
     """Evaluate the scenario in the body without storing it."""
     service = EvaluationService(ctx)
-    result = await service.evaluate_inline(scan_id, body)
+    result, sweep_status = await service.evaluate_inline(
+        scan_id, body, sweep=sweep, progress_token=progress
+    )
     notes = await service.unpriced_notes(result.output.estimate)
-    return EvaluationOut(**evaluation_body(result, notes))
+    return EvaluationOut(**evaluation_body(result, notes), sweep_status=sweep_status)
+
+
+@router.get(
+    "/evaluation-progress/{token}/events",
+    summary="Stream an evaluation's progress",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/event-stream": {}}}},
+)
+async def evaluation_progress(
+    token: Annotated[str, Path(pattern=PROGRESS_ID_PATTERN)], ctx: Context
+) -> StreamingResponse:
+    """Server-sent events for an inline evaluation started with ``?progress=<token>``.
+
+    The last event is sent first, then each new one: ``queued``, ``evaluating`` with the
+    engine's step, counts, fraction and time left, and finally ``done`` or ``failed``.
+    """
+    stream = await EvaluationService(ctx).progress_events(token)
+    return StreamingResponse(sse_body(stream), media_type="text/event-stream", headers=SSE_HEADERS)
 
 
 @router.post(

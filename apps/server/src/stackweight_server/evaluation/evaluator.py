@@ -35,6 +35,7 @@ from stackweight.load.upsize import DEFAULT_TARGET, ClassSuggestion
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import AttrValue, Source
 from stackweight.pricing.source import PriceSource
+from stackweight.progress import ProgressCallback
 from stackweight.scenario.evaluator import Evaluator
 from stackweight.scenario.model import ScenarioError
 from stackweight.version import __version__
@@ -149,8 +150,9 @@ class ScenarioEvaluator(Protocol):
         inputs: EvaluationInputs,
         *,
         with_sweep: bool,
+        progress: ProgressCallback | None = None,
     ) -> EvaluationOutput:
-        """Evaluate ``scenario`` on ``stack`` with the given pricing adjustments."""
+        """Evaluate ``scenario`` on ``stack``; ``progress`` gets the engine's reports."""
         ...
 
     def suggest_class(
@@ -226,6 +228,7 @@ class CoreScenarioEvaluator:
         inputs: EvaluationInputs,
         *,
         with_sweep: bool,
+        progress: ProgressCallback | None = None,
     ) -> EvaluationOutput:
         """Apply the scenario and run the load and estimate engines.
 
@@ -245,7 +248,9 @@ class CoreScenarioEvaluator:
             layered = LayeredBenchmarks(inputs.benchmarks, self._library)
             evaluator = Evaluator(self._catalog, self._prices, layered)
         try:
-            result = evaluator.evaluate(stack, core, definitions, with_sweep=with_sweep)
+            result = evaluator.evaluate(
+                stack, core, definitions, with_sweep=with_sweep, progress=progress
+            )
         except ScenarioError as exc:
             raise EvaluationInputError(str(exc)) from exc
         notes = _ignored_note(ignored)
@@ -335,10 +340,13 @@ class EstimateOnlyEvaluator(CoreScenarioEvaluator):
         inputs: EvaluationInputs,
         *,
         with_sweep: bool,
+        progress: ProgressCallback | None = None,
     ) -> EvaluationOutput:
         """Estimate the scenario's cost with no definitions."""
         only = EvaluationInputs(default_regions=inputs.default_regions)
-        return super().evaluate(stack, scenario, adjustments, only, with_sweep=False)
+        return super().evaluate(
+            stack, scenario, adjustments, only, with_sweep=False, progress=progress
+        )
 
     def suggest_class(
         self,

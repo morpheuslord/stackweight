@@ -4728,6 +4728,37 @@
               "format": "uuid",
               "title": "Scan Id"
             }
+          },
+          {
+            "name": "sweep",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Also compute the load sweep (cost and use at 20 scales).",
+              "default": false,
+              "title": "Sweep"
+            },
+            "description": "Also compute the load sweep (cost and use at 20 scales)."
+          },
+          {
+            "name": "progress",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{16,64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A token you choose for this evaluation. Its progress is then published on /evaluation-progress/{token}/events, readable only by you.",
+              "title": "Progress"
+            },
+            "description": "A token you choose for this evaluation. Its progress is then published on /evaluation-progress/{token}/events, readable only by you."
           }
         ],
         "requestBody": {
@@ -4749,6 +4780,76 @@
                   "$ref": "#/components/schemas/EvaluationOut"
                 }
               }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation-progress/{token}/events": {
+      "get": {
+        "tags": [
+          "scenarios"
+        ],
+        "summary": "Stream an evaluation's progress",
+        "description": "Server-sent events for an inline evaluation started with ``?progress=<token>``.\n\nThe last event is sent first, then each new one: ``queued``, ``evaluating`` with the\nengine's step, counts, fraction and time left, and finally ``done`` or ``failed``.",
+        "operationId": "evaluation_progress_api_v1_evaluation_progress__token__events_get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {}
             }
           },
           "422": {

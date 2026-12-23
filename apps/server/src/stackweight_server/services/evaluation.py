@@ -7,9 +7,11 @@ saved scenario is evaluated, a sweep job is queued when the engine can compute o
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import csv
 import io
 import uuid
+from collections.abc import AsyncIterator
 from decimal import Decimal
 from typing import Any, Final, Literal
 
@@ -26,14 +28,22 @@ from stackweight.models.parsed_stack import ParsedStack, StackWarning, UnknownRe
 from stackweight.models.resource import Resource
 from stackweight.scenario.apply import apply_scenario
 from stackweight.scenario.model import ScenarioError
+from stackweight_server.auth.principal import Principal
 from stackweight_server.db.models import EvaluationRecord, Scan, ScenarioRecord
 from stackweight_server.evaluation.explain import PriceStatus, UnpricedNote, explain, price_status
+from stackweight_server.evaluation.progress import ProgressTarget
 from stackweight_server.evaluation.scenario import ScenarioSpec, to_core_scenario
 from stackweight_server.evaluation.store import (
     Evaluated,
     EvaluationInputError,
     Evaluations,
     output_of,
+)
+from stackweight_server.jobs.events import (
+    EVALUATION_RETENTION_SECONDS,
+    EVALUATION_STREAM_SECONDS,
+    ScanEvent,
+    evaluation_stream,
 )
 from stackweight_server.jobs.runtime import builtin_catalog
 from stackweight_server.problems import ConflictProblem, NotFoundProblem
@@ -44,6 +54,9 @@ from stackweight_server.services.scans import ScanService
 from stackweight_server.services.scenarios import ScenarioService, stored_spec
 
 EVALUATION_NOT_FOUND = "The evaluation does not exist or you cannot see it."
+WAITING = "Waiting for an evaluation worker"
+READY = "The estimate is ready."
+FAILED = "The estimate could not be computed."
 CSV_COLUMNS: Final = (
     "address",
     "type",
@@ -225,6 +238,13 @@ def graph_view(stack: ParsedStack, states: dict[str, ResourceState]) -> GraphVie
     )
 
 
+def progress_owner(principal: Principal) -> str:
+    """Name the caller in an evaluation's progress stream, so only they can read it."""
+    if principal.kind == "user":
+        return f"user:{principal.user_id}"
+    return f"agent:{principal.agent_key_id}"
+
+
 class EvaluationService:
     """Evaluation endpoints. Every method checks permissions first.
 
@@ -241,6 +261,7 @@ class EvaluationService:
             services.evaluator,
             services.eval_executor,
             services.metrics.evaluation_seconds.labels("interactive").observe,
+            events=services.events,
         )
         self.scans = ScanService(ctx)
         self.scenarios = ScenarioService(ctx)
@@ -253,12 +274,33 @@ class EvaluationService:
         return explain(estimate, self._status)
 
     async def _run(
-        self, scan: Scan, spec: ScenarioSpec, scenario_id: uuid.UUID | None
+        self,
+        scan: Scan,
+        spec: ScenarioSpec,
+        scenario_id: uuid.UUID | None,
+        *,
+        with_sweep: bool = False,
+        progress: ProgressTarget | None = None,
     ) -> Evaluated:
         try:
-            return await self.runner.evaluate(scan, spec, scenario_id=scenario_id)
+            return await self.runner.evaluate(
+                scan, spec, scenario_id=scenario_id, with_sweep=with_sweep, progress=progress
+            )
         except EvaluationInputError as exc:
             raise ConflictProblem(f"This scan cannot be evaluated: {exc}.") from exc
+
+    def _progress_target(self, token: str) -> ProgressTarget:
+        stream = evaluation_stream(progress_owner(self.ctx.principal), token)
+        return ProgressTarget(stream, EVALUATION_RETENTION_SECONDS)
+
+    async def _report(self, target: ProgressTarget | None, event: ScanEvent) -> None:
+        """Publish an evaluation event; progress is best effort, so a failure is ignored."""
+        if target is None:
+            return
+        with contextlib.suppress(Exception):
+            await self.ctx.services.events.publish_to(
+                target.stream, event, retention_seconds=target.retention_seconds
+            )
 
     async def evaluate_saved(self, scenario_id: uuid.UUID) -> tuple[Evaluated, SweepStatus]:
         """Evaluate a saved scenario, store the result and queue its sweep."""
@@ -273,10 +315,44 @@ class EvaluationService:
         await asyncio.to_thread(jobs.evaluate_scenario, record.id, with_sweep=True)
         return result, "pending"
 
-    async def evaluate_inline(self, scan_id: uuid.UUID, spec: ScenarioSpec) -> Evaluated:
-        """Evaluate an unsaved scenario; nothing is stored."""
+    async def evaluate_inline(
+        self,
+        scan_id: uuid.UUID,
+        spec: ScenarioSpec,
+        *,
+        sweep: bool = False,
+        progress_token: str | None = None,
+    ) -> tuple[Evaluated, SweepStatus]:
+        """Evaluate an unsaved scenario; nothing is stored.
+
+        Args:
+            scan_id: The scan.
+            spec: The scenario.
+            sweep: Also compute the load sweep, when the engine can.
+            progress_token: The caller's token for this evaluation: its progress is
+                published on a stream only the caller can read (:meth:`progress_events`).
+        """
         scan = await self.scans.require_scan(scan_id, Permission.SCAN_READ)
-        return await self._run(scan, spec, None)
+        target = self._progress_target(progress_token) if progress_token else None
+        await self._report(target, ScanEvent(stage="queued", message=WAITING))
+        try:
+            result = await self._run(scan, spec, None, with_sweep=sweep, progress=target)
+        except BaseException:
+            await self._report(target, ScanEvent(stage="failed", message=FAILED))
+            raise
+        await self._report(target, ScanEvent(stage="done", message=READY, progress=1.0))
+        if not sweep:
+            return result, "not_requested"
+        return result, "ready" if result.output.sweep is not None else "unavailable"
+
+    async def progress_events(self, token: str) -> AsyncIterator[ScanEvent]:
+        """Return the progress events of the caller's evaluation with ``token``.
+
+        The last event is replayed first; the stream ends at ``done`` or ``failed``, or after
+        a few minutes.
+        """
+        stream = self._progress_target(token).stream
+        return self.ctx.services.events.subscribe_to(stream, max_seconds=EVALUATION_STREAM_SECONDS)
 
     async def suggest_class(
         self,

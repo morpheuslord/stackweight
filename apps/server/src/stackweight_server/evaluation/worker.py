@@ -17,6 +17,8 @@ import multiprocessing
 import os
 from concurrent.futures import ProcessPoolExecutor
 
+import redis as redis_sync
+
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.load.upsize import ClassSuggestion
 from stackweight.models.parsed_stack import ParsedStack
@@ -25,14 +27,25 @@ from stackweight_server.evaluation.evaluator import (
     EvaluationOutput,
     ScenarioEvaluator,
 )
+from stackweight_server.evaluation.progress import BlockingReporter, ProgressTarget
 from stackweight_server.evaluation.scenario import ScenarioSpec
 from stackweight_server.settings import Settings
 
 
 class _WorkerState:
-    """This process's evaluator, set once by :func:`init_worker`."""
+    """This process's evaluator and settings, set once by :func:`init_worker`."""
 
     evaluator: ScenarioEvaluator | None = None
+    settings: Settings | None = None
+    redis: redis_sync.Redis | None = None
+
+    def progress_client(self) -> redis_sync.Redis | None:
+        """Return this process's Redis client for progress reports, made when first needed."""
+        if self.redis is None and self.settings is not None:
+            self.redis = redis_sync.Redis.from_url(
+                str(self.settings.redis_url), socket_timeout=2.0, socket_connect_timeout=2.0
+            )
+        return self.redis
 
 
 _STATE = _WorkerState()
@@ -43,6 +56,7 @@ def init_worker(settings: Settings) -> None:
     from stackweight_server.jobs.runtime import default_evaluator
 
     _STATE.evaluator = default_evaluator(settings)
+    _STATE.settings = settings
 
 
 def evaluate_in_worker(
@@ -51,8 +65,9 @@ def evaluate_in_worker(
     adjustments: PricingAdjustments,
     inputs: EvaluationInputs,
     with_sweep: bool,
+    progress: ProgressTarget | None = None,
 ) -> EvaluationOutput:
-    """Evaluate with this process's evaluator.
+    """Evaluate with this process's evaluator; reports go to ``progress`` when given.
 
     Raises:
         RuntimeError: The process was not started by :func:`process_pool`.
@@ -61,7 +76,17 @@ def evaluate_in_worker(
     if evaluator is None:
         msg = "the evaluation worker was not initialised"
         raise RuntimeError(msg)
-    return evaluator.evaluate(stack, spec, adjustments, inputs, with_sweep=with_sweep)
+    client = _STATE.progress_client() if progress is not None else None
+    if progress is None or client is None:
+        return evaluator.evaluate(stack, spec, adjustments, inputs, with_sweep=with_sweep)
+    return evaluator.evaluate(
+        stack,
+        spec,
+        adjustments,
+        inputs,
+        with_sweep=with_sweep,
+        progress=BlockingReporter(client, progress),
+    )
 
 
 def suggest_in_worker(
