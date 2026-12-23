@@ -8,6 +8,8 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+## [1.0.0.dev4] - 2026-12-23
+
 ### Added
 
 - Scan management. Each scan has a number in its project that is never reused
