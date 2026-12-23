@@ -61,10 +61,10 @@ Changing the password, a reset and disabling the account end remembered sessions
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `GCP_PRICING_API_KEY` | none (file) | API key for the Google Cloud Billing Catalog API. GCP prices are not refreshed without it. AWS and Azure need no key. |
+| `GCP_PRICING_API_KEY` | none (file) | API key for the Google Cloud Billing Catalog API ([how to create one](../deploy/komodo.md#google-cloud-prices)). GCP prices are not refreshed without it. AWS and Azure need no key. |
 | `PRICING_REFRESH_CRON` | `0 2 * * *` | When the scheduler queues a price refresh, as a five-field cron expression in UTC. |
-| `PRICING_REGIONS` | none | Regions to download prices for. All regions when unset. |
-| `PRICING_KEEP_SNAPSHOTS` | `3` | Snapshots kept per provider, the active one included. Older ones are deleted with their rows after each refresh. |
+| `PRICING_REGIONS` | none | Regions to download prices for. All regions when unset. A stack in a region left out shows its prices as Unknown. |
+| `PRICING_KEEP_SNAPSHOTS` | `3` | Snapshots kept per provider, the active one included. Older ones are deleted with their rows after each refresh. An all-region AWS snapshot is about 17 GB in PostgreSQL, Azure about 0.7 GB. |
 | `MAX_PRICE_IMPORT_BYTES` | `4294967296` (4 GiB) | Largest snapshot file accepted by `POST /api/v1/pricing/import`. |
 
 A refresh is refused, and the active prices stay as they were, when any price list service

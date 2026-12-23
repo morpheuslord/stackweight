@@ -50,10 +50,20 @@ current:
 The parse worker never joins `egress`, so the service that reads uploaded stacks has no
 route to the internet.
 
-For GCP prices, write the API key to `secrets/gcp_pricing_api_key` and uncomment the
-`gcp_pricing_api_key` lines in `compose.yaml` (the `GCP_PRICING_API_KEY_FILE` line and the
-entries in both secret lists). Without a key, GCP resources stay unpriced and the scheduler
-skips GCP.
+AWS and Azure prices are downloaded for every region unless `PRICING_REGIONS` in `.env`
+narrows them, and the scheduler queues the first download when it starts. All regions take
+about half an hour for AWS and five minutes for Azure, and about 17 GB of PostgreSQL disk for
+AWS and 1 GB for Azure per kept download, with room for one more while a refresh runs
+(`PRICING_KEEP_SNAPSHOTS`, 3 by default, is how many are kept). The
+[Komodo guide](komodo.md#prices) has the measured figures. When prices change, the baselines
+of done scans priced with older prices (or none) are evaluated again in the background.
+
+For GCP prices you need a free Cloud Billing API key; the
+[Komodo guide](komodo.md#google-cloud-prices) shows how to create one. Either set
+`GCP_PRICING_API_KEY` in `.env`, or write the key to `secrets/gcp_pricing_api_key` and
+uncomment the `gcp_pricing_api_key` lines in `compose.yaml` (the `GCP_PRICING_API_KEY_FILE`
+line and the entries in both secret lists); not both. Without a key, GCP resources stay
+unpriced and the scheduler skips GCP.
 
 On a host without internet access the refreshes fail and the last active prices stay in
 use. Build a snapshot file on a machine that has access (`stackweight pricing snapshot`) and

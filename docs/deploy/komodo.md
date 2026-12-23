@@ -28,7 +28,8 @@ Compared with the [Docker Compose guide](homelab.md) it is deliberately simple:
     | `HTTP_PORT`, `HTTPS_PORT` | Host ports, `8080` and `8443` by default |
     | `POSTGRES_DIR`, `REDIS_DIR`, `UPLOADS_DIR`, `CADDY_DIR` | Host folders for data, `./data/...` next to the compose file by default |
     | `STACKWEIGHT_VERSION` | Image tag, `1.0.0.dev3` |
-    | `PRICING_REGIONS` | Regions to fetch prices for, as a JSON list such as `["ap-south-1"]`, or `null` for every region |
+    | `PRICING_REGIONS` | Optional. Leave it out (or `null`) for every region, the default; a JSON list such as `["ap-south-1"]` narrows the download. See [Prices](#prices) |
+    | `GCP_PRICING_API_KEY` | Optional. A free Cloud Billing API key for Google Cloud prices. See [Prices](#prices) |
     | `CLOUDFLARE_TUNNEL_TOKEN` | The tunnel's token (see below). Not using Cloudflare? Delete the `cloudflared` service from the compose file |
     | `MAIL_PROVIDER` and its settings | Optional. `gmail`, `resend` or `smtp` for invitation emails and password resets; leave empty to send no mail. See [Email](email.md) |
 
@@ -36,16 +37,65 @@ Compared with the [Docker Compose guide](homelab.md) it is deliberately simple:
    `pricing-worker`, `scheduler`, `web`, `caddy`, `cloudflared`) stays running and shows as
    healthy once ready. None of them runs once and exits.
 4. Wait for the first price download. On its first start the scheduler queues a price
-   refresh for AWS and Azure, and the `pricing-worker` downloads them. With
-   `PRICING_REGIONS` set to your regions this takes minutes; for every region it can take
-   hours. Until it finishes, costs show as Unknown, never as $0. After that, prices refresh
-   nightly at 02:00 UTC (`PRICING_REFRESH_CRON`). The worker's log in Komodo shows progress.
+   download for AWS and Azure, every region, and the `pricing-worker` runs it: about half an
+   hour for AWS and five minutes for Azure (see [Prices](#prices)). Until it finishes, costs
+   show as Unknown, never as $0, and the overview says that prices are still downloading.
+   Scans uploaded meanwhile are priced again by themselves once the download finishes. After
+   that, prices refresh nightly at 02:00 UTC (`PRICING_REFRESH_CRON`). Instance
+   administration, Pricing shows each provider's state; the worker's log in Komodo shows
+   progress.
 5. Create the first administrator from the `server` container's terminal in Komodo (or
    `docker compose exec server ...`):
 
     ```sh
     stackweight-server create-superadmin --email you@example.com
     ```
+
+## Prices
+
+Prices come from each provider's public price list and are kept in PostgreSQL. AWS and
+Azure need no key and are downloaded for every region unless `PRICING_REGIONS` narrows
+them.
+
+What the first download of every region takes, measured for 1.0.0.dev3 (the release's price
+snapshot files, a GitHub-hosted runner for the download, a 4-core host with PostgreSQL 16
+for the load):
+
+| | AWS | Azure |
+|---|---|---|
+| Price rows | 8.6 million | 0.9 million |
+| Downloaded | about 6.5 GB of CSV (EC2 alone is 6 GB over 108 regions) | the Retail Prices API, page by page |
+| Download and parse | 11 minutes | 5 minutes |
+| Load into PostgreSQL | 17 minutes | 1 minute |
+| PostgreSQL disk | about 17 GB (14 GB of rows, 2.5 GB of indexes) | about 0.7 GB |
+
+So the first AWS download takes about half an hour on a fast connection, longer on a slow
+one. A refresh writes the new prices next to the active ones and swaps them at the end, so
+it needs room for two copies: plan about 40 GB for `POSTGRES_DIR`.
+`PRICING_KEEP_SNAPSHOTS` (1 in this stack) keeps older downloads to fall back on, each about
+the same size again. Narrowing to one region cuts all of this to a few percent: one AWS
+region is about 300,000 rows, half a GB, and a minute or two.
+
+When prices change, by the first download, a nightly refresh or an import, the baselines of
+done scans that were priced with older prices (or none) are evaluated again in the
+background, so the overview and scan list catch up by themselves.
+
+Each unpriced item says why: prices not downloaded yet, still downloading, a region this
+server does not download, no price in that region, a usage figure to set, a value only known
+after deploy, or a resource type Stackweight does not price yet. The Coverage page lists
+them.
+
+### Google Cloud prices
+
+GCP prices need an API key for the Cloud Billing API, which is free to call. Without one,
+GCP resources show their price as Unknown and nothing else changes.
+
+1. In the Google Cloud console, pick or create a project.
+2. Under APIs and services, Library, enable **Cloud Billing API**.
+3. Under APIs and services, Credentials, choose Create credentials, API key. Restrict the
+   key to the Cloud Billing API.
+4. Set `GCP_PRICING_API_KEY` in the stack's environment and redeploy. The scheduler
+   downloads GCP prices when it starts, then nightly with the others.
 
 ## Ports on the LAN
 

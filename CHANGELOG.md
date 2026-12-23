@@ -22,6 +22,16 @@ for Python packaging. The first development release is 1.0.0.dev1.
   when a provider's first price download is still running. The admin pricing page shows a
   first download as running instead of failed.
 
+### Changed
+
+- The Komodo stack passes `GCP_PRICING_API_KEY` through (optional, empty by default) and
+  keeps one price download per provider (`PRICING_KEEP_SNAPSHOTS`, 1 unless set): an
+  all-region AWS download is about 17 GB in PostgreSQL. Its `.env.example` leaves
+  `PRICING_REGIONS` commented out (every region, the default) as an optional narrowing, and
+  the homelab `.env.example` takes `GCP_PRICING_API_KEY` as an alternative to the secret
+  file. The Komodo and homelab guides have a Prices section with measured download times and
+  disk use, and the steps to create a free Cloud Billing API key for GCP.
+
 ### Fixed
 
 - The scan list showed "$0" for a scan whose estimate had nothing priced. Each scan's

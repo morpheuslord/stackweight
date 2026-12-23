@@ -23,8 +23,15 @@ x-server-environment: &server-environment
   SECRET_KEY_ENCRYPTION: ${SECRET_KEY_ENCRYPTION:?required}
   # Only caddy can reach the API, so trust its X-Forwarded-* headers.
   FORWARDED_ALLOW_IPS: "*"
-  # Regions to download prices for, as a JSON list; null means every region.
+  # Regions to download prices for, as a JSON list; null (the default) means every region.
   PRICING_REGIONS: ${PRICING_REGIONS:-null}
+  # Optional. A Google Cloud Billing API key for GCP prices; GCP stays unpriced without it.
+  # AWS and Azure need no key. See docs/deploy/komodo.md, "Prices".
+  GCP_PRICING_API_KEY: ${GCP_PRICING_API_KEY:-}
+  # Price downloads kept per provider, the active one included. Every AWS download is about
+  # 17 GB in PostgreSQL, so a homelab keeps only the active one (a refresh briefly needs room
+  # for two). Raise it to keep older prices to fall back on.
+  PRICING_KEEP_SNAPSHOTS: ${PRICING_KEEP_SNAPSHOTS:-1}
   # How long "Keep me signed in" keeps someone signed in, in days.
   SESSION_REMEMBER_DAYS: ${SESSION_REMEMBER_DAYS:-30}
   # Outgoing mail for invitations, password resets and test messages: none, smtp, gmail or
