@@ -15,7 +15,7 @@ response schema, is the OpenAPI document:
 | Caller | How | Notes |
 |---|---|---|
 | A person | The `sw_session` cookie set by `POST /api/v1/auth/login` (or single sign-on) | Requests other than `GET`, `HEAD` and `OPTIONS` must send the `X-CSRF-Token` header with the value of the `sw_csrf` cookie. |
-| The scan agent | `Authorization: Bearer swk_...` | An agent key can only call `GET /api/v1/agent/whoami` and submit scans to its own project. |
+| The scan agent | `Authorization: Bearer swk_...` | An agent key works on its own project only: `GET /api/v1/agent/whoami`, submitting scans, and what its scopes allow (`results.read` reads scans and results, `scans.manage` renames and deletes scans). |
 
 ## Errors
 
@@ -119,9 +119,12 @@ that fired. The list reads these figures for every project in one query.
 | Method and path | Permission | Purpose |
 |---|---|---|
 | `POST /projects/{project_id}/scans/upload` | `scan.create` | Upload a zip archive; answers 202 with the queued scan |
-| `POST /projects/{project_id}/scans/agent` | agent key of the project | Submit a gzip `ParsedStack`; answers 202 |
+| `POST /projects/{project_id}/scans/agent` | agent key of the project | Submit a gzip `ParsedStack`; answers 202 with the scan and its `web_url` |
 | `GET /projects/{project_id}/scans` | `scan.read` | The project's scans, newest first; each carries `summary` from its latest baseline evaluation (`evaluated_at`, `monthly_usd`, `coverage_score`, `top_bottleneck`), or `null` before one exists |
-| `GET,DELETE /scans/{scan_id}` | `scan.read` / `scan.delete` | One scan |
+| `GET,PATCH,DELETE /scans/{scan_id}` | `scan.read` / `scan.update` / `scan.delete` | One scan. Each scan has `number` (its number in the project, never reused), `name`, `display_name` (the name or `Scan #N`) and `parent_scan_id` (the scan it was edited from). `GET` also returns `web_url`, the scan's page in the web app. `PATCH` takes `{name}` (`null` or blank removes it). `DELETE` also removes the kept upload; the user who uploaded a scan may delete it while holding `scan.create`. Renames and deletes are audited |
+| `GET /scans/{scan_id}/files` | `scan.create` | The files of an uploaded scan that the parser reads, from its kept archive: `available`, `unavailable_reason` (`agent` or `not_kept`), `keeps_uploads`, `editable_limit_bytes` and `files` (`path`, `size`, `editable`) |
+| `GET /scans/{scan_id}/files/content?path=` | `scan.create` | One editable file as text; 404 for no such file, 422 for an unsafe path or a file too large or not UTF-8 |
+| `POST /scans/{scan_id}/revisions` | `scan.create` | Save edited files as a new scan: `{changes: [{path, content}], deleted: [path], name}`. Answers 202 with the new queued scan, whose `parent_scan_id` is this scan; it is parsed and evaluated like an upload. 409 when the scan's files are not kept or it came from the agent, 413 past the upload limit, 422 for an unsafe path, a file type the parsers do not read, a file over 1 MiB, or no change. Audited as `scan.revised` |
 | `GET /scans/{scan_id}/events` | `scan.read` | Progress as server-sent events |
 | `GET /scans/{scan_id}/graph` | `scan.read` | Resources, edges, containment groups and security group hulls for the diagram |
 | `GET /scans/{scan_id}/unknowns` | `scan.read` | Values the parser could not resolve, and its warnings |

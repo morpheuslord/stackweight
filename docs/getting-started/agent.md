@@ -53,7 +53,9 @@ On the project page in the web app, open **Agent setup** and create a key. A key
 and cannot read anything. On the project's **Access** page you can also allow **Read
 results**, so a CI job can read the project's scans and evaluations (as a viewer can, and
 nothing else) and fail a build when cost or load crosses a limit. A key without that scope
-gets 403 on every read endpoint. The key is shown once. Keys expire (90 days by default) and
+gets 403 on every read endpoint. **Manage scans** (`scans.manage`) lets the key rename and
+delete the project's scans with `stackweight agent scans rename` and `delete` (see the
+[command-line reference](../reference/cli.md#stackweight-agent-scans)). The key is shown once. Keys expire (90 days by default) and
 can be revoked on the **Access** page.
 
 ## Set up a workstation

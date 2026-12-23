@@ -97,6 +97,41 @@ docker run --rm --network host --ipc host --user "$(id -u):$(id -g)" -e HOME=/tm
   node node_modules/@playwright/test/cli.js test --project=screenshots
 ```
 
+## Managing scans
+
+Each scan has a number in its project (`Scan #14`) that never changes and is never reused,
+even after other scans are deleted. On the project's **Scans** page every row has a menu
+(the `...` button at its end), and the scan workspace has the same menu beside the scan's
+name in the header:
+
+- **Rename** gives the scan a display name, shown in the list and the workspace. An empty
+  name goes back to `Scan #N`. Editors and maintainers can rename (`scan.update`).
+- **Edit files** opens the scan's source files: a file tree on the left and the same code
+  editor as the definitions page, with HCL, YAML and INI highlighting. Change a file, add one
+  (**New file**, with a path the parsers read, such as `envs/staging.tfvars`) or delete one,
+  then **Save as new scan**. The edited files become a new scan, for example `Scan #17`,
+  edited from `Scan #12`, that is parsed and estimated like an upload. The original scan is
+  not changed, so both results stay; **Compare** on the new scan's row shows the two side
+  by side (resources, monthly cost, coverage and first bottleneck). Files larger than 1 MiB
+  or not UTF-8 text are listed and kept as they are. Reading and editing files needs
+  `scan.create` (editors and maintainers), since files can hold values the results do not
+  show.
+- **Delete** removes the scan with its scenarios, stored results and kept upload, after a
+  confirmation. Maintainers and organisation owners and admins can delete any scan; an
+  editor can delete the scans they uploaded. Scans edited from it are kept. The project's
+  latest figures then come from the newest scan left.
+
+Every rename, revision and delete is written to the audit log (`scan.renamed`,
+`scan.revised`, `scan.deleted`).
+
+Files can be edited only while the server still has them. By default a project deletes an
+uploaded archive once it is parsed; turn on **Keep uploaded archives after parsing** in the
+project settings so that new uploads can be edited later. A scan sent by the agent never has files on the
+server, because the agent sends only the parsed result; its page says so and shows the
+command to scan again with the agent. Edited files go through the same limits as an upload:
+the upload size limit, the safe extractor (no paths outside the archive, no links, only the
+file types the parsers read) and the parser's sandbox. Nothing in them is run.
+
 ## Run it against a server
 
 In production Caddy serves the web app and routes `/api` to the server on the same origin,
@@ -221,7 +256,8 @@ organisation with its member and project counts.
 The project settings page holds, under Estimates and uploads:
 
 - Keep uploaded archives after parsing. Off by default, so the server deletes each archive
-  once the stack is parsed.
+  once the stack is parsed. Turn it on to edit the files of new uploads later
+  ([Managing scans](#managing-scans)).
 - A discount per provider, as a percentage of list prices. Leave it blank for none.
 - Commitments: savings plans or reserved capacity, each with a provider, a coverage
   percentage and a one or three year term.
@@ -261,14 +297,15 @@ Monaco's styles (below). The plain editor says why when it is not just loading.
 with that nonce (Next.js adds it to its own scripts), inline styles need it too, and the
 policy forbids plugins, framing (`frame-ancestors 'none'`) and changing the base URL.
 
-One page loosens one directive. Monaco writes its theme and decoration rules into `<style>`
+Two pages loosen one directive. Monaco writes its theme and decoration rules into `<style>`
 elements it creates while running, and has no way to give them the nonce. So on the
-definitions page only (`/{org}/p/{project}/definitions`), `style-src-elem` allows inline
-`<style>` elements without the nonce. Scripts still need the nonce there, `style-src` and
+definitions page (`/{org}/p/{project}/definitions`) and a scan's files page
+(`/{org}/p/{project}/scans/{scan}/files`) only, `style-src-elem` allows inline `<style>`
+elements without the nonce. Scripts still need the nonce there, `style-src` and
 `style-src-attr` do not change, and no other page gets it. A browser keeps the policy of the
-page it first loaded, so reaching the definitions page by a link inside the app would leave
+page it first loaded, so reaching an editor page by a link inside the app would leave
 the stricter policy in force: the editor checks whether a `<style>` element is allowed and,
-if not, reloads the page once to get the definitions page's policy. If styles are still
+if not, reloads the page once to get the editor page's policy. If styles are still
 refused it keeps the plain editor and offers a Reload page button. Pages
 are rendered per request for this reason. Over HTTPS, directly or behind a proxy that sets
 `X-Forwarded-Proto`, the app also sends `Strict-Transport-Security` and asks the browser to

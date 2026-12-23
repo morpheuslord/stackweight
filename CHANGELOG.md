@@ -10,6 +10,26 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Added
 
+- Scan management. Each scan has a number in its project that is never reused
+  (`Scan #14`), an optional display name and, when it was made by editing another scan's
+  files, a link to that scan (`number`, `name`, `display_name` and `parent_scan_id` on every
+  scan; migration 0005). `PATCH /scans/{id}` renames a scan (`scan.update`, held by editors
+  and maintainers). `DELETE /scans/{id}` can now also be used by the user who uploaded the
+  scan while they hold `scan.create`, and records the scan's number and name in the audit
+  log. `GET /scans/{id}/files` and `GET /scans/{id}/files/content` read an uploaded scan's
+  source files from its kept archive through the safe extractor, and
+  `POST /scans/{id}/revisions` saves edited, added and deleted files as a new scan linked to
+  the original, parsed and evaluated through the normal upload pipeline (same size limit,
+  path checks and parser sandbox; `scan.create`; audited as `scan.revised`). Agent scans
+  have no files on the server and say so.
+- The web app's Scans table and the scan workspace header have a menu with Rename, Edit
+  files and Delete (with confirmation). Edit files opens a file tree and the Monaco editor
+  with HCL, YAML and INI highlighting; Save as new scan makes the revision, and Compare shows
+  a revision beside the scan it was edited from. Mock mode serves the same.
+- `stackweight agent scans list`, `rename` and `delete`, and an agent key scope
+  `scans.manage` (rename and delete the project's scans), offered as "Manage scans" when a
+  key is created.
+
 - Every unpriced part of an estimate says why in a plain sentence. Evaluation responses
   (`POST /scenarios/{id}/evaluate`, `POST /scans/{id}/evaluate`, `GET /evaluations/{id}` and
   the JSON export) carry `unpriced`: one note per unpriced line item, and per unpriced
@@ -24,6 +44,12 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Changed
 
+- `stackweight agent scan` prints the scan's page in the web app (from the new `web_url` of
+  the submit answer) instead of its API address, which the agent key cannot open. The scan
+  list numbers scans as the server does, so numbers no longer shift when a scan is deleted.
+- The scan files page, like the definitions page, lets Monaco add `<style>` elements
+  (`style-src-elem 'unsafe-inline'`) on that one route; every other page keeps the
+  nonce-only policy.
 - The Komodo stack passes `GCP_PRICING_API_KEY` through (optional, empty by default) and
   keeps one price download per provider (`PRICING_KEEP_SNAPSHOTS`, 1 unless set): an
   all-region AWS download is about 17 GB in PostgreSQL. Its `.env.example` leaves
@@ -34,6 +60,10 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Fixed
 
+- `stackweight agent scan` printed `evaluating: https://<host>/api/v1/scans/<id>`, an
+  address that answers 403 `agent_key_scope_missing` for the same key.
+- The reprice job's query used `Select.distinct()` with columns, deprecated in SQLAlchemy
+  2.1; it uses `DISTINCT ON` through `postgresql.distinct_on` with the same result.
 - The scan list showed "$0" for a scan whose estimate had nothing priced. Each scan's
   `summary` in `GET /projects/{id}/scans` carries `unpriced`, and the list shows "Unknown"
   or "Partial: N items not priced" as the overview does, with no change arrow against an

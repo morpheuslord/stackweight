@@ -358,8 +358,10 @@ the configuration file. The key is taken from `STACKWEIGHT_AGENT_KEY`, then the 
 by `STACKWEIGHT_AGENT_KEY_FILE`, then the keyring, then a hidden prompt when running on a
 terminal outside CI. It is never printed.
 
-Output: `sent N resources, N unknowns, N warnings` and
-`scan ID queued: URL/api/v1/scans/ID` on standard output. With `--dry-run`:
+Output: `sent N resources, N unknowns, N warnings` and `scan ID queued: PAGE` on standard
+output, where `PAGE` is the scan's page in the web app
+(`https://<host>/<org>/p/<project>/scans/ID`, built from the server's `PUBLIC_BASE_URL`).
+A server too old to send the page prints `open it from the project's Scans page` instead. With `--dry-run`:
 `dry run: parsed ...; N bytes compressed; nothing was sent`.
 
 With `--wait` the agent then reads the scan's progress events. On a terminal it shows one
@@ -387,6 +389,27 @@ Prints the configuration file path, the server, the project and where the key ca
 then calls `GET /api/v1/agent/whoami` and prints the key's name, its project and its expiry.
 Warns on standard error when the key belongs to another project than the configured one or
 expires within 14 days. Exit codes as for `agent scan`.
+
+## `stackweight agent scans`
+
+```text
+stackweight agent scans list [--json] [--project ID] [--url URL] [--ca-bundle FILE] [--allow-http]
+stackweight agent scans rename SCAN [NAME] [--reset] [--project ID] [--url URL] [--ca-bundle FILE] [--allow-http]
+stackweight agent scans delete SCAN [--yes] [--project ID] [--url URL] [--ca-bundle FILE] [--allow-http]
+```
+
+Manage the project's scans with the agent key. Connection settings and the key are found
+as for `agent scan`.
+
+| Command | Key scope | Does |
+|---|---|---|
+| `list` | `results.read` | Prints one line per scan, newest first: number, name, status, source, resources, when (UTC) and id. `--json` prints the list as JSON |
+| `rename SCAN NAME` | `scans.manage` | Sets the display name (up to 200 characters). `--reset` removes it, so the scan shows as `Scan #N` again |
+| `delete SCAN` | `scans.manage` | Deletes the scan with its scenarios and results. Asks first on a terminal; outside one (CI) it needs `--yes`. Scans edited from it are kept |
+
+`SCAN` is a scan id, or the scan's number in the project (`4` or `#4`); a number is looked
+up with `list`, so it also needs `results.read`. A key without the scope a command needs
+gets exit code 3 and a message naming the scope. Exit codes as for `agent scan`.
 
 ## Exit codes
 
