@@ -122,6 +122,10 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Fixed
 
+- The release built the arm64 images under QEMU emulation, and `pnpm install` crashed there
+  with "Illegal instruction". Each platform now builds on its own native runner, and the
+  image check on main builds arm64 too.
+
 - Traffic from an instance to a regional service through a NAT gateway in another zone (S3
   uploads, CloudWatch Logs) now pays the cross-zone leg to the gateway. The shop stack missed
   $11.47 a month.

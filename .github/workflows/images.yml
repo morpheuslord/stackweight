@@ -1,7 +1,7 @@
 name: Container images
 
 # Builds the server and web images on pull requests and on main, then runs the compose smoke
-# test against them. Nothing is pushed here: release.yml publishes images on version tags.
+# test against them, on amd64 and arm64. Nothing is pushed here: release.yml publishes images on version tags.
 
 on:
   push:
@@ -18,8 +18,18 @@ concurrency:
 
 jobs:
   build:
-    name: Build images and run the compose smoke test
-    runs-on: ubuntu-latest
+    name: Build images and run the compose smoke test (${{ matrix.arch }})
+    # Both platforms build natively, as the release does, so an arm64-only failure shows up
+    # on main before a version tag.
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,8 +44,8 @@ jobs:
           tags: stackweight-server:smoke
           load: true
           push: false
-          cache-from: type=gha,scope=server
-          cache-to: type=gha,scope=server,mode=max
+          cache-from: type=gha,scope=server-${{ matrix.arch }}
+          cache-to: type=gha,scope=server-${{ matrix.arch }},mode=max
       - name: Build the web image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -44,8 +54,8 @@ jobs:
           tags: stackweight-web:smoke
           load: true
           push: false
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,scope=web,mode=max
+          cache-from: type=gha,scope=web-${{ matrix.arch }}
+          cache-to: type=gha,scope=web-${{ matrix.arch }},mode=max
       # The same Trivy gate as the release (release.yml), so a fixable HIGH or CRITICAL finding
       # shows up on main before a version tag fails on it. Findings are printed in the log.
       - name: Trivy scan of the server image
