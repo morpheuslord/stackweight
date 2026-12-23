@@ -3,10 +3,11 @@
 This page sets up Stackweight on one machine: a homelab server, a small VM or a NAS that runs
 Docker. Everything lives in `deploy/compose` in the repository.
 
-!!! warning "Early development"
-    There are no published images yet, so you build them from the repository (one command,
-    shown below). The web app talks to the API on the same origin; only the instance user
-    list in Instance administration is not served yet.
+!!! note "Images"
+    The compose file uses the signed images published for each release
+    (`ghcr.io/morpheuslord/stackweight-server` and `stackweight-web`, amd64 and arm64). You can
+    also build them from the repository (one command, shown below). The web app talks to the
+    API on the same origin.
 
 ## What runs
 

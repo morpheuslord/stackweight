@@ -19,9 +19,8 @@ which component saturates first. It reads infrastructure code without running it
 runs on your own hardware.
 
 !!! note "Status"
-    Stackweight is in early development and has no release yet. These pages describe what
-    is on the `main` branch today. Features that are designed but not built are labelled
-    as planned.
+    Stackweight 1.0.0 is the first stable release. These pages describe what is on the
+    `main` branch today. Features that are designed but not built are labelled as planned.
 
 ## What works today
 

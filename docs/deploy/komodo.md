@@ -27,7 +27,7 @@ Compared with the [Docker Compose guide](homelab.md) it is deliberately simple:
     | `LAN_HOST` | The host's LAN IP or LAN name, such as `192.168.1.20` |
     | `HTTP_PORT`, `HTTPS_PORT` | Host ports, `8080` and `8443` by default |
     | `POSTGRES_DIR`, `REDIS_DIR`, `UPLOADS_DIR`, `CADDY_DIR` | Host folders for data, `./data/...` next to the compose file by default |
-    | `STACKWEIGHT_VERSION` | Image tag, `1.0.0.dev6` |
+    | `STACKWEIGHT_VERSION` | Image tag, `1.0.0` |
     | `PRICING_REGIONS` | Optional. Leave it out (or `null`) for every region, the default; a JSON list such as `["ap-south-1"]` narrows the download. See [Prices](#prices) |
     | `GCP_PRICING_API_KEY` | Optional. A free Cloud Billing API key for Google Cloud prices. See [Prices](#prices) |
     | `CLOUDFLARE_TUNNEL_TOKEN` | The tunnel's token (see below). Not using Cloudflare? Delete the `cloudflared` service from the compose file |

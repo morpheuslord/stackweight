@@ -53,12 +53,12 @@ script's list and to the notices.
    and do not move the `latest` image tag.
 
    ```sh
-   git tag -s v1.0.0.dev6 -m "v1.0.0.dev6"
-   git push origin v1.0.0.dev6
+   git tag -s v1.0.0 -m "v1.0.0"
+   git push origin v1.0.0
    ```
 
 4. Approve the `pypi` environment deployment when the workflow asks.
-5. Check the result: `pip install stackweight==1.0.0.dev6 && stackweight --version`.
+5. Check the result: `pip install stackweight==1.0.0 && stackweight --version`.
 
 The workflow runs these jobs, and each one waits for the jobs it depends on:
 

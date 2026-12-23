@@ -84,13 +84,11 @@ not fully met yet are listed under [Open items](#open-items).
 | `dynamic_analysis_enable_assertions` | Met | Tests run with Python assertions enabled and Hypothesis health checks on |
 | `dynamic_analysis_fixed` | Met | Fuzz findings are fixed before commit (for example the extractor's header-offset errors) |
 
-## Open items
+## Release criteria
 
-What is not fully met today, and what meets it:
-
-| Criterion | What is missing | What meets it |
+| Criterion | Status | What meets it |
 |---|---|---|
-| `version_tags` | No release has been tagged | Push the first signed tag (`v1.0.0.dev1` or later) as described in `docs/RELEASING.md` |
-| `release_notes` | Met in form (`CHANGELOG.md` is human written and the release workflow publishes its section), but no release has shipped with notes yet | The first tagged release |
+| `version_tags` | Met | Signed tags from `v1.0.0.dev1` to `v1.0.0`, as described in `docs/RELEASING.md` |
+| `release_notes` | Met | `CHANGELOG.md` is human written and the release workflow publishes each release's section as its notes |
 
-Every other passing criterion is met by the repository as it is.
+Every passing criterion is met by the repository as it is.

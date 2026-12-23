@@ -249,7 +249,7 @@ otherwise.
 viewers: {india: 0.8, united_states: 0.12, europe: 0.08}
 ```
 
-Viewers outside the region's own place need prices downloaded by a release after 1.0.0.dev6,
+Viewers outside the region's own place need prices downloaded by 1.0.0 or later,
 which keeps every place's CloudFront prices in each region.
 
 ## Stored data over time
