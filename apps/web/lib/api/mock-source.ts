@@ -215,6 +215,7 @@ export const mockSource: ApiSource = {
         discounts: {},
         commitments: [],
         display_currency: "USD" as const,
+        estimate_month: 1,
       },
       mine: true,
     };
@@ -244,6 +245,20 @@ export const mockSource: ApiSource = {
       });
     const regions = Object.values(settings.default_regions ?? {});
     if (regions.some((r) => !REGION.test(r)))
+      throw new ApiError({
+        type: "about:blank",
+        title: "Unprocessable",
+        status: 422,
+        detail: "One of the settings is not valid.",
+      });
+    const month = settings.estimate_month;
+    const shares = Object.values(settings.viewers ?? {});
+    const total = shares.reduce((a, b) => a + b, 0);
+    if (
+      (month !== undefined && !(Number.isInteger(month) && month >= 1 && month <= 120)) ||
+      shares.some((v) => !(v >= 0 && v <= 1)) ||
+      (shares.length > 0 && Math.abs(total - 1) > 0.001)
+    )
       throw new ApiError({
         type: "about:blank",
         title: "Unprocessable",

@@ -3,7 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ProjectSettingsScreen } from "@/components/settings/ProjectSettingsScreen";
 import { deleteSubject } from "@/components/settings/DeleteProject";
-import { percentError, regionError, toSettings } from "@/components/settings/ProjectSettingsForm";
+import {
+  monthError,
+  percentError,
+  regionError,
+  toSettings,
+  viewerShares,
+} from "@/components/settings/ProjectSettingsForm";
 import { createHttpSource } from "@/lib/api/http-source";
 import { createApiClient } from "@/lib/api/client";
 import { mockProjects } from "@/lib/mocks/projects";
@@ -95,6 +101,25 @@ describe("project settings form", () => {
       discounts: { aws: "5" },
       commitments: [{ provider: "azure", kind: "reserved", coverage_percent: "50", term_years: 1 }],
     });
+  });
+
+  it("checks the month and turns viewer percentages into shares", () => {
+    expect(monthError("1")).toBeNull();
+    expect(monthError("0")).toMatch(/1 to 120/);
+    expect(monthError("2.5")).toMatch(/whole month/);
+    expect(viewerShares({})).toEqual({ viewers: null, error: null });
+    expect(viewerShares({ india: "70", europe: " 30 " })).toEqual({
+      viewers: { india: 0.7, europe: 0.3 },
+      error: null,
+    });
+    expect(viewerShares({ india: "70" }).error).toMatch(/add up to 70%/);
+    expect(viewerShares({ india: "-5" }).error).toMatch(/0 to 100/);
+    expect(
+      toSettings(false, { aws: "", azure: "", gcp: "" }, [], undefined, {
+        month: 6,
+        viewers: { india: 1 },
+      }),
+    ).toMatchObject({ estimate_month: 6, viewers: { india: 1 } });
   });
 
   it("saves through PATCH /projects/{id} with the settings body", async () => {

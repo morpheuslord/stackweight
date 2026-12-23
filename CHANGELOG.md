@@ -81,6 +81,13 @@ for Python packaging. The first development release is 1.0.0.dev1.
   (`eventual` by default, `strong` or `transactional`): half a unit per 4 KB for an
   eventually consistent read, one for a strong read, one per 1 KB for a write, twice that in a
   transaction, instead of one unit per call.
+
+- Project settings take the month to price and where the users are (shares per place); the
+  web settings page has fields for both, and the Inspector's cost summary says which month is
+  priced, where the users are, and which cheaper ways to pay the estimate found.
+- The pricing gaps page marks gaps 2, 4 to 11 and 13 as fixed and checks the shop stack
+  again: $2,772.03 a month for month 1, against $2,633.81 before.
+### Changed
 - When AWS or Google Cloud picks the zone of a resource (a database or cache in a multi-zone
   subnet group, a read replica with no zone), cross-zone transfer charges the expected share
   that crosses zones, marked as assumed, instead of showing the line as unpriced.

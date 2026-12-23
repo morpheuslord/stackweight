@@ -15,6 +15,7 @@ import type {
   GraphView,
   HiddenCost,
   LineItem,
+  PricingAlternative,
   PricingState,
   ResourceCost,
   ResourceLoad,
@@ -459,7 +460,34 @@ function estimateMock(
         .map((i) => mockNote(i.address, i.component_id, i.reason ?? undefined)),
       ...notes,
     ],
+    alternatives: mockAlternatives(items),
+    month: 1,
+    viewers: { india: 0.8, united_states: 0.12, europe: 0.08 },
   };
+}
+
+/** What the server would offer next to these lines: the cheaper CloudFront plan, if any. */
+function mockAlternatives(items: LineItem[]): PricingAlternative[] {
+  const cdn = items.filter(
+    (i) => i.address.startsWith("aws_cloudfront_distribution.") && i.category !== "hidden",
+  );
+  const address = cdn[0]?.address;
+  const current = cdn.reduce((s, i) => s + (i.monthly ?? 0), 0);
+  const plan = 200;
+  if (!address || current <= plan) return [];
+  return [
+    {
+      id: "aws.cloudfront_flat_rate.business",
+      address,
+      title: "CloudFront Business flat-rate plan",
+      monthly: plan,
+      replaces: current,
+      saving: current - plan,
+      explanation:
+        "125 million requests and 50 TB a month at a fixed price, origin transfer from AWS origins included, no overage charges.",
+      reference: "https://aws.amazon.com/cloudfront/pricing/",
+    },
+  ];
 }
 
 /** The server's plain note for a mock line item's gap (evaluation/explain.py wording). */

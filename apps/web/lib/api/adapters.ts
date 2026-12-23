@@ -415,6 +415,18 @@ export function toEstimate(e: ServerEstimate, notes: UnpricedNote[] = []): Estim
     },
     hidden,
     unpriced_notes: notes,
+    alternatives: e.alternatives.map((a) => ({
+      id: a.id,
+      address: a.address,
+      title: a.title,
+      monthly: num(a.monthly_usd) ?? 0,
+      replaces: num(a.replaces_usd) ?? 0,
+      saving: num(a.saving_usd) ?? 0,
+      explanation: a.explanation,
+      reference: a.reference,
+    })),
+    month: e.month,
+    viewers: e.viewers ?? null,
   };
 }
 

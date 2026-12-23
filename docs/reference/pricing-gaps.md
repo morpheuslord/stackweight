@@ -1,8 +1,9 @@
 # Pricing gaps
 
-This page lists where Stackweight's estimate can differ from what a provider would bill, as
-of 1.0.0.dev5. Each gap has a severity (how far it can move a typical estimate) and a
-proposed fix. The [pricing model](pricing-model.md) page explains the charges themselves.
+This page lists where Stackweight's estimate can differ from what a provider would bill. It
+was written for 1.0.0.dev5; each gap now says whether it is fixed and in which way. Each gap
+has a severity (how far it can move a typical estimate) and a fix. The
+[pricing model](pricing-model.md) page explains the charges themselves.
 
 Severity:
 
@@ -22,31 +23,40 @@ $ stackweight evaluate packages/core/tests/fixtures/stacks/terraform/aws_realist
     --definitions packages/core/tests/fixtures/definitions/aws_realistic.yaml --format json
 ```
 
-Stackweight gives **$2,633.81** a month (range $2,219.92 to $3,254.62). The hand check
-recomputes each quantity from the definition (50,000 daily users, 730 hours a month) and
-prices it with AWS's published on-demand rates for ap-south-1, applying the always-free
-allowances an existing account gets. It comes to **$2,636.22**, 0.1% above Stackweight.
-The totals agree only because two gaps of similar size cancel out: CloudFront's charge for
-data sent to the origin is missing (+$115) and the always-free allowances are not applied
-(-$128).
+The hand check recomputes each quantity from the definition (50,000 daily users, 730 hours a
+month) and prices it with AWS's published on-demand rates for ap-south-1, applying the
+always-free allowances an existing account gets. It comes to **$2,636.22**.
 
-| Line | Stackweight | Hand check | Difference | Why |
+With 1.0.0.dev5 Stackweight gave **$2,633.81**: the totals agreed only because two gaps of
+similar size cancelled out (CloudFront's origin transfer missing, +$115; the always-free
+allowances not applied, -$128). With the fixes on this page Stackweight gives
+**$2,772.03** a month (range $2,316.80 to $3,461.75) for month 1 of the stack. Line by line
+it now matches the hand check except for two things outside this page: the always-free
+allowances (gap 1, -$128 in the hand check) and two figures the definitions changed on
+purpose (the bucket grows by its uploads, and backups and archived logs are derived instead
+of given by hand).
+
+| Line | dev5 | Now | Hand check | Why it moved |
 | --- | ---: | ---: | ---: | --- |
-| CloudFront | $1,219.13 | $1,210.72 | +0.7% | Quantities match exactly: 8,743.5 GB out at $0.109 and 221.7 million HTTPS requests at $0.012 per 10,000. Stackweight leaves out the free 1 TB and 10 million requests (-$124) and the $0.160 per GB charge on 720 GB of uploads and request bodies sent to the origin (+$115). |
-| RDS primary (Multi-AZ) | $427.48 | $427.48 | 0% | $0.506 an hour (twice Single-AZ), 200 GB gp3 at $0.262 (twice $0.131), 60 GB backup at $0.095. The standby is inside this line, priced once; its derived node shows as free. |
-| RDS read replica | $210.89 | $210.89 | 0% | Single-AZ rates. Replication traffic is free. |
-| ElastiCache | $113.15 | $113.15 | 0% | One cache.m6g.large node, $0.155 an hour. |
-| 4 API instances | $339.08 | $347.89 | -2.5% | m6i.large $0.101 an hour, 30 GB gp3 root volume at $0.0912, NAT processing of their logs and S3 uploads. Missing: cross-zone transfer from the two zone-b instances to the zone-a NAT gateway for S3 and log traffic ($5.90), and cross-zone database and cache traffic (about $3, estimated: those operations carry no byte size). Their internet egress ($0.10) is inside the free 100 GB. |
-| 2 worker instances | $164.72 | $170.09 | -3.2% | c6i.large $0.085 an hour, 50 GB root volume. Missing: cross-zone transfer from worker 1 to the NAT gateway for its S3 reads ($5.57). Internet egress for mail calls ($0.20) is inside the free 100 GB. |
-| ALB | $45.50 | $45.50 | 0% | $17.45 hours, 3.55 LCUs (GB processed is the largest dimension) $20.75, two node addresses $7.30. Averaging LCUs over the month instead of per hour changes this by under 1% here. |
-| NAT gateway (hours) | $40.88 | $40.88 | 0% | Its 1,150 GB of processing ($64.42) is on the instances that send it. |
-| API log group | $40.21 | $36.86 | +9.1% | 59.3 GB ingested at $0.67. The free 5 GB per month is not applied. |
-| S3 | $27.88 | $27.88 | 0% | 900 GB at $0.025, 912,500 PUTs, 2.05 million GETs. Transfer to CloudFront is free. |
-| Elastic IP | $3.65 | $3.65 | 0% | $0.005 an hour. |
-| SQS (both queues) | $0.81 | $0.41 | +99% | 2.01 million requests; the first million each month is free. |
-| Worker log group | $0.41 | $0.41 | 0% | |
-| RDS master password secret | $0 | $0.40 | missing | `manage_master_user_password = true` creates a Secrets Manager secret. |
-| **Total** | **$2,633.81** | **$2,636.22** | **-0.1%** | |
+| CloudFront | $1,219.13 | $1,334.34 | $1,210.72 | +$115.21: the 720 GB of uploads and request bodies sent to the origin at $0.160 (gap 2). The hand check also takes off the free 1 TB and 10 million requests (-$124, gap 1). |
+| RDS primary (Multi-AZ) | $427.48 | $422.18 | $427.48 | +$0.40 for the Secrets Manager secret of `manage_master_user_password` (gap 11). -$5.70: backups are derived (gap 4): 200 GB plus 7 days of about 0.7 GB of writes is well inside the free allowance of the region's 400 GB of database storage, so $0 instead of the 60 GB the definitions used to give. |
+| RDS read replica | $210.89 | $210.89 | $210.89 | |
+| ElastiCache | $113.15 | $113.15 | $113.15 | |
+| 4 API instances | $339.08 | $348.08 | $347.89 | +$5.91: the zone-b instances' legs to the zone-a NAT gateway for S3 and log traffic (gap 5). +$3.11: database and cache calls carry assumed bytes (gap 6); the database and cache sit in one of two zones AWS picks, so half of it crosses zones. |
+| 2 worker instances | $164.72 | $170.33 | $170.09 | +$5.57: worker 1's leg to the NAT gateway for its S3 reads (gap 5); +$0.01 database calls (gap 6). |
+| ALB | $45.50 | $45.51 | $45.50 | Capacity units hour by hour (gap 9): 2,595.7 LCU-hours instead of 2,594.1. |
+| NAT gateway (hours) | $40.88 | $40.88 | $40.88 | |
+| API log group | $40.21 | $40.03 | $36.86 | Archived storage derived (gap 4): 59.3 GB a month kept 30 days at an assumed 15% compression, 8.8 GB instead of the 15 GB given. The hand check takes off the free 5 GB (gap 1). |
+| S3 | $27.88 | $41.80 | $27.88 | +$13.92: month 1 holds the starting 900 GB plus the month's 557 GB of originals and thumbnails (gap 4). The hand check priced the starting figure only. |
+| Elastic IP | $3.65 | $3.65 | $3.65 | |
+| SQS (both queues) | $0.81 | $0.81 | $0.41 | The first million requests are free (gap 1). |
+| Worker log group | $0.41 | $0.38 | $0.41 | Archived storage derived (gap 4). |
+| **Total** | **$2,633.81** | **$2,772.03** | **$2,636.22** | |
+
+Next to the total the estimate now offers two cheaper ways to pay, not counted in it
+(gaps 8 and 11): the **CloudFront Premium flat-rate plan** at $1,000 a month instead of
+$1,334.34 of pay-as-you-go lines (saving $334.34), and an **S3 gateway endpoint** that takes
+$60.92 of NAT processing off the gateway (plus the cross-zone legs to it).
 
 Checks asked for by the owner of the stack:
 
@@ -60,22 +70,12 @@ Checks asked for by the owner of the stack:
   on its own line, and origin fetches from the ALB and S3 to CloudFront are free, as AWS
   states. The only internet egress is 2.7 GB of mail and payment calls ($0.29, which the
   free 100 GB would cover).
-- **Cross-zone shows $0** (actually $0.03) because of two gaps below: flows that go through
-  a NAT gateway in another zone on their way to S3 or CloudWatch Logs get no cross-zone
-  leg, and database and cache operations carry no bytes. ALB to targets in another zone is
-  rightly free.
+- **Cross-zone** is now $14.58: $11.47 for the legs to the NAT gateway in the other zone and
+  $3.11 for database and cache calls. ALB to targets in another zone is rightly free.
 - **Tiers**: every quantity here falls in the first tier (CloudFront's first tier runs to
   10 TB).
 
-Two things outside the engine change the real bill a lot more than any gap above:
-
-- **CloudFront flat-rate plans.** This shop (222 million requests, 8.5 TB a month) fits the
-  Premium plan at $1,000 a month, which waives origin transfer. That would bring the total
-  to about $2,425.
-- **Tax.** An account billed in India pays 18% GST on top: about $3,110 a month.
-
-The cheapest fix in the stack itself: an S3 gateway endpoint (free) would take the 1,088 GB
-of S3 traffic off the NAT gateway and save about $72 a month (processing plus cross-zone).
+**Tax** stays outside the engine: an account billed in India pays 18% GST on top.
 
 **After the account-wide step (gaps 1 and 3, unreleased).** The same command gives
 **$2,506.00** (range $2,092.20 to $3,151.24). Six free allowance lines take off $127.81:
@@ -123,6 +123,8 @@ inside an organisation that already uses the allowance elsewhere).
 
 ### 2. CloudFront data sent to the origin is not priced (High for upload-heavy sites)
 
+**Fixed.** `bytes_in_per_s` on a distribution maps to `bytes_to_origin_per_month`, priced by a `data_to_origin` component (`transferType: CloudFront to Origin`); Azure Front Door prices its edge-to-origin meter the same way. The component is left out when no bytes go to the origin.
+
 `aws_cloudfront_distribution` prices data out to viewers and requests only. Request bodies
 and uploads (POST and PUT) that CloudFront forwards to the origin are charged per GB
 (`transferType: CloudFront to Origin`, $0.020 in the US to $0.160 in India). The shop's 720
@@ -158,6 +160,8 @@ range and is the natural place.
 
 ### 4. Stored data does not grow (High for stacks that keep what users upload)
 
+**Fixed.** The load gives `stored_bytes_growth_per_month` where `bytes_stored` lands, and the estimate prices month N (scenario `load_inputs.month`, `evaluate --month`, a project setting; 1 by default) as the starting `stored_bytes` plus N months of growth. Log groups without a figure store ingestion x months kept (up to N) x an assumed 15%; RDS and Aurora backups without a figure are a full copy plus daily written data x retention, less the region's free allowance, shared by need.
+
 S3, DynamoDB, log and backup storage use a fixed `stored_bytes` figure from the definition's
 `usage` block. The load engine already computes `storage_bytes` growth per month from
 `bytes_stored` operations, but no usage map turns it into a cost. The shop stores about 560
@@ -171,6 +175,8 @@ assumed value, shown as such); backups = changed data x retention, minus the fre
 of 100% of provisioned storage per region.
 
 ### 5. Cross-zone leg missing for flows through a NAT gateway to a regional service (Medium)
+
+**Fixed.** `Router` adds the source-to-via leg for every relation with `via`, `to` or not.
 
 `load/routing.py` adds a source-to-gateway flow for cross-zone pricing only when a relation
 has `via` and no `to` (internet traffic). A relation with both, such as S3 or CloudWatch
@@ -186,6 +192,8 @@ traffic will change.
 
 ### 6. Database, cache and service calls carry no bytes (Medium)
 
+**Fixed.** `bytes_each` works on any counted operation, and database, cache and queue calls default to 2 KiB (reads) or 1 KiB, marked as assumed. When the provider picks a resource's zone, cross-zone transfer charges the expected share that crosses zones, also marked as assumed.
+
 `db_read`, `db_write`, `cache_read` and `cache_write` are counts. With no byte size they make
 no flow, so cross-zone transfer between app servers and a database or cache in another zone
 is never priced, and NAT processing for calls to managed services is missed. For chatty
@@ -198,6 +206,8 @@ assumed values, so cross-zone and NAT rules can price them.
 
 ### 7. Serverless compute-seconds are not derived from load (Medium)
 
+**Fixed.** Functions get `avg_duration_ms` from their invocations' `latency_ms` (rounded up to 1 ms) or the `function_ms` routed to them; Cloud Run gets `instance_seconds_per_month` from its requests' time shared by an assumed quarter of `max_instance_request_concurrency`.
+
 Lambda GB-seconds read `avg_duration_ms` and Cloud Run reads `instance_seconds_per_month`
 from manual usage figures, even though actions declare `latency_ms` and `cpu_ms`. A
 definition that routes work to a function prices its requests but not its duration.
@@ -207,6 +217,8 @@ rate), rounded up to 1 ms for Lambda, and to request-based instance seconds for 
 and Azure Functions, with a concurrency factor for Cloud Run.
 
 ### 8. CloudFront flat-rate plans are not offered (Medium)
+
+**Fixed.** The catalog's `aws/plans.yaml` holds the plans with their source; the estimate lists the cheapest plan the usage fits under `alternatives` with its saving, outside the totals.
 
 Pay-as-you-go is the only CloudFront model. For many sites a flat-rate plan (Pro $15,
 Business $200, Premium $1,000) is cheaper and has no overage charge; for the shop it is
@@ -218,6 +230,8 @@ allowances cover its requests and data, and show the cheapest as an alternative 
 their source.
 
 ### 9. Load balancer capacity units are averaged over the month (Low to Medium)
+
+**Fixed** for the hourly sum and new connections: each hour of the time profile takes its largest dimension (load figures follow the hour, figures given by hand stay fixed), and new connections default to one per ten requests. Not done: counting rule evaluations beyond the first ten from the listener rules.
 
 `aws.lb_capacity_units` takes the largest dimension of the monthly average. AWS bills each
 hour on that hour's largest dimension, so spiky traffic costs more than the average. The
@@ -232,6 +246,8 @@ give it.
 
 ### 10. DynamoDB request units count operations, not units (Medium for DynamoDB stacks)
 
+**Fixed.** Request units follow item size (`bytes_each` or the 2 KiB / 1 KiB default) and the relation's `consistency` (`eventual`, `strong`, `transactional`).
+
 `db_read_per_s` maps to read request units one to one. A read unit covers 4 KB (strongly
 consistent) or 8 KB (eventually consistent, half a unit per 4 KB); a write unit covers 1 KB.
 Large items or transactional writes (two units each) are underestimated.
@@ -241,6 +257,8 @@ compute units as `ceil(size / 4 KB)` per read and `ceil(size / 1 KB)` per write,
 transactions.
 
 ### 11. Small charges implied by configuration (Low)
+
+**Fixed** for the RDS-managed secret, the backup allowance (gap 4), CloudWatch metric and composite alarms, the Infrequent Access log class, and an S3 gateway endpoint offered as an alternative. Not done: a Valkey alternative for ElastiCache.
 
 - `manage_master_user_password = true` on RDS creates a Secrets Manager secret ($0.40 a month
   plus calls).
@@ -270,6 +288,8 @@ model page say what a 28, 30 or 31-day month changes.
 quantities read the month length from one place.
 
 ### 13. Edge geography follows the stack's region (Low to High)
+
+**Fixed.** Definitions, scenarios and project settings can give `viewers` (shares per place); CloudFront prices data out, requests and origin transfer per edge geography. Snapshots now hold every geography's edge rows in each region.
 
 CloudFront and Front Door prices depend on where viewers are, not where the origin is. The
 catalog prices a distribution with the edge geography of the stack's region (India for

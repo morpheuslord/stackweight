@@ -331,9 +331,22 @@ The project settings page holds, under Estimates and uploads:
   Stackweight looks up.
 - Commitments: savings plans or reserved capacity, each with a provider, a coverage
   percentage and a one or three year term.
+- The month of the stack's life to price (1 by default). Buckets, tables and logs that keep
+  what users upload hold their starting figure plus that many months of growth, so later
+  months cost more. A scenario's own month (`load_inputs.month`) wins.
+- Where the users are, as a percentage per place (United States, Europe, India and so on)
+  adding up to 100. A CDN prices data out, requests and uploads by the place it serves each
+  viewer from. Leave every field blank when the users are near the stack's region. A
+  scenario's own `load_inputs.viewers` wins over the project's, and the project's over the
+  definition set's `viewers`.
 
 Discounts and commitments apply to the project's estimates as adjustments next to the list
 price. Viewers and editors see the values but cannot change them.
+
+The Inspector's cost summary says which month is priced and where the users are, under
+"What this price assumes", and lists cheaper ways to pay under "Cheaper ways to pay": a
+CloudFront flat-rate plan the usage fits, or an S3 gateway endpoint where S3 traffic pays NAT
+processing, each with what it would save. Those savings are not in the total.
 
 ## The definitions script editor
 

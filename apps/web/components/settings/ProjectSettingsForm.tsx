@@ -62,6 +62,62 @@ export function regionError(text: string): string | null {
   return "Use the provider's region name in lowercase, for example ap-south-1.";
 }
 
+/** Where viewers can be, as the server names them; a CDN prices each one at its own rates. */
+export const VIEWER_GEOGRAPHIES: { id: string; label: string }[] = [
+  { id: "united_states", label: "United States" },
+  { id: "canada", label: "Canada" },
+  { id: "europe", label: "Europe" },
+  { id: "india", label: "India" },
+  { id: "japan", label: "Japan" },
+  { id: "australia", label: "Australia" },
+  { id: "asia_pacific", label: "Rest of Asia Pacific" },
+  { id: "middle_east", label: "Middle East" },
+  { id: "south_africa", label: "Africa" },
+  { id: "south_america", label: "South America" },
+];
+
+/** The latest month of a stack's life the server prices. */
+export const MAX_MONTH = 120;
+
+/** Returns an error sentence for the month field, or null when it is valid. */
+export function monthError(text: string): string | null {
+  const n = Number(text.trim());
+  if (!Number.isInteger(n) || n < 1 || n > MAX_MONTH) {
+    return `Enter a whole month from 1 to ${String(MAX_MONTH)}.`;
+  }
+  return null;
+}
+
+/**
+ * Turns the viewer percentages into shares that add up to 1, or null when every field is
+ * blank (viewers are near the stack's region). The error says what to fix.
+ */
+export function viewerShares(text: Record<string, string>): {
+  viewers: Record<string, number> | null;
+  error: string | null;
+} {
+  const shares: Record<string, number> = {};
+  let total = 0;
+  for (const { id } of VIEWER_GEOGRAPHIES) {
+    const t = (text[id] ?? "").trim();
+    if (t === "") continue;
+    const n = Number(t);
+    if (!Number.isFinite(n) || n < 0 || n > 100) {
+      return { viewers: null, error: "Each share is a percentage from 0 to 100." };
+    }
+    if (n > 0) shares[id] = n / 100;
+    total += n;
+  }
+  if (Object.keys(shares).length === 0) return { viewers: null, error: null };
+  if (Math.abs(total - 100) > 0.1) {
+    return {
+      viewers: null,
+      error: `The shares add up to ${String(Math.round(total * 10) / 10)}%; they must add up to 100%.`,
+    };
+  }
+  return { viewers: shares, error: null };
+}
+
 /** The server keeps at most this many commitments per project. */
 export const MAX_COMMITMENTS = 20;
 
@@ -88,6 +144,7 @@ export function toSettings(
   discounts: Record<Provider, string>,
   commitments: CommitmentRow[],
   regions: Record<Provider, string> = { aws: "", azure: "", gcp: "" },
+  estimate?: { month: number; viewers: Record<string, number> | null },
   freeAllowances = true,
 ): Partial<ProjectSettings> {
   const kept: Record<string, string> = {};
@@ -99,6 +156,7 @@ export function toSettings(
     if (r !== "") defaults[id] = r;
   }
   return {
+    ...(estimate ? { estimate_month: estimate.month, viewers: estimate.viewers } : {}),
     retain_uploads: retain,
     apply_free_allowances: freeAllowances,
     default_regions: defaults,
@@ -144,6 +202,12 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
       term: c.term_years,
     })),
   );
+  const [month, setMonth] = useState(String(initial.estimate_month));
+  const [viewerText, setViewerText] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      Object.entries(initial.viewers ?? {}).map(([k, v]) => [k, String(Math.round(v * 1000) / 10)]),
+    ),
+  );
   const [tried, setTried] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -155,7 +219,11 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
     PROVIDERS.map(({ id }) => [id, regionError(regions[id])]),
   ) as Record<Provider, string | null>;
   const nameError = name.trim() === "" ? "Enter a name." : null;
+  const monthProblem = monthError(month);
+  const viewers = viewerShares(viewerText);
   const invalid =
+    monthProblem !== null ||
+    viewers.error !== null ||
     Object.values(discountErrors).some(Boolean) ||
     Object.values(regionErrors).some(Boolean) ||
     nameError !== null ||
@@ -172,7 +240,14 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
     e.preventDefault();
     setTried(true);
     if (invalid || !canEdit) return;
-    const settings = toSettings(retain, discounts, rows, regions, freeAllowances);
+    const settings = toSettings(
+      retain,
+      discounts,
+      rows,
+      regions,
+      { month: Number(month.trim()), viewers: viewers.viewers },
+      freeAllowances,
+    );
     const renamed = name.trim() !== project.name;
     void (async () => {
       try {
@@ -290,6 +365,71 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
             Catalog prices are in US dollars. Other currencies need an exchange rate source, which
             the server does not have yet.
           </p>
+        </div>
+      </fieldset>
+
+      <fieldset className="sheet flex flex-col gap-3 overflow-hidden px-[18px] pb-[18px] [&>*:not(legend)]:clear-both">
+        <legend className="float-left mb-4 w-full border-b border-line px-[18px] py-3.5 text-h3 font-semibold text-ink">
+          Estimate
+        </legend>
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <Field
+            label="Month of the stack's life"
+            hint="Stored data is what it holds at the start plus this many months of growth."
+            error={show(monthProblem)}
+          >
+            {({ id, describedBy, invalid: bad }) => (
+              <Input
+                id={id}
+                inputMode="numeric"
+                aria-describedby={describedBy}
+                aria-invalid={bad}
+                disabled={!canEdit}
+                value={month}
+                onChange={(e) => {
+                  change();
+                  setMonth(e.target.value);
+                }}
+              />
+            )}
+          </Field>
+          <p className="text-caption text-ink-3 sm:mt-6">
+            Month 1 prices the first month. Buckets, tables and logs that keep what users upload
+            cost more each month; a scenario can price another month.
+          </p>
+        </div>
+        <div className="border-t border-line pt-4">
+          <p className="font-medium text-ink">Where your users are (%)</p>
+          <p className="max-w-[68ch] text-caption text-ink-3">
+            A CDN charges by the place it serves each viewer from. Leave every field blank when the
+            users are near the stack&apos;s region. Shares must add up to 100%; a scenario or a
+            definition set can say otherwise.
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-5">
+            {VIEWER_GEOGRAPHIES.map(({ id, label }) => (
+              <Field key={id} label={label}>
+                {({ id: inputId, describedBy }) => (
+                  <Input
+                    id={inputId}
+                    inputMode="decimal"
+                    placeholder="0"
+                    aria-describedby={describedBy}
+                    disabled={!canEdit}
+                    value={viewerText[id] ?? ""}
+                    onChange={(e) => {
+                      change();
+                      setViewerText((v) => ({ ...v, [id]: e.target.value }));
+                    }}
+                  />
+                )}
+              </Field>
+            ))}
+          </div>
+          {tried && viewers.error ? (
+            <p role="alert" className="mt-2 text-caption font-medium text-error">
+              {viewers.error}
+            </p>
+          ) : null}
         </div>
       </fieldset>
 

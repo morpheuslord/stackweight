@@ -29,8 +29,16 @@ checklist for a change.
 3. Add edge rules for attributes that place the resource in a subnet, network or security
    group.
 4. For every usage key, add a usage mapping for the type or an entry in
-   `manual_usage_keys.yaml`.
+   `manual_usage_keys.yaml`. A component that reads a figure only some stacks have (data a
+   CDN sends to the origin) lists it in `usage_keys` with `skip_without_usage: true`, so it
+   is left out rather than unpriced; a figure read with `has()` goes in
+   `optional_usage_keys`.
 5. Run the checks below.
+
+Catalog files hold price selectors, never prices. The one exception is `plans.yaml`: flat-rate
+plans are in no price list, so each plan keeps its published monthly price, its limits per
+usage key, the components it replaces and its source page. The estimate shows a plan only
+as an alternative next to the total.
 
 ## Checks
 

@@ -273,6 +273,7 @@ class Evaluations:
                 does not fit it.
         """
         _, stack = await self.stack_of(scan)
+        spec = await self.with_project_defaults(scan, spec)
         adjustments = await self.adjustments_for(scan, spec)
         inputs = await evaluation_inputs(self.db, scan, spec)
         if uses_processes(self.executor):
@@ -303,6 +304,26 @@ class Evaluations:
             raise EvaluationInputError("the scan has no parsed stack")
         return record.id, ParsedStack.model_validate(record.document)
 
+    async def with_project_defaults(self, scan: Scan, spec: ScenarioSpec) -> ScenarioSpec:
+        """Return ``spec`` with the project's month and viewers where the scenario sets none.
+
+        The scenario's own values win; a project's viewers also come before the definition
+        set's, as the project's view of where its users are.
+        """
+        inputs = spec.load_inputs
+        if inputs.month is not None and inputs.viewers is not None:
+            return spec
+        project = await self.db.get(Project, scan.project_id)
+        settings = ProjectSettings.of(project.settings if project else None)
+        update: dict[str, object] = {}
+        if inputs.month is None and settings.estimate_month != 1:
+            update["month"] = settings.estimate_month
+        if inputs.viewers is None and settings.viewers is not None:
+            update["viewers"] = settings.viewers
+        if not update:
+            return spec
+        return spec.model_copy(update={"load_inputs": inputs.model_copy(update=update)})
+
     async def adjustments_for(self, scan: Scan, spec: ScenarioSpec) -> PricingAdjustments:
         """Return the scenario's pricing adjustments, or the project's defaults."""
         if spec.pricing is not None:
@@ -332,6 +353,7 @@ class Evaluations:
         progress goes to ``progress`` when given; the caller publishes the final event.
         """
         stack_id, stack = await self.stack_of(scan)
+        spec = await self.with_project_defaults(scan, spec)
         adjustments = await self.adjustments_for(scan, spec)
         providers = {r.provider for r in stack.resources} | {
             r.provider for r in spec.added_resources

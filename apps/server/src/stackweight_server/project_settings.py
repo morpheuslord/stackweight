@@ -6,7 +6,10 @@ import uuid
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+
+from stackweight.load.drivers import MAX_MONTH
+from stackweight.pricing.edge import check_viewers
 
 Provider = Literal["aws", "azure", "gcp"]
 Percent = Annotated[Decimal, Field(ge=0, le=100)]
@@ -51,6 +54,11 @@ class ProjectSettings(BaseModel):
             (CloudFront's first 1 TB, the first 100 GB of internet egress and so on) once per
             account, as negative line items. Turn off when the cloud account already uses
             them for something else.
+        estimate_month: Which month of the stack's life scenarios price when they do not
+            say: stored data is the starting figure plus that many months of growth.
+        viewers: Where the project's users are, as a share per edge geography adding up to
+            1, for scenarios and definitions that do not say; ``None`` means near the
+            stack's region.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -62,6 +70,10 @@ class ProjectSettings(BaseModel):
     default_regions: dict[Provider, Region] = Field(default_factory=dict)
     display_currency: DisplayCurrency = "USD"
     apply_free_allowances: bool = True
+    estimate_month: int = Field(default=1, ge=1, le=MAX_MONTH)
+    viewers: Annotated[
+        dict[str, Annotated[float, Field(ge=0, le=1)]] | None, AfterValidator(check_viewers)
+    ] = None
 
     @classmethod
     def of(cls, raw: dict[str, Any] | None) -> ProjectSettings:

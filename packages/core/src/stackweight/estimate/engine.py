@@ -159,7 +159,8 @@ class EstimateEngine:
         Returns:
             The estimate.
         """
-        derived = derive_usage(graph, usage, context or UsageContext())
+        context = context or UsageContext()
+        derived = derive_usage(graph, usage, context)
         usage, assumed = derived.usage, derived.assumed
         components: list[PricedComponent] = []
         states: dict[str, ResourceState] = {}
@@ -204,6 +205,8 @@ class EstimateEngine:
         return Estimate(
             line_items=line_items,
             alternatives=offered,
+            month=context.month,
+            viewers=dict(context.viewers) if context.viewers else None,
             resource_states=states,
             resource_reasons=reasons,
             totals=totals,

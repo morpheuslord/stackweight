@@ -50,6 +50,7 @@ const out: Schema<"ProjectOut"> = {
     discounts: {},
     commitments: [],
     display_currency: "USD",
+    estimate_month: 1,
   },
   my_role: "viewer",
   my_permissions: ["project.read", "scan.read"],

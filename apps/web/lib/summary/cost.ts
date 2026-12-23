@@ -6,6 +6,20 @@ import { listOf, plain, plural, type Point, type Sentence, type Summary } from "
 
 const TOP = 5;
 
+/** How the summary names each viewer geography. */
+const GEOGRAPHY: Record<string, string> = {
+  united_states: "the United States",
+  canada: "Canada",
+  europe: "Europe",
+  india: "India",
+  japan: "Japan",
+  australia: "Australia",
+  asia_pacific: "the rest of Asia Pacific",
+  middle_east: "the Middle East",
+  south_africa: "Africa",
+  south_america: "South America",
+};
+
 /** Groups unpriced notes by their sentence, so one reason names every resource it covers. */
 function byReason(
   notes: UnpricedNote[],
@@ -136,6 +150,45 @@ export function costSummary(view: GraphView, evaluation: Evaluation): Summary {
       ],
     });
   }
+  const offers = est.alternatives.filter((a) => known.has(a.address));
+  if (offers.length) {
+    const saved = offers.reduce((s, a) => s + a.saving, 0);
+    sections.push({
+      title: `Cheaper ways to pay, up to ${money(saved)} a month less`,
+      points: offers.map((a) => ({
+        text: [
+          `${a.title} for `,
+          ...named(view, a.address),
+          `: ${money(a.monthly)} a month instead of ${money(a.replaces)}, saving ${money(a.saving)}. `,
+          a.explanation,
+          " Not in the total above.",
+        ],
+      })),
+    });
+  }
+
+  const assumes: Point[] = [
+    {
+      text: [
+        est.month > 1
+          ? `Month ${String(est.month)} of the stack: stored data is what it held at the start plus ${String(est.month)} months of growth.`
+          : "Month 1 of the stack: stored data is what it holds at the start plus one month of growth. Later months cost more where data is kept.",
+      ],
+    },
+  ];
+  const viewers = Object.entries(est.viewers ?? {})
+    .filter(([, v]) => v > 0)
+    .sort((a, b) => b[1] - a[1]);
+  assumes.push({
+    text: viewers.length
+      ? [
+          "Users: ",
+          plain(listOf(viewers.map(([g, v]) => [`${percent(v)} in ${GEOGRAPHY[g] ?? g}`]))),
+          ". The CDN prices each place at its own rates.",
+        ]
+      : ["Users are near the stack's region, so the CDN is priced at that region's rates."],
+  });
+  sections.push({ title: "What this price assumes", points: assumes });
 
   const reasons = byReason(est.unpriced_notes.filter((n) => known.has(n.address)));
   if (reasons.length) {

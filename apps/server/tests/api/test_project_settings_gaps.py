@@ -150,3 +150,35 @@ async def test_mine_is_created_or_directly_granted(app: FastAPI) -> None:
     async with client_for(app, world.admin) as http:
         listed = {p["slug"]: p["mine"] for p in (await http.get(base)).json()}
     assert listed == {"admin-made": True, "by-team": True, "granted": True, "member-made": False}
+
+
+async def test_estimate_month_and_viewers_settings(app: FastAPI, tmp_path: Path) -> None:
+    world = await build_project_world(app)
+    url = f"/api/v1/projects/{world.project.id}"  # type: ignore[union-attr]
+    scan, _ = await stored_scan(app, world.project, parsed_stack(tmp_path))  # type: ignore[arg-type]
+    evaluate = f"/api/v1/scans/{scan.id}/evaluate"
+    async with client_for(app, world.maintainer) as http:
+        fresh = (await http.get(url)).json()["settings"]
+        assert fresh["estimate_month"] == 1
+        assert fresh["viewers"] is None
+        before = (await http.post(evaluate, json={})).json()["input_hash"]
+        ok = await http.patch(
+            url,
+            json={"settings": {"estimate_month": 12, "viewers": {"india": 0.7, "europe": 0.3}}},
+        )
+        assert ok.status_code == 200, ok.text
+        assert ok.json()["settings"]["estimate_month"] == 12
+        assert ok.json()["settings"]["viewers"] == {"india": 0.7, "europe": 0.3}
+        after = (await http.post(evaluate, json={})).json()["input_hash"]
+        # A scenario's own month wins over the project's.
+        own = await http.post(evaluate, json={"load_inputs": {"month": 3}})
+        assert own.status_code == 200, own.text
+        for bad in (
+            {"estimate_month": 0},
+            {"estimate_month": 121},
+            {"viewers": {"india": 0.5}},
+            {"viewers": {"mars": 1.0}},
+        ):
+            assert (await http.patch(url, json={"settings": bad})).status_code == 422, bad
+    assert before != after
+    assert own.json()["input_hash"] not in (before, after)

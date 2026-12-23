@@ -250,6 +250,7 @@ export function evaluationOut(totalUsd: string, dbUsd: string): Schema<"Evaluati
       snapshot_ids: { aws: "snap-1" },
       display: null,
       alternatives: [],
+      month: 1,
     },
     load: null,
     sweep: null,

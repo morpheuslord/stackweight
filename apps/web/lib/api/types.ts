@@ -193,6 +193,24 @@ export interface Estimate {
   hidden: HiddenCost[];
   /** One note per unpriced line item, and per unpriced resource without items. */
   unpriced_notes: UnpricedNote[];
+  /** Cheaper ways to pay for some lines (a flat-rate plan, a free endpoint); not in the total. */
+  alternatives: PricingAlternative[];
+  /** The month of the stack's life priced: stored data is its start plus this many months of growth. */
+  month: number;
+  /** Where the users are, as a share per edge geography; null when near the stack's region. */
+  viewers: Record<string, number> | null;
+}
+
+/** Another way to pay for part of a resource's bill, with what it would save. */
+export interface PricingAlternative {
+  id: string;
+  address: string;
+  title: string;
+  monthly: number;
+  replaces: number;
+  saving: number;
+  explanation: string;
+  reference: string;
 }
 
 /* ---------- Load (section 10.4) ---------- */

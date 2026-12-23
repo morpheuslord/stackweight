@@ -235,6 +235,10 @@ class Estimate(_Model):
         display: The total in the display currency, when one is set.
         alternatives: Cheaper ways to pay for some lines (a flat-rate plan, a free gateway
             endpoint), with the saving; not in the totals.
+        month: The month of the stack's life priced: stored data is its starting figure plus
+            that many months of growth.
+        viewers: Where the users are, as shares per edge geography, when a definition set or
+            scenario says; ``None`` when they are near the stack's region.
     """
 
     line_items: list[LineItem]
@@ -246,6 +250,8 @@ class Estimate(_Model):
     snapshot_ids: dict[str, str]
     display: DisplayTotal | None = None
     alternatives: list[Alternative] = []
+    month: int = 1
+    viewers: dict[str, float] | None = None
 
 
 ZERO = Decimal(0)

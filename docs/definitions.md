@@ -127,10 +127,35 @@ operation's full rate.
 | `replicate_to` | Targets that receive a copy of every unit, such as a database standby |
 | `miss_ratio`, `miss_to` | The fraction that misses a cache or CDN and where it goes (set both) |
 | `via` | Gateways the traffic passes through, such as a NAT gateway (targets, as for `to`) |
-| `bytes_each` | Bytes each unit carries through `via` |
+| `bytes_each` | Bytes each unit of a counted operation moves, request and answer together |
+| `consistency` | For `db_read` and `db_write` on a store billed by request units (DynamoDB): `eventual` (default), `strong` or `transactional` |
 | `actions` | Only these actions' units take this relation (see below) |
 
 A relation needs `to`, `via` or both. `then`, `replicate_to` and `miss_to` need `to`.
+
+Counted operations carry bytes on their first hop, so cross-zone transfer and NAT processing
+are priced. `bytes_each` sets the size; without it, database, cache and queue calls use an
+assumed size and their lines are marked as assumed:
+
+| Operation | Assumed bytes each |
+|---|---|
+| `db_read` | 2 KiB (a small query and a row or two back) |
+| `db_write`, `cache_read`, `cache_write`, `queue_message` | 1 KiB |
+
+Set `bytes_each` when the application moves more, such as large result sets or cached pages.
+Replication to a standby or replica (`replicate_to`) is the store's own traffic and makes no
+flow. A relation with `via` and `to` (S3 through a NAT gateway) also pays the leg from the
+source to the gateway when they are in different zones.
+
+DynamoDB counts request units from the same size: an eventually consistent read is half a
+unit per 4 KB of item, a strong read one, a write one per 1 KB, and a transaction doubles
+either. A 9 KiB item read eventually consistently is 1.5 read units.
+
+Serverless time follows the load: a function's duration is each action's `latency_ms`
+(rounded up to whole milliseconds) per invocation, or the `function_ms` routed to it, and a
+Cloud Run service bills its requests' time shared by the requests an instance serves at once
+(assumed a quarter of `max_instance_request_concurrency`). Give `avg_duration_ms` or
+`instance_seconds_per_month` under `usage` when you know them.
 
 `miss_to` is a target, or a hop with its own `split` and `then`, for misses that travel on:
 
@@ -210,10 +235,41 @@ time_profile: [0.60, 0.35, 0.22, 0.15, 0.12, 0.15, 0.30, 0.55, 0.86, 1.05, 1.10,
                1.25, 1.25, 1.10, 1.05, 1.10, 1.25, 1.50, 1.85, 2.10, 2.15, 1.70, 1.10]
 ```
 
+## Where the users are
+
+`viewers` gives the share of users per place, adding up to 1. A CDN prices data out,
+requests and data sent to the origin by the edge location that serves each viewer, so
+CloudFront gets one line per place. Places: `united_states`, `canada`, `europe`, `india`,
+`japan`, `australia`, `asia_pacific` (the rest of Asia Pacific), `middle_east`,
+`south_africa` (Africa) and `south_america`. Without `viewers`, every viewer is near the
+stack's region. A scenario (`load_inputs.viewers`) or the project settings can say
+otherwise.
+
+```yaml
+viewers: {india: 0.8, united_states: 0.12, europe: 0.08}
+```
+
+Viewers outside the region's own place need prices downloaded by a release after 1.0.0.dev6,
+which keeps every place's CloudFront prices in each region.
+
+## Stored data over time
+
+`bytes_stored` operations grow what a bucket, table or file system keeps. The estimate prices
+month 1 of the stack unless a scenario (`load_inputs.month`, `stackweight evaluate --month`)
+or the project settings say another: stored data is the starting `stored_bytes` figure
+under `usage` plus that many months of growth. Two stores are worked out when no figure is
+given:
+
+- **CloudWatch log groups** keep what they ingest each month for `retention_in_days` (for
+  ever when 0), up to the priced month, compressed to an assumed 15% of the ingested size.
+- **RDS and Aurora backups** keep a full copy plus each day's written data for
+  `backup_retention_period` days. AWS gives free backup storage up to the database storage
+  provisioned in the region; only what the region's backups need beyond that is charged.
+
 ## Usage figures
 
-Some costs depend on figures that requests and bytes do not give: bytes stored, backups,
-a load balancer's open connections. `usage` gives them for the resources a target matches:
+Some costs depend on figures that requests and bytes do not give: what a bucket holds when
+the estimate starts, a load balancer's open connections. `usage` gives them for the resources a target matches:
 
 ```yaml
 usage:
@@ -226,7 +282,11 @@ usage:
 Keys are the usage keys of the cost models (see the catalog reference); sizes such as
 `900GiB` are bytes, and keys that end in `_per_s` are per second. A figure here replaces the
 load's figure for the same resource and key, and stays the same at every scale of a load
-sweep. Figures given by hand (`stackweight evaluate --usage`) replace both.
+sweep and every hour of the time profile. Figures given by hand (`stackweight evaluate
+--usage`) replace both. A load balancer's capacity units are worked out hour by hour: each
+hour takes its largest dimension, with load figures following the time profile and these
+figures staying as given. Without `new_connections_per_s`, the load balancer's requests
+open one new connection per ten requests (assumed).
 
 ## Checking a definition set
 

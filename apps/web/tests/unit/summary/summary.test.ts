@@ -171,6 +171,42 @@ describe("costSummary", () => {
     );
   });
 
+  it("says which month and where the users are, and offers cheaper ways to pay", () => {
+    expect(section(s, /assumes/)).toEqual([
+      "Month 1 of the stack: stored data is what it holds at the start plus one month of growth. Later months cost more where data is kept.",
+      "Users: 80% in India, 12% in the United States and 8% in Europe. The CDN prices each place at its own rates.",
+    ]);
+    const later: Evaluation = {
+      ...evaluation,
+      estimate: {
+        ...evaluation.estimate,
+        month: 12,
+        viewers: null,
+        alternatives: [
+          {
+            id: "aws.cloudfront_flat_rate.business",
+            address: "aws_cloudfront_distribution.media",
+            title: "CloudFront Business flat-rate plan",
+            monthly: 200,
+            replaces: 325,
+            saving: 125,
+            explanation: "A fixed price.",
+            reference: "https://aws.amazon.com/cloudfront/pricing/",
+          },
+        ],
+      },
+    };
+    const t = costSummary(graph, later);
+    expect(section(t, /assumes/)[0]).toMatch(/^Month 12 of the stack: .* 12 months of growth/);
+    expect(section(t, /assumes/)[1]).toMatch(/near the stack's region/);
+    expect(t.sections.find((x) => /Cheaper/.test(x.title))?.title).toBe(
+      "Cheaper ways to pay, up to $125 a month less",
+    );
+    expect(section(t, /Cheaper/)[0]).toBe(
+      "CloudFront Business flat-rate plan for cdn (CDN): $200 a month instead of $325, saving $125. A fixed price. Not in the total above.",
+    );
+  });
+
   it("says why each unpriced item has no price, from the API's reasons", () => {
     expect(section(s, /Not priced/)).toEqual([
       "waf (web firewall): Stackweight does not price this kind of resource yet.",
