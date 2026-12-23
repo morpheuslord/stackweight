@@ -238,7 +238,11 @@ the current class, already under the target, or no known class fits). Nothing is
 address the scenario's graph does not hold answers 409.
 
 Interactive evaluations run in a pool of worker processes (`EVAL_WORKERS`,
-`EVAL_PROCESSES`), so a slow evaluation does not hold up other requests.
+`EVAL_PROCESSES`), so a slow evaluation does not hold up other requests. The result of an
+unsaved evaluation, with its sweep when one was asked for, is kept in Redis by its input hash
+for `EVALUATION_CACHE_MINUTES`; the same request then answers with `cached: true` and
+`duration_ms: 0` without computing. A kept result without a sweep does not answer a request
+for one.
 
 **CSV export columns:** `address,type,component,category,quantity,unit,unit_price_usd,`
 `monthly_usd,state,reason,sku`. Text cells that a spreadsheet would read as a formula are

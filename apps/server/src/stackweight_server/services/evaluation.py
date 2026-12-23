@@ -30,6 +30,7 @@ from stackweight.scenario.apply import apply_scenario
 from stackweight.scenario.model import ScenarioError
 from stackweight_server.auth.principal import Principal
 from stackweight_server.db.models import EvaluationRecord, Scan, ScenarioRecord
+from stackweight_server.evaluation.cache import OutputCache
 from stackweight_server.evaluation.explain import PriceStatus, UnpricedNote, explain, price_status
 from stackweight_server.evaluation.progress import ProgressTarget
 from stackweight_server.evaluation.scenario import ScenarioSpec, to_core_scenario
@@ -262,6 +263,7 @@ class EvaluationService:
             services.eval_executor,
             services.metrics.evaluation_seconds.labels("interactive").observe,
             events=services.events,
+            cache=OutputCache(services.redis, services.settings.evaluation_cache_minutes * 60),
         )
         self.scans = ScanService(ctx)
         self.scenarios = ScenarioService(ctx)

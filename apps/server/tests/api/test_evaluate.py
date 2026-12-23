@@ -225,3 +225,40 @@ async def test_scan_without_stack_cannot_be_evaluated(app: FastAPI, world: Proje
         scenario = await http.post(f"/api/v1/scans/{empty.id}/scenarios", json={"name": "x"})
     assert inline.status_code == 409 and graph.status_code == 409
     assert scenario.status_code == 409
+
+
+async def test_unsaved_sweep_is_kept_and_answered_without_computing(
+    app: FastAPI, world: ProjectWorld, scan: tuple[Scan, ScenarioRecord]
+) -> None:
+    engine = services(app).evaluator
+    assert isinstance(engine, SweepingEvaluator)
+    url = f"/api/v1/scans/{scan[0].id}/evaluate"
+    body = {"toggles": {"aws_instance.api": False}}
+    async with client_for(app, world.viewer) as http:
+        first = (await http.post(url, params={"sweep": "true"}, json=body)).json()
+        again = (await http.post(url, params={"sweep": "true"}, json=body)).json()
+        plain = (await http.post(url, json=body)).json()
+        other = (await http.post(url, params={"sweep": "true"}, json={})).json()
+    assert first["cached"] is False and first["sweep_status"] == "ready"
+    assert again["cached"] is True and again["duration_ms"] == 0
+    assert again["sweep"] == first["sweep"] and again["input_hash"] == first["input_hash"]
+    assert again["estimate"] == first["estimate"]
+    assert plain["cached"] is True and plain["sweep_status"] == "not_requested"
+    assert other["cached"] is False
+    assert engine.calls == [True, True]
+
+
+async def test_kept_result_without_sweep_does_not_answer_a_sweep(
+    app: FastAPI, world: ProjectWorld, scan: tuple[Scan, ScenarioRecord]
+) -> None:
+    engine = services(app).evaluator
+    assert isinstance(engine, SweepingEvaluator)
+    url = f"/api/v1/scans/{scan[0].id}/evaluate"
+    body = {"toggles": {"aws_instance.api": False}}
+    async with client_for(app, world.viewer) as http:
+        plain = (await http.post(url, json=body)).json()
+        swept = (await http.post(url, params={"sweep": "true"}, json=body)).json()
+        again = (await http.post(url, params={"sweep": "true"}, json=body)).json()
+    assert plain["cached"] is False and swept["cached"] is False
+    assert swept["sweep"] is not None and again["cached"] is True
+    assert engine.calls == [False, True]

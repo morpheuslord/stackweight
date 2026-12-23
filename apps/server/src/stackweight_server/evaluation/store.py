@@ -30,6 +30,7 @@ from stackweight_server.db.models import (
     Scan,
     ScenarioRecord,
 )
+from stackweight_server.evaluation.cache import OutputCache
 from stackweight_server.evaluation.evaluator import (
     EvaluationInputError,
     EvaluationInputs,
@@ -155,6 +156,8 @@ class Evaluations:
         observe: Called with the duration in seconds of each engine run.
         events: The event publisher, for progress reports of engines run in a thread. Pool
             processes publish with a client of their own.
+        cache: Keeps the results of unsaved evaluations by input hash, so asking again (the
+            charts reopened, an edit undone) answers without computing.
     """
 
     def __init__(
@@ -164,6 +167,7 @@ class Evaluations:
         executor: Executor | None = None,
         observe: Callable[[float], None] | None = None,
         events: JobEvents | None = None,
+        cache: OutputCache | None = None,
     ) -> None:
         """Keep the collaborators."""
         self.db = db
@@ -171,6 +175,7 @@ class Evaluations:
         self.executor = executor
         self.observe = observe
         self.events = events
+        self.cache = cache
         self.evaluations = EvaluationRepository(db)
 
     async def _engine(
@@ -280,8 +285,9 @@ class Evaluations:
 
         A stored evaluation with the same input hash is returned instead of computing again,
         unless a sweep is asked for, the engine can compute one and the stored one has none.
-        The engine's progress goes to ``progress`` when given; the caller publishes the
-        final event.
+        An unsaved evaluation with no stored row is looked up in, and kept in, the
+        :class:`~stackweight_server.evaluation.cache.OutputCache` the same way. The engine's
+        progress goes to ``progress`` when given; the caller publishes the final event.
         """
         stack_id, stack = await self.stack_of(scan)
         adjustments = await self.adjustments_for(scan, spec)
@@ -303,13 +309,20 @@ class Evaluations:
         want_sweep = with_sweep and sweepable
         if existing is not None and (existing.sweep is not None or not want_sweep):
             return Evaluated(output_of(existing), digest, 0, existing, True, sweepable)
+        unsaved = scenario_id is None and existing is None
+        if unsaved and self.cache is not None:
+            kept = await self.cache.get(digest)
+            if kept is not None and (kept.sweep is not None or not want_sweep):
+                return Evaluated(kept, digest, 0, None, True, sweepable)
         start = time.perf_counter()
         output = await self._engine(stack, spec, adjustments, inputs, want_sweep, progress)
         elapsed = time.perf_counter() - start
         if self.observe is not None:
             self.observe(elapsed)
         duration_ms = round(elapsed * 1000)
-        if scenario_id is None and existing is None:
+        if unsaved:
+            if self.cache is not None:
+                await self.cache.put(digest, output)
             return Evaluated(output, digest, duration_ms, None, False, sweepable)
         record = await self._store(
             existing, scenario_id, digest, output, snapshots, duration_ms, inputs

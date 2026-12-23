@@ -54,6 +54,7 @@ Changing the password, a reset and disabling the account end remembered sessions
 | `EVAL_PROCESSES` | `true` | Run interactive evaluations in a pool of worker processes, each with its own price cache and database connection. `false` runs them in threads of the API process. |
 | `MAX_BENCHMARK_IMPORT_BYTES` | `8388608` (8 MiB) | Largest benchmark result file a project may import (16 MiB at most). Larger files get 413. The whole request also stays under `MAX_REQUEST_BODY_BYTES`. |
 | `MAX_DEFINITIONS_BYTES` | `1048576` (1 MiB) | Largest definition set source. Larger sources get 413. |
+| `EVALUATION_CACHE_MINUTES` | `60` | How long the result of an unsaved evaluation (a workspace edit, or the load sweep the charts ask for) is kept in Redis, compressed, by its input hash, so asking again answers at once (0 to 10080; `0` keeps nothing). The input hash covers the active price snapshots, so a new price download is never answered from the cache. |
 | `EVENTS_RETENTION_HOURS` | `24` | How long the last progress event of a scan is kept in Redis for clients that connect late (1 to 720). |
 | `AGENT_SUBMISSIONS_PER_HOUR` | `30` | Scans one agent key may submit per hour. Further submissions get 429 with `Retry-After`. |
 

@@ -71,6 +71,11 @@ for Python packaging. The first development release is 1.0.0.dev1.
 - The scan files page, like the definitions page, lets Monaco add `<style>` elements
   (`style-src-elem 'unsafe-inline'`) on that one route; every other page keeps the
   nonce-only policy.
+- The result of an unsaved evaluation (a workspace edit, or the load sweep the charts ask
+  for) is kept in Redis, compressed, by its input hash for `EVALUATION_CACHE_MINUTES` (60 by
+  default; 0 keeps nothing). Reopening the charts, or undoing an edit, answers at once with
+  `cached: true` instead of computing again. The hash covers the active price snapshots,
+  definitions and benchmarks, so a kept result is never out of date.
 - The load sweep is about five times faster: it routes each action once and adds the
   actions up at each point's rates (routing is linear in the rates), and prices again only
   the resources and hidden-cost items whose usage changed between points. A 20-point sweep
