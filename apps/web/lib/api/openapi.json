@@ -37,7 +37,7 @@
           "health"
         ],
         "summary": "Readiness",
-        "description": "Return ``ok`` when PostgreSQL and Redis answer, otherwise a 503 problem.",
+        "description": "Return ``ok`` when PostgreSQL and Redis answer, otherwise a 503 problem.\n\n``evaluation`` reads ``restarted`` when the evaluation processes had stopped (a process\nwas killed, usually for lack of memory) and new ones were started for the next request.",
         "operationId": "readyz_readyz_get",
         "responses": {
           "200": {

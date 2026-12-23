@@ -24,6 +24,7 @@ import { count, percent } from "@/lib/format";
 import { bandOf } from "@/lib/lenses/bands";
 import { LENS_LABEL, LENS_ORDER, type LensId } from "@/lib/lenses/types";
 import { percentDone, type CalcProgress } from "@/lib/progress";
+import { EvaluationFailed } from "./EvaluationFailed";
 import { useWorkspace } from "./useWorkspace";
 
 /** The foot of the workspace: what the scan holds and whether the figures are current. */
@@ -245,6 +246,9 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
           {w.error}
         </p>
       ) : null}
+      {editor.error && evaluation ? (
+        <EvaluationFailed message={editor.error} onRetry={editor.retry} banner />
+      ) : null}
       {!w.canSave && w.project.data ? (
         <p
           role="status"
@@ -378,6 +382,10 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                 org={org}
               />
             </aside>
+          </div>
+        ) : editor.error ? (
+          <div className="max-w-md p-8">
+            <EvaluationFailed message={editor.error} onRetry={editor.retry} />
           </div>
         ) : (
           <div className="max-w-md p-8">

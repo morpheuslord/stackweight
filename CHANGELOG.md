@@ -21,6 +21,18 @@ for Python packaging. The first development release is 1.0.0.dev1.
   finishes. The realistic stack against the full AWS table: 6.0 s to 0.14 s without the
   sweep, 16 s to 0.15 s with it. Imports are about three times faster and the table is
   about 1.8 GB smaller.
+- An evaluation could hang on "Evaluating the scenario" for good, and every later one fail
+  until the server restarted, once every AWS and Azure region was loaded. A price query
+  that reached a whole region's EC2 rows loaded them all at once (about 2.7 GB in one
+  evaluation process, measured with 270,000 rows), so the kernel killed the process for
+  lack of memory and the process pool stopped working. Price rows are now streamed in
+  chunks and checked one at a time (43 MB for the same query), and the price cache is
+  bounded by price points as well as entries. A pool broken by a killed process is
+  replaced once and the evaluation retried; if it fails again the API answers 503 "The
+  calculation stopped unexpectedly", the progress stream reports `failed`, the workspace
+  shows the error with a Try again button instead of spinning, and the log names how the
+  process ended (such as `killed by SIGKILL`). `/readyz` reports a restarted pool, and the
+  Komodo compose file runs 2 evaluation processes (`EVAL_WORKERS`) instead of one per CPU.
 
 ## [1.0.0.dev5] - 2026-12-23
 

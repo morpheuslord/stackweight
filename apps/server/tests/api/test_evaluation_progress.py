@@ -199,3 +199,62 @@ async def test_progress_stream_needs_a_session(app: FastAPI) -> None:
 def test_stream_names_do_not_mix() -> None:
     scan_id = uuid.uuid4()
     assert scan_stream(scan_id) != evaluation_stream("user:x", str(scan_id))
+
+
+async def test_dead_pool_process_is_retried_on_new_processes(
+    app: FastAPI,
+    world: ProjectWorld,
+    scan: tuple[Scan, ScenarioRecord],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    from server_support import crash
+
+    from stackweight_server.evaluation import store
+    from stackweight_server.evaluation.worker import EvaluationPool
+
+    pool = services(app).eval_executor
+    assert isinstance(pool, EvaluationPool)
+    monkeypatch.setenv(crash.MARKER_ENV, str(tmp_path / "crashed"))
+    monkeypatch.setattr(store, "evaluate_in_worker", crash.crash_once)
+    async with client_for(app, world.viewer) as http:
+        response = await http.post(
+            f"/api/v1/scans/{scan[0].id}/evaluate", params={"progress": TOKEN}, json={}
+        )
+    assert response.status_code == 200, response.text
+    assert (tmp_path / "crashed").exists()
+    assert pool.restarts == 1
+
+
+async def test_pool_dying_twice_answers_503_and_reports_failed(
+    app: FastAPI,
+    world: ProjectWorld,
+    scan: tuple[Scan, ScenarioRecord],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from server_support import crash
+
+    from stackweight_server.evaluation import store
+    from stackweight_server.evaluation.worker import EvaluationPool
+    from stackweight_server.services.evaluation import STOPPED
+
+    assert world.viewer is not None
+    pool = services(app).eval_executor
+    assert isinstance(pool, EvaluationPool)
+    monkeypatch.setattr(store, "evaluate_in_worker", crash.crash)
+    async with client_for(app, world.viewer) as http:
+        response = await http.post(
+            f"/api/v1/scans/{scan[0].id}/evaluate", params={"progress": TOKEN}, json={}
+        )
+        assert response.status_code == 503
+        assert response.json()["detail"] == STOPPED
+        assert response.json()["retryable"] is True
+        last = await services(app).events.last_of(
+            evaluation_stream(f"user:{world.viewer.id}", TOKEN)
+        )
+        assert last is not None and last.stage == "failed" and last.message == STOPPED
+        assert pool.restarts == 2
+        assert not pool.broken
+        monkeypatch.undo()
+        again = await http.post(f"/api/v1/scans/{scan[0].id}/evaluate", json={})
+    assert again.status_code == 200, again.text

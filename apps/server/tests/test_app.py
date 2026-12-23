@@ -19,7 +19,7 @@ async def test_healthz_ok(client: AsyncClient) -> None:
 async def test_readyz_ok(client: AsyncClient) -> None:
     response = await client.get("/readyz")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "database": "ok", "redis": "ok"}
+    assert response.json() == {"status": "ok", "database": "ok", "redis": "ok", "evaluation": "ok"}
 
 
 def _closed_port() -> int:
@@ -46,7 +46,7 @@ async def test_readyz_fails_without_db(settings: Settings) -> None:
     assert response.headers["content-type"] == PROBLEM
     body = response.json()
     assert body["status"] == 503
-    assert body["checks"] == {"database": "fail", "redis": "ok"}
+    assert body["checks"] == {"database": "fail", "redis": "ok", "evaluation": "ok"}
 
 
 async def test_unknown_route_is_problem_json(client: AsyncClient) -> None:
@@ -141,3 +141,21 @@ async def test_openapi_served_under_api_prefix(client: AsyncClient) -> None:
     response = await client.get("/api/v1/openapi.json")
     assert response.status_code == 200
     assert response.json()["info"]["title"] == "Stackweight"
+
+
+async def test_readyz_restarts_a_broken_evaluation_pool(app: object, client: AsyncClient) -> None:
+    from concurrent.futures.process import BrokenProcessPool
+
+    from server_support.crash import crash
+
+    from stackweight_server.evaluation.worker import EvaluationPool
+
+    pool = app.state.services.eval_executor  # type: ignore[attr-defined]
+    assert isinstance(pool, EvaluationPool)
+    with pytest.raises(BrokenProcessPool):
+        pool.submit(crash).result(timeout=60)
+    response = await client.get("/readyz")
+    assert response.status_code == 200
+    assert response.json()["evaluation"] == "restarted"
+    assert pool.restarts == 1
+    assert (await client.get("/readyz")).json()["evaluation"] == "ok"

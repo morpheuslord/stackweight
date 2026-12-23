@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import logging
 import time
 import uuid
 from collections.abc import Callable
 from concurrent.futures import Executor, ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -41,13 +43,18 @@ from stackweight_server.evaluation.evaluator import (
 from stackweight_server.evaluation.inputs import evaluation_inputs
 from stackweight_server.evaluation.progress import ProgressTarget, ThreadReporter
 from stackweight_server.evaluation.scenario import ScenarioSpec, default_adjustments
-from stackweight_server.evaluation.worker import evaluate_in_worker, suggest_in_worker
+from stackweight_server.evaluation.worker import (
+    EvaluationPool,
+    evaluate_in_worker,
+    suggest_in_worker,
+)
 from stackweight_server.jobs.events import JobEvents
 from stackweight_server.org_settings import OrgSettings
 from stackweight_server.project_settings import ProjectSettings
 from stackweight_server.repositories.scans import EvaluationRepository, ScanRepository
 
 __all__ = [
+    "EngineStopped",
     "Evaluated",
     "EvaluationInputError",
     "Evaluations",
@@ -55,6 +62,18 @@ __all__ = [
     "spec_of",
     "store_spec",
 ]
+
+
+_LOG = logging.getLogger(__name__)
+
+
+class EngineStopped(RuntimeError):
+    """The process running the engine died, and again after the pool was restarted."""
+
+
+def uses_processes(executor: Executor | None) -> bool:
+    """Return whether ``executor`` runs work in other processes."""
+    return isinstance(executor, ProcessPoolExecutor | EvaluationPool)
 
 
 def spec_of(record: ScenarioRecord) -> ScenarioSpec:
@@ -189,7 +208,7 @@ class Evaluations:
     ) -> EvaluationOutput:
         loop = asyncio.get_running_loop()
         reporter: ThreadReporter | None = None
-        if isinstance(self.executor, ProcessPoolExecutor):
+        if uses_processes(self.executor):
             call = functools.partial(
                 evaluate_in_worker, stack, spec, adjustments, inputs, with_sweep, progress
             )
@@ -209,10 +228,34 @@ class Evaluations:
                 self.evaluator.evaluate, stack, spec, adjustments, inputs, with_sweep=with_sweep
             )
         try:
-            return await loop.run_in_executor(self.executor, call)
+            return await self._call(call)
         finally:
             if reporter is not None:
                 await reporter.drain()
+
+    async def _call[T](self, call: Callable[[], T]) -> T:
+        """Run ``call`` in the executor; after a dead process, restart the pool and retry once.
+
+        Raises:
+            EngineStopped: A process died on both tries.
+        """
+        loop = asyncio.get_running_loop()
+        pool = self.executor
+        if not isinstance(pool, EvaluationPool):
+            try:
+                return await loop.run_in_executor(pool, call)
+            except BrokenProcessPool as exc:
+                raise EngineStopped(str(exc)) from exc
+        for attempt in (1, 2):
+            executor = pool.current
+            try:
+                return await loop.run_in_executor(executor, call)
+            except BrokenProcessPool as exc:
+                pool.recover(executor)
+                if attempt == 2:
+                    raise EngineStopped(str(exc)) from exc
+                _LOG.warning("Retrying an evaluation after its process stopped: %s", exc)
+        raise AssertionError("unreachable")  # pragma: no cover
 
     async def suggest_class(
         self,
@@ -232,8 +275,7 @@ class Evaluations:
         _, stack = await self.stack_of(scan)
         adjustments = await self.adjustments_for(scan, spec)
         inputs = await evaluation_inputs(self.db, scan, spec)
-        loop = asyncio.get_running_loop()
-        if isinstance(self.executor, ProcessPoolExecutor):
+        if uses_processes(self.executor):
             call = functools.partial(
                 suggest_in_worker, stack, spec, adjustments, inputs, address, dimension, target
             )
@@ -248,7 +290,7 @@ class Evaluations:
                 dimension=dimension,
                 target=target,
             )
-        return await loop.run_in_executor(self.executor, call)
+        return await self._call(call)
 
     async def stack_of(self, scan: Scan) -> tuple[uuid.UUID, ParsedStack]:
         """Return the parsed stack row id and document of a scan.

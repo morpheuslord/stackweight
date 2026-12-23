@@ -9,13 +9,23 @@ boundary as pickled Pydantic models.
 
 Processes are started with ``spawn``, so a worker never inherits the API's event loop,
 threads or open connections.
+
+A process that dies (the kernel's out-of-memory killer is the usual cause) breaks a
+``ProcessPoolExecutor`` for good. :class:`EvaluationPool` wraps the executor so the API can
+replace a broken one and carry on: :meth:`EvaluationPool.recover` swaps in a new executor
+once per breakage and logs how the processes ended.
 """
 
 from __future__ import annotations
 
+import logging
 import multiprocessing
 import os
-from concurrent.futures import ProcessPoolExecutor
+import signal
+import threading
+from collections.abc import Callable
+from concurrent.futures import Executor, Future, ProcessPoolExecutor
+from typing import Any
 
 import redis as redis_sync
 
@@ -112,11 +122,107 @@ def suggest_in_worker(
     )
 
 
-def process_pool(settings: Settings) -> ProcessPoolExecutor:
+_LOG = logging.getLogger(__name__)
+
+
+def exit_description(code: int | None) -> str:
+    """Describe a process exit code in words, such as ``killed by SIGKILL``."""
+    if code is None:
+        return "still running"
+    if code < 0:
+        try:
+            name = signal.Signals(-code).name
+        except ValueError:
+            name = f"signal {-code}"
+        return f"killed by {name}"
+    return f"exited with code {code}"
+
+
+def exit_codes(executor: ProcessPoolExecutor) -> dict[int, int | None]:
+    """Return the exit code of each process the executor started, by process id.
+
+    A negative code is the signal that ended the process (``-9``: SIGKILL, which is what the
+    kernel's out-of-memory killer sends).
+    """
+    processes: dict[int, Any] | None = getattr(executor, "_processes", None)
+    return {pid: process.exitcode for pid, process in dict(processes or {}).items()}
+
+
+def is_broken(executor: ProcessPoolExecutor) -> bool:
+    """Return whether the executor refuses new work because a process died."""
+    return bool(getattr(executor, "_broken", False))
+
+
+class EvaluationPool(Executor):
+    """A process pool that can be replaced after one of its processes dies.
+
+    Work goes to the current :class:`~concurrent.futures.ProcessPoolExecutor`. After it
+    breaks, :meth:`recover` replaces it; callers pass the executor that failed them, so a
+    breakage seen by many requests at once is recovered once.
+
+    Args:
+        factory: Makes a new executor.
+    """
+
+    def __init__(self, factory: Callable[[], ProcessPoolExecutor]) -> None:
+        """Make the first executor; its processes start when first needed."""
+        self._factory = factory
+        self._lock = threading.Lock()
+        self._current = factory()
+        self.restarts = 0
+
+    @property
+    def current(self) -> ProcessPoolExecutor:
+        """The executor new work goes to."""
+        return self._current
+
+    @property
+    def broken(self) -> bool:
+        """Whether the current executor is broken and not yet replaced."""
+        return is_broken(self._current)
+
+    def submit[**P, T](self, fn: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> Future[T]:
+        """Run ``fn`` in the current executor."""
+        return self._current.submit(fn, *args, **kwargs)
+
+    def recover(self, failed: ProcessPoolExecutor) -> bool:
+        """Replace ``failed`` with a new executor, unless that was done already.
+
+        Returns:
+            Whether this call replaced it.
+        """
+        with self._lock:
+            if failed is not self._current:
+                return False
+            codes = exit_codes(failed)
+            ended = ", ".join(
+                f"process {pid} {exit_description(code)}"
+                for pid, code in sorted(codes.items())
+                if code is not None
+            )
+            _LOG.error(
+                "An evaluation process stopped unexpectedly (%s); starting new processes. "
+                "Killed by SIGKILL usually means the container or host ran out of memory.",
+                ended or "no exit codes",
+                extra={"exit_codes": codes},
+            )
+            failed.shutdown(wait=False, cancel_futures=True)
+            self._current = self._factory()
+            self.restarts += 1
+            return True
+
+    def shutdown(self, wait: bool = True, *, cancel_futures: bool = False) -> None:
+        """Shut the current executor down."""
+        self._current.shutdown(wait=wait, cancel_futures=cancel_futures)
+
+
+def process_pool(settings: Settings) -> EvaluationPool:
     """Return the interactive evaluation pool; processes start when first needed."""
-    return ProcessPoolExecutor(
-        max_workers=settings.eval_workers or os.cpu_count() or 1,
-        mp_context=multiprocessing.get_context("spawn"),
-        initializer=init_worker,
-        initargs=(settings,),
+    return EvaluationPool(
+        lambda: ProcessPoolExecutor(
+            max_workers=settings.eval_workers or os.cpu_count() or 1,
+            mp_context=multiprocessing.get_context("spawn"),
+            initializer=init_worker,
+            initargs=(settings,),
+        )
     )

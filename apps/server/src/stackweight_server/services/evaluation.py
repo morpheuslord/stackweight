@@ -35,6 +35,7 @@ from stackweight_server.evaluation.explain import PriceStatus, UnpricedNote, exp
 from stackweight_server.evaluation.progress import ProgressTarget
 from stackweight_server.evaluation.scenario import ScenarioSpec, to_core_scenario
 from stackweight_server.evaluation.store import (
+    EngineStopped,
     Evaluated,
     EvaluationInputError,
     Evaluations,
@@ -47,7 +48,12 @@ from stackweight_server.jobs.events import (
     evaluation_stream,
 )
 from stackweight_server.jobs.runtime import builtin_catalog
-from stackweight_server.problems import ConflictProblem, NotFoundProblem
+from stackweight_server.problems import (
+    ConflictProblem,
+    NotFoundProblem,
+    Problem,
+    ServiceUnavailableProblem,
+)
 from stackweight_server.rbac.permissions import Permission
 from stackweight_server.repositories.scans import EvaluationRepository
 from stackweight_server.services.context import ServiceContext
@@ -58,6 +64,10 @@ EVALUATION_NOT_FOUND = "The evaluation does not exist or you cannot see it."
 WAITING = "Waiting for an evaluation worker"
 READY = "The estimate is ready."
 FAILED = "The estimate could not be computed."
+STOPPED = (
+    "The calculation stopped unexpectedly. Try again; if it keeps happening, check the "
+    "server's memory."
+)
 CSV_COLUMNS: Final = (
     "address",
     "type",
@@ -290,6 +300,8 @@ class EvaluationService:
             )
         except EvaluationInputError as exc:
             raise ConflictProblem(f"This scan cannot be evaluated: {exc}.") from exc
+        except EngineStopped as exc:
+            raise ServiceUnavailableProblem(STOPPED, extra={"retryable": True}) from exc
 
     def _progress_target(self, token: str) -> ProgressTarget:
         stream = evaluation_stream(progress_owner(self.ctx.principal), token)
@@ -339,8 +351,9 @@ class EvaluationService:
         await self._report(target, ScanEvent(stage="queued", message=WAITING))
         try:
             result = await self._run(scan, spec, None, with_sweep=sweep, progress=target)
-        except BaseException:
-            await self._report(target, ScanEvent(stage="failed", message=FAILED))
+        except BaseException as exc:
+            message = exc.detail if isinstance(exc, Problem) and exc.detail else FAILED
+            await self._report(target, ScanEvent(stage="failed", message=message))
             raise
         await self._report(target, ScanEvent(stage="done", message=READY, progress=1.0))
         if not sweep:
@@ -373,6 +386,8 @@ class EvaluationService:
             )
         except EvaluationInputError as exc:
             raise ConflictProblem(f"No class can be suggested: {exc}.") from exc
+        except EngineStopped as exc:
+            raise ServiceUnavailableProblem(STOPPED, extra={"retryable": True}) from exc
 
     async def get(self, evaluation_id: uuid.UUID) -> EvaluationRecord:
         """Return a stored evaluation the caller can read."""

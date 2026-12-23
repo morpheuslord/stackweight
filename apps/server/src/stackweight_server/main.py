@@ -41,7 +41,7 @@ from stackweight_server.auth.sessions import SessionStore
 from stackweight_server.db.migrate import upgrade_async
 from stackweight_server.db.session import create_engine, create_sessionmaker
 from stackweight_server.evaluation.evaluator import ScenarioEvaluator
-from stackweight_server.evaluation.worker import process_pool
+from stackweight_server.evaluation.worker import EvaluationPool, process_pool
 from stackweight_server.jobs.broker import JobQueue, create_broker
 from stackweight_server.jobs.events import JobEvents
 from stackweight_server.jobs.runtime import default_evaluator
@@ -121,7 +121,9 @@ def create_app(
         try:
             yield
         finally:
-            executor.shutdown(wait=isinstance(executor, ProcessPoolExecutor), cancel_futures=True)
+            executor.shutdown(
+                wait=isinstance(executor, ProcessPoolExecutor | EvaluationPool), cancel_futures=True
+            )
             await http.aclose()
             await redis.aclose()
             await engine.dispose()

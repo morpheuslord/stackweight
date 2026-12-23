@@ -34,6 +34,9 @@ export interface paths {
         /**
          * Readiness
          * @description Return ``ok`` when PostgreSQL and Redis answer, otherwise a 503 problem.
+         *
+         *     ``evaluation`` reads ``restarted`` when the evaluation processes had stopped (a process
+         *     was killed, usually for lack of memory) and new ones were started for the next request.
          */
         get: operations["readyz_readyz_get"];
         put?: never;

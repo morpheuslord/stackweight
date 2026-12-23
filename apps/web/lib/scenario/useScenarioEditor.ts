@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { errorMessage } from "../api/errors";
 import { useEvaluation, useSweepEvaluation } from "../api/hooks/scans";
 import type {
   Evaluation,
@@ -36,6 +37,10 @@ export interface ScenarioEditor {
   progress: CalcProgress | null;
   /** The running sweep's latest progress report, while the sweep is computed. */
   sweepProgress: CalcProgress | null;
+  /** Why the last evaluation failed, once it has stopped; null while it runs or after success. */
+  error: string | null;
+  /** Ask for the failed evaluation again. */
+  retry: () => void;
   dirty: boolean;
   applyOverride: (address: string, attribute: string, value: JSONValue) => void;
   toggle: (address: string, on: boolean) => void;
@@ -122,6 +127,10 @@ export function useScenarioEditor(
     pending: query.isPlaceholderData || query.isFetching || input !== debounced,
     progress: query.progress,
     sweepProgress: needSweep ? sweep.progress : null,
+    error: query.isError && !query.isFetching ? errorMessage(query.error) : null,
+    retry: () => {
+      void query.refetch();
+    },
     dirty: Boolean(draft && draft.id === scenario?.id),
     applyOverride: (address, attribute, value) => {
       update((i) => ({

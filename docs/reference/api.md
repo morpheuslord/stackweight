@@ -347,5 +347,5 @@ organisation.
 | Method and path | Who | Purpose |
 |---|---|---|
 | `GET /healthz` | anyone | The process is running |
-| `GET /readyz` | anyone | PostgreSQL and Redis answer (503 otherwise) |
+| `GET /readyz` | anyone | PostgreSQL and Redis answer (503 otherwise); `evaluation` reads `restarted` after stopped evaluation processes were replaced |
 | `GET /metrics` | `METRICS_ALLOWED_CIDRS` | Prometheus metrics |

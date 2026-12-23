@@ -5,6 +5,7 @@ import { ChartsDock } from "@/components/charts/ChartsDock";
 import { DriversPanel } from "@/components/drivers/DriversPanel";
 import { Inspector } from "@/components/inspector/Inspector";
 import { Workspace } from "@/components/workspace/Workspace";
+import { ApiError } from "@/lib/api/errors";
 import { api } from "@/lib/api/source";
 import { parse, readDrivers } from "@/lib/definitions/yamlDoc";
 import { mockDefinitionYaml } from "@/lib/mocks/definitions";
@@ -186,6 +187,35 @@ describe("charts dock", () => {
 });
 
 describe("workspace", () => {
+  it("a failed evaluation shows the error with Try again instead of spinning", async () => {
+    const stopped =
+      "The calculation stopped unexpectedly. Try again; if it keeps happening, check the server's memory.";
+    const spy = vi.spyOn(api, "evaluate").mockRejectedValueOnce(
+      new ApiError({
+        type: "about:blank",
+        title: "Service unavailable",
+        status: 503,
+        detail: stopped,
+      }),
+    );
+    const user = userEvent.setup();
+    try {
+      renderWithClient(<Workspace org="atlas-team" slug="dating-app" scanId="scan_14" />);
+      const alert = await screen.findByRole("alert", {}, { timeout: 3000 });
+      expect(alert).toHaveTextContent(stopped);
+      await user.click(within(alert).getByRole("button", { name: "Try again" }));
+      await waitFor(
+        () => {
+          expect(screen.getByTestId("monthly-total")).toHaveTextContent("$897");
+        },
+        { timeout: 3000 },
+      );
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("renders the baseline and dims then updates after a driver edit", async () => {
     renderWithClient(<Workspace org="atlas-team" slug="dating-app" scanId="scan_14" />);
     await waitFor(

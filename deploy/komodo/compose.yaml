@@ -96,6 +96,10 @@ services:
     environment:
       <<: *server-environment
       API_WORKERS: ${API_WORKERS:-1}
+      # Processes that run interactive evaluations. Each one keeps its own price cache and
+      # needs a few hundred MB while it runs; 0 means one per CPU of the host, which can run
+      # a small machine out of memory. See docs/deploy/komodo.md, "Troubleshooting".
+      EVAL_WORKERS: ${EVAL_WORKERS:-2}
     depends_on:
       postgres:
         condition: service_healthy

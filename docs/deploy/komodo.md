@@ -156,3 +156,38 @@ Back up the four folders and your `.env` (above all `SECRET_KEY_ENCRYPTION`). Th
 ## Upgrade
 
 Change `STACKWEIGHT_VERSION` and redeploy. The API runs database migrations when it starts.
+
+## Troubleshooting
+
+### A scan stays on "Evaluating the scenario", or says the calculation stopped
+
+The API runs evaluations in `EVAL_WORKERS` worker processes (2 in this compose file; `0`
+means one per CPU of the host). When one of them is killed, usually by the kernel because
+the host or container ran out of memory, the API starts new ones, tries the evaluation
+once more and, if it fails again, answers "The calculation stopped unexpectedly" with a
+**Try again** button. The server log names how the process ended:
+
+```text
+An evaluation process stopped unexpectedly (process 41 killed by SIGKILL); starting new processes.
+```
+
+`killed by SIGKILL` almost always means out of memory. To confirm, on the Docker host:
+
+```bash
+docker inspect --format '{{.State.OOMKilled}} {{.State.ExitCode}}' stackweight-server-1
+sudo dmesg -T | grep -i -E 'out of memory|oom-kill' | tail
+docker stats --no-stream stackweight-server-1 stackweight-postgres-1
+```
+
+(`dmesg` shows a worker process killed inside the container even when the container
+itself keeps running, so `OOMKilled` can read `false`.)
+
+Each evaluation process uses about 100 MB at rest and up to a few hundred MB while it runs,
+with every AWS and Azure region loaded. PostgreSQL needs memory of its own for the price
+table. If memory is short, set `EVAL_WORKERS=1` in the stack's Environment box and redeploy, or give the host more
+memory. `GET /readyz` reports `"evaluation": "restarted"` when it found the processes
+stopped and started new ones.
+
+Before 1.0.0, a single price query on a host with every region loaded could read a whole
+region's EC2 prices (about 270,000 rows, close to 3 GB in one process), which is what ran
+small hosts out of memory; upgrade if you run an older version.
