@@ -155,3 +155,34 @@ def test_evaluation_json_is_canonical(evaluator: Evaluator) -> None:
     data = json.loads(first)
     assert "duration_ms" not in data
     assert list(data) == sorted(data)
+
+
+def test_progress_reports_every_stage_in_order(evaluator: Evaluator) -> None:
+    from stackweight.progress import Progress
+
+    seen: list[Progress] = []
+    e = evaluator.evaluate(small_stack(), BASE, uploads(), progress=seen.append)
+    stages = list(dict.fromkeys(p.stage for p in seen))
+    assert stages == ["scenario", "load", "saturation", "pricing", "sweep"]
+    fractions = [p.fraction for p in seen]
+    assert fractions == sorted(fractions)
+    assert fractions[0] == 0.0 and fractions[-1] == 1.0
+    sweep = [p for p in seen if p.stage == "sweep"]
+    assert [p.done for p in sweep] == list(range(21))
+    assert {p.total for p in sweep} == {20}
+    assert e.sweep is not None
+
+
+def test_progress_does_not_change_the_result(evaluator: Evaluator) -> None:
+    quiet = evaluator.evaluate(small_stack(), BASE, uploads())
+    reported = evaluator.evaluate(small_stack(), BASE, uploads(), progress=lambda _p: None)
+    assert evaluation_json(quiet) == evaluation_json(reported)
+
+
+def test_progress_without_load_or_sweep(evaluator: Evaluator) -> None:
+    from stackweight.progress import Progress
+
+    seen: list[Progress] = []
+    evaluator.evaluate(small_stack(), BASE, None, with_sweep=True, progress=seen.append)
+    assert list(dict.fromkeys(p.stage for p in seen)) == ["scenario", "pricing"]
+    assert seen[-1].fraction == 1.0

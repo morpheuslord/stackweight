@@ -146,6 +146,7 @@ def saturation_scales(
     current: Sequence[Utilisation],
     max_scale: float = 1000.0,
     tolerance: float = 0.001,
+    on_pair: Callable[[int, int], None] | None = None,
 ) -> dict[_Pair, tuple[float, str]]:
     """Find the driver scale at which each assessable pair reaches full utilisation.
 
@@ -155,22 +156,27 @@ def saturation_scales(
         current: Utilisation at scale 1.
         max_scale: The largest scale searched.
         tolerance: Relative tolerance for the linearity test and the bisection.
+        on_pair: Called with ``(pairs done, pairs in all)`` before the first assessable pair
+            and after each one, for progress reports.
 
     Returns:
         ``(scale, "linear" | "bisection")`` per pair that saturates within ``max_scale``.
     """
     cached = _Cached(evaluate_at_scale)
     out: dict[_Pair, tuple[float, str]] = {}
-    for u in current:
-        if not u.assessable or u.util_peak is None or u.util_peak <= 0:
-            continue
+    checked = [u for u in current if u.assessable and u.util_peak is not None and u.util_peak > 0]
+    if on_pair is not None:
+        on_pair(0, len(checked))
+    for done, u in enumerate(checked, start=1):
         pair = (u.address, u.dimension)
+        peak = u.util_peak or 0.0
         if _is_linear(u, cached.at(2.0).get(pair), tolerance):
-            scale = 1.0 / u.util_peak
-            if scale <= max_scale:
-                out[pair] = (scale, "linear")
-            continue
-        found = _bisect(cached, pair, max_scale, tolerance)
-        if found is not None:
-            out[pair] = (found, "bisection")
+            if 1.0 / peak <= max_scale:
+                out[pair] = (1.0 / peak, "linear")
+        else:
+            found = _bisect(cached, pair, max_scale, tolerance)
+            if found is not None:
+                out[pair] = (found, "bisection")
+        if on_pair is not None:
+            on_pair(done, len(checked))
     return out

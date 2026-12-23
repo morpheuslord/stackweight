@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
@@ -41,6 +41,7 @@ from stackweight.load.upsize import (
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Resource
 from stackweight.pricing.source import PriceSource
+from stackweight.progress import ProgressCallback, ProgressStage, StageReporter
 from stackweight.scenario.apply import apply_scenario
 from stackweight.scenario.model import Scenario, ScenarioError
 
@@ -117,6 +118,27 @@ def merge_usage(from_load: UsageMap, by_hand: UsageMap | None) -> UsageMap:
     return merged
 
 
+# Rough share of the run time per stage, measured on the 500-resource synthetic stack: one
+# sweep point (a routing and a pricing pass) is the unit.
+_WEIGHT_SCENARIO = 0.3
+_WEIGHT_LOAD = 0.5
+_WEIGHT_SATURATION = 0.2
+_WEIGHT_PRICING = 0.5
+_WEIGHT_SWEEP_POINT = 1.0
+
+
+def _weights(*, load: bool, saturation: bool, sweep_points: int) -> dict[ProgressStage, float]:
+    weights: dict[ProgressStage, float] = {"scenario": _WEIGHT_SCENARIO}
+    if load:
+        weights["load"] = _WEIGHT_LOAD
+        if saturation:
+            weights["saturation"] = _WEIGHT_SATURATION
+    weights["pricing"] = _WEIGHT_PRICING
+    if sweep_points:
+        weights["sweep"] = _WEIGHT_SWEEP_POINT * sweep_points
+    return weights
+
+
 def cost_by_address(items: Sequence[LineItem]) -> dict[str, Decimal]:
     """Return the monthly cost of priced line items per address."""
     out: dict[str, Decimal] = {}
@@ -151,6 +173,7 @@ class Evaluator:
         with_sweep: bool = True,
         with_saturation: bool = True,
         usage: UsageMap | None = None,
+        progress: ProgressCallback | None = None,
     ) -> Evaluation:
         """Evaluate ``scenario`` on ``stack``.
 
@@ -162,6 +185,9 @@ class Evaluator:
             with_saturation: Whether to search for saturation scales.
             usage: Monthly usage figures entered by hand, per address and usage key. They
                 replace the load engine's figure for the same key, at every sweep scale.
+            progress: Called after each step with the stage, the steps done and the fraction
+                of the whole evaluation done (see :mod:`stackweight.progress`). It must be
+                cheap; wrap it in :class:`~stackweight.progress.Throttle` for a display.
 
         Returns:
             The evaluation.
@@ -170,7 +196,24 @@ class Evaluator:
             ScenarioError: When the scenario does not fit the stack.
         """
         started = time.perf_counter()
+        scales = sweep_scales() if with_sweep and definitions is not None else []
+        step = (
+            StageReporter(
+                progress,
+                _weights(
+                    load=definitions is not None,
+                    saturation=with_saturation,
+                    sweep_points=len(scales),
+                ),
+            ).step
+            if progress is not None
+            else None
+        )
+        if step is not None:
+            step("scenario", 0, 1)
         graph, excluded = apply_scenario(stack, scenario, self._catalog)
+        if step is not None:
+            step("scenario", 1, 1)
         load: LoadResult | None = None
         if definitions is not None:
             load = self._load.evaluate(
@@ -179,6 +222,7 @@ class Evaluator:
                 scenario.load_inputs,
                 excluded,
                 with_saturation=with_saturation,
+                on_step=step,
             )
         estimate = self._estimate.estimate(
             graph,
@@ -186,13 +230,16 @@ class Evaluator:
             scenario.pricing,
             load.routing.flows if load is not None else (),
             excluded,
+            on_resource=_stage(step, "pricing"),
         )
         sweep: Sweep | None = None
         if load is not None and definitions is not None:
             costs = cost_by_address(estimate.line_items)
             load = load.model_copy(update={"division": division_costs(load.division, costs)})
-            if with_sweep:
-                sweep = self._sweep(graph, definitions, scenario, excluded, usage)
+            if scales:
+                sweep = self._sweep(
+                    graph, definitions, scenario, excluded, usage, scales, _stage(step, "sweep")
+                )
         source = definitions.source if definitions else None
         digest = input_hash(stack, scenario, source, estimate.snapshot_ids, usage)
         return Evaluation(
@@ -264,6 +311,8 @@ class Evaluator:
         scenario: Scenario,
         excluded: frozenset[str],
         by_hand: UsageMap | None,
+        scales: Sequence[float],
+        on_point: Callable[[int, int], None] | None,
     ) -> Sweep:
         inputs = scenario.load_inputs
 
@@ -280,4 +329,17 @@ class Evaluator:
             )
             return estimate.totals.total_usd, utils
 
-        return run_sweep(at, sweep_scales())
+        return run_sweep(at, scales, on_point)
+
+
+def _stage(
+    step: Callable[[ProgressStage, int, int], None] | None, stage: ProgressStage
+) -> Callable[[int, int], None] | None:
+    """Bind ``step`` to one stage, or return None when there is no callback."""
+    if step is None:
+        return None
+
+    def report(done: int, total: int) -> None:
+        step(stage, done, total)
+
+    return report

@@ -496,3 +496,16 @@ def test_golden_dating_app_estimate(tmp_path, request):
     if request.config.getoption("--update-golden"):
         DATING_APP_GOLDEN.write_text(estimate_json(est), encoding="utf-8")
     assert estimate_json(est) == DATING_APP_GOLDEN.read_text(encoding="utf-8")
+
+
+def test_estimate_reports_resources_priced():
+    engine = EstimateEngine(make_catalog((INSTANCE, BUCKET)), prices())
+    items = [
+        resource(f"aws_instance.web{i}", attrs={"instance_type": "t9.fictional"}) for i in range(3)
+    ]
+    calls: list[tuple[int, int]] = []
+    est = engine.estimate(
+        SimpleGraph(items), {}, NO_ADJ, on_resource=lambda done, total: calls.append((done, total))
+    )
+    assert calls == [(0, 3), (1, 3), (2, 3), (3, 3)]
+    assert len(est.line_items) == 3

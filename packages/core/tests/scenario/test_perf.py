@@ -57,3 +57,20 @@ def test_500_resource_evaluation_under_300ms(evaluator, synthetic_500) -> None:
         evaluator.evaluate(*synthetic_500, with_sweep=False)
         timings.append(time.perf_counter() - t)
     assert min(timings) < 0.300
+
+
+@pytest.mark.perf
+@pytest.mark.skipif(_coverage_running(), reason="timings are not meaningful under coverage")
+def test_progress_reports_keep_the_budget(evaluator, synthetic_500) -> None:
+    from stackweight.progress import Throttle
+
+    seen = []
+    report = Throttle(seen.append)
+    evaluator.evaluate(*synthetic_500, with_sweep=False, progress=report)  # warm caches
+    timings = []
+    for _ in range(3):
+        t = time.perf_counter()
+        evaluator.evaluate(*synthetic_500, with_sweep=False, progress=report)
+        timings.append(time.perf_counter() - t)
+    assert min(timings) < 0.300
+    assert seen

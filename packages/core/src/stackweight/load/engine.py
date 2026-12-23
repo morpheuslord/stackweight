@@ -32,6 +32,7 @@ from stackweight.load.routing import Router, RoutingResult
 from stackweight.load.schema import Diagnostic
 from stackweight.load.trace import TraceNode, TraceStore
 from stackweight.pricing.source import PriceSource
+from stackweight.progress import StepCallback
 
 __all__ = ["LoadEngine", "LoadResult", "TimeOfDayPoint", "time_of_day"]
 
@@ -150,6 +151,7 @@ class LoadEngine:
         excluded: frozenset[str],
         *,
         with_saturation: bool = True,
+        on_step: StepCallback | None = None,
     ) -> LoadResult:
         """Evaluate the load; see the module docstring.
 
@@ -159,12 +161,18 @@ class LoadEngine:
             inputs: Driver values, peak factor, scale and time profile.
             excluded: Addresses switched off in the scenario.
             with_saturation: Whether to search for each bottleneck's saturation scale.
+            on_step: Called with ``(stage, done, total)`` for the ``load`` and
+                ``saturation`` stages, for progress reports.
 
         Returns:
             The load result.
         """
         trace = TraceStore()
+        if on_step is not None:
+            on_step("load", 0, 1)
         routed, utils = self.route(graph, defs, inputs, excluded, trace)
+        if on_step is not None:
+            on_step("load", 1, 1)
         ranked = rank_bottlenecks(utils)
         if with_saturation:
 
@@ -172,7 +180,14 @@ class LoadEngine:
                 scaled = inputs.model_copy(update={"scale": inputs.scale * scale})
                 return self.route(graph, defs, scaled, excluded, TraceStore())[1]
 
-            ranked = fill_saturation(ranked, saturation_scales(at_scale, utils))
+            def on_pair(done: int, total: int) -> None:
+                if on_step is not None:
+                    on_step("saturation", done, total)
+
+            scales = saturation_scales(
+                at_scale, utils, on_pair=on_pair if on_step is not None else None
+            )
+            ranked = fill_saturation(ranked, scales)
         diagnostics = list(validate_against_graph(defs, graph))
         diagnostics += [d for d in routed.diagnostics if d not in diagnostics]
         profile = inputs.time_profile

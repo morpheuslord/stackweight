@@ -194,3 +194,13 @@ def test_with_saturation_fills_scales() -> None:
         (3.0, "bisection"),
         (None, None),
     ]
+
+
+def test_saturation_reports_each_checked_pair() -> None:
+    current = [util("b", 125, 100), util("c", 10, None), util("a", 50, 100)]
+    calls: list[tuple[int, int]] = []
+    scales = saturation_scales(
+        linear(current), current, on_pair=lambda done, total: calls.append((done, total))
+    )
+    assert calls == [(0, 2), (1, 2), (2, 2)]
+    assert set(scales) == {("a", API), ("b", API)}

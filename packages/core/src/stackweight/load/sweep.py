@@ -63,9 +63,16 @@ def sweep_scales(
 def run_sweep(
     evaluate: Callable[[float], tuple[Decimal | None, Sequence[Utilisation]]],
     scales: Sequence[float],
+    on_point: Callable[[int, int], None] | None = None,
 ) -> Sweep:
-    """Evaluate each scale and collect the monthly total and peak utilisation."""
+    """Evaluate each scale and collect the monthly total and peak utilisation.
+
+    ``on_point`` is called with ``(points done, points in all)`` before the first scale and
+    after each one, for progress reports.
+    """
     points: list[SweepPoint] = []
+    if on_point is not None:
+        on_point(0, len(scales))
     for scale in scales:
         total, utils = evaluate(scale)
         peaks = {
@@ -74,4 +81,6 @@ def run_sweep(
             if u.assessable and u.util_peak is not None
         }
         points.append(SweepPoint(scale=scale, total_usd=total, util_peak=peaks))
+        if on_point is not None:
+            on_point(len(points), len(scales))
     return Sweep(points=points)
