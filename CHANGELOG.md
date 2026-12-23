@@ -8,6 +8,20 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+### Fixed
+
+- AWS EC2 instances and EBS volumes (instance roots included) came out unpriced with live
+  prices: the live CSV offer files title the columns `CapacityStatus` and `Volume API Name`,
+  which were read as `capacityStatus` and `volumeAPIName` while the catalog filters on
+  `capacitystatus` and `volumeApiName`. Both are mapped now. Refresh AWS prices (or wait for
+  the nightly refresh) to pick it up.
+- AWS cross-zone transfer and internet egress read the `AWSDataTransfer` price list, where
+  AWS publishes them, instead of `AmazonEC2`, which has no data transfer rows; the
+  account-wide free allowance rows are left out.
+- An internet-facing load balancer's public IPv4 addresses and an interface VPC endpoint's
+  hours count the subnets the stack references even when their ids are known only after
+  apply (`subnet_count`, which cost models and hidden rules can read).
+
 ## [1.0.0.dev3] - 2026-12-23
 
 ### Added

@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from stackweight.catalog import Catalog
-from stackweight.catalog.activation import plain_attributes, plain_value
+from stackweight.catalog.activation import plain_attributes, plain_value, subnet_count
 from stackweight.catalog.filters import cached_expression, render_filters
 from stackweight.catalog.loader import BUILTIN_DIR
 from stackweight.catalog.schema import CostComponent
@@ -206,6 +206,7 @@ def _component_activation(resource: Resource, component: CostComponent) -> dict[
         "unit_bytes": float(component.unit_bytes or 1),
         "region": plain_value(resource.placement.region),
         "zone": plain_value(resource.placement.zone),
+        "subnet_count": subnet_count(resource),
         "spec": SPEC,
     }
 
@@ -239,6 +240,7 @@ def test_fixture_components_evaluate(fixture: Path, catalog: Catalog) -> None:
                         "attrs": base["attrs"],
                         "zone": base["zone"],
                         "region": base["region"],
+                        "subnet_count": base["subnet_count"],
                     },
                     **{k: base[k] for k in ("usage", "unit_bytes", "spec")},
                 }

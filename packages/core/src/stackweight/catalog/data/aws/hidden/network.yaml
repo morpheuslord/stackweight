@@ -17,7 +17,7 @@
           usagetype_suffix: PublicIPv4:InUseAddress
     - id: load_balancer_node_addresses
       unit: hour
-      quantity: "730 * size(resource.attrs.subnets)"
+      quantity: "730 * resource.subnet_count"
       when: "resource.type == 'aws_lb' && resource.attrs.internal == false && resource.attrs.load_balancer_type != 'gateway'"
       price:
         service: AmazonVPC
@@ -48,6 +48,8 @@
     A NAT gateway charges for every GB it processes, in addition to its hourly charge. The
     amount comes from the data flows that pass through it.
   reference: https://aws.amazon.com/vpc/pricing/
+# AWS publishes data transfer prices in the AWSDataTransfer price list, not in AmazonEC2's.
+# Its "Global" rows are the account-wide free allowance, which is left out.
 - id: aws.cross_az_transfer
   title: Cross-zone transfer
   provider: aws
@@ -60,10 +62,12 @@
       unit_bytes: 1073741824
       quantity: "2.0 * flow.bytes_per_month / unit_bytes"
       price:
-        service: AmazonEC2
+        service: AWSDataTransfer
         filters:
           productFamily: Data Transfer
           transferType: IntraRegion
+          usagetype_suffix: DataTransfer-Regional-Bytes
+          usagetype_not_contains: Global
   explanation: >-
     Data between availability zones in the same region is charged per GB in each direction:
     once leaving the source zone and once entering the target zone.
@@ -80,10 +84,12 @@
       unit_bytes: 1073741824
       quantity: "flow.bytes_per_month / unit_bytes"
       price:
-        service: AmazonEC2
+        service: AWSDataTransfer
         filters:
           productFamily: Data Transfer
           transferType: AWS Outbound
+          usagetype_suffix: DataTransfer-Out-Bytes
+          usagetype_not_contains: Global
   explanation: >-
     Data sent from AWS to the internet is charged per GB in tiers. CloudFront's data out is
     priced by its own cost model.

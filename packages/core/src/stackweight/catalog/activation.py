@@ -16,7 +16,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-__all__ = ["placement_values", "plain_attributes", "plain_value", "resource_activation"]
+__all__ = [
+    "placement_values",
+    "plain_attributes",
+    "plain_value",
+    "resource_activation",
+    "subnet_count",
+]
 
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, JSONValue, Unknown
@@ -62,6 +68,24 @@ def _merge(container: Any, path: list[str], value: Any) -> Any:  # noqa: ANN401
     if container is None or container == []:
         return [_merge({}, path, value)]
     return container
+
+
+def subnet_count(resource: Resource) -> int | Unknown:
+    """Return how many subnets the resource is placed in.
+
+    The subnet ids themselves are often known only after apply, but the parser still records
+    which subnet resources are referenced in ``placement.subnet_id``, so the count is known
+    even when ``attrs.subnets`` is not. A load balancer in two subnets has two zone nodes and
+    two public addresses whatever their ids turn out to be.
+    """
+    value = resource.placement.subnet_id
+    if value.is_unknown:
+        return Unknown.of(value.reason or "subnets not known")
+    if isinstance(value.value, list):
+        return len({str(v) for v in value.value})
+    if isinstance(value.value, str) and value.value:
+        return 1
+    return Unknown.of("subnets not known")
 
 
 def placement_values(resource: Resource) -> dict[str, Any]:

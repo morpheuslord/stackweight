@@ -438,11 +438,11 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | rule `aws.cloudwatch_logs` | `ecs_log_ingestion` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessing-Bytes |
 | rule `aws.cloudwatch_logs` | `access_log_ingestion` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessing-Bytes |
 | rule `aws.cloudwatch_logs` | `flow_log_ingestion` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessing-Bytes |
-| rule `aws.cross_az_transfer` | `inter_zone_transfer` | AmazonEC2 | productFamily = Data Transfer; transferType = IntraRegion |
+| rule `aws.cross_az_transfer` | `inter_zone_transfer` | AWSDataTransfer | productFamily = Data Transfer; transferType = IntraRegion; usagetype_not_contains = Global; usagetype_suffix = DataTransfer-Regional-Bytes |
 | rule `aws.ebs_root_volumes` | `root_volume_storage` | AmazonEC2 | productFamily = Storage; volumeApiName = ${resource.attrs.root_block_device[0].volume_type} |
 | rule `aws.ebs_snapshots` | `snapshot_storage` | AmazonEC2 | productFamily = Storage Snapshot; usagetype_suffix = EBS:SnapshotUsage |
 | rule `aws.eks_extended_support` | `extended_support_hours` | AmazonEKS | usagetype_suffix = AmazonEKS-Hours:extendedSupport |
-| rule `aws.internet_egress` | `data_out` | AmazonEC2 | productFamily = Data Transfer; transferType = AWS Outbound |
+| rule `aws.internet_egress` | `data_out` | AWSDataTransfer | productFamily = Data Transfer; transferType = AWS Outbound; usagetype_not_contains = Global; usagetype_suffix = DataTransfer-Out-Bytes |
 | rule `aws.kms_keys` | `requests` | awskms | usagetype_suffix = KMS-Requests |
 | rule `aws.lb_capacity_units` | `application_lcu` | AmazonEC2 | productFamily = Load Balancer-Application; usagetype_suffix = LCUUsage |
 | rule `aws.lb_capacity_units` | `network_lcu` | AmazonEC2 | productFamily = Load Balancer-Network; usagetype_suffix = LCUUsage |

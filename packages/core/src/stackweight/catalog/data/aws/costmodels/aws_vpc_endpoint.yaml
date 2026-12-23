@@ -10,7 +10,7 @@ references:
 components:
   - id: endpoint_hours
     unit: hour
-    quantity: "730 * size(attrs.subnet_ids)"
+    quantity: "730 * subnet_count"
     when: "attrs.vpc_endpoint_type == 'Interface'"
     price:
       service: AmazonVPC

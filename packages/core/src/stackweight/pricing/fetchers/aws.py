@@ -1,8 +1,8 @@
 """AWS prices from the Price List Bulk API, read as per-region CSV offer files.
 
-Format sources (written from AWS's published documentation; the recorded test responses
-under ``tests/fixtures/pricing/recorded/aws/`` follow that layout and have not yet been
-checked against a live download):
+Format sources (written from AWS's published documentation and checked against a live
+download of the ap-south-1 offer files on 2026-12-23; the recorded test responses under
+``tests/fixtures/pricing/recorded/aws/`` follow that layout):
 
 - Fetching offer files: https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/using-the-aws-price-list-bulk-api-fetching-price-list-files-manually.html
 - Reading CSV offer files: https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/reading-service-price-list-file-for-services.html
@@ -19,7 +19,11 @@ with ``SKU``. Price columns (``TermType``, ``Unit``, ``PricePerUnit``, ``Startin
 on) are read into the row; every other non-empty column becomes an attribute. Column titles
 are turned into the camel-case keys the JSON offer files use (``Instance Type`` becomes
 ``instanceType``), with the few keys the JSON files spell differently (``usagetype``,
-``servicecode``, ``vcpu`` ...) mapped explicitly.
+``servicecode``, ``vcpu``, ``capacitystatus``, ``volumeApiName`` ...) mapped explicitly. The
+live files title the capacity column ``CapacityStatus`` and the volume column
+``Volume API Name``; without the explicit keys they became ``capacityStatus`` and
+``volumeAPIName``, which no cost model filter matched, so every EC2 instance and EBS volume
+went unpriced.
 
 Savings Plans offer files are not read yet; AWS savings plan prices are therefore not in
 snapshots built by this fetcher.
@@ -81,7 +85,9 @@ _KEY_OVERRIDES: Final = {
     "usageType": "usagetype",
     "vCPU": "vcpu",
     "Capacity Status": "capacitystatus",
+    "CapacityStatus": "capacitystatus",
     "Pre Installed S/W": "preInstalledSw",
+    "Volume API Name": "volumeApiName",
 }
 _WORD: Final = re.compile(r"[0-9A-Za-z]+")
 

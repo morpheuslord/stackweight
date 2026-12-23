@@ -399,17 +399,19 @@
       "input_sources": {
         "internal": "default",
         "load_balancer_type": "code",
-        "subnets": "unknown"
+        "subnet_count": "derived"
       },
-      "monthly_usd": null,
-      "price_skus": [],
-      "priced": false,
-      "quantity": null,
-      "reason": "unknown_input: known after apply: aws_subnet.public_a.id; known after apply: aws_subnet.public_b.id",
+      "monthly_usd": "7.30000",
+      "price_skus": [
+        "FIXTURE-VPC-PUBLIC-IPV4"
+      ],
+      "priced": true,
+      "quantity": "1460.0",
+      "reason": null,
       "rule_id": "aws.public_ipv4",
-      "snapshot_id": null,
+      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
       "unit": "hour",
-      "unit_price_usd": null
+      "unit_price_usd": "0.0050"
     },
     {
       "address": "aws_nat_gateway.a",
@@ -535,8 +537,8 @@
     }
   ],
   "range_usd": [
-    "327.375400000",
-    "364.913000000"
+    "334.675400000",
+    "372.213000000"
   ],
   "resource_reasons": {
     "aws_cloudfront_origin_access_control.media": "free: the catalog lists aws_cloudfront_origin_access_control as free",
@@ -612,11 +614,11 @@
   "totals": {
     "by_category": {
       "fixed": "286.61000",
-      "hidden": "12.59200",
+      "hidden": "19.89200",
       "usage": "42.25000000"
     },
     "by_provider": {
-      "aws": "341.45200000"
+      "aws": "348.75200000"
     },
     "by_service": {
       "AmazonCloudFront": "23.00000000",
@@ -624,8 +626,8 @@
       "AmazonEC2": "165.03200",
       "AmazonRDS": "135.87000",
       "AmazonS3": "13.30000000",
-      "AmazonVPC": "3.6500"
+      "AmazonVPC": "10.95000"
     },
-    "total_usd": "341.45200000"
+    "total_usd": "348.75200000"
   }
 }

@@ -176,12 +176,12 @@ def test_cel_context_and_usage_checks(write_catalog, cost_model, hidden_rule):
     prefix = "aws/costmodels/aws_nat_gateway.yaml: aws_nat_gateway component hours"
     assert (
         f"{prefix} quantity: reads 'flow'; it may read only attrs, "
-        f"region, spec, unit_bytes, usage, zone" in found
+        f"region, spec, subnet_count, unit_bytes, usage, zone" in found
     )
     assert f"{prefix} when: reads usage.other, not in usage_keys" in found
     assert (
         f"{prefix} filter usageType: reads 'resource'; it may read "
-        f"only attrs, region, spec, unit_bytes, usage, zone" in found
+        f"only attrs, region, spec, subnet_count, unit_bytes, usage, zone" in found
     )
     assert any(m.startswith(f"{prefix}: filter a: filter value 'x*y' has '*'") for m in found)
     assert any(m.startswith(f"{prefix}: filter b: filter value") and "unclosed" in m for m in found)

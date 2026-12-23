@@ -59,7 +59,8 @@ def input_sources(references: Iterable[str], resource: Resource) -> dict[str, So
         resource: The resource the component prices.
 
     Returns:
-        Attribute names, ``usage.<key>``, ``region`` and ``zone`` mapped to their source.
+        Attribute names, ``usage.<key>``, ``region``, ``zone`` and ``subnet_count`` mapped to
+        their source.
     """
     out: dict[str, Source] = {}
     for ref in references:
@@ -78,4 +79,6 @@ def input_sources(references: Iterable[str], resource: Resource) -> dict[str, So
             out[f"usage.{rest.split('.', 1)[0]}"] = Source.USAGE
         elif head in ("region", "zone"):
             out[head] = getattr(resource.placement, head).source
+        elif head == "subnet_count":
+            out[head] = resource.placement.subnet_id.source
     return dict(sorted(out.items()))

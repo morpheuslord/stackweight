@@ -24,7 +24,7 @@ from decimal import Decimal
 from typing import Any
 
 from stackweight.catalog import Catalog
-from stackweight.catalog.activation import plain_attributes, plain_value
+from stackweight.catalog.activation import plain_attributes, plain_value, subnet_count
 from stackweight.catalog.expansions import cost_carrier
 from stackweight.catalog.schema import CostModel
 from stackweight.estimate.adjustments import PricingAdjustments
@@ -245,6 +245,7 @@ class EstimateEngine:
             "usage": usage_activation(figures, keys, resource.address),
             "region": region,
             "zone": zone,
+            "subnet_count": subnet_count(resource),
         }
         out: list[PricedComponent] = []
         for component in model.components:

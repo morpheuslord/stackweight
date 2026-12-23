@@ -2,7 +2,8 @@
 
 Resource-scope rules run once per managed resource whose type the rule names, except
 derived resources whose cost the parent carries: the parent's rules already count them. Their
-expressions read ``resource`` (``type``, ``attrs`` as plain values, ``zone``, ``region``),
+expressions read ``resource`` (``type``, ``attrs`` as plain values, ``zone``, ``region``,
+``subnet_count``),
 ``usage`` (the resource's usage figures) and ``unit_bytes``.
 
 Flow-scope rules run once per data flow whose source type the rule names (or every flow for
@@ -23,7 +24,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from stackweight.catalog import Catalog
-from stackweight.catalog.activation import plain_attributes, plain_value
+from stackweight.catalog.activation import plain_attributes, plain_value, subnet_count
 from stackweight.catalog.expansions import cost_carrier
 from stackweight.catalog.filters import cached_expression
 from stackweight.catalog.schema import HiddenRule
@@ -130,6 +131,7 @@ def _resource_rule(
             "attrs": plain_attributes(resource.attributes),
             "zone": _zone(graph, resource),
             "region": region,
+            "subnet_count": subnet_count(resource),
         },
         "usage": usage_activation(usage.get(resource.address, {}), keys, resource.address),
     }

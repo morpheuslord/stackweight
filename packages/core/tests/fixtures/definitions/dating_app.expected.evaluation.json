@@ -225,7 +225,7 @@
         "price_skus": [],
         "priced": false,
         "quantity": "3341.6748046875",
-        "reason": "price_not_found: AmazonEC2 {productFamily=Data Transfer, transferType=AWS Outbound} in eu-west-1",
+        "reason": "price_not_found: AWSDataTransfer {productFamily=Data Transfer, transferType=AWS Outbound, usagetype_not_contains=Global, usagetype_suffix=DataTransfer-Out-Bytes} in eu-west-1",
         "rule_id": "aws.internet_egress",
         "snapshot_id": null,
         "unit": "GB",
@@ -317,7 +317,7 @@
         "price_skus": [],
         "priced": false,
         "quantity": "6683.349609375",
-        "reason": "price_not_found: AmazonEC2 {productFamily=Data Transfer, transferType=IntraRegion} in eu-west-1",
+        "reason": "price_not_found: AWSDataTransfer {productFamily=Data Transfer, transferType=IntraRegion, usagetype_not_contains=Global, usagetype_suffix=DataTransfer-Regional-Bytes} in eu-west-1",
         "rule_id": "aws.cross_az_transfer",
         "snapshot_id": null,
         "unit": "GB",
@@ -362,7 +362,7 @@
         "price_skus": [],
         "priced": false,
         "quantity": "3341.6748046875",
-        "reason": "price_not_found: AmazonEC2 {productFamily=Data Transfer, transferType=AWS Outbound} in eu-west-1",
+        "reason": "price_not_found: AWSDataTransfer {productFamily=Data Transfer, transferType=AWS Outbound, usagetype_not_contains=Global, usagetype_suffix=DataTransfer-Out-Bytes} in eu-west-1",
         "rule_id": "aws.internet_egress",
         "snapshot_id": null,
         "unit": "GB",
@@ -475,7 +475,7 @@
         "price_skus": [],
         "priced": false,
         "quantity": "3341.6748046875",
-        "reason": "price_not_found: AmazonEC2 {productFamily=Data Transfer, transferType=AWS Outbound} in eu-west-1",
+        "reason": "price_not_found: AWSDataTransfer {productFamily=Data Transfer, transferType=AWS Outbound, usagetype_not_contains=Global, usagetype_suffix=DataTransfer-Out-Bytes} in eu-west-1",
         "rule_id": "aws.internet_egress",
         "snapshot_id": null,
         "unit": "GB",
@@ -630,17 +630,19 @@
         "input_sources": {
           "internal": "default",
           "load_balancer_type": "code",
-          "subnets": "unknown"
+          "subnet_count": "derived"
         },
-        "monthly_usd": null,
-        "price_skus": [],
-        "priced": false,
-        "quantity": null,
-        "reason": "unknown_input: known after apply: aws_subnet.public_a.id; known after apply: aws_subnet.public_b.id",
+        "monthly_usd": "7.30000",
+        "price_skus": [
+          "FIXTURE-VPC-PUBLIC-IPV4"
+        ],
+        "priced": true,
+        "quantity": "1460.0",
+        "reason": null,
         "rule_id": "aws.public_ipv4",
-        "snapshot_id": null,
+        "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
         "unit": "hour",
-        "unit_price_usd": null
+        "unit_price_usd": "0.0050"
       },
       {
         "address": "aws_nat_gateway.a",
@@ -786,8 +788,8 @@
       }
     ],
     "range_usd": [
-      "33406.575086914060400",
-      "70020.112329101558000"
+      "33413.875086914060400",
+      "70027.412329101558000"
     ],
     "resource_reasons": {
       "aws_cloudfront_origin_access_control.media": "free: the catalog lists aws_cloudfront_origin_access_control as free",
@@ -869,20 +871,20 @@
     "totals": {
       "by_category": {
         "fixed": "286.61000",
-        "hidden": "7.92000",
+        "hidden": "15.22000",
         "usage": "46842.12155273437200"
       },
       "by_provider": {
-        "aws": "47136.65155273437200"
+        "aws": "47143.95155273437200"
       },
       "by_service": {
         "AmazonCloudFront": "40245.84155273437200",
         "AmazonEC2": "159.76000",
         "AmazonRDS": "131.12000",
         "AmazonS3": "6596.28000000",
-        "AmazonVPC": "3.6500"
+        "AmazonVPC": "10.95000"
       },
-      "total_usd": "47136.65155273437200"
+      "total_usd": "47143.95155273437200"
     }
   },
   "input_hash": "5b21af9473a46cd6eebefd9b0cf643dcabef52a448d4bfb553a78e7a014a2cd4",
@@ -994,7 +996,7 @@
           "23.659999999999997634000",
           "23.659999999999997634000",
           "23.659999999999997634000",
-          "12.16666666666666545000",
+          "17.033333333333331630000",
           "0E-9"
         ],
         [
@@ -1004,7 +1006,7 @@
           "11.829999999999998817000",
           "11.829999999999998817000",
           "11.829999999999998817000",
-          "6.08333333333333272500",
+          "8.516666666666665815000",
           "6282.171428571428037444000000"
         ],
         [
@@ -1014,7 +1016,7 @@
           "0.000000",
           "0.000000",
           "0.000000",
-          "0.00000",
+          "0.000000",
           "314.1085714285714084684800000"
         ]
       ]

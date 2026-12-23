@@ -197,11 +197,96 @@ def test_parse_rejects_short_rows_and_bad_prices():
         ("usageType", "usagetype"),
         ("operation", "operation"),
         ("vCPU", "vcpu"),
+        ("CapacityStatus", "capacitystatus"),
+        ("Capacity Status", "capacitystatus"),
+        ("Volume API Name", "volumeApiName"),
+        ("Pre Installed S/W", "preInstalledSw"),
         ("---", "---"),
     ],
 )
 def test_attribute_keys(column, key):
     assert attribute_key(column) == key
+
+
+# Column titles of the live AmazonEC2 ap-south-1 CSV offer file (2026-12-23), price columns
+# left out.
+LIVE_EC2_COLUMNS = [
+    "Product Family",
+    "serviceCode",
+    "Location",
+    "Location Type",
+    "Instance Type",
+    "Current Generation",
+    "Instance Family",
+    "vCPU",
+    "Physical Processor",
+    "Clock Speed",
+    "Memory",
+    "Storage",
+    "Network Performance",
+    "Processor Architecture",
+    "Storage Media",
+    "Volume Type",
+    "Max Volume Size",
+    "Max IOPS/volume",
+    "Max IOPS Burst Performance",
+    "Max throughput/volume",
+    "Provisioned",
+    "Tenancy",
+    "Operating System",
+    "License Model",
+    "Group",
+    "Group Description",
+    "To Location",
+    "usageType",
+    "operation",
+    "AvailabilityZone",
+    "CapacityStatus",
+    "ClassicNetworkingSupport",
+    "Dedicated EBS Throughput",
+    "Dedicated EBS Throughput Description",
+    "EBS AZ Configuration",
+    "ECU",
+    "Enhanced Networking Supported",
+    "GPU",
+    "GPU Memory",
+    "Instance",
+    "Instance Family Category",
+    "instanceSKU",
+    "MarketOption",
+    "Normalization Size Factor",
+    "Physical Cores",
+    "Pre Installed S/W",
+    "Processor Features",
+    "Product Type",
+    "Region Code",
+    "Resource Type",
+    "serviceName",
+    "SnapshotArchiveFeeType",
+    "To Region Code",
+    "Volume API Name",
+    "VPCNetworkingSupport",
+    "",
+]
+
+
+def test_live_ec2_columns_cover_every_catalog_filter_key():
+    """Every AmazonEC2 filter key in the AWS catalog is a key the live CSV columns produce."""
+    from stackweight.catalog import Catalog
+
+    catalog = Catalog.load_builtin()
+    keys = {attribute_key(c) for c in LIVE_EC2_COLUMNS}
+    components = [c for m in catalog.cost_models() if m.provider == "aws" for c in m.components]
+    components += [c for r in catalog.hidden_rules("aws") for c in r.components]
+    wanted = set()
+    for component in components:
+        if component.price.service != "AmazonEC2":
+            continue
+        for key in component.price.filters:
+            for op in ("_not_contains", "_suffix", "_prefix", "_contains"):
+                key = key.removesuffix(op)
+            wanted.add(key)
+    assert wanted <= keys, sorted(wanted - keys)
 
 
 def test_iter_lines_caps_line_length():
