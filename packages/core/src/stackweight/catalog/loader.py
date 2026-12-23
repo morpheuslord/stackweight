@@ -12,6 +12,7 @@ Layout of a catalog directory::
         edges.yaml                  list of EdgeRule
         usage_map.yaml              list of UsageMapping
         assumptions.yaml            list of DataSourceAssumption
+        free_allowances.yaml        list of FreeAllowance
 
 Loading never raises for a bad file: the problem is kept and reported by
 :meth:`Catalog.validate`, so one command lists every problem at once.
@@ -33,6 +34,7 @@ from stackweight.catalog.schema import (
     DefaultRule,
     EdgeRule,
     ExpansionRule,
+    FreeAllowance,
     FreeTypes,
     HiddenRule,
     ManualUsageKey,
@@ -54,6 +56,13 @@ _LIST_FILES: Final[dict[str, type[BaseModel]]] = {
     "edges.yaml": EdgeRule,
     "usage_map.yaml": UsageMapping,
     "assumptions.yaml": DataSourceAssumption,
+    "free_allowances.yaml": FreeAllowance,
+}
+_LIST_FILE_ATTRS: Final[dict[str, str]] = {
+    "edges.yaml": "edges",
+    "usage_map.yaml": "usage_maps",
+    "assumptions.yaml": "assumptions",
+    "free_allowances.yaml": "allowances",
 }
 
 
@@ -148,6 +157,10 @@ class Catalog:
         """Return every data source assumption, keyed by data source type."""
         return dict(self._assumptions)
 
+    def free_allowances(self) -> list[tuple[str, FreeAllowance]]:
+        """Return every free allowance with its provider, by provider then file order."""
+        return [(a.provider, a.item) for a in sorted(self._content.allowances, key=_provider)]
+
     def manual_usage_keys(self) -> list[ManualUsageKey]:
         """Return the usage keys documented as manual input, in file order."""
         return [m.item for m in self._content.manual_keys]
@@ -165,6 +178,10 @@ class Catalog:
         """
         issues = list(self._content.issues) + validate_content(self._content)
         return sorted(set(issues), key=lambda i: (i.path, i.message))
+
+
+def _provider(located: Located[FreeAllowance]) -> str:
+    return located.provider
 
 
 def _by_type[T: (DefaultRule, ExpansionRule, EdgeRule, UsageMapping)](
@@ -193,8 +210,7 @@ def _load_provider(root: Path, provider: str, content: CatalogContent) -> None:
     for name, model_type in _LIST_FILES.items():
         if (base / name).is_file():
             items = _read_list(root, base / name, provider, model_type, content)
-            attr = {"edges.yaml": "edges", "usage_map.yaml": "usage_maps"}.get(name, "assumptions")
-            getattr(content, attr).extend(items)
+            getattr(content, _LIST_FILE_ATTRS[name]).extend(items)
     if (base / "free.yaml").is_file():
         free = _read_one(root, base / "free.yaml", FreeTypes, content)
         if free is not None:

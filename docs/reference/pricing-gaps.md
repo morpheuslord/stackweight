@@ -77,9 +77,37 @@ Two things outside the engine change the real bill a lot more than any gap above
 The cheapest fix in the stack itself: an S3 gateway endpoint (free) would take the 1,088 GB
 of S3 traffic off the NAT gateway and save about $72 a month (processing plus cross-zone).
 
+**After the account-wide step (gaps 1 and 3, unreleased).** The same command gives
+**$2,506.00** (range $2,092.20 to $3,151.24). Six free allowance lines take off $127.81:
+CloudFront 1 TB data out $111.62 and 10 million requests $12.00, CloudWatch Logs 5 GB
+ingested $3.35 and 5 GB stored $0.15, SQS's first million requests $0.40, and the 2.7 GB of
+internet egress $0.29 (inside the free 100 GB). No quantity here crosses a tier boundary, so
+the account-wide tiers change nothing for this stack. With CloudFront's charge for data sent
+to the origin (gap 2, about +$115) and the cross-zone leg through the NAT gateway (gap 5,
+about +$11.47) added, the estimate comes to about $2,632, 0.1% under the hand check; what is
+left is the estimated cross-zone database and cache traffic (gap 6) and the managed secret
+(gap 11). The hand check leaves out the free 5 GB of log storage ($0.15), which AWS lists as
+its own allowance.
+
 ## Gaps
 
 ### 1. Always-free allowances are not applied (High for small and CDN-heavy stacks)
+
+**Fixed (unreleased).** Each provider's `free_allowances.yaml` in the catalog lists the
+always-free allowances with their scope, source page and the day it was read: for AWS
+CloudFront (1 TB, 10 million requests), internet egress (100 GB), SQS and SNS (1 million
+requests), CloudWatch Logs (5 GB ingested, 5 GB stored), Lambda (1 million requests,
+400,000 GB-seconds), KMS (20,000 requests) and DynamoDB (25 GB, 25 read and write units, per
+region); for Azure egress (100 GB), Functions (1 million executions, 400,000 GB-seconds) and
+Log Analytics (5 GB); for Google Cloud Run (2 million requests, 180,000 vCPU-seconds, 360,000
+GiB-seconds), Cloud Run functions (2 million invocations), Cloud Logging (50 GiB), Pub/Sub
+(10 GiB) and Secret Manager (6 versions, 10,000 accesses). An account-level step after
+pricing takes each off once and shows it as its own negative line. Where the price list
+already carries the allowance as a free first tier (Azure, Google Cloud, SNS, DynamoDB),
+that tier is replaced by the allowance, so it counts once per account instead of once per
+line and region. The project setting "Apply free allowances" (on by default) turns it off.
+Free tiers limited to a few US regions (Google Cloud's e2-micro and 5 GB of Cloud Storage),
+CloudFront Functions and the new-account free tier or credits are not modelled.
 
 The snapshot holds AWS's `Global` free rows (SQS's first million requests, CloudWatch's
 5 GB), but the engine filters them out, and allowances that are not in the price list at all
@@ -106,6 +134,15 @@ in `aws/usage_map.yaml`, and add a `data_to_origin` component filtering
 transfer.
 
 ### 3. Tiers are applied per line, not per account (Medium, High at scale)
+
+**Fixed (unreleased).** After pricing, line items on the same price (provider, region, SKU
+and unit) are pooled; the tiers run once on the summed quantity and the cost is shared back
+in proportion to quantity. Such items carry `tier_pool` (the summed quantity and the number
+of items), and the cost range settles the pools again at its scaled quantities. A SKU is
+already per region and, for CloudFront, per edge geography, and AWS internet egress from
+every service in a region shares one SKU, so the pools follow the provider's tier scope.
+Pools never span regions; only an allowance with account scope (AWS's 100 GB of free
+egress) is shared across them.
 
 `tiered_cost` runs on each line item's quantity. Providers apply volume tiers to the
 account's total for a usage type: internet egress across every instance and service, S3
@@ -223,8 +260,14 @@ region's total `allocated_storage`; add alternatives for log class and cache eng
 Hourly charges use 730 hours. Real months are 672 to 744 hours, so a single month's bill
 differs by up to 8%. The yearly total is right.
 
-**Fix**: none needed for a monthly estimate; say so next to the total, and offer a calendar
-month setting for people who compare with one bill.
+**Documented (unreleased)**, not made a setting. The 730 is written into about seventy
+catalog quantities and into the load engine's seconds per month, and monthly usage figures
+from definitions are already per month, so a calendar month setting would have to rescale
+hourly and per-second charges but not those figures. The estimate guide and the pricing
+model page say what a 28, 30 or 31-day month changes.
+
+**Fix**: offer a calendar month setting for people who compare with one bill, once
+quantities read the month length from one place.
 
 ### 13. Edge geography follows the stack's region (Low to High)
 
@@ -239,8 +282,13 @@ one data out component per geography.
 ### 14. Commitments and discounts (Low, informational)
 
 AWS Savings Plans rates are not in the snapshots, so only Reserved Instance terms can be
-applied. Enterprise discounts, credits and the new-account free tier are out of scope. Taxes
-(GST, VAT, sales tax) are out of scope too, though they add 18% for accounts billed in India.
+applied. Credits and the new-account free tier are out of scope. Taxes (GST, VAT, sales tax)
+are out of scope too, though they add 18% for accounts billed in India.
+
+A project can already set its own discount percentage per provider (an enterprise or
+partner discount), shown as a line of its own after commitments and labelled as the
+project's figure in the settings. A discount per service family is not offered: providers
+negotiate them per contract, so the figure would have to come from the user line by line.
 
 **Fix**: fetch the Savings Plans price list (`AWSComputeSavingsPlan`) into the snapshot; add
 an optional tax percentage to project settings, shown as its own line.
@@ -250,14 +298,14 @@ an optional tax percentage to project settings, shown as its own line.
 - **Azure inter-zone transfer** has no rule. Azure does not charge it at the time of writing;
   if that changes, add a flow rule like `aws.cross_az_transfer`.
 - **Azure free allowances** (100 GB of egress, 5 GB of Log Analytics ingestion, Functions'
-  1 million executions and 400,000 GB-seconds) have the same gap as AWS's (gap 1).
+  1 million executions and 400,000 GB-seconds) are applied once per account (gap 1, fixed).
 - **Azure managed disks** bill by size tier, not by GB: a 200 GB Premium SSD bills as a 256 GB
   P15. The cost model already rounds up to the tier. Transactions on Standard HDD and SSD
   disks (per 10,000) are not priced.
 - **Google Cloud inter-zone transfer** is charged once, from the source zone, and
   `gcp.egress` prices it once: correct.
-- **Google Cloud Logging** gives 50 GiB per project per month free, and **sustained use
-  discounts** apply automatically to N1, N2 and similar families. Neither is applied, so
-  Google estimates for small or always-on stacks run high.
+- **Google Cloud Logging** gives 50 GiB per project per month free; it is applied once per
+  stack (gap 1, fixed). **Sustained use discounts** apply automatically to N1, N2 and similar
+  families and are not applied, so Google estimates for always-on stacks run high.
 - **Google Cloud NAT** uptime is charged per VM up to 32; the cost model reads a manual
   `vm_count` instead of counting the instances in the NAT's subnets.

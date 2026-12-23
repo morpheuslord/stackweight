@@ -143,7 +143,14 @@ export interface LineItem {
   reason: string | null;
   /** Why it has no price, in one plain sentence; null when priced. */
   why: string | null;
+  /** Plain name of an adjustment line, such as "AWS free allowance: CloudFront 1 TB data out". */
+  label?: string | null;
+  /** Set when the price tiers ran once on several items' summed quantity. */
+  tier_pool?: { quantity: number; lines: number } | null;
 }
+
+/** Component id of a free allowance line (a negative line on `adjustment.<provider>`). */
+export const FREE_ALLOWANCE_COMPONENT = "adjustment:free_allowance";
 
 /** Why one unpriced line item (or a resource without line items) has no price. */
 export type UnpricedNote = Schema<"UnpricedNote">;

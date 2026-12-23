@@ -44,6 +44,20 @@ describe("project settings form", () => {
     });
   });
 
+  it("maintainer turns the free allowances off", async () => {
+    renderWithClient(<ProjectSettingsScreen org="atlas-team" slug="dating-app" />);
+    const form = await screen.findByRole("form", { name: "Project settings" });
+    const toggle = within(form).getByRole("switch", { name: "Apply free allowances" });
+    expect(toggle).toBeChecked();
+    await userEvent.click(toggle);
+    await userEvent.click(within(form).getByRole("button", { name: "Save settings" }));
+    await waitFor(() =>
+      expect(
+        mockProjects.find((p) => p.slug === "dating-app")?.settings.apply_free_allowances,
+      ).toBe(false),
+    );
+  });
+
   it("refuses a percentage over 100 before calling the server", async () => {
     renderWithClient(<ProjectSettingsScreen org="atlas-team" slug="ops-tooling" />);
     const form = await screen.findByRole("form", { name: "Project settings" });
@@ -76,6 +90,7 @@ describe("project settings form", () => {
       ]),
     ).toEqual({
       retain_uploads: true,
+      apply_free_allowances: true,
       default_regions: {},
       discounts: { aws: "5" },
       commitments: [{ provider: "azure", kind: "reserved", coverage_percent: "50", term_years: 1 }],

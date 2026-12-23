@@ -33,6 +33,24 @@ def validate_content(content: CatalogContent) -> list[CatalogIssue]:
     issues += _check_hidden(content)
     issues += _check_rules(content)
     issues += _check_usage_keys(content)
+    issues += _check_allowances(content)
+    return issues
+
+
+def _check_allowances(content: CatalogContent) -> list[CatalogIssue]:
+    issues: list[CatalogIssue] = []
+    ids = Counter((a.provider, a.item.id) for a in content.allowances)
+    for located in content.allowances:
+        allowance = located.item
+        where = f"free allowance {allowance.id}"
+        if ids[(located.provider, allowance.id)] > 1:
+            issues.append(CatalogIssue(located.path, f"{where} is declared more than once"))
+        for key, value in sorted(allowance.filters.items()):
+            problem = filter_problem(value)
+            if problem is None and template_sources(value):
+                problem = "templates are not allowed in an allowance filter"
+            if problem is not None:
+                issues.append(CatalogIssue(located.path, f"{where}: filter {key}: {problem}"))
     return issues
 
 

@@ -9,7 +9,8 @@ component is, ``priced_with_assumptions`` when a priced component read an assume
 ``priced`` otherwise. Data sources are not resources that cost money and are left out.
 
 Hidden-cost rules (:mod:`stackweight.estimate.hidden`) then add their line items. They do
-not change resource states: a resource's state describes its own cost model. Commitments
+not change resource states: a resource's state describes its own cost model. Account-wide
+tiers and free allowances (:mod:`stackweight.estimate.account`) are settled next. Commitments
 (:mod:`stackweight.estimate.commitments`) and discounts (:mod:`stackweight.estimate.settle`)
 follow as line items of their own; the range and the display-currency total come last.
 
@@ -27,6 +28,7 @@ from stackweight.catalog import Catalog
 from stackweight.catalog.activation import plain_attributes, plain_value, subnet_count
 from stackweight.catalog.expansions import cost_carrier
 from stackweight.catalog.schema import CostModel
+from stackweight.estimate.account import AccountPricing
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.commitments import commitment_components
 from stackweight.estimate.components import (
@@ -171,11 +173,13 @@ class EstimateEngine:
         components.extend(
             hidden_components(graph, usage, flows, self._catalog, self._prices, excluded, memo)
         )
+        allowances = self._catalog.free_allowances()
+        components = AccountPricing(components, allowances).settled(adjustments.free_allowances)
         components.extend(commitment_components(components, adjustments.commitments, self._prices))
         components.extend(discount_components(components, adjustments.discount_pct))
         components.sort(key=_order)
         totals = compute_totals(components)
-        usd_range = cost_range(components, adjustments)
+        usd_range = cost_range(components, adjustments, allowances)
         display = (
             display_total(totals.total_usd, usd_range, adjustments.display)
             if adjustments.display is not None

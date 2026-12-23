@@ -88,6 +88,7 @@ export function toSettings(
   discounts: Record<Provider, string>,
   commitments: CommitmentRow[],
   regions: Record<Provider, string> = { aws: "", azure: "", gcp: "" },
+  freeAllowances = true,
 ): Partial<ProjectSettings> {
   const kept: Record<string, string> = {};
   const defaults: Record<string, string> = {};
@@ -99,6 +100,7 @@ export function toSettings(
   }
   return {
     retain_uploads: retain,
+    apply_free_allowances: freeAllowances,
     default_regions: defaults,
     discounts: kept,
     commitments: commitments.map((c) => ({
@@ -111,8 +113,8 @@ export function toSettings(
 }
 
 /**
- * The project's name, default regions, display currency, upload retention, per-provider
- * discounts and commitments. Read only without permission.
+ * The project's name, default regions, display currency, upload retention, free allowances,
+ * per-provider discounts and commitments. Read only without permission.
  */
 export function ProjectSettingsForm({ org, project }: { org: string; project: Project }) {
   const canEdit = project.my_permissions.includes("project.settings.update");
@@ -126,6 +128,7 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
     gcp: initial.default_regions?.gcp ?? "",
   });
   const [retain, setRetain] = useState(initial.retain_uploads);
+  const [freeAllowances, setFreeAllowances] = useState(initial.apply_free_allowances);
   const [discounts, setDiscounts] = useState<Record<Provider, string>>({
     aws: initial.discounts?.aws ?? "",
     azure: initial.discounts?.azure ?? "",
@@ -169,7 +172,7 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
     e.preventDefault();
     setTried(true);
     if (invalid || !canEdit) return;
-    const settings = toSettings(retain, discounts, rows, regions);
+    const settings = toSettings(retain, discounts, rows, regions, freeAllowances);
     const renamed = name.trim() !== project.name;
     void (async () => {
       try {
@@ -306,6 +309,27 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
         <p className="max-w-[68ch] text-caption text-ink-3">
           Off by default: the server deletes each archive once it has parsed the stack. Turn this on
           only if you need the original files for an audit.
+        </p>
+      </fieldset>
+
+      <fieldset className="sheet flex flex-col gap-2 overflow-hidden px-[18px] pb-[18px] [&>*:not(legend)]:clear-both">
+        <legend className="float-left mb-4 w-full border-b border-line px-[18px] py-3.5 text-h3 font-semibold text-ink">
+          Free allowances
+        </legend>
+        <Switch
+          label="Apply free allowances"
+          checked={freeAllowances}
+          disabled={!canEdit}
+          onChange={(v) => {
+            change();
+            setFreeAllowances(v);
+          }}
+        />
+        <p className="max-w-[68ch] text-caption text-ink-3">
+          On by default: every cloud account gets some use free each month, such as
+          CloudFront&apos;s first 1 TB, the first 100 GB of internet egress and the first million
+          SQS requests. Estimates take each allowance off once, as its own line. Turn this off when
+          the account already uses these allowances for something else.
         </p>
       </fieldset>
 

@@ -47,6 +47,10 @@ class ProjectSettings(BaseModel):
         default_regions: Per provider, the region priced for a resource whose region the
             stack does not say. The value is marked as a default in every source badge.
         display_currency: Currency the project's figures are shown in.
+        apply_free_allowances: Subtract the providers' always-free monthly allowances
+            (CloudFront's first 1 TB, the first 100 GB of internet egress and so on) once per
+            account, as negative line items. Turn off when the cloud account already uses
+            them for something else.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -57,6 +61,7 @@ class ProjectSettings(BaseModel):
     default_definition_set_id: uuid.UUID | None = None
     default_regions: dict[Provider, Region] = Field(default_factory=dict)
     display_currency: DisplayCurrency = "USD"
+    apply_free_allowances: bool = True
 
     @classmethod
     def of(cls, raw: dict[str, Any] | None) -> ProjectSettings:

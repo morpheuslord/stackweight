@@ -1,0 +1,151 @@
+# AWS always-free allowances: what every account gets each month, whatever its age. The
+# 12-month free tier and the credits new accounts get from 15 July 2025 are left out.
+#
+# Each allowance is subtracted once per scope from the priced line items it matches, as a
+# negative line item of its own. Filters are matched against the chosen price's attributes
+# (AWS Price List API names), and `unit` is the line item's unit. Where the price list
+# already carries an allowance as a free first tier (SNS, DynamoDB), that tier is replaced by
+# the allowance so it is counted once, with the scope given here. AWS also publishes most of
+# these as `Global-*` usage types (for example Global-DataTransfer-Out-Bytes: 0 to 100 GB
+# free), which the price filters leave out.
+#
+# S3 has no always-free allowance; its transfer to the internet counts against the 100 GB
+# below.
+- id: cloudfront_data_out
+  label: CloudFront 1 TB data out
+  service: AmazonCloudFront
+  filters:
+    productFamily: Data Transfer
+    transferType: CloudFront Outbound
+  unit: GB
+  amount: 1024
+  scope: account
+  source: https://aws.amazon.com/cloudfront/pricing/
+  checked: 2026-12-23
+- id: cloudfront_requests
+  label: CloudFront 10 million requests
+  service: AmazonCloudFront
+  filters:
+    productFamily: Request
+    requestType: CloudFront-Request-Tier*
+  unit: request
+  amount: 10000000
+  scope: account
+  source: https://aws.amazon.com/cloudfront/pricing/
+  checked: 2026-12-23
+- id: internet_egress
+  label: 100 GB data out to the internet
+  service: AWSDataTransfer
+  filters:
+    transferType: AWS Outbound
+    usagetype_suffix: DataTransfer-Out-Bytes
+  unit: GB
+  amount: 100
+  scope: account
+  source: https://aws.amazon.com/ec2/pricing/on-demand/#Data_Transfer
+  checked: 2026-12-23
+- id: sqs_requests
+  label: SQS 1 million requests
+  service: AWSQueueService
+  filters:
+    productFamily: API Request
+  unit: request
+  amount: 1000000
+  scope: account
+  source: https://aws.amazon.com/sqs/pricing/
+  checked: 2026-12-23
+- id: sns_requests
+  label: SNS 1 million requests
+  service: AmazonSNS
+  filters:
+    productFamily: API Request
+    usagetype_suffix: Requests-Tier1
+  unit: request
+  amount: 1000000
+  scope: account
+  source: https://aws.amazon.com/sns/pricing/
+  checked: 2026-12-23
+- id: cloudwatch_logs_ingestion
+  label: CloudWatch Logs 5 GB ingested
+  service: AmazonCloudWatch
+  filters:
+    usagetype_suffix: DataProcessing-Bytes
+  unit: GB
+  amount: 5
+  scope: account
+  source: https://aws.amazon.com/cloudwatch/pricing/
+  checked: 2026-12-23
+- id: cloudwatch_logs_storage
+  label: CloudWatch Logs 5 GB stored
+  service: AmazonCloudWatch
+  filters:
+    usagetype_suffix: TimedStorage-ByteHrs
+  unit: GB-month
+  amount: 5
+  scope: account
+  source: https://aws.amazon.com/cloudwatch/pricing/
+  checked: 2026-12-23
+- id: lambda_requests
+  label: Lambda 1 million requests
+  service: AWSLambda
+  filters:
+    group: AWS-Lambda-Requests
+  unit: request
+  amount: 1000000
+  scope: account
+  source: https://aws.amazon.com/lambda/pricing/
+  checked: 2026-12-23
+- id: lambda_duration
+  label: Lambda 400,000 GB-seconds
+  service: AWSLambda
+  filters:
+    group_prefix: AWS-Lambda-Duration
+    group_not_contains: Provisioned
+  unit: GB-second
+  amount: 400000
+  scope: account
+  source: https://aws.amazon.com/lambda/pricing/
+  checked: 2026-12-23
+- id: kms_requests
+  label: KMS 20,000 requests
+  service: awskms
+  filters:
+    usagetype_suffix: KMS-Requests
+  unit: request
+  amount: 20000
+  scope: account
+  source: https://aws.amazon.com/kms/pricing/
+  checked: 2026-12-23
+- id: dynamodb_storage
+  label: DynamoDB 25 GB stored
+  service: AmazonDynamoDB
+  filters:
+    productFamily: Database Storage
+    usagetype_suffix: TimedStorage-ByteHrs
+  unit: GB-month
+  amount: 25
+  scope: region
+  source: https://aws.amazon.com/dynamodb/pricing/provisioned/
+  checked: 2026-12-23
+- id: dynamodb_read_capacity
+  label: DynamoDB 25 provisioned read units
+  service: AmazonDynamoDB
+  filters:
+    productFamily: Provisioned IOPS
+    group: DDB-ReadUnits
+  unit: RCU-hour
+  amount: 18600
+  scope: region
+  source: https://aws.amazon.com/dynamodb/pricing/provisioned/
+  checked: 2026-12-23
+- id: dynamodb_write_capacity
+  label: DynamoDB 25 provisioned write units
+  service: AmazonDynamoDB
+  filters:
+    productFamily: Provisioned IOPS
+    group: DDB-WriteUnits
+  unit: WCU-hour
+  amount: 18600
+  scope: region
+  source: https://aws.amazon.com/dynamodb/pricing/provisioned/
+  checked: 2026-12-23

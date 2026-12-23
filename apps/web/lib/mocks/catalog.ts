@@ -451,7 +451,8 @@ export const COST_SPECS: Record<string, CostSpec[]> = {
     c({
       component_id: "ingestion",
       description: "Log ingestion",
-      base: 40,
+      // 40 after the free 5 GB the mock evaluator takes off as its own line.
+      base: 42.5,
       category: "hidden",
       usage: { send_message: 1, upload_image: 1 },
       rule_id: "aws.logs_ingestion",

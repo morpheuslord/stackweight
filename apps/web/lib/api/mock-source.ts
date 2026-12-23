@@ -211,6 +211,7 @@ export const mockSource: ApiSource = {
       last_agent_contact: null,
       settings: {
         retain_uploads: false,
+        apply_free_allowances: true,
         discounts: {},
         commitments: [],
         display_currency: "USD" as const,

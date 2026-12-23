@@ -225,6 +225,7 @@ export const mockProjects: Project[] = [
     last_agent_contact: { key_name: "ci-runner", at: "2026-12-19T09:00:00Z", scan_number: 14 },
     settings: {
       retain_uploads: false,
+      apply_free_allowances: true,
       discounts: { aws: "8" },
       commitments: [
         { provider: "aws", kind: "savings_plan", coverage_percent: "60", term_years: 1 },
@@ -307,7 +308,13 @@ export const mockProjects: Project[] = [
       hidden_count: 3,
     },
     last_agent_contact: null,
-    settings: { retain_uploads: false, discounts: {}, commitments: [], display_currency: "USD" },
+    settings: {
+      retain_uploads: false,
+      apply_free_allowances: true,
+      discounts: {},
+      commitments: [],
+      display_currency: "USD",
+    },
     mine: false,
   },
   {
@@ -364,7 +371,13 @@ export const mockProjects: Project[] = [
       hidden_count: 2,
     },
     last_agent_contact: null,
-    settings: { retain_uploads: false, discounts: {}, commitments: [], display_currency: "USD" },
+    settings: {
+      retain_uploads: false,
+      apply_free_allowances: true,
+      discounts: {},
+      commitments: [],
+      display_currency: "USD",
+    },
     mine: false,
   },
   {
@@ -378,7 +391,13 @@ export const mockProjects: Project[] = [
     latest_scan: null,
     baseline: null,
     last_agent_contact: null,
-    settings: { retain_uploads: false, discounts: {}, commitments: [], display_currency: "USD" },
+    settings: {
+      retain_uploads: false,
+      apply_free_allowances: true,
+      discounts: {},
+      commitments: [],
+      display_currency: "USD",
+    },
     mine: true,
   },
 ];

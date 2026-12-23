@@ -190,6 +190,15 @@ def _cost(estimate: Estimate, focus: str | None) -> tuple[list[str], bool]:
         + ", ".join(f"{v} {k}" for k, v in sorted(counts.items()))
         + f"; score {estimate.coverage.score:.0%}."
     )
+    allowances = [
+        i for i in estimate.line_items if i.label is not None and i.monthly_usd is not None
+    ]
+    if allowances:
+        lines.append(
+            "Free allowances already taken off the total: "
+            + "; ".join(f"{i.label} {_usd(i.monthly_usd)}" for i in allowances)
+            + "."
+        )
     per: dict[str, Decimal] = defaultdict(Decimal)
     unpriced: dict[str, int] = defaultdict(int)
     items_of: dict[str, list[str]] = defaultdict(list)

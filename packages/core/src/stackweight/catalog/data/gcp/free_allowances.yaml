@@ -1,0 +1,95 @@
+# Google Cloud always-free allowances: what every billing account gets each month. The trial
+# credit and free tier products limited to a few US regions (an e2-micro instance,
+# 5 GB of Cloud Storage) are left out.
+#
+# The Cloud Billing Catalog lists most of these as a free first tier of the SKU. The estimate
+# replaces that tier with the allowance below, so it is counted once with the scope given
+# here rather than once per region, and can be switched off. Filters use the catalog's SKU
+# fields as Stackweight stores them; `unit` is the line item's unit. Cloud Logging's 50 GiB
+# is per project; a stack is treated as one project.
+- id: cloud_run_requests
+  label: Cloud Run 2 million requests
+  service: Cloud Run
+  filters:
+    usage_type: OnDemand
+    description_contains: Requests
+  unit: request
+  amount: 2000000
+  scope: account
+  source: https://cloud.google.com/run/pricing
+  checked: 2026-12-23
+- id: cloud_run_vcpu
+  label: Cloud Run 180,000 vCPU-seconds
+  service: Cloud Run
+  filters:
+    usage_type: OnDemand
+    description_contains: CPU Allocation Time
+  unit: vCPU-second
+  amount: 180000
+  scope: account
+  source: https://cloud.google.com/run/pricing
+  checked: 2026-12-23
+- id: cloud_run_memory
+  label: Cloud Run 360,000 GiB-seconds
+  service: Cloud Run
+  filters:
+    usage_type: OnDemand
+    description_contains: Memory Allocation Time
+  unit: GiB-second
+  amount: 360000
+  scope: account
+  source: https://cloud.google.com/run/pricing
+  checked: 2026-12-23
+- id: functions_invocations
+  label: Cloud Run functions 2 million invocations
+  service: Cloud Run Functions
+  filters:
+    usage_type: OnDemand
+    description_contains: Invocations
+  unit: invocation
+  amount: 2000000
+  scope: account
+  source: https://cloud.google.com/functions/pricing
+  checked: 2026-12-23
+- id: cloud_logging
+  label: Cloud Logging 50 GiB
+  service: Cloud Logging
+  filters:
+    usage_type: OnDemand
+    description_contains: Log Volume
+  unit: GiB
+  amount: 50
+  scope: account
+  source: https://cloud.google.com/stackdriver/pricing
+  checked: 2026-12-23
+- id: pubsub_throughput
+  label: Pub/Sub 10 GiB
+  service: Cloud Pub/Sub
+  filters:
+    usage_type: OnDemand
+    description_contains: Message Delivery Basic
+  unit: TiB
+  amount: 0.009765625
+  scope: account
+  source: https://cloud.google.com/pubsub/pricing
+  checked: 2026-12-23
+- id: secret_manager_versions
+  label: Secret Manager 6 active secret versions
+  service: Secret Manager
+  filters:
+    description_contains: Secret version replica storage
+  unit: version-month
+  amount: 6
+  scope: account
+  source: https://cloud.google.com/secret-manager/pricing
+  checked: 2026-12-23
+- id: secret_manager_access
+  label: Secret Manager 10,000 access operations
+  service: Secret Manager
+  filters:
+    description_contains: Access operations
+  unit: 10K operations
+  amount: 1
+  scope: account
+  source: https://cloud.google.com/secret-manager/pricing
+  checked: 2026-12-23

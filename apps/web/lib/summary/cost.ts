@@ -1,3 +1,4 @@
+import { FREE_ALLOWANCE_COMPONENT } from "../api/types";
 import type { Evaluation, GraphView, UnpricedNote } from "../api/types";
 import { money, percent } from "../format";
 import { clause, humanise, named } from "./names";
@@ -31,6 +32,10 @@ export function costSummary(view: GraphView, evaluation: Evaluation): Summary {
   const known = new Set(view.resources.map((r) => r.address));
   const sections: Summary["sections"] = [];
 
+  const allowances = est.line_items.filter(
+    (i) => i.component_id === FREE_ALLOWANCE_COMPONENT && i.monthly !== null && i.monthly < 0,
+  );
+  const allowed = -allowances.reduce((s, i) => s + (i.monthly ?? 0), 0);
   const range = est.range.high - est.range.low > 1;
   const lead: Sentence =
     unpriced > 0 && total <= 0
@@ -44,6 +49,7 @@ export function costSummary(view: GraphView, evaluation: Evaluation): Summary {
             ? `, between ${money(est.range.low)} and ${money(est.range.high)} depending on usage`
             : "",
           ".",
+          allowed > 0 ? ` That is after ${money(allowed)} of free allowances.` : "",
           unpriced > 0
             ? ` ${plural(unpriced, "resource")} ${unpriced === 1 ? "has" : "have"} no price yet, so the real total is higher.`
             : "",
@@ -98,6 +104,36 @@ export function costSummary(view: GraphView, evaluation: Evaluation): Summary {
           h.detail ? ` (${h.detail.replace(/\.$/, "")}).` : ".",
         ],
       })),
+    });
+  }
+
+  if (allowances.length) {
+    sections.push({
+      title: `Free allowances, ${money(allowed)} a month off`,
+      points: [
+        ...allowances.map((i) => ({
+          text: [`${i.description}: ${money(-(i.monthly ?? 0), { cents: true })} off.`],
+        })),
+        {
+          text: [
+            "Every account gets these free each month, so the total takes each off once. Turn them off in the project settings if the account already uses them elsewhere.",
+          ],
+        },
+      ],
+    });
+  }
+
+  const pooled = est.line_items.filter((i) => i.tier_pool);
+  if (pooled.length) {
+    sections.push({
+      title: "Volume tiers",
+      points: [
+        {
+          text: [
+            `${plural(pooled.length, "line item")} share volume tiers with others on the same price: the tiers run once on their total, as the provider bills them, so the price per unit falls as use grows.`,
+          ],
+        },
+      ],
     });
   }
 

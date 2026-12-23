@@ -322,7 +322,13 @@ The project settings page holds, under Estimates and uploads:
 - Keep uploaded archives after parsing. Off by default, so the server deletes each archive
   once the stack is parsed. Turn it on to edit the files of new uploads later
   ([Managing scans](#managing-scans)).
-- A discount per provider, as a percentage of list prices. Leave it blank for none.
+- Apply free allowances. On by default: estimates take off the providers' always-free
+  monthly allowances (CloudFront's first 1 TB, the first 100 GB of internet egress and so on)
+  once each, as their own negative lines. Turn it off when the cloud account already uses
+  them for something else. The Inspector's cost summary lists each allowance taken off.
+- A discount per provider, as a percentage of list prices. Leave it blank for none. It is
+  your own figure (an enterprise or partner discount), shown as an adjustment, not a price
+  Stackweight looks up.
 - Commitments: savings plans or reserved capacity, each with a provider, a coverage
   percentage and a one or three year term.
 

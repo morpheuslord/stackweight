@@ -60,6 +60,9 @@ A month is not always 730 hours: it is 672 to 744. Stackweight uses 730 (the yea
 average), so a 31-day month bills about 2% more than the estimate and February about 8%
 less.
 
+Volume tiers and free allowances are worked out on the account's total use of each price,
+not per resource: Stackweight sums the line items on one price before it runs the tiers.
+
 ## AWS
 
 ### Provisioned
@@ -111,7 +114,8 @@ less.
 - **Always-free allowances** apply to every account every month: CloudFront 1 TB out and 10
   million requests, internet egress 100 GB, SQS 1 million requests, CloudWatch 5 GB of logs,
   Lambda 1 million requests and 400,000 GB-seconds, KMS 20,000 requests. They are pooled per
-  account, not per resource.
+  account, not per resource. Stackweight takes each off once, as its own line (project
+  setting "Apply free allowances").
 - **New-account free tier.** Accounts created from 15 July 2025 get credits instead of the
   older 12-month free tier. Stackweight leaves both out.
 - **CloudFront flat-rate plans** (Free, Pro $15, Business $200, Premium $1,000 per month per

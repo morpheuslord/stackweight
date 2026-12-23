@@ -72,13 +72,17 @@ describe("chart adapters", () => {
     expect(db?.value[writes]).toBeCloseTo(2.083, 2);
   });
 
-  it("sunburst leaves sum to total", () => {
+  it("sunburst leaves sum to the total before free allowances and other credits", () => {
     const { option } = toSunburst(evaluation.estimate, palette, graph);
     type N = { value?: number; children?: N[] };
     const leaves = (nodes: N[]): number =>
       nodes.reduce((s, n) => s + (n.children?.length ? leaves(n.children) : (n.value ?? 0)), 0);
     const data = (option.series as { data: N[] }[])[0]?.data ?? [];
-    expect(leaves(data)).toBeCloseTo(evaluation.estimate.total_monthly, 6);
+    const credits = evaluation.estimate.line_items
+      .filter((i) => (i.monthly ?? 0) < 0)
+      .reduce((s, i) => s + (i.monthly ?? 0), 0);
+    expect(credits).toBeLessThan(0);
+    expect(leaves(data)).toBeCloseTo(evaluation.estimate.total_monthly - credits, 6);
   });
 
   it("sweep marks each saturation scale", () => {

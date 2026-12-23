@@ -347,7 +347,7 @@ function toLineItem(
   return {
     address: li.address,
     component_id: li.component_id,
-    description: li.component_id.replaceAll("_", " "),
+    description: li.label ?? li.component_id.replaceAll("_", " "),
     quantity: num(li.quantity),
     unit: li.unit,
     unit_price: num(li.unit_price_usd),
@@ -360,6 +360,10 @@ function toLineItem(
     state: li.priced ? (e.resource_states[li.address] ?? "priced") : "unpriced",
     reason: li.reason ?? null,
     why: li.priced ? null : (why.get(noteKey(li.address, li.component_id)) ?? null),
+    label: li.label ?? null,
+    tier_pool: li.tier_pool
+      ? { quantity: num(li.tier_pool.quantity) ?? 0, lines: li.tier_pool.lines }
+      : null,
   };
 }
 

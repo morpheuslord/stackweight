@@ -37,7 +37,8 @@ def _quantity(item: LineItem) -> str:
 
 def _row(item: LineItem) -> tuple[str, ...]:
     cost = money(item.monthly_usd) if item.monthly_usd is not None else "-"
-    return (item.address, item.component_id, item.category, _quantity(item), cost)
+    component = item.label or item.component_id
+    return (item.address, component, item.category, _quantity(item), cost)
 
 
 def _grid(rows: Sequence[tuple[str, ...]]) -> list[str]:

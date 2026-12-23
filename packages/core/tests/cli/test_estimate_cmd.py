@@ -75,6 +75,7 @@ def test_table_output(snapshot: Path) -> None:
         "USD",
     ]
     assert "aws_nat_gateway.a" in out
+    assert "AWS free allowance: CloudFront 1 TB data out" in out
     assert "35.04" in out  # 730 hours at the fixture's 0.048
     assert f"Total: {golden.totals.total_usd:.2f} USD per month" in out
     assert "Range:" in out

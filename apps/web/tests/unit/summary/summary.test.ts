@@ -122,7 +122,7 @@ describe("costSummary", () => {
 
   it("leads with the total, the range and what is missing", () => {
     expect(plain(s.lead)).toBe(
-      "At least $897 a month, between $738 and $1,163 depending on usage. 2 resources have no price yet, so the real total is higher.",
+      "At least $897 a month, between $738 and $1,163 depending on usage. That is after $3 of free allowances. 2 resources have no price yet, so the real total is higher.",
     );
   });
 
@@ -136,16 +136,39 @@ describe("costSummary", () => {
 
   it("lists the biggest items with their share", () => {
     expect(section(s, /Biggest/)[0]).toBe("cdn (CDN): $325 a month, 36% of the total.");
-    expect(section(s, /Biggest/).at(-1)).toBe("The other 7 resources add $216 a month.");
+    expect(section(s, /Biggest/).at(-1)).toBe("The other 7 resources add $218 a month.");
   });
 
   it("lists the costs that are easy to miss", () => {
     const hidden = s.sections.find((x) => /easy to miss/.test(x.title));
-    expect(hidden?.title).toBe("Costs that are easy to miss, $131 a month");
+    expect(hidden?.title).toBe("Costs that are easy to miss, $133 a month");
     expect(section(s, /easy to miss/)[0]).toBe(
       "NAT data processing: $62 a month (Push calls through nat-a).",
     );
     expect(section(s, /easy to miss/).at(-1)).toMatch(/already counted inside/);
+  });
+
+  it("names each free allowance taken off the total", () => {
+    const free = s.sections.find((x) => /Free allowances/.test(x.title));
+    expect(free?.title).toBe("Free allowances, $3 a month off");
+    expect(section(s, /Free allowances/)[0]).toBe(
+      "AWS free allowance: CloudWatch Logs 5 GB ingested: $2.50 off.",
+    );
+    expect(section(s, /Free allowances/).at(-1)).toMatch(/project settings/);
+  });
+
+  it("says when volume tiers ran on several line items together", () => {
+    expect(s.sections.some((x) => x.title === "Volume tiers")).toBe(false);
+    const items = evaluation.estimate.line_items.map((i, n) =>
+      n < 2 ? { ...i, tier_pool: { quantity: 12000, lines: 2 } } : i,
+    );
+    const pooled: Evaluation = {
+      ...evaluation,
+      estimate: { ...evaluation.estimate, line_items: items },
+    };
+    expect(section(costSummary(graph, pooled), /Volume tiers/)[0]).toMatch(
+      /^2 line items share volume tiers/,
+    );
   });
 
   it("says why each unpriced item has no price, from the API's reasons", () => {
@@ -287,7 +310,7 @@ describe("divisionSummary", () => {
 
   it("splits cost and traffic by region, network, subnet, kind and driver", () => {
     expect(section(s, /region/)).toEqual([
-      "ap-south-1, Mumbai: $572 a month (64%), 86% of the traffic.",
+      "ap-south-1, Mumbai: $575 a month (64%), 86% of the traffic.",
       "No single region (global): $325 a month (36%), 5% of the traffic.",
     ]);
     expect(section(s, /network/)[0]).toBe("vpc main: $475 a month (53%), 82% of the traffic.");

@@ -165,6 +165,34 @@ describe("evaluation", () => {
     expect(toLoad(null, 1)).toEqual(emptyLoad(1));
   });
 
+  it("names a free allowance line by its label and reads a tier pool", () => {
+    const out = evaluationOut("100", "73");
+    const [first] = out.estimate.line_items;
+    if (!first) throw new Error("fixture has no line items");
+    out.estimate.line_items.push(
+      { ...first, tier_pool: { quantity: "12000.5", lines: 3 } },
+      {
+        ...first,
+        address: "adjustment.aws",
+        component_id: "adjustment:free_allowance",
+        category: "usage",
+        quantity: "1024",
+        unit: "GB",
+        unit_price_usd: "-0.109",
+        monthly_usd: "-111.616",
+        rule_id: "aws.free.cloudfront_data_out",
+        label: "AWS free allowance: CloudFront 1 TB data out",
+      },
+    );
+    const items = toEvaluation(out, "scn", 2, "now").estimate.line_items;
+    expect(items[2]?.tier_pool).toEqual({ quantity: 12000.5, lines: 3 });
+    expect(items[3]).toMatchObject({
+      description: "AWS free allowance: CloudFront 1 TB data out",
+      monthly: -111.616,
+      tier_pool: null,
+    });
+  });
+
   it("reads numbers defensively", () => {
     expect(num("1.5")).toBe(1.5);
     expect(num("abc")).toBeNull();

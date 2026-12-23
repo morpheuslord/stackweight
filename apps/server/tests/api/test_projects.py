@@ -80,6 +80,9 @@ async def test_update_project_settings(app: FastAPI) -> None:
         settings = ok.json()["settings"]
         assert settings["retain_uploads"] is True
         assert settings["discounts"] == {"aws": "12.5"}
+        assert settings["apply_free_allowances"] is True
+        off = await http.patch(url, json={"settings": {"apply_free_allowances": False}})
+        assert off.json()["settings"]["apply_free_allowances"] is False
         bad = await http.patch(url, json={"settings": {"discounts": {"aws": 120}}})
         assert bad.status_code == 422
         unknown = await http.patch(url, json={"settings": {"colour": "red"}})

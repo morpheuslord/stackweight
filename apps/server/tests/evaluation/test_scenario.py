@@ -107,6 +107,12 @@ def test_default_adjustments_from_settings() -> None:
     assert default_adjustments(ProjectSettings(), OrgSettings()).display is None
 
 
+def test_default_adjustments_free_allowance_switch() -> None:
+    assert default_adjustments(ProjectSettings(), OrgSettings()).free_allowances is True
+    off = ProjectSettings.of({"apply_free_allowances": False})
+    assert default_adjustments(off, OrgSettings()).free_allowances is False
+
+
 def test_mark_unknown_types(tmp_path: Path) -> None:
     from stackweight.estimate.engine import EstimateEngine
     from stackweight.graph.build import build_graph

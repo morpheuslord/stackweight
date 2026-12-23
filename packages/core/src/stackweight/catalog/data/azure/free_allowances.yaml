@@ -1,0 +1,48 @@
+# Azure always-free allowances: what every subscription gets each month. The 12-month free
+# services and credits of a free account are left out.
+#
+# The Retail Prices API already lists most of these as a free first tier of the meter (the
+# first 100 GB of Standard Data Transfer Out, the first 100,000 units of 10 Functions
+# executions). The estimate replaces that tier with the allowance below, so it is counted
+# once with the scope given here rather than once per region, and can be switched off. Filters
+# use the Retail Prices API field names; `unit` is the line item's unit.
+- id: internet_egress
+  label: 100 GB data out to the internet
+  service: Bandwidth
+  filters:
+    meterName: Standard Data Transfer Out
+  unit: GB
+  amount: 100
+  scope: account
+  source: https://azure.microsoft.com/en-us/pricing/details/bandwidth/
+  checked: 2026-12-23
+- id: functions_executions
+  label: Functions 1 million executions
+  service: Functions
+  filters:
+    meterName: Standard Total Executions
+  unit: 10 executions
+  amount: 100000
+  scope: account
+  source: https://azure.microsoft.com/en-us/pricing/details/functions/
+  checked: 2026-12-23
+- id: functions_execution_time
+  label: Functions 400,000 GB-seconds
+  service: Functions
+  filters:
+    meterName: Standard Execution Time
+  unit: GB-second
+  amount: 400000
+  scope: account
+  source: https://azure.microsoft.com/en-us/pricing/details/functions/
+  checked: 2026-12-23
+- id: log_analytics_ingestion
+  label: Log Analytics 5 GB ingested
+  service: Log Analytics
+  filters:
+    meterName_contains: Data Ingestion
+  unit: GB
+  amount: 5
+  scope: account
+  source: https://azure.microsoft.com/en-us/pricing/details/monitor/
+  checked: 2026-12-23

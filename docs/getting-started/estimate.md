@@ -120,11 +120,27 @@ commitments:
 range_low: 0.7
 range_high: 1.5
 display: {code: EUR, usd_rate: 0.9, rate_date: 2026-12-01}
+free_allowances: true
 ```
 
 Each adjustment is a line item of its own (`adjustment:discount`, for example), so the
 estimate shows what was taken off. The range scales usage-based quantities by `range_low`
-and `range_high`. The display currency converts the totals at the rate you give; Stackweight
+and `range_high`.
+
+`free_allowances` (on by default) takes off what every account gets free each month, such
+as CloudFront's first 1 TB and 10 million requests, the first 100 GB of internet egress and
+the first million SQS requests. Each allowance is taken off once for the whole stack and
+shows as its own negative line, `AWS free allowance: CloudFront 1 TB data out`, on
+`adjustment.aws`. Set it to `false` when the cloud account already uses the allowances for
+something else. The list, with each provider's source page, is in the catalog's
+`free_allowances.yaml` files ([Catalog format](../reference/catalog.md#free-allowances)).
+
+Volume tiers are also worked out for the stack as a whole, as providers bill them: two
+instances that each send 6 TB to the internet are priced on 12 TB, so the second tier
+applies. Such line items carry `tier_pool` with the summed quantity.
+
+Months are 730 hours, the average of a year. A 31-day month bills about 2% more for hourly
+charges and February about 8% less; the yearly total is right. The display currency converts the totals at the rate you give; Stackweight
 does not look exchange rates up.
 
 ## Reading the result

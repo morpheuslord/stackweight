@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
+from decimal import Decimal
 from typing import Annotated, Final, Literal, Self
 
 from pydantic import (
@@ -51,6 +52,7 @@ __all__ = [
     "DefaultRule",
     "EdgeRule",
     "ExpansionRule",
+    "FreeAllowance",
     "FreeTypes",
     "HiddenRule",
     "ManualUsageKey",
@@ -389,6 +391,39 @@ class FreeTypes(_Model):
 
     references: list[HttpUrl] = Field(min_length=1)
     types: list[str]
+
+
+class FreeAllowance(_Model):
+    """A monthly amount a provider gives every account free, such as CloudFront's first 1 TB.
+
+    The estimate subtracts each allowance once per scope, after pricing, from the priced line
+    items it matches, and shows the saving as its own negative line (see
+    :mod:`stackweight.estimate.account`).
+
+    Attributes:
+        id: Unique within the provider, such as ``cloudfront_data_out``.
+        label: What the allowance covers, in plain words: ``CloudFront 1 TB data out``.
+        service: The price's service code the allowance applies to.
+        filters: Conditions on the chosen price's attributes, written like price filters
+            (``usagetype_suffix: DataTransfer-Out-Bytes``); every one must match.
+        unit: The line item unit ``amount`` is in, such as ``GB`` or ``request``; only line
+            items in this unit are matched.
+        amount: Units free each month.
+        scope: ``account`` (once for the whole stack), ``region`` (once per region) or
+            ``resource`` (once per resource).
+        source: The provider page that states the allowance.
+        checked: The day the source was read.
+    """
+
+    id: Key
+    label: str = Field(min_length=1)
+    service: str = Field(min_length=1)
+    filters: dict[str, str] = {}
+    unit: str = Field(min_length=1)
+    amount: Decimal = Field(gt=0)
+    scope: Literal["account", "region", "resource"]
+    source: HttpUrl
+    checked: date
 
 
 class ManualUsageKey(_Model):

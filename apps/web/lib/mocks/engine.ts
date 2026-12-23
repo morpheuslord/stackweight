@@ -23,6 +23,7 @@ import type {
   TraceNode,
   UnpricedNote,
 } from "../api/types";
+import { FREE_ALLOWANCE_COMPONENT } from "../api/types";
 import {
   ACTIONS,
   ACTION_DRIVER,
@@ -39,6 +40,9 @@ import {
 } from "./catalog";
 
 type Rates = Record<Action, number>;
+
+/** What the mock's 5 GB of free log ingestion is worth, at 0.5 USD per GB. */
+const MOCK_FREE_LOGS_USD = 2.5;
 
 function amount(rates: Rates, per: PerEvent): number {
   return ACTIONS.reduce((s, a) => s + rates[a] * (per[a] ?? 0), 0);
@@ -368,6 +372,30 @@ function estimateMock(
           : "priced";
     resources[r.address] = { state, monthly, reason: unpriced };
     if (!specs.length) notes.push(mockNote(r.address, null, "no_cost_model"));
+  }
+  // The always-free 5 GB of CloudWatch Logs ingestion, as the server's account step adds it.
+  const logs = sumRule(items, "aws.logs_ingestion");
+  if (logs > 0) {
+    const free = -Math.min(logs, MOCK_FREE_LOGS_USD);
+    usage += free;
+    items.push({
+      address: "adjustment.aws",
+      component_id: FREE_ALLOWANCE_COMPONENT,
+      description: "AWS free allowance: CloudWatch Logs 5 GB ingested",
+      label: "AWS free allowance: CloudWatch Logs 5 GB ingested",
+      quantity: 5,
+      unit: "GB",
+      unit_price: free / 5,
+      monthly: free,
+      category: "usage",
+      sku: null,
+      snapshot_id: "mock",
+      sources: {},
+      rule_id: "aws.free.cloudwatch_logs_ingestion",
+      state: "priced",
+      reason: null,
+      why: null,
+    });
   }
   const counts = { priced: 0, priced_with_assumptions: 0, free: 0, excluded: 0, unpriced: 0 };
   for (const rc of Object.values(resources)) counts[rc.state] += 1;

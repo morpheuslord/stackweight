@@ -96,8 +96,10 @@ reaches them. Grants count only while the user is a member of the organisation.
 all projects with a fixed number of queries, so a client needs no request per project.
 
 `PATCH /projects/{project_id}` with `{"settings": {...}}` changes only the keys it lists:
-`retain_uploads` (keep uploaded archives after parsing), `discounts` (percent per provider,
-for example `{"aws": "8"}`; the map is replaced whole, so `{}` clears it) and `commitments`
+`retain_uploads` (keep uploaded archives after parsing), `apply_free_allowances` (take the
+providers' always-free monthly allowances off estimates, on by default), `discounts`
+(percent per provider, for example `{"aws": "8"}`; the map is replaced whole, so `{}`
+clears it) and `commitments`
 (up to 20 of `{provider, kind, coverage_percent, term_years}`, with `kind` `savings_plan`
 or `reserved` and `term_years` 1 or 3). Percentages run from 0 to 100; anything else, or an
 unknown key, answers 422.

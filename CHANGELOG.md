@@ -8,6 +8,30 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+### Added
+
+- Always-free allowances. Each provider's catalog has a `free_allowances.yaml` with what
+  every account gets free each month (for AWS: CloudFront 1 TB and 10 million requests, 100
+  GB of internet egress, SQS and SNS 1 million requests, CloudWatch Logs 5 GB, Lambda 1
+  million requests and 400,000 GB-seconds, KMS 20,000 requests, DynamoDB 25 GB and 25 read
+  and write units; Azure and Google Cloud equivalents), with scope, source page and the day
+  it was read. An account-level step after pricing takes each off once and shows it as its
+  own negative line, such as "AWS free allowance: CloudFront 1 TB data out". A free first
+  tier already in a price list is replaced by the allowance, so it counts once per account.
+  The project setting "Apply free allowances" (on by default; `apply_free_allowances` in
+  project settings, `free_allowances` in pricing adjustments) turns it off. The Inspector's
+  cost summary lists the allowances taken off, and the AI explanation is told about them.
+
+### Changed
+
+- Volume tiers are run on the account's total use of a price instead of per line item: line
+  items on the same price (provider, region, SKU and unit) are summed, tiered once and the
+  cost shared back by quantity, marked with `tier_pool`. The cost range settles these pools
+  and the free allowances again at its scaled quantities. Golden estimates change: the
+  dating-app stack is $25.65 lower ($363.75 to $338.10: CloudFront 200 GB and 5 million
+  requests, 5 GB of logs ingested and 5 GB stored), and the realistic shop stack against
+  live ap-south-1 prices is $127.81 lower ($2,633.81 to $2,506.00).
+
 ## [1.0.0.dev6] - 2026-12-23
 
 ### Added

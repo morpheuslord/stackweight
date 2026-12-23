@@ -326,3 +326,68 @@ def test_builtin_catalog_validates():
     catalog = Catalog.load_builtin()
     assert catalog.cost_models()
     assert catalog.validate() == []
+
+
+def _allowance(**extra: object) -> dict[str, object]:
+    return {
+        "id": "sqs_requests",
+        "label": "SQS 1 million requests",
+        "service": "AWSQueueService",
+        "filters": {"productFamily": "API Request"},
+        "unit": "request",
+        "amount": 1000000,
+        "scope": "account",
+        "source": "https://aws.amazon.com/sqs/pricing/",
+        "checked": "2026-12-23",
+        **extra,
+    }
+
+
+def test_loads_free_allowances(write_catalog):
+    root = write_catalog({"aws/free_allowances.yaml": [_allowance()]})
+    catalog = Catalog.load_dir(root)
+    assert catalog.validate() == []
+    ((provider, allowance),) = catalog.free_allowances()
+    assert provider == "aws"
+    assert allowance.amount == 1000000
+    assert allowance.scope == "account"
+
+
+def test_validate_reports_bad_free_allowances(write_catalog):
+    root = write_catalog(
+        {
+            "aws/free_allowances.yaml": [
+                _allowance(),
+                _allowance(filters={"queueType": "${attrs.fifo}"}),
+                _allowance(id="kms", scope="planet"),
+            ]
+        }
+    )
+    found = messages(Catalog.load_dir(root))
+    assert any("free allowance sqs_requests is declared more than once" in m for m in found)
+    assert any("templates are not allowed" in m for m in found)
+    assert any("entry 3" in m and "scope" in m for m in found)
+
+
+def test_builtin_free_allowances_name_their_source():
+    allowances = Catalog.load_builtin().free_allowances()
+    assert {p for p, _ in allowances} == {"aws", "azure", "gcp"}
+    ids = {(p, a.id) for p, a in allowances}
+    assert {
+        ("aws", "cloudfront_data_out"),
+        ("aws", "cloudfront_requests"),
+        ("aws", "internet_egress"),
+        ("aws", "sqs_requests"),
+        ("aws", "cloudwatch_logs_ingestion"),
+        ("aws", "lambda_requests"),
+        ("aws", "lambda_duration"),
+        ("aws", "kms_requests"),
+        ("azure", "internet_egress"),
+        ("azure", "functions_executions"),
+        ("azure", "log_analytics_ingestion"),
+        ("gcp", "cloud_run_requests"),
+        ("gcp", "cloud_logging"),
+    } <= ids
+    for _, allowance in allowances:
+        assert allowance.source.scheme == "https"
+        assert allowance.checked.year >= 2026

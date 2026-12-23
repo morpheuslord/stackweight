@@ -146,9 +146,14 @@ returns an `Estimate`. `usage` maps a resource address to monthly usage figures 
   for unpriced, excluded and derived resources.
 - Hidden-cost rules add items with `category="hidden"` and `rule_id`.
 - `PricingAdjustments` holds per-provider discounts, commitments, the range multipliers
-  (`range_low` 0.7, `range_high` 1.5) and an optional display currency. Discounts and
-  commitments appear as their own negative line items (`adjustment:discount`,
-  `adjustment:reserved`, `adjustment:savings_plan`); no other item changes.
+  (`range_low` 0.7, `range_high` 1.5), an optional display currency and `free_allowances`
+  (on by default). Discounts, commitments and free allowances appear as their own negative
+  line items (`adjustment:discount`, `adjustment:reserved`, `adjustment:savings_plan`,
+  `adjustment:free_allowance` with a `label`).
+- Line items on the same price are tiered on their summed quantity
+  (`stackweight.estimate.account`); such items carry `tier_pool`. Where a free allowance
+  replaces a free first tier of the price list, its line items show the price before the
+  allowance.
 - `range_usd` is the total with usage-driven items at the low and high multipliers.
   `display` holds the total and range in the display currency with the note
   `converted at <rate> on <date>`; USD figures are unchanged.

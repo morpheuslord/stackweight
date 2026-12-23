@@ -1,13 +1,16 @@
 """Apply a project's discounts, work out the cost range, and convert to the display currency.
 
+- Account-wide tiers and free allowances come first, in :mod:`stackweight.estimate.account`.
 - Discounts: one line item ``adjustment:discount`` per provider with a percentage, on
   address ``adjustment.<provider>``, equal to minus that percentage of the provider's priced
   total after commitments. Its quantity is that total in USD and its unit price the negative
   fraction, so quantity times unit price is the line's cost.
 - Range: the totals with every usage-driven priced item (one that reads usage figures or
-  prices a data flow) recosted at ``range_low`` and ``range_high`` times its quantity across
-  its price tiers; fixed items and commitment lines stay as they are, and discounts are
-  recomputed on the scaled totals.
+  prices a data flow) recosted at ``range_low`` and ``range_high`` times its quantity. The
+  account-wide tiers and free allowances are settled again on the scaled quantities, so
+  pooled items cross tiers and allowances cover them as they do at the expected quantities;
+  fixed items and commitment lines stay as they are, and discounts are recomputed on the
+  scaled totals.
 - Display currency: the expected total and range times the manual rate, with the note
   ``converted at <rate> on <date>``. USD figures are never changed.
 """
@@ -17,11 +20,10 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from decimal import Decimal
 
+from stackweight.estimate.account import FREE_ALLOWANCE_ID, AccountPricing, Allowances
 from stackweight.estimate.adjustments import DisplayCurrency, PricingAdjustments, multiplier
 from stackweight.estimate.components import PricedComponent
 from stackweight.estimate.model import DisplayTotal, LineItem
-from stackweight.pricing.errors import TierError
-from stackweight.pricing.matcher import tiered_cost
 
 __all__ = ["cost_range", "discount_components", "display_total"]
 
@@ -64,21 +66,27 @@ def discount_components(
 
 
 def cost_range(
-    components: Iterable[PricedComponent], adjustments: PricingAdjustments
+    components: Iterable[PricedComponent],
+    adjustments: PricingAdjustments,
+    allowances: Allowances = (),
 ) -> tuple[Decimal, Decimal] | None:
     """Return the monthly totals at the low and high usage multipliers.
 
     Args:
-        components: Every component of the estimate, discount lines included.
-        adjustments: The settings holding the multipliers and discounts.
+        components: Every component of the estimate, discount and allowance lines included.
+        adjustments: The settings holding the multipliers, discounts and the free allowance
+            switch.
+        allowances: The catalog's free allowances, with their provider.
 
     Returns:
         ``(low, high)``, or ``None`` when a scaled quantity runs past a price's last tier.
     """
-    kept = [pc for pc in components if pc.item.component_id != DISCOUNT_ID]
+    recomputed = {DISCOUNT_ID, FREE_ALLOWANCE_ID}
+    kept = [pc for pc in components if pc.item.component_id not in recomputed]
+    account = AccountPricing(kept, allowances)
     ends: list[Decimal] = []
     for factor in (adjustments.range_low, adjustments.range_high):
-        scaled = _scaled(kept, multiplier(factor))
+        scaled = account.provider_totals(multiplier(factor), adjustments.free_allowances)
         if scaled is None:
             return None
         total = sum(scaled.values(), Decimal(0))
@@ -86,21 +94,6 @@ def cost_range(
             total -= amount * adjustments.discount_pct.get(provider, Decimal(0)) / _HUNDRED
         ends.append(total)
     return ends[0], ends[1]
-
-
-def _scaled(components: list[PricedComponent], factor: Decimal) -> dict[str, Decimal] | None:
-    out: dict[str, Decimal] = {}
-    for pc in components:
-        amount = pc.item.monthly_usd
-        if amount is None:
-            continue
-        if pc.scalable and pc.tiers and pc.item.quantity is not None:
-            try:
-                amount = tiered_cost(pc.item.quantity * factor, pc.tiers)
-            except TierError:
-                return None
-        out[pc.provider] = out.get(pc.provider, Decimal(0)) + amount
-    return out
 
 
 def display_total(

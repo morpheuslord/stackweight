@@ -1,7 +1,9 @@
-"""Project pricing settings: discounts, commitments, the cost range and the display currency.
+"""Project pricing settings: discounts, commitments, free allowances, the range and currency.
 
-Adjustments never change other line items. Each one is a line item of its own, so the
-estimate always shows what was taken off and why.
+Each adjustment is a line item of its own, so the estimate always shows what was taken off
+and why. Adjustments change no other line item, with one exception: where a free allowance
+replaces a free first tier the price list already holds, the lines it applies to show the
+price before the allowance (see :mod:`stackweight.estimate.account`).
 """
 
 from __future__ import annotations
@@ -94,6 +96,9 @@ class PricingAdjustments(BaseModel):
         range_low: Usage multiplier for the low end of the range.
         range_high: Usage multiplier for the high end of the range.
         display: The display currency, if any.
+        free_allowances: Subtract the providers' always-free monthly allowances (CloudFront's
+            first 1 TB, the first 100 GB of internet egress and so on), each once per
+            account. Turn off for an account whose allowance is already used elsewhere.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -103,6 +108,7 @@ class PricingAdjustments(BaseModel):
     range_low: float = Field(default=0.7, ge=0)
     range_high: float = Field(default=1.5, ge=0)
     display: DisplayCurrency | None = None
+    free_allowances: bool = True
 
     @field_validator("discount_pct")
     @classmethod

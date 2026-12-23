@@ -498,6 +498,26 @@ def test_golden_dating_app_estimate(tmp_path, request):
     assert estimate_json(est) == DATING_APP_GOLDEN.read_text(encoding="utf-8")
 
 
+def test_free_allowances_switch_on_the_dating_app(tmp_path):
+    """With allowances on, each one is a negative line and the total drops by exactly that."""
+    catalog = Catalog.load_builtin()
+    stack = ParsedStack.model_validate_json(DATING_APP_PARSED.read_bytes())
+    prices = SnapshotPriceSource.load([dating_app_snapshot(tmp_path)])
+    usage = load_usage(DATING_APP_USAGE.read_text(encoding="utf-8"))
+    engine = EstimateEngine(catalog, prices)
+    graph = build_graph(stack, catalog)
+    on = engine.estimate(graph, usage, NO_ADJ)
+    off = engine.estimate(graph, usage, PricingAdjustments(free_allowances=False))
+    free = [i for i in on.line_items if i.component_id == "adjustment:free_allowance"]
+    assert {i.rule_id for i in free} >= {"aws.free.cloudfront_data_out"}
+    assert all(i.monthly_usd is not None and i.monthly_usd < 0 for i in free)
+    assert not any(i.component_id == "adjustment:free_allowance" for i in off.line_items)
+    saved = sum((i.monthly_usd or Decimal(0) for i in free), Decimal(0))
+    assert on.totals.total_usd == off.totals.total_usd + saved
+    assert on.range_usd is not None and off.range_usd is not None
+    assert on.range_usd[1] < off.range_usd[1]
+
+
 def test_estimate_reports_resources_priced():
     engine = EstimateEngine(make_catalog((INSTANCE, BUCKET)), prices())
     items = [

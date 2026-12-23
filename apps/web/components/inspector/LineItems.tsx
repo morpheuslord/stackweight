@@ -45,6 +45,13 @@ export function LineItems({ items, note }: { items: LineItem[]; note?: UnpricedN
             <td className="py-1.5">
               {i.description}{" "}
               {i.category === "hidden" ? <SourceBadge source="hidden" reason={i.rule_id} /> : null}
+              {i.tier_pool ? (
+                <span className="block text-ink-3">
+                  Tiers run on {String(i.tier_pool.lines)} lines together:{" "}
+                  {i.tier_pool.quantity.toLocaleString("en-US", { maximumFractionDigits: 2 })}{" "}
+                  {i.unit}
+                </span>
+              ) : null}
               {i.monthly === null && whyText(i) ? (
                 <span className="block text-ink-3">{whyText(i)}</span>
               ) : null}

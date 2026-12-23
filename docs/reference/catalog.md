@@ -23,6 +23,7 @@ manual_usage_keys.yaml        usage figures entered by hand
     edges.yaml                network relationships declared through attributes
     usage_map.yaml            load dimensions turned into usage figures
     assumptions.yaml          assumed values for data sources (optional)
+    free_allowances.yaml      always-free monthly allowances (optional)
 ```
 
 Types use Terraform resource type names for all three providers (`aws_instance`,
@@ -297,6 +298,53 @@ and every attribute computed from one, is marked `assumed` with the reason
 | `skip_if_set` | Arguments that change the result. When the configuration sets one, nothing is assumed. |
 | `reason` | Shown with every use. |
 | `reference` | The provider page the values come from. |
+
+## Free allowances
+
+`free_allowances.yaml` lists what a provider gives every account free each month. After
+pricing, the estimate takes each allowance off once per scope, from the priced line items
+it matches, and shows the saving as its own negative line on `adjustment.<provider>`
+(component `adjustment:free_allowance`, rule id `<provider>.free.<id>`). The project setting
+"Apply free allowances" (`free_allowances` in an adjustments file) turns this off.
+
+```yaml
+- id: cloudfront_data_out
+  label: CloudFront 1 TB data out
+  service: AmazonCloudFront
+  filters:
+    productFamily: Data Transfer
+    transferType: CloudFront Outbound
+  unit: GB
+  amount: 1024
+  scope: account
+  source: https://aws.amazon.com/cloudfront/pricing/
+  checked: 2026-12-23
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Unique within the provider. |
+| `label` | What it covers, in plain words; the line reads `<Provider> free allowance: <label>`. |
+| `service` | The price's service code. |
+| `filters` | Conditions on the chosen price's attributes, written like price filters (`_suffix`, `_contains`, `*` and so on), without templates. |
+| `unit` | The line item unit `amount` is in; only line items in that unit match. |
+| `amount` | Units free each month. |
+| `scope` | `account` (once for the stack), `region` (once per region) or `resource` (once per resource). |
+| `source` | The provider page that states it. |
+| `checked` | The day the source was read. |
+
+How the allowance meets the price tiers:
+
+- Line items on the same price (provider, region, SKU and unit) are tiered together first,
+  on their summed quantity, as providers bill them.
+- The free units are the first of the month: the paid tiers count from where the allowance
+  ends, as the Azure and Google Cloud price lists write it.
+- When the price list already carries the allowance as a free first tier (Azure's first
+  100 GB of egress, SNS's first million requests), that tier is taken out and the allowance
+  applied in its place, so it is counted once, with the scope given here, and the line items
+  show the price before the allowance.
+- An allowance that matches several prices (internet egress from two regions) is shared
+  across them in proportion to their quantity.
 
 An entry needs `attributes` or `regions`. A string value may hold `{region}`, which becomes the
 data source's region (its own `region` argument, else its provider configuration's region).

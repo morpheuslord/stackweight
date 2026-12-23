@@ -24,6 +24,7 @@ __all__ = [
     "Flow",
     "LineItem",
     "ResourceState",
+    "TierPool",
     "Totals",
     "UnpricedReason",
     "UsageMap",
@@ -78,6 +79,22 @@ class Flow(_Model):
     via: str | None = None
 
 
+class TierPool(_Model):
+    """Line items whose price tiers were run once, on their summed quantity.
+
+    Providers apply volume tiers to an account's total use of a price, not to each resource
+    on its own. When several line items share a price whose tiers they cross together, the
+    tiers are run on the sum and the cost shared out in proportion to each item's quantity.
+
+    Attributes:
+        quantity: The summed quantity of every line item in the pool, in the item's unit.
+        lines: How many line items share it.
+    """
+
+    quantity: Amount
+    lines: int = Field(ge=2)
+
+
 class LineItem(_Model):
     """One priced (or unpriced) part of the estimate.
 
@@ -100,6 +117,10 @@ class LineItem(_Model):
             name, ``usage.<key>``, ``region``, ``zone``).
         rule_id: The hidden-cost rule that produced the item.
         flow: The data flow a flow-scope hidden rule priced.
+        label: A plain-language name for an adjustment line, such as ``AWS free allowance:
+            CloudFront 1 TB data out``.
+        tier_pool: Set when the item's cost comes from tiers run on the summed quantity of
+            several items (see :class:`TierPool`).
     """
 
     address: str
@@ -117,6 +138,8 @@ class LineItem(_Model):
     input_sources: dict[str, Source] = {}
     rule_id: str | None = None
     flow: Flow | None = None
+    label: str | None = None
+    tier_pool: TierPool | None = None
 
 
 class Coverage(_Model):

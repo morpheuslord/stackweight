@@ -1,0 +1,401 @@
+"""Account-wide price tiers and the providers' always-free allowances.
+
+Providers apply volume tiers and free allowances to an account's total use of a price, not
+to each resource on its own. After every component is priced, this step:
+
+1. **Pools** priced line items by provider, region, price SKU and unit. A SKU is one price in
+   one region (AWS writes the region into the usage type, CloudFront the edge geography), so
+   a pool is what the provider tiers together: internet egress from every instance in a
+   region, data out of every distribution served from one geography.
+2. **Takes the price list's own free tier out** when a free allowance matches a pool whose
+   tiers start with a $0 tier (Azure's first 100 GB of egress, SNS's first million
+   requests): that tier is dropped and the paid tiers moved down to start at zero, so the
+   line items show the price before the allowance and the allowance is counted once, with
+   the scope the provider states, instead of once per line.
+3. **Runs the tiers once** on the pool's summed quantity. When the sum crosses the first
+   tier's end and the pool has more than one line item, the pool's cost is shared out to
+   them in proportion to their quantity and each is marked with
+   :class:`~stackweight.estimate.model.TierPool`. Otherwise every line item keeps its own
+   cost, which is then the same.
+4. **Applies free allowances** (when the setting is on), each once per scope: ``account``
+   once for the stack, ``region`` once per region, ``resource`` once per resource. An
+   allowance covers up to its amount of the matching pools' summed quantity, shared across
+   pools in proportion to their quantity. The free units are the first of the month: a
+   pool's paid tiers count from where they end, as the Azure and Google Cloud price lists
+   write it. Each allowance's saving is one negative line item on ``adjustment.<provider>``
+   with component ``adjustment:free_allowance``, rule id ``<provider>.free.<id>`` and a
+   plain label; it is left out when it saves nothing.
+
+The cost range (:func:`~stackweight.estimate.settle.cost_range`) builds the same pools from
+the settled line items and settles them again at its scaled quantities, so the range moves
+across tier boundaries and allowances the same way the expected total does.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from decimal import Decimal
+
+from stackweight.catalog.schema import FreeAllowance
+from stackweight.estimate.components import PricedComponent
+from stackweight.estimate.model import LineItem, TierPool
+from stackweight.pricing.errors import TierError
+from stackweight.pricing.matcher import filters_match, tiered_cost
+from stackweight.pricing.source import PricePoint
+
+__all__ = [
+    "FREE_ALLOWANCE_ID",
+    "AccountPricing",
+    "Allowances",
+    "allowance_label",
+    "is_pool_member",
+]
+
+FREE_ALLOWANCE_ID = "adjustment:free_allowance"
+_ZERO = Decimal(0)
+_PROVIDER_NAMES = {"aws": "AWS", "azure": "Azure", "gcp": "Google Cloud"}
+
+type Allowances = Sequence[tuple[str, FreeAllowance]]
+type _PoolKey = tuple[str, str, str, str, str]
+
+
+def allowance_label(provider: str, allowance: FreeAllowance) -> str:
+    """Return the line item label for ``allowance``: ``AWS free allowance: <label>``."""
+    return f"{_PROVIDER_NAMES.get(provider, provider)} free allowance: {allowance.label}"
+
+
+def is_pool_member(pc: PricedComponent) -> bool:
+    """Whether ``pc`` is a priced, tiered line item that account-wide tiers apply to."""
+    item = pc.item
+    return (
+        item.priced
+        and item.quantity is not None
+        and item.monthly_usd is not None
+        and bool(pc.tiers)
+        and not item.component_id.startswith("adjustment:")
+    )
+
+
+@dataclass(slots=True)
+class _Pool:
+    key: _PoolKey
+    members: list[int]
+    tiers: list[PricePoint]
+    stripped: bool
+    allowances: list[int] = field(default_factory=list)
+
+    @property
+    def first_end(self) -> Decimal | None:
+        return self.tiers[0].tier_end if len(self.tiers) > 1 else None
+
+    def crosses(self, quantity: Decimal) -> bool:
+        end = self.first_end
+        return end is not None and quantity > end
+
+
+@dataclass(frozen=True, slots=True)
+class _Saving:
+    allowance: int
+    covered: Decimal
+    saving: Decimal
+    skus: frozenset[str]
+    snapshot_id: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class _Settlement:
+    costs: dict[int, Decimal]
+    pool_totals: dict[int, Decimal]
+    savings: list[_Saving]
+
+
+class AccountPricing:
+    """The pools and allowances of one set of priced components.
+
+    Args:
+        components: Priced components; only :func:`is_pool_member` ones are pooled.
+        allowances: Free allowances with their provider, as
+            :meth:`~stackweight.catalog.Catalog.free_allowances` returns them.
+    """
+
+    def __init__(self, components: Sequence[PricedComponent], allowances: Allowances) -> None:
+        """Group the components into pools and match the allowances to them."""
+        self._components = list(components)
+        self._allowances = list(allowances)
+        groups: dict[_PoolKey, list[int]] = {}
+        for index, pc in enumerate(self._components):
+            if is_pool_member(pc):
+                groups.setdefault(_key(pc), []).append(index)
+        self._pools: list[_Pool] = []
+        for key in sorted(groups):
+            members = groups[key]
+            first = self._components[members[0]]
+            matched = [
+                i
+                for i, (provider, allowance) in enumerate(self._allowances)
+                if _matches(first, provider, allowance)
+            ]
+            tiers, stripped = _without_free_tier(first.tiers) if matched else (first.tiers, False)
+            self._pools.append(_Pool(key, members, tiers, stripped, matched))
+
+    def settled(self, apply_allowances: bool) -> list[PricedComponent]:
+        """Return the components with pooled costs and the allowance line items added.
+
+        A pool whose summed quantity runs past its last tier keeps its line items' own
+        costs and gets no allowance.
+        """
+        quantities = self._quantities(Decimal(1))
+        settlement = self._settle(quantities, apply_allowances, strict=False)
+        if settlement is None:  # never when not strict
+            return list(self._components)
+        out = list(self._components)
+        for pool_index, pool in enumerate(self._pools):
+            if pool_index not in settlement.pool_totals:
+                continue
+            total_q = _sum(quantities, pool)
+            pooled = len(pool.members) > 1 and pool.crosses(total_q)
+            marker = TierPool(quantity=total_q, lines=len(pool.members)) if pooled else None
+            for index in pool.members:
+                cost = settlement.costs.get(index)
+                if cost is None:
+                    continue
+                out[index] = _recosted(out[index], cost, pool, marker)
+        out.extend(self._allowance_lines(settlement.savings))
+        return out
+
+    def provider_totals(self, factor: Decimal, apply_allowances: bool) -> dict[str, Decimal] | None:
+        """Return the monthly total per provider with usage-driven quantities times ``factor``.
+
+        Pooled items are settled again at the scaled quantities; every other priced item
+        keeps its cost.
+
+        Returns:
+            The totals, or ``None`` when a scaled pool runs past its last price tier.
+        """
+        quantities = self._quantities(factor)
+        settlement = self._settle(quantities, apply_allowances, strict=True)
+        if settlement is None:
+            return None
+        members = {i for pool in self._pools for i in pool.members}
+        out: dict[str, Decimal] = {}
+
+        def add(provider: str, amount: Decimal) -> None:
+            out[provider] = out.get(provider, _ZERO) + amount
+
+        for index, pc in enumerate(self._components):
+            if index in members or pc.item.monthly_usd is None:
+                continue
+            add(pc.provider, pc.item.monthly_usd)
+        for pool_index, total in settlement.pool_totals.items():
+            add(self._pools[pool_index].key[0], total)
+        for saving in settlement.savings:
+            add(self._allowances[saving.allowance][0], -saving.saving)
+        return out
+
+    def _quantities(self, factor: Decimal) -> dict[int, Decimal]:
+        out: dict[int, Decimal] = {}
+        for pool in self._pools:
+            for index in pool.members:
+                pc = self._components[index]
+                quantity = pc.item.quantity or _ZERO
+                out[index] = quantity * factor if pc.scalable and factor != 1 else quantity
+        return out
+
+    def _settle(
+        self, quantities: Mapping[int, Decimal], apply_allowances: bool, *, strict: bool
+    ) -> _Settlement | None:
+        costs: dict[int, Decimal] = {}
+        totals: dict[int, Decimal] = {}
+        for pool_index, pool in enumerate(self._pools):
+            try:
+                totals[pool_index] = self._pool_costs(pool, quantities, costs)
+            except TierError:
+                if strict:
+                    return None
+        savings: list[_Saving] = []
+        if apply_allowances:
+            used = dict.fromkeys(totals, _ZERO)
+            for allowance in range(len(self._allowances)):
+                saving = self._apply(allowance, quantities, totals, used)
+                if saving is not None:
+                    savings.append(saving)
+        return _Settlement(costs, totals, savings)
+
+    def _pool_costs(
+        self, pool: _Pool, quantities: Mapping[int, Decimal], costs: dict[int, Decimal]
+    ) -> Decimal:
+        """Return the pool's cost; put each line item's cost in ``costs`` when it changes."""
+        total_q = _sum(quantities, pool)
+        last_end = pool.tiers[-1].tier_end
+        if last_end is not None and total_q > last_end:
+            msg = f"quantity {total_q} is past the last price tier, which ends at {last_end}"
+            raise TierError(msg)
+        if len(pool.members) == 1 or not pool.crosses(total_q):
+            total = _ZERO
+            for index in pool.members:
+                pc = self._components[index]
+                quantity = quantities[index]
+                if not pool.stripped and quantity == pc.item.quantity:
+                    cost = pc.item.monthly_usd or _ZERO
+                else:
+                    cost = tiered_cost(quantity, pool.tiers)
+                    costs[index] = cost
+                total += cost
+            return total
+        total = tiered_cost(total_q, pool.tiers)
+        shared = _ZERO
+        for position, index in enumerate(pool.members):
+            if position == len(pool.members) - 1:
+                cost = total - shared
+            else:
+                cost = total * quantities[index] / total_q if total_q else _ZERO
+                shared += cost
+            costs[index] = cost
+        return total
+
+    def _apply(
+        self,
+        allowance_index: int,
+        quantities: Mapping[int, Decimal],
+        totals: Mapping[int, Decimal],
+        used: dict[int, Decimal],
+    ) -> _Saving | None:
+        allowance = self._allowances[allowance_index][1]
+        buckets: dict[tuple[str, ...], list[tuple[int, Decimal]]] = {}
+        for pool_index, pool in enumerate(self._pools):
+            if allowance_index not in pool.allowances or pool_index not in totals:
+                continue
+            for bucket, quantity in self._bucket_quantities(pool, allowance, quantities):
+                buckets.setdefault(bucket, []).append((pool_index, quantity))
+        covered_all = saving_all = _ZERO
+        skus: set[str] = set()
+        snapshots: list[str] = []
+        for bucket in sorted(buckets):
+            shares = _share(allowance.amount, buckets[bucket], used, quantities, self._pools)
+            for pool_index, covered in shares:
+                pool = self._pools[pool_index]
+                left = _sum(quantities, pool) - used[pool_index]
+                saving = tiered_cost(left, pool.tiers) - tiered_cost(left - covered, pool.tiers)
+                used[pool_index] += covered
+                covered_all += covered
+                saving_all += saving
+                skus.add(pool.key[2])
+                snapshots.append(pool.tiers[0].snapshot_id)
+        if covered_all <= 0 or saving_all <= 0:
+            return None
+        snapshot = min(snapshots) if snapshots else None
+        return _Saving(allowance_index, covered_all, saving_all, frozenset(skus), snapshot)
+
+    def _bucket_quantities(
+        self, pool: _Pool, allowance: FreeAllowance, quantities: Mapping[int, Decimal]
+    ) -> Iterable[tuple[tuple[str, ...], Decimal]]:
+        if allowance.scope == "account":
+            yield (), _sum(quantities, pool)
+        elif allowance.scope == "region":
+            yield (pool.key[1],), _sum(quantities, pool)
+        else:
+            per_address: dict[str, Decimal] = {}
+            for index in pool.members:
+                address = self._components[index].item.address
+                per_address[address] = per_address.get(address, _ZERO) + quantities[index]
+            for address in sorted(per_address):
+                yield (address,), per_address[address]
+
+    def _allowance_lines(self, savings: Iterable[_Saving]) -> list[PricedComponent]:
+        out: list[PricedComponent] = []
+        for saving in savings:
+            provider, allowance = self._allowances[saving.allowance]
+            item = LineItem(
+                address=f"adjustment.{provider}",
+                component_id=FREE_ALLOWANCE_ID,
+                category="usage",
+                quantity=saving.covered,
+                unit=allowance.unit,
+                unit_price_usd=-saving.saving / saving.covered,
+                monthly_usd=-saving.saving,
+                priced=True,
+                price_skus=sorted(saving.skus),
+                snapshot_id=saving.snapshot_id,
+                rule_id=f"{provider}.free.{allowance.id}",
+                label=allowance_label(provider, allowance),
+            )
+            out.append(PricedComponent(item, provider, allowance.service))
+        return out
+
+
+def _key(pc: PricedComponent) -> _PoolKey:
+    first = pc.tiers[0]
+    return (pc.provider, pc.region or "", first.sku, first.unit, pc.item.unit)
+
+
+def _sum(quantities: Mapping[int, Decimal], pool: _Pool) -> Decimal:
+    return sum((quantities[i] for i in pool.members), _ZERO)
+
+
+def _matches(pc: PricedComponent, provider: str, allowance: FreeAllowance) -> bool:
+    return (
+        pc.provider == provider
+        and pc.service == allowance.service
+        and pc.item.unit == allowance.unit
+        and filters_match(pc.tiers[0].attributes, allowance.filters)
+    )
+
+
+def _without_free_tier(tiers: list[PricePoint]) -> tuple[list[PricePoint], bool]:
+    """Drop a $0 first tier and move the paid tiers down to start at zero."""
+    first = tiers[0]
+    if len(tiers) < 2 or first.usd_per_unit != 0 or first.tier_end is None:
+        return tiers, False
+    width = first.tier_end
+    moved = [
+        t.model_copy(
+            update={
+                "tier_start": t.tier_start - width,
+                "tier_end": None if t.tier_end is None else t.tier_end - width,
+            }
+        )
+        for t in tiers[1:]
+    ]
+    return moved, True
+
+
+def _share(
+    amount: Decimal,
+    entries: list[tuple[int, Decimal]],
+    used: Mapping[int, Decimal],
+    quantities: Mapping[int, Decimal],
+    pools: Sequence[_Pool],
+) -> list[tuple[int, Decimal]]:
+    """Share ``amount`` across the entries' pools in proportion to what each has left."""
+    left = [
+        (pool_index, min(quantity, _sum(quantities, pools[pool_index]) - used[pool_index]))
+        for pool_index, quantity in entries
+    ]
+    left = [(p, q) for p, q in left if q > 0]
+    available = sum((q for _, q in left), _ZERO)
+    if available <= 0:
+        return []
+    covered = min(amount, available)
+    out: list[tuple[int, Decimal]] = []
+    shared = _ZERO
+    for position, (pool_index, quantity) in enumerate(left):
+        if position == len(left) - 1:
+            part = covered - shared
+        else:
+            part = covered * quantity / available
+            shared += part
+        out.append((pool_index, min(part, quantity)))
+    return out
+
+
+def _recosted(
+    pc: PricedComponent, cost: Decimal, pool: _Pool, marker: TierPool | None
+) -> PricedComponent:
+    item = pc.item
+    quantity = item.quantity or _ZERO
+    unit_price = cost / quantity if quantity else pool.tiers[0].usd_per_unit
+    updated = item.model_copy(
+        update={"monthly_usd": cost, "unit_price_usd": unit_price, "tier_pool": marker}
+    )
+    return replace(pc, item=updated)

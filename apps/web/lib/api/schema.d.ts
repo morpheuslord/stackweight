@@ -3154,6 +3154,10 @@ export interface components {
          *             name, ``usage.<key>``, ``region``, ``zone``).
          *         rule_id: The hidden-cost rule that produced the item.
          *         flow: The data flow a flow-scope hidden rule priced.
+         *         label: A plain-language name for an adjustment line, such as ``AWS free allowance:
+         *             CloudFront 1 TB data out``.
+         *         tier_pool: Set when the item's cost comes from tiers run on the summed quantity of
+         *             several items (see :class:`TierPool`).
          */
         LineItem: {
             /** Address */
@@ -3199,6 +3203,9 @@ export interface components {
             /** Rule Id */
             rule_id?: string | null;
             flow?: components["schemas"]["Flow"] | null;
+            /** Label */
+            label?: string | null;
+            tier_pool?: components["schemas"]["TierPool"] | null;
         };
         /**
          * LoadInputs
@@ -3593,6 +3600,9 @@ export interface components {
          *         range_low: Usage multiplier for the low end of the range.
          *         range_high: Usage multiplier for the high end of the range.
          *         display: The display currency, if any.
+         *         free_allowances: Subtract the providers' always-free monthly allowances (CloudFront's
+         *             first 1 TB, the first 100 GB of internet egress and so on), each once per
+         *             account. Turn off for an account whose allowance is already used elsewhere.
          */
         "PricingAdjustments-Input": {
             /**
@@ -3618,6 +3628,11 @@ export interface components {
              */
             range_high: number;
             display?: components["schemas"]["DisplayCurrency-Input"] | null;
+            /**
+             * Free Allowances
+             * @default true
+             */
+            free_allowances: boolean;
         };
         /**
          * PricingAdjustments
@@ -3629,6 +3644,9 @@ export interface components {
          *         range_low: Usage multiplier for the low end of the range.
          *         range_high: Usage multiplier for the high end of the range.
          *         display: The display currency, if any.
+         *         free_allowances: Subtract the providers' always-free monthly allowances (CloudFront's
+         *             first 1 TB, the first 100 GB of internet egress and so on), each once per
+         *             account. Turn off for an account whose allowance is already used elsewhere.
          */
         "PricingAdjustments-Output": {
             /**
@@ -3654,6 +3672,11 @@ export interface components {
              */
             range_high: number;
             display?: components["schemas"]["DisplayCurrency-Output"] | null;
+            /**
+             * Free Allowances
+             * @default true
+             */
+            free_allowances: boolean;
         };
         /**
          * ProjectBenchmarkOut
@@ -3737,6 +3760,10 @@ export interface components {
          *         default_regions: Per provider, the region priced for a resource whose region the
          *             stack does not say. The value is marked as a default in every source badge.
          *         display_currency: Currency the project's figures are shown in.
+         *         apply_free_allowances: Subtract the providers' always-free monthly allowances
+         *             (CloudFront's first 1 TB, the first 100 GB of internet egress and so on) once per
+         *             account, as negative line items. Turn off when the cloud account already uses
+         *             them for something else.
          */
         ProjectSettings: {
             /**
@@ -3762,6 +3789,11 @@ export interface components {
              * @constant
              */
             display_currency: "USD";
+            /**
+             * Apply Free Allowances
+             * @default true
+             */
+            apply_free_allowances: boolean;
         };
         /**
          * ProjectUpdateIn
@@ -4471,6 +4503,24 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * TierPool
+         * @description Line items whose price tiers were run once, on their summed quantity.
+         *
+         *     Providers apply volume tiers to an account's total use of a price, not to each resource
+         *     on its own. When several line items share a price whose tiers they cross together, the
+         *     tiers are run on the sum and the cost shared out in proportion to each item's quantity.
+         *
+         *     Attributes:
+         *         quantity: The summed quantity of every line item in the pool, in the item's unit.
+         *         lines: How many line items share it.
+         */
+        TierPool: {
+            /** Quantity */
+            quantity: string;
+            /** Lines */
+            lines: number;
         };
         /**
          * TimeOfDayPoint
