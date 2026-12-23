@@ -44,6 +44,8 @@ export function combine(
     if (b?.outline) style.outline = true;
     if (b?.rank) style.rank = b.rank;
     if (b?.faded) style.faded = true;
+    const note = pick(["load"], active, (id) => get(id)?.note);
+    if (note && !style.bar) style.note = note;
     out.nodes[n] = style;
   }
   for (const e of edgeIds) {

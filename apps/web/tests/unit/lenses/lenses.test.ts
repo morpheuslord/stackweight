@@ -40,8 +40,21 @@ describe("load lens", () => {
     expect(styles.nodes[API0]?.bar?.band).toBe("mid");
     expect(styles.nodes[S3]?.bar?.band).toBe("low");
   });
-  it("leaves resources without a capacity unbarred", () => {
-    expect(styles.nodes["aws_lb.public"]?.bar).toBeUndefined();
+  it("shows a share of traffic where a resource has no capacity figure", () => {
+    const lb = styles.nodes["aws_lb.public"]?.bar;
+    expect(lb).toMatchObject({ share: true, label: "15% · 1,500/s" });
+    expect(lb?.band).toBeUndefined();
+    expect(lb?.title).toMatch(/of the stack's traffic, 1,500 per second/);
+  });
+  it("says quietly when no traffic reaches a resource, and leaves free ones alone", () => {
+    const managed = graph.resources.find(
+      (r) => !r.free && !evaluation.load.resources[r.address] && !styles.nodes[r.address]?.bar,
+    );
+    expect(managed && styles.nodes[managed.address]?.note).toBe("no traffic");
+    const free = graph.resources.find((r) => r.free);
+    expect(free && styles.nodes[free.address]).toBeUndefined();
+    const combined = combine(["load", "cost"], { load: styles, cost: costLens(evaluation, graph) });
+    expect(managed && combined.nodes[managed.address]?.note).toBe("no traffic");
   });
 });
 

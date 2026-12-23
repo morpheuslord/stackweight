@@ -23,6 +23,10 @@ export interface NodeBar {
   label: string;
   band?: Band;
   segments?: BarSegment[];
+  /** A share of the stack's traffic (no capacity figure), not a utilisation. */
+  share?: boolean;
+  /** Spoken and hover text when the printed label is short. */
+  title?: string;
 }
 
 /** Cost on a node: its monthly figure, its share of the largest, and how fully it is priced. */
@@ -44,6 +48,8 @@ export interface NodeStyle {
   outline?: boolean;
   rank?: number;
   faded?: boolean;
+  /** A quiet word in place of a bar, for example "no traffic". */
+  note?: string;
 }
 
 export interface EdgeStyle {

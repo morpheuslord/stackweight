@@ -32,6 +32,13 @@ the traffic your load definition sends (below), or a sortable table of the resou
 their load and monthly cost. The choice is remembered in the browser for each person. The
 charts open from the status bar at the foot.
 
+Under the Load lens every resource on a traffic path shows how loaded it is. A resource with
+a capacity figure shows its utilisation at peak with its band (under 60%, 60 to 90%, over
+90%). One without a capacity figure shows its share of the stack's traffic instead, for
+example `15% · 1,500/s`: 15% of all the requests the stack's resources handle, 1,500 per
+second at average load. A resource no traffic reaches says "no traffic"; free resources stay
+folded into their chips.
+
 ### Load flow
 
 ![The Load flow view: drivers on the left, the services the load definition names, and where the traffic ends.](../assets/screenshots/workspace-loadflow-light.png)

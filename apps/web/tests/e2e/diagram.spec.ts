@@ -141,6 +141,14 @@ test("Load flow draws traffic from entry to output and traces one driver", async
   await page.getByRole("radio", { name: "Network" }).click();
 });
 
+test("the Load lens shows each resource's share of traffic when it has no capacity", async ({
+  page,
+}) => {
+  const lb = page.locator('.react-flow__node[data-id="aws_lb.public"]');
+  await expect(lb).toContainText("15% · 1,500/s");
+  await expect(lb).not.toContainText("no cap.");
+});
+
 test("the charts open from the status bar as a sheet", async ({ page }) => {
   await page.getByRole("button", { name: "Show charts" }).click();
   await expect(page.getByRole("region", { name: "Charts" })).toBeVisible();

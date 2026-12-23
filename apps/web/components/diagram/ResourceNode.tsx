@@ -157,21 +157,26 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
       ) : showCost && style.cost ? (
         <CostBody cost={style.cost} />
       ) : style.bar ? (
-        <Meter
-          className="mt-auto gap-1.5"
-          muted={faded}
-          value={style.bar.value}
-          band={style.bar.band}
-          segments={style.bar.segments}
-          label={style.bar.label}
-          name={`${r.label}: ${style.bar.label}`}
-          ticks={Boolean(style.bar.band)}
-          thickness={6}
-          labelClassName={cn(
-            "min-w-[32px] text-[12px] font-semibold",
-            faded && "!text-ink-3 font-medium",
-          )}
-        />
+        <div className="mt-auto" title={style.bar.title}>
+          <Meter
+            className="gap-1.5"
+            muted={faded}
+            value={style.bar.value}
+            band={style.bar.band}
+            segments={style.bar.segments}
+            label={style.bar.label}
+            name={`${r.label}: ${style.bar.title ?? style.bar.label}`}
+            ticks={Boolean(style.bar.band)}
+            thickness={6}
+            labelClassName={cn(
+              "min-w-[32px] text-[12px] font-semibold",
+              style.bar.share && "text-[11px] font-medium text-ink-2",
+              faded && "!text-ink-3 font-medium",
+            )}
+          />
+        </div>
+      ) : style.note ? (
+        <span className="mt-auto text-[10.5px] text-ink-3">{style.note}</span>
       ) : (
         <div className="mt-auto flex items-center gap-1.5" title="No capacity figure">
           <span className="no-cap h-1.5 flex-1 rounded-[2px]" aria-hidden />
