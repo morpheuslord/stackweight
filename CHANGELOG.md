@@ -60,6 +60,27 @@ for Python packaging. The first development release is 1.0.0.dev1.
 - An internet-facing load balancer's public IPv4 addresses and an interface VPC endpoint's
   hours count the subnets the stack references even when their ids are known only after
   apply (`subnet_count`, which cost models and hidden rules can read).
+- Progress for long calculations, with the step, counts and time left ("Load sweep: point 7
+  of 20, about 12 s left"). The core evaluator takes an optional progress callback that
+  reports each step (scenario, load routing, saturation checks, pricing resources, sweep
+  points) with the fraction done; `stackweight.progress` words it and estimates the time
+  left, smoothed. Results and the 500-resource time budget are unchanged.
+- `stackweight estimate` and `stackweight evaluate` draw one progress line on standard error
+  when it is a terminal and the run takes over half a second; `--quiet` turns it off.
+- `stackweight agent scan --wait` follows the scan on the server until it is estimated,
+  showing its progress; it needs the `results.read` scope and exits 4 when the scan fails.
+- The baseline's `evaluating` events on `GET /api/v1/scans/{id}/events` carry `step`,
+  `done`, `total`, `progress` and `eta_seconds`. `POST /api/v1/scans/{id}/evaluate` takes
+  `sweep=true` and `progress=TOKEN`; `GET /api/v1/evaluation-progress/{token}/events`
+  streams that evaluation's progress, kept apart per caller.
+- The web app shows this progress as a progress bar with words: in the upload card while
+  the baseline evaluates, in a pill over the diagram and the scenario bar's line while an
+  edit evaluates, as a percentage in the status bar, and in the sweep and heatmap charts
+  while the sweep runs. Mock mode plays the same steps.
+- An edited scenario is evaluated without its load sweep, and the sweep follows separately
+  while the charts are open, so the figures come back sooner. Before, an edited scenario's
+  sweep chart said "Calculating…" and never filled; without load definitions the charts now
+  say there is no sweep.
 
 ## [1.0.0.dev3] - 2026-12-23
 

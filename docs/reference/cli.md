@@ -192,7 +192,7 @@ header (the others are still described), 2 when a file does not exist.
 ## `stackweight estimate`
 
 ```text
-stackweight estimate PATH --prices FILE... [--usage FILE] [--adjustments FILE] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]...
+stackweight estimate PATH --prices FILE... [--usage FILE] [--adjustments FILE] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--quiet]
 ```
 
 Estimates the monthly cost of a stack. A directory or zip is parsed first, as
@@ -211,6 +211,7 @@ cost](../getting-started/estimate.md) for a walk-through.
 | `--out FILE` | no | Write the output to `FILE`; standard output then gets `wrote FILE: total X USD per month` |
 | `--catalog DIRECTORY` | no | Use this catalog directory instead of the shipped one. It must pass `catalog validate` |
 | `--var-file`, `--var`, `--workspace`, `--extra-var` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
+| `--quiet`, `-q` | no | Do not show the progress line (see [Progress line](#progress-line)) |
 
 The table lists each line item (resource, component, category, quantity with its unit,
 monthly cost), then the total, the low and high range, the total in the display currency
@@ -229,7 +230,7 @@ not priced), and a usage entry whose address is not in the stack.
 ## `stackweight evaluate`
 
 ```text
-stackweight evaluate PATH --prices FILE... --definitions FILE [--scenario FILE] [--usage FILE] [--adjustments FILE] [--benchmarks DIR] [--sweep] [--top N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]...
+stackweight evaluate PATH --prices FILE... --definitions FILE [--scenario FILE] [--usage FILE] [--adjustments FILE] [--benchmarks DIR] [--sweep] [--top N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--quiet]
 ```
 
 Evaluates cost, load and bottlenecks of a stack under one scenario. The stack is read as
@@ -253,6 +254,7 @@ library's capacities, then the stack is priced with the usage the load produced.
 | `--out FILE` | no | Write the output to `FILE`; standard output then gets `wrote FILE: total X USD per month, top bottleneck ADDRESS DIMENSION at P%` |
 | `--catalog DIRECTORY` | no | As for `estimate` |
 | `--var-file`, `--var`, `--workspace`, `--extra-var` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
+| `--quiet`, `-q` | no | Do not show the progress line (see [Progress line](#progress-line)) |
 
 The table shows the scenario name, the total, range, display currency and coverage as
 `estimate` prints them, then the bottlenecks (rank, resource, dimension, peak use, and the
@@ -268,6 +270,23 @@ provider with no snapshot, and a usage entry whose address is not in the stack.
 | 0 | The evaluation was written |
 | 1 | As for `estimate`, and also: the definition file has errors (each is printed as `error: definitions PATH: MESSAGE`), the scenario file is not valid or names an address the stack does not have, or the benchmark directory has problems |
 | 2 | Usage error: `PATH`, a `--prices` file or the `--definitions` file does not exist, `--prices` or `--definitions` is missing, or an option value is not allowed |
+
+### Progress line
+
+While `estimate` or `evaluate` runs for more than half a second, one line on standard error
+shows the step, its counts, the percentage and, once it can be estimated, the time left:
+
+```text
+Load sweep: point 7 of 20, 35%, about 10 s left
+```
+
+The steps are applying the scenario, routing the load, finding saturation points (one check
+per bottleneck), pricing (`312 of 500 resources`) and the sweep (one point per driver scale).
+The time left comes from the time taken so far and the share done, smoothed so one slow step
+does not make it jump, and is shown only once it is 2 seconds or more. The line is drawn only
+when standard error is a terminal (never into a pipe, a file or a CI log, and not when `TERM`
+is `dumb`) and is cleared before the result is printed, so standard output stays clean.
+`--quiet` turns it off.
 
 ## `stackweight benchmarks validate`
 
@@ -316,7 +335,7 @@ in the `swk_<id>_<secret>` format, or no keyring is usable.
 ## `stackweight agent scan`
 
 ```text
-stackweight agent scan PATH [--project ID] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--dry-run] [--out FILE] [--url URL] [--ca-bundle FILE] [--allow-http]
+stackweight agent scan PATH [--project ID] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--dry-run] [--out FILE] [--url URL] [--ca-bundle FILE] [--allow-http] [--wait] [--quiet]
 ```
 
 Parses the stack as `stackweight parse` does and submits the `ParsedStack` as a new scan of
@@ -330,6 +349,8 @@ the project. Only the parsed result is sent, never file contents.
 | `--dry-run` | no | Parse only. Nothing is sent and no URL or key is needed |
 | `--out FILE` | no | Also write the `ParsedStack` JSON that is sent (or would be) to `FILE` |
 | `--url`, `--ca-bundle`, `--allow-http` | no | As for `agent login`, for this run only |
+| `--wait` | no | After sending, follow the scan on the server until it is estimated, showing its progress. The key needs the `results.read` scope |
+| `--quiet`, `-q` | no | With `--wait`, show no progress, only the result |
 
 Each setting is taken from the command line first, then the environment
 (`STACKWEIGHT_AGENT_URL`, `STACKWEIGHT_AGENT_PROJECT`, `STACKWEIGHT_AGENT_CA_BUNDLE`), then
@@ -341,12 +362,20 @@ Output: `sent N resources, N unknowns, N warnings` and
 `scan ID queued: URL/api/v1/scans/ID` on standard output. With `--dry-run`:
 `dry run: parsed ...; N bytes compressed; nothing was sent`.
 
+With `--wait` the agent then reads the scan's progress events. On a terminal it shows one
+progress line on standard error (`Load sweep: point 7 of 20, 35%, about 10 s left`); elsewhere
+it prints each new stage once on standard error. It ends with `scan ID done: MESSAGE` on
+standard output. A dropped stream is opened again (the server replays its last event), up to
+three times in a row, and the wait gives up after 30 minutes. A key without `results.read`
+gets a warning and the command still exits 0, since the scan was sent.
+
 | Exit code | When |
 |---|---|
 | 0 | The scan was accepted, or the dry run finished |
 | 1 | The stack cannot be read, or `--out` cannot be written |
 | 2 | Usage or configuration error: no URL, project or key, a key in the wrong format, or a URL that is not allowed |
 | 3 | The server could not be reached or refused the request (for example an expired key, a payload over the size limit, or too many submissions); the reason is printed |
+| 4 | With `--wait`: the scan failed on the server; its reason is printed |
 
 ## `stackweight agent status`
 

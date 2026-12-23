@@ -180,6 +180,28 @@ table of the monthly total and the highest peak use at each scale, with the reso
 dimension it belongs to. Use it to see how cost and headroom move together as activity
 grows.
 
+The sweep is the slow part of an evaluation: each point routes the load and prices the
+stack again. On a terminal `stackweight evaluate` shows how far it has got on one line of
+standard error, such as `Load sweep: point 7 of 20, 35%, about 10 s left`; `--quiet` hides
+it (see the [progress line](../reference/cli.md#progress-line)).
+
+## Progress in the web app
+
+The web app shows the same steps while it calculates:
+
+- After an upload, the scan's card shows the server's step under "Evaluating" with its
+  counts and time left, and the card's bar fills as the baseline is evaluated.
+- In the scan workspace, an edit shows a small progress pill over the diagram and fills the
+  line under the scenario bar; the status bar shows "evaluating" with the percentage.
+- An edited scenario is evaluated first without the sweep, so the figures come back fast.
+  When the charts are open, the sweep follows and the sweep and heatmap charts show its
+  progress ("Load sweep: point 7 of 20, about 12 s left") until it is ready. Without load
+  definitions the charts say there is no sweep instead of waiting.
+
+The time left is estimated from the time taken so far and the share done, smoothed, and is
+shown only once it is 2 seconds or more. Steps are weighted by their usual share of the run
+time, so the percentage is close to, but not exactly, the share of time spent.
+
 ## Benchmarks
 
 Capacities come from the library shipped with the package; the

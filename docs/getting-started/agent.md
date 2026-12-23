@@ -72,7 +72,10 @@ configuration file.
 
 `status` shows where the key came from (never the key itself) and asks the server which
 project the key belongs to and when it expires. `scan` prints the new scan's id; follow its
-progress in the web app.
+progress in the web app, or add `--wait` to follow it here: on a terminal the agent shows
+the server's step and time left on one line (`Load sweep: point 7 of 20, 35%, about 10 s
+left`) until the estimate is ready. `--wait` needs a key with the `results.read` scope; a
+failed scan ends with exit code 4.
 
 ## Run in CI
 

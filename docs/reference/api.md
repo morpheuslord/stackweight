@@ -150,6 +150,18 @@ the scan is; the stream ends after `done` or `failed`. Each event's data is JSON
 Stages, in order: `queued`, `extracting`, `parsing`, `building_graph`, `evaluating`, then
 `done` or `failed`.
 
+While the baseline is `evaluating`, events come every quarter second or so and also carry
+the engine's step, its counts, the fraction of the evaluation done (`progress`) and the
+seconds left once they can be estimated:
+
+```json
+{"stage": "evaluating", "message": "Load sweep: point 7 of 20", "progress": 0.35,
+ "step": "sweep", "done": 6, "total": 20, "eta_seconds": 12.3, "at": "2026-12-23T10:00:00Z"}
+```
+
+`step` is `scenario`, `load`, `saturation`, `pricing` or `sweep`; `done` and `total` are
+`null` for steps that have one part. `eta_seconds` is `null` until there is enough to go on.
+
 ### Scenarios and evaluation
 
 | Method and path | Permission | Purpose |
@@ -157,7 +169,8 @@ Stages, in order: `queued`, `extracting`, `parsing`, `building_graph`, `evaluati
 | `GET,POST /scans/{scan_id}/scenarios` | `scan.read` / `scenario.write` | List scenarios (baseline first) and create one, empty, with content or copied from another |
 | `GET,PATCH,DELETE /scenarios/{scenario_id}` | `scan.read` / `scenario.write` | One scenario |
 | `POST /scenarios/{scenario_id}/evaluate` | `scan.read` | Evaluate a saved scenario and store the result |
-| `POST /scans/{scan_id}/evaluate` | `scan.read` | Evaluate the scenario in the body without saving it |
+| `POST /scans/{scan_id}/evaluate[?sweep=true][&progress=TOKEN]` | `scan.read` | Evaluate the scenario in the body without saving it; `sweep=true` also computes the load sweep |
+| `GET /evaluation-progress/{token}/events` | signed in | Progress of your own inline evaluation started with `progress=TOKEN`, as server-sent events |
 | `POST /scans/{scan_id}/class-suggestion` | `scan.read` | Suggest a bigger instance class for one resource under the scenario in the body |
 | `GET /evaluations/{evaluation_id}` | `scan.read` | A stored evaluation, including the sweep once computed |
 | `GET /scenarios/{scenario_id}/compare?with={other_id}` | `scan.read` | Cost and state differences |
@@ -186,10 +199,20 @@ stack with the usage the load produced. The response holds:
   `division` of operations and monthly cost per action and resource, monthly `usage` per
   address, the derivation `trace` and `diagnostics`. `null` without definitions.
 - `sweep`: utilisation and monthly cost at a series of driver scales. Interactive
-  evaluations leave it out; after a saved scenario is evaluated, a background job computes
-  it and `GET /evaluations/{evaluation_id}` returns it.
+  evaluations leave it out unless asked with `?sweep=true`; after a saved scenario is
+  evaluated, a background job computes it and `GET /evaluations/{evaluation_id}` returns it.
 - `notes`: what the evaluation could not do, such as changes for addresses the scan does not
   hold (ignored) or a project without definitions (no load, usage-based costs unpriced).
+
+**Progress of an inline evaluation.** A sweep takes seconds on a large stack. To show how far
+it has got, pick a token of 16 to 64 letters, digits, `-` or `_` (a random one, such as 18
+random bytes in base64url), send it as `?progress=TOKEN`, and read
+`GET /evaluation-progress/{TOKEN}/events` while the request runs. Events are the scan events
+above: `queued` ("Waiting for an evaluation worker"), `evaluating` with `step`, `done`,
+`total`, `progress` and `eta_seconds`, then `done` or `failed`. The last event is replayed
+to a late reader and kept for 10 minutes; a stream stays open for at most 5 minutes. Streams
+are kept apart per caller, so another user cannot read yours even with the same token. The
+web app opens the stream only when an evaluation is still running after 300 ms.
 
 **Which definitions an evaluation uses.** The version the scenario names in
 `definition_set_version_id`; otherwise the newest version of the project's default set
