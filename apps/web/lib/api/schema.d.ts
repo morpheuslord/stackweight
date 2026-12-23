@@ -2877,6 +2877,9 @@ export interface components {
          *             ``internet``.
          *         bytes_per_month: Bytes sent in an average month.
          *         via: The address of a resource the data passes through (a NAT gateway), if any.
+         *         assumed: The bytes come from an assumed size per call (a database or cache call
+         *             whose relation gives no ``bytes_each``), so line items priced from the flow
+         *             read an assumed input.
          */
         Flow: {
             /** Source */
@@ -2887,6 +2890,11 @@ export interface components {
             bytes_per_month: number;
             /** Via */
             via?: string | null;
+            /**
+             * Assumed
+             * @default false
+             */
+            assumed: boolean;
         };
         /**
          * GrantIn
@@ -3969,6 +3977,9 @@ export interface components {
          *             resource handles as a target (not as a ``via``); byte operations in bytes per
          *             second, ``*_ms`` operations in milliseconds per second.
          *         flows: Data flows for the estimate engine, in bytes per average month.
+         *         request_units: Request units per second at average load per ``(address, op)`` for
+         *             ``db_read`` and ``db_write``, counted the way DynamoDB counts them from each
+         *             relation's item size (``bytes_each`` or the default) and ``consistency``.
          *         unserved: Demand nobody serves.
          *         edges: ``data_flow`` edges between resources; ``attribute`` names the operation.
          *         hops: The amount each relation moves from one end to the next, by operation and
@@ -3990,6 +4001,9 @@ export interface components {
             unserved: components["schemas"]["Unserved"][];
             /** Edges */
             edges: components["schemas"]["Edge"][];
+            request_units?: {
+                [key: string]: unknown;
+            };
             /**
              * Hops
              * @default []

@@ -10,8 +10,15 @@ Flow-scope rules run once per data flow whose source type the rule names (or eve
 ``"*"``). Their expressions read ``flow``: ``bytes_per_month``, ``source_zone``,
 ``target_zone``, ``source_type``, ``target_type``, ``via_type`` (``null`` for an end that is
 not a resource in the stack, such as ``internet``), ``crosses_zone`` (both ends are resources
-in different zones; unknown when either zone is not known) and ``leaves_provider`` (the
-target is outside the stack or with another provider).
+that may be in different zones; unknown when either zone is not known), ``cross_zone_share``
+(the expected share of the bytes that cross zones) and ``leaves_provider`` (the target is
+outside the stack or with another provider).
+
+``cross_zone_share`` is 1 or 0 when both ends have one known zone. A resource the provider
+places in one of several zones (a database in a two-zone subnet group, a cache node) has its
+zone list, and a resource with no zone at all the zones the stack uses in its region (when it
+uses two or more). The share is then the chance that the two ends sit in different zones,
+``1 - common / (a x b)``, and the line item reads the zone as an assumed input.
 
 A rule whose ``unless`` is true does not fire. A rule whose condition cannot be decided gives
 unpriced line items carrying the reason, so a possible charge is shown rather than dropped.
@@ -104,11 +111,56 @@ def hidden_components(
                 found = _resource_rule(rule, resource, graph, usage, prices)
                 memo.hidden[(rule.id, key)] = found
             out.extend(found)
+    region_zones = _region_zones(graph) if flows else {}
     for flow in flows:
         if {flow.source, flow.target, flow.via} & excluded:
             continue
-        out.extend(_flow_rules(flow, graph, catalog, prices))
+        out.extend(_flow_rules(flow, graph, catalog, prices, region_zones))
     return out
+
+
+def _region_zones(graph: EstimateGraph) -> dict[str, frozenset[str]]:
+    """Return the zones the stack's resources use, per region."""
+    found: dict[str, set[str]] = {}
+    for address, resource in graph.resources.items():
+        region = graph.region_of(address)
+        if region is None or resource.mode == "data":
+            continue
+        found.setdefault(region, set()).update(graph.zones_of(address))
+    return {region: frozenset(zones) for region, zones in found.items() if zones}
+
+
+def _candidate_zones(
+    graph: EstimateGraph, resource: Resource, region_zones: Mapping[str, frozenset[str]]
+) -> tuple[frozenset[str], bool]:
+    """Return the zones ``resource`` may be in, and whether that is assumed (not one zone)."""
+    zones = frozenset(graph.zones_of(resource.address))
+    if len(zones) == 1:
+        return zones, False
+    if zones:
+        return zones, True
+    region = graph.region_of(resource.address)
+    candidates = region_zones.get(region, frozenset()) if region is not None else frozenset()
+    # One zone in use says little about where an unplaced resource runs: leave it unknown.
+    return (candidates if len(candidates) > 1 else frozenset()), True
+
+
+def _cross_share(
+    graph: EstimateGraph,
+    source: Resource,
+    target: Resource,
+    region_zones: Mapping[str, frozenset[str]],
+) -> tuple[float | None, bool]:
+    """Return the expected share of a flow's bytes that crosses zones, and if it is assumed.
+
+    ``None`` when either end's zones are not known at all.
+    """
+    a, a_assumed = _candidate_zones(graph, source, region_zones)
+    b, b_assumed = _candidate_zones(graph, target, region_zones)
+    if not a or not b:
+        return None, False
+    same = len(a & b) / (len(a) * len(b))
+    return 1.0 - same, a_assumed or b_assumed
 
 
 def _applies(rule: HiddenRule, type_name: str | None) -> bool:
@@ -156,7 +208,11 @@ def _resource_rule(
 
 
 def _flow_rules(
-    flow: Flow, graph: EstimateGraph, catalog: Catalog, prices: PriceSource
+    flow: Flow,
+    graph: EstimateGraph,
+    catalog: Catalog,
+    prices: PriceSource,
+    region_zones: Mapping[str, frozenset[str]],
 ) -> list[PricedComponent]:
     source = graph.resources.get(flow.source)
     target = graph.resources.get(flow.target)
@@ -169,13 +225,23 @@ def _flow_rules(
         for name, end in (("source_zone", source), ("target_zone", target))
     }
     crosses: bool | Unknown = False
+    share: float | Unknown = 0.0
+    share_assumed = False
     if source is not None and target is not None:
-        a, b = zones["source_zone"], zones["target_zone"]
-        unknowns = [z for z in (a, b) if isinstance(z, Unknown)]
-        if unknowns:
-            crosses = unknowns[0] if len(unknowns) == 1 else unknowns[0].merge(unknowns[1])
-        else:
+        a, b = graph.zones_of(source.address), graph.zones_of(target.address)
+        if len(a) == 1 and len(b) == 1:
             crosses = a != b
+            share = 1.0 if crosses else 0.0
+        else:
+            expected, share_assumed = _cross_share(graph, source, target, region_zones)
+            if expected is None:
+                ends = (zones["source_zone"], zones["target_zone"])
+                unknowns = [z for z in ends if isinstance(z, Unknown)]
+                unknowns = unknowns or [Unknown.of("zone not known")]
+                crosses = unknowns[0] if len(unknowns) == 1 else unknowns[0].merge(unknowns[1])
+                share = crosses
+            else:
+                crosses, share = expected > 0, expected
     leaves = target is None or (source is not None and target.provider != source.provider)
     activation: dict[str, Any] = {
         "flow": {
@@ -185,6 +251,7 @@ def _flow_rules(
             "target_type": target.type if target else None,
             "via_type": via.type if via else None,
             "crosses_zone": crosses,
+            "cross_zone_share": share,
             "leaves_provider": leaves,
         }
     }
@@ -195,7 +262,15 @@ def _flow_rules(
         if rule.scope == "flow" and _applies(rule, source_type):
             out.extend(
                 _run_rule(
-                    rule, anchor.address, anchor.provider, region, activation, prices, None, flow
+                    rule,
+                    anchor.address,
+                    anchor.provider,
+                    region,
+                    activation,
+                    prices,
+                    None,
+                    flow,
+                    share_assumed,
                 )
             )
     return out
@@ -218,6 +293,7 @@ def _run_rule(
     prices: PriceSource,
     resource: Resource | None,
     flow: Flow | None = None,
+    zone_assumed: bool = False,
 ) -> list[PricedComponent]:
     blocked: str | None = None
     condition = dict(activation)
@@ -242,7 +318,11 @@ def _run_rule(
             refs = component_references(component) | cached_expression(rule.when).references
         except ExpressionError:
             refs = frozenset()
-        sources = input_sources(refs, resource) if resource is not None else _flow_sources(refs)
+        sources = (
+            input_sources(refs, resource)
+            if resource is not None
+            else _flow_sources(refs, flow, zone_assumed)
+        )
         local = dict(activation)
         if component.unit_bytes is not None:
             local["unit_bytes"] = component.unit_bytes
@@ -265,8 +345,19 @@ def _run_rule(
     return out
 
 
-def _flow_sources(references: frozenset[str]) -> dict[str, Source]:
-    """Flow-scope rules read the flow's bytes, which come from the load engine's usage."""
+def _flow_sources(
+    references: frozenset[str], flow: Flow | None, zone_assumed: bool
+) -> dict[str, Source]:
+    """Flow-scope rules read the flow's bytes, which come from the load engine's usage.
+
+    The bytes are assumed when the flow's size per call is an assumed default; the zones
+    are assumed when the expected cross-zone share was read for an end placed by the
+    provider.
+    """
+    out: dict[str, Source] = {}
     if "flow.bytes_per_month" in references or "flow" in references:
-        return {"flow.bytes_per_month": Source.USAGE}
-    return {}
+        assumed = flow is not None and flow.assumed
+        out["flow.bytes_per_month"] = Source.ASSUMED if assumed else Source.USAGE
+    if zone_assumed and "flow.cross_zone_share" in references:
+        out["zone"] = Source.ASSUMED
+    return out

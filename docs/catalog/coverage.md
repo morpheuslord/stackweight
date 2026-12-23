@@ -232,7 +232,7 @@ Free types (no charge of their own):
 | Rule | Scope | Applies to | What it catches |
 |---|---|---|---|
 | `aws.cloudwatch_logs` | resource | `aws_lambda_function`, `aws_ecs_task_definition`, `aws_api_gateway_stage`, `aws_flow_log` | CloudWatch Logs charges per GB ingested. Lambda functions, ECS tasks using the awslogs driver, API Gateway access logs and VPC flow logs all send logs there by default. |
-| `aws.cross_az_transfer` | flow | `*` | Data between availability zones in the same region is charged per GB in each direction: once leaving the source zone and once entering the target zone. Traffic to and from regional services and load balancers is not charged this way. |
+| `aws.cross_az_transfer` | flow | `*` | Data between availability zones in the same region is charged per GB in each direction: once leaving the source zone and once entering the target zone. Traffic to and from regional services and load balancers is not charged this way. When AWS picks the zone (a database or cache in a multi-zone subnet group), the estimate charges the expected share that crosses zones. |
 | `aws.ebs_root_volumes` | resource | `aws_instance` | Every instance has an EBS root volume that is charged like any other volume, even when the code never declares it. |
 | `aws.ebs_snapshots` | resource | `aws_backup_plan`, `aws_dlm_lifecycle_policy` | Backup plans and lifecycle policies keep EBS snapshots, which are charged per GB-month of changed blocks stored. |
 | `aws.eks_extended_support` | resource | `aws_eks_cluster` | An EKS cluster on a Kubernetes version past standard support pays the extended support rate for its control plane, several times the standard rate. |

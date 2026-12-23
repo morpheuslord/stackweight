@@ -247,11 +247,19 @@ def _check_relations(doc: DefinitionDoc, out: _Collector) -> dict[int, float]:
                 out.error(f"{path}.actions[{j}]", f"no action named {name!r}")
             elif relation.op not in action.ops:
                 out.warning(f"{path}.actions[{j}]", f"{name} causes no {relation.op}")
+        if relation.consistency is not None and relation.op not in (
+            Operation.DB_READ,
+            Operation.DB_WRITE,
+        ):
+            out.error(f"{path}.consistency", "consistency is for db_read and db_write")
+        elif relation.op == Operation.DB_WRITE and relation.consistency not in (
+            None,
+            "transactional",
+        ):
+            out.error(f"{path}.consistency", "a write's consistency is 'transactional' or unset")
         if relation.bytes_each is None:
             continue
-        if not relation.vias():
-            out.error(f"{path}.bytes_each", "bytes_each needs 'via'")
-        elif amount_kind(relation.op) == "bytes":
+        if amount_kind(relation.op) == "bytes":
             out.error(f"{path}.bytes_each", f"{relation.op} already carries bytes")
         else:
             try:

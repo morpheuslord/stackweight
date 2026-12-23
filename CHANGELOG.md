@@ -31,6 +31,22 @@ for Python packaging. The first development release is 1.0.0.dev1.
   dating-app stack is $25.65 lower ($363.75 to $338.10: CloudFront 200 GB and 5 million
   requests, 5 GB of logs ingested and 5 GB stored), and the realistic shop stack against
   live ap-south-1 prices is $127.81 lower ($2,633.81 to $2,506.00).
+- Database, cache and queue calls carry bytes: a relation may give `bytes_each` on any
+  counted operation, and `db_read` (2 KiB), `db_write`, `cache_read`, `cache_write` and
+  `queue_message` (1 KiB each) have assumed defaults, so cross-zone transfer between app
+  servers and a database or cache in another zone, and NAT processing of calls to managed
+  services, are priced. Line items priced from an assumed size read it as an assumed input.
+- DynamoDB request units are counted from the item size and a relation's new `consistency`
+  (`eventual` by default, `strong` or `transactional`): half a unit per 4 KB for an
+  eventually consistent read, one for a strong read, one per 1 KB for a write, twice that in a
+  transaction, instead of one unit per call.
+- When AWS or Google Cloud picks the zone of a resource (a database or cache in a multi-zone
+  subnet group, a read replica with no zone), cross-zone transfer charges the expected share
+  that crosses zones, marked as assumed, instead of showing the line as unpriced.
+### Fixed
+- Traffic from an instance to a regional service through a NAT gateway in another zone (S3
+  uploads, CloudWatch Logs) now pays the cross-zone leg to the gateway. The shop stack missed
+  $11.47 a month.
 
 ## [1.0.0.dev6] - 2026-12-23
 

@@ -63,7 +63,12 @@ RULES: dict[str, dict[str, Any]] = {
         "scope": "flow",
         "applies_to": ["*"],
         "when": "flow.crosses_zone",
-        "components": [gb("aws.cross_az_transfer", "2.0 * flow.bytes_per_month / unit_bytes")],
+        "components": [
+            gb(
+                "aws.cross_az_transfer",
+                "2.0 * flow.bytes_per_month * flow.cross_zone_share / unit_bytes",
+            )
+        ],
     },
     "aws.internet_egress": {
         "provider": "aws",
@@ -772,3 +777,20 @@ def test_builtin_cross_az_skips_regional_services_and_load_balancers():
     assert [(i.flow.source, i.flow.target) for i in cross if i.flow] == [
         ("aws_instance.a", "aws_instance.b")
     ]
+
+
+def test_cross_az_transfer_charges_the_expected_share_when_the_provider_picks_the_zone():
+    items = [
+        res("aws_instance.a", zone="us-east-1a"),
+        res("aws_instance.b", zone="us-east-1b"),
+        res("aws_db_instance.d", zone=["us-east-1a", "us-east-1b"]),
+        res("aws_elasticache_cluster.c"),
+    ]
+    flows = [
+        Flow(source="aws_instance.a", target="aws_db_instance.d", bytes_per_month=GIB),
+        Flow(source="aws_instance.b", target="aws_elasticache_cluster.c", bytes_per_month=GIB),
+    ]
+    out = items_for("aws.cross_az_transfer", items, flows=flows)
+    # Half the time the database or cache sits in the other zone: 2 x 1 GiB x 0.5 each.
+    assert [i.quantity for i in out] == [Decimal("1.0"), Decimal("1.0")]
+    assert all(i.input_sources["zone"] is Source.ASSUMED for i in out)

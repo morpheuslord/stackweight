@@ -28,6 +28,10 @@ class EstimateGraph(Protocol):
         """Return the single zone the resource runs in, or ``None`` when not known."""
         ...
 
+    def zones_of(self, address: str) -> list[str]:
+        """Return the known zones of a resource; several for one placed in any of them."""
+        ...
+
     def region_of(self, address: str) -> str | None:
         """Return the resource's region, or ``None`` when not known."""
         ...

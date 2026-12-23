@@ -10516,6 +10516,11 @@
               }
             ],
             "title": "Via"
+          },
+          "assumed": {
+            "type": "boolean",
+            "title": "Assumed",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -10526,7 +10531,7 @@
           "bytes_per_month"
         ],
         "title": "Flow",
-        "description": "Data moving between two resources in a month, from the load engine.\n\nAttributes:\n    source: The sending resource's address.\n    target: The receiving resource's address, or a name outside the stack such as\n        ``internet``.\n    bytes_per_month: Bytes sent in an average month.\n    via: The address of a resource the data passes through (a NAT gateway), if any."
+        "description": "Data moving between two resources in a month, from the load engine.\n\nAttributes:\n    source: The sending resource's address.\n    target: The receiving resource's address, or a name outside the stack such as\n        ``internet``.\n    bytes_per_month: Bytes sent in an average month.\n    via: The address of a resource the data passes through (a NAT gateway), if any.\n    assumed: The bytes come from an assumed size per call (a database or cache call\n        whose relation gives no ``bytes_each``), so line items priced from the flow\n        read an assumed input."
       },
       "GrantIn": {
         "properties": {
@@ -12816,6 +12821,10 @@
             "type": "array",
             "title": "Edges"
           },
+          "request_units": {
+            "additionalProperties": true,
+            "type": "object"
+          },
           "hops": {
             "items": {
               "$ref": "#/components/schemas/Hop"
@@ -12848,7 +12857,7 @@
           "edges"
         ],
         "title": "RoutingResult",
-        "description": "Where every operation went.\n\nAttributes:\n    demand: Demand per ``(address, dimension)``.\n    op_rates: Average rate per ``(address, operation)`` and action, for operations the\n        resource handles as a target (not as a ``via``); byte operations in bytes per\n        second, ``*_ms`` operations in milliseconds per second.\n    flows: Data flows for the estimate engine, in bytes per average month.\n    unserved: Demand nobody serves.\n    edges: ``data_flow`` edges between resources; ``attribute`` names the operation.\n    hops: The amount each relation moves from one end to the next, by operation and\n        action, including where it enters from and leaves to ``internet``; the diagram's\n        load flow draws these.\n    diagnostics: Warnings found while routing.\n    peak_factor: The peak factor used."
+        "description": "Where every operation went.\n\nAttributes:\n    demand: Demand per ``(address, dimension)``.\n    op_rates: Average rate per ``(address, operation)`` and action, for operations the\n        resource handles as a target (not as a ``via``); byte operations in bytes per\n        second, ``*_ms`` operations in milliseconds per second.\n    flows: Data flows for the estimate engine, in bytes per average month.\n    request_units: Request units per second at average load per ``(address, op)`` for\n        ``db_read`` and ``db_write``, counted the way DynamoDB counts them from each\n        relation's item size (``bytes_each`` or the default) and ``consistency``.\n    unserved: Demand nobody serves.\n    edges: ``data_flow`` edges between resources; ``attribute`` names the operation.\n    hops: The amount each relation moves from one end to the next, by operation and\n        action, including where it enters from and leaves to ``internet``; the diagram's\n        load flow draws these.\n    diagnostics: Warnings found while routing.\n    peak_factor: The peak factor used."
       },
       "SaturationMethod": {
         "type": "string",

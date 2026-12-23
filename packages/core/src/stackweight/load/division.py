@@ -118,7 +118,9 @@ def load_figures(routing: RoutingResult) -> dict[str, dict[str, float]]:
     """Return the per-resource figures usage mappings can name, at average load.
 
     Each resource gets its demand dimensions (``storage_bytes`` as growth per month, every
-    other one per second) and ``<operation>_per_s`` for each operation it handles.
+    other one per second), ``<operation>_per_s`` for each operation it handles, and
+    ``db_read_units_per_s`` and ``db_write_units_per_s`` for the request units its database
+    calls count (see :attr:`~stackweight.load.routing.RoutingResult.request_units`).
     """
     out: dict[str, dict[str, float]] = {}
     for (address, dimension), demand in routing.demand.items():
@@ -128,6 +130,8 @@ def load_figures(routing: RoutingResult) -> dict[str, dict[str, float]]:
             continue
         figures = out.setdefault(address, {})
         figures[f"{op}_per_s"] = sum(by_action.values())
+    for (address, op), units in routing.request_units.items():
+        out.setdefault(address, {})[f"{op}_units_per_s"] = units
     return out
 
 

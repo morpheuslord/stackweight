@@ -241,13 +241,17 @@ relations:
   - {op: api_request, to: a.b, bytes_each: 4KiB}
   - {op: bytes_in, via: a.b, bytes_each: 4KiB}
   - {op: api_request, via: a.b, bytes_each: 4ms}
+  - {op: cache_read, to: a.b, consistency: strong}
+  - {op: db_write, to: a.b, consistency: strong}
+  - {op: db_read, to: a.b, consistency: strong, bytes_each: 6KiB}
 """
     )
     assert [(e.path, e.message.split(";")[0]) for e in errors] == [
         ("relations[0].op", "unknown operation 'warp'"),
-        ("relations[1].bytes_each", "bytes_each needs 'via'"),
         ("relations[2].bytes_each", "bytes_in already carries bytes"),
         ("relations[3].bytes_each", "bytes_each is a byte operation"),
+        ("relations[4].consistency", "consistency is for db_read and db_write"),
+        ("relations[5].consistency", "a write's consistency is 'transactional' or unset"),
     ]
 
 

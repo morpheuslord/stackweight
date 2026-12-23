@@ -30,14 +30,17 @@ times the peak factor, except storage growth, which is a monthly figure.
 Flows: byte operations move along each hop (``bytes_out`` in the reverse direction, towards
 the source); an operation with ``bytes_each`` moves those bytes through its ``via``. A
 relation with only ``via`` sends its bytes from the source to ``internet`` through the via
-resource (``bytes_in`` comes the other way); when the source and the via resource are not
-known to share a zone, a second flow from the source to the via resource carries the same
-bytes, so cross-zone transfer to the gateway is priced. ``bytes_stored`` makes no flow.
+resource (``bytes_in`` comes the other way). Whenever a relation has a ``via`` (with or
+without ``to``) and the source and the via resource are not known to share a zone, a second
+flow from the source to the via resource carries the same bytes, so cross-zone transfer to
+the gateway is priced: an instance in zone b reaching S3 through a NAT gateway in zone a pays
+for the leg to the gateway. ``bytes_stored`` makes no flow.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from math import ceil
 from typing import Final, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer
@@ -47,6 +50,7 @@ from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.keys import PairDict, text_keys
 from stackweight.load.operations import (
     CONCURRENCY_OPERATIONS,
+    DEFAULT_BYTES_EACH,
     DIMENSION_UNITS,
     Dimension,
     Operation,
@@ -65,6 +69,10 @@ __all__ = ["DemandFigure", "Hop", "Router", "RoutingGraph", "RoutingResult", "Un
 
 _FLOW_BYTE_OPS: Final = frozenset({Operation.BYTES_IN, Operation.BYTES_OUT, Operation.LOG_BYTES})
 _NETWORK_OPS: Final = frozenset({Operation.BYTES_IN, Operation.BYTES_OUT})
+_READ_UNIT_BYTES: Final = 4096
+_WRITE_UNIT_BYTES: Final = 1024
+_READ_UNITS: Final = {None: 0.5, "eventual": 0.5, "strong": 1.0, "transactional": 2.0}
+_WRITE_UNITS: Final = {None: 1.0, "transactional": 2.0}
 _MAX_TERMS: Final = 8
 
 
@@ -156,6 +164,9 @@ class RoutingResult(_Model):
             resource handles as a target (not as a ``via``); byte operations in bytes per
             second, ``*_ms`` operations in milliseconds per second.
         flows: Data flows for the estimate engine, in bytes per average month.
+        request_units: Request units per second at average load per ``(address, op)`` for
+            ``db_read`` and ``db_write``, counted the way DynamoDB counts them from each
+            relation's item size (``bytes_each`` or the default) and ``consistency``.
         unserved: Demand nobody serves.
         edges: ``data_flow`` edges between resources; ``attribute`` names the operation.
         hops: The amount each relation moves from one end to the next, by operation and
@@ -170,18 +181,34 @@ class RoutingResult(_Model):
     flows: list[Flow]
     unserved: list[Unserved]
     edges: list[Edge]
+    request_units: PairDict[float] = {}
     hops: list[Hop] = []
     diagnostics: list[Diagnostic] = []
     peak_factor: float = 1.0
 
-    @field_serializer("demand", "op_rates")
+    @field_serializer("demand", "op_rates", "request_units")
     def _text_keys(self, value: Mapping[tuple[str, str], object]) -> dict[str, object]:
         return text_keys(value)
 
 
-def _flow_order(item: tuple[tuple[str, str, str | None], float]) -> tuple[str, str, str]:
-    (source, target, via), _ = item
-    return source, target, via or ""
+type _FlowKey = tuple[str, str, str | None, bool]
+
+
+def _flow_order(item: tuple[_FlowKey, float]) -> tuple[str, str, str, bool]:
+    (source, target, via, assumed), _ = item
+    return source, target, via or "", assumed
+
+
+def _request_units(op: str, size: float | None, relation: RelationDef) -> float:
+    """Return the request units one ``db_read`` or ``db_write`` counts, or 0 for other ops.
+
+    DynamoDB rounds each item up to whole 4 KB (reads) or 1 KB (writes) units.
+    """
+    if size is None or op not in (Operation.DB_READ, Operation.DB_WRITE):
+        return 0.0
+    if op == Operation.DB_READ:
+        return max(1, ceil(size / _READ_UNIT_BYTES)) * _READ_UNITS[relation.consistency]
+    return max(1, ceil(size / _WRITE_UNIT_BYTES)) * _WRITE_UNITS.get(relation.consistency, 1.0)
 
 
 def _op_unit(op: str) -> str:
@@ -204,7 +231,8 @@ class _Routing:
         self.resolver = resolver
         self.contrib: dict[tuple[str, str], dict[tuple[str, str, str], tuple[float, float]]] = {}
         self.op_rates: dict[tuple[str, str], dict[str, float]] = {}
-        self.flows: dict[tuple[str, str, str | None], float] = {}
+        self.flows: dict[_FlowKey, float] = {}
+        self.request_units: dict[tuple[str, str], float] = {}
         self.edges: set[tuple[str, str, str]] = set()
         self.hops: dict[tuple[str, str, str], dict[str, float]] = {}
         self.unserved: dict[tuple[str, int, str, Reason, str], float] = {}
@@ -228,10 +256,11 @@ class _Routing:
         else:
             self.demand(address, op, action, node, value, op_value)
 
-    def flow(self, source: str, target: str, via: str | None, bytes_per_s: float) -> None:
+    def flow(self, source: str, target: str, via: str | None, bytes_per_s: float,
+             assumed: bool = False) -> None:  # fmt: skip
         if bytes_per_s <= 0:
             return
-        key = (source, target, via)
+        key = (source, target, via, assumed)
         self.flows[key] = self.flows.get(key, 0.0) + bytes_per_s
 
     def edge(self, source: str, target: str, op: str) -> None:
@@ -437,13 +466,22 @@ class Router:
         sources: Mapping[str, float],
     ) -> None:
         op = relation.op
+        carries = op in _FLOW_BYTE_OPS
+        each = state.defs.bytes_each.get(index)
+        assumed = False
+        if each is None and not carries and op in DEFAULT_BYTES_EACH:
+            each, assumed = float(DEFAULT_BYTES_EACH[op]), True
+        units = _request_units(op, each, relation)
         for address, fraction in sorted(walk.handled.items()):
             state.handled(address, op, action, node, value * fraction, value)
+            if units:
+                slot = (address, op)
+                state.request_units[slot] = (
+                    state.request_units.get(slot, 0.0) + value * fraction * units
+                )
         for lost in walk.lost:
             key = (op, index, action, lost.reason, lost.target)
             state.unserved[key] = state.unserved.get(key, 0.0) + value * lost.fraction
-        carries = op in _FLOW_BYTE_OPS
-        each = state.defs.bytes_each.get(index)
         if relation.vias() and not carries and each is None and op != Operation.BYTES_STORED:
             message = f"{op} names a via but carries no bytes; set bytes_each"
             diagnostic = Diagnostic(
@@ -464,14 +502,18 @@ class Router:
             state.demand(via, op, action, node, bytes_per_s, value, Dimension.NETWORK_BPS)
             state.edge(source, via, op)
             if relation.to is None:
-                Router._via_only(state, op, source, via, bytes_per_s)
+                Router._via_only(state, op, source, via, bytes_per_s, assumed)
+            else:
+                Router._to_via(state, source, via, bytes_per_s, op == Operation.BYTES_OUT, assumed)
         reverse = op == Operation.BYTES_OUT
         for pair in walk.pairs:
             state.edge(pair.source, pair.target, op)
             state.hop(pair.source, pair.target, op, action, value * pair.fraction)
             if carries:
                 pair_bytes = 1.0
-            elif pair.first_hop and each is not None and relation.vias():
+            elif pair.first_hop and each is not None and not (assumed and pair.source == EXTERNAL):
+                # A counted call moves its bytes on the first hop only: replication to a
+                # standby or a replica is the store's own traffic.
                 pair_bytes = each
             else:
                 continue
@@ -479,28 +521,39 @@ class Router:
             ends = (pair.target, pair.source) if reverse else (pair.source, pair.target)
             shares = via_share.get(pair.source) if pair.first_hop else None
             if not shares:
-                if carries:
-                    state.flow(ends[0], ends[1], None, bytes_per_s)
+                state.flow(ends[0], ends[1], None, bytes_per_s, assumed)
                 continue
             for via, share in shares:
-                state.flow(ends[0], ends[1], via, bytes_per_s * share)
+                state.flow(ends[0], ends[1], via, bytes_per_s * share, assumed)
 
     @staticmethod
-    def _via_only(state: _Routing, op: str, source: str, via: str, bytes_per_s: float) -> None:
+    def _via_only(state: _Routing, op: str, source: str, via: str, bytes_per_s: float,
+                  assumed: bool) -> None:  # fmt: skip
         local = via if source == EXTERNAL else source
         inbound = op == Operation.BYTES_IN
         if inbound:
-            state.flow(EXTERNAL, local, via, bytes_per_s)
+            state.flow(EXTERNAL, local, via, bytes_per_s, assumed)
         else:
-            state.flow(local, EXTERNAL, via, bytes_per_s)
+            state.flow(local, EXTERNAL, via, bytes_per_s, assumed)
+        Router._to_via(state, source, via, bytes_per_s, inbound, assumed)
+
+    @staticmethod
+    def _to_via(state: _Routing, source: str, via: str, bytes_per_s: float, inbound: bool,
+                assumed: bool) -> None:  # fmt: skip
+        """Add the leg from ``source`` to ``via`` when they are not known to share a zone.
+
+        The leg carries the same bytes as the flow through ``via``, so cross-zone transfer to
+        the gateway is priced whatever is beyond it: the internet, or a regional service such
+        as S3 or CloudWatch Logs reached through a NAT gateway.
+        """
         if source == EXTERNAL:
             return
         zone, via_zone = state.resolver.zone(source), state.resolver.zone(via)
         if zone is None or zone != via_zone:
             if inbound:
-                state.flow(via, source, None, bytes_per_s)
+                state.flow(via, source, None, bytes_per_s, assumed)
             else:
-                state.flow(source, via, None, bytes_per_s)
+                state.flow(source, via, None, bytes_per_s, assumed)
 
     @staticmethod
     def _result(state: _Routing, peak_factor: float, trace: TraceStore) -> RoutingResult:
@@ -533,8 +586,8 @@ class Router:
                 by_action=dict(sorted(by_action.items())),
             )
         flows = [
-            Flow(source=s, target=t, via=v, bytes_per_month=b * SECONDS_PER_MONTH)
-            for (s, t, v), b in sorted(state.flows.items(), key=_flow_order)
+            Flow(source=s, target=t, via=v, bytes_per_month=b * SECONDS_PER_MONTH, assumed=a)
+            for (s, t, v, a), b in sorted(state.flows.items(), key=_flow_order)
         ]
         unserved = [
             Unserved(
@@ -569,6 +622,7 @@ class Router:
             unserved=unserved,
             edges=edges,
             hops=hops,
+            request_units={k: v for k, v in sorted(state.request_units.items()) if v > 0},
             diagnostics=state.diagnostics,
             peak_factor=peak_factor,
         )

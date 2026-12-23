@@ -133,13 +133,13 @@ class LoadBasis:
         peaks: Per action, peak utilisation per pair key, for pairs with a capacity.
         unbounded: Pair keys whose utilisation is not a finite number (no usable capacity).
         usage: Per action, monthly usage per address and usage key.
-        flows: Per action, bytes per month per ``(source, target, via)``.
+        flows: Per action, bytes per month per ``(source, target, via, assumed)``.
     """
 
     peaks: dict[str, dict[str, float]]
     unbounded: frozenset[str]
     usage: dict[str, dict[str, dict[str, float]]]
-    flows: dict[str, dict[tuple[str, str, str | None], float]]
+    flows: dict[str, dict[tuple[str, str, str | None, bool], float]]
 
     @staticmethod
     def build(
@@ -151,7 +151,7 @@ class LoadBasis:
         peaks: dict[str, dict[str, float]] = {}
         unbounded: set[str] = set()
         usage: dict[str, dict[str, dict[str, float]]] = {}
-        flows: dict[str, dict[tuple[str, str, str | None], float]] = {}
+        flows: dict[str, dict[tuple[str, str, str | None, bool], float]] = {}
         for action, (routed, utils, used) in per_action.items():
             mine: dict[str, float] = {}
             for u in utils:
@@ -164,9 +164,9 @@ class LoadBasis:
                     mine[key] = u.util_peak
             peaks[action] = mine
             usage[action] = {a: dict(keys) for a, keys in used.items()}
-            moved: dict[tuple[str, str, str | None], float] = {}
+            moved: dict[tuple[str, str, str | None, bool], float] = {}
             for f in routed.flows:
-                k = (f.source, f.target, f.via)
+                k = (f.source, f.target, f.via, f.assumed)
                 moved[k] = moved.get(k, 0.0) + f.bytes_per_month
             flows[action] = moved
         return LoadBasis(peaks=peaks, unbounded=frozenset(unbounded), usage=usage, flows=flows)
@@ -181,7 +181,7 @@ class LoadBasis:
         """
         peaks: dict[str, float] = {}
         usage: dict[str, dict[str, float]] = {}
-        moved: dict[tuple[str, str, str | None], float] = {}
+        moved: dict[tuple[str, str, str | None, bool], float] = {}
         for action in sorted(self.peaks):
             rate = rates.get(action, 0.0)
             for key, value in self.peaks[action].items():
@@ -195,9 +195,9 @@ class LoadBasis:
         for key in self.unbounded:
             peaks.pop(key, None)
         flows = [
-            Flow(source=s, target=t, via=v, bytes_per_month=b)
-            for (s, t, v), b in sorted(
-                moved.items(), key=lambda i: (i[0][0], i[0][1], i[0][2] or "")
+            Flow(source=s, target=t, via=v, bytes_per_month=b, assumed=a)
+            for (s, t, v, a), b in sorted(
+                moved.items(), key=lambda i: (i[0][0], i[0][1], i[0][2] or "", i[0][3])
             )
             if b > 0
         ]

@@ -72,7 +72,7 @@ def _basis() -> LoadBasis:
         peaks={"a": {"api|cpu": 0.01}, "b": {"api|cpu": 0.02, "bucket|put": 0.5}},
         unbounded=frozenset({"nat|network_bps"}),
         usage={"a": {}, "b": {"bucket": {"puts": 100.0}}},
-        flows={"a": {}, "b": {("api", "internet", "nat"): 1000.0}},
+        flows={"a": {}, "b": {("api", "internet", "nat", False): 1000.0}},
     )
 
 

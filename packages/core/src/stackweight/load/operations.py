@@ -25,6 +25,7 @@ from typing import Final, Literal
 __all__ = [
     "CONCURRENCY_OPERATIONS",
     "CUSTOM_PREFIX",
+    "DEFAULT_BYTES_EACH",
     "DIMENSION_UNITS",
     "AmountKind",
     "Dimension",
@@ -113,6 +114,22 @@ _MS_OPERATIONS: Final = frozenset({Operation.FUNCTION_MS, Operation.CPU_MS})
 
 CONCURRENCY_OPERATIONS: Final = frozenset({Operation.MEMORY_MB, Operation.DB_CONNECTION})
 """Operations whose demand is concurrency (rate x latency) rather than a rate."""
+
+DEFAULT_BYTES_EACH: Final[dict[str, int]] = {
+    Operation.DB_READ: 2048,
+    Operation.DB_WRITE: 1024,
+    Operation.CACHE_READ: 1024,
+    Operation.CACHE_WRITE: 1024,
+    Operation.QUEUE_MESSAGE: 1024,
+}
+"""Assumed bytes each database, cache and queue call moves, request and answer together.
+
+They apply when a relation gives no ``bytes_each``, so cross-zone transfer and NAT processing
+of those calls are priced; the flows they make are marked as assumed. A database read is a
+small query and a row or two back (2 KiB); a write, a cache read or write and a queue message
+about 1 KiB. Set ``bytes_each`` on the relation when the application moves more (large result
+sets, big cached pages). DynamoDB also counts its request units from the same size.
+"""
 
 _SPECIAL_DIMENSIONS: Final[dict[Operation, Dimension]] = {
     Operation.BYTES_IN: Dimension.NETWORK_BPS,

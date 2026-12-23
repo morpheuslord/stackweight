@@ -262,6 +262,7 @@ def test_flow_rules_fire_on_matching_flows(catalog: Catalog) -> None:
                         "target_type": "x",
                         "via_type": via,
                         "crosses_zone": crosses,
+                        "cross_zone_share": 1.0 if crosses else 0.0,
                         "leaves_provider": leaves,
                     }
                     for rule in catalog.hidden_rules():

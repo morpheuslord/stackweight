@@ -3,6 +3,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from support.estimating import SimpleGraph, resource
 
 from stackweight.catalog import Catalog
 from stackweight.estimate.model import Flow
@@ -141,3 +142,31 @@ def test_mapping_wins_over_via_flows(stack_graph: StackGraph, builtin_catalog: C
         "aws_lb.api": {BYTES_PROCESSED_KEY: SECONDS_PER_MONTH},
         "aws_nat_gateway.a": {BYTES_PROCESSED_KEY: 7},
     }
+
+
+def test_dynamodb_request_units_count_units_not_calls(builtin_catalog: Catalog) -> None:
+    graph = SimpleGraph(
+        [resource("aws_dynamodb_table.orders", attrs={"billing_mode": "PAY_PER_REQUEST"})]
+    )
+    defs = compile_definitions(
+        """
+version: 1
+drivers:
+  users: {kind: count, value: 10}
+actions:
+  act:
+    rate: "drivers.users"
+    ops: {db_read: 1, db_write: 1}
+relations:
+  - {op: db_read, to: aws_dynamodb_table.orders, bytes_each: 9KiB}
+  - {op: db_write, to: aws_dynamodb_table.orders, bytes_each: 1500}
+"""
+    )
+    trace = TraceStore()
+    rates = action_rates(defs, resolve_drivers(defs, LoadInputs(), trace), trace)
+    routed = Router().route(defs, rates, graph, frozenset(), 1, trace)
+    usage = usage_from_load(routed, graph, builtin_catalog)["aws_dynamodb_table.orders"]
+    # A 9 KiB eventually consistent read is three 4 KB units at half each; a 1,500 byte
+    # write is two 1 KB units.
+    assert usage["read_request_units_per_month"] == pytest.approx(10 * 1.5 * SECONDS_PER_MONTH)
+    assert usage["write_request_units_per_month"] == pytest.approx(10 * 2 * SECONDS_PER_MONTH)

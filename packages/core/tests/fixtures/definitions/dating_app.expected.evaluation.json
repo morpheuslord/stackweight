@@ -250,6 +250,32 @@
         "address": "aws_instance.api[0]",
         "alternatives": [],
         "category": "hidden",
+        "component_id": "inter_zone_transfer",
+        "flow": {
+          "assumed": true,
+          "bytes_per_month": 2242560000000.0,
+          "source": "aws_instance.api[0]",
+          "target": "aws_db_instance.main",
+          "via": null
+        },
+        "input_sources": {
+          "flow.bytes_per_month": "assumed",
+          "zone": "assumed"
+        },
+        "monthly_usd": null,
+        "price_skus": [],
+        "priced": false,
+        "quantity": "2088.5467529296875",
+        "reason": "price_not_found: AWSDataTransfer {productFamily=Data Transfer, transferType=IntraRegion, usagetype_not_contains=Global, usagetype_suffix=DataTransfer-Regional-Bytes} in eu-west-1",
+        "rule_id": "aws.cross_az_transfer",
+        "snapshot_id": null,
+        "unit": "GB",
+        "unit_price_usd": null
+      },
+      {
+        "address": "aws_instance.api[0]",
+        "alternatives": [],
+        "category": "hidden",
         "component_id": "root_volume_storage",
         "flow": null,
         "input_sources": {
@@ -275,6 +301,7 @@
         "category": "hidden",
         "component_id": "data_out",
         "flow": {
+          "assumed": false,
           "bytes_per_month": 3588096000000.0,
           "source": "aws_instance.api[0]",
           "target": "internet",
@@ -301,6 +328,7 @@
         "category": "hidden",
         "component_id": "data_processed",
         "flow": {
+          "assumed": false,
           "bytes_per_month": 3588096000000.0,
           "source": "aws_instance.api[0]",
           "target": "internet",
@@ -375,6 +403,33 @@
         "category": "hidden",
         "component_id": "inter_zone_transfer",
         "flow": {
+          "assumed": true,
+          "bytes_per_month": 2242560000000.0,
+          "source": "aws_instance.api[1]",
+          "target": "aws_db_instance.main",
+          "via": null
+        },
+        "input_sources": {
+          "flow.bytes_per_month": "assumed",
+          "zone": "assumed"
+        },
+        "monthly_usd": null,
+        "price_skus": [],
+        "priced": false,
+        "quantity": "2088.5467529296875",
+        "reason": "price_not_found: AWSDataTransfer {productFamily=Data Transfer, transferType=IntraRegion, usagetype_not_contains=Global, usagetype_suffix=DataTransfer-Regional-Bytes} in eu-west-1",
+        "rule_id": "aws.cross_az_transfer",
+        "snapshot_id": null,
+        "unit": "GB",
+        "unit_price_usd": null
+      },
+      {
+        "address": "aws_instance.api[1]",
+        "alternatives": [],
+        "category": "hidden",
+        "component_id": "inter_zone_transfer",
+        "flow": {
+          "assumed": false,
           "bytes_per_month": 3588096000000.0,
           "source": "aws_instance.api[1]",
           "target": "aws_nat_gateway.a",
@@ -424,6 +479,7 @@
         "category": "hidden",
         "component_id": "data_out",
         "flow": {
+          "assumed": false,
           "bytes_per_month": 3588096000000.0,
           "source": "aws_instance.api[1]",
           "target": "internet",
@@ -450,6 +506,7 @@
         "category": "hidden",
         "component_id": "data_processed",
         "flow": {
+          "assumed": false,
           "bytes_per_month": 3588096000000.0,
           "source": "aws_instance.api[1]",
           "target": "internet",
@@ -522,6 +579,32 @@
         "address": "aws_instance.api[2]",
         "alternatives": [],
         "category": "hidden",
+        "component_id": "inter_zone_transfer",
+        "flow": {
+          "assumed": true,
+          "bytes_per_month": 2242560000000.0,
+          "source": "aws_instance.api[2]",
+          "target": "aws_db_instance.main",
+          "via": null
+        },
+        "input_sources": {
+          "flow.bytes_per_month": "assumed",
+          "zone": "assumed"
+        },
+        "monthly_usd": null,
+        "price_skus": [],
+        "priced": false,
+        "quantity": "2088.5467529296875",
+        "reason": "price_not_found: AWSDataTransfer {productFamily=Data Transfer, transferType=IntraRegion, usagetype_not_contains=Global, usagetype_suffix=DataTransfer-Regional-Bytes} in eu-west-1",
+        "rule_id": "aws.cross_az_transfer",
+        "snapshot_id": null,
+        "unit": "GB",
+        "unit_price_usd": null
+      },
+      {
+        "address": "aws_instance.api[2]",
+        "alternatives": [],
+        "category": "hidden",
         "component_id": "root_volume_storage",
         "flow": null,
         "input_sources": {
@@ -547,6 +630,7 @@
         "category": "hidden",
         "component_id": "data_out",
         "flow": {
+          "assumed": false,
           "bytes_per_month": 3588096000000.0,
           "source": "aws_instance.api[2]",
           "target": "internet",
@@ -573,6 +657,7 @@
         "category": "hidden",
         "component_id": "data_processed",
         "flow": {
+          "assumed": false,
           "bytes_per_month": 3588096000000.0,
           "source": "aws_instance.api[2]",
           "target": "internet",
@@ -1395,60 +1480,91 @@
       ],
       "flows": [
         {
+          "assumed": false,
           "bytes_per_month": 672768000000000.0,
           "source": "aws_cloudfront_distribution.media",
           "target": "internet",
           "via": null
         },
         {
+          "assumed": true,
+          "bytes_per_month": 2242560000000.0,
+          "source": "aws_instance.api[0]",
+          "target": "aws_db_instance.main",
+          "via": null
+        },
+        {
+          "assumed": false,
           "bytes_per_month": 3588096000000.0,
           "source": "aws_instance.api[0]",
           "target": "internet",
           "via": "aws_nat_gateway.a"
         },
         {
+          "assumed": true,
+          "bytes_per_month": 2242560000000.0,
+          "source": "aws_instance.api[1]",
+          "target": "aws_db_instance.main",
+          "via": null
+        },
+        {
+          "assumed": false,
           "bytes_per_month": 3588096000000.0,
           "source": "aws_instance.api[1]",
           "target": "aws_nat_gateway.a",
           "via": null
         },
         {
+          "assumed": false,
           "bytes_per_month": 3588096000000.0,
           "source": "aws_instance.api[1]",
           "target": "internet",
           "via": "aws_nat_gateway.a"
         },
         {
+          "assumed": true,
+          "bytes_per_month": 2242560000000.0,
+          "source": "aws_instance.api[2]",
+          "target": "aws_db_instance.main",
+          "via": null
+        },
+        {
+          "assumed": false,
           "bytes_per_month": 3588096000000.0,
           "source": "aws_instance.api[2]",
           "target": "internet",
           "via": "aws_nat_gateway.a"
         },
         {
+          "assumed": false,
           "bytes_per_month": 226050048000000.0,
           "source": "aws_lb.api",
           "target": "aws_instance.api[0]",
           "via": null
         },
         {
+          "assumed": false,
           "bytes_per_month": 226050048000000.0,
           "source": "aws_lb.api",
           "target": "aws_instance.api[1]",
           "via": null
         },
         {
+          "assumed": false,
           "bytes_per_month": 226050048000000.0,
           "source": "aws_lb.api",
           "target": "aws_instance.api[2]",
           "via": null
         },
         {
+          "assumed": false,
           "bytes_per_month": 33638400000000.0,
           "source": "aws_s3_bucket.media",
           "target": "aws_cloudfront_distribution.media",
           "via": null
         },
         {
+          "assumed": false,
           "bytes_per_month": 678150144000000.0,
           "source": "internet",
           "target": "aws_lb.api",
@@ -1799,6 +1915,10 @@
         }
       },
       "peak_factor": 3.0,
+      "request_units": {
+        "aws_db_instance.main#standby|db_write": 2500.0,
+        "aws_db_instance.main|db_write": 2500.0
+      },
       "unserved": []
     },
     "time_of_day": null,

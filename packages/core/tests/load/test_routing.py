@@ -283,6 +283,32 @@ def test_via_with_target_marks_first_hop_flows(stack_graph: StackGraph) -> None:
     ]
 
 
+def test_via_with_target_adds_the_leg_to_a_gateway_in_another_zone(
+    stack_graph: StackGraph,
+) -> None:
+    # api[1] runs in eu-west-1b; the NAT gateway is in eu-west-1a. Its S3 uploads through the
+    # gateway also cross zones on the way there.
+    defs = compiled(
+        """
+        - op: api_request
+          to: "aws_lb.api"
+          then: {to: "aws_instance.api[*]", split: even}
+        - op: object_put
+          to: "aws_s3_bucket.media"
+          via: "aws_nat_gateway.a"
+          bytes_each: 1MiB
+        """,
+        ops="{api_request: 1, object_put: 1}",
+    )
+    r, _ = route(defs, stack_graph)
+    legs = [f for f in r.flows if f.target == "aws_nat_gateway.a"]
+    assert [(f.source, f.via) for f in legs] == [("aws_instance.api[1]", None)]
+    assert legs[0].bytes_per_month == pytest.approx(100 * 1024**2 / 3 * SECONDS_PER_MONTH)
+    through = [f for f in r.flows if f.via == "aws_nat_gateway.a"]
+    assert {f.source for f in through} == set(INSTANCES)
+    assert {f.target for f in through} == {"aws_s3_bucket.media"}
+
+
 def test_trace_links_demand_to_actions(routed: RoutingResult, dating_defs, stack_graph) -> None:
     r, trace = route(dating_defs, stack_graph)
     figure = r.demand[("aws_db_instance.main", Dimension.DB_WRITE_PER_S)]
@@ -356,3 +382,56 @@ def test_routing_is_deterministic(dating_defs, stack_graph) -> None:
     a, _ = route(dating_defs, stack_graph)
     b, _ = route(dating_defs, stack_graph)
     assert a.model_dump_json() == b.model_dump_json()
+
+
+def test_database_calls_carry_assumed_bytes_to_the_first_hop(stack_graph: StackGraph) -> None:
+    defs = compiled(
+        """
+        - op: api_request
+          to: "aws_lb.api"
+          then: {to: "aws_instance.api[*]", split: even}
+        - op: db_read
+          to: "aws_db_instance.main"
+        - op: db_write
+          to: "aws_db_instance.main"
+          bytes_each: 3KiB
+          replicate_to: "aws_db_instance.main#standby"
+        """,
+        ops="{api_request: 1, db_read: 2, db_write: 1}",
+    )
+    r, _ = route(defs, stack_graph)
+    reads = [f for f in r.flows if f.target == "aws_db_instance.main" and f.assumed]
+    assert {f.source for f in reads} == set(INSTANCES)
+    assert sum(f.bytes_per_month for f in reads) == pytest.approx(
+        100 * 2 * 2048 * SECONDS_PER_MONTH
+    )
+    writes = [f for f in r.flows if f.target == "aws_db_instance.main" and not f.assumed]
+    assert sum(f.bytes_per_month for f in writes) == pytest.approx(100 * 3072 * SECONDS_PER_MONTH)
+    # Replication to the standby is the database's own traffic: no flow.
+    assert not [f for f in r.flows if f.target == "aws_db_instance.main#standby"]
+
+
+def test_request_units_follow_item_size_and_consistency(stack_graph: StackGraph) -> None:
+    defs = compiled(
+        """
+        - op: db_read
+          to: "aws_db_instance.main"
+        - op: db_read
+          actions: [strong]
+          to: "aws_db_instance.main"
+          bytes_each: 6KiB
+          consistency: strong
+        - op: db_write
+          to: "aws_db_instance.main"
+          bytes_each: 2500
+          consistency: transactional
+        """,
+        ops="{db_read: 1, db_write: 1}",
+        extra='  strong:\n    rate: "drivers.users"\n    ops: {db_read: 1}\n',
+    )
+    r, _ = route(defs, stack_graph)
+    units = r.request_units
+    # 100 eventually consistent 2 KiB reads (half a unit each), 100 strong 6 KiB reads (two).
+    assert units[("aws_db_instance.main", "db_read")] == pytest.approx(100 * 0.5 + 100 * 2)
+    # 100 transactional writes of 2,500 bytes: three 1 KB units, doubled.
+    assert units[("aws_db_instance.main", "db_write")] == pytest.approx(100 * 6)

@@ -204,7 +204,7 @@
     },
     "RelationDef": {
       "additionalProperties": false,
-      "description": "Routes one operation to the resources that handle it.\n\n``actions`` limits the relation to the units of those actions. For one operation, an\naction that some relation names uses only the relations that name it; every other action\nuses the relations without ``actions``. ``miss_to`` is a target, or a hop with its own\n``split`` and ``then`` (a CDN miss that goes to the load balancer and on to the servers).",
+      "description": "Routes one operation to the resources that handle it.\n\n``actions`` limits the relation to the units of those actions. For one operation, an\naction that some relation names uses only the relations that name it; every other action\nuses the relations without ``actions``. ``miss_to`` is a target, or a hop with its own\n``split`` and ``then`` (a CDN miss that goes to the load balancer and on to the servers).\n\n``bytes_each`` is the bytes one unit of a counted operation moves, request and answer\ntogether; database, cache and queue calls have defaults\n(:data:`~stackweight.load.operations.DEFAULT_BYTES_EACH`). ``consistency`` says how\n``db_read`` and ``db_write`` units count as request units on a store that bills them\n(DynamoDB): ``eventual`` reads (the default) count half a unit per 4 KB, ``strong`` reads\none, ``transactional`` reads and writes two; writes count one unit per 1 KB (a write\ntakes only ``transactional``).",
       "properties": {
         "actions": {
           "anyOf": [
@@ -232,6 +232,23 @@
             }
           ],
           "default": null
+        },
+        "consistency": {
+          "anyOf": [
+            {
+              "enum": [
+                "eventual",
+                "strong",
+                "transactional"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Consistency"
         },
         "miss_ratio": {
           "anyOf": [

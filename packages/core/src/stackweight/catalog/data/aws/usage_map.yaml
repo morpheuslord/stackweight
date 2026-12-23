@@ -45,12 +45,14 @@
   dimension: push_notification_per_s
   usage_key: publishes_per_month
   factor: SECONDS_PER_MONTH
+# Request units, not calls: an eventually consistent read counts half a unit per 4 KB of item,
+# a strongly consistent read one, a write one per 1 KB, a transaction twice that.
 - type: aws_dynamodb_table
-  dimension: db_read_per_s
+  dimension: db_read_units_per_s
   usage_key: read_request_units_per_month
   factor: SECONDS_PER_MONTH
 - type: aws_dynamodb_table
-  dimension: db_write_per_s
+  dimension: db_write_units_per_s
   usage_key: write_request_units_per_month
   factor: SECONDS_PER_MONTH
 - type: aws_vpc_endpoint

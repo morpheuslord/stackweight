@@ -40,7 +40,7 @@
     - id: inter_zone_egress
       unit: GiB
       unit_bytes: 1073741824
-      quantity: "flow.bytes_per_month / unit_bytes"
+      quantity: "flow.bytes_per_month * flow.cross_zone_share / unit_bytes"
       when: "flow.crosses_zone && !flow.leaves_provider"
       price:
         service: Compute Engine

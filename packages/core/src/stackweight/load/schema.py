@@ -177,6 +177,14 @@ class RelationDef(_Model):
     action that some relation names uses only the relations that name it; every other action
     uses the relations without ``actions``. ``miss_to`` is a target, or a hop with its own
     ``split`` and ``then`` (a CDN miss that goes to the load balancer and on to the servers).
+
+    ``bytes_each`` is the bytes one unit of a counted operation moves, request and answer
+    together; database, cache and queue calls have defaults
+    (:data:`~stackweight.load.operations.DEFAULT_BYTES_EACH`). ``consistency`` says how
+    ``db_read`` and ``db_write`` units count as request units on a store that bills them
+    (DynamoDB): ``eventual`` reads (the default) count half a unit per 4 KB, ``strong`` reads
+    one, ``transactional`` reads and writes two; writes count one unit per 1 KB (a write
+    takes only ``transactional``).
     """
 
     op: str
@@ -189,6 +197,7 @@ class RelationDef(_Model):
     miss_to: HopDef | Target | None = None
     via: Target | list[Target] | None = None
     bytes_each: Amount | None = None
+    consistency: Literal["eventual", "strong", "transactional"] | None = None
     actions: list[str] | None = Field(default=None, min_length=1)
 
     @model_validator(mode="after")

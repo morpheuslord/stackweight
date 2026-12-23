@@ -76,6 +76,12 @@ class SimpleGraph:
         value = self.resources[address].placement.zone
         return value.value if isinstance(value.value, str) else None
 
+    def zones_of(self, address: str) -> list[str]:
+        value = self.resources[address].placement.zone.value
+        if isinstance(value, str):
+            return [value]
+        return [z for z in value if isinstance(z, str)] if isinstance(value, list) else []
+
     def region_of(self, address: str) -> str | None:
         value = self.resources[address].placement.region
         return value.value if isinstance(value.value, str) else None

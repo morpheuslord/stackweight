@@ -71,12 +71,16 @@ class Flow(_Model):
             ``internet``.
         bytes_per_month: Bytes sent in an average month.
         via: The address of a resource the data passes through (a NAT gateway), if any.
+        assumed: The bytes come from an assumed size per call (a database or cache call
+            whose relation gives no ``bytes_each``), so line items priced from the flow
+            read an assumed input.
     """
 
     source: str
     target: str
     bytes_per_month: float = Field(ge=0)
     via: str | None = None
+    assumed: bool = False
 
 
 class TierPool(_Model):
