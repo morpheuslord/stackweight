@@ -3,13 +3,18 @@
 Synchronous (psycopg 3), because the estimate engine is synchronous and runs in worker
 threads. Only rows of each provider's ``active`` snapshot are read. Attribute filters match
 exactly as :func:`stackweight.pricing.matcher.filters_match` describes: exact keys are
-pushed down as a JSONB containment test (served by the GIN index), wildcard and operator keys
-as ``LIKE`` tests, and every returned row is checked again with ``filters_match``.
+pushed down as text comparisons (``attributes ->> 'instanceType' = ...``), wildcard and
+operator keys as ``LIKE`` tests, and every returned row is checked again with
+``filters_match``.
+
+With every AWS region loaded one service and region can hold a quarter of a million rows
+(EC2), so each query must reach far fewer rows than that. Two expression indexes serve the
+attributes nearly every price filter names, :data:`INDEXED_ATTRIBUTES`; the key is written
+into the SQL as a literal so the planner can match it with the index expression.
 """
 
 from __future__ import annotations
 
-import json
 import re
 import threading
 import time
@@ -25,7 +30,13 @@ from stackweight.pricing.matcher import filters_match
 from stackweight.pricing.published_specs import PUBLISHED_PROVIDERS, published_spec
 from stackweight.pricing.source import InstanceSpec, PricePoint, PriceQuery
 
-__all__ = ["NO_SNAPSHOT", "PgPriceSource", "filter_condition"]
+__all__ = [
+    "INDEXED_ATTRIBUTES",
+    "NO_SNAPSHOT",
+    "PgPriceSource",
+    "filter_condition",
+    "find_statement",
+]
 
 NO_SNAPSHOT: Final = "none"
 """Snapshot id reported for a provider with no active snapshot."""
@@ -33,6 +44,8 @@ NO_SNAPSHOT: Final = "none"
 _OPERATORS: Final = ("_not_contains", "_isuffix", "_suffix", "_prefix", "_contains")
 _NUMBER = re.compile(r"(\d+(?:\.\d+)?)")
 _AWS_SPEC_SERVICE: Final = "AmazonEC2"
+INDEXED_ATTRIBUTES: Final = ("instanceType", "productFamily")
+"""Attributes with an index on ``(snapshot_id, service, region, attributes ->> key)``."""
 
 type Connect = Callable[[], psycopg.Connection[Any]]
 
@@ -84,11 +97,45 @@ def filter_condition(key: str, wanted: str) -> tuple[sql.Composable, list[object
         The condition and its parameters, in order.
     """
     if "*" not in wanted and not key.endswith(_OPERATORS):
-        return sql.SQL("attributes @> %s::jsonb"), [json.dumps({key: wanted})]
+        return sql.SQL("(attributes ->> {}) = %s").format(sql.Literal(key)), [wanted]
     wild, wild_params = _wildcard(sql.SQL("(attributes ->> %s)"), wanted)
     op, op_params = _operator(key, wanted)
     condition = sql.SQL("(CASE WHEN attributes ? %s THEN {} ELSE {} END)").format(wild, op)
     return condition, [key, key, *wild_params, *op_params]
+
+
+def find_statement(snapshot: str, query: PriceQuery) -> tuple[sql.Composed, list[object]]:
+    """Return the SQL that reads the rows of ``snapshot`` that may match ``query``.
+
+    Every row it returns is still checked with ``filters_match``.
+
+    Args:
+        snapshot: The snapshot id.
+        query: The price query.
+
+    Returns:
+        The statement and its parameters, in order.
+    """
+    conditions: list[sql.Composable] = [
+        sql.SQL("snapshot_id = %s"),
+        sql.SQL("provider = %s"),
+        sql.SQL("service = %s"),
+        sql.SQL("region = %s"),
+        sql.SQL("term = %s"),
+    ]
+    params: list[object] = [snapshot, query.provider, query.service, query.region, query.term]
+    if query.unit is not None:
+        conditions.append(sql.SQL("unit = %s"))
+        params.append(query.unit)
+    for name, wanted in sorted(query.filters.items()):
+        condition, extra = filter_condition(name, wanted)
+        conditions.append(condition)
+        params.extend(extra)
+    statement = sql.SQL(
+        "SELECT sku, unit, usd_per_unit, tier_start, tier_end, attributes FROM prices "
+        "WHERE {} ORDER BY sku, unit, tier_start NULLS FIRST, id"
+    ).format(sql.SQL(" AND ").join(conditions))
+    return statement, params
 
 
 def _first_number(text: str | None) -> float | None:
@@ -125,7 +172,8 @@ class PgPriceSource:
     """A :class:`~stackweight.pricing.source.PriceSource` over PostgreSQL.
 
     One connection, used under a lock, so an instance can be shared by worker threads.
-    Query results are kept in an LRU cache keyed by snapshot and query; the active snapshot
+    Query results and AWS instance sizes are kept in LRU caches keyed by snapshot, so a load
+    sweep that asks for the same size at every point reads it once; the active snapshot
     of each provider is re-read after ``snapshot_ttl_seconds``, so a newly activated snapshot
     is picked up without a restart.
 
@@ -152,6 +200,7 @@ class PgPriceSource:
         self._cache_size = cache_size
         self._ttl = snapshot_ttl_seconds
         self._snapshots: dict[str, tuple[float, str]] = {}
+        self._specs: OrderedDict[tuple[str, str, str], InstanceSpec | None] = OrderedDict()
 
     def close(self) -> None:
         """Close the connection."""
@@ -165,6 +214,7 @@ class PgPriceSource:
         with self._lock:
             self._cache.clear()
             self._snapshots.clear()
+            self._specs.clear()
 
     def _execute(
         self, query: sql.SQL | sql.Composed, params: list[object]
@@ -212,25 +262,7 @@ class PgPriceSource:
             return list(points)
 
     def _query(self, snapshot: str, query: PriceQuery) -> list[PricePoint]:
-        conditions: list[sql.Composable] = [
-            sql.SQL("snapshot_id = %s"),
-            sql.SQL("provider = %s"),
-            sql.SQL("service = %s"),
-            sql.SQL("region = %s"),
-            sql.SQL("term = %s"),
-        ]
-        params: list[object] = [snapshot, query.provider, query.service, query.region, query.term]
-        if query.unit is not None:
-            conditions.append(sql.SQL("unit = %s"))
-            params.append(query.unit)
-        for name, wanted in sorted(query.filters.items()):
-            condition, extra = filter_condition(name, wanted)
-            conditions.append(condition)
-            params.extend(extra)
-        statement = sql.SQL(
-            "SELECT sku, unit, usd_per_unit, tier_start, tier_end, attributes FROM prices "
-            "WHERE {} ORDER BY sku, unit, tier_start NULLS FIRST, id"
-        ).format(sql.SQL(" AND ").join(conditions))
+        statement, params = find_statement(snapshot, query)
         points = []
         for sku, unit, usd, start, end, attributes in self._execute(statement, params):
             attrs = {str(k): str(v) for k, v in (attributes or {}).items()}
@@ -318,13 +350,25 @@ class PgPriceSource:
         snapshot = self.snapshot_id(provider)
         if snapshot == NO_SNAPSHOT:
             return None
+        key = (snapshot, instance_type, region)
+        with self._lock:
+            if key in self._specs:
+                self._specs.move_to_end(key)
+                return self._specs[key]
+            spec = self._aws_spec(snapshot, instance_type, region)
+            self._specs[key] = spec
+            if len(self._specs) > self._cache_size:
+                self._specs.popitem(last=False)
+            return spec
+
+    def _aws_spec(self, snapshot: str, instance_type: str, region: str) -> InstanceSpec | None:
         rows = self._execute(
             sql.SQL(
                 "SELECT attributes FROM prices WHERE snapshot_id = %s AND provider = 'aws' "
-                "AND service = %s AND region = %s AND attributes @> %s::jsonb "
+                "AND service = %s AND region = %s AND (attributes ->> 'instanceType') = %s "
                 "ORDER BY sku LIMIT 1"
             ),
-            [snapshot, _AWS_SPEC_SERVICE, region, json.dumps({"instanceType": instance_type})],
+            [snapshot, _AWS_SPEC_SERVICE, region, instance_type],
         )
         if not rows:
             return None

@@ -12,6 +12,7 @@ A load runs in this order:
 4. In the same transaction the new snapshot becomes ``active`` and the previous one
    ``superseded``. Readers see either the old prices or the new ones, never a mix.
 5. Snapshots beyond ``keep`` for the provider are deleted with their rows.
+6. After the commit the table is analysed, so the planner knows about the new rows.
 
 A rejected or failed load is rolled back and its snapshot row marked ``failed``; the active
 snapshot stays as it was.
@@ -206,6 +207,7 @@ class SnapshotService:
                 conn.rollback()
                 self._mark_failed(conn, snapshot_id, exc)
                 raise
+            self._analyze(conn)
         _log.info(
             "price_snapshot_activated",
             provider=provider,
@@ -250,6 +252,22 @@ class SnapshotService:
                     )
                     counts[row.service] += 1
         return counts
+
+    @staticmethod
+    def _analyze(conn: psycopg.Connection[Any]) -> None:
+        """Refresh the planner's statistics for ``prices`` after a load.
+
+        A load adds and removes millions of rows at once. Until autovacuum gets to the table
+        the planner believes the new snapshot has no rows and reads every row of a service
+        and region for each price query, so the statistics are refreshed straight away. The
+        new prices are already active; a failure here only leaves that to autovacuum.
+        """
+        try:
+            conn.execute("ANALYZE prices")
+            conn.commit()
+        except psycopg.Error:
+            conn.rollback()
+            _log.warning("price_snapshot_analyze_failed")
 
     @staticmethod
     def _active_counts(conn: psycopg.Connection[Any], provider: str) -> dict[str, int]:

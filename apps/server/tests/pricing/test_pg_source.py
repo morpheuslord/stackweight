@@ -195,3 +195,107 @@ def test_published_instance_spec_without_snapshot(
 def test_published_instance_spec_unknown_name(source: PgPriceSource) -> None:
     assert source.instance_spec("gcp", "n2-standard-3", "us-central1") is None
     assert source.instance_spec("azure", "Standard_Nope_v9", "westeurope") is None
+
+
+def test_exact_filter_names_the_key_as_a_literal() -> None:
+    # The planner matches an expression index only when the key is a constant in the SQL.
+    from stackweight_server.pricing.pg_source import filter_condition
+
+    condition, params = filter_condition("instanceType", "m5.large")
+    assert condition.as_string(None) == "(attributes ->> 'instanceType') = %s"
+    assert params == ["m5.large"]
+    quoted, _ = filter_condition("it's", "x")
+    assert quoted.as_string(None) == "(attributes ->> 'it''s') = %s"
+
+
+def test_instance_specs_are_cached(source: PgPriceSource) -> None:
+    calls: list[object] = []
+    execute = source._execute
+
+    def counted(query: object, params: list[object]) -> list[tuple[object, ...]]:
+        calls.append(params)
+        return execute(query, params)  # type: ignore[arg-type]
+
+    source._ttl = 3600
+    source._execute = counted  # type: ignore[assignment,method-assign]
+    for _ in range(3):
+        assert source.instance_spec("aws", "m5.large", "us-east-1") is not None
+        assert source.instance_spec("aws", "db.m5.large", "us-east-1") is None
+    spec_reads = [p for p in calls if "AmazonEC2" in p]
+    assert len(spec_reads) == 2
+    source.clear_cache()
+    assert source.instance_spec("aws", "m5.large", "us-east-1") is not None
+    assert len([p for p in calls if "AmazonEC2" in p]) == 3
+
+
+def _many_rows(regions: int, types: int) -> Iterator[PriceRow]:
+    for r in range(regions):
+        for t in range(types):
+            for family in ("Compute Instance", "Storage"):
+                yield PriceRow(
+                    provider="aws",
+                    service="AmazonEC2",
+                    sku=f"SKU-{r}-{t}-{family[0]}",
+                    region=f"region-{r}",
+                    unit="Hrs",
+                    usd_per_unit=Decimal("0.1"),
+                    term="on_demand",
+                    attributes={
+                        "instanceType": f"type{t}.large",
+                        "productFamily": family,
+                        "operatingSystem": "Linux",
+                        "tenancy": "Shared",
+                    },
+                    effective_from=date(2026, 12, 1),
+                )
+
+
+class ManyFetcher:
+    provider = "aws"
+
+    def fetch(self, services: set[str], regions: set[str] | None) -> Iterator[PriceRow]:
+        return _many_rows(regions=8, types=1500)
+
+
+@pytest.mark.parametrize(
+    ("filters", "index"),
+    [
+        (
+            {
+                "instanceType": "type7.large",
+                "productFamily": "Compute Instance",
+                "operatingSystem": "Linux",
+                "tenancy": "Shared",
+            },
+            "ix_prices_instance_type",
+        ),
+        ({"productFamily": "Storage", "instanceType": "type*"}, "ix_prices_product_family"),
+    ],
+)
+def test_price_queries_use_the_attribute_indexes(
+    settings: Settings, filters: dict[str, str], index: str
+) -> None:
+    # With every AWS region loaded a service and region holds about 270,000 rows (EC2); a
+    # query that reads them all takes a quarter of a second, so it must use an index on
+    # the attribute it filters on. The import analyses the table, so the plan is realistic.
+    import psycopg
+
+    from stackweight_server.pricing.pg_source import find_statement
+
+    SnapshotService(settings.database_url_sync).refresh(
+        "aws", ManyFetcher(), services={"AmazonEC2"}, force=True
+    )
+    source = PgPriceSource(settings.database_url_sync)
+    try:
+        snapshot = source.snapshot_id("aws")
+        query = _query(filters, region="region-3")
+        statement, params = find_statement(snapshot, query)
+        with psycopg.connect(settings.database_url_sync) as conn:
+            explained = conn.execute(
+                psycopg.sql.SQL("EXPLAIN (FORMAT JSON) {}").format(statement), params
+            ).fetchone()
+        assert explained is not None
+        assert index in str(explained[0])
+        assert len(source.find(query)) == (1 if "type7.large" in filters.values() else 1500)
+    finally:
+        source.close()

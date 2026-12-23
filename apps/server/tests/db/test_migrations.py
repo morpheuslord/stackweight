@@ -68,13 +68,16 @@ async def test_models_match_migration(database_url: str) -> None:
                     Base.metadata,
                 )
             )
-            gin = await conn.execute(
-                text("SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_prices_attributes'")
+            found = await conn.execute(
+                text("SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'prices'")
             )
-            assert "USING gin" in gin.scalar_one()
+            indexes = {str(name): str(definition) for name, definition in found.all()}
     finally:
         await engine.dispose()
     assert diff == []
+    assert "ix_prices_attributes" not in indexes
+    assert "(attributes ->> 'instanceType'::text)" in indexes["ix_prices_instance_type"]
+    assert "(attributes ->> 'productFamily'::text)" in indexes["ix_prices_product_family"]
 
 
 async def test_0003_keeps_existing_keys_sending_scans(empty_database_url: str) -> None:

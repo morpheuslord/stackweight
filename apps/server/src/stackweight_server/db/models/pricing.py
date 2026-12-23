@@ -7,7 +7,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Numeric, String
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Numeric, String, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -44,7 +44,22 @@ class Price(Keyed, Base):
     __tablename__ = "prices"
     __table_args__ = (
         Index("ix_prices_lookup", "snapshot_id", "provider", "service", "region"),
-        Index("ix_prices_attributes", "attributes", postgresql_using="gin"),
+        # The attributes nearly every price filter names (see pricing/pg_source.py). With
+        # every AWS region loaded, EC2 alone has about 270,000 rows per region.
+        Index(
+            "ix_prices_instance_type",
+            "snapshot_id",
+            "service",
+            "region",
+            text("(attributes ->> 'instanceType')"),
+        ),
+        Index(
+            "ix_prices_product_family",
+            "snapshot_id",
+            "service",
+            "region",
+            text("(attributes ->> 'productFamily')"),
+        ),
     )
 
     snapshot_id: Mapped[uuid.UUID] = mapped_column(

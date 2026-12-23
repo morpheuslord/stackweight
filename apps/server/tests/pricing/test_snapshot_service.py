@@ -1,3 +1,4 @@
+import time
 from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
@@ -127,6 +128,25 @@ def test_import_file_round_trip(settings: Settings, tmp_path: Path) -> None:
         attributes = conn.execute("SELECT attributes FROM prices WHERE sku = 'SKU1'").fetchone()
     assert source == "import" and meta["file_source"] == "test"
     assert attributes == ({"instanceType": "t1.micro", "usagetype": "BoxUsage:t1.micro"},)
+
+
+def _analyze_count(settings: Settings) -> int:
+    with psycopg.connect(settings.database_url_sync) as conn:
+        row = conn.execute(
+            "SELECT analyze_count FROM pg_stat_user_tables WHERE relname = 'prices'"
+        ).fetchone()
+    return int(row[0]) if row else 0
+
+
+def test_load_analyses_the_price_table(settings: Settings) -> None:
+    # Without fresh statistics the planner reads every row of a service and region for
+    # each price query until autovacuum gets to the table.
+    before = _analyze_count(settings)
+    _service(settings).refresh("aws", FakeFetcher(rows(6)), services={"AmazonEC2"})
+    deadline = time.monotonic() + 10
+    while _analyze_count(settings) <= before and time.monotonic() < deadline:
+        time.sleep(0.2)
+    assert _analyze_count(settings) > before
 
 
 def test_import_corrupt_file_fails_cleanly(settings: Settings, tmp_path: Path) -> None:

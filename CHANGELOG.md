@@ -8,6 +8,20 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+### Fixed
+
+- Load and price calculations were slow once every AWS region was downloaded (8.7 million
+  price rows). Each price query read every EC2 row of its region, about 270,000 rows and
+  490 MB, because the GIN index on price attributes could not narrow queries that name
+  common values (`Linux`, `Shared`) and the planner had no statistics for a new download;
+  the same machine size was also looked up again at every sweep point. Two expression
+  indexes on `instanceType` and `productFamily` replace the GIN index (migration 0007,
+  built concurrently), exact attribute filters are written so they can use them, machine
+  sizes are cached, and a price download or import now analyses the table when it
+  finishes. The realistic stack against the full AWS table: 6.0 s to 0.14 s without the
+  sweep, 16 s to 0.15 s with it. Imports are about three times faster and the table is
+  about 1.8 GB smaller.
+
 ## [1.0.0.dev5] - 2026-12-23
 
 ### Added
