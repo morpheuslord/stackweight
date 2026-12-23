@@ -39,6 +39,7 @@ from stackweight.progress import ProgressCallback
 from stackweight.scenario.evaluator import Evaluator
 from stackweight.scenario.model import ScenarioError
 from stackweight.version import __version__
+from stackweight_server.evaluation.progress import SweepSink
 from stackweight_server.evaluation.scenario import ScenarioSpec, to_core_scenario
 
 UNKNOWN_TYPE = "unknown_type"
@@ -247,9 +248,15 @@ class CoreScenarioEvaluator:
         if inputs.benchmarks:
             layered = LayeredBenchmarks(inputs.benchmarks, self._library)
             evaluator = Evaluator(self._catalog, self._prices, layered)
+        sink = progress.partial if isinstance(progress, SweepSink) else None
         try:
             result = evaluator.evaluate(
-                stack, core, definitions, with_sweep=with_sweep, progress=progress
+                stack,
+                core,
+                definitions,
+                with_sweep=with_sweep,
+                progress=progress,
+                on_partial_sweep=sink,
             )
         except ScenarioError as exc:
             raise EvaluationInputError(str(exc)) from exc

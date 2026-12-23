@@ -23,8 +23,18 @@ const golden = JSON.parse(readFileSync(GOLDEN, "utf8")) as Schema<"LoadResult">;
 
 const SWEEP: Schema<"Sweep"> = {
   points: [
-    { scale: 0.5, total_usd: "80.00", util_peak: { "aws_db_instance.main|db_write_per_s": 0.4 } },
-    { scale: 1, total_usd: null, util_peak: { "aws_db_instance.main|db_write_per_s": 0.8 } },
+    {
+      scale: 0.5,
+      total_usd: "80.00",
+      util_peak: { "aws_db_instance.main|db_write_per_s": 0.4 },
+      unpriced: 1,
+    },
+    {
+      scale: 1,
+      total_usd: null,
+      util_peak: { "aws_db_instance.main|db_write_per_s": 0.8 },
+      unpriced: 3,
+    },
   ],
 };
 
@@ -210,6 +220,7 @@ describe("sweep", () => {
         { address: "aws_db_instance.main", dimension: "db_write_per_s", utilisation: [0.4, 0.8] },
       ],
       monthly_cost: [80, null],
+      unpriced: [1, 3],
     });
     expect(toSweep(null)).toBeNull();
     expect(toSweep({ points: [] })).toBeNull();

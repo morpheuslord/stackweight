@@ -9,7 +9,7 @@ import {
   progressToken,
   type UploadTransport,
 } from "@/lib/api/http-workspace";
-import type { UploadProgress } from "@/lib/api/types";
+import type { Sweep, UploadProgress } from "@/lib/api/types";
 import type { CalcProgress } from "@/lib/progress";
 import { fakeServer } from "./fake-server";
 import { evaluationOut, GRAPH, scanOut, scenarioOut, UNKNOWNS } from "./server-fixtures";
@@ -451,6 +451,52 @@ describe("evaluation progress", () => {
       total: 20,
       eta_seconds: 12.3,
     });
+  });
+
+  it("hands the sweep's first points to the caller while the rest are computed", async () => {
+    const coarse = {
+      points: [
+        {
+          scale: 0.1,
+          total_usd: "10.00",
+          util_peak: { "aws_instance.api|cpu_ms_per_s": 0.05 },
+          unpriced: 0,
+        },
+        {
+          scale: 5,
+          total_usd: null,
+          util_peak: { "aws_instance.api|cpu_ms_per_s": 2.5 },
+          unpriced: 2,
+        },
+      ],
+    };
+    const stream =
+      event({
+        stage: "evaluating",
+        message: "Load sweep: first 2 points ready",
+        step: "sweep",
+        sweep: coarse,
+      }) +
+      event({
+        stage: "evaluating",
+        message: "Bad",
+        step: "sweep",
+        sweep: { points: [{ scale: "x" }] },
+      }) +
+      event({ stage: "done", message: "The estimate is ready.", progress: 1 });
+    const { api } = slowSource(stream, PROGRESS_STREAM_DELAY_MS + 200);
+    const scenario = toScenario(scenarioOut("scn-base", 1));
+    const partials: Sweep[] = [];
+    await api.evaluate("scan-1", scenario.id, scenario, {
+      sweep: true,
+      onProgress: () => undefined,
+      onPartialSweep: (s) => partials.push(s),
+    });
+    expect(partials).toHaveLength(1); // the malformed one is ignored
+    expect(partials[0]?.scales).toEqual([0.1, 5]);
+    expect(partials[0]?.monthly_cost).toEqual([10, null]);
+    expect(partials[0]?.unpriced).toEqual([0, 2]);
+    expect(partials[0]?.series[0]?.utilisation).toEqual([0.05, 2.5]);
   });
 
   it("opens no stream for an evaluation that answers quickly", async () => {

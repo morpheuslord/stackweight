@@ -33,6 +33,7 @@ import type {
   Scenario,
   ScenarioInput,
   ScanSummary,
+  Sweep,
   UploadProgress,
 } from "./types";
 
@@ -166,6 +167,20 @@ function mockScan(scanId: string, permission: Permission): ScanSummary {
 
 const labelOf = (s: ScanSummary) => s.name ?? `Scan #${String(s.number)}`;
 
+/** The sweep points the engine computes first: both ends, the middle and the quarters. */
+const COARSE_SWEEP_POINTS = [0, 4, 9, 14, 19];
+function coarseSweep(sweep: Sweep): Sweep {
+  const keep = (i: number) => COARSE_SWEEP_POINTS.includes(i);
+  return {
+    ...sweep,
+    scales: sweep.scales.filter((_, i) => keep(i)),
+    series: sweep.series.map((s) => ({
+      ...s,
+      utilisation: s.utilisation.filter((_, i) => keep(i)),
+    })),
+    monthly_cost: sweep.monthly_cost.filter((_, i) => keep(i)),
+    ...(sweep.unpriced ? { unpriced: sweep.unpriced.filter((_, i) => keep(i)) } : {}),
+  };
 export const mockSource: ApiSource = {
   ...mockAccountSource,
   projects: (org) =>
@@ -450,11 +465,18 @@ export const mockSource: ApiSource = {
       checks: full.load.bottlenecks.length,
       sweepPoints: options.sweep ? 20 : 0,
     };
+    const coarse = full.load.sweep;
     await playProgress(
       plan,
       options.sweep ? LATENCY * 30 : LATENCY * 2,
       options.onProgress,
       options.signal,
+      // Like the server: the sweep's ends, middle and quarters arrive first.
+      options.sweep && options.onPartialSweep && coarse
+        ? (done) => {
+            if (done === COARSE_SWEEP_POINTS.length) options.onPartialSweep?.(coarseSweep(coarse));
+          }
+        : undefined,
     );
     return structuredClone(result);
   },

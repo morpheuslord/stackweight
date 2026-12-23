@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useCallback, useRef, useState } from "react";
 import type { CalcProgress } from "../../progress";
 import { api } from "../source";
-import type { Scenario, ScenarioInput } from "../types";
+import type { Scenario, ScenarioInput, Sweep } from "../types";
 import { qk } from "./keys";
 
 export function useGraph(scanId: string) {
@@ -50,6 +50,7 @@ export function useSweepEvaluation(
   enabled: boolean,
 ) {
   const [progress, track] = useProgressReports();
+  const [partial, trackPartial] = useLatestRun<Sweep>();
   const query = useQuery({
     queryKey: qk.sweep(scanId, scenarioId ?? "", input),
     queryFn: ({ signal }) => {
@@ -57,13 +58,20 @@ export function useSweepEvaluation(
       return api.evaluate(scanId, scenarioId, input, {
         sweep: true,
         onProgress: track(),
+        onPartialSweep: trackPartial(),
         signal,
       });
     },
     enabled: enabled && Boolean(scenarioId && input),
     staleTime: 60_000,
   });
-  return { ...query, progress: query.isFetching ? progress : null };
+  const fetching = query.isFetching;
+  return {
+    ...query,
+    progress: fetching ? progress : null,
+    /** The sweep's first, coarse points while the rest are computed. */
+    partial: fetching ? partial : null,
+  };
 }
 
 /**
@@ -71,17 +79,25 @@ export function useSweepEvaluation(
  * its callback; reports from runs started earlier are dropped.
  */
 function useProgressReports() {
-  const [progress, setProgress] = useState<CalcProgress | null>(null);
+  return useLatestRun<CalcProgress>();
+}
+
+/**
+ * The value the run that started last reported. `track()` starts a run, clears the value
+ * and returns the run's callback; values from runs started earlier are dropped.
+ */
+function useLatestRun<T>() {
+  const [value, setValue] = useState<T | null>(null);
   const run = useRef(0);
   const track = useCallback(() => {
     run.current += 1;
     const id = run.current;
-    setProgress(null);
-    return (p: CalcProgress) => {
-      if (run.current === id) setProgress(p);
+    setValue(null);
+    return (v: T) => {
+      if (run.current === id) setValue(v);
     };
   }, []);
-  return [progress, track] as const;
+  return [value, track] as const;
 }
 
 export function useComparison(scanId: string, a: Scenario | undefined, b: Scenario | undefined) {

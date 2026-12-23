@@ -24,7 +24,7 @@ from stackweight.benchmarks.source import BenchmarkSource
 from stackweight.catalog import Catalog
 from stackweight.estimate.engine import EstimateEngine
 from stackweight.estimate.memo import PricingMemo
-from stackweight.estimate.model import Estimate, LineItem, UsageMap
+from stackweight.estimate.model import Estimate, LineItem, ResourceState, UsageMap
 from stackweight.graph.build import StackGraph
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.division import division_costs, usage_from_load
@@ -177,6 +177,7 @@ class Evaluator:
         with_saturation: bool = True,
         usage: UsageMap | None = None,
         progress: ProgressCallback | None = None,
+        on_partial_sweep: Callable[[Sweep], None] | None = None,
     ) -> Evaluation:
         """Evaluate ``scenario`` on ``stack``.
 
@@ -191,6 +192,9 @@ class Evaluator:
             progress: Called after each step with the stage, the steps done and the fraction
                 of the whole evaluation done (see :mod:`stackweight.progress`). It must be
                 cheap; wrap it in :class:`~stackweight.progress.Throttle` for a display.
+            on_partial_sweep: Called once with the sweep's first, coarse points (both ends,
+                the middle and two between) while the rest are computed, so a display can
+                draw the whole range early.
 
         Returns:
             The evaluation.
@@ -248,6 +252,7 @@ class Evaluator:
                     usage,
                     scales,
                     _stage(step, "sweep"),
+                    on_partial_sweep,
                 )
         source = definitions.source if definitions else None
         digest = input_hash(stack, scenario, source, estimate.snapshot_ids, usage)
@@ -322,6 +327,7 @@ class Evaluator:
         by_hand: UsageMap | None,
         scales: Sequence[float],
         on_point: Callable[[int, int], None] | None,
+        on_partial: Callable[[Sweep], None] | None = None,
     ) -> Sweep:
         """Utilisation and monthly cost at each scale.
 
@@ -333,7 +339,7 @@ class Evaluator:
         basis = self._load.basis(graph, definitions, inputs, excluded)
         memo = PricingMemo()
 
-        def at(scale: float) -> tuple[Decimal | None, dict[str, float]]:
+        def at(scale: float) -> tuple[Decimal | None, dict[str, float], int]:
             scaled = inputs.model_copy(update={"scale": inputs.scale * scale})
             peaks, usage, flows = basis.at(self._load.action_rates(definitions, scaled))
             estimate = self._estimate.estimate(
@@ -344,9 +350,15 @@ class Evaluator:
                 excluded,
                 memo=memo,
             )
-            return estimate.totals.total_usd, peaks
+            counts = estimate.coverage.counts
+            unpriced = counts.get(ResourceState.UNPRICED, 0)
+            priced = counts.get(ResourceState.PRICED, 0) + counts.get(
+                ResourceState.PRICED_WITH_ASSUMPTIONS, 0
+            )
+            total = estimate.totals.total_usd if priced or not unpriced else None
+            return total, peaks, unpriced
 
-        return run_sweep(at, scales, on_point)
+        return run_sweep(at, scales, on_point, on_partial)
 
 
 def _stage(

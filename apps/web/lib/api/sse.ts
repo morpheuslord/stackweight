@@ -85,7 +85,49 @@ export interface ScanEvent {
   done: number | null;
   total: number | null;
   eta_seconds: number | null;
+  /** On one event of an evaluation with a sweep: the sweep's first, coarse points. */
+  sweep?: ServerSweep | null;
   at: string;
+}
+
+/** A sweep as the server sends it: points with the scale, total and peak use per pair. */
+export interface ServerSweep {
+  points: {
+    scale: number;
+    total_usd: string | null;
+    util_peak: Record<string, number>;
+    unpriced: number;
+  }[];
+}
+
+/** The partial sweep an event carries, when its shape is right; anything else is ignored. */
+function sweepOf(value: unknown): ServerSweep | null {
+  if (!value || typeof value !== "object") return null;
+  const points = (value as { points?: unknown }).points;
+  if (!Array.isArray(points)) return null;
+  const ok = points.every((p: unknown) => {
+    if (!p || typeof p !== "object") return false;
+    const q = p as Record<string, unknown>;
+    return (
+      typeof q.scale === "number" &&
+      (typeof q.total_usd === "string" || q.total_usd === null) &&
+      Boolean(q.util_peak) &&
+      typeof q.util_peak === "object"
+    );
+  });
+  if (!ok) return null;
+  return {
+    points: (points as Record<string, unknown>[]).map((q) => ({
+      scale: q.scale as number,
+      total_usd: q.total_usd as string | null,
+      util_peak: Object.fromEntries(
+        Object.entries(q.util_peak as Record<string, unknown>).filter(
+          (e): e is [string, number] => typeof e[1] === "number" && Number.isFinite(e[1]),
+        ),
+      ),
+      unpriced: typeof q.unpriced === "number" ? q.unpriced : 0,
+    })),
+  };
 }
 
 const STEPS = new Set(["scenario", "load", "saturation", "pricing", "sweep"]);
@@ -175,6 +217,7 @@ export async function* scanEvents(
       done: num(raw.done),
       total: num(raw.total),
       eta_seconds: num(raw.eta_seconds),
+      sweep: sweepOf(raw.sweep),
       at: typeof parsed.at === "string" ? parsed.at : new Date().toISOString(),
     };
     yield event;

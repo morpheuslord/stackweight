@@ -186,3 +186,33 @@ def test_progress_without_load_or_sweep(evaluator: Evaluator) -> None:
     evaluator.evaluate(small_stack(), BASE, None, with_sweep=True, progress=seen.append)
     assert list(dict.fromkeys(p.stage for p in seen)) == ["scenario", "pricing"]
     assert seen[-1].fraction == 1.0
+
+
+def test_sweep_without_any_price_has_no_total() -> None:
+    from support.estimating import MemoryPrices
+
+    unpriced = Evaluator(scenario_catalog(), MemoryPrices(), LibraryBenchmarks([]))
+    e = unpriced.evaluate(small_stack(), BASE, uploads(), with_saturation=False)
+    assert e.sweep is not None
+    assert all(p.total_usd is None for p in e.sweep.points)  # unknown, never $0
+    assert all(p.unpriced > 0 for p in e.sweep.points)
+
+
+def test_sweep_points_count_unpriced_resources(evaluator: Evaluator) -> None:
+    e = evaluator.evaluate(small_stack(), BASE, uploads(), with_saturation=False)
+    assert e.sweep is not None
+    unpriced = e.estimate.coverage.counts.get(ResourceState.UNPRICED, 0)
+    assert {p.unpriced for p in e.sweep.points} == {unpriced}
+    assert all(p.total_usd is not None for p in e.sweep.points)
+
+
+def test_partial_sweep_comes_first_with_coarse_points(evaluator: Evaluator) -> None:
+    from stackweight.load.sweep import COARSE_POINTS, Sweep
+
+    partials: list[Sweep] = []
+    e = evaluator.evaluate(small_stack(), BASE, uploads(), on_partial_sweep=partials.append)
+    assert e.sweep is not None and len(partials) == 1
+    coarse = partials[0].points
+    assert len(coarse) == COARSE_POINTS
+    assert coarse[0] == e.sweep.points[0] and coarse[-1] == e.sweep.points[-1]
+    assert all(p in e.sweep.points for p in coarse)

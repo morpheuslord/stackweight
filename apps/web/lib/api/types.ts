@@ -273,8 +273,10 @@ export interface Sweep {
   base_value: number;
   scales: number[];
   series: SweepSeries[];
-  /** Monthly cost at each scale; null where cost was not computed. */
+  /** Monthly cost of the priced items at each scale; null where it was not computed or nothing is priced. */
   monthly_cost: (number | null)[];
+  /** Resources without a price at each scale, so the cost leaves them out. */
+  unpriced?: number[];
 }
 
 export interface DriverValue {
@@ -325,11 +327,12 @@ export interface Evaluation {
   computed_at: string;
   duration_ms: number;
   /**
-   * pending: a sweep is being computed; done: `load.sweep` holds it (or is null when there is
-   * no load); not_requested: this evaluation skipped it, ask with `sweep: true`;
-   * unavailable: the project has no load definitions, so there is no sweep.
+   * pending: a sweep is being computed; partial: it is, and `load.sweep` holds its first,
+   * coarse points; done: `load.sweep` holds it (or is null when there is no load);
+   * not_requested: this evaluation skipped it, ask with `sweep: true`; unavailable: the
+   * project has no load definitions, so there is no sweep.
    */
-  sweep_status: "pending" | "done" | "not_requested" | "unavailable";
+  sweep_status: "pending" | "partial" | "done" | "not_requested" | "unavailable";
   estimate: Estimate;
   load: LoadResult;
 }

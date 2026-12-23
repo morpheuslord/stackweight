@@ -18,6 +18,7 @@ import {
 import { CSRF_COOKIE, CSRF_HEADER, readCookie, toProblem, unwrap, type ApiClient } from "./client";
 import { ApiError, ScenarioConflictError } from "./errors";
 import { scanEvents, toCalcProgress, type ScanEvent, type ScanStage } from "./sse";
+import { toSweep } from "./load-adapter";
 import type { ApiSource, EvaluateOptions } from "./source";
 import type { Scenario, ScenarioInput, Schema, UploadProgress } from "./types";
 
@@ -139,6 +140,7 @@ async function followProgress(
   url: string,
   until: Promise<unknown>,
   onProgress: NonNullable<EvaluateOptions["onProgress"]>,
+  onPartialSweep?: EvaluateOptions["onPartialSweep"],
 ): Promise<void> {
   const stop = new AbortController();
   const done = until.then(
@@ -156,6 +158,10 @@ async function followProgress(
       if (ended()) return;
       const calc = toCalcProgress(event);
       if (calc) onProgress(calc);
+      if (event.sweep && onPartialSweep) {
+        const partial = toSweep(event.sweep);
+        if (partial) onPartialSweep(partial);
+      }
     }
   } catch {
     // Aborted when the evaluation answered, or the stream failed; either way, stop quietly.
@@ -241,6 +247,7 @@ export function createWorkspaceSource(
         `${base}/api/v1/evaluation-progress/${token}/events`,
         call,
         options.onProgress,
+        options.onPartialSweep,
       );
     }
     return toEvaluation(await call, scenarioId, input.load_inputs.peak_factor ?? 1);

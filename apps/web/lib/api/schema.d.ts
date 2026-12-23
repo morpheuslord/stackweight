@@ -4094,9 +4094,11 @@ export interface components {
          *
          *     Attributes:
          *         scale: The driver scale.
-         *         total_usd: The monthly total at that scale; None when cost was not computed.
+         *         total_usd: The monthly total of the priced line items at that scale; None when cost
+         *             was not computed, or when nothing that costs money is priced.
          *         util_peak: Peak utilisation per ``"<address>|<dimension>"``, for assessable pairs
          *             with a finite figure.
+         *         unpriced: Resources without a price at that scale, so ``total_usd`` leaves them out.
          */
         SweepPoint: {
             /** Scale */
@@ -4107,6 +4109,11 @@ export interface components {
             util_peak: {
                 [key: string]: number;
             };
+            /**
+             * Unpriced
+             * @default 0
+             */
+            unpriced: number;
         };
         /** @enum {string} */
         SweepStatus: "pending" | "ready" | "unavailable" | "not_requested";

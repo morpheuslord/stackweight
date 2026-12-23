@@ -215,7 +215,12 @@ above: `queued` ("Waiting for an evaluation worker"), `evaluating` with `step`, 
 `total`, `progress` and `eta_seconds`, then `done` or `failed`. The last event is replayed
 to a late reader and kept for 10 minutes; a stream stays open for at most 5 minutes. Streams
 are kept apart per caller, so another user cannot read yours even with the same token. The
-web app opens the stream only when an evaluation is still running after 300 ms.
+web app opens the stream only when an evaluation is still running after 300 ms. With
+`sweep=true`, one `evaluating` event with `step: "sweep"` also carries `sweep`: the sweep's
+first five points (both ends, the middle and the quarters), in the same shape as the
+response's `sweep`, while the other fifteen are computed. Each sweep point has `unpriced`, the
+resources without a price at that scale; `total_usd` is `null` when nothing that costs money
+is priced, rather than 0.
 
 **Which definitions an evaluation uses.** The version the scenario names in
 `definition_set_version_id`; otherwise the newest version of the project's default set

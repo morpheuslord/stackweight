@@ -21,6 +21,8 @@ import redis as redis_sync
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from redis.asyncio import Redis
 
+from stackweight.load.sweep import Sweep
+
 type Stage = Literal[
     "queued", "extracting", "parsing", "building_graph", "evaluating", "done", "failed"
 ]
@@ -51,6 +53,9 @@ class ScanEvent(BaseModel):
         done: Steps of ``step`` done, when it has several.
         total: Steps in ``step``.
         eta_seconds: Estimated seconds left in the stage, when there is enough to go on.
+        sweep: On one ``evaluating`` event of an interactive evaluation with a sweep, the
+            sweep's first, coarse points, so a chart can draw the whole range while the
+            rest are computed.
         at: When the event was published (UTC).
     """
 
@@ -63,6 +68,7 @@ class ScanEvent(BaseModel):
     done: int | None = Field(default=None, ge=0)
     total: int | None = Field(default=None, ge=0)
     eta_seconds: float | None = Field(default=None, ge=0)
+    sweep: Sweep | None = None
     at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     @property

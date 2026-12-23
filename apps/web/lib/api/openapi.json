@@ -12767,6 +12767,11 @@
             },
             "type": "object",
             "title": "Util Peak"
+          },
+          "unpriced": {
+            "type": "integer",
+            "title": "Unpriced",
+            "default": 0
           }
         },
         "additionalProperties": false,
@@ -12777,7 +12782,7 @@
           "util_peak"
         ],
         "title": "SweepPoint",
-        "description": "Results at one driver scale.\n\nAttributes:\n    scale: The driver scale.\n    total_usd: The monthly total at that scale; None when cost was not computed.\n    util_peak: Peak utilisation per ``\"<address>|<dimension>\"``, for assessable pairs\n        with a finite figure."
+        "description": "Results at one driver scale.\n\nAttributes:\n    scale: The driver scale.\n    total_usd: The monthly total of the priced line items at that scale; None when cost\n        was not computed, or when nothing that costs money is priced.\n    util_peak: Peak utilisation per ``\"<address>|<dimension>\"``, for assessable pairs\n        with a finite figure.\n    unpriced: Resources without a price at that scale, so ``total_usd`` leaves them out."
       },
       "SweepStatus": {
         "type": "string",

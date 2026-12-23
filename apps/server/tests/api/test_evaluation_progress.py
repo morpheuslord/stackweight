@@ -119,6 +119,14 @@ async def test_inline_sweep_with_progress_token(
     stages = [e.stage for e in seen]
     assert stages[0] == "queued" and stages[-1] == "done"
     assert any(e.step == "sweep" for e in seen)
+    # The pool process publishes the sweep's first, coarse points before the rest.
+    partial = [e for e in seen if e.sweep is not None]
+    assert len(partial) == 1 and partial[0].step == "sweep"
+    coarse = partial[0].sweep
+    assert coarse is not None and len(coarse.points) == 5
+    scales = [p["scale"] for p in body["sweep"]["points"]]
+    assert [p.scale for p in coarse.points] == [scales[i] for i in (0, 4, 9, 14, 19)]
+    assert seen.index(partial[0]) < len(seen) - 1
     assert replay.status_code == 200
     assert replay.headers["content-type"].startswith("text/event-stream")
     assert [e["stage"] for e in _sse(replay.text)] == ["done"]

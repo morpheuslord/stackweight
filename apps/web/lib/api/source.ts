@@ -44,6 +44,7 @@ import type {
   ScanSummary,
   ServerAuditEvent,
   Session,
+  Sweep,
   Team,
   TotpSetup,
   UnknownsView,
@@ -53,6 +54,8 @@ import type {
 export interface EvaluateOptions {
   sweep?: boolean;
   onProgress?: (progress: CalcProgress) => void;
+  /** With `sweep`: the sweep's first, coarse points, while the rest are computed. */
+  onPartialSweep?: (sweep: Sweep) => void;
   signal?: AbortSignal;
 }
 

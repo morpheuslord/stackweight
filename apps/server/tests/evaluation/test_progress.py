@@ -3,11 +3,14 @@ import asyncio
 import pytest
 import redis as redis_sync
 
+from stackweight.load.sweep import Sweep, SweepPoint
 from stackweight.progress import Progress
 from stackweight_server.evaluation.progress import (
     BlockingReporter,
     ProgressTarget,
+    SweepSink,
     ThreadReporter,
+    partial_event,
     progress_event,
 )
 from stackweight_server.jobs.events import ScanEvent
@@ -96,3 +99,46 @@ def test_blocking_reporter_publishes_and_stops_after_a_failure() -> None:
     reporter(Progress("sweep", 0, 20, 0.0))
     reporter(Progress("pricing", 0, 20, 0.5))
     assert len(broken.calls) == 2  # the second report is not tried
+
+
+def _coarse() -> Sweep:
+    return Sweep(
+        points=[
+            SweepPoint(scale=s, total_usd=None, util_peak={"a|cpu_ms_per_s": s / 10})
+            for s in (0.1, 1.0, 5.0)
+        ]
+    )
+
+
+def test_partial_event_carries_the_first_points() -> None:
+    event = partial_event(_coarse(), 0.42)
+    assert (event.stage, event.step) == ("evaluating", "sweep")
+    assert event.message == "Load sweep: first 3 points ready"
+    assert event.progress == 0.42
+    assert event.sweep == _coarse()
+    assert ScanEvent.model_validate_json(event.model_dump_json()).sweep == _coarse()
+
+
+async def test_thread_reporter_sends_partial_sweeps_unthrottled() -> None:
+    events = FakeEvents()
+    reporter = ThreadReporter(asyncio.get_running_loop(), events, TARGET)  # type: ignore[arg-type]
+    assert isinstance(reporter, SweepSink)
+
+    def engine() -> None:
+        reporter(Progress("sweep", 0, 20, 0.5))
+        reporter(Progress("sweep", 1, 20, 0.52))  # throttled away
+        reporter.partial(_coarse())
+
+    await asyncio.to_thread(engine)
+    await reporter.drain()
+    sent = [e for _s, e, _r in events.sent]
+    assert [e.sweep is not None for e in sent] == [False, True]
+    assert sent[-1].progress == 0.52
+
+
+def test_blocking_reporter_sends_partial_sweeps() -> None:
+    client = FakeRedis()
+    reporter = BlockingReporter(client, TARGET)  # type: ignore[arg-type]
+    assert isinstance(reporter, SweepSink)
+    reporter.partial(_coarse())
+    assert client.calls == [f"set {TARGET.stream}:last 60", f"publish {TARGET.stream}:events"]

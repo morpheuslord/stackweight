@@ -208,7 +208,10 @@ The web app shows the same steps while it calculates:
   line under the scenario bar; the status bar shows "evaluating" with the percentage.
 - An edited scenario is evaluated first without the sweep, so the figures come back fast.
   When the charts are open, the sweep follows and the sweep and heatmap charts show its
-  progress ("Load sweep: point 7 of 20, about 12 s left") until it is ready. Without load
+  progress ("Load sweep: point 7 of 20, about 12 s left"). Its first five points arrive on
+  the progress stream as soon as they are computed, so the charts draw the whole range
+  early and fill in the rest. The server keeps the result for a while
+  (`EVALUATION_CACHE_MINUTES`), so reopening the charts shows it at once. Without load
   definitions the charts say there is no sweep instead of waiting.
 
 The time left is estimated from the time taken so far and the share done, smoothed, and is

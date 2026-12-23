@@ -4,8 +4,9 @@ The engine calls a progress callback from the thread or process it runs in. A
 :class:`ThreadReporter` hands each report to the event loop that started the evaluation; a
 :class:`BlockingReporter` publishes with a synchronous Redis client from a pool process.
 Both drop reports that come faster than a browser needs (:class:`~stackweight.progress.Throttle`)
-and add a smoothed time left. Progress is best effort: a report that cannot be sent is
-dropped and the evaluation goes on.
+and add a smoothed time left. Both also publish the sweep's first, coarse points when the
+engine has them (:meth:`ThreadReporter.partial`), never throttled, so charts can draw early.
+Progress is best effort: a report that cannot be sent is dropped and the evaluation goes on.
 """
 
 from __future__ import annotations
@@ -13,11 +14,12 @@ from __future__ import annotations
 import asyncio
 import concurrent.futures
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Protocol, runtime_checkable
 
 import redis as redis_sync
 import structlog
 
+from stackweight.load.sweep import Sweep
 from stackweight.progress import EtaEstimator, Progress, Throttle, describe
 from stackweight_server.jobs.events import JobEvents, ScanEvent, publish_blocking
 
@@ -54,6 +56,30 @@ def progress_event(progress: Progress, eta_seconds: float | None) -> ScanEvent:
     )
 
 
+@runtime_checkable
+class SweepSink(Protocol):
+    """A progress callback that also takes the sweep's first, coarse points."""
+
+    def __call__(self, progress: Progress) -> None:
+        """Take one progress report."""
+        ...
+
+    def partial(self, sweep: Sweep) -> None:
+        """Take the sweep's first points."""
+        ...
+
+
+def partial_event(sweep: Sweep, fraction: float) -> ScanEvent:
+    """Return the ``evaluating`` event that carries the sweep's first points."""
+    return ScanEvent(
+        stage="evaluating",
+        message=f"Load sweep: first {len(sweep.points)} points ready",
+        progress=round(min(max(fraction, 0.0), 1.0), 4),
+        step="sweep",
+        sweep=sweep,
+    )
+
+
 class ThreadReporter:
     """Publishes reports made in an executor thread through the event loop's Redis client.
 
@@ -73,13 +99,21 @@ class ThreadReporter:
         self._eta = EtaEstimator()
         self._throttle = Throttle(self._send, REPORT_INTERVAL_SECONDS)
         self._pending: list[concurrent.futures.Future[None]] = []
+        self._fraction = 0.0
 
     def __call__(self, progress: Progress) -> None:
         """Take one report from the engine's thread."""
+        self._fraction = progress.fraction
         self._throttle(progress)
 
+    def partial(self, sweep: Sweep) -> None:
+        """Publish the sweep's first points at once, from the engine's thread."""
+        self._publish(partial_event(sweep, self._fraction))
+
     def _send(self, progress: Progress) -> None:
-        event = progress_event(progress, self._eta.update(progress.fraction))
+        self._publish(progress_event(progress, self._eta.update(progress.fraction)))
+
+    def _publish(self, event: ScanEvent) -> None:
         future = asyncio.run_coroutine_threadsafe(
             self._events.publish_to(
                 self._target.stream, event, retention_seconds=self._target.retention_seconds
@@ -114,14 +148,23 @@ class BlockingReporter:
         self._eta = EtaEstimator()
         self._throttle = Throttle(self._send, REPORT_INTERVAL_SECONDS)
         self._failed = False
+        self._fraction = 0.0
 
     def __call__(self, progress: Progress) -> None:
         """Take one report."""
+        self._fraction = progress.fraction
         if not self._failed:
             self._throttle(progress)
 
+    def partial(self, sweep: Sweep) -> None:
+        """Publish the sweep's first points at once."""
+        if not self._failed:
+            self._publish(partial_event(sweep, self._fraction))
+
     def _send(self, progress: Progress) -> None:
-        event = progress_event(progress, self._eta.update(progress.fraction))
+        self._publish(progress_event(progress, self._eta.update(progress.fraction)))
+
+    def _publish(self, event: ScanEvent) -> None:
         try:
             publish_blocking(
                 self._client, self._target.stream, event, self._target.retention_seconds

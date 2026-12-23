@@ -2,7 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { useEvaluation, useSweepEvaluation } from "../api/hooks/scans";
-import type { Evaluation, JSONValue, LoadInputs, Scenario, ScenarioInput } from "../api/types";
+import type {
+  Evaluation,
+  JSONValue,
+  LoadInputs,
+  Scenario,
+  ScenarioInput,
+  Sweep,
+} from "../api/types";
 import type { CalcProgress } from "../progress";
 import { useDebouncedValue } from "./debounce";
 
@@ -42,9 +49,9 @@ export interface ScenarioEditor {
 }
 
 /** The evaluation with the separately computed sweep filled in, or marked pending. */
-function withSweep(
+export function withSweep(
   evaluation: Evaluation | undefined,
-  sweep: { data: Evaluation | undefined; isError: boolean } | null,
+  sweep: { data: Evaluation | undefined; isError: boolean; partial?: Sweep | null } | null,
 ): Evaluation | undefined {
   if (!evaluation || !sweep) return evaluation;
   if (sweep.data) {
@@ -55,6 +62,13 @@ function withSweep(
     };
   }
   if (sweep.isError) return { ...evaluation, sweep_status: "unavailable" };
+  if (sweep.partial) {
+    return {
+      ...evaluation,
+      sweep_status: "partial",
+      load: { ...evaluation.load, sweep: sweep.partial },
+    };
+  }
   return { ...evaluation, sweep_status: "pending" };
 }
 
@@ -87,9 +101,14 @@ export function useScenarioEditor(
   const sweep = useSweepEvaluation(scanId, scenario?.id, debounced, needSweep);
   const sweepData = sweep.data;
   const sweepFailed = sweep.isError;
+  const sweepPartial = sweep.partial;
   const evaluation = useMemo(
-    () => withSweep(query.data, needSweep ? { data: sweepData, isError: sweepFailed } : null),
-    [query.data, needSweep, sweepData, sweepFailed],
+    () =>
+      withSweep(
+        query.data,
+        needSweep ? { data: sweepData, isError: sweepFailed, partial: sweepPartial } : null,
+      ),
+    [query.data, needSweep, sweepData, sweepFailed, sweepPartial],
   );
 
   const update = (fn: (i: ScenarioInput) => ScenarioInput) => {

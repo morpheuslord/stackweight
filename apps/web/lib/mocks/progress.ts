@@ -80,6 +80,8 @@ export async function playProgress(
   totalMs: number,
   onProgress: (p: CalcProgress) => void,
   signal?: AbortSignal,
+  /** Called after each sweep point with the points done, as the engine's partial report. */
+  onSweepPoint?: (done: number) => void,
 ): Promise<void> {
   const all = ticks(plan);
   const weight = all.reduce((s, t) => s + t.cost, 0) || 1;
@@ -101,5 +103,6 @@ export async function playProgress(
     report(t, t.step === "pricing" ? t.done : t.done - 1);
     if (totalMs > 0) await wait((totalMs * t.cost) / weight, signal);
     finished += t.cost;
+    if (t.step === "sweep" && onSweepPoint) onSweepPoint(t.done);
   }
 }

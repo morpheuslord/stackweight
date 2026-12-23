@@ -309,6 +309,7 @@ export function toSweep(sweep: ServerSweep | null | undefined): Sweep | null {
       };
     }),
     monthly_cost: sweep.points.map((p) => decimal(p.total_usd)),
+    unpriced: sweep.points.map((p) => p.unpriced),
   };
 }
 

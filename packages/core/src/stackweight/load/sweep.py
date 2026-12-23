@@ -46,9 +46,11 @@ class SweepPoint(BaseModel):
 
     Attributes:
         scale: The driver scale.
-        total_usd: The monthly total at that scale; None when cost was not computed.
+        total_usd: The monthly total of the priced line items at that scale; None when cost
+            was not computed, or when nothing that costs money is priced.
         util_peak: Peak utilisation per ``"<address>|<dimension>"``, for assessable pairs
             with a finite figure.
+        unpriced: Resources without a price at that scale, so ``total_usd`` leaves them out.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
@@ -56,6 +58,7 @@ class SweepPoint(BaseModel):
     scale: float
     total_usd: Decimal | None
     util_peak: dict[str, float]
+    unpriced: int = 0
 
 
 class Sweep(BaseModel):
@@ -201,8 +204,14 @@ class LoadBasis:
         return peaks, usage, flows
 
 
+type PointResult = (
+    tuple[Decimal | None, Mapping[str, float]] | tuple[Decimal | None, Mapping[str, float], int]
+)
+"""Monthly total, peak utilisation per pair key and, optionally, the unpriced count."""
+
+
 def run_sweep(
-    evaluate: Callable[[float], tuple[Decimal | None, Mapping[str, float]]],
+    evaluate: Callable[[float], PointResult],
     scales: Sequence[float],
     on_point: Callable[[int, int], None] | None = None,
     on_partial: Callable[[Sweep], None] | None = None,
@@ -213,7 +222,8 @@ def run_sweep(
     given.
 
     Args:
-        evaluate: Returns the monthly total and the peak utilisation per pair key at a scale.
+        evaluate: Returns the monthly total, the peak utilisation per pair key and,
+            optionally, how many resources are unpriced, at a scale.
         scales: The scales, in increasing order.
         on_point: Called with ``(points done, points in all)`` before the first scale and
             after each one, for progress reports.
@@ -225,8 +235,12 @@ def run_sweep(
     if on_point is not None:
         on_point(0, total)
     for index in refinement_order(total):
-        cost, peaks = evaluate(scales[index])
-        found[index] = SweepPoint(scale=scales[index], total_usd=cost, util_peak=dict(peaks))
+        result = evaluate(scales[index])
+        cost, peaks = result[0], result[1]
+        unpriced = result[2] if len(result) == 3 else 0
+        found[index] = SweepPoint(
+            scale=scales[index], total_usd=cost, util_peak=dict(peaks), unpriced=unpriced
+        )
         if on_point is not None:
             on_point(len(found), total)
         if on_partial is not None and len(found) == COARSE_POINTS and total > COARSE_POINTS:
