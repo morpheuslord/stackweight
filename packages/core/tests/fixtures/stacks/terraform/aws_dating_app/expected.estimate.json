@@ -105,6 +105,7 @@
       "component_id": "data_out",
       "flow": null,
       "input_sources": {
+        "region": "default",
         "usage.bytes_out_per_month": "usage"
       },
       "label": null,
@@ -128,6 +129,7 @@
       "component_id": "https_requests",
       "flow": null,
       "input_sources": {
+        "region": "default",
         "usage.requests_per_month": "usage"
       },
       "label": null,

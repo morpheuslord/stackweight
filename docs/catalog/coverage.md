@@ -18,7 +18,7 @@ Do not edit it by hand.
 | `aws_api_gateway_rest_api` | `requests` (usage) | yes |
 | `aws_apigatewayv2_api` | `http_requests` (usage), `websocket_messages` (usage), `websocket_connection_minutes` (usage) | yes |
 | `aws_autoscaling_group` | `instance_hours` (fixed) | yes |
-| `aws_cloudfront_distribution` | `data_out` (usage), `https_requests` (usage) | yes |
+| `aws_cloudfront_distribution` | `data_out` (usage), `https_requests` (usage), `data_to_origin` (usage), `data_out_united_states` (usage), `https_requests_united_states` (usage), `data_to_origin_united_states` (usage), `data_out_canada` (usage), `https_requests_canada` (usage), `data_to_origin_canada` (usage), `data_out_europe` (usage), `https_requests_europe` (usage), `data_to_origin_europe` (usage), `data_out_india` (usage), `https_requests_india` (usage), `data_to_origin_india` (usage), `data_out_japan` (usage), `https_requests_japan` (usage), `data_to_origin_japan` (usage), `data_out_australia` (usage), `https_requests_australia` (usage), `data_to_origin_australia` (usage), `data_out_asia_pacific` (usage), `https_requests_asia_pacific` (usage), `data_to_origin_asia_pacific` (usage), `data_out_middle_east` (usage), `https_requests_middle_east` (usage), `data_to_origin_middle_east` (usage), `data_out_south_africa` (usage), `https_requests_south_africa` (usage), `data_to_origin_south_africa` (usage), `data_out_south_america` (usage), `https_requests_south_america` (usage), `data_to_origin_south_america` (usage) | yes |
 | `aws_cloudwatch_log_group` | `ingestion` (usage), `storage` (usage) | yes |
 | `aws_db_instance` | `instance_hours` (fixed), `storage` (fixed), `provisioned_iops` (fixed), `backup_storage` (usage) | yes |
 | `aws_dynamodb_table` | `read_capacity` (fixed), `write_capacity` (fixed), `read_requests` (usage), `write_requests` (usage), `storage` (usage) | yes |
@@ -130,7 +130,7 @@ Free types (no charge of their own):
 | Type | Priced parts | Based on Infracost |
 |---|---|---|
 | `azurerm_application_gateway` | `fixed_hours` (fixed), `capacity_units` (usage) | yes |
-| `azurerm_cdn_frontdoor_profile` | `base_fee` (fixed), `requests` (usage), `data_out` (usage) | yes |
+| `azurerm_cdn_frontdoor_profile` | `base_fee` (fixed), `requests` (usage), `data_out` (usage), `data_to_origin` (usage) | yes |
 | `azurerm_cosmosdb_account` | `provisioned_throughput` (usage), `serverless_request_units` (usage), `storage` (usage) | yes |
 | `azurerm_key_vault` | `operations` (usage) | yes |
 | `azurerm_kubernetes_cluster` | `standard_tier_hours` (fixed), `default_pool_vm_hours` (fixed) | yes |
@@ -285,8 +285,39 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `aws_apigatewayv2_api` | `websocket_messages` | AmazonApiGateway | productFamily = WebSocket; usagetype_suffix = ApiGatewayMessage |
 | `aws_apigatewayv2_api` | `websocket_connection_minutes` | AmazonApiGateway | productFamily = WebSocket; usagetype_suffix = ApiGatewayMinute |
 | `aws_autoscaling_group` | `instance_hours` | AmazonEC2 | capacitystatus = Used; instanceType = ${attrs.instance_type}; licenseModel = No License required; operatingSystem = ${attrs.operating_system}; preInstalledSw = NA; productFamily = Compute Instance; tenancy = Shared |
-| `aws_cloudfront_distribution` | `data_out` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound |
-| `aws_cloudfront_distribution` | `https_requests` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2 |
+| `aws_cloudfront_distribution` | `data_out` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype_prefix = ${(region.startsWith('ap-northeast-1') \|\| region.startsWith('ap-northeast-3') ? 'JP' : (region.startsWith('ap-southeast-2') \|\| region.startsWith('ap-southeast-4') \|\| region.startsWith('ap-southeast-6') ? 'AU' : (region.startsWith('ap-south-') ? 'IN' : (region.startsWith('ap-') ? 'AP' : (region.startsWith('us-gov-') ? 'none' : (region.startsWith('us-') ? 'US' : (region.startsWith('ca-') ? 'CA' : (region.startsWith('eu-') ? 'EU' : (region.startsWith('me-') \|\| region.startsWith('il-') ? 'ME' : (region.startsWith('af-') ? 'ZA' : (region.startsWith('sa-') ? 'SA' : 'none')))))))))))}- |
+| `aws_cloudfront_distribution` | `https_requests` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype_prefix = ${(region.startsWith('ap-northeast-1') \|\| region.startsWith('ap-northeast-3') ? 'JP' : (region.startsWith('ap-southeast-2') \|\| region.startsWith('ap-southeast-4') \|\| region.startsWith('ap-southeast-6') ? 'AU' : (region.startsWith('ap-south-') ? 'IN' : (region.startsWith('ap-') ? 'AP' : (region.startsWith('us-gov-') ? 'none' : (region.startsWith('us-') ? 'US' : (region.startsWith('ca-') ? 'CA' : (region.startsWith('eu-') ? 'EU' : (region.startsWith('me-') \|\| region.startsWith('il-') ? 'ME' : (region.startsWith('af-') ? 'ZA' : (region.startsWith('sa-') ? 'SA' : 'none')))))))))))}- |
+| `aws_cloudfront_distribution` | `data_to_origin` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype_prefix = ${(region.startsWith('ap-northeast-1') \|\| region.startsWith('ap-northeast-3') ? 'JP' : (region.startsWith('ap-southeast-2') \|\| region.startsWith('ap-southeast-4') \|\| region.startsWith('ap-southeast-6') ? 'AU' : (region.startsWith('ap-south-') ? 'IN' : (region.startsWith('ap-') ? 'AP' : (region.startsWith('us-gov-') ? 'none' : (region.startsWith('us-') ? 'US' : (region.startsWith('ca-') ? 'CA' : (region.startsWith('eu-') ? 'EU' : (region.startsWith('me-') \|\| region.startsWith('il-') ? 'ME' : (region.startsWith('af-') ? 'ZA' : (region.startsWith('sa-') ? 'SA' : 'none')))))))))))}- |
+| `aws_cloudfront_distribution` | `data_out_united_states` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = US-DataTransfer-Out-Bytes |
+| `aws_cloudfront_distribution` | `https_requests_united_states` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = US-Requests-Tier2-HTTPS |
+| `aws_cloudfront_distribution` | `data_to_origin_united_states` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = US-DataTransfer-Out-OBytes |
+| `aws_cloudfront_distribution` | `data_out_canada` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = CA-DataTransfer-Out-Bytes |
+| `aws_cloudfront_distribution` | `https_requests_canada` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = CA-Requests-Tier2-HTTPS |
+| `aws_cloudfront_distribution` | `data_to_origin_canada` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = CA-DataTransfer-Out-OBytes |
+| `aws_cloudfront_distribution` | `data_out_europe` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = EU-DataTransfer-Out-Bytes |
+| `aws_cloudfront_distribution` | `https_requests_europe` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = EU-Requests-Tier2-HTTPS |
+| `aws_cloudfront_distribution` | `data_to_origin_europe` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = EU-DataTransfer-Out-OBytes |
+| `aws_cloudfront_distribution` | `data_out_india` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = IN-DataTransfer-Out-Bytes |
+| `aws_cloudfront_distribution` | `https_requests_india` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = IN-Requests-Tier2-HTTPS |
+| `aws_cloudfront_distribution` | `data_to_origin_india` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = IN-DataTransfer-Out-OBytes |
+| `aws_cloudfront_distribution` | `data_out_japan` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = JP-DataTransfer-Out-Bytes |
+| `aws_cloudfront_distribution` | `https_requests_japan` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = JP-Requests-Tier2-HTTPS |
+| `aws_cloudfront_distribution` | `data_to_origin_japan` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = JP-DataTransfer-Out-OBytes |
+| `aws_cloudfront_distribution` | `data_out_australia` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = AU-DataTransfer-Out-Bytes |
+| `aws_cloudfront_distribution` | `https_requests_australia` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = AU-Requests-Tier2-HTTPS |
+| `aws_cloudfront_distribution` | `data_to_origin_australia` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = AU-DataTransfer-Out-OBytes |
+| `aws_cloudfront_distribution` | `data_out_asia_pacific` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = AP-DataTransfer-Out-Bytes |
+| `aws_cloudfront_distribution` | `https_requests_asia_pacific` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = AP-Requests-Tier2-HTTPS |
+| `aws_cloudfront_distribution` | `data_to_origin_asia_pacific` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = AP-DataTransfer-Out-OBytes |
+| `aws_cloudfront_distribution` | `data_out_middle_east` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = ME-DataTransfer-Out-Bytes |
+| `aws_cloudfront_distribution` | `https_requests_middle_east` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = ME-Requests-Tier2-HTTPS |
+| `aws_cloudfront_distribution` | `data_to_origin_middle_east` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = ME-DataTransfer-Out-OBytes |
+| `aws_cloudfront_distribution` | `data_out_south_africa` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = ZA-DataTransfer-Out-Bytes |
+| `aws_cloudfront_distribution` | `https_requests_south_africa` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = ZA-Requests-Tier2-HTTPS |
+| `aws_cloudfront_distribution` | `data_to_origin_south_africa` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = ZA-DataTransfer-Out-OBytes |
+| `aws_cloudfront_distribution` | `data_out_south_america` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = SA-DataTransfer-Out-Bytes |
+| `aws_cloudfront_distribution` | `https_requests_south_america` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = SA-Requests-Tier2-HTTPS |
+| `aws_cloudfront_distribution` | `data_to_origin_south_america` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = SA-DataTransfer-Out-OBytes |
 | `aws_cloudwatch_log_group` | `ingestion` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessing-Bytes |
 | `aws_cloudwatch_log_group` | `storage` | AmazonCloudWatch | productFamily = Storage Snapshot; usagetype_suffix = TimedStorage-ByteHrs |
 | `aws_db_instance` | `instance_hours` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}; deploymentOption = ${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}; instanceType = ${attrs.instance_class}; productFamily = Database Instance |
@@ -362,6 +393,7 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `azurerm_cdn_frontdoor_profile` | `base_fee` | Azure Front Door Service | meterName = ${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Base Fees |
 | `azurerm_cdn_frontdoor_profile` | `requests` | Azure Front Door Service | meterName = ${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Requests |
 | `azurerm_cdn_frontdoor_profile` | `data_out` | Azure Front Door Service | meterName = ${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Data Transfer Out |
+| `azurerm_cdn_frontdoor_profile` | `data_to_origin` | Azure Front Door Service | meterName = ${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Data Transfer In; productName = Azure Front Door |
 | `azurerm_cosmosdb_account` | `provisioned_throughput` | Azure Cosmos DB | meterName = 100 RU/s |
 | `azurerm_cosmosdb_account` | `serverless_request_units` | Azure Cosmos DB | meterName_contains = Serverless |
 | `azurerm_cosmosdb_account` | `storage` | Azure Cosmos DB | meterName = Data Stored |

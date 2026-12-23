@@ -15,10 +15,12 @@ from stackweight.estimate.components import PricedComponent
 from stackweight.estimate.model import ResourceState
 from stackweight.models.values import Unknown
 
-__all__ = ["PricingMemo", "usage_key"]
+__all__ = ["FlowDecisionKey", "PricingMemo", "usage_key"]
 
 type UsageKey = tuple[str, tuple[tuple[str, str], ...]]
 type PricedResource = tuple[ResourceState, str | None, list[PricedComponent]]
+type FlowDecisionKey = tuple[str, str, str, str | None, bool]
+"""A flow-scope rule and the flow it decided: rule id, source, target, via, assumed."""
 
 
 def usage_key(address: str, figures: Mapping[str, float | Unknown]) -> UsageKey:
@@ -30,9 +32,15 @@ def usage_key(address: str, figures: Mapping[str, float | Unknown]) -> UsageKey:
 class PricingMemo:
     """Priced resources and resource-scope hidden-cost items, by :func:`usage_key`.
 
+    ``region_zones`` keeps the zones the graph uses per region, read by cross-zone rules;
+    ``flow_decisions`` whether each flow-scope rule fires for a flow, when its conditions do
+    not read the flow's bytes (a sweep point changes only the bytes).
+
     Use one memo only for estimates of the same graph, catalog, prices and excluded
     addresses.
     """
 
     resources: dict[UsageKey, PricedResource] = field(default_factory=dict)
     hidden: dict[tuple[str, UsageKey], list[PricedComponent]] = field(default_factory=dict)
+    region_zones: dict[str, frozenset[str]] | None = None
+    flow_decisions: dict[FlowDecisionKey, tuple[bool, str | None]] = field(default_factory=dict)

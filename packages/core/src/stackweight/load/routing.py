@@ -263,6 +263,14 @@ class _Routing:
         key = (source, target, via, assumed)
         self.flows[key] = self.flows.get(key, 0.0) + bytes_per_s
 
+    def same_zone(self, source: str, target: str) -> bool:
+        """Whether both ends are resources known to run in one and the same zone.
+
+        A call between them is never charged as transfer, so its assumed bytes make no flow.
+        """
+        zone = self.resolver.zone(source)
+        return zone is not None and zone == self.resolver.zone(target)
+
     def edge(self, source: str, target: str, op: str) -> None:
         if self.resolver.is_resource(source) and self.resolver.is_resource(target):
             self.edges.add((source, target, op))
@@ -521,7 +529,8 @@ class Router:
             ends = (pair.target, pair.source) if reverse else (pair.source, pair.target)
             shares = via_share.get(pair.source) if pair.first_hop else None
             if not shares:
-                state.flow(ends[0], ends[1], None, bytes_per_s, assumed)
+                if not (assumed and state.same_zone(pair.source, pair.target)):
+                    state.flow(ends[0], ends[1], None, bytes_per_s, assumed)
                 continue
             for via, share in shares:
                 state.flow(ends[0], ends[1], via, bytes_per_s * share, assumed)

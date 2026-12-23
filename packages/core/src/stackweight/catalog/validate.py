@@ -104,7 +104,8 @@ def _usage_refs(
         return
     for ref in sorted(refs):
         parts = ref.split(".")
-        if parts[0] == "usage" and len(parts) > 1 and parts[1] not in component.usage_keys:
+        readable = (*component.usage_keys, *component.optional_usage_keys)
+        if parts[0] == "usage" and len(parts) > 1 and parts[1] not in readable:
             yield CatalogIssue(path, f"{where}: reads usage.{parts[1]}, not in usage_keys")
 
 
@@ -212,7 +213,7 @@ def _check_usage_keys(content: CatalogContent) -> list[CatalogIssue]:
     read: set[tuple[str, str]] = set()
     for located in content.cost_models:
         for component in located.item.components:
-            for key in component.usage_keys:
+            for key in (*component.usage_keys, *component.optional_usage_keys):
                 read.add((located.item.type, key))
                 if key not in manual and (located.item.type, key) not in mapped:
                     msg = (
@@ -223,7 +224,7 @@ def _check_usage_keys(content: CatalogContent) -> list[CatalogIssue]:
     for hidden in content.hidden:
         rule = hidden.item
         for component in rule.components:
-            for key in component.usage_keys:
+            for key in (*component.usage_keys, *component.optional_usage_keys):
                 types = [t for t in rule.applies_to if t != "*"]
                 read.update((t, key) for t in types)
                 missing = [t for t in types if (t, key) not in mapped]

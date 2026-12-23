@@ -319,3 +319,11 @@ relations:
 def test_bad_action_name() -> None:
     errors = errors_of(BASE.replace("  send:\n", "  Send:\n"))
     assert errors[0].path == "actions.Send"
+
+
+def test_viewers_are_shares_of_known_geographies() -> None:
+    defs = compile_with("viewers: {india: 0.25, europe: 0.75}\n")
+    assert defs.doc.viewers == {"india": 0.25, "europe": 0.75}
+    errors = errors_of(BASE + "viewers: {india: 0.25}\n")
+    assert errors[0].path == "viewers"
+    assert "add up to 1" in errors[0].message

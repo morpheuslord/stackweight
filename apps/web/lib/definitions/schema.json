@@ -498,6 +498,21 @@
       "const": 1,
       "title": "Version",
       "type": "integer"
+    },
+    "viewers": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/NonNegative"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Viewers"
     }
   },
   "required": [

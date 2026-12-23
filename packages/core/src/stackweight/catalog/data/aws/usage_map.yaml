@@ -21,6 +21,11 @@
   dimension: bytes_out_per_s
   usage_key: bytes_out_per_month
   factor: SECONDS_PER_MONTH
+# Bytes viewers send through a distribution (uploads, request bodies) go on to the origin.
+- type: aws_cloudfront_distribution
+  dimension: bytes_in_per_s
+  usage_key: bytes_to_origin_per_month
+  factor: SECONDS_PER_MONTH
 - type: aws_lambda_function
   dimension: function_invocation_per_s
   usage_key: invocations_per_month

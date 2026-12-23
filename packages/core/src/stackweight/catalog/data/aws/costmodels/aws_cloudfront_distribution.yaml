@@ -1,6 +1,11 @@
-# aws_cloudfront_distribution: data out to viewers and HTTPS requests. CloudFront prices
-# vary by edge location; the price source answers for the resource's region with the edge
-# geography that serves it (the fetcher copies CloudFront's edge rows into each region).
+# aws_cloudfront_distribution: data out to viewers, HTTPS requests and data sent to the
+# origin (uploads and request bodies). CloudFront prices all three by the edge geography that
+# serves the viewer. The price source holds every geography's edge rows in each region (the
+# fetcher copies them from CloudFront's edge file); the components without a geography in
+# their id read the rows of the geography near the resource's region, picked by the usage
+# type's prefix. When a definition or scenario says where viewers are, the estimate fills
+# viewer_share_home (the share near the region) and viewer_share_<geography> for the others,
+# and each geography gets its own lines.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 # Price filters use the attribute names of the AWS Price List API offer files.
 type: aws_cloudfront_distribution
@@ -8,23 +13,403 @@ provider: aws
 derived_from_infracost: true
 references:
   - https://aws.amazon.com/cloudfront/pricing/
+  - https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/
 components:
   - id: data_out
     unit: GB
     unit_bytes: 1073741824
-    quantity: "usage.bytes_out_per_month / unit_bytes"
+    quantity: "usage.bytes_out_per_month * (has(usage.viewer_share_home) ? usage.viewer_share_home : 1.0) / unit_bytes"
     usage_keys: [bytes_out_per_month]
+    optional_usage_keys: [viewer_share_home]
     price:
       service: AmazonCloudFront
       filters:
         productFamily: Data Transfer
         transferType: CloudFront Outbound
+        usagetype_prefix: "${(region.startsWith('ap-northeast-1') || region.startsWith('ap-northeast-3') ? 'JP' : (region.startsWith('ap-southeast-2') || region.startsWith('ap-southeast-4') || region.startsWith('ap-southeast-6') ? 'AU' : (region.startsWith('ap-south-') ? 'IN' : (region.startsWith('ap-') ? 'AP' : (region.startsWith('us-gov-') ? 'none' : (region.startsWith('us-') ? 'US' : (region.startsWith('ca-') ? 'CA' : (region.startsWith('eu-') ? 'EU' : (region.startsWith('me-') || region.startsWith('il-') ? 'ME' : (region.startsWith('af-') ? 'ZA' : (region.startsWith('sa-') ? 'SA' : 'none')))))))))))}-"
   - id: https_requests
     unit: request
-    quantity: "usage.requests_per_month"
+    quantity: "usage.requests_per_month * (has(usage.viewer_share_home) ? usage.viewer_share_home : 1.0)"
     usage_keys: [requests_per_month]
+    optional_usage_keys: [viewer_share_home]
     price:
       service: AmazonCloudFront
       filters:
         productFamily: Request
         requestType: CloudFront-Request-Tier2
+        usagetype_prefix: "${(region.startsWith('ap-northeast-1') || region.startsWith('ap-northeast-3') ? 'JP' : (region.startsWith('ap-southeast-2') || region.startsWith('ap-southeast-4') || region.startsWith('ap-southeast-6') ? 'AU' : (region.startsWith('ap-south-') ? 'IN' : (region.startsWith('ap-') ? 'AP' : (region.startsWith('us-gov-') ? 'none' : (region.startsWith('us-') ? 'US' : (region.startsWith('ca-') ? 'CA' : (region.startsWith('eu-') ? 'EU' : (region.startsWith('me-') || region.startsWith('il-') ? 'ME' : (region.startsWith('af-') ? 'ZA' : (region.startsWith('sa-') ? 'SA' : 'none')))))))))))}-"
+  # Uploads and request bodies that CloudFront forwards to the origin (POST, PUT). Fetches
+  # from the origin to the edge are free from AWS origins and are not this charge.
+  - id: data_to_origin
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_to_origin_per_month * (has(usage.viewer_share_home) ? usage.viewer_share_home : 1.0) / unit_bytes"
+    usage_keys: [bytes_to_origin_per_month]
+    optional_usage_keys: [viewer_share_home]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront to Origin
+        usagetype_prefix: "${(region.startsWith('ap-northeast-1') || region.startsWith('ap-northeast-3') ? 'JP' : (region.startsWith('ap-southeast-2') || region.startsWith('ap-southeast-4') || region.startsWith('ap-southeast-6') ? 'AU' : (region.startsWith('ap-south-') ? 'IN' : (region.startsWith('ap-') ? 'AP' : (region.startsWith('us-gov-') ? 'none' : (region.startsWith('us-') ? 'US' : (region.startsWith('ca-') ? 'CA' : (region.startsWith('eu-') ? 'EU' : (region.startsWith('me-') || region.startsWith('il-') ? 'ME' : (region.startsWith('af-') ? 'ZA' : (region.startsWith('sa-') ? 'SA' : 'none')))))))))))}-"
+  # Viewers in United States.
+  - id: data_out_united_states
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month * usage.viewer_share_united_states / unit_bytes"
+    usage_keys: [bytes_out_per_month, viewer_share_united_states]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront Outbound
+        usagetype: US-DataTransfer-Out-Bytes
+  - id: https_requests_united_states
+    unit: request
+    quantity: "usage.requests_per_month * usage.viewer_share_united_states"
+    usage_keys: [requests_per_month, viewer_share_united_states]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Request
+        requestType: CloudFront-Request-Tier2
+        usagetype: US-Requests-Tier2-HTTPS
+  - id: data_to_origin_united_states
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_united_states / unit_bytes"
+    usage_keys: [bytes_to_origin_per_month, viewer_share_united_states]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront to Origin
+        usagetype: US-DataTransfer-Out-OBytes
+  # Viewers in Canada.
+  - id: data_out_canada
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month * usage.viewer_share_canada / unit_bytes"
+    usage_keys: [bytes_out_per_month, viewer_share_canada]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront Outbound
+        usagetype: CA-DataTransfer-Out-Bytes
+  - id: https_requests_canada
+    unit: request
+    quantity: "usage.requests_per_month * usage.viewer_share_canada"
+    usage_keys: [requests_per_month, viewer_share_canada]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Request
+        requestType: CloudFront-Request-Tier2
+        usagetype: CA-Requests-Tier2-HTTPS
+  - id: data_to_origin_canada
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_canada / unit_bytes"
+    usage_keys: [bytes_to_origin_per_month, viewer_share_canada]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront to Origin
+        usagetype: CA-DataTransfer-Out-OBytes
+  # Viewers in Europe.
+  - id: data_out_europe
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month * usage.viewer_share_europe / unit_bytes"
+    usage_keys: [bytes_out_per_month, viewer_share_europe]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront Outbound
+        usagetype: EU-DataTransfer-Out-Bytes
+  - id: https_requests_europe
+    unit: request
+    quantity: "usage.requests_per_month * usage.viewer_share_europe"
+    usage_keys: [requests_per_month, viewer_share_europe]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Request
+        requestType: CloudFront-Request-Tier2
+        usagetype: EU-Requests-Tier2-HTTPS
+  - id: data_to_origin_europe
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_europe / unit_bytes"
+    usage_keys: [bytes_to_origin_per_month, viewer_share_europe]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront to Origin
+        usagetype: EU-DataTransfer-Out-OBytes
+  # Viewers in India.
+  - id: data_out_india
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month * usage.viewer_share_india / unit_bytes"
+    usage_keys: [bytes_out_per_month, viewer_share_india]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront Outbound
+        usagetype: IN-DataTransfer-Out-Bytes
+  - id: https_requests_india
+    unit: request
+    quantity: "usage.requests_per_month * usage.viewer_share_india"
+    usage_keys: [requests_per_month, viewer_share_india]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Request
+        requestType: CloudFront-Request-Tier2
+        usagetype: IN-Requests-Tier2-HTTPS
+  - id: data_to_origin_india
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_india / unit_bytes"
+    usage_keys: [bytes_to_origin_per_month, viewer_share_india]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront to Origin
+        usagetype: IN-DataTransfer-Out-OBytes
+  # Viewers in Japan.
+  - id: data_out_japan
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month * usage.viewer_share_japan / unit_bytes"
+    usage_keys: [bytes_out_per_month, viewer_share_japan]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront Outbound
+        usagetype: JP-DataTransfer-Out-Bytes
+  - id: https_requests_japan
+    unit: request
+    quantity: "usage.requests_per_month * usage.viewer_share_japan"
+    usage_keys: [requests_per_month, viewer_share_japan]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Request
+        requestType: CloudFront-Request-Tier2
+        usagetype: JP-Requests-Tier2-HTTPS
+  - id: data_to_origin_japan
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_japan / unit_bytes"
+    usage_keys: [bytes_to_origin_per_month, viewer_share_japan]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront to Origin
+        usagetype: JP-DataTransfer-Out-OBytes
+  # Viewers in Australia.
+  - id: data_out_australia
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month * usage.viewer_share_australia / unit_bytes"
+    usage_keys: [bytes_out_per_month, viewer_share_australia]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront Outbound
+        usagetype: AU-DataTransfer-Out-Bytes
+  - id: https_requests_australia
+    unit: request
+    quantity: "usage.requests_per_month * usage.viewer_share_australia"
+    usage_keys: [requests_per_month, viewer_share_australia]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Request
+        requestType: CloudFront-Request-Tier2
+        usagetype: AU-Requests-Tier2-HTTPS
+  - id: data_to_origin_australia
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_australia / unit_bytes"
+    usage_keys: [bytes_to_origin_per_month, viewer_share_australia]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront to Origin
+        usagetype: AU-DataTransfer-Out-OBytes
+  # Viewers in Asia Pacific.
+  - id: data_out_asia_pacific
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month * usage.viewer_share_asia_pacific / unit_bytes"
+    usage_keys: [bytes_out_per_month, viewer_share_asia_pacific]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront Outbound
+        usagetype: AP-DataTransfer-Out-Bytes
+  - id: https_requests_asia_pacific
+    unit: request
+    quantity: "usage.requests_per_month * usage.viewer_share_asia_pacific"
+    usage_keys: [requests_per_month, viewer_share_asia_pacific]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Request
+        requestType: CloudFront-Request-Tier2
+        usagetype: AP-Requests-Tier2-HTTPS
+  - id: data_to_origin_asia_pacific
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_asia_pacific / unit_bytes"
+    usage_keys: [bytes_to_origin_per_month, viewer_share_asia_pacific]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront to Origin
+        usagetype: AP-DataTransfer-Out-OBytes
+  # Viewers in Middle East.
+  - id: data_out_middle_east
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month * usage.viewer_share_middle_east / unit_bytes"
+    usage_keys: [bytes_out_per_month, viewer_share_middle_east]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront Outbound
+        usagetype: ME-DataTransfer-Out-Bytes
+  - id: https_requests_middle_east
+    unit: request
+    quantity: "usage.requests_per_month * usage.viewer_share_middle_east"
+    usage_keys: [requests_per_month, viewer_share_middle_east]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Request
+        requestType: CloudFront-Request-Tier2
+        usagetype: ME-Requests-Tier2-HTTPS
+  - id: data_to_origin_middle_east
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_middle_east / unit_bytes"
+    usage_keys: [bytes_to_origin_per_month, viewer_share_middle_east]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront to Origin
+        usagetype: ME-DataTransfer-Out-OBytes
+  # Viewers in South Africa.
+  - id: data_out_south_africa
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month * usage.viewer_share_south_africa / unit_bytes"
+    usage_keys: [bytes_out_per_month, viewer_share_south_africa]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront Outbound
+        usagetype: ZA-DataTransfer-Out-Bytes
+  - id: https_requests_south_africa
+    unit: request
+    quantity: "usage.requests_per_month * usage.viewer_share_south_africa"
+    usage_keys: [requests_per_month, viewer_share_south_africa]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Request
+        requestType: CloudFront-Request-Tier2
+        usagetype: ZA-Requests-Tier2-HTTPS
+  - id: data_to_origin_south_africa
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_south_africa / unit_bytes"
+    usage_keys: [bytes_to_origin_per_month, viewer_share_south_africa]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront to Origin
+        usagetype: ZA-DataTransfer-Out-OBytes
+  # Viewers in South America.
+  - id: data_out_south_america
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month * usage.viewer_share_south_america / unit_bytes"
+    usage_keys: [bytes_out_per_month, viewer_share_south_america]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront Outbound
+        usagetype: SA-DataTransfer-Out-Bytes
+  - id: https_requests_south_america
+    unit: request
+    quantity: "usage.requests_per_month * usage.viewer_share_south_america"
+    usage_keys: [requests_per_month, viewer_share_south_america]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Request
+        requestType: CloudFront-Request-Tier2
+        usagetype: SA-Requests-Tier2-HTTPS
+  - id: data_to_origin_south_america
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_south_america / unit_bytes"
+    usage_keys: [bytes_to_origin_per_month, viewer_share_south_america]
+    skip_without_usage: true
+    price:
+      service: AmazonCloudFront
+      filters:
+        productFamily: Data Transfer
+        transferType: CloudFront to Origin
+        usagetype: SA-DataTransfer-Out-OBytes

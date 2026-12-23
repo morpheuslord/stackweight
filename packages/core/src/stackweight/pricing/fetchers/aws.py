@@ -27,9 +27,11 @@ went unpriced.
 
 CloudFront publishes its edge prices (data out to viewers, requests) in one ``aws-other`` file,
 one row per edge geography (``IN-DataTransfer-Out-Bytes`` for India), and its per-region files
-hold only Origin Shield and Lambda@Edge rows. Those edge rows are copied into each fetched
-region whose viewers that geography serves (ap-south-1 gets the India rows, us-east-1 the
-United States rows), so a distribution's lookup in its own region finds them.
+hold only Origin Shield and Lambda@Edge rows. Every geography's edge rows are copied into each
+fetched region that an edge geography serves, so a distribution finds them in its own region:
+the rows of the geography near the region (India for ap-south-1) for viewers there, and the
+others for viewers elsewhere (see :mod:`stackweight.pricing.edge`). The cost model picks a
+geography by the usage type's prefix. The always-free ``Global`` rows are not copied.
 
 Savings Plans offer files are not read yet; AWS savings plan prices are therefore not in
 snapshots built by this fetcher.
@@ -46,6 +48,7 @@ from typing import Final
 
 import httpx
 
+from stackweight.pricing.edge import VIEWER_GEOGRAPHIES, edge_geography
 from stackweight.pricing.errors import FetchError
 from stackweight.pricing.fetchers.base import RETRY_STATUSES, PoliteHttp, PriceRow, require_https
 from stackweight.pricing.fetchers.textlines import iter_lines
@@ -59,25 +62,7 @@ _SERVICE: Final = re.compile(r"^[A-Za-z0-9_.-]{1,100}$")
 _MAX_METADATA_LINES: Final = 20
 _CLOUDFRONT: Final = "AmazonCloudFront"
 _EDGE_FILE: Final = "aws-other"
-# Region prefix -> CloudFront edge geography code, the first part of the edge rows' usage
-# type. Longer prefixes are tried first; regions with no entry get no edge rows.
-_EDGE_GEOGRAPHY: Final = (
-    ("ap-northeast-1", "JP"),
-    ("ap-northeast-3", "JP"),
-    ("ap-southeast-2", "AU"),
-    ("ap-southeast-4", "AU"),
-    ("ap-southeast-6", "AU"),
-    ("ap-south-", "IN"),
-    ("ap-", "AP"),
-    ("us-gov-", ""),
-    ("us-", "US"),
-    ("ca-", "CA"),
-    ("eu-", "EU"),
-    ("me-", "ME"),
-    ("il-", "ME"),
-    ("af-", "ZA"),
-    ("sa-", "SA"),
-)
+_EDGE_CODES: Final = frozenset(VIEWER_GEOGRAPHIES.values())
 MAX_OFFER_BYTES: Final = 32 * 1024**3
 """The largest offer file read (32 GiB). Files are streamed, so this bounds time, not memory."""
 
@@ -187,14 +172,15 @@ class AwsBulkFetcher:
         if not edge:
             return
         keep_edge_file = regions is None or _EDGE_FILE in regions
-        codes = {region: edge_geography(region) for region in targets}
+        served = [region for region in targets if edge_geography(region)]
         for row in self._read_region(_CLOUDFRONT, _EDGE_FILE, edge[0]):
             if keep_edge_file:
                 yield row
             code = row.attributes.get("usagetype", "").split("-", 1)[0]
-            for region, wanted in codes.items():
-                if wanted and code == wanted:
-                    yield row.model_copy(update={"region": region})
+            if code not in _EDGE_CODES:
+                continue
+            for region in served:
+                yield row.model_copy(update={"region": region})
 
     def _region_files(self, service: str, regions: set[str] | None) -> list[tuple[str, str]]:
         url = f"{self._base}/offers/v1.0/aws/{service}/current/region_index.json"
@@ -236,18 +222,6 @@ class AwsBulkFetcher:
             except httpx.TransportError as exc:
                 msg = f"offer file for {service} in {region} was cut off"
                 raise FetchError(msg, resume_from=f"{service}/{region}") from exc
-
-
-def edge_geography(region: str) -> str:
-    """Return the CloudFront edge geography code for viewers near ``region``, or ``""``.
-
-    The codes are the first part of the usage type of CloudFront's edge price rows
-    (``IN-DataTransfer-Out-Bytes``); see the module docstring.
-    """
-    for prefix, code in _EDGE_GEOGRAPHY:
-        if region.startswith(prefix):
-            return code
-    return ""
 
 
 def _capped(chunks: Iterator[str], limit: int, service: str, region: str) -> Iterator[str]:

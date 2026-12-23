@@ -235,6 +235,7 @@ describe("definitions schema", () => {
       "time_profile",
       "usage",
       "version",
+      "viewers",
     ]);
   });
 });

@@ -27,6 +27,7 @@ from stackweight.load.schema import (
 )
 from stackweight.load.trace import TraceStore
 from stackweight.models.values import Unknown
+from stackweight.pricing.edge import check_viewers
 from stackweight.units import Every, per_second
 
 __all__ = ["HOURS_PER_DAY", "LoadInputs", "action_rates", "resolve_drivers", "resolve_peak_factor"]
@@ -53,6 +54,9 @@ class LoadInputs(BaseModel):
         scale: Multiplies every count driver except ``peak_factor``; used by sweeps and
             saturation search.
         time_profile: 24 hourly multipliers of average load, whose mean must be 1.0.
+        viewers: Where the users are, as a share per geography adding up to 1 (see
+            :attr:`~stackweight.load.schema.DefinitionDoc.viewers`); replaces the
+            definitions' own.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -61,10 +65,12 @@ class LoadInputs(BaseModel):
     peak_factor: Annotated[float, Field(gt=0, allow_inf_nan=False)] | None = None
     scale: Annotated[float, Field(gt=0, allow_inf_nan=False)] = 1.0
     time_profile: list[_NonNegative] | None = None
+    viewers: dict[str, _NonNegative] | None = None
 
     @model_validator(mode="after")
     def _profile(self) -> Self:
         check_time_profile(self.time_profile)
+        check_viewers(self.viewers)
         return self
 
 

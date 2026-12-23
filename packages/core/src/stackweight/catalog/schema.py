@@ -24,6 +24,7 @@ Numbers read from these names reach CEL as doubles; see :mod:`stackweight.expr.e
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Final, Literal, Self
@@ -109,6 +110,13 @@ class CostComponent(_Model):
         unit_bytes: Bytes in one unit, for byte quantities; exposed to CEL as ``unit_bytes``.
         quantity: CEL giving the monthly quantity in ``unit``.
         usage_keys: Usage figures the quantity reads; a component with any is a usage cost.
+            A missing figure is unknown, so the line item is unpriced and says which.
+        optional_usage_keys: Usage figures the expressions may read with ``has()``; a missing
+            one is simply absent. The estimate engine fills some of them itself (the
+            viewer shares by edge geography, for example).
+        skip_without_usage: Leave the component out, instead of unpriced, when any of its
+            ``usage_keys`` is not set: for charges only some stacks have, such as data a CDN
+            sends to the origin, or traffic from viewers in another edge geography.
         price: How to find the unit price in a price snapshot.
         when: CEL condition; the component is skipped when it is false.
         filters_checked: The day the price filters were last checked against a live price
@@ -120,11 +128,13 @@ class CostComponent(_Model):
     unit_bytes: int | None = Field(default=None, gt=0)
     quantity: str
     usage_keys: list[Key] = []
+    optional_usage_keys: list[Key] = []
+    skip_without_usage: bool = False
     price: PriceSelector
     when: str | None = None
     filters_checked: date | None = None
 
-    @field_validator("usage_keys")
+    @field_validator("usage_keys", "optional_usage_keys")
     @classmethod
     def _keys(cls, value: list[str]) -> list[str]:
         if len(set(value)) != len(value):
@@ -132,10 +142,24 @@ class CostComponent(_Model):
             raise ValueError(msg)
         return value
 
+    @model_validator(mode="after")
+    def _optional(self) -> Self:
+        if set(self.usage_keys) & set(self.optional_usage_keys):
+            msg = "a key is in both usage_keys and optional_usage_keys"
+            raise ValueError(msg)
+        if self.skip_without_usage and not self.usage_keys:
+            msg = "skip_without_usage needs usage_keys"
+            raise ValueError(msg)
+        return self
+
+    def missing_usage(self, figures: Mapping[str, object]) -> bool:
+        """Whether the component is left out because a figure it needs is not set."""
+        return self.skip_without_usage and any(k not in figures for k in self.usage_keys)
+
     @property
     def category(self) -> Literal["fixed", "usage"]:
         """``usage`` when the quantity depends on usage figures, otherwise ``fixed``."""
-        return "usage" if self.usage_keys else "fixed"
+        return "usage" if self.usage_keys or self.optional_usage_keys else "fixed"
 
 
 def _unique_component_ids(components: list[CostComponent]) -> list[CostComponent]:

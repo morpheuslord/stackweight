@@ -35,6 +35,10 @@
   dimension: bytes_out_per_s
   usage_key: bytes_out_per_month
   factor: SECONDS_PER_MONTH
+- type: azurerm_cdn_frontdoor_profile
+  dimension: bytes_in_per_s
+  usage_key: bytes_to_origin_per_month
+  factor: SECONDS_PER_MONTH
 - type: azurerm_private_dns_zone
   dimension: queries_per_s
   usage_key: queries_per_month

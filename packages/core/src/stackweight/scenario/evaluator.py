@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict
 
 from stackweight.benchmarks.source import BenchmarkSource
 from stackweight.catalog import Catalog
+from stackweight.estimate.derived import UsageContext, derive_usage
 from stackweight.estimate.engine import EstimateEngine
 from stackweight.estimate.memo import PricingMemo
 from stackweight.estimate.model import Estimate, LineItem, ResourceState, UsageMap
@@ -57,6 +58,7 @@ __all__ = [
     "evaluation_json",
     "input_hash",
     "merge_usage",
+    "usage_context",
 ]
 
 
@@ -123,6 +125,18 @@ def merge_usage(
     for address, keys in (by_hand or {}).items():
         merged.setdefault(address, {}).update(keys)
     return merged
+
+
+def usage_context(
+    scenario: Scenario,
+    definitions: CompiledDefinitions | None,
+) -> UsageContext:
+    """Return the settings for derived usage: the scenario's, else the definitions'."""
+    inputs = scenario.load_inputs
+    viewers = inputs.viewers
+    if viewers is None and definitions is not None:
+        viewers = definitions.doc.viewers
+    return UsageContext(viewers=viewers)
 
 
 # Rough share of the run time per stage, measured on the 500-resource synthetic stack: one
@@ -235,6 +249,7 @@ class Evaluator:
                 with_saturation=with_saturation,
                 on_step=step,
             )
+        context = usage_context(scenario, definitions)
         estimate = self._estimate.estimate(
             graph,
             merge_usage(load.usage_map() if load is not None else {}, usage),
@@ -242,6 +257,7 @@ class Evaluator:
             load.routing.flows if load is not None else (),
             excluded,
             on_resource=_stage(step, "pricing"),
+            context=context,
         )
         sweep: Sweep | None = None
         if load is not None and definitions is not None:
@@ -299,7 +315,11 @@ class Evaluator:
         loaded = with_definition_usage(
             usage_from_load(routed, graph, self._catalog), definitions, graph
         )
-        merged = merge_usage({a: dict(k) for a, k in loaded.items()}, usage)
+        merged = derive_usage(
+            graph,
+            merge_usage({a: dict(k) for a, k in loaded.items()}, usage),
+            usage_context(scenario, definitions),
+        )
         region = graph.region_of(address)
         found = class_attribute(resource)
         listed = (
@@ -344,6 +364,7 @@ class Evaluator:
         inputs = scenario.load_inputs
         basis = self._load.basis(graph, definitions, inputs, excluded)
         memo = PricingMemo()
+        context = usage_context(scenario, definitions)
 
         def at(scale: float) -> tuple[Decimal | None, dict[str, float], int]:
             scaled = inputs.model_copy(update={"scale": inputs.scale * scale})
@@ -355,6 +376,7 @@ class Evaluator:
                 flows,
                 excluded,
                 memo=memo,
+                context=context,
             )
             counts = estimate.coverage.counts
             unpriced = counts.get(ResourceState.UNPRICED, 0)

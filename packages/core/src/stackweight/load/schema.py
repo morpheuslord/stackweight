@@ -15,6 +15,7 @@ from typing import Annotated, Final, Literal, Self
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from stackweight.errors import StackweightError
+from stackweight.pricing.edge import check_viewers
 from stackweight.units import Every
 
 __all__ = [
@@ -294,6 +295,11 @@ class DefinitionDoc(_Model):
         usage: Usage figures for cost components the load cannot measure, such as bytes
             stored. A figure here replaces the load's figure for the same resource and key;
             it is not scaled by load sweeps.
+        viewers: Where the users are, as a share per geography (``united_states``,
+            ``europe``, ``india`` ... see :data:`~stackweight.pricing.edge.
+            VIEWER_GEOGRAPHIES`) adding up to 1. A CDN prices data out, requests and uploads
+            by the edge geography that serves each viewer. When not given, every viewer is
+            near the stack's region; a scenario can set its own.
     """
 
     version: Literal[1]
@@ -302,3 +308,4 @@ class DefinitionDoc(_Model):
     relations: list[RelationDef] = Field(default_factory=list)
     time_profile: Annotated[list[NonNegative] | None, AfterValidator(check_time_profile)] = None
     usage: list[UsageDef] = Field(default_factory=list)
+    viewers: Annotated[dict[str, NonNegative] | None, AfterValidator(check_viewers)] = None

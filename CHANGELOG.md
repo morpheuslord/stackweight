@@ -36,6 +36,16 @@ for Python packaging. The first development release is 1.0.0.dev1.
   `queue_message` (1 KiB each) have assumed defaults, so cross-zone transfer between app
   servers and a database or cache in another zone, and NAT processing of calls to managed
   services, are priced. Line items priced from an assumed size read it as an assumed input.
+- CloudFront prices the data it sends to the origin (uploads and request bodies, POST and
+  PUT), mapped from the bytes viewers send through a distribution: $0.160 per GB from India,
+  $0.020 from the United States and Europe. Azure Front Door prices its edge-to-origin
+  transfer the same way. The shop stack's 720 GB of uploads add $115.21 a month.
+- Where the users are: definitions (`viewers`) and scenarios (`load_inputs.viewers`) can give
+  the share of viewers per edge geography (`united_states`, `europe`, `india`, `japan` and
+  so on). CloudFront prices data out, requests and data sent to the origin per geography,
+  each on its own line; without the setting every viewer is near the stack's region, as
+  before. Snapshots now hold every geography's CloudFront edge prices in each region, so
+  download prices again to price viewers outside the region's own geography.
 - DynamoDB request units are counted from the item size and a relation's new `consistency`
   (`eventual` by default, `strong` or `transactional`): half a unit per 4 KB for an
   eventually consistent read, one for a strong read, one per 1 KB for a write, twice that in a

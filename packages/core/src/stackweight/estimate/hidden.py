@@ -47,7 +47,7 @@ from stackweight.estimate.inputs import (
     input_sources,
     usage_activation,
 )
-from stackweight.estimate.memo import PricingMemo, usage_key
+from stackweight.estimate.memo import FlowDecisionKey, PricingMemo, usage_key
 from stackweight.estimate.model import Flow, LineItem, UnpricedReason, UsageMap
 from stackweight.expr import ExpressionError
 from stackweight.models.resource import Resource
@@ -111,11 +111,19 @@ def hidden_components(
                 found = _resource_rule(rule, resource, graph, usage, prices)
                 memo.hidden[(rule.id, key)] = found
             out.extend(found)
-    region_zones = _region_zones(graph) if flows else {}
+    region_zones: Mapping[str, frozenset[str]] = {}
+    if flows:
+        if memo is None:
+            region_zones = _region_zones(graph)
+        else:
+            if memo.region_zones is None:
+                memo.region_zones = _region_zones(graph)
+            region_zones = memo.region_zones
     for flow in flows:
         if {flow.source, flow.target, flow.via} & excluded:
             continue
-        out.extend(_flow_rules(flow, graph, catalog, prices, region_zones))
+        decisions = memo.flow_decisions if memo is not None else None
+        out.extend(_flow_rules(flow, graph, catalog, prices, region_zones, decisions))
     return out
 
 
@@ -202,8 +210,16 @@ def _resource_rule(
         },
         "usage": usage_activation(usage.get(resource.address, {}), keys, resource.address),
     }
+    figures = usage.get(resource.address, {})
     return _run_rule(
-        rule, resource.address, resource.provider, region, activation, prices, resource
+        rule,
+        resource.address,
+        resource.provider,
+        region,
+        activation,
+        prices,
+        resource,
+        skip=frozenset(c.id for c in rule.components if c.missing_usage(figures)),
     )
 
 
@@ -213,6 +229,7 @@ def _flow_rules(
     catalog: Catalog,
     prices: PriceSource,
     region_zones: Mapping[str, frozenset[str]],
+    decisions: dict[FlowDecisionKey, tuple[bool, str | None]] | None = None,
 ) -> list[PricedComponent]:
     source = graph.resources.get(flow.source)
     target = graph.resources.get(flow.target)
@@ -271,6 +288,7 @@ def _flow_rules(
                     None,
                     flow,
                     share_assumed,
+                    decisions=decisions,
                 )
             )
     return out
@@ -284,6 +302,35 @@ def _rules_out(unless: str, condition: Mapping[str, Any]) -> bool:
         return False
 
 
+def _decide(rule: HiddenRule, activation: Mapping[str, Any]) -> tuple[bool, str | None]:
+    """Return whether the rule fires, or the reason it cannot be decided."""
+    condition = dict(activation)
+    unit_bytes = next((c.unit_bytes for c in rule.components if c.unit_bytes is not None), None)
+    if unit_bytes is not None:
+        # A condition may compare a byte figure in its components' unit.
+        condition["unit_bytes"] = unit_bytes
+    if rule.unless is not None and _rules_out(rule.unless, condition):
+        return False, None
+    try:
+        fires = cached_expression(rule.when).evaluate(condition)
+    except ExpressionError as exc:
+        return False, f"{UnpricedReason.EXPRESSION_FAILED.value}: {exc}"
+    if isinstance(fires, Unknown):
+        return False, f"{UnpricedReason.UNKNOWN_INPUT.value}: {fires.reason_text()}"
+    return fires is True, None
+
+
+def _bytes_blind(rule: HiddenRule) -> bool:
+    """Whether the rule's conditions ignore the flow's bytes, so a decision can be kept."""
+    try:
+        refs = cached_expression(rule.when).references
+        if rule.unless is not None:
+            refs = refs | cached_expression(rule.unless).references
+    except ExpressionError:
+        return False
+    return "flow.bytes_per_month" not in refs and "flow" not in refs
+
+
 def _run_rule(
     rule: HiddenRule,
     address: str,
@@ -294,26 +341,22 @@ def _run_rule(
     resource: Resource | None,
     flow: Flow | None = None,
     zone_assumed: bool = False,
+    skip: frozenset[str] = frozenset(),
+    decisions: dict[FlowDecisionKey, tuple[bool, str | None]] | None = None,
 ) -> list[PricedComponent]:
-    blocked: str | None = None
-    condition = dict(activation)
-    unit_bytes = next((c.unit_bytes for c in rule.components if c.unit_bytes is not None), None)
-    if unit_bytes is not None:
-        # A condition may compare a byte figure in its components' unit.
-        condition["unit_bytes"] = unit_bytes
-    if rule.unless is not None and _rules_out(rule.unless, condition):
+    key = (rule.id, flow.source, flow.target, flow.via, flow.assumed) if flow else None
+    decision = decisions.get(key) if decisions is not None and key is not None else None
+    if decision is None:
+        decision = _decide(rule, activation)
+        if decisions is not None and key is not None and _bytes_blind(rule):
+            decisions[key] = decision
+    fires, blocked = decision
+    if not fires and blocked is None:
         return []
-    try:
-        fires = cached_expression(rule.when).evaluate(condition)
-    except ExpressionError as exc:
-        blocked = f"{UnpricedReason.EXPRESSION_FAILED.value}: {exc}"
-    else:
-        if isinstance(fires, Unknown):
-            blocked = f"{UnpricedReason.UNKNOWN_INPUT.value}: {fires.reason_text()}"
-        elif fires is not True:
-            return []
     out: list[PricedComponent] = []
     for component in rule.components:
+        if component.id in skip:
+            continue
         try:
             refs = component_references(component) | cached_expression(rule.when).references
         except ExpressionError:

@@ -376,11 +376,16 @@ def _cf_routes() -> None:
 
 @respx.mock
 def test_cloudfront_edge_rows_are_copied_into_the_regions_they_serve():
-    """CloudFront edge prices sit in the aws-other file; each region gets its geography's."""
+    """CloudFront edge prices sit in the aws-other file; each region gets every geography's.
+
+    Viewers near the region use their own geography's rows, viewers elsewhere the others';
+    the always-free Global rows are not copied.
+    """
     _cf_routes()
     with httpx.Client() as client:
         rows = list(fetcher(client).fetch({"AmazonCloudFront"}, {"ap-south-1"}))
     assert sorted((r.region, r.sku) for r in rows) == [
+        ("ap-south-1", "GV2W.JRTCKXETXF"),
         ("ap-south-1", "SHLD.JRTCKXETXF"),
         ("ap-south-1", "XVZY.JRTCKXETXF"),
     ]
@@ -395,8 +400,8 @@ def test_cloudfront_every_region_keeps_the_edge_file_too():
     for r in rows:
         by_region.setdefault(r.region, set()).add(r.sku)
     assert by_region == {
-        "ap-south-1": {"SHLD.JRTCKXETXF", "XVZY.JRTCKXETXF"},
-        "us-east-1": {"GV2W.JRTCKXETXF"},
+        "ap-south-1": {"SHLD.JRTCKXETXF", "XVZY.JRTCKXETXF", "GV2W.JRTCKXETXF"},
+        "us-east-1": {"XVZY.JRTCKXETXF", "GV2W.JRTCKXETXF"},
         "aws-other": {"XVZY.JRTCKXETXF", "GV2W.JRTCKXETXF", "GLOB.JRTCKXETXF"},
     }
 

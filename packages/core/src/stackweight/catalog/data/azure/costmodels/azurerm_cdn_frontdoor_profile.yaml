@@ -1,4 +1,5 @@
-# azurerm_cdn_frontdoor_profile: the monthly base fee, requests and data out to clients.
+# azurerm_cdn_frontdoor_profile: the monthly base fee, requests, data out to clients and data
+# from the edge to the origin (uploads and request bodies).
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 # Price filters use the field names of the Azure Retail Prices API (service is serviceName).
 type: azurerm_cdn_frontdoor_profile
@@ -31,3 +32,16 @@ components:
       service: Azure Front Door Service
       filters:
         meterName: "${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Data Transfer Out"
+  # Data Front Door sends from the edge to the origin. The classic Front Door Service has its
+  # own, lower meter under the same name; productName keeps to Standard and Premium.
+  - id: data_to_origin
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_to_origin_per_month / unit_bytes"
+    usage_keys: [bytes_to_origin_per_month]
+    skip_without_usage: true
+    price:
+      service: Azure Front Door Service
+      filters:
+        productName: Azure Front Door
+        meterName: "${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Data Transfer In"

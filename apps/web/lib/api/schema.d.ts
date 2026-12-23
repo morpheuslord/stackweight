@@ -3227,6 +3227,9 @@ export interface components {
          *         scale: Multiplies every count driver except ``peak_factor``; used by sweeps and
          *             saturation search.
          *         time_profile: 24 hourly multipliers of average load, whose mean must be 1.0.
+         *         viewers: Where the users are, as a share per geography adding up to 1 (see
+         *             :attr:`~stackweight.load.schema.DefinitionDoc.viewers`); replaces the
+         *             definitions' own.
          */
         LoadInputs: {
             /** Driver Values */
@@ -3242,6 +3245,10 @@ export interface components {
             scale: number;
             /** Time Profile */
             time_profile?: components["schemas"]["_NonNegative"][] | null;
+            /** Viewers */
+            viewers?: {
+                [key: string]: components["schemas"]["_NonNegative"];
+            } | null;
         };
         /**
          * LoadResult

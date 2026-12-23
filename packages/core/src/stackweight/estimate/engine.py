@@ -27,7 +27,7 @@ from typing import Any
 from stackweight.catalog import Catalog
 from stackweight.catalog.activation import plain_attributes, plain_value, subnet_count
 from stackweight.catalog.expansions import cost_carrier
-from stackweight.catalog.schema import CostModel
+from stackweight.catalog.schema import CostComponent, CostModel
 from stackweight.estimate.account import AccountPricing
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.commitments import commitment_components
@@ -38,6 +38,7 @@ from stackweight.estimate.components import (
     price_component,
 )
 from stackweight.estimate.coverage import compute_coverage, compute_totals
+from stackweight.estimate.derived import UsageContext, derive_usage
 from stackweight.estimate.hidden import hidden_components
 from stackweight.estimate.inputs import (
     EstimateGraph,
@@ -134,6 +135,7 @@ class EstimateEngine:
         excluded: frozenset[str] = frozenset(),
         on_resource: Callable[[int, int], None] | None = None,
         memo: PricingMemo | None = None,
+        context: UsageContext | None = None,
     ) -> Estimate:
         """Estimate the monthly cost of ``graph``.
 
@@ -148,10 +150,13 @@ class EstimateEngine:
             memo: Parts priced by earlier estimates of the same graph and excluded
                 addresses (see :class:`~stackweight.estimate.memo.PricingMemo`); filled as
                 parts are priced.
+            context: Settings for the usage the engine derives before pricing (see
+                :mod:`stackweight.estimate.derived`); the defaults when ``None``.
 
         Returns:
             The estimate.
         """
+        usage = derive_usage(graph, usage, context or UsageContext())
         components: list[PricedComponent] = []
         states: dict[str, ResourceState] = {}
         reasons: dict[str, str] = {}
@@ -287,6 +292,8 @@ class EstimateEngine:
         }
         out: list[PricedComponent] = []
         for component in model.components:
+            if component.missing_usage(figures):
+                continue
             try:
                 refs = component_references(component)
             except ExpressionError:  # reported as an unpriced item by price_component
@@ -301,7 +308,7 @@ class EstimateEngine:
                 provider=resource.provider,
                 region=region if isinstance(region, str | Unknown) else _not_text(region),
                 activation=activation,
-                sources=input_sources(refs, resource),
+                sources=_present(input_sources(refs, resource), component, figures),
                 category="fixed",
             )
             priced = price_component(component, request, self._prices)
@@ -323,6 +330,16 @@ class EstimateEngine:
         if spec is None:
             return Unknown.of(f"no published size for {value} in {region}")
         return spec.model_dump()
+
+
+def _present(
+    sources: dict[str, Source], component: CostComponent, figures: Mapping[str, object]
+) -> dict[str, Source]:
+    """Leave out optional usage figures the resource does not have; they were not read."""
+    for key in component.optional_usage_keys:
+        if key not in figures:
+            sources.pop(f"usage.{key}", None)
+    return sources
 
 
 def _placement(value: str | None, attr: AttrValue) -> object:
