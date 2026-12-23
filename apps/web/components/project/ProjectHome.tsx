@@ -78,7 +78,12 @@ export function ProjectHome({ org, slug }: { org: string; slug: string }) {
                   scans.data?.length === 0 ? "No scans yet. Upload a stack or run the agent." : null
                 }
               >
-                <ScanHistory base={base} scans={scans.data ?? []} baselineId={p.latest_scan?.id} />
+                <ScanHistory
+                  base={base}
+                  scans={scans.data ?? []}
+                  baselineId={p.latest_scan?.id}
+                  project={p}
+                />
               </QueryState>
               <div className="flex flex-col gap-5">
                 <section

@@ -17,8 +17,8 @@ function secure(response: NextResponse, csp: string, https: boolean): NextRespon
  * Runs before every page.
  *
  * 1. Builds a Content-Security-Policy with a fresh nonce. The policy goes on the request too,
- *    which is how Next.js learns the nonce for its inline scripts. The definitions page also
- *    allows inline <style> elements for its code editor (see buildCsp).
+ *    which is how Next.js learns the nonce for its inline scripts. The definitions page and a
+ *    scan's files page also allow inline <style> elements for their code editor (see buildCsp).
  * 2. Sends a browser without a session cookie to sign-in before any signed-in screen renders.
  *    It only checks that the cookie exists; the API checks that it is valid on every request,
  *    and the app goes to sign-in when the API answers 401. Mock mode has no cookie to check.

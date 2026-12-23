@@ -5,6 +5,7 @@ const PAGES = [
   "/atlas-team/projects",
   "/atlas-team/p/dating-app/scans/scan_14",
   "/atlas-team/p/dating-app/definitions",
+  "/atlas-team/p/dating-app/scans/scan_12/files",
   "/atlas-team/p/dating-app/benchmarks",
   "/admin",
 ];
@@ -69,13 +70,21 @@ test("the skip link is the first stop and moves focus to the main content", asyn
   await expect(page).toHaveURL(/#main$/);
 });
 
-test("only the definitions page lets scripts add <style> elements", async ({ request }) => {
+test("only the code editor pages let scripts add <style> elements", async ({ request }) => {
   const styleElem = async (path: string) => {
     const csp = (await request.get(path)).headers()["content-security-policy"] ?? "";
     return /style-src-elem ([^;]+)/.exec(csp)?.[1] ?? "";
   };
   expect(await styleElem("/atlas-team/p/dating-app/definitions")).toContain("'unsafe-inline'");
-  for (const path of ["/sign-in", "/atlas-team/projects", "/atlas-team/p/dating-app/benchmarks"]) {
+  expect(await styleElem("/atlas-team/p/dating-app/scans/scan_12/files")).toContain(
+    "'unsafe-inline'",
+  );
+  for (const path of [
+    "/sign-in",
+    "/atlas-team/projects",
+    "/atlas-team/p/dating-app/benchmarks",
+    "/atlas-team/p/dating-app/scans/scan_14",
+  ]) {
     const value = await styleElem(path);
     expect(value, path).toMatch(/'nonce-[A-Za-z0-9+/=]+'/);
     expect(value, path).not.toContain("'unsafe-inline'");

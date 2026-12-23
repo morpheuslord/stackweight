@@ -9,7 +9,16 @@ import { useSettle } from "@/lib/motion";
 import { ScanHistory } from "./ScanHistory";
 
 /** Every scan of a project, newest first. */
-export function ScansScreen({ org, slug }: { org: string; slug: string }) {
+export function ScansScreen({
+  org,
+  slug,
+  compare = null,
+}: {
+  org: string;
+  slug: string;
+  /** A revision to compare with the scan it was edited from, from `?compare=`. */
+  compare?: string | null;
+}) {
   const project = useProject(org, slug);
   const scans = useScans(project.data?.id);
   const ref = useRef<HTMLElement>(null);
@@ -27,7 +36,12 @@ export function ScansScreen({ org, slug }: { org: string; slug: string }) {
         empty={scans.data?.length === 0 ? "No scans yet. Upload a stack or run the agent." : null}
       >
         <div data-settle>
-          <ScanHistory base={`/${org}/p/${slug}`} scans={scans.data ?? []} />
+          <ScanHistory
+            base={`/${org}/p/${slug}`}
+            scans={scans.data ?? []}
+            project={project.data}
+            compareId={compare}
+          />
         </div>
       </QueryState>
       <SheetFoot sheet="03b" title="Scans" extra={[{ k: "ref", v: slug }]} />

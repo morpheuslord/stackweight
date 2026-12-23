@@ -14,15 +14,16 @@ export interface CspOptions {
   /** Served over HTTPS: ask the browser to upgrade any http:// subresource. */
   https: boolean;
   /**
-   * Let scripts add <style> elements without the nonce. Only the definitions page sets this:
-   * its Monaco script editor writes theme and decoration rules into <style> elements it
-   * creates at run time and cannot give them a nonce. Scripts stay nonce-only.
+   * Let scripts add <style> elements without the nonce. Only the two code editor pages set
+   * this (the definitions page and a scan's files page): Monaco writes theme and decoration
+   * rules into <style> elements it creates at run time and cannot give them a nonce.
+   * Scripts stay nonce-only.
    */
   editorStyles?: boolean;
 }
 
-/** The definitions page, the one page whose script editor needs `editorStyles`. */
-export const EDITOR_PATH = /^\/[^/]+\/p\/[^/]+\/definitions\/?$/;
+/** The pages whose Monaco editor needs `editorStyles`: definitions and a scan's files. */
+export const EDITOR_PATH = /^\/[^/]+\/p\/[^/]+\/(?:definitions|scans\/[^/]+\/files)\/?$/;
 
 /** 128 random bits, base64, as the CSP specification recommends for a nonce. */
 export function newNonce(): string {

@@ -19,6 +19,7 @@ import {
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { useMemo } from "react";
+import { ScanMenu } from "@/components/project/ScanActions";
 import { Kbd } from "@/components/ui/Kbd";
 import { Logo } from "@/components/ui/Logo";
 import {
@@ -286,14 +287,23 @@ function ScanCrumb({ org, project, scan }: { org: string; project: string; scan:
   const short = scan.replace(/^scan_/, "");
   return (
     <>
-      <span className="font-medium text-ink" aria-current="page">
-        Scan {s ? `#${String(s.number)}` : short.length > 8 ? short.slice(0, 8) : short}
+      <span className="max-w-[28ch] truncate font-medium text-ink" aria-current="page">
+        {s ? s.label : `Scan ${short.length > 8 ? short.slice(0, 8) : short}`}
       </span>
       {s ? (
         <span className="crumb-pill">
           {s.stack_kind}
           {s.resource_count !== null ? ` · ${String(s.resource_count)} resources` : ""}
         </span>
+      ) : null}
+      {s && p.data ? (
+        <ScanMenu
+          base={`/${org}/p/${project}`}
+          project={p.data}
+          scan={s}
+          scans={scans.data}
+          compact
+        />
       ) : null}
     </>
   );

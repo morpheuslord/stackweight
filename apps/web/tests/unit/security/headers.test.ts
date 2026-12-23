@@ -37,7 +37,7 @@ describe("content security policy", () => {
     expect(dev.get("style-src")).toContain("'unsafe-inline'");
   });
 
-  it("lets only the definitions page add <style> elements without the nonce", () => {
+  it("lets only the code editor pages add <style> elements without the nonce", () => {
     const strict = directives(buildCsp({ nonce: "abc", dev: false, https: false }));
     expect(strict.get("style-src-elem")).toEqual(["'self'", "'nonce-abc'"]);
     const editor = directives(
@@ -50,11 +50,16 @@ describe("content security policy", () => {
     }
     expect(EDITOR_PATH.test("/atlas-team/p/prj_7f3a/definitions")).toBe(true);
     expect(EDITOR_PATH.test("/atlas-team/p/prj_7f3a/definitions/")).toBe(true);
+    expect(EDITOR_PATH.test("/atlas-team/p/prj_7f3a/scans/scan_12/files")).toBe(true);
     for (const path of [
       "/atlas-team/p/prj_7f3a",
       "/atlas-team/p/prj_7f3a/definitions/x",
       "/atlas-team/definitions",
       "/a/p/b/definitionsx",
+      "/a/p/b/scans/scan_12",
+      "/a/p/b/scans/files",
+      "/a/p/b/scans/x/y/files",
+      "/a/p/b/scans/x/filesx",
     ]) {
       expect(EDITOR_PATH.test(path)).toBe(false);
     }
@@ -98,14 +103,16 @@ describe("proxy", () => {
     expect(res.headers.get("Strict-Transport-Security")).toBeNull();
   });
 
-  it("allows inline <style> elements on the definitions page only", () => {
+  it("allows inline <style> elements on the code editor pages only", () => {
     const elem = (path: string) =>
       directives(
         proxy(new NextRequest(`http://sw.test${path}`)).headers.get("Content-Security-Policy") ??
           "",
       ).get("style-src-elem");
     expect(elem("/atlas-team/p/prj_7f3a/definitions")).toContain("'unsafe-inline'");
+    expect(elem("/atlas-team/p/prj_7f3a/scans/scan_12/files")).toContain("'unsafe-inline'");
     expect(elem("/atlas-team/p/prj_7f3a")).not.toContain("'unsafe-inline'");
+    expect(elem("/atlas-team/p/prj_7f3a/scans/scan_12")).not.toContain("'unsafe-inline'");
   });
 
   it("sends HSTS only when served over HTTPS", () => {

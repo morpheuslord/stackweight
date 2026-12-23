@@ -1,12 +1,14 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Bot, CircleAlert, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, Bot, CircleAlert, GitCompare, Upload } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { bottleneckBand } from "@/components/projects/ProjectTable";
 import { BandSwatch } from "@/components/ui/BandSwatch";
-import type { ScanSummary } from "@/lib/api/types";
+import type { Project, ScanSummary } from "@/lib/api/types";
 import { costTotal, money, percent } from "@/lib/format";
+import { ScanMenu } from "./ScanActions";
+import { CompareScansDialog } from "./CompareScans";
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", {
@@ -54,14 +56,23 @@ export function ScanHistory({
   scans,
   baselineId,
   filter = true,
+  project,
+  compareId,
 }: {
   base: string;
   scans: ScanSummary[];
   /** The scan the project's baseline figures come from. */
   baselineId?: string | undefined;
   filter?: boolean;
+  /** With the project, each row gets its menu (rename, edit files, delete). */
+  project?: Project | undefined;
+  /** A revision to compare with its parent when the table opens. */
+  compareId?: string | null | undefined;
 }) {
   const [source, setSource] = useState<Source>("all");
+  const [comparing, setComparing] = useState<string | null>(compareId ?? null);
+  const compared = scans.find((s) => s.id === comparing);
+  const comparedParent = compared ? scans.find((s) => s.id === compared.parent_id) : undefined;
   const shown = scans.filter((s) => source === "all" || s.source === source);
   return (
     <section aria-labelledby="scans-heading" className="sheet overflow-hidden" data-settle>
@@ -114,6 +125,11 @@ export function ScanHistory({
               </th>
               <th scope="col">First bottleneck</th>
               <th scope="col">When</th>
+              {project ? (
+                <th scope="col" className="w-10">
+                  <span className="sr-only">Actions</span>
+                </th>
+              ) : null}
             </tr>
           </thead>
           <tbody>
@@ -135,17 +151,18 @@ export function ScanHistory({
                     {s.status === "done" ? (
                       <Link
                         href={`${base}/scans/${s.id}`}
-                        aria-label={String(s.number)}
+                        aria-label={s.label}
                         className="font-semibold text-ink no-underline hover:underline"
                       >
-                        Scan <span className="fig">#{s.number}</span>
+                        <ScanName scan={s} />
                       </Link>
                     ) : (
                       <span className="font-semibold text-ink-2">
-                        Scan <span className="fig">#{s.number}</span>
+                        <ScanName scan={s} />
                       </span>
                     )}
                     <span className="mono block text-[11.5px] text-ink-3">
+                      {s.name ? `#${String(s.number)} · ` : ""}
                       {s.stack_kind}
                       {s.id === baselineId ? (
                         <>
@@ -154,6 +171,15 @@ export function ScanHistory({
                         </>
                       ) : null}
                     </span>
+                    {s.parent_id ? (
+                      <ParentNote
+                        scan={s}
+                        parent={scans.find((x) => x.id === s.parent_id)}
+                        onCompare={() => {
+                          setComparing(s.id);
+                        }}
+                      />
+                    ) : null}
                   </th>
                   <td>
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -226,12 +252,64 @@ export function ScanHistory({
                     </>
                   )}
                   <td className="whitespace-nowrap text-ink-2">{when(s.created_at)}</td>
+                  {project ? (
+                    <td className="text-right">
+                      <ScanMenu base={base} project={project} scan={s} scans={scans} compact />
+                    </td>
+                  ) : null}
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
+      {compared && comparedParent ? (
+        <CompareScansDialog
+          base={base}
+          scan={compared}
+          parent={comparedParent}
+          onClose={() => {
+            setComparing(null);
+          }}
+        />
+      ) : null}
     </section>
+  );
+}
+
+/** The scan's name, or "Scan #14" with the number in figures. */
+function ScanName({ scan }: { scan: ScanSummary }) {
+  return scan.name ? (
+    <span className="block max-w-[28ch] truncate">{scan.name}</span>
+  ) : (
+    <>
+      Scan <span className="fig">#{scan.number}</span>
+    </>
+  );
+}
+
+/** "Edited from Scan #3" with a button comparing the two, while the parent still exists. */
+function ParentNote({
+  scan,
+  parent,
+  onCompare,
+}: {
+  scan: ScanSummary;
+  parent: ScanSummary | undefined;
+  onCompare: () => void;
+}) {
+  if (!parent) return null;
+  return (
+    <span className="mt-0.5 flex items-center gap-1.5 text-caption text-ink-3">
+      Edited from {parent.label}
+      <button
+        type="button"
+        className="inline-flex items-center gap-1 rounded-[3px] font-medium text-ink underline-offset-2 hover:underline"
+        aria-label={`Compare ${scan.label} with ${parent.label}`}
+        onClick={onCompare}
+      >
+        <GitCompare aria-hidden size={12} /> Compare
+      </button>
+    </span>
   );
 }

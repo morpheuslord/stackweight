@@ -30,12 +30,21 @@ export const SCOPES: { id: AgentKeyScope; label: string; detail: string; short: 
     detail: "Let CI fail a build when cost or load crosses a limit. Read only, this project only.",
     short: "reads results",
   },
+  {
+    id: "scans.manage",
+    label: "Manage scans",
+    detail: "Rename and delete this project's scans from the command line. Nothing else.",
+    short: "manages scans",
+  },
 ];
 
-/** "sends scans and reads results", in the dialog's order. */
+/** "sends scans, reads results and manages scans", in the dialog's order. */
 export function describeScopes(scopes: AgentKeyScope[]): string {
   const parts = SCOPES.filter((s) => scopes.includes(s.id)).map((s) => s.short);
-  return parts.length ? parts.join(" and ") : "nothing";
+  if (!parts.length) return "nothing";
+  return parts.length === 1
+    ? (parts[0] ?? "")
+    : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1] ?? ""}`;
 }
 
 const inDays = (days: number) =>
