@@ -12,10 +12,10 @@ import json
 import secrets
 import time
 import uuid
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from datetime import UTC, datetime
 from types import TracebackType
-from typing import Self
+from typing import Final, Self
 
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -73,6 +73,35 @@ class _ScanAccepted(BaseModel):
 
     id: str
     status: str
+    web_url: str | None = None
+
+
+class ScanRow(BaseModel):
+    """A scan of the key's project, as ``GET /api/v1/projects/{id}/scans`` lists it.
+
+    Fields the server adds later are ignored, and fields an older server does not send are
+    optional, so the agent keeps working across versions.
+    """
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    id: str
+    number: int | None = None
+    name: str | None = None
+    display_name: str | None = None
+    status: str
+    source: str
+    stack_kind: str | None = None
+    stats: dict[str, int] = {}
+    created_at: datetime
+    parent_scan_id: str | None = None
+
+    @property
+    def label(self) -> str:
+        """The display name, or ``Scan #<number>``, or the id for an older server."""
+        if self.display_name:
+            return self.display_name
+        return f"Scan #{self.number}" if self.number is not None else self.id
 
 
 class SubmitResult(BaseModel):
@@ -81,6 +110,8 @@ class SubmitResult(BaseModel):
     Attributes:
         scan_id: Id of the new scan.
         scan_url: API URL of the scan, for following its status.
+        web_url: The scan's page in the web app, for people to open; ``None`` when the
+            server is too old to say.
         status: Status when accepted, normally ``queued``.
     """
 
@@ -88,6 +119,7 @@ class SubmitResult(BaseModel):
 
     scan_id: str
     scan_url: str
+    web_url: str | None = None
     status: str
 
 
@@ -216,8 +248,56 @@ class AgentClient:
         return SubmitResult(
             scan_id=accepted.id,
             scan_url=f"{self.config.base_url}/api/v1/scans/{accepted.id}",
+            web_url=_web_url(accepted.web_url),
             status=accepted.status,
         )
+
+    def list_scans(self) -> list[ScanRow]:
+        """Return the project's scans, newest first. The key needs ``results.read``.
+
+        Raises:
+            AgentError: The request failed or the answer was not understood.
+        """
+        response = self._request(
+            "GET", f"/api/v1/projects/{self.config.project_id}/scans", hints=_SCAN_HINTS
+        )
+        try:
+            body = json.loads(response.content)
+        except ValueError:
+            body = None
+        if not isinstance(body, list):
+            msg = f"the server's answer was not understood (HTTP {response.status_code})"
+            raise AgentError(msg, status=response.status_code)
+        try:
+            return [ScanRow.model_validate(row) for row in body]
+        except ValidationError:
+            msg = f"the server's answer was not understood (HTTP {response.status_code})"
+            raise AgentError(msg, status=response.status_code) from None
+
+    def rename_scan(self, scan_id: str, name: str | None) -> ScanRow:
+        """Set a scan's display name; ``None`` goes back to ``Scan #<number>``.
+
+        The key needs the ``scans.manage`` scope.
+
+        Raises:
+            AgentError: The id is not valid, or the request failed.
+        """
+        response = self._request(
+            "PATCH",
+            f"/api/v1/scans/{_scan_id(scan_id)}",
+            content=json.dumps({"name": name}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            hints=_SCAN_HINTS,
+        )
+        return _parse(ScanRow, response)
+
+    def delete_scan(self, scan_id: str) -> None:
+        """Delete a scan with its scenarios and results. The key needs ``scans.manage``.
+
+        Raises:
+            AgentError: The id is not valid, or the request failed.
+        """
+        self._request("DELETE", f"/api/v1/scans/{_scan_id(scan_id)}", hints=_SCAN_HINTS)
 
     def follow(
         self, scan_id: str, *, max_seconds: float = FOLLOW_SECONDS
@@ -270,6 +350,7 @@ class AgentClient:
         *,
         content: bytes | None = None,
         headers: dict[str, str] | None = None,
+        hints: Mapping[int, str] | None = None,
     ) -> httpx.Response:
         for attempt in range(MAX_RETRIES + 1):
             last = attempt == MAX_RETRIES
@@ -286,12 +367,12 @@ class AgentClient:
             if 200 <= response.status_code < 300:
                 return response
             if response.status_code not in _RETRY_STATUSES or last:
-                raise _status_error(response)
+                raise _status_error(response, hints)
             wait = _retry_after(response)
             if wait is None:
                 wait = _backoff(attempt)
             elif wait > MAX_RETRY_AFTER_SECONDS:
-                raise _status_error(response)
+                raise _status_error(response, hints)
             response.close()
             self._sleep(wait)
         raise AssertionError("unreachable")  # pragma: no cover
@@ -326,7 +407,34 @@ def _transport_error(exc: httpx.TransportError) -> AgentError:
     return AgentError(f"cannot reach the server: {reason}")
 
 
-def _status_error(response: httpx.Response) -> AgentError:
+_SCAN_HINTS: Final[Mapping[int, str]] = {
+    403: "the agent key may not do this; listing needs the results.read scope, renaming and "
+    "deleting need scans.manage",
+    404: "the scan was not found in this key's project; check the scan id",
+    422: "the server refused the request",
+}
+
+
+def _scan_id(value: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(value)
+    except ValueError:
+        raise AgentError(f"not a scan id: {value[:80]}") from None
+
+
+def _web_url(value: str | None) -> str | None:
+    """Keep the server's page address only when it is a plain http(s) URL."""
+    if value is None:
+        return None
+    text = value.strip()
+    if not text.startswith(("https://", "http://")) or not text.isprintable() or " " in text:
+        return None
+    return text[:2000]
+
+
+def _status_error(
+    response: httpx.Response, overrides: Mapping[int, str] | None = None
+) -> AgentError:
     status = response.status_code
     detail = _problem_detail(response)
     hints = {
@@ -336,6 +444,7 @@ def _status_error(response: httpx.Response) -> AgentError:
         413: "the parsed stack is larger than the server accepts",
         422: "the server rejected the parsed stack",
         429: "the server is limiting submissions from this key",
+        **(overrides or {}),
     }
     message = hints.get(status, f"the server answered {status}")
     if status == 429 and (wait := _retry_after(response)) is not None:

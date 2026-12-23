@@ -99,8 +99,14 @@ def stack_dir(tmp_path: Path) -> Path:
     return root
 
 
-def accepted() -> httpx.Response:
-    return httpx.Response(202, json={"id": SCAN, "status": "queued", "extra": 1})
+WEB = f"{URL}/acme/p/dating-app/scans/{SCAN}"
+
+
+def accepted(web_url: str | None = WEB) -> httpx.Response:
+    body: dict[str, object] = {"id": SCAN, "status": "queued", "extra": 1}
+    if web_url is not None:
+        body["web_url"] = web_url
+    return httpx.Response(202, json=body)
 
 
 def whoami_body(expires: datetime | None = None) -> dict[str, str]:
@@ -268,6 +274,7 @@ def test_submit_sends_gzip_with_plain_headers(tmp_path: Path) -> None:
     assert ParsedStack.model_validate(body).schema_version == "1.0"
     assert result.scan_id == SCAN
     assert result.scan_url == f"{URL}/api/v1/scans/{SCAN}"
+    assert result.web_url == WEB
 
 
 def test_payload_is_reproducible(tmp_path: Path) -> None:
@@ -434,14 +441,17 @@ def test_payload_contains_no_file_contents(tmp_path: Path, monkeypatch) -> None:
 
 
 @respx.mock
-def test_scan_prints_scan_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_scan_prints_the_web_page_not_the_api(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", KEY)
     assert run("login", "--url", URL, "--project", PROJECT).exit_code == 0
     respx.post(SUBMIT).mock(return_value=accepted())
     out = tmp_path / "sent.json"
     r = run("scan", str(stack_dir(tmp_path)), "--var", "env=prod", "--out", str(out))
     assert r.exit_code == 0, r.output
-    assert f"scan {SCAN} queued: {URL}/api/v1/scans/{SCAN}" in r.stdout
+    assert f"scan {SCAN} queued: {WEB}" in r.stdout
+    assert "/api/v1/" not in r.stdout
     assert out.is_file()
     assert KEY not in r.output
 
@@ -638,3 +648,131 @@ def test_event_text_has_percentage_and_time_left() -> None:
     )
     assert event_text(event) == "Load sweep: point 7 of 20, 35%, about 10 s left"
     assert event_text(ScanProgress(stage="done", message="ready", progress=1.0)) == "ready"
+
+
+@respx.mock
+@pytest.mark.parametrize("web_url", [None, "javascript:alert(1)", f"{URL}/x\x1b[2J"])
+def test_scan_without_a_usable_web_page_points_to_the_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, web_url: str | None
+) -> None:
+    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", KEY)
+    respx.post(SUBMIT).mock(return_value=accepted(web_url))
+    r = run("scan", str(stack_dir(tmp_path)), "--url", URL, "--project", PROJECT)
+    assert r.exit_code == 0, r.output
+    assert f"scan {SCAN} queued: open it from the project's Scans page" in r.stdout
+    assert "\x1b" not in r.stdout
+
+
+LIST = f"{URL}/api/v1/projects/{PROJECT}/scans"
+ONE = f"{URL}/api/v1/scans/{SCAN}"
+
+
+def scan_row(**kw: object) -> dict[str, object]:
+    return {
+        "id": SCAN,
+        "number": 4,
+        "name": None,
+        "display_name": "Scan #4",
+        "status": "done",
+        "source": "agent",
+        "stack_kind": "terraform",
+        "stats": {"resources": 12},
+        "created_at": "2026-12-23T09:00:00Z",
+        "parent_scan_id": None,
+        "future_field": 1,
+        **kw,
+    }
+
+
+@respx.mock
+def test_scans_list_prints_rows_and_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", KEY)
+    respx.get(LIST).mock(return_value=httpx.Response(200, json=[scan_row()]))
+    r = run("scans", "list", "--url", URL, "--project", PROJECT)
+    assert r.exit_code == 0, r.output
+    assert "#4  Scan #4  done  agent  12 resources  2026-12-23 09:00 UTC" in r.stdout
+    j = run("scans", "list", "--url", URL, "--project", PROJECT, "--json")
+    assert json.loads(j.stdout)[0]["number"] == 4
+
+
+@respx.mock
+def test_scans_list_without_results_scope_names_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", KEY)
+    respx.get(LIST).mock(
+        return_value=httpx.Response(403, json={"detail": "no", "code": "agent_key_scope_missing"})
+    )
+    r = run("scans", "list", "--url", URL, "--project", PROJECT)
+    assert r.exit_code == 3
+    assert "results.read" in r.stderr and "scans.manage" in r.stderr
+
+
+@respx.mock
+def test_scans_rename_by_number_and_reset(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", KEY)
+    respx.get(LIST).mock(return_value=httpx.Response(200, json=[scan_row()]))
+    route = respx.patch(ONE).mock(
+        return_value=httpx.Response(200, json=scan_row(name="nightly", display_name="nightly"))
+    )
+    r = run("scans", "rename", "#4", "  nightly ", "--url", URL, "--project", PROJECT)
+    assert r.exit_code == 0, r.output
+    assert json.loads(route.calls.last.request.content) == {"name": "nightly"}
+    assert f"renamed scan {SCAN}: nightly" in r.stdout
+    r = run("scans", "rename", SCAN, "--reset", "--url", URL, "--project", PROJECT)
+    assert r.exit_code == 0, r.output
+    assert json.loads(route.calls.last.request.content) == {"name": None}
+    assert run("scans", "rename", SCAN, "--url", URL, "--project", PROJECT).exit_code == 2
+
+
+@respx.mock
+def test_scans_rename_unknown_number_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", KEY)
+    respx.get(LIST).mock(return_value=httpx.Response(200, json=[scan_row()]))
+    r = run("scans", "rename", "9", "x", "--url", URL, "--project", PROJECT)
+    assert r.exit_code == 3
+    assert "no scan #9" in r.stderr
+
+
+def test_scans_rename_refuses_a_bad_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", KEY)
+    r = run("scans", "rename", "../x", "y", "--url", URL, "--project", PROJECT)
+    assert r.exit_code == 3
+    assert "not a scan id" in r.stderr
+
+
+@respx.mock
+def test_scans_delete_needs_yes_outside_a_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", KEY)
+    route = respx.delete(ONE).mock(return_value=httpx.Response(204))
+    r = run("scans", "delete", SCAN, "--url", URL, "--project", PROJECT)
+    assert r.exit_code == 2 and "--yes" in r.stderr
+    assert not route.called
+    r = run("scans", "delete", SCAN, "--yes", "--url", URL, "--project", PROJECT)
+    assert r.exit_code == 0, r.output
+    assert route.called and f"deleted scan {SCAN}" in r.stdout
+
+
+@respx.mock
+def test_scans_delete_asks_on_a_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", KEY)
+    monkeypatch.setattr("stackweight.cli.agent_cmd._interactive", lambda: True)
+    respx.get(LIST).mock(return_value=httpx.Response(200, json=[scan_row()]))
+    route = respx.delete(ONE).mock(return_value=httpx.Response(204))
+    r = run("scans", "delete", "4", "--url", URL, "--project", PROJECT, input="n\n")
+    assert r.exit_code == 0 and "nothing was deleted" in r.stdout
+    assert not route.called
+    r = run("scans", "delete", "4", "--url", URL, "--project", PROJECT, input="y\n")
+    assert r.exit_code == 0, r.output
+    assert "Delete Scan #4" in r.stdout and route.called
+
+
+@respx.mock
+def test_scans_delete_without_scope_explains(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", KEY)
+    respx.delete(ONE).mock(
+        return_value=httpx.Response(
+            403, json={"detail": "This agent key's scopes do not allow this action."}
+        )
+    )
+    r = run("scans", "delete", SCAN, "-y", "--url", URL, "--project", PROJECT)
+    assert r.exit_code == 3
+    assert "scans.manage" in r.stderr

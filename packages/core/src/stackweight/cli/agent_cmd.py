@@ -16,6 +16,7 @@ from stackweight.cli.agent_client import (
     AgentClient,
     AgentError,
     ScanProgress,
+    ScanRow,
     SubmitResult,
     encode_payload,
 )
@@ -200,7 +201,8 @@ def scan_cmd(
         with _client(config) as client:
             result = client.submit(stack)
             typer.echo(f"sent {summary}")
-            typer.echo(f"scan {result.scan_id} {result.status}: {result.scan_url}")
+            where = result.web_url or "open it from the project's Scans page"
+            typer.echo(f"scan {result.scan_id} {result.status}: {where}")
             if wait:
                 _wait(client, result, quiet=quiet)
     except AgentConfigError as exc:
@@ -303,3 +305,144 @@ def status_cmd(
 
 
 agent_app.command("whoami", hidden=True)(status_cmd)
+
+scans_app = typer.Typer(
+    help="List, rename and delete the project's scans, as the agent key's scopes allow.",
+    no_args_is_help=True,
+)
+agent_app.add_typer(scans_app, name="scans")
+
+
+def _config(
+    project: str | None, url: str | None, ca: Path | None, http: bool | None
+) -> AgentConfig:
+    try:
+        return resolve_config(url=url, project_id=project, ca_bundle=ca, allow_http=http)
+    except AgentConfigError as exc:
+        raise _fail(str(exc), EXIT_CONFIG_ERROR) from None
+
+
+def _resolve_scan(client: AgentClient, ref: str) -> ScanRow | str:
+    """Return the scan an id or a number (``4`` or ``#4``) names; an id is used as it is."""
+    text = ref.strip().removeprefix("#")
+    if not text.isdigit():
+        return ref.strip()
+    number = int(text)
+    for row in client.list_scans():
+        if row.number == number:
+            return row
+    raise AgentError(f"the project has no scan #{number}")
+
+
+def _scan_line(row: ScanRow) -> str:
+    resources = row.stats.get("resources")
+    parts = [
+        f"#{row.number}" if row.number is not None else "-",
+        row.label,
+        row.status,
+        row.source,
+        f"{resources} resources" if resources is not None else "",
+        row.created_at.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC"),
+        row.id,
+    ]
+    return "  ".join(p for p in parts if p)
+
+
+@scans_app.command("list")
+def scans_list_cmd(
+    project: Project = None,
+    url: Url = None,
+    ca_bundle: CaBundle = None,
+    allow_http: AllowHttp = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Print the scans as JSON.")] = False,
+) -> None:
+    """List the project's scans, newest first. The key needs the results.read scope."""
+    config = _config(project, url, ca_bundle, allow_http)
+    try:
+        with _client(config) as client:
+            rows = client.list_scans()
+    except AgentConfigError as exc:
+        raise _fail(str(exc), EXIT_CONFIG_ERROR) from None
+    except AgentError as exc:
+        raise _fail(str(exc), EXIT_SERVER_ERROR) from None
+    if as_json:
+        typer.echo(json.dumps([r.model_dump(mode="json") for r in rows], indent=2))
+        return
+    if not rows:
+        typer.echo("no scans yet")
+        return
+    for row in rows:
+        typer.echo(_scan_line(row))
+
+
+ScanRef = Annotated[
+    str,
+    typer.Argument(help="Scan id, or its number in the project (4 or #4; needs results.read)."),
+]
+
+
+@scans_app.command("rename")
+def scans_rename_cmd(
+    scan: ScanRef,
+    name: Annotated[
+        str | None, typer.Argument(help="New display name.", show_default=False)
+    ] = None,
+    reset: Annotated[
+        bool, typer.Option("--reset", help="Remove the name, so it shows as Scan #<number>.")
+    ] = False,
+    project: Project = None,
+    url: Url = None,
+    ca_bundle: CaBundle = None,
+    allow_http: AllowHttp = None,
+) -> None:
+    """Rename a scan. The key needs the scans.manage scope."""
+    if (name is None or not name.strip()) and not reset:
+        raise _fail("give a new name, or --reset to remove it", EXIT_CONFIG_ERROR)
+    if name is not None and len(name.strip()) > 200:
+        raise _fail("the name is longer than 200 characters", EXIT_CONFIG_ERROR)
+    config = _config(project, url, ca_bundle, allow_http)
+    try:
+        with _client(config) as client:
+            target = _resolve_scan(client, scan)
+            scan_id = target.id if isinstance(target, ScanRow) else target
+            row = client.rename_scan(scan_id, None if reset else (name or "").strip())
+    except AgentConfigError as exc:
+        raise _fail(str(exc), EXIT_CONFIG_ERROR) from None
+    except AgentError as exc:
+        raise _fail(str(exc), EXIT_SERVER_ERROR) from None
+    typer.echo(f"renamed scan {row.id}: {row.label}")
+
+
+@scans_app.command("delete")
+def scans_delete_cmd(
+    scan: ScanRef,
+    yes: Annotated[
+        bool, typer.Option("--yes", "-y", help="Delete without asking; needed outside a terminal.")
+    ] = False,
+    project: Project = None,
+    url: Url = None,
+    ca_bundle: CaBundle = None,
+    allow_http: AllowHttp = None,
+) -> None:
+    """Delete a scan with its scenarios and results. The key needs the scans.manage scope.
+
+    This cannot be undone. Scans edited from it are kept.
+    """
+    config = _config(project, url, ca_bundle, allow_http)
+    try:
+        with _client(config) as client:
+            target = _resolve_scan(client, scan)
+            scan_id = target.id if isinstance(target, ScanRow) else target
+            shown = target.label if isinstance(target, ScanRow) else scan_id
+            if not yes:
+                if not _interactive():
+                    raise _fail("pass --yes to delete without a terminal", EXIT_CONFIG_ERROR)
+                if not typer.confirm(f"Delete {shown} with its scenarios and results?"):
+                    typer.echo("nothing was deleted")
+                    return
+            client.delete_scan(scan_id)
+    except AgentConfigError as exc:
+        raise _fail(str(exc), EXIT_CONFIG_ERROR) from None
+    except AgentError as exc:
+        raise _fail(str(exc), EXIT_SERVER_ERROR) from None
+    typer.echo(f"deleted scan {scan_id}")
