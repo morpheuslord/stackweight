@@ -2,11 +2,8 @@
 
 One row at most, holding the provider, model, base URL and the sealed API key.
 
-NOTE FOR MERGING: this revision was written on top of 0004. If 0005 exists on main, set
-``down_revision`` to "0005".
-
 Revision ID: 0006
-Revises: 0004
+Revises: 0005
 Create Date: 2026-12-23 12:00:00.000000
 """
 
@@ -16,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0006"
-down_revision: str | None = "0004"
+down_revision: str | None = "0005"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
