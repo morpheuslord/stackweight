@@ -12,7 +12,13 @@ import { Ring } from "@/components/ui/Ring";
 import { SheetFoot } from "@/components/ui/TitleBlock";
 import { useProject } from "@/lib/api/hooks/projects";
 import { useCreateScenario, useEvaluation, useScenarios, useUnknowns } from "@/lib/api/hooks/scans";
-import type { Scenario, ScenarioInput, UnknownGroupReason, UnknownItem } from "@/lib/api/types";
+import type {
+  Scenario,
+  ScenarioInput,
+  UnknownGroupReason,
+  UnknownItem,
+  UnpricedNote,
+} from "@/lib/api/types";
 import { costTotal, count, percent, signedMoney } from "@/lib/format";
 import { useSettle } from "@/lib/motion";
 import { toast } from "@/lib/toast";
@@ -134,10 +140,15 @@ export function CoverageScreen({ org, slug }: { org: string; slug: string }) {
       {p?.latest_scan ? (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="flex min-w-0 flex-col gap-6">
+            {b?.unpriced_notes.length ? <WhyUnpriced notes={b.unpriced_notes} /> : null}
             <QueryState
               query={unknowns}
               what="the coverage list"
-              empty={items.length === 0 ? "Everything in this scan is priced from code." : null}
+              empty={
+                items.length === 0 && !b?.unpriced_notes.length
+                  ? "Everything in this scan is priced from code."
+                  : null
+              }
             >
               {GROUPS.map((g) => {
                 const group = items.filter((i) => i.group === g.key);
@@ -269,6 +280,43 @@ export function CoverageScreen({ org, slug }: { org: string; slug: string }) {
       ) : null}
       <SheetFoot sheet="10" title="Coverage" extra={[{ k: "ref", v: slug }]} />
     </main>
+  );
+}
+
+/**
+ * Why each unpriced item has no price, from the latest estimate. Items with the same reason
+ * share one row, so three instances missing the same usage figure read as one line.
+ */
+export function WhyUnpriced({ notes }: { notes: UnpricedNote[] }) {
+  const groups = new Map<string, UnpricedNote[]>();
+  for (const n of notes) groups.set(n.message, [...(groups.get(n.message) ?? []), n]);
+  return (
+    <section aria-labelledby="cov-why" data-settle>
+      <div className="mb-2.5 flex items-center gap-2">
+        <h2 id="cov-why" className="text-[14.5px] font-semibold">
+          Why some items have no price
+        </h2>
+        <Badge tone="mid">{notes.length}</Badge>
+        <span className="flex-1" />
+        <span className="text-caption text-ink-3">Left out of the total</span>
+      </div>
+      <ul className="sheet divide-y divide-line overflow-hidden">
+        {[...groups.entries()].map(([message, group]) => (
+          <li key={message} className="px-[18px] py-3">
+            <p className="text-control text-ink">{message}</p>
+            <p className="mt-1 font-mono text-[11.5px] break-all text-ink-3">
+              {group
+                .map((n) =>
+                  n.component_id
+                    ? `${n.address} · ${n.component_id.replaceAll("_", " ")}`
+                    : n.address,
+                )
+                .join(", ")}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -1,13 +1,24 @@
-import type { LineItem } from "@/lib/api/types";
+import type { LineItem, UnpricedNote } from "@/lib/api/types";
 import { costTotal, money } from "@/lib/format";
 import { SourceBadge } from "./SourceBadge";
 
-/** Cost line items of one resource; hidden-cost items say so. */
-export function LineItems({ items }: { items: LineItem[] }) {
+/** The plain sentence for an unpriced item, or its engine reason when the server gave none. */
+export function whyText(item: LineItem): string | null {
+  if (item.why) return item.why;
+  return item.reason ? item.reason.replaceAll("_", " ") : null;
+}
+
+/**
+ * Cost line items of one resource; hidden-cost items say so, and each unpriced item says why
+ * in a plain sentence. `note` explains a resource with no line items at all.
+ */
+export function LineItems({ items, note }: { items: LineItem[]; note?: UnpricedNote | null }) {
   if (!items.length)
     return (
       <p className="text-caption text-ink-3">
-        No cost lines. The cost sits in the parent resource.
+        {note
+          ? `Not priced. ${note.message}`
+          : "No cost lines. The cost sits in the parent resource."}
       </p>
     );
   const total = costTotal(
@@ -34,8 +45,8 @@ export function LineItems({ items }: { items: LineItem[] }) {
             <td className="py-1.5">
               {i.description}{" "}
               {i.category === "hidden" ? <SourceBadge source="hidden" reason={i.rule_id} /> : null}
-              {i.reason ? (
-                <span className="block text-ink-3">{i.reason.replaceAll("_", " ")}</span>
+              {i.monthly === null && whyText(i) ? (
+                <span className="block text-ink-3">{whyText(i)}</span>
               ) : null}
             </td>
             <td className={`tnum py-1.5 text-right ${i.monthly === null ? "text-ink-3" : ""}`}>

@@ -144,6 +144,14 @@ describe("evaluation", () => {
     expect(evaluation.estimate.line_items[1]).toMatchObject({ state: "unpriced", monthly: null });
   });
 
+  it("puts the server's plain reason on each unpriced line item", () => {
+    expect(evaluation.estimate.line_items[0]?.why).toBeNull();
+    expect(evaluation.estimate.line_items[1]?.why).toBe(
+      "Needs a usage figure to be priced: bytes per month.",
+    );
+    expect(evaluation.estimate.unpriced_notes.map((n) => n.code)).toEqual(["usage_not_set"]);
+  });
+
   it("counts coverage and lists hidden costs", () => {
     expect(evaluation.estimate.coverage).toMatchObject({ unpriced: 1, total: 2, score: 0.5 });
     expect(evaluation.estimate.hidden).toEqual([
@@ -176,10 +184,13 @@ describe("compare", () => {
           { key: "aws_db_instance.main", base_usd: "70", other_usd: "120", delta_usd: "50" },
         ],
         state_changes: {},
+        base_unpriced: 0,
+        other_unpriced: 2,
       },
       { base: "Baseline", other: "Bigger database" },
     );
     expect(c.other.total_monthly).toBe(150);
+    expect(c.other.unpriced).toBe(2);
     expect(c.resources).toEqual([
       { address: "aws_db_instance.main", cost_delta: 50, utilisation_delta: null },
     ]);
@@ -190,6 +201,7 @@ describe("compare", () => {
     const b = toEvaluation(evaluationOut("150", "120"), "b", 1);
     const c = diffEvaluations(a, b, { base: "A", other: "B" });
     expect(c.base.total_monthly).toBe(100);
+    expect(c.base.unpriced).toBe(1);
     expect(c.resources).toEqual([
       { address: "aws_db_instance.main", cost_delta: 50, utilisation_delta: null },
     ]);

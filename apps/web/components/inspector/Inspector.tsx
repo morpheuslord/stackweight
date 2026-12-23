@@ -269,7 +269,12 @@ export const Inspector = forwardRef<HTMLHeadingElement, InspectorProps>(function
               cost ? `, ${costTotal(cost.monthly, unpricedItems).text.toLowerCase()}` : ""
             }`}
           >
-            <LineItems items={items} />
+            <LineItems
+              items={items}
+              note={evaluation.estimate.unpriced_notes.find(
+                (n) => n.address === r.address && n.component_id === null,
+              )}
+            />
           </Section>
         ) : null}
         {tab === "attributes" ? (

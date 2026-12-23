@@ -55,6 +55,8 @@ class ScanFigures:
     top_dimension: str | None
     top_util_peak: str | None
     top_saturation_scale: str | None
+    unpriced: str | None = None
+    """Unpriced resources, as the stored coverage counts hold it."""
 
 
 def _hidden_items() -> ColumnElement[Any]:
@@ -160,6 +162,7 @@ class SummaryRepository:
                 load[(*_TOP, "dimension")].astext,
                 load[(*_TOP, "util_peak")].astext,
                 load[(*_TOP, "saturation_scale")].astext,
+                est[("coverage", "counts", "unpriced")].astext,
             )
             .join(ScenarioRecord, ScenarioRecord.id == EvaluationRecord.scenario_id)
             .where(ScenarioRecord.scan_id.in_(scan_ids), ScenarioRecord.is_baseline.is_(True))

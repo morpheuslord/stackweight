@@ -239,6 +239,7 @@ async def test_scan_list_carries_each_scans_baseline_figures(app: FastAPI, tmp_p
             "util_peak": 2.08,
             "saturation_scale": 0.48,
         },
+        "unpriced": 2,
     }
 
 

@@ -27,6 +27,7 @@ from stackweight.models.resource import Resource
 from stackweight.scenario.apply import apply_scenario
 from stackweight.scenario.model import ScenarioError
 from stackweight_server.db.models import EvaluationRecord, Scan, ScenarioRecord
+from stackweight_server.evaluation.explain import PriceStatus, UnpricedNote, explain, price_status
 from stackweight_server.evaluation.scenario import ScenarioSpec, to_core_scenario
 from stackweight_server.evaluation.store import (
     Evaluated,
@@ -55,6 +56,7 @@ CSV_COLUMNS: Final = (
     "state",
     "reason",
     "sku",
+    "why_unpriced",
 )
 type SweepStatus = Literal["pending", "ready", "unavailable", "not_requested"]
 
@@ -101,6 +103,10 @@ class Comparison(BaseModel):
     by_category: list[Delta]
     by_resource: list[Delta]
     state_changes: dict[str, tuple[ResourceState | None, ResourceState | None]]
+    base_unpriced: int = 0
+    """Unpriced resources in the base estimate, so its total is partial or unknown."""
+    other_unpriced: int = 0
+    """Unpriced resources in the other estimate."""
 
 
 def _deltas(base: dict[str, Decimal], other: dict[str, Decimal]) -> list[Delta]:
@@ -137,6 +143,8 @@ def compare_estimates(
         by_category=_deltas(base.totals.by_category, other.totals.by_category),
         by_resource=_deltas(_by_resource(base), _by_resource(other)),
         state_changes=states,
+        base_unpriced=base.coverage.counts.get(ResourceState.UNPRICED, 0),
+        other_unpriced=other.coverage.counts.get(ResourceState.UNPRICED, 0),
     )
 
 
@@ -153,8 +161,14 @@ def _defuse(cell: str) -> str:
     return f"'{cell}" if cell.startswith(_FORMULA_START) else cell
 
 
-def estimate_csv(estimate: Estimate, types: dict[str, str]) -> str:
-    """Return the line items as CSV with :data:`CSV_COLUMNS`."""
+def estimate_csv(
+    estimate: Estimate, types: dict[str, str], unpriced: list[UnpricedNote] | None = None
+) -> str:
+    """Return the line items as CSV with :data:`CSV_COLUMNS`.
+
+    ``why_unpriced`` holds the plain sentence of the item's note in ``unpriced``.
+    """
+    why = {(n.address, n.component_id): n.message for n in unpriced or []}
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(CSV_COLUMNS)
@@ -172,6 +186,7 @@ def estimate_csv(estimate: Estimate, types: dict[str, str]) -> str:
             _text(state.value if state else None),
             _text(item.reason),
             " ".join(item.price_skus),
+            why.get((item.address, item.component_id), ""),
         ]
         writer.writerow([c if i in _NUMERIC else _defuse(c) for i, c in enumerate(row)])
     return buffer.getvalue()
@@ -229,6 +244,13 @@ class EvaluationService:
         )
         self.scans = ScanService(ctx)
         self.scenarios = ScenarioService(ctx)
+        self._status: PriceStatus | None = None
+
+    async def unpriced_notes(self, estimate: Estimate) -> list[UnpricedNote]:
+        """Return why each unpriced part of ``estimate`` has no price."""
+        if self._status is None:
+            self._status = await price_status(self.ctx.db, self.ctx.services.settings)
+        return explain(estimate, self._status)
 
     async def _run(
         self, scan: Scan, spec: ScenarioSpec, scenario_id: uuid.UUID | None
@@ -306,7 +328,8 @@ class EvaluationService:
             return record, result, None
         _, stack = await self.runner.stack_of(scan)
         types = await asyncio.to_thread(_types, stack, spec)
-        return record, result, estimate_csv(result.output.estimate, types)
+        notes = await self.unpriced_notes(result.output.estimate)
+        return record, result, estimate_csv(result.output.estimate, types, notes)
 
     async def _stack(self, scan: Scan) -> ParsedStack:
         try:
@@ -346,10 +369,11 @@ class EvaluationService:
         )
 
 
-def evaluation_body(result: Evaluated) -> dict[str, Any]:
+def evaluation_body(result: Evaluated, unpriced: list[UnpricedNote]) -> dict[str, Any]:
     """Return the JSON parts shared by every evaluation response."""
     output = result.output
     return {
+        "unpriced": unpriced,
         "evaluation_id": result.record.id if result.record is not None else None,
         "input_hash": result.input_hash,
         "cached": result.cached,

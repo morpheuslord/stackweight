@@ -60,7 +60,13 @@ function ProviderSheet({ status, name }: { status: ProviderStatus | undefined; n
       <span aria-hidden className="absolute inset-x-0 top-0 h-1 canvas-grid" />
       <header className="flex items-baseline justify-between gap-3">
         <h3 className="type-heading text-h3 text-ink">{name}</h3>
-        {active ? <State status="active" /> : <State status="failed" />}
+        {active ? (
+          <State status="active" />
+        ) : latest?.status === "building" ? (
+          <State status="building" />
+        ) : (
+          <State status="failed" />
+        )}
       </header>
       {active ? (
         <>
@@ -83,8 +89,9 @@ function ProviderSheet({ status, name }: { status: ProviderStatus | undefined; n
         </>
       ) : (
         <p className="text-caption text-ink-2">
-          No active snapshot. Estimates for {name} resources show their price as unknown until a
-          refresh or import completes.
+          {latest?.status === "building"
+            ? `Downloading the first ${name} prices, started ${when(latest.started_at)}. Estimates show ${name} prices as unknown until it finishes, then update by themselves.`
+            : `No active snapshot. Estimates for ${name} resources show their price as unknown until a refresh or import completes.`}
         </p>
       )}
       {newer ? (

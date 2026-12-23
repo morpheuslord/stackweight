@@ -79,9 +79,12 @@ export function HiddenCosts({ baseline }: { baseline: NonNullable<Project["basel
 export function ProjectStats({
   baseline,
   coverageHref,
+  pricesNote,
 }: {
   baseline: NonNullable<Project["baseline"]>;
   coverageHref?: string;
+  /** Shown while a provider's first price download is still running. */
+  pricesNote?: string | null;
 }) {
   const total = costTotal(baseline.monthly, baseline.unpriced);
   const fb = baseline.first_bottleneck;
@@ -100,9 +103,28 @@ export function ProjectStats({
           {total.text !== "Unknown" ? <small>/mo</small> : null}
         </p>
         {total.note ? (
-          <Badge tone="mid" dashed className="mt-1">
-            {total.note}
-          </Badge>
+          <p className="mt-1 flex flex-wrap items-center gap-2">
+            <Badge tone="mid" dashed>
+              {total.note}
+            </Badge>
+            {coverageHref ? (
+              <Link href={coverageHref} className="link text-caption">
+                See why
+                <span className="sr-only">
+                  {" "}
+                  {baseline.unpriced === 1
+                    ? "1 item is"
+                    : `${String(baseline.unpriced)} items are`}{" "}
+                  not priced
+                </span>
+              </Link>
+            ) : null}
+          </p>
+        ) : null}
+        {pricesNote && baseline.unpriced > 0 ? (
+          <p role="status" className="mt-2 max-w-[370px] text-caption text-ink-2">
+            {pricesNote}
+          </p>
         ) : null}
         <RangeRule
           low={baseline.range.low}

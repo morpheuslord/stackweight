@@ -6,7 +6,7 @@ import { useState } from "react";
 import { bottleneckBand } from "@/components/projects/ProjectTable";
 import { BandSwatch } from "@/components/ui/BandSwatch";
 import type { ScanSummary } from "@/lib/api/types";
-import { money, percent } from "@/lib/format";
+import { costTotal, money, percent } from "@/lib/format";
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", {
@@ -120,10 +120,13 @@ export function ScanHistory({
             {shown.map((s) => {
               const i = scans.indexOf(s);
               const prev = scans.slice(i + 1).find((x) => x.status === "done");
-              const delta =
-                s.monthly !== null && prev?.monthly !== null && prev?.monthly !== undefined
-                  ? s.monthly - prev.monthly
-                  : null;
+              const total = costTotal(s.monthly, s.unpriced);
+              // Only a known total on both sides gives a change; "Unknown" has none.
+              const known = (x: ScanSummary | undefined): x is ScanSummary & { monthly: number } =>
+                x !== undefined &&
+                x.monthly !== null &&
+                costTotal(x.monthly, x.unpriced).text !== "Unknown";
+              const delta = known(s) && known(prev) ? s.monthly - prev.monthly : null;
               const busy =
                 s.status === "queued" || s.status === "parsing" || s.status === "evaluating";
               return (
@@ -193,7 +196,10 @@ export function ScanHistory({
                     <>
                       <td className="num fig">{s.resource_count ?? "n/a"}</td>
                       <td className="num">
-                        <span className="fig font-semibold">{money(s.monthly)}</span>
+                        <span className="fig font-semibold">{total.text}</span>
+                        {total.note ? (
+                          <span className="block text-caption text-ink-3">{total.note}</span>
+                        ) : null}
                         {delta !== null && Math.abs(delta) >= 1 ? (
                           <span
                             className={`fig flex items-center justify-end gap-0.5 text-caption font-semibold ${delta > 0 ? "up" : "down"}`}

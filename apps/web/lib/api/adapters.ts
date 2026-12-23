@@ -30,6 +30,7 @@ import type {
   StackKind,
   UnknownItem,
   UnknownsView,
+  UnpricedNote,
 } from "./types";
 import { toLoad } from "./load-adapter";
 
@@ -115,6 +116,7 @@ export function toScan(s: ScanOut, number: number): ScanSummary {
     stack_kind: stackKind(s.stack_kind),
     resource_count: s.stats.resources ?? null,
     monthly: num(summary?.monthly_usd),
+    unpriced: summary?.unpriced ?? 0,
     coverage: summary?.coverage_score ?? null,
     first_bottleneck: top
       ? { label: top.address, at: saturationText(top), util: top.util_peak }
@@ -323,7 +325,11 @@ const STATES: readonly PricingState[] = [
   "unpriced",
 ];
 
-function toLineItem(li: ServerEstimate["line_items"][number], e: ServerEstimate): LineItem {
+function toLineItem(
+  li: ServerEstimate["line_items"][number],
+  e: ServerEstimate,
+  why: Map<string, string>,
+): LineItem {
   return {
     address: li.address,
     component_id: li.component_id,
@@ -339,11 +345,15 @@ function toLineItem(li: ServerEstimate["line_items"][number], e: ServerEstimate)
     rule_id: li.rule_id ?? null,
     state: li.priced ? (e.resource_states[li.address] ?? "priced") : "unpriced",
     reason: li.reason ?? null,
+    why: li.priced ? null : (why.get(noteKey(li.address, li.component_id)) ?? null),
   };
 }
 
-export function toEstimate(e: ServerEstimate): Estimate {
-  const lineItems = e.line_items.map((li) => toLineItem(li, e));
+const noteKey = (address: string, component: string | null) => `${address}\u0000${component ?? ""}`;
+
+export function toEstimate(e: ServerEstimate, notes: UnpricedNote[] = []): Estimate {
+  const why = new Map(notes.map((n) => [noteKey(n.address, n.component_id), n.message]));
+  const lineItems = e.line_items.map((li) => toLineItem(li, e, why));
   const monthlyBy = new Map<string, number>();
   for (const li of lineItems) {
     monthlyBy.set(li.address, (monthlyBy.get(li.address) ?? 0) + (li.monthly ?? 0));
@@ -386,6 +396,7 @@ export function toEstimate(e: ServerEstimate): Estimate {
       score: e.coverage.score,
     },
     hidden,
+    unpriced_notes: notes,
   };
 }
 
@@ -401,7 +412,7 @@ export function toEvaluation(
     computed_at: computedAt,
     duration_ms: out.duration_ms,
     sweep_status: out.sweep_status === "pending" ? "pending" : "done",
-    estimate: toEstimate(out.estimate),
+    estimate: toEstimate(out.estimate, out.unpriced),
     load: toLoad(out.load, peakFactor, out.sweep),
   };
 }
@@ -418,11 +429,13 @@ export function toComparison(
       scenario_id: c.base_scenario_id,
       name: names.base,
       total_monthly: num(c.total.base_usd) ?? 0,
+      unpriced: c.base_unpriced,
     },
     other: {
       scenario_id: c.other_scenario_id,
       name: names.other,
       total_monthly: num(c.total.other_usd) ?? 0,
+      unpriced: c.other_unpriced,
     },
     resources: c.by_resource.map((d) => ({
       address: d.key,
@@ -459,11 +472,17 @@ export function diffEvaluations(
     .filter((d) => d.cost_delta !== 0 || (d.utilisation_delta ?? 0) !== 0)
     .sort((x, y) => Math.abs(y.cost_delta) - Math.abs(x.cost_delta));
   return {
-    base: { scenario_id: a.scenario_id, name: names.base, total_monthly: a.estimate.total_monthly },
+    base: {
+      scenario_id: a.scenario_id,
+      name: names.base,
+      total_monthly: a.estimate.total_monthly,
+      unpriced: a.estimate.coverage.unpriced,
+    },
     other: {
       scenario_id: b.scenario_id,
       name: names.other,
       total_monthly: b.estimate.total_monthly,
+      unpriced: b.estimate.coverage.unpriced,
     },
     resources,
   };

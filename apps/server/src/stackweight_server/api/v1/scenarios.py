@@ -16,6 +16,7 @@ from stackweight.load.upsize import DEFAULT_TARGET, ClassSuggestion
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.schemas import Name, StrictModel
 from stackweight_server.db.models import EvaluationRecord, ScenarioRecord
+from stackweight_server.evaluation.explain import UnpricedNote
 from stackweight_server.evaluation.scenario import ScenarioSpec
 from stackweight_server.evaluation.store import output_of
 from stackweight_server.services.evaluation import (
@@ -95,6 +96,8 @@ class EvaluationOut(BaseModel):
     sweep: Sweep | None
     notes: list[str]
     sweep_status: SweepStatus = "not_requested"
+    unpriced: list[UnpricedNote] = []
+    """Why each unpriced line item (or resource without items) has no price."""
 
 
 class StoredEvaluationOut(BaseModel):
@@ -109,6 +112,8 @@ class StoredEvaluationOut(BaseModel):
     load: LoadResult | None
     sweep: Sweep | None
     notes: list[str]
+    unpriced: list[UnpricedNote] = []
+    """Why each unpriced line item (or resource without items) has no price."""
 
     @classmethod
     def of(cls, record: EvaluationRecord) -> StoredEvaluationOut:
@@ -200,15 +205,19 @@ async def delete_scenario(scenario_id: uuid.UUID, ctx: Context) -> Response:
 @router.post("/scenarios/{scenario_id}/evaluate", summary="Evaluate a saved scenario")
 async def evaluate_saved(scenario_id: uuid.UUID, ctx: Context) -> EvaluationOut:
     """Evaluate and store the result; the sweep follows in the background when supported."""
-    result, sweep_status = await EvaluationService(ctx).evaluate_saved(scenario_id)
-    return EvaluationOut(**evaluation_body(result), sweep_status=sweep_status)
+    service = EvaluationService(ctx)
+    result, sweep_status = await service.evaluate_saved(scenario_id)
+    notes = await service.unpriced_notes(result.output.estimate)
+    return EvaluationOut(**evaluation_body(result, notes), sweep_status=sweep_status)
 
 
 @router.post("/scans/{scan_id}/evaluate", summary="Evaluate an unsaved scenario")
 async def evaluate_inline(scan_id: uuid.UUID, body: ScenarioSpec, ctx: Context) -> EvaluationOut:
     """Evaluate the scenario in the body without storing it."""
-    result = await EvaluationService(ctx).evaluate_inline(scan_id, body)
-    return EvaluationOut(**evaluation_body(result))
+    service = EvaluationService(ctx)
+    result = await service.evaluate_inline(scan_id, body)
+    notes = await service.unpriced_notes(result.output.estimate)
+    return EvaluationOut(**evaluation_body(result, notes))
 
 
 @router.post(
@@ -233,7 +242,10 @@ async def class_suggestion(
 @router.get("/evaluations/{evaluation_id}", summary="Get a stored evaluation")
 async def get_evaluation(evaluation_id: uuid.UUID, ctx: Context) -> StoredEvaluationOut:
     """Return a stored evaluation, including the sweep once computed."""
-    return StoredEvaluationOut.of(await EvaluationService(ctx).get(evaluation_id))
+    service = EvaluationService(ctx)
+    record = await service.get(evaluation_id)
+    out = StoredEvaluationOut.of(record)
+    return out.model_copy(update={"unpriced": await service.unpriced_notes(out.estimate)})
 
 
 @router.get("/scenarios/{scenario_id}/compare", summary="Compare two scenarios")
@@ -258,7 +270,8 @@ async def export(
     format: Annotated[Literal["json", "csv"], Query()] = "json",
 ) -> Response | ExportOut:
     """Return the line items as CSV, or the scenario and its evaluation as JSON."""
-    record, result, text = await EvaluationService(ctx).export(scenario_id, format)
+    service = EvaluationService(ctx)
+    record, result, text = await service.export(scenario_id, format)
     if text is not None:
         filename = f"scenario-{record.id}.csv"
         return Response(
@@ -266,6 +279,7 @@ async def export(
             media_type="text/csv; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
+    notes = await service.unpriced_notes(result.output.estimate)
     return ExportOut(
-        scenario=ScenarioOut.of(record), evaluation=EvaluationOut(**evaluation_body(result))
+        scenario=ScenarioOut.of(record), evaluation=EvaluationOut(**evaluation_body(result, notes))
     )

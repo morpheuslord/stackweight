@@ -17,7 +17,7 @@ import type {
   ResourceLoad,
   Sweep,
 } from "../api/types";
-import { count, money, percent, signedMoney } from "../format";
+import { costTotal, count, money, percent, signedMoney } from "../format";
 
 export interface ChartPalette {
   ink: string;
@@ -493,9 +493,11 @@ export function toWaterfall(c: Comparison, p: ChartPalette, view: Labels): Chart
             position: "top",
             color: p.ink,
             formatter: (x: Params) =>
-              x.dataIndex === 0 || x.dataIndex === visible.length - 1
-                ? money(Number(x.value))
-                : signedMoney(deltas[x.dataIndex - 1]?.cost_delta ?? 0),
+              x.dataIndex === 0
+                ? costTotal(c.base.total_monthly, c.base.unpriced).text
+                : x.dataIndex === visible.length - 1
+                  ? costTotal(c.other.total_monthly, c.other.unpriced).text
+                  : signedMoney(deltas[x.dataIndex - 1]?.cost_delta ?? 0),
           },
         },
       ],
@@ -504,9 +506,9 @@ export function toWaterfall(c: Comparison, p: ChartPalette, view: Labels): Chart
       caption: `Monthly cost from ${c.base.name} to ${c.other.name}`,
       headers: ["Step", "Monthly"],
       rows: [
-        [c.base.name, money(c.base.total_monthly)],
+        [c.base.name, costTotal(c.base.total_monthly, c.base.unpriced).text],
         ...deltas.map((d) => [labelOf(view, d.address), signedMoney(d.cost_delta)]),
-        [c.other.name, money(c.other.total_monthly)],
+        [c.other.name, costTotal(c.other.total_monthly, c.other.unpriced).text],
       ],
     },
   };

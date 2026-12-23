@@ -20,6 +20,7 @@ import type {
   ScenarioInput,
   Sweep,
   TraceNode,
+  UnpricedNote,
 } from "../api/types";
 import {
   ACTIONS,
@@ -265,6 +266,7 @@ function estimateMock(
 ): Evaluation["estimate"] {
   const base: Rates = { send_message: 1000, upload_image: 500, view_image: 500 };
   const items: LineItem[] = [];
+  const notes: UnpricedNote[] = [];
   const resources: Record<string, ResourceCost> = {};
   let fixed = 0;
   let usage = 0;
@@ -326,6 +328,7 @@ function estimateMock(
         rule_id: s.rule_id ?? null,
         state: cost === null ? "unpriced" : "priced",
         reason: cost === null ? (s.reason ?? null) : null,
+        why: cost === null ? mockNote(r.address, s.component_id, s.reason).message : null,
       });
     }
     // A missing usage figure leaves the resource priced on an assumption; any other gap leaves it unpriced.
@@ -336,6 +339,7 @@ function estimateMock(
           ? "priced_with_assumptions"
           : "priced";
     resources[r.address] = { state, monthly, reason: unpriced };
+    if (!specs.length) notes.push(mockNote(r.address, null, "no_cost_model"));
   }
   const counts = { priced: 0, priced_with_assumptions: 0, free: 0, excluded: 0, unpriced: 0 };
   for (const rc of Object.values(resources)) counts[rc.state] += 1;
@@ -393,6 +397,46 @@ function estimateMock(
         Math.max(1, total - counts.excluded),
     },
     hidden,
+    unpriced_notes: [
+      ...items
+        .filter((i) => i.monthly === null)
+        .map((i) => mockNote(i.address, i.component_id, i.reason ?? undefined)),
+      ...notes,
+    ],
+  };
+}
+
+/** The server's plain note for a mock line item's gap (evaluation/explain.py wording). */
+export function mockNote(
+  address: string,
+  component: string | null,
+  reason: string | undefined,
+): UnpricedNote {
+  const base = { address, component_id: component, usage_keys: [] as string[] };
+  if (reason === "usage_not_provided")
+    return {
+      ...base,
+      code: "usage_not_set",
+      message: "Needs a usage figure to be priced: backup storage gb.",
+      usage_keys: ["backup_storage_gb"],
+    };
+  if (reason === "variable_without_value")
+    return {
+      ...base,
+      code: "value_unknown",
+      message:
+        "A value it depends on has no value in the code, such as a variable without a default.",
+    };
+  if (reason === "no_cost_model")
+    return {
+      ...base,
+      code: "not_in_catalog",
+      message: "Stackweight does not price this kind of resource yet.",
+    };
+  return {
+    ...base,
+    code: "no_price_in_region",
+    message: "AWS lists no price for this in eu-west-1.",
   };
 }
 
@@ -481,8 +525,18 @@ export function compareMock(a: Evaluation, b: Evaluation, names: [string, string
     ...Object.keys(b.estimate.resources),
   ]);
   return {
-    base: { scenario_id: a.scenario_id, name: names[0], total_monthly: a.estimate.total_monthly },
-    other: { scenario_id: b.scenario_id, name: names[1], total_monthly: b.estimate.total_monthly },
+    base: {
+      scenario_id: a.scenario_id,
+      name: names[0],
+      total_monthly: a.estimate.total_monthly,
+      unpriced: a.estimate.coverage.unpriced,
+    },
+    other: {
+      scenario_id: b.scenario_id,
+      name: names[1],
+      total_monthly: b.estimate.total_monthly,
+      unpriced: b.estimate.coverage.unpriced,
+    },
     resources: [...addresses]
       .map((address) => {
         const ua = a.load.resources[address]?.peak_utilisation ?? null;

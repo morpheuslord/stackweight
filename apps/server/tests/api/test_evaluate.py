@@ -92,7 +92,21 @@ async def test_viewer_can_inline_evaluate_but_not_save(
     result = inline.json()
     assert result["evaluation_id"] is None and result["cached"] is False
     assert result["estimate"]["resource_states"]["aws_instance.api"] == "excluded"
+    assert result["unpriced"] == []
     assert save.status_code == 403
+
+
+async def test_unpriced_items_say_why(
+    app: FastAPI, world: ProjectWorld, scan: tuple[Scan, ScenarioRecord]
+) -> None:
+    async with client_for(app, world.viewer) as http:
+        saved = (await http.post(f"/api/v1/scenarios/{scan[1].id}/evaluate")).json()
+        stored = (await http.get(f"/api/v1/evaluations/{saved['evaluation_id']}")).json()
+    notes = {(n["address"], n["component_id"]): n for n in saved["unpriced"]}
+    hours = notes[("aws_instance.api", "instance_hours")]
+    assert hours["code"] == "prices_not_downloaded"
+    assert hours["message"] == "AWS prices have not been downloaded yet."
+    assert stored["unpriced"] == saved["unpriced"]
 
 
 async def test_inline_rejects_unknown_fields(
@@ -160,6 +174,7 @@ async def test_compare_endpoint_deltas(
     assert body["other_scenario_id"] == other
     assert body["state_changes"]["aws_instance.api"][1] == "excluded"
     assert set(body["total"]) == {"key", "base_usd", "other_usd", "delta_usd"}
+    assert body["base_unpriced"] >= 1 and body["other_unpriced"] == 0
 
 
 async def test_export_csv_columns(
@@ -185,9 +200,13 @@ async def test_export_csv_columns(
         "state",
         "reason",
         "sku",
+        "why_unpriced",
     ]
     api_rows = [r for r in rows[1:] if r[0] == "aws_instance.api"]
     assert api_rows and api_rows[0][1] == "aws_instance"
+    # No prices are loaded in these tests, so the instance hours say why they are unknown.
+    hours = [r for r in api_rows if r[2] == "instance_hours"]
+    assert hours[0][-1] == "AWS prices have not been downloaded yet."
     assert as_json.json()["scenario"]["id"] == str(scan[1].id)
     assert "estimate" in as_json.json()["evaluation"]
 

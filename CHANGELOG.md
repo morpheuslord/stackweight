@@ -8,8 +8,27 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+### Added
+
+- Every unpriced part of an estimate says why in a plain sentence. Evaluation responses
+  (`POST /scenarios/{id}/evaluate`, `POST /scans/{id}/evaluate`, `GET /evaluations/{id}` and
+  the JSON export) carry `unpriced`: one note per unpriced line item, and per unpriced
+  resource without items, with a `code` (`prices_not_downloaded`, `price_download_running`,
+  `region_not_downloaded`, `no_price_in_region`, `usage_not_set` with the `usage_keys` to
+  set, `value_unknown`, `region_unknown`, `not_in_catalog`, `provider_needs_key`,
+  `cannot_compute`) and a `message`. The CSV export has a `why_unpriced` column. The
+  inspector's cost lines show the sentence, the Coverage page lists the reasons ("Why some
+  items have no price"), the overview's "not priced" note links there, and the overview says
+  when a provider's first price download is still running. The admin pricing page shows a
+  first download as running instead of failed.
+
 ### Fixed
 
+- The scan list showed "$0" for a scan whose estimate had nothing priced. Each scan's
+  `summary` in `GET /projects/{id}/scans` carries `unpriced`, and the list shows "Unknown"
+  or "Partial: N items not priced" as the overview does, with no change arrow against an
+  unknown total. Comparisons carry `base_unpriced` and `other_unpriced`, and the comparison
+  chart and table read the same way.
 - The project overview and scan list showed "Unknown" (and the scan list "$0") for a scan
   uploaded before the first price download finished, while its workspace showed a price: a
   baseline was evaluated once, at ingest, and never again. Now, when a provider's prices
@@ -19,12 +38,12 @@ for Python packaging. The first development release is 1.0.0.dev1.
   and it refreshes a provider whose last download lacks a price list the catalog now reads.
   Evaluations record the snapshot of each provider they read (`evaluations.snapshot_ids`,
   migration 0004); the job keeps the three newest evaluations of each baseline it requeues.
-
 - AWS EC2 instances and EBS volumes (instance roots included) came out unpriced with live
   prices: the live CSV offer files title the columns `CapacityStatus` and `Volume API Name`,
   which were read as `capacityStatus` and `volumeAPIName` while the catalog filters on
-  `capacitystatus` and `volumeApiName`. Both are mapped now. Refresh AWS prices (or wait for
-  the nightly refresh) to pick it up.
+  `capacitystatus` and `volumeApiName`. Both are mapped now. AWS prices downloaded before
+  this release need a new download; the scheduler starts one by itself after the upgrade,
+  because the catalog now also reads the `AWSDataTransfer` list.
 - AWS cross-zone transfer and internet egress read the `AWSDataTransfer` price list, where
   AWS publishes them, instead of `AmazonEC2`, which has no data transfer rows; the
   account-wide free allowance rows are left out.

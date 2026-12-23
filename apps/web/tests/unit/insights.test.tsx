@@ -315,13 +315,14 @@ describe("server answers", () => {
             util_peak: 2.08,
             saturation_scale: 0.48,
           },
+          unpriced: 3,
         },
       },
       14,
     );
-    expect(scan).toMatchObject({ monthly: 897.4, coverage: 0.94 });
+    expect(scan).toMatchObject({ monthly: 897.4, coverage: 0.94, unpriced: 3 });
     expect(scan.first_bottleneck).toEqual({ label: DB, at: "0.48× load", util: 2.08 });
-    expect(toScan(base, 1)).toMatchObject({ monthly: null, first_bottleneck: null });
+    expect(toScan(base, 1)).toMatchObject({ monthly: null, unpriced: 0, first_bottleneck: null });
     expect(
       saturationText({
         address: "a",

@@ -2041,6 +2041,16 @@ export interface components {
                     components["schemas"]["ResourceState"] | null
                 ];
             };
+            /**
+             * Base Unpriced
+             * @default 0
+             */
+            base_unpriced: number;
+            /**
+             * Other Unpriced
+             * @default 0
+             */
+            other_unpriced: number;
         };
         /**
          * Coverage
@@ -2434,6 +2444,11 @@ export interface components {
             notes: string[];
             /** @default not_requested */
             sweep_status: components["schemas"]["SweepStatus"];
+            /**
+             * Unpriced
+             * @default []
+             */
+            unpriced: components["schemas"]["UnpricedNote"][];
         };
         /**
          * ExportOut
@@ -3568,6 +3583,11 @@ export interface components {
             /** Coverage Score */
             coverage_score: number | null;
             top_bottleneck: components["schemas"]["TopBottleneckOut"] | null;
+            /**
+             * Unpriced
+             * @default 0
+             */
+            unpriced: number;
         };
         /**
          * ScenarioCreateIn
@@ -3825,6 +3845,11 @@ export interface components {
             sweep: components["schemas"]["Sweep"] | null;
             /** Notes */
             notes: string[];
+            /**
+             * Unpriced
+             * @default []
+             */
+            unpriced: components["schemas"]["UnpricedNote"][];
         };
         /**
          * SubjectType
@@ -4052,6 +4077,34 @@ export interface components {
             fillable_count: number;
             /** Warnings */
             warnings: components["schemas"]["StackWarning"][];
+        };
+        /** @enum {string} */
+        UnpricedCode: "prices_not_downloaded" | "price_download_running" | "region_not_downloaded" | "no_price_in_region" | "usage_not_set" | "value_unknown" | "region_unknown" | "not_in_catalog" | "provider_needs_key" | "cannot_compute";
+        /**
+         * UnpricedNote
+         * @description Why one unpriced line item, or one unpriced resource without items, has no price.
+         *
+         *     Attributes:
+         *         address: The resource address.
+         *         component_id: The line item's component; ``None`` for a resource the catalog does
+         *             not price at all.
+         *         code: What kind of gap it is.
+         *         message: One plain sentence for the person reading the estimate.
+         *         usage_keys: The usage figures to set, for ``usage_not_set``.
+         */
+        UnpricedNote: {
+            /** Address */
+            address: string;
+            /** Component Id */
+            component_id: string | null;
+            code: components["schemas"]["UnpricedCode"];
+            /** Message */
+            message: string;
+            /**
+             * Usage Keys
+             * @default []
+             */
+            usage_keys: string[];
         };
         /**
          * Unserved

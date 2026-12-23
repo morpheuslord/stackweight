@@ -140,7 +140,13 @@ export interface LineItem {
   rule_id: string | null;
   state: PricingState;
   reason: string | null;
+  /** Why it has no price, in one plain sentence; null when priced. */
+  why: string | null;
 }
+
+/** Why one unpriced line item (or a resource without line items) has no price. */
+export type UnpricedNote = Schema<"UnpricedNote">;
+export type UnpricedCode = Schema<"UnpricedCode">;
 
 export interface ResourceCost {
   state: PricingState;
@@ -177,6 +183,8 @@ export interface Estimate {
   line_items: LineItem[];
   coverage: Coverage;
   hidden: HiddenCost[];
+  /** One note per unpriced line item, and per unpriced resource without items. */
+  unpriced_notes: UnpricedNote[];
 }
 
 /* ---------- Load (section 10.4) ---------- */
@@ -382,8 +390,8 @@ export interface ResourceDelta {
 }
 
 export interface Comparison {
-  base: { scenario_id: string; name: string; total_monthly: number };
-  other: { scenario_id: string; name: string; total_monthly: number };
+  base: { scenario_id: string; name: string; total_monthly: number; unpriced: number };
+  other: { scenario_id: string; name: string; total_monthly: number; unpriced: number };
   resources: ResourceDelta[];
 }
 
@@ -472,7 +480,10 @@ export interface ScanSummary {
   status: "queued" | "parsing" | "evaluating" | "done" | "failed";
   stack_kind: StackKind;
   resource_count: number | null;
+  /** The priced part of the total; read it with `unpriced` (costTotal). */
   monthly: number | null;
+  /** Resources left unpriced in the latest baseline evaluation. */
+  unpriced: number;
   coverage: number | null;
   /**
    * `util` is peak utilisation as a fraction (null when unbounded); absent when the source

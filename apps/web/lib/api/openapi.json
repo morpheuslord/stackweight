@@ -8127,6 +8127,16 @@
             },
             "type": "object",
             "title": "State Changes"
+          },
+          "base_unpriced": {
+            "type": "integer",
+            "title": "Base Unpriced",
+            "default": 0
+          },
+          "other_unpriced": {
+            "type": "integer",
+            "title": "Other Unpriced",
+            "default": 0
           }
         },
         "type": "object",
@@ -8903,6 +8913,14 @@
           "sweep_status": {
             "$ref": "#/components/schemas/SweepStatus",
             "default": "not_requested"
+          },
+          "unpriced": {
+            "items": {
+              "$ref": "#/components/schemas/UnpricedNote"
+            },
+            "type": "array",
+            "title": "Unpriced",
+            "default": []
           }
         },
         "type": "object",
@@ -11385,6 +11403,11 @@
                 "type": "null"
               }
             ]
+          },
+          "unpriced": {
+            "type": "integer",
+            "title": "Unpriced",
+            "default": 0
           }
         },
         "type": "object",
@@ -11942,6 +11965,14 @@
             },
             "type": "array",
             "title": "Notes"
+          },
+          "unpriced": {
+            "items": {
+              "$ref": "#/components/schemas/UnpricedNote"
+            },
+            "type": "array",
+            "title": "Unpriced",
+            "default": []
           }
         },
         "type": "object",
@@ -12486,6 +12517,64 @@
         ],
         "title": "UnknownsView",
         "description": "The scan's unknown values and the parser's warnings."
+      },
+      "UnpricedCode": {
+        "type": "string",
+        "enum": [
+          "prices_not_downloaded",
+          "price_download_running",
+          "region_not_downloaded",
+          "no_price_in_region",
+          "usage_not_set",
+          "value_unknown",
+          "region_unknown",
+          "not_in_catalog",
+          "provider_needs_key",
+          "cannot_compute"
+        ]
+      },
+      "UnpricedNote": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "component_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component Id"
+          },
+          "code": {
+            "$ref": "#/components/schemas/UnpricedCode"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "usage_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Usage Keys",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "address",
+          "component_id",
+          "code",
+          "message"
+        ],
+        "title": "UnpricedNote",
+        "description": "Why one unpriced line item, or one unpriced resource without items, has no price.\n\nAttributes:\n    address: The resource address.\n    component_id: The line item's component; ``None`` for a resource the catalog does\n        not price at all.\n    code: What kind of gap it is.\n    message: One plain sentence for the person reading the estimate.\n    usage_keys: The usage figures to set, for ``usage_not_set``."
       },
       "Unserved": {
         "properties": {

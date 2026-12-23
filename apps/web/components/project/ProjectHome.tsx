@@ -9,10 +9,12 @@ import { PageHead } from "@/components/ui/PageHead";
 import { QueryState } from "@/components/ui/QueryState";
 import { SheetFoot } from "@/components/ui/TitleBlock";
 import { UploadDropzone } from "@/components/upload/UploadDropzone";
+import { usePricingStatus } from "@/lib/api/hooks/admin";
 import { useProject, useScans, useUploadProgress } from "@/lib/api/hooks/projects";
 import { ago } from "@/lib/format";
 import { useSettle } from "@/lib/motion";
 import { now } from "@/lib/now";
+import { downloadingNote } from "@/lib/prices";
 import { ProjectStats } from "./ProjectStats";
 import { ScanHistory } from "./ScanHistory";
 
@@ -21,6 +23,8 @@ export function ProjectHome({ org, slug }: { org: string; slug: string }) {
   const scans = useScans(project.data?.id);
   const upload = useUploadProgress(project.data?.id);
   const p = project.data;
+  // Only asked when the baseline has unpriced items, to say whether prices are on the way.
+  const prices = usePricingStatus((p?.baseline?.unpriced ?? 0) > 0);
   const base = `/${org}/p/${slug}`;
   const can = (perm: string) => p?.my_permissions.includes(perm as never) ?? false;
   const ref = useRef<HTMLElement>(null);
@@ -60,7 +64,11 @@ export function ProjectHome({ org, slug }: { org: string; slug: string }) {
               }
             />
             {p.baseline ? (
-              <ProjectStats baseline={p.baseline} coverageHref={`${base}/coverage`} />
+              <ProjectStats
+                baseline={p.baseline}
+                coverageHref={`${base}/coverage`}
+                pricesNote={downloadingNote(prices.data)}
+              />
             ) : null}
             <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
               <QueryState

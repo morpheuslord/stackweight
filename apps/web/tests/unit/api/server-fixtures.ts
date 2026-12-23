@@ -245,5 +245,14 @@ export function evaluationOut(totalUsd: string, dbUsd: string): Schema<"Evaluati
     sweep: null,
     notes: ["The load engine is not connected."],
     sweep_status: "unavailable" as const,
+    unpriced: [
+      {
+        address: "aws_instance.api[0]",
+        component_id: "nat_data_processed",
+        code: "usage_not_set" as const,
+        message: "Needs a usage figure to be priced: bytes per month.",
+        usage_keys: ["bytes_per_month"],
+      },
+    ],
   };
 }

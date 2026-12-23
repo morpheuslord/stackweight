@@ -53,9 +53,12 @@ class ScanSummaryOut(BaseModel):
 
     evaluated_at: datetime
     monthly_usd: Decimal | None
+    """The priced part of the monthly total; read it with ``unpriced``."""
     coverage_score: float | None
     top_bottleneck: TopBottleneckOut | None
     """The first bottleneck, with its peak utilisation and saturation scale."""
+    unpriced: int = 0
+    """Resources left unpriced, so the total is partial (some priced) or unknown (none)."""
 
     @classmethod
     def of(cls, row: ScanFigures | None) -> ScanSummaryOut | None:
@@ -79,6 +82,7 @@ class ScanSummaryOut(BaseModel):
             monthly_usd=Decimal(row.monthly_usd) if row.monthly_usd is not None else None,
             coverage_score=number(row.coverage_score),
             top_bottleneck=top,
+            unpriced=int(row.unpriced) if row.unpriced is not None else 0,
         )
 
 
