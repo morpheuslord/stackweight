@@ -8,6 +8,8 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+## [1.0.0.dev6] - 2026-12-23
+
 ### Added
 
 - Always-free allowances. Each provider's catalog has a `free_allowances.yaml` with what
@@ -21,6 +23,15 @@ for Python packaging. The first development release is 1.0.0.dev1.
   The project setting "Apply free allowances" (on by default; `apply_free_allowances` in
   project settings, `free_allowances` in pricing adjustments) turns it off. The Inspector's
   cost summary lists the allowances taken off, and the AI explanation is told about them.
+
+- Two reference pages on pricing: how AWS, Azure and Google Cloud build their prices
+  (provisioned, accumulated and usage charges, billing granularity, free allowances, and the
+  relations between resources that create charges, with links to each provider's pricing
+  pages), and a list of known gaps in the estimate with their size and a proposed fix. The
+  gaps page includes a line-by-line check of the realistic shop stack against AWS's published
+  ap-south-1 prices: Stackweight's $2,633.81 is within 0.1% of the hand check, with CloudFront
+  origin transfer missing and the always-free allowances not applied as the two largest
+  differences.
 
 ### Changed
 
@@ -87,29 +98,16 @@ for Python packaging. The first development release is 1.0.0.dev1.
   priced, where the users are, and which cheaper ways to pay the estimate found.
 - The pricing gaps page marks gaps 2, 4 to 11 and 13 as fixed and checks the shop stack
   again: $2,772.03 a month for month 1, against $2,633.81 before.
-### Changed
+
 - When AWS or Google Cloud picks the zone of a resource (a database or cache in a multi-zone
   subnet group, a read replica with no zone), cross-zone transfer charges the expected share
   that crosses zones, marked as assumed, instead of showing the line as unpriced.
+
 ### Fixed
+
 - Traffic from an instance to a regional service through a NAT gateway in another zone (S3
   uploads, CloudWatch Logs) now pays the cross-zone leg to the gateway. The shop stack missed
   $11.47 a month.
-
-## [1.0.0.dev6] - 2026-12-23
-
-### Added
-
-- Two reference pages on pricing: how AWS, Azure and Google Cloud build their prices
-  (provisioned, accumulated and usage charges, billing granularity, free allowances, and the
-  relations between resources that create charges, with links to each provider's pricing
-  pages), and a list of known gaps in the estimate with their size and a proposed fix. The
-  gaps page includes a line-by-line check of the realistic shop stack against AWS's published
-  ap-south-1 prices: Stackweight's $2,633.81 is within 0.1% of the hand check, with CloudFront
-  origin transfer missing and the always-free allowances not applied as the two largest
-  differences.
-
-### Fixed
 
 - Load and price calculations were slow once every AWS region was downloaded (8.7 million
   price rows). Each price query read every EC2 row of its region, about 270,000 rows and
