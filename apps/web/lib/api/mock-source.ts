@@ -169,6 +169,7 @@ const labelOf = (s: ScanSummary) => s.name ?? `Scan #${String(s.number)}`;
 
 /** The sweep points the engine computes first: both ends, the middle and the quarters. */
 const COARSE_SWEEP_POINTS = [0, 4, 9, 14, 19];
+
 function coarseSweep(sweep: Sweep): Sweep {
   const keep = (i: number) => COARSE_SWEEP_POINTS.includes(i);
   return {
@@ -181,6 +182,8 @@ function coarseSweep(sweep: Sweep): Sweep {
     monthly_cost: sweep.monthly_cost.filter((_, i) => keep(i)),
     ...(sweep.unpriced ? { unpriced: sweep.unpriced.filter((_, i) => keep(i)) } : {}),
   };
+}
+
 export const mockSource: ApiSource = {
   ...mockAccountSource,
   projects: (org) =>
