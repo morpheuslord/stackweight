@@ -11284,6 +11284,27 @@
                 "type": "null"
               }
             ]
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "tier_pool": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TierPool"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -11299,7 +11320,7 @@
           "priced"
         ],
         "title": "LineItem",
-        "description": "One priced (or unpriced) part of the estimate.\n\nAttributes:\n    address: The resource address, or ``adjustment.<provider>`` for adjustments that\n        belong to no one resource.\n    component_id: The cost component id; ``adjustment:<kind>`` for adjustments.\n    category: ``fixed``, ``usage`` or ``hidden``.\n    quantity: The monthly quantity in ``unit``; ``None`` when it is not known.\n    unit: The quantity's unit.\n    unit_price_usd: The price per unit; for a tiered price, the average over the\n        quantity. ``None`` when unpriced.\n    monthly_usd: The monthly cost; negative for savings; ``None`` when unpriced.\n    priced: Whether the item has a cost.\n    reason: Why it is unpriced, starting with an :class:`UnpricedReason` value.\n    price_skus: The SKUs of the price used.\n    alternatives: Other SKUs that matched and were not chosen.\n    snapshot_id: The price snapshot the price came from.\n    input_sources: Where each input the item read came from, by input name (attribute\n        name, ``usage.<key>``, ``region``, ``zone``).\n    rule_id: The hidden-cost rule that produced the item.\n    flow: The data flow a flow-scope hidden rule priced."
+        "description": "One priced (or unpriced) part of the estimate.\n\nAttributes:\n    address: The resource address, or ``adjustment.<provider>`` for adjustments that\n        belong to no one resource.\n    component_id: The cost component id; ``adjustment:<kind>`` for adjustments.\n    category: ``fixed``, ``usage`` or ``hidden``.\n    quantity: The monthly quantity in ``unit``; ``None`` when it is not known.\n    unit: The quantity's unit.\n    unit_price_usd: The price per unit; for a tiered price, the average over the\n        quantity. ``None`` when unpriced.\n    monthly_usd: The monthly cost; negative for savings; ``None`` when unpriced.\n    priced: Whether the item has a cost.\n    reason: Why it is unpriced, starting with an :class:`UnpricedReason` value.\n    price_skus: The SKUs of the price used.\n    alternatives: Other SKUs that matched and were not chosen.\n    snapshot_id: The price snapshot the price came from.\n    input_sources: Where each input the item read came from, by input name (attribute\n        name, ``usage.<key>``, ``region``, ``zone``).\n    rule_id: The hidden-cost rule that produced the item.\n    flow: The data flow a flow-scope hidden rule priced.\n    label: A plain-language name for an adjustment line, such as ``AWS free allowance:\n        CloudFront 1 TB data out``.\n    tier_pool: Set when the item's cost comes from tiers run on the summed quantity of\n        several items (see :class:`TierPool`)."
       },
       "LoadInputs": {
         "properties": {
@@ -12208,12 +12229,17 @@
                 "type": "null"
               }
             ]
+          },
+          "free_allowances": {
+            "type": "boolean",
+            "title": "Free Allowances",
+            "default": true
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "PricingAdjustments",
-        "description": "A project's pricing settings.\n\nAttributes:\n    discount_pct: Percentage off per provider (0 to 100), applied after commitments.\n    commitments: Savings plans or reserved capacity, at most one per provider and kind.\n    range_low: Usage multiplier for the low end of the range.\n    range_high: Usage multiplier for the high end of the range.\n    display: The display currency, if any."
+        "description": "A project's pricing settings.\n\nAttributes:\n    discount_pct: Percentage off per provider (0 to 100), applied after commitments.\n    commitments: Savings plans or reserved capacity, at most one per provider and kind.\n    range_low: Usage multiplier for the low end of the range.\n    range_high: Usage multiplier for the high end of the range.\n    display: The display currency, if any.\n    free_allowances: Subtract the providers' always-free monthly allowances (CloudFront's\n        first 1 TB, the first 100 GB of internet egress and so on), each once per\n        account. Turn off for an account whose allowance is already used elsewhere."
       },
       "PricingAdjustments-Output": {
         "properties": {
@@ -12254,12 +12280,17 @@
                 "type": "null"
               }
             ]
+          },
+          "free_allowances": {
+            "type": "boolean",
+            "title": "Free Allowances",
+            "default": true
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "PricingAdjustments",
-        "description": "A project's pricing settings.\n\nAttributes:\n    discount_pct: Percentage off per provider (0 to 100), applied after commitments.\n    commitments: Savings plans or reserved capacity, at most one per provider and kind.\n    range_low: Usage multiplier for the low end of the range.\n    range_high: Usage multiplier for the high end of the range.\n    display: The display currency, if any."
+        "description": "A project's pricing settings.\n\nAttributes:\n    discount_pct: Percentage off per provider (0 to 100), applied after commitments.\n    commitments: Savings plans or reserved capacity, at most one per provider and kind.\n    range_low: Usage multiplier for the low end of the range.\n    range_high: Usage multiplier for the high end of the range.\n    display: The display currency, if any.\n    free_allowances: Subtract the providers' always-free monthly allowances (CloudFront's\n        first 1 TB, the first 100 GB of internet egress and so on), each once per\n        account. Turn off for an account whose allowance is already used elsewhere."
       },
       "ProjectBenchmarkOut": {
         "properties": {
@@ -12473,6 +12504,11 @@
             "title": "Display Currency",
             "default": "USD"
           },
+          "apply_free_allowances": {
+            "type": "boolean",
+            "title": "Apply Free Allowances",
+            "default": true
+          },
           "estimate_month": {
             "type": "integer",
             "maximum": 120.0,
@@ -12500,7 +12536,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ProjectSettings",
-        "description": "Settings one project controls.\n\nAttributes:\n    retain_uploads: Keep uploaded archives after parsing (deleted by default).\n    discounts: Discount percentage per provider, shown as an adjustment in estimates.\n    commitments: Commitment coverage, shown as an adjustment in estimates.\n    default_definition_set_id: Definition set used for new scenarios.\n    default_regions: Per provider, the region priced for a resource whose region the\n        stack does not say. The value is marked as a default in every source badge.\n    display_currency: Currency the project's figures are shown in.\n    estimate_month: Which month of the stack's life scenarios price when they do not\n        say: stored data is the starting figure plus that many months of growth.\n    viewers: Where the project's users are, as a share per edge geography adding up to\n        1, for scenarios and definitions that do not say; ``None`` means near the\n        stack's region."
+        "description": "Settings one project controls.\n\nAttributes:\n    retain_uploads: Keep uploaded archives after parsing (deleted by default).\n    discounts: Discount percentage per provider, shown as an adjustment in estimates.\n    commitments: Commitment coverage, shown as an adjustment in estimates.\n    default_definition_set_id: Definition set used for new scenarios.\n    default_regions: Per provider, the region priced for a resource whose region the\n        stack does not say. The value is marked as a default in every source badge.\n    display_currency: Currency the project's figures are shown in.\n    apply_free_allowances: Subtract the providers' always-free monthly allowances\n        (CloudFront's first 1 TB, the first 100 GB of internet egress and so on) once per\n        account, as negative line items. Turn off when the cloud account already uses\n        them for something else.\n    estimate_month: Which month of the stack's life scenarios price when they do not\n        say: stored data is the starting figure plus that many months of growth.\n    viewers: Where the project's users are, as a share per edge geography adding up to\n        1, for scenarios and definitions that do not say; ``None`` means near the\n        stack's region."
       },
       "ProjectUpdateIn": {
         "properties": {
@@ -14120,6 +14156,27 @@
         ],
         "title": "TeamOut",
         "description": "A team and the ids of its members."
+      },
+      "TierPool": {
+        "properties": {
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "lines": {
+            "type": "integer",
+            "minimum": 2.0,
+            "title": "Lines"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "quantity",
+          "lines"
+        ],
+        "title": "TierPool",
+        "description": "Line items whose price tiers were run once, on their summed quantity.\n\nProviders apply volume tiers to an account's total use of a price, not to each resource\non its own. When several line items share a price whose tiers they cross together, the\ntiers are run on the sum and the cost shared out in proportion to each item's quantity.\n\nAttributes:\n    quantity: The summed quantity of every line item in the pool, in the item's unit.\n    lines: How many line items share it."
       },
       "TimeOfDayPoint": {
         "properties": {

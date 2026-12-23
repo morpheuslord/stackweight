@@ -17,6 +17,48 @@
     "display": null,
     "line_items": [
       {
+        "address": "adjustment.aws",
+        "alternatives": [],
+        "category": "usage",
+        "component_id": "adjustment:free_allowance",
+        "flow": null,
+        "input_sources": {},
+        "label": "AWS free allowance: CloudFront 1 TB data out",
+        "monthly_usd": "-61.44000000000000",
+        "price_skus": [
+          "FIXTURE-CF-OUT-EU"
+        ],
+        "priced": true,
+        "quantity": "1024",
+        "reason": null,
+        "rule_id": "aws.free.cloudfront_data_out",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
+        "unit": "GB",
+        "unit_price_usd": "-0.06000000000000"
+      },
+      {
+        "address": "adjustment.aws",
+        "alternatives": [],
+        "category": "usage",
+        "component_id": "adjustment:free_allowance",
+        "flow": null,
+        "input_sources": {},
+        "label": "AWS free allowance: CloudFront 10 million requests",
+        "monthly_usd": "-12.00000000",
+        "price_skus": [
+          "FIXTURE-CF-HTTPS-EU"
+        ],
+        "priced": true,
+        "quantity": "10000000",
+        "reason": null,
+        "rule_id": "aws.free.cloudfront_requests",
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
+        "unit": "request",
+        "unit_price_usd": "-0.00000120"
+      },
+      {
         "address": "aws_cloudfront_distribution.media",
         "alternatives": [],
         "category": "usage",
@@ -26,6 +68,7 @@
           "region": "default",
           "usage.bytes_out_per_month": "usage"
         },
+        "label": null,
         "monthly_usd": "38669.04155273437200",
         "price_skus": [
           "FIXTURE-CF-OUT-EU"
@@ -35,6 +78,7 @@
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
         "unit": "GB",
         "unit_price_usd": "0.06171602574611872159812659153"
       },
@@ -48,6 +92,7 @@
           "region": "default",
           "usage.requests_per_month": "usage"
         },
+        "label": null,
         "monthly_usd": "1576.80000000",
         "price_skus": [
           "FIXTURE-CF-HTTPS-EU"
@@ -57,6 +102,7 @@
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
         "unit": "request",
         "unit_price_usd": "0.0000012"
       },
@@ -71,6 +117,7 @@
           "instance_class": "variable",
           "multi_az": "code"
         },
+        "label": null,
         "monthly_usd": "105.1200",
         "price_skus": [
           "FIXTURE-RDS-T3MEDIUM-PG-MAZ"
@@ -80,6 +127,7 @@
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
         "unit": "hour",
         "unit_price_usd": "0.1440"
       },
@@ -95,6 +143,7 @@
           "multi_az": "code",
           "storage_type": "code"
         },
+        "label": null,
         "monthly_usd": "26.00000",
         "price_skus": [
           "FIXTURE-RDS-GP3-PG-MAZ"
@@ -104,6 +153,7 @@
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
         "unit": "GB-month",
         "unit_price_usd": "0.2600"
       },
@@ -118,6 +168,7 @@
           "engine": "code",
           "usage.backup_stored_bytes": "assumed"
         },
+        "label": null,
         "monthly_usd": "136.985778808593750",
         "price_skus": [
           "FIXTURE-RDS-BACKUP"
@@ -127,6 +178,7 @@
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
         "unit": "GB-month",
         "unit_price_usd": "0.0950"
       },
@@ -139,6 +191,7 @@
         "input_sources": {
           "manage_master_user_password": "code"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -146,6 +199,7 @@
         "reason": "price_not_found: AWSSecretsManager {productFamily=Secret, usagetype_suffix=AWSSecretsManager-Secrets} in eu-west-1",
         "rule_id": "aws.rds_managed_secret",
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "secret-month",
         "unit_price_usd": null
       },
@@ -156,6 +210,7 @@
         "component_id": "address_hours",
         "flow": null,
         "input_sources": {},
+        "label": null,
         "monthly_usd": "3.6500",
         "price_skus": [
           "FIXTURE-VPC-PUBLIC-IPV4"
@@ -165,6 +220,7 @@
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
         "unit": "hour",
         "unit_price_usd": "0.0050"
       },
@@ -179,6 +235,7 @@
           "operating_system": "assumed",
           "tenancy": "default"
         },
+        "label": null,
         "monthly_usd": "32.8500",
         "price_skus": [
           "FIXTURE-EC2-T3MEDIUM-LINUX"
@@ -188,6 +245,7 @@
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
         "unit": "hour",
         "unit_price_usd": "0.0450"
       },
@@ -202,6 +260,7 @@
           "operating_system": "assumed",
           "usage.cpu_credit_vcpu_hours_per_month": "usage"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -209,6 +268,7 @@
         "reason": "unknown_input: usage figure cpu_credit_vcpu_hours_per_month is not set for aws_instance.api[0]",
         "rule_id": null,
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "vCPU-hour",
         "unit_price_usd": null
       },
@@ -228,6 +288,7 @@
           "flow.bytes_per_month": "assumed",
           "zone": "assumed"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -235,6 +296,7 @@
         "reason": "price_not_found: AWSDataTransfer {productFamily=Data Transfer, transferType=IntraRegion, usagetype_not_contains=Global, usagetype_suffix=DataTransfer-Regional-Bytes} in eu-west-1",
         "rule_id": "aws.cross_az_transfer",
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "GB",
         "unit_price_usd": null
       },
@@ -247,6 +309,7 @@
         "input_sources": {
           "root_block_device": "code"
         },
+        "label": null,
         "monthly_usd": "2.64000",
         "price_skus": [
           "FIXTURE-EBS-GP3"
@@ -256,6 +319,7 @@
         "reason": null,
         "rule_id": "aws.ebs_root_volumes",
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
         "unit": "GB-month",
         "unit_price_usd": "0.0880"
       },
@@ -274,6 +338,7 @@
         "input_sources": {
           "flow.bytes_per_month": "usage"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -281,6 +346,7 @@
         "reason": "price_not_found: AWSDataTransfer {productFamily=Data Transfer, transferType=AWS Outbound, usagetype_not_contains=Global, usagetype_suffix=DataTransfer-Out-Bytes} in eu-west-1",
         "rule_id": "aws.internet_egress",
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "GB",
         "unit_price_usd": null
       },
@@ -299,6 +365,7 @@
         "input_sources": {
           "flow.bytes_per_month": "usage"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -306,6 +373,7 @@
         "reason": "price_not_found: AmazonEC2 {operation=NatGateway, productFamily=NAT Gateway, usagetype_suffix=NatGateway-Bytes} in eu-west-1",
         "rule_id": "aws.nat_data_processing",
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "GB",
         "unit_price_usd": null
       },
@@ -320,6 +388,7 @@
           "operating_system": "assumed",
           "tenancy": "default"
         },
+        "label": null,
         "monthly_usd": "32.8500",
         "price_skus": [
           "FIXTURE-EC2-T3MEDIUM-LINUX"
@@ -329,6 +398,7 @@
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
         "unit": "hour",
         "unit_price_usd": "0.0450"
       },
@@ -343,6 +413,7 @@
           "operating_system": "assumed",
           "usage.cpu_credit_vcpu_hours_per_month": "usage"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -350,6 +421,7 @@
         "reason": "unknown_input: usage figure cpu_credit_vcpu_hours_per_month is not set for aws_instance.api[1]",
         "rule_id": null,
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "vCPU-hour",
         "unit_price_usd": null
       },
@@ -369,6 +441,7 @@
           "flow.bytes_per_month": "assumed",
           "zone": "assumed"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -376,6 +449,7 @@
         "reason": "price_not_found: AWSDataTransfer {productFamily=Data Transfer, transferType=IntraRegion, usagetype_not_contains=Global, usagetype_suffix=DataTransfer-Regional-Bytes} in eu-west-1",
         "rule_id": "aws.cross_az_transfer",
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "GB",
         "unit_price_usd": null
       },
@@ -394,6 +468,7 @@
         "input_sources": {
           "flow.bytes_per_month": "usage"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -401,6 +476,7 @@
         "reason": "price_not_found: AWSDataTransfer {productFamily=Data Transfer, transferType=IntraRegion, usagetype_not_contains=Global, usagetype_suffix=DataTransfer-Regional-Bytes} in eu-west-1",
         "rule_id": "aws.cross_az_transfer",
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "GB",
         "unit_price_usd": null
       },
@@ -413,6 +489,7 @@
         "input_sources": {
           "root_block_device": "code"
         },
+        "label": null,
         "monthly_usd": "2.64000",
         "price_skus": [
           "FIXTURE-EBS-GP3"
@@ -422,6 +499,7 @@
         "reason": null,
         "rule_id": "aws.ebs_root_volumes",
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
         "unit": "GB-month",
         "unit_price_usd": "0.0880"
       },
@@ -440,6 +518,7 @@
         "input_sources": {
           "flow.bytes_per_month": "usage"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -447,6 +526,7 @@
         "reason": "price_not_found: AWSDataTransfer {productFamily=Data Transfer, transferType=AWS Outbound, usagetype_not_contains=Global, usagetype_suffix=DataTransfer-Out-Bytes} in eu-west-1",
         "rule_id": "aws.internet_egress",
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "GB",
         "unit_price_usd": null
       },
@@ -465,6 +545,7 @@
         "input_sources": {
           "flow.bytes_per_month": "usage"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -472,6 +553,7 @@
         "reason": "price_not_found: AmazonEC2 {operation=NatGateway, productFamily=NAT Gateway, usagetype_suffix=NatGateway-Bytes} in eu-west-1",
         "rule_id": "aws.nat_data_processing",
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "GB",
         "unit_price_usd": null
       },
@@ -486,6 +568,7 @@
           "operating_system": "assumed",
           "tenancy": "default"
         },
+        "label": null,
         "monthly_usd": "32.8500",
         "price_skus": [
           "FIXTURE-EC2-T3MEDIUM-LINUX"
@@ -495,6 +578,7 @@
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
         "unit": "hour",
         "unit_price_usd": "0.0450"
       },
@@ -509,6 +593,7 @@
           "operating_system": "assumed",
           "usage.cpu_credit_vcpu_hours_per_month": "usage"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -516,6 +601,7 @@
         "reason": "unknown_input: usage figure cpu_credit_vcpu_hours_per_month is not set for aws_instance.api[2]",
         "rule_id": null,
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "vCPU-hour",
         "unit_price_usd": null
       },
@@ -535,6 +621,7 @@
           "flow.bytes_per_month": "assumed",
           "zone": "assumed"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -542,6 +629,7 @@
         "reason": "price_not_found: AWSDataTransfer {productFamily=Data Transfer, transferType=IntraRegion, usagetype_not_contains=Global, usagetype_suffix=DataTransfer-Regional-Bytes} in eu-west-1",
         "rule_id": "aws.cross_az_transfer",
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "GB",
         "unit_price_usd": null
       },
@@ -554,6 +642,7 @@
         "input_sources": {
           "root_block_device": "code"
         },
+        "label": null,
         "monthly_usd": "2.64000",
         "price_skus": [
           "FIXTURE-EBS-GP3"
@@ -563,6 +652,7 @@
         "reason": null,
         "rule_id": "aws.ebs_root_volumes",
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
         "unit": "GB-month",
         "unit_price_usd": "0.0880"
       },
@@ -581,6 +671,7 @@
         "input_sources": {
           "flow.bytes_per_month": "usage"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -588,6 +679,7 @@
         "reason": "price_not_found: AWSDataTransfer {productFamily=Data Transfer, transferType=AWS Outbound, usagetype_not_contains=Global, usagetype_suffix=DataTransfer-Out-Bytes} in eu-west-1",
         "rule_id": "aws.internet_egress",
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "GB",
         "unit_price_usd": null
       },
@@ -606,6 +698,7 @@
         "input_sources": {
           "flow.bytes_per_month": "usage"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -613,6 +706,7 @@
         "reason": "price_not_found: AmazonEC2 {operation=NatGateway, productFamily=NAT Gateway, usagetype_suffix=NatGateway-Bytes} in eu-west-1",
         "rule_id": "aws.nat_data_processing",
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "GB",
         "unit_price_usd": null
       },
@@ -625,6 +719,7 @@
         "input_sources": {
           "load_balancer_type": "code"
         },
+        "label": null,
         "monthly_usd": "18.2500",
         "price_skus": [
           "FIXTURE-ALB-HOURS"
@@ -634,6 +729,7 @@
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
         "unit": "hour",
         "unit_price_usd": "0.0250"
       },
@@ -651,6 +747,7 @@
           "usage.new_connections_per_s": "assumed",
           "usage.rule_evaluations_per_s": "usage"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -658,6 +755,7 @@
         "reason": "unknown_input: usage figure active_connections is not set for aws_lb.api; usage figure rule_evaluations_per_s is not set for aws_lb.api",
         "rule_id": "aws.lb_capacity_units",
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "LCU-hour",
         "unit_price_usd": null
       },
@@ -672,6 +770,7 @@
           "load_balancer_type": "code",
           "subnet_count": "derived"
         },
+        "label": null,
         "monthly_usd": "7.30000",
         "price_skus": [
           "FIXTURE-VPC-PUBLIC-IPV4"
@@ -681,6 +780,7 @@
         "reason": null,
         "rule_id": "aws.public_ipv4",
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
         "unit": "hour",
         "unit_price_usd": "0.0050"
       },
@@ -691,6 +791,7 @@
         "component_id": "hours",
         "flow": null,
         "input_sources": {},
+        "label": null,
         "monthly_usd": "35.0400",
         "price_skus": [
           "FIXTURE-NAT-HOURS"
@@ -700,6 +801,7 @@
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
         "unit": "hour",
         "unit_price_usd": "0.0480"
       },
@@ -712,6 +814,7 @@
         "input_sources": {
           "usage.get_requests_per_month": "usage"
         },
+        "label": null,
         "monthly_usd": "26.28000000",
         "price_skus": [
           "FIXTURE-S3-TIER2"
@@ -721,6 +824,7 @@
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
         "unit": "request",
         "unit_price_usd": "4E-7"
       },
@@ -733,6 +837,7 @@
         "input_sources": {
           "usage.put_requests_per_month": "usage"
         },
+        "label": null,
         "monthly_usd": "6570.0000000",
         "price_skus": [
           "FIXTURE-S3-TIER1"
@@ -742,6 +847,7 @@
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "tier_pool": null,
         "unit": "request",
         "unit_price_usd": "0.000005"
       },
@@ -754,6 +860,7 @@
         "input_sources": {
           "usage.stored_bytes": "usage"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -761,6 +868,7 @@
         "reason": "unknown_input: usage figure stored_bytes is not set for aws_s3_bucket.media",
         "rule_id": null,
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "GB-month",
         "unit_price_usd": null
       },
@@ -773,6 +881,7 @@
         "input_sources": {
           "usage.log_bytes_ingested_per_month": "usage"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -780,6 +889,7 @@
         "reason": "unknown_input: usage figure log_bytes_ingested_per_month is not set for module.logs.aws_cloudwatch_log_group.this[\"alb\"]",
         "rule_id": null,
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "GB",
         "unit_price_usd": null
       },
@@ -792,6 +902,7 @@
         "input_sources": {
           "usage.log_stored_bytes": "usage"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -799,6 +910,7 @@
         "reason": "unknown_input: usage figure log_stored_bytes is not set for module.logs.aws_cloudwatch_log_group.this[\"alb\"]",
         "rule_id": null,
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "GB-month",
         "unit_price_usd": null
       },
@@ -811,6 +923,7 @@
         "input_sources": {
           "usage.log_bytes_ingested_per_month": "usage"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -818,6 +931,7 @@
         "reason": "unknown_input: usage figure log_bytes_ingested_per_month is not set for module.logs.aws_cloudwatch_log_group.this[\"api\"]",
         "rule_id": null,
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "GB",
         "unit_price_usd": null
       },
@@ -830,6 +944,7 @@
         "input_sources": {
           "usage.log_stored_bytes": "usage"
         },
+        "label": null,
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
@@ -837,14 +952,15 @@
         "reason": "unknown_input: usage figure log_stored_bytes is not set for module.logs.aws_cloudwatch_log_group.this[\"api\"]",
         "rule_id": null,
         "snapshot_id": null,
+        "tier_pool": null,
         "unit": "GB-month",
         "unit_price_usd": null
       }
     ],
     "month": 1,
     "range_usd": [
-      "33509.7651320800760250",
-      "70232.8909973144486250"
+      "33436.3251320800760250",
+      "70159.4509973144486250"
     ],
     "resource_reasons": {
       "aws_cloudfront_origin_access_control.media": "free: the catalog lists aws_cloudfront_origin_access_control as free",
@@ -926,23 +1042,23 @@
       "by_category": {
         "fixed": "286.61000",
         "hidden": "15.22000",
-        "usage": "46979.107331542965750"
+        "usage": "46905.667331542965750"
       },
       "by_provider": {
-        "aws": "47280.937331542965750"
+        "aws": "47207.497331542965750"
       },
       "by_service": {
-        "AmazonCloudFront": "40245.84155273437200",
+        "AmazonCloudFront": "40172.40155273437200",
         "AmazonEC2": "159.76000",
         "AmazonRDS": "268.105778808593750",
         "AmazonS3": "6596.28000000",
         "AmazonVPC": "10.95000"
       },
-      "total_usd": "47280.937331542965750"
+      "total_usd": "47207.497331542965750"
     },
     "viewers": null
   },
-  "input_hash": "bcc19818f55f15d4ff1605e05008104c4f72928204f50056ad84092e811a46ae",
+  "input_hash": "5699dda0ca66a2b763f1818af6fb4dab3dbf6279d789ea6a8a07555f717c4617",
   "load": {
     "bottlenecks": [
       {
