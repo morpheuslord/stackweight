@@ -32,7 +32,81 @@ export interface RelationDef {
   targetLabel: string | null;
   /** `via` as text, several gateways joined with commas. */
   viaLabel: string | null;
+  /** `to` in plain words for the form, e.g. "aws_instance with role=api". */
+  targetText: string | null;
+  /** `via` in plain words for the form. */
+  viaText: string | null;
   extra: Record<string, unknown>;
+}
+
+/** A target in plain words: an address as it is, a selector as its type and tags. */
+export function plainTarget(value: unknown): string | null {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) {
+    const parts = value.map(plainTarget).filter((v): v is string => v !== null);
+    return parts.length ? parts.join(" and ") : null;
+  }
+  if (!value || typeof value !== "object") return null;
+  const { type, tags, derived } = value as Record<string, unknown>;
+  if (typeof type !== "string") return null;
+  const pairs =
+    tags && typeof tags === "object"
+      ? Object.entries(tags as Record<string, unknown>)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([k, v]) => `${k}=${String(v)}`)
+      : [];
+  const base = pairs.length ? `${type} with ${pairs.join(", ")}` : `every ${type}`;
+  return typeof derived === "string" ? `the ${derived} of ${base}` : base;
+}
+
+/** A route (`to`, then `then` onwards, with an optional `split`) in plain words. */
+export function plainRoute(value: unknown): string | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return plainTarget(value);
+  const r = value as Record<string, unknown>;
+  if (!("to" in r)) return plainTarget(value);
+  const head = plainTarget(r.to);
+  if (head === null) return null;
+  const split = r.split === "even" ? " (split evenly)" : "";
+  const next = "then" in r ? plainRoute(r.then) : null;
+  return next ? `${head}${split}, then ${next}` : `${head}${split}`;
+}
+
+const pct = (v: unknown): string =>
+  typeof v === "number" ? `${String(Math.round(v * 1000) / 10)}%` : String(v);
+
+/** A relation's other settings (actions, cache misses, onward routes, copies) in plain words. */
+export function relationDetails(extra: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  const used = new Set<string>();
+  const take = (k: string): unknown => {
+    used.add(k);
+    return extra[k];
+  };
+  const actions = take("actions");
+  if (Array.isArray(actions) && actions.length)
+    out.push(`only for ${actions.map(String).join(", ")}`);
+  const then = take("then");
+  const thenText = then === undefined ? null : plainRoute(then);
+  if (thenText) out.push(`then ${thenText}`);
+  const missRatio = take("miss_ratio");
+  const missTo = take("miss_to");
+  const missText = missTo === undefined ? null : plainRoute(missTo);
+  if (missRatio !== undefined || missText)
+    out.push(
+      `${missRatio !== undefined ? `${pct(missRatio)} miss` : "misses"}${missText ? ` and go to ${missText}` : ""}`,
+    );
+  const replicate = take("replicate_to");
+  const replicateText = replicate === undefined ? null : plainTarget(replicate);
+  if (replicateText) out.push(`copied to ${replicateText}`);
+  const split = take("split");
+  if (split === "even") out.push("split evenly");
+  const bytes = take("bytes_each");
+  if (typeof bytes === "string" || typeof bytes === "number") out.push(`${String(bytes)} each`);
+  for (const [k, v] of Object.entries(extra).filter(([key]) => !used.has(key)))
+    out.push(
+      `${k} ${typeof v === "string" || typeof v === "number" ? String(v) : (plainRoute(v) ?? JSON.stringify(v))}`,
+    );
+  return out;
 }
 
 /** A target as text: an address as it is, a selector as the server writes it in messages. */
@@ -104,6 +178,8 @@ export function readRelations(doc: DefDoc): RelationDef[] {
       via: str(via),
       targetLabel: targetLabel(to),
       viaLabel: targetLabel(via),
+      targetText: plainTarget(to),
+      viaText: plainTarget(via),
       extra,
     };
   });

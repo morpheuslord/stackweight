@@ -8,6 +8,13 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+### Fixed
+
+- The Definitions form shows selector targets and routes in plain words ("every aws_lb, then
+  aws_instance with role=api (split evenly)", "3% miss and go to every aws_s3_bucket",
+  "copied to the standby of ...") instead of an empty target and raw JSON, and a rate with no
+  base driver reads "every second" instead of "per ?".
+
 ### Added
 
 - A realistic test set: one web shop on AWS (ap-south-1) written in Terraform and in Ansible

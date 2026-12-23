@@ -1,7 +1,7 @@
 "use client";
 
 import { Panel } from "@/components/ui/Panel";
-import type { RelationDef } from "@/lib/definitions/yamlDoc";
+import { relationDetails, type RelationDef } from "@/lib/definitions/yamlDoc";
 
 interface RelationFormProps {
   relations: RelationDef[];
@@ -17,16 +17,16 @@ export function RelationForm({ relations, targets, scanLabel, onTarget }: Relati
       <ul className="flex flex-col">
         {relations.map((r) => {
           const missing = r.target !== null && !targets.includes(r.target);
-          const extra = Object.entries(r.extra)
-            .map(([k, v]) => `${k} ${typeof v === "string" ? v : JSON.stringify(v)}`)
-            .join(", ");
+          const extra = relationDetails(r.extra).join("; ");
           return (
             <li
               key={r.index}
               className="flex flex-wrap items-center gap-2 border-t border-line py-2 first:border-t-0"
             >
               <span className="w-[140px] font-mono text-caption text-ink">{r.op}</span>
-              <span className="text-caption text-ink-3">{r.via ? "via" : "to"}</span>
+              <span className="text-caption text-ink-3">
+                {r.target === null && r.targetText === null && r.viaText !== null ? "via" : "to"}
+              </span>
               {r.target !== null ? (
                 <select
                   aria-label={`Target of ${r.op}`}
@@ -45,7 +45,10 @@ export function RelationForm({ relations, targets, scanLabel, onTarget }: Relati
                   ))}
                 </select>
               ) : (
-                <code className="text-micro text-ink">{r.via}</code>
+                <span className="font-mono text-micro text-ink">
+                  {r.targetText ?? r.viaText ?? "no target set"}
+                  {r.targetText !== null && r.viaText !== null ? ` via ${r.viaText}` : ""}
+                </span>
               )}
               {missing ? (
                 <span className="text-caption font-medium text-band-mid">

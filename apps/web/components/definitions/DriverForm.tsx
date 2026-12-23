@@ -76,7 +76,7 @@ export function DriverForm({ drivers, onField, onAdd }: DriverFormProps) {
                 />
               </td>
               <td className="py-1.5 text-ink-2">
-                {d.kind === "rate" ? `per ${d.per ?? "?"}, every ${d.every ?? "?"}` : "n/a"}
+                {d.kind === "rate" ? rateBasis(d.per, d.every) : "n/a"}
               </td>
             </tr>
           ))}
@@ -84,4 +84,10 @@ export function DriverForm({ drivers, onField, onAdd }: DriverFormProps) {
       </table>
     </Panel>
   );
+}
+
+/** "per daily_active_users, every day", or "every second" for a rate with no base driver. */
+export function rateBasis(per: string | null, every: string | null): string {
+  const each = `every ${every ?? "second"}`;
+  return per ? `per ${per}, ${each}` : each;
 }
