@@ -12862,6 +12862,10 @@
             "additionalProperties": true,
             "type": "object"
           },
+          "call_ms": {
+            "additionalProperties": true,
+            "type": "object"
+          },
           "hops": {
             "items": {
               "$ref": "#/components/schemas/Hop"
@@ -12894,7 +12898,7 @@
           "edges"
         ],
         "title": "RoutingResult",
-        "description": "Where every operation went.\n\nAttributes:\n    demand: Demand per ``(address, dimension)``.\n    op_rates: Average rate per ``(address, operation)`` and action, for operations the\n        resource handles as a target (not as a ``via``); byte operations in bytes per\n        second, ``*_ms`` operations in milliseconds per second.\n    flows: Data flows for the estimate engine, in bytes per average month.\n    call_bytes: Bytes per second at average load that counted calls (``db_write``,\n        ``cache_read`` ...) move at each resource that handles them, per\n        ``(address, op)``, from each relation's ``bytes_each`` or the default size; the\n        estimate reads a database's written bytes as its changed data for backups.\n    request_units: Request units per second at average load per ``(address, op)`` for\n        ``db_read`` and ``db_write``, counted the way DynamoDB counts them from each\n        relation's item size (``bytes_each`` or the default) and ``consistency``.\n    unserved: Demand nobody serves.\n    edges: ``data_flow`` edges between resources; ``attribute`` names the operation.\n    hops: The amount each relation moves from one end to the next, by operation and\n        action, including where it enters from and leaves to ``internet``; the diagram's\n        load flow draws these.\n    diagnostics: Warnings found while routing.\n    peak_factor: The peak factor used."
+        "description": "Where every operation went.\n\nAttributes:\n    demand: Demand per ``(address, dimension)``.\n    op_rates: Average rate per ``(address, operation)`` and action, for operations the\n        resource handles as a target (not as a ``via``); byte operations in bytes per\n        second, ``*_ms`` operations in milliseconds per second.\n    flows: Data flows for the estimate engine, in bytes per average month.\n    call_bytes: Bytes per second at average load that counted calls (``db_write``,\n        ``cache_read`` ...) move at each resource that handles them, per\n        ``(address, op)``, from each relation's ``bytes_each`` or the default size; the\n        estimate reads a database's written bytes as its changed data for backups.\n    call_ms: Milliseconds of work per second at average load that ``function_invocation``\n        and ``api_request`` calls take at each resource that handles them, per\n        ``(address, op)``: each action's rate times its ``latency_ms``, rounded up to\n        whole milliseconds per call as serverless platforms bill them.\n    request_units: Request units per second at average load per ``(address, op)`` for\n        ``db_read`` and ``db_write``, counted the way DynamoDB counts them from each\n        relation's item size (``bytes_each`` or the default) and ``consistency``.\n    unserved: Demand nobody serves.\n    edges: ``data_flow`` edges between resources; ``attribute`` names the operation.\n    hops: The amount each relation moves from one end to the next, by operation and\n        action, including where it enters from and leaves to ``internet``; the diagram's\n        load flow draws these.\n    diagnostics: Warnings found while routing.\n    peak_factor: The peak factor used."
       },
       "SaturationMethod": {
         "type": "string",

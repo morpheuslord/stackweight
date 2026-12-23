@@ -25,7 +25,13 @@ from typing import Final, Protocol
 from pydantic import BaseModel, ConfigDict
 
 from stackweight.catalog import Catalog
-from stackweight.estimate.derived import CHANGED_KEY, GROWTH_KEY
+from stackweight.estimate.derived import (
+    CHANGED_KEY,
+    DURATION_KEY,
+    GROWTH_KEY,
+    REQUEST_BILLED_TYPES,
+    SERVING_KEY,
+)
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.operations import CONCURRENCY_OPERATIONS, Dimension, Operation, amount_kind
 from stackweight.load.routing import RoutingResult
@@ -142,6 +148,8 @@ def load_figures(routing: RoutingResult) -> dict[str, dict[str, float]]:
         out.setdefault(address, {})[f"{op}_units_per_s"] = units
     for (address, op), moved in routing.call_bytes.items():
         out.setdefault(address, {})[f"{op}_bytes_per_s"] = moved
+    for (address, op), busy in routing.call_ms.items():
+        out.setdefault(address, {})[f"{op}_ms_per_s"] = busy
     return out
 
 
@@ -171,14 +179,25 @@ def usage_from_load(
             keys = usage.setdefault(address, {})
             keys[mapping.usage_key] = keys.get(mapping.usage_key, 0.0) + value * mapping.factor
     for address in sorted(figures):
-        if address not in graph.resources:
+        resource = graph.resources.get(address)
+        if resource is None:
             continue
-        growth = figures[address].get(Dimension.STORAGE_BYTES, 0.0)
-        written = figures[address].get(f"{Operation.DB_WRITE}_bytes_per_s", 0.0)
+        mine = figures[address]
+        growth = mine.get(Dimension.STORAGE_BYTES, 0.0)
+        written = mine.get(f"{Operation.DB_WRITE}_bytes_per_s", 0.0)
+        # Function time: the work routed to it as function_ms, else its invocations' latency.
+        duration = mine.get(Dimension.FUNCTION_MS_PER_S, 0.0) or mine.get(
+            f"{Operation.FUNCTION_INVOCATION}_ms_per_s", 0.0
+        )
+        serving = mine.get(f"{Operation.API_REQUEST}_ms_per_s", 0.0)
         if growth > 0:
             usage.setdefault(address, {})[GROWTH_KEY] = growth
         if written > 0:
             usage.setdefault(address, {})[CHANGED_KEY] = written * SECONDS_PER_MONTH
+        if duration > 0:
+            usage.setdefault(address, {})[DURATION_KEY] = duration * SECONDS_PER_MONTH
+        if serving > 0 and resource.type in REQUEST_BILLED_TYPES:
+            usage.setdefault(address, {})[SERVING_KEY] = serving * SECONDS_PER_MONTH
     via_bytes: dict[str, float] = {}
     for flow in routing.flows:
         if flow.via is not None and flow.via in graph.resources:

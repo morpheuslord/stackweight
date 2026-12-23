@@ -3996,6 +3996,10 @@ export interface components {
          *             ``cache_read`` ...) move at each resource that handles them, per
          *             ``(address, op)``, from each relation's ``bytes_each`` or the default size; the
          *             estimate reads a database's written bytes as its changed data for backups.
+         *         call_ms: Milliseconds of work per second at average load that ``function_invocation``
+         *             and ``api_request`` calls take at each resource that handles them, per
+         *             ``(address, op)``: each action's rate times its ``latency_ms``, rounded up to
+         *             whole milliseconds per call as serverless platforms bill them.
          *         request_units: Request units per second at average load per ``(address, op)`` for
          *             ``db_read`` and ``db_write``, counted the way DynamoDB counts them from each
          *             relation's item size (``bytes_each`` or the default) and ``consistency``.
@@ -4024,6 +4028,9 @@ export interface components {
                 [key: string]: unknown;
             };
             call_bytes?: {
+                [key: string]: unknown;
+            };
+            call_ms?: {
                 [key: string]: unknown;
             };
             /**

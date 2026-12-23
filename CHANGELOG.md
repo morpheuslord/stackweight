@@ -58,6 +58,15 @@ for Python packaging. The first development release is 1.0.0.dev1.
   copy plus the changed data written each day, kept for `backup_retention_period` days, less
   AWS's free allowance of the database storage provisioned in the region, shared among the
   region's databases. Figures that rest on an assumption mark their line items as assumed.
+- Serverless compute time follows the load: a Lambda function, an Azure function or a
+  Cloud Run function with no `avg_duration_ms` gets its invocations' `latency_ms` (rounded up
+  to whole milliseconds, as billed), or the `function_ms` routed to it; a Cloud Run service
+  with no `instance_seconds_per_month` bills its requests' time shared by the requests an
+  instance serves at once (assumed a quarter of `max_instance_request_concurrency`).
+- Load balancer capacity units are billed hour by hour: each hour of the time profile takes
+  its largest dimension, figures from the load follow the hour and figures given by hand stay
+  fixed, and the hours are summed. With no `new_connections_per_s`, the load balancer's
+  requests open one new connection per ten requests (assumed).
 - DynamoDB request units are counted from the item size and a relation's new `consistency`
   (`eventual` by default, `strong` or `transactional`): half a unit per 4 KB for an
   eventually consistent read, one for a strong read, one per 1 KB for a write, twice that in a

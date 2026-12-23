@@ -29,6 +29,7 @@ from stackweight.estimate.model import Estimate, LineItem, ResourceState, UsageM
 from stackweight.graph.build import StackGraph
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.division import (
+    definition_usage,
     division_costs,
     usage_from_load,
     with_definition_usage,
@@ -130,13 +131,30 @@ def merge_usage(
 def usage_context(
     scenario: Scenario,
     definitions: CompiledDefinitions | None,
+    graph: StackGraph | None = None,
+    by_hand: UsageMap | None = None,
 ) -> UsageContext:
-    """Return the settings for derived usage: the scenario's, else the definitions'."""
+    """Return the settings for derived usage: the scenario's, else the definitions'.
+
+    Figures from the definitions' ``usage`` and entered by hand are fixed: they do not
+    follow the load hour by hour.
+    """
     inputs = scenario.load_inputs
     viewers = inputs.viewers
-    if viewers is None and definitions is not None:
-        viewers = definitions.doc.viewers
-    return UsageContext(month=inputs.month or 1, viewers=viewers)
+    profile = inputs.time_profile
+    fixed: set[tuple[str, str]] = {(a, k) for a, keys in (by_hand or {}).items() for k in keys}
+    if definitions is not None:
+        viewers = viewers if viewers is not None else definitions.doc.viewers
+        profile = profile if profile is not None else definitions.doc.time_profile
+        if graph is not None:
+            found = definition_usage(definitions, graph)
+            fixed |= {(a, k) for a, keys in found.items() for k in keys}
+    return UsageContext(
+        month=inputs.month or 1,
+        viewers=viewers,
+        time_profile=tuple(profile) if profile is not None else None,
+        fixed=frozenset(fixed),
+    )
 
 
 # Rough share of the run time per stage, measured on the 500-resource synthetic stack: one
@@ -249,7 +267,7 @@ class Evaluator:
                 with_saturation=with_saturation,
                 on_step=step,
             )
-        context = usage_context(scenario, definitions)
+        context = usage_context(scenario, definitions, graph, usage)
         estimate = self._estimate.estimate(
             graph,
             merge_usage(load.usage_map() if load is not None else {}, usage),
@@ -318,7 +336,7 @@ class Evaluator:
         merged = derive_usage(
             graph,
             merge_usage({a: dict(k) for a, k in loaded.items()}, usage),
-            usage_context(scenario, definitions),
+            usage_context(scenario, definitions, graph, usage),
         ).usage
         region = graph.region_of(address)
         found = class_attribute(resource)
@@ -364,7 +382,7 @@ class Evaluator:
         inputs = scenario.load_inputs
         basis = self._load.basis(graph, definitions, inputs, excluded)
         memo = PricingMemo()
-        context = usage_context(scenario, definitions)
+        context = usage_context(scenario, definitions, graph, by_hand)
 
         def at(scale: float) -> tuple[Decimal | None, dict[str, float], int]:
             scaled = inputs.model_copy(update={"scale": inputs.scale * scale})

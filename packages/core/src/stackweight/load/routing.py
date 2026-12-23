@@ -69,6 +69,7 @@ __all__ = ["DemandFigure", "Hop", "Router", "RoutingGraph", "RoutingResult", "Un
 
 _FLOW_BYTE_OPS: Final = frozenset({Operation.BYTES_IN, Operation.BYTES_OUT, Operation.LOG_BYTES})
 _NETWORK_OPS: Final = frozenset({Operation.BYTES_IN, Operation.BYTES_OUT})
+_TIMED_OPS: Final = frozenset({Operation.FUNCTION_INVOCATION, Operation.API_REQUEST})
 _READ_UNIT_BYTES: Final = 4096
 _WRITE_UNIT_BYTES: Final = 1024
 _READ_UNITS: Final = {None: 0.5, "eventual": 0.5, "strong": 1.0, "transactional": 2.0}
@@ -168,6 +169,10 @@ class RoutingResult(_Model):
             ``cache_read`` ...) move at each resource that handles them, per
             ``(address, op)``, from each relation's ``bytes_each`` or the default size; the
             estimate reads a database's written bytes as its changed data for backups.
+        call_ms: Milliseconds of work per second at average load that ``function_invocation``
+            and ``api_request`` calls take at each resource that handles them, per
+            ``(address, op)``: each action's rate times its ``latency_ms``, rounded up to
+            whole milliseconds per call as serverless platforms bill them.
         request_units: Request units per second at average load per ``(address, op)`` for
             ``db_read`` and ``db_write``, counted the way DynamoDB counts them from each
             relation's item size (``bytes_each`` or the default) and ``consistency``.
@@ -187,11 +192,12 @@ class RoutingResult(_Model):
     edges: list[Edge]
     request_units: PairDict[float] = {}
     call_bytes: PairDict[float] = {}
+    call_ms: PairDict[float] = {}
     hops: list[Hop] = []
     diagnostics: list[Diagnostic] = []
     peak_factor: float = 1.0
 
-    @field_serializer("demand", "op_rates", "request_units", "call_bytes")
+    @field_serializer("demand", "op_rates", "request_units", "call_bytes", "call_ms")
     def _text_keys(self, value: Mapping[tuple[str, str], object]) -> dict[str, object]:
         return text_keys(value)
 
@@ -239,6 +245,7 @@ class _Routing:
         self.flows: dict[_FlowKey, float] = {}
         self.request_units: dict[tuple[str, str], float] = {}
         self.call_bytes: dict[tuple[str, str], float] = {}
+        self.call_ms: dict[tuple[str, str], float] = {}
         self.edges: set[tuple[str, str, str]] = set()
         self.hops: dict[tuple[str, str, str], dict[str, float]] = {}
         self.unserved: dict[tuple[str, int, str, Reason, str], float] = {}
@@ -486,6 +493,8 @@ class Router:
         if each is None and not carries and op in DEFAULT_BYTES_EACH:
             each, assumed = float(DEFAULT_BYTES_EACH[op]), True
         units = _request_units(op, each, relation)
+        latency = state.defs.latency_ms.get(action) if op in _TIMED_OPS else None
+        per_call_ms = float(ceil(latency)) if latency else 0.0
         for address, fraction in sorted(walk.handled.items()):
             state.handled(address, op, action, node, value * fraction, value)
             slot = (address, op)
@@ -495,6 +504,9 @@ class Router:
                 )
             if each is not None and not carries:
                 state.call_bytes[slot] = state.call_bytes.get(slot, 0.0) + value * fraction * each
+            if per_call_ms:
+                timed = value * fraction * per_call_ms
+                state.call_ms[slot] = state.call_ms.get(slot, 0.0) + timed
         for lost in walk.lost:
             key = (op, index, action, lost.reason, lost.target)
             state.unserved[key] = state.unserved.get(key, 0.0) + value * lost.fraction
@@ -641,6 +653,7 @@ class Router:
             hops=hops,
             request_units={k: v for k, v in sorted(state.request_units.items()) if v > 0},
             call_bytes={k: v for k, v in sorted(state.call_bytes.items()) if v > 0},
+            call_ms={k: v for k, v in sorted(state.call_ms.items()) if v > 0},
             diagnostics=state.diagnostics,
             peak_factor=peak_factor,
         )

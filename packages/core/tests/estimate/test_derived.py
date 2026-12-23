@@ -15,8 +15,11 @@ from stackweight.estimate.derived import (
     BACKUP_KEY,
     CHANGED_KEY,
     DAYS_PER_MONTH,
+    DURATION_KEY,
     GROWTH_KEY,
+    LCU_KEY,
     LOG_COMPRESSION_RATIO,
+    SERVING_KEY,
     UsageContext,
     derive_usage,
 )
@@ -206,3 +209,54 @@ def test_assumed_derived_figures_mark_their_line_items(engine: EstimateEngine) -
     storage = next(li for li in estimate.line_items if li.component_id == "storage")
     assert storage.input_sources["usage.log_stored_bytes"] is Source.ASSUMED
     assert estimate.resource_states[group.address] is ResourceState.PRICED_WITH_ASSUMPTIONS
+
+
+def test_function_duration_and_cloud_run_instance_time() -> None:
+    fn = resource("aws_lambda_function.f")
+    run = resource(
+        "google_cloud_run_v2_service.r",
+        attrs={"template": [{"max_instance_request_concurrency": 40}]},
+    )
+    usage = {
+        fn.address: {"invocations_per_month": 1000.0, DURATION_KEY: 250_000.0},
+        run.address: {"requests_per_month": 1000.0, SERVING_KEY: 2_000_000.0},
+    }
+    derived = derive_usage(SimpleGraph([fn, run]), usage, UsageContext())
+    assert derived.usage[fn.address] == {"invocations_per_month": 1000.0, "avg_duration_ms": 250.0}
+    # 2,000 seconds of requests, ten at once (a quarter of 40).
+    assert derived.usage[run.address]["instance_seconds_per_month"] == pytest.approx(200.0)
+    assert derived.assumed == {(run.address, "instance_seconds_per_month")}
+
+
+def test_capacity_units_are_billed_hour_by_hour() -> None:
+    lb = resource("aws_lb.edge", attrs={"load_balancer_type": "application"})
+    # Load-driven: 730 GB a month is 1 GB an hour on average. Fixed: 3,000 connections (1 LCU).
+    usage = {
+        lb.address: {
+            "bytes_processed_per_month": 730 * GIB,
+            "active_connections": 3000.0,
+            "new_connections_per_s": 0.0,
+            "rule_evaluations_per_s": 0.0,
+        }
+    }
+    fixed = frozenset({(lb.address, "active_connections")})
+    profile = (3.0,) * 6 + (0.2,) * 18  # averages 0.9; padded below to average 1.0
+    profile = (*profile[:-1], 24 - sum(profile[:-1]))
+    flat = derive_usage(SimpleGraph([lb]), usage, UsageContext(fixed=fixed)).usage
+    hourly = derive_usage(
+        SimpleGraph([lb]), usage, UsageContext(time_profile=profile, fixed=fixed)
+    ).usage
+    # Flat: every hour is max(1 GB, 1 LCU of connections) = 1 LCU, 730 a month.
+    assert flat[lb.address][LCU_KEY] == pytest.approx(730)
+    # Hourly: six hours at 3 LCU, the quiet hours still pay for the connections.
+    expected = sum(max(s, 1.0) for s in profile) * 730 / 24
+    assert hourly[lb.address][LCU_KEY] == pytest.approx(expected)
+    assert expected > 730
+
+
+def test_new_connections_follow_requests_when_not_given() -> None:
+    lb = resource("aws_lb.edge", attrs={"load_balancer_type": "application"})
+    usage = {lb.address: {"requests_per_month": 1000.0 * 730 * 3600}}
+    derived = derive_usage(SimpleGraph([lb]), usage, UsageContext())
+    assert derived.usage[lb.address]["new_connections_per_s"] == pytest.approx(100.0)
+    assert (lb.address, "new_connections_per_s") in derived.assumed

@@ -627,14 +627,15 @@
           "load_balancer_type": "code",
           "usage.active_connections": "usage",
           "usage.bytes_processed_per_month": "usage",
-          "usage.new_connections_per_s": "usage",
+          "usage.lcu_hours_per_month": "usage",
+          "usage.new_connections_per_s": "assumed",
           "usage.rule_evaluations_per_s": "usage"
         },
         "monthly_usd": null,
         "price_skus": [],
         "priced": false,
         "quantity": null,
-        "reason": "unknown_input: usage figure active_connections is not set for aws_lb.api; usage figure new_connections_per_s is not set for aws_lb.api; usage figure rule_evaluations_per_s is not set for aws_lb.api",
+        "reason": "unknown_input: usage figure active_connections is not set for aws_lb.api; usage figure rule_evaluations_per_s is not set for aws_lb.api",
         "rule_id": "aws.lb_capacity_units",
         "snapshot_id": null,
         "unit": "LCU-hour",
@@ -1057,6 +1058,12 @@
       "call_bytes": {
         "aws_db_instance.main#standby|db_write": 2560000.0,
         "aws_db_instance.main|db_write": 2560000.0
+      },
+      "call_ms": {
+        "aws_instance.api[0]|api_request": 13333.333333333332,
+        "aws_instance.api[1]|api_request": 13333.333333333332,
+        "aws_instance.api[2]|api_request": 13333.333333333332,
+        "aws_lb.api|api_request": 40000.0
       },
       "demand": {
         "aws_cloudfront_distribution.media|network_bps": {
@@ -2396,7 +2403,8 @@
         "changed_bytes_per_month": 6727680000000.0
       },
       "aws_lb.api": {
-        "bytes_processed_per_month": 678150144000000.0
+        "bytes_processed_per_month": 678150144000000.0,
+        "requests_per_month": 3942000000.0
       },
       "aws_nat_gateway.a": {
         "bytes_processed_per_month": 10764288000000.0

@@ -19,6 +19,19 @@ except that stored data grows from the figure given.
   AWS gives free backup storage up to the database storage provisioned in the region, so
   only what the region's backups need beyond that is charged, shared in proportion to each
   one's need. The full copy is assumed to be the whole provisioned storage.
+- **Serverless time.** A function with no ``avg_duration_ms`` gets the load's
+  ``invocation_ms_per_month`` (its invocations times each action's ``latency_ms``, or the
+  ``function_ms`` routed to it) divided by its invocations. A Cloud Run service with no
+  ``instance_seconds_per_month`` bills instance time while it serves requests: the load's
+  ``request_ms_per_month`` shared by the requests one instance serves at once, assumed to be
+  :data:`CLOUD_RUN_PACKING` of its ``max_instance_request_concurrency`` (80 by default).
+- **Load balancer capacity units per hour.** AWS bills each hour on that hour's largest
+  dimension (new connections, active connections, GB processed, rule evaluations), so an
+  application or network load balancer gets ``lcu_hours_per_month`` summed over the 24 hours
+  of the time profile (:attr:`UsageContext.time_profile`): figures from the load follow the
+  hour's multiplier, figures given by hand (:attr:`UsageContext.fixed`) stay as given. With
+  no ``new_connections_per_s``, the load's requests open one new connection per
+  ``1 / NEW_CONNECTION_RATIO`` requests (keep-alive; an assumption).
 - **Viewer geography.** When the definitions or the scenario say where viewers are
   (:attr:`UsageContext.viewers`), each CDN distribution gets ``viewer_share_home`` (the share
   served by the edge geography near its region) and ``viewer_share_<geography>`` for each
@@ -31,6 +44,7 @@ Figures that rest on an assumption (log compression, backup size) are returned i
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Final
@@ -45,12 +59,18 @@ from stackweight.pricing.edge import VIEWER_GEOGRAPHIES, edge_geography
 __all__ = [
     "BACKUP_KEY",
     "CHANGED_KEY",
+    "CLOUD_RUN_PACKING",
     "DAYS_PER_MONTH",
     "DEFAULT_BACKUP_RETENTION_DAYS",
+    "DURATION_KEY",
     "EDGE_TYPES",
     "GROWTH_KEY",
     "HOME_SHARE_KEY",
+    "LCU_KEY",
     "LOG_COMPRESSION_RATIO",
+    "NEW_CONNECTION_RATIO",
+    "REQUEST_BILLED_TYPES",
+    "SERVING_KEY",
     "DerivedUsage",
     "UsageContext",
     "derive_usage",
@@ -66,6 +86,42 @@ LOG_STORED_KEY: Final = "log_stored_bytes"
 LOG_INGESTED_KEY: Final = "log_bytes_ingested_per_month"
 BACKUP_KEY: Final = "backup_stored_bytes"
 HOME_SHARE_KEY: Final = "viewer_share_home"
+DURATION_KEY: Final = "invocation_ms_per_month"
+"""Milliseconds a function runs each month, from the load."""
+SERVING_KEY: Final = "request_ms_per_month"
+"""Milliseconds of requests a request-billed service serves each month, from the load."""
+REQUEST_BILLED_TYPES: Final = frozenset({"google_cloud_run_v2_service"})
+"""Services billed for instance time while they serve requests."""
+_INVOCATION_KEYS: Final = ("invocations_per_month", "executions_per_month")
+CLOUD_RUN_PACKING: Final = 0.25
+"""Share of its maximum concurrency a Cloud Run instance is assumed to serve at once.
+
+Instances rarely run full: traffic arrives unevenly and new instances start before old ones
+fill. Give ``instance_seconds_per_month`` from the billable instance time metric when known.
+"""
+_DEFAULT_CONCURRENCY: Final = 80
+LCU_KEY: Final = "lcu_hours_per_month"
+NEW_CONNECTIONS_KEY: Final = "new_connections_per_s"
+LB_REQUESTS_KEY: Final = "requests_per_month"
+NEW_CONNECTION_RATIO: Final = 0.1
+"""New connections per request at a load balancer: clients and CDNs keep connections open."""
+_HOURS_PER_MONTH: Final = 730.0
+_SECONDS_PER_MONTH: Final = _HOURS_PER_MONTH * 3600
+_GB_HOUR: Final = 1024**3 * _HOURS_PER_MONTH
+_CAPACITY_UNITS: Final[dict[str, tuple[tuple[str, float], ...]]] = {
+    "application": (
+        ("new_connections_per_s", 25.0),
+        ("active_connections", 3000.0),
+        ("bytes_processed_per_month", _GB_HOUR),
+        ("rule_evaluations_per_s", 1000.0),
+    ),
+    "network": (
+        ("new_connections_per_s", 800.0),
+        ("active_connections", 100000.0),
+        ("bytes_processed_per_month", _GB_HOUR),
+    ),
+}
+"""Per load balancer type: each dimension's usage key and what one capacity unit covers."""
 
 EDGE_TYPES: Final = frozenset({"aws_cloudfront_distribution"})
 """CDN types whose prices depend on where viewers are."""
@@ -100,10 +156,15 @@ class UsageContext:
         viewers: Share of viewers per geography (see
             :data:`~stackweight.pricing.edge.VIEWER_GEOGRAPHIES`), adding up to 1; ``None``
             when they are near each distribution's region.
+        time_profile: 24 hourly multipliers of average load; ``None`` for a flat day.
+        fixed: ``(address, key)`` figures given by hand or in the definitions, which do not
+            follow the load hour by hour.
     """
 
     month: int = 1
     viewers: Mapping[str, float] | None = None
+    time_profile: tuple[float, ...] | None = None
+    fixed: frozenset[tuple[str, str]] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +182,8 @@ def derive_usage(graph: EstimateGraph, usage: UsageMap, context: UsageContext) -
     _growth(out, context.month)
     _logs(graph, out, context.month, assumed)
     _backups(graph, out, assumed)
+    _serverless(graph, out, assumed)
+    _capacity_units(graph, out, context, assumed)
     if context.viewers:
         _viewer_shares(graph, out, context.viewers)
     return DerivedUsage(usage=out, assumed=frozenset(assumed))
@@ -209,6 +272,60 @@ def _retention(resource: Resource) -> float:
     if resource.type == _DB_INSTANCE and _attr(resource, "replicate_source_db") is not None:
         return 0.0
     return float(DEFAULT_BACKUP_RETENTION_DAYS)
+
+
+def _serverless(graph: EstimateGraph, usage: UsageMap, assumed: set[tuple[str, str]]) -> None:
+    for address, figures in usage.items():
+        duration = _number(figures.pop(DURATION_KEY, None))
+        serving = _number(figures.pop(SERVING_KEY, None))
+        if duration and "avg_duration_ms" not in figures:
+            calls = next((_number(figures.get(k)) for k in _INVOCATION_KEYS if k in figures), None)
+            if calls:
+                figures["avg_duration_ms"] = duration / calls
+        resource = graph.resources.get(address)
+        if serving and resource is not None and "instance_seconds_per_month" not in figures:
+            concurrency = _number(_template_value(resource, "max_instance_request_concurrency"))
+            at_once = max(1.0, (concurrency or _DEFAULT_CONCURRENCY) * CLOUD_RUN_PACKING)
+            figures["instance_seconds_per_month"] = serving / 1000 / at_once
+            assumed.add((address, "instance_seconds_per_month"))
+
+
+def _capacity_units(
+    graph: EstimateGraph, usage: UsageMap, context: UsageContext, assumed: set[tuple[str, str]]
+) -> None:
+    profile = context.time_profile or (1.0,) * 24
+    for address, resource in graph.resources.items():
+        dimensions = _CAPACITY_UNITS.get(str(_attr(resource, "load_balancer_type")))
+        if resource.type != "aws_lb" or dimensions is None:
+            continue
+        figures = usage.get(address)
+        if figures is None:
+            continue
+        requests = _number(figures.get(LB_REQUESTS_KEY))
+        if NEW_CONNECTIONS_KEY not in figures and requests is not None:
+            figures[NEW_CONNECTIONS_KEY] = requests / _SECONDS_PER_MONTH * NEW_CONNECTION_RATIO
+            assumed.add((address, NEW_CONNECTIONS_KEY))
+        values = [(_number(figures.get(key)), per_unit, key) for key, per_unit in dimensions]
+        if LCU_KEY in figures or any(v is None for v, _, _ in values):
+            continue
+        hours = math.fsum(
+            max(
+                (value or 0.0) / per_unit * (1.0 if (address, key) in context.fixed else scale)
+                for value, per_unit, key in values
+            )
+            for scale in profile
+        )
+        # Rounded to a millionth of a unit hour, so a flat day gives the monthly figure exactly.
+        figures[LCU_KEY] = round(hours * _HOURS_PER_MONTH / len(profile), 6)
+        if any((address, key) in assumed for _, _, key in values):
+            assumed.add((address, LCU_KEY))
+
+
+def _template_value(resource: Resource, name: str) -> object:
+    template = _attr(resource, "template")
+    if isinstance(template, list) and template and isinstance(template[0], dict):
+        return template[0].get(name)
+    return None
 
 
 def _viewer_shares(graph: EstimateGraph, usage: UsageMap, viewers: Mapping[str, float]) -> None:

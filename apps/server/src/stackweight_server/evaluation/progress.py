@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import contextlib
 from dataclasses import dataclass
 from typing import Final, Protocol, runtime_checkable
 
@@ -114,14 +115,25 @@ class ThreadReporter:
         self._publish(progress_event(progress, self._eta.update(progress.fraction)))
 
     def _publish(self, event: ScanEvent) -> None:
-        future = asyncio.run_coroutine_threadsafe(
-            self._events.publish_to(
-                self._target.stream, event, retention_seconds=self._target.retention_seconds
-            ),
-            self._loop,
-        )
         self._pending = [f for f in self._pending if not f.done()]
+        previous = self._pending[-1] if self._pending else None
+        future = asyncio.run_coroutine_threadsafe(self._publish_after(previous, event), self._loop)
         self._pending.append(future)
+
+    async def _publish_after(
+        self, previous: concurrent.futures.Future[None] | None, event: ScanEvent
+    ) -> None:
+        """Publish ``event`` once the report before it has landed, so they keep their order.
+
+        Each report is its own coroutine on the loop; without the wait, a quick sweep's first
+        points could land before the report that started the sweep.
+        """
+        if previous is not None:
+            with contextlib.suppress(Exception):
+                await asyncio.wrap_future(previous)
+        await self._events.publish_to(
+            self._target.stream, event, retention_seconds=self._target.retention_seconds
+        )
 
     async def drain(self) -> None:
         """Wait for reports still being sent, so none lands after the final event."""

@@ -116,8 +116,9 @@
     - id: application_lcu
       unit: LCU-hour
       unit_bytes: 1073741824
-      quantity: "730 * ((usage.new_connections_per_s / 25.0) > (usage.active_connections / 3000.0) ? ((usage.new_connections_per_s / 25.0) > (usage.bytes_processed_per_month / unit_bytes / 730.0) ? ((usage.new_connections_per_s / 25.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.new_connections_per_s / 25.0) : (usage.rule_evaluations_per_s / 1000.0)) : ((usage.bytes_processed_per_month / unit_bytes / 730.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.bytes_processed_per_month / unit_bytes / 730.0) : (usage.rule_evaluations_per_s / 1000.0))) : ((usage.active_connections / 3000.0) > (usage.bytes_processed_per_month / unit_bytes / 730.0) ? ((usage.active_connections / 3000.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.active_connections / 3000.0) : (usage.rule_evaluations_per_s / 1000.0)) : ((usage.bytes_processed_per_month / unit_bytes / 730.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.bytes_processed_per_month / unit_bytes / 730.0) : (usage.rule_evaluations_per_s / 1000.0))))"
+      quantity: "has(usage.lcu_hours_per_month) ? usage.lcu_hours_per_month : 730 * ((usage.new_connections_per_s / 25.0) > (usage.active_connections / 3000.0) ? ((usage.new_connections_per_s / 25.0) > (usage.bytes_processed_per_month / unit_bytes / 730.0) ? ((usage.new_connections_per_s / 25.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.new_connections_per_s / 25.0) : (usage.rule_evaluations_per_s / 1000.0)) : ((usage.bytes_processed_per_month / unit_bytes / 730.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.bytes_processed_per_month / unit_bytes / 730.0) : (usage.rule_evaluations_per_s / 1000.0))) : ((usage.active_connections / 3000.0) > (usage.bytes_processed_per_month / unit_bytes / 730.0) ? ((usage.active_connections / 3000.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.active_connections / 3000.0) : (usage.rule_evaluations_per_s / 1000.0)) : ((usage.bytes_processed_per_month / unit_bytes / 730.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.bytes_processed_per_month / unit_bytes / 730.0) : (usage.rule_evaluations_per_s / 1000.0))))"
       usage_keys: [new_connections_per_s, active_connections, bytes_processed_per_month, rule_evaluations_per_s]
+      optional_usage_keys: [lcu_hours_per_month, requests_per_month]
       when: "resource.attrs.load_balancer_type == 'application'"
       price:
         service: AmazonEC2
@@ -127,8 +128,9 @@
     - id: network_lcu
       unit: NLCU-hour
       unit_bytes: 1073741824
-      quantity: "730 * ((usage.new_connections_per_s / 800.0) > (usage.active_connections / 100000.0) ? ((usage.new_connections_per_s / 800.0) > (usage.bytes_processed_per_month / unit_bytes / 730.0) ? (usage.new_connections_per_s / 800.0) : (usage.bytes_processed_per_month / unit_bytes / 730.0)) : ((usage.active_connections / 100000.0) > (usage.bytes_processed_per_month / unit_bytes / 730.0) ? (usage.active_connections / 100000.0) : (usage.bytes_processed_per_month / unit_bytes / 730.0)))"
+      quantity: "has(usage.lcu_hours_per_month) ? usage.lcu_hours_per_month : 730 * ((usage.new_connections_per_s / 800.0) > (usage.active_connections / 100000.0) ? ((usage.new_connections_per_s / 800.0) > (usage.bytes_processed_per_month / unit_bytes / 730.0) ? (usage.new_connections_per_s / 800.0) : (usage.bytes_processed_per_month / unit_bytes / 730.0)) : ((usage.active_connections / 100000.0) > (usage.bytes_processed_per_month / unit_bytes / 730.0) ? (usage.active_connections / 100000.0) : (usage.bytes_processed_per_month / unit_bytes / 730.0)))"
       usage_keys: [new_connections_per_s, active_connections, bytes_processed_per_month]
+      optional_usage_keys: [lcu_hours_per_month, requests_per_month]
       when: "resource.attrs.load_balancer_type == 'network'"
       price:
         service: AmazonEC2
@@ -138,5 +140,7 @@
   explanation: >-
     Load balancers charge per capacity unit hour on top of their hourly charge. Each hour is
     billed on the largest of new connections, active connections, data processed and (for
-    application load balancers) rule evaluations, divided by what one unit covers.
+    application load balancers) rule evaluations, divided by what one unit covers. The
+    estimate works out each hour of the day's load profile and adds them up, so a sharp
+    evening peak costs more than the monthly average would show.
   reference: https://aws.amazon.com/elasticloadbalancing/pricing/

@@ -76,6 +76,11 @@
   dimension: queries_per_s
   usage_key: queries_per_month
   factor: SECONDS_PER_MONTH
+# Requests at a load balancer, for its new connections when the definitions give none.
+- type: aws_lb
+  dimension: api_request_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
 - type: aws_lb
   dimension: new_connections_per_s
   usage_key: new_connections_per_s

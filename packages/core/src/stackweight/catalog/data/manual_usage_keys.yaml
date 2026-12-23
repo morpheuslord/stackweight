@@ -65,3 +65,5 @@
   description: Share of viewers (0 to 1) in South Africa, when that is not the geography near the resource's region. Filled from the viewers setting.
 - key: viewer_share_south_america
   description: Share of viewers (0 to 1) in South America, when that is not the geography near the resource's region. Filled from the viewers setting.
+- key: lcu_hours_per_month
+  description: Load balancer capacity unit hours each month, each hour billed on its largest dimension. Worked out from the hourly load profile unless given.

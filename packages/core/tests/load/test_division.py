@@ -170,3 +170,48 @@ relations:
     # write is two 1 KB units.
     assert usage["read_request_units_per_month"] == pytest.approx(10 * 1.5 * SECONDS_PER_MONTH)
     assert usage["write_request_units_per_month"] == pytest.approx(10 * 2 * SECONDS_PER_MONTH)
+
+
+def _serverless_usage(ops: str, latency: str, graph: SimpleGraph, catalog: Catalog) -> dict:
+    defs = compile_definitions(
+        f"""
+version: 1
+drivers:
+  users: {{kind: count, value: 10}}
+actions:
+  act:
+    rate: "drivers.users"
+    ops: {ops}
+    latency_ms: {latency}
+relations:
+  - {{op: function_invocation, to: aws_lambda_function.f}}
+  - {{op: function_ms, to: aws_lambda_function.f}}
+  - {{op: api_request, to: google_cloud_run_v2_service.r}}
+"""
+    )
+    trace = TraceStore()
+    rates = action_rates(defs, resolve_drivers(defs, LoadInputs(), trace), trace)
+    routed = Router().route(defs, rates, graph, frozenset(), 1, trace)
+    return usage_from_load(routed, graph, catalog)
+
+
+def test_function_time_comes_from_latency_or_function_ms(builtin_catalog: Catalog) -> None:
+    graph = SimpleGraph(
+        [resource("aws_lambda_function.f"), resource("google_cloud_run_v2_service.r")]
+    )
+    by_latency = _serverless_usage(
+        "{function_invocation: 1, api_request: 1}", "120.4ms", graph, builtin_catalog
+    )
+    # Billed per whole millisecond: 121 ms per call.
+    assert by_latency["aws_lambda_function.f"]["invocation_ms_per_month"] == pytest.approx(
+        10 * 121 * SECONDS_PER_MONTH
+    )
+    assert by_latency["google_cloud_run_v2_service.r"]["request_ms_per_month"] == pytest.approx(
+        10 * 121 * SECONDS_PER_MONTH
+    )
+    by_work = _serverless_usage(
+        "{function_invocation: 1, function_ms: 40ms}", "500ms", graph, builtin_catalog
+    )
+    assert by_work["aws_lambda_function.f"]["invocation_ms_per_month"] == pytest.approx(
+        10 * 40 * SECONDS_PER_MONTH
+    )
