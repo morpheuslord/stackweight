@@ -8,6 +8,8 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ## [Unreleased]
 
+## [1.0.0.dev5] - 2026-12-23
+
 ### Fixed
 
 - The Definitions form shows selector targets and routes in plain words ("every aws_lb, then
