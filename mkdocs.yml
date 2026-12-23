@@ -54,6 +54,7 @@ nav:
       - Evaluate load and bottlenecks: getting-started/load.md
       - Scan with the agent: getting-started/agent.md
       - Use the web app: getting-started/web.md
+      - Explain results with AI: getting-started/ai-explanations.md
   - Deploy:
       - Docker Compose: deploy/homelab.md
       - Komodo and Cloudflare Tunnel: deploy/komodo.md

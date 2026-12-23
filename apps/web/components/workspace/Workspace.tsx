@@ -7,6 +7,7 @@ import { UnknownsDrawer } from "@/components/coverage/UnknownsDrawer";
 import { Diagram } from "@/components/diagram/Diagram";
 import { CombineSwitch, LensSwitcher } from "@/components/diagram/LensSwitcher";
 import { Legend } from "@/components/diagram/Legend";
+import { ExplainPanel } from "@/components/ai/ExplainPanel";
 import { DriversPanel } from "@/components/drivers/DriversPanel";
 import { Inspector } from "@/components/inspector/Inspector";
 import { ScenarioBar } from "@/components/scenarios/ScenarioBar";
@@ -368,6 +369,13 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                 onClose={() => {
                   setSelected(null);
                 }}
+              />
+              <ExplainPanel
+                scanId={scanId}
+                input={editor.input}
+                lens={lenses[0] ?? "load"}
+                address={view.resources.some((r) => r.address === selected) ? selected : null}
+                org={org}
               />
             </aside>
           </div>

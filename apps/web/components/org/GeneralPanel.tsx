@@ -99,6 +99,17 @@ export function GeneralPanel({ org }: { org: OrgDetail }) {
             set("allow_sso_signup", v);
           }}
         />
+        <Switch
+          label="Members can ask AI to explain results"
+          checked={draft.ai_explanations}
+          onChange={(v) => {
+            set("ai_explanations", v);
+          }}
+        />
+        <p className="text-caption text-ink-3">
+          Uses the provider an instance administrator set up. Only computed results are sent, never
+          uploaded files or secrets.
+        </p>
       </fieldset>
       <fieldset className="sheet flex flex-wrap items-end gap-3 p-[18px]">
         <legend className="px-1 text-caption font-medium text-ink-2">Display currency</legend>
