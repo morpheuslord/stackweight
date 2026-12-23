@@ -4,18 +4,10 @@ import { FileUp } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorNote } from "@/components/ui/ErrorNote";
-import { Panel } from "@/components/ui/Panel";
-import { QueryState } from "@/components/ui/QueryState";
-import {
-  MAX_SNAPSHOT_BYTES,
-  type Provider,
-  type ProviderStatus,
-  type Snapshot,
-} from "@/lib/api/admin-source";
-import { useImportPricing, usePricingStatus, useRefreshPricing } from "@/lib/api/hooks/admin";
+import { useQueryClient } from "@tanstack/react-query";
+import { MAX_SNAPSHOT_BYTES, type Provider } from "@/lib/api/admin-source";
+import { useImportPricing, useRefreshPricing } from "@/lib/api/hooks/admin";
 import { cn } from "@/lib/cn";
-import { ago } from "@/lib/format";
-import { now } from "@/lib/now";
 
 const PROVIDERS: { id: Provider; name: string }[] = [
   { id: "aws", name: "AWS" },
@@ -25,111 +17,21 @@ const PROVIDERS: { id: Provider; name: string }[] = [
 
 const rows = new Intl.NumberFormat("en-US");
 
-const STATE: Record<Snapshot["status"], { text: string; tone: string; mark: string }> = {
-  active: { text: "Active", tone: "text-band-low", mark: "bg-band-low" },
-  building: { text: "Building", tone: "text-band-mid", mark: "hatch-mid" },
-  superseded: { text: "Superseded", tone: "text-ink-3", mark: "bg-line-strong" },
-  failed: { text: "Failed", tone: "text-band-high", mark: "hatch-high" },
-};
-
-function State({ status }: { status: Snapshot["status"] }) {
-  const s = STATE[status];
-  return (
-    <span className={cn("inline-flex items-center gap-1.5 text-caption font-semibold", s.tone)}>
-      <span aria-hidden className={cn("inline-block size-2.5 rounded-[2px]", s.mark)} />
-      {s.text}
-    </span>
-  );
-}
-
-function when(iso: string | null): string {
-  if (!iso) return "never";
-  return ago(iso, now());
-}
-
-/** One provider as a sheet: the snapshot prices come from, and the latest load attempt. */
-function ProviderSheet({ status, name }: { status: ProviderStatus | undefined; name: string }) {
-  const active = status?.active ?? null;
-  const latest = status?.latest ?? null;
-  const newer = latest && latest.id !== active?.id ? latest : null;
-  return (
-    <article
-      aria-label={`${name} prices`}
-      className="relative flex flex-col gap-3 overflow-hidden rounded-panel border border-line bg-surface p-5"
-    >
-      <span aria-hidden className="absolute inset-x-0 top-0 h-1 canvas-grid" />
-      <header className="flex items-baseline justify-between gap-3">
-        <h3 className="type-heading text-h3 text-ink">{name}</h3>
-        {active ? (
-          <State status="active" />
-        ) : latest?.status === "building" ? (
-          <State status="building" />
-        ) : (
-          <State status="failed" />
-        )}
-      </header>
-      {active ? (
-        <>
-          <div>
-            <span className="type-figure block text-display leading-none text-ink">
-              {rows.format(active.row_count)}
-            </span>
-            <span className="text-caption text-ink-3">price rows in the active snapshot</span>
-          </div>
-          <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 border-t border-line pt-3 text-caption">
-            <dt className="text-ink-3">Activated</dt>
-            <dd className="text-ink">
-              <time dateTime={active.activated_at ?? active.started_at}>
-                {when(active.activated_at ?? active.started_at)}
-              </time>
-            </dd>
-            <dt className="text-ink-3">Source</dt>
-            <dd className="text-ink">{active.source}</dd>
-          </dl>
-        </>
-      ) : (
-        <p className="text-caption text-ink-2">
-          {latest?.status === "building"
-            ? `Downloading the first ${name} prices, started ${when(latest.started_at)}. Estimates show ${name} prices as unknown until it finishes, then update by themselves.`
-            : `No active snapshot. Estimates for ${name} resources show their price as unknown until a refresh or import completes.`}
-        </p>
-      )}
-      {newer ? (
-        <div
-          className={cn(
-            "rounded-node border px-3 py-2 text-caption",
-            newer.status === "failed"
-              ? "border-band-high bg-band-high-weak"
-              : "border-dashed border-line-strong bg-surface-2",
-          )}
-        >
-          <p className="flex items-center justify-between gap-2">
-            <span className="text-ink-2">Latest attempt</span>
-            <State status={newer.status} />
-          </p>
-          <p className="mt-1 text-ink-2">
-            Started {when(newer.started_at)}
-            {newer.row_count ? `, ${rows.format(newer.row_count)} rows` : ""}.
-            {newer.status === "failed"
-              ? " It did not pass validation, so the active snapshot stays in use."
-              : ""}
-          </p>
-        </div>
-      ) : null}
-    </article>
-  );
-}
-
-function RefreshForm() {
+/** Pull several providers at once, optionally skipping the row count check. */
+export function RefreshForm() {
   const refresh = useRefreshPricing();
+  const client = useQueryClient();
   const [chosen, setChosen] = useState<Provider[]>(["aws", "azure", "gcp"]);
   const [force, setForce] = useState(false);
   const submit = (e: { preventDefault: () => void }) => {
     e.preventDefault();
-    refresh.mutate({ providers: chosen, force });
+    refresh.mutate(
+      { providers: chosen, force },
+      { onSuccess: () => void client.invalidateQueries({ queryKey: ["prices"] }) },
+    );
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3" aria-label="Refresh prices">
+    <form onSubmit={submit} className="flex flex-col gap-3" aria-label="Pull prices">
       <fieldset className="flex flex-wrap gap-2">
         <legend className="mb-2 text-caption font-medium text-ink-2">Providers</legend>
         {PROVIDERS.map((p) => {
@@ -178,7 +80,7 @@ function RefreshForm() {
           pending={refresh.isPending}
           disabled={!chosen.length}
         >
-          Refresh prices
+          Pull prices
         </Button>
         {!chosen.length ? (
           <span className="text-caption text-ink-3">Choose at least one provider.</span>
@@ -198,7 +100,8 @@ function RefreshForm() {
   );
 }
 
-function ImportSnapshotForm() {
+/** Upload a snapshot file written by `stackweight pricing snapshot`. */
+export function ImportSnapshotForm() {
   const upload = useImportPricing();
   const [file, setFile] = useState<File | null>(null);
   const [force, setForce] = useState(false);
@@ -268,36 +171,5 @@ function ImportSnapshotForm() {
       </div>
       <ErrorNote error={upload.error} />
     </form>
-  );
-}
-
-/** Snapshot status per provider, with refresh and import for air-gapped instances. */
-export function PricingPanel() {
-  const status = usePricingStatus();
-  const byProvider = new Map((status.data ?? []).map((s) => [s.provider, s]));
-  return (
-    <div className="flex flex-col gap-6">
-      <QueryState query={status} what="price snapshot status">
-        <div className="grid gap-4 md:grid-cols-3">
-          {PROVIDERS.map((p) => (
-            <ProviderSheet key={p.id} name={p.name} status={byProvider.get(p.id)} />
-          ))}
-        </div>
-      </QueryState>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Panel
-          title="Refresh from the providers"
-          description="Downloads each provider's public price list on the pricing worker. It also runs nightly."
-        >
-          <RefreshForm />
-        </Panel>
-        <Panel
-          title="Import a snapshot file"
-          description="For instances without internet access: build the file elsewhere with stackweight pricing snapshot, then upload it here."
-        >
-          <ImportSnapshotForm />
-        </Panel>
-      </div>
-    </div>
   );
 }

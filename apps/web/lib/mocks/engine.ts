@@ -39,6 +39,7 @@ import {
   type Action,
   type PerEvent,
 } from "./catalog";
+import { MOCK_SNAPSHOTS, mockLineSku } from "./prices";
 
 type Rates = Record<Action, number>;
 
@@ -355,8 +356,8 @@ function estimateMock(
         unit_price: null,
         monthly: cost,
         category: s.category,
-        sku: null,
-        snapshot_id: "mock",
+        sku: cost === null ? null : mockLineSku(r.type, s.component_id, classOf(r.address)),
+        snapshot_id: MOCK_SNAPSHOTS.aws,
         sources: s.sources,
         rule_id: s.rule_id ?? null,
         state: cost === null ? "unpriced" : "priced",
@@ -389,8 +390,8 @@ function estimateMock(
       unit_price: free / 5,
       monthly: free,
       category: "usage",
-      sku: null,
-      snapshot_id: "mock",
+      sku: "CWLI5T2K8Q4V7NXB.JRTCKXETXF",
+      snapshot_id: MOCK_SNAPSHOTS.aws,
       sources: {},
       rule_id: "aws.free.cloudwatch_logs_ingestion",
       state: "priced",

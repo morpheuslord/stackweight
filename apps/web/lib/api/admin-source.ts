@@ -9,6 +9,7 @@ import type { Client } from "openapi-fetch";
 import { MOCK_MODE } from "../env";
 import { unwrap, type ApiClient } from "./client";
 import { ApiError } from "./errors";
+import { mockStartPull } from "../mocks/prices";
 import { delay, problem } from "./mock-account";
 import { sideClient } from "./side-client";
 import type { Schema } from "./paths";
@@ -286,6 +287,7 @@ export function createMockAdminSource(): AdminSource {
           }),
         );
       const started = new Date().toISOString();
+      mockStartPull(providers);
       status = status.map((s) =>
         providers.includes(s.provider)
           ? { ...s, latest: snapshot(s.provider, crypto.randomUUID(), "building", started, 0) }

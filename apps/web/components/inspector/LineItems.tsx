@@ -1,6 +1,113 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { useMe } from "@/lib/api/hooks/auth";
+import { usePriceRows } from "@/lib/api/hooks/prices";
+import type { PriceProvider } from "@/lib/api/prices-source";
 import type { LineItem, UnpricedNote } from "@/lib/api/types";
 import { costTotal, money } from "@/lib/format";
 import { SourceBadge } from "./SourceBadge";
+
+/** The provider of a line item, from its resource address (`aws_...`, `adjustment.aws`). */
+export function lineProvider(address: string): PriceProvider | null {
+  const head = address.startsWith("adjustment.") ? address.slice(11) : address;
+  if (head.startsWith("aws")) return "aws";
+  if (head.startsWith("azure")) return "azure";
+  if (head.startsWith("google") || head.startsWith("gcp")) return "gcp";
+  return null;
+}
+
+/** The Prices page link that opens one SKU of one snapshot in the search. */
+export function priceLink(provider: PriceProvider, sku: string, snapshot: string | null): string {
+  const q = new URLSearchParams({ tab: "prices", provider, sku });
+  if (snapshot && /^[0-9a-f-]{36}$/i.test(snapshot)) q.set("snapshot", snapshot);
+  return `/admin?${q.toString()}`;
+}
+
+const SNAPSHOT_ID = /^[0-9a-f-]{36}$/i;
+
+/**
+ * "Price used": the price row a line item was priced with, read when opened. Every signed-in
+ * user can read the row; instance administrators also get a link to it on the Prices page.
+ */
+function PriceUsed({ item }: { item: LineItem }) {
+  const [open, setOpen] = useState(false);
+  const provider = lineProvider(item.address);
+  const snapshot = item.snapshot_id && SNAPSHOT_ID.test(item.snapshot_id) ? item.snapshot_id : null;
+  const rows = usePriceRows(provider, item.sku, snapshot, open);
+  const me = useMe();
+  if (!item.sku || !provider) return null;
+  const found = rows.data;
+  const first = found?.rows[0];
+  const pulled = found?.snapshot.activated_at ?? found?.snapshot.started_at ?? null;
+  return (
+    <details
+      className="mt-1"
+      onToggle={(e) => {
+        setOpen(e.currentTarget.open);
+      }}
+    >
+      <summary className="cursor-pointer text-micro text-ink-3">Price used</summary>
+      <div className="mt-1 rounded-node border border-line bg-surface-2 px-2.5 py-2 text-micro">
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5">
+          <dt className="text-ink-3">SKU</dt>
+          <dd className="font-mono break-all text-ink">{item.sku}</dd>
+          {rows.isPending && open ? (
+            <>
+              <dt className="text-ink-3">Price</dt>
+              <dd className="text-ink-3">Reading the price row…</dd>
+            </>
+          ) : null}
+          {first ? (
+            <>
+              <dt className="text-ink-3">Price</dt>
+              <dd className="tnum text-ink">
+                ${Number(first.usd_per_unit).toLocaleString("en-US", { maximumFractionDigits: 10 })}{" "}
+                per {first.unit}
+                {found.rows.length > 1 ? ` (first of ${String(found.rows.length)} tiers)` : ""}
+              </dd>
+              {first.description ? (
+                <>
+                  <dt className="text-ink-3">Row</dt>
+                  <dd className="text-ink-2">{first.description}</dd>
+                </>
+              ) : null}
+              <dt className="text-ink-3">Snapshot</dt>
+              <dd className="font-mono text-ink-2" title={found.snapshot.id}>
+                {found.snapshot.id.slice(0, 8)}
+                <span className="font-sans">
+                  {found.snapshot.status === "active" ? ", active" : `, ${found.snapshot.status}`}
+                </span>
+              </dd>
+              {pulled ? (
+                <>
+                  <dt className="text-ink-3">Pulled</dt>
+                  <dd className="text-ink-2">
+                    <time dateTime={pulled}>{pulled.slice(0, 10)}</time>
+                  </dd>
+                </>
+              ) : null}
+            </>
+          ) : null}
+        </dl>
+        {rows.isError ? (
+          <p className="mt-1 text-ink-3">
+            {rows.error instanceof Error ? rows.error.message : "The price row could not be read."}
+          </p>
+        ) : null}
+        {me.data?.is_superadmin ? (
+          <Link
+            href={priceLink(provider, item.sku, snapshot)}
+            className="mt-1 inline-block text-ink underline underline-offset-2"
+          >
+            Open in Prices
+          </Link>
+        ) : null}
+      </div>
+    </details>
+  );
+}
 
 /** The plain sentence for an unpriced item, or its engine reason when the server gave none. */
 export function whyText(item: LineItem): string | null {
@@ -55,6 +162,7 @@ export function LineItems({ items, note }: { items: LineItem[]; note?: UnpricedN
               {i.monthly === null && whyText(i) ? (
                 <span className="block text-ink-3">{whyText(i)}</span>
               ) : null}
+              {i.monthly !== null ? <PriceUsed item={i} /> : null}
             </td>
             <td className={`tnum py-1.5 text-right ${i.monthly === null ? "text-ink-3" : ""}`}>
               {i.monthly === null ? "unknown" : money(i.monthly, { cents: true })}

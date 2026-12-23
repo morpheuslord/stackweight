@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import type { PriceProvider, PriceSearch } from "@/lib/api/prices-source";
 import { Tabs, panelId, tabId } from "@/components/ui/Tabs";
 import { useMe } from "@/lib/api/hooks/auth";
 import { QueryState } from "@/components/ui/QueryState";
@@ -10,15 +11,52 @@ import { AiPanel } from "./AiPanel";
 import { InstanceAuditPanel } from "./InstanceAuditPanel";
 import { MailPanel } from "./MailPanel";
 import { OrgsPanel } from "./OrgsPanel";
-import { PricingPanel } from "./PricingPanel";
+import { PricesPanel } from "./PricesPanel";
 import { UsersPanel } from "./UsersPanel";
 
-type Section = "pricing" | "users" | "orgs" | "mail" | "ai" | "audit";
+type Section = "prices" | "users" | "orgs" | "mail" | "ai" | "audit";
+const SECTIONS: Section[] = ["prices", "users", "orgs", "mail", "ai", "audit"];
+const PROVIDERS = new Set(["aws", "azure", "gcp"]);
+
+/**
+ * Read `?tab=prices&provider=aws&sku=...&snapshot=...`, which a line item's "Price used" link
+ * opens, into the section and the price search to start with.
+ */
+export function readAdminQuery(search: string): {
+  section: Section | null;
+  priceSearch: PriceSearch | null;
+} {
+  const q = new URLSearchParams(search);
+  const tab = q.get("tab");
+  const section = SECTIONS.includes(tab as Section) ? (tab as Section) : null;
+  const provider = q.get("provider") ?? "";
+  const sku = q.get("sku")?.slice(0, 255) ?? "";
+  const snapshot = q.get("snapshot") ?? "";
+  const priceSearch =
+    PROVIDERS.has(provider) && sku
+      ? {
+          provider: provider as PriceProvider,
+          sku,
+          ...(/^[0-9a-f-]{36}$/i.test(snapshot) ? { snapshot_id: snapshot } : {}),
+        }
+      : null;
+  return { section: section ?? (priceSearch ? "prices" : null), priceSearch };
+}
+
+const noSubscription = () => () => undefined;
 
 /** Instance administration, for superadmins only. The server checks every call too. */
 export function AdminScreen() {
   const me = useMe();
-  const [section, setSection] = useState<Section>("pricing");
+  const search = useSyncExternalStore(
+    noSubscription,
+    () => window.location.search,
+    () => "",
+  );
+  const query = useMemo(() => readAdminQuery(search), [search]);
+  const [chosen, setSection] = useState<Section | null>(null);
+  const section = chosen ?? query.section ?? "prices";
+  const priceSearch = query.priceSearch;
   return (
     <main id="main" className="page max-w-[1180px]">
       <QueryState query={me} what="your account">
@@ -36,14 +74,14 @@ export function AdminScreen() {
             <PageHead
               eyebrow="instance"
               title="Instance administration"
-              lede="Settings for this whole installation. Prices come from snapshots of each provider's public price list; every estimate records the snapshot it used."
+              lede="Settings for this whole installation. Prices come from snapshots of each provider's official price list, pulled live by this installation on a schedule; every estimate records the snapshot it used."
               className="mb-0"
             />
             <Tabs
               idBase="admin"
               label="Instance administration"
               items={[
-                { id: "pricing", label: "Pricing" },
+                { id: "prices", label: "Prices" },
                 { id: "users", label: "Users" },
                 { id: "orgs", label: "Organisations" },
                 { id: "mail", label: "Mail" },
@@ -59,7 +97,12 @@ export function AdminScreen() {
               id={panelId("admin", section)}
               aria-labelledby={tabId("admin", section)}
             >
-              {section === "pricing" ? <PricingPanel /> : null}
+              {section === "prices" ? (
+                <PricesPanel
+                  key={priceSearch ? JSON.stringify(priceSearch) : "none"}
+                  initial={priceSearch}
+                />
+              ) : null}
               {section === "users" ? <UsersPanel /> : null}
               {section === "orgs" ? <OrgsPanel /> : null}
               {section === "mail" ? <MailPanel /> : null}

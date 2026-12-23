@@ -1,30 +1,95 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { AdminScreen } from "@/components/admin/AdminScreen";
+import { AdminScreen, readAdminQuery } from "@/components/admin/AdminScreen";
 import { isLastActiveSuperadmin, matchesUser } from "@/components/admin/UsersPanel";
 import { renderWithClient } from "../../render";
 
 describe("instance administration", () => {
-  it("superadmin sees instance admin with pricing status per provider", async () => {
+  it("superadmin sees the price library with each provider's pull", async () => {
     renderWithClient(<AdminScreen />);
     expect(
       await screen.findByRole("heading", { name: "Instance administration" }),
     ).toBeInTheDocument();
     const aws = await screen.findByRole("article", { name: "AWS prices" });
-    expect(within(aws).getByText("412,806")).toBeInTheDocument();
+    expect(within(aws).getByText("8,712,406")).toBeInTheDocument();
+    expect(within(aws).getByText("AWS Price List bulk files")).toBeInTheDocument();
     const gcp = screen.getByRole("article", { name: "Google Cloud prices" });
-    expect(within(gcp).getByText("Failed")).toBeInTheDocument();
+    expect(within(gcp).getAllByText("Failed").length).toBeGreaterThan(0);
+    expect(within(gcp).getByText(/could not reach the provider/)).toBeInTheDocument();
     expect(within(gcp).getByText(/active snapshot stays in use/)).toBeInTheDocument();
+    expect(screen.getByTestId("next-pull")).toHaveTextContent("0 2 * * *");
+    const kept = screen.getByRole("table", { name: "Kept price snapshots, newest first" });
+    expect(within(kept).getAllByRole("row")).toHaveLength(6);
   });
 
-  it("refresh queues jobs for the chosen providers", async () => {
+  it("Pull now queues one provider and shows the pull in progress", async () => {
+    renderWithClient(<AdminScreen />);
+    const azure = await screen.findByRole("article", { name: "Azure prices" });
+    await userEvent.click(within(azure).getByRole("button", { name: "Pull Azure prices now" }));
+    expect(
+      await within(azure).findByText(/Pulling from the Azure Retail Prices API/),
+    ).toBeInTheDocument();
+    expect(within(azure).getByRole("button", { name: "Pull Azure prices now" })).toBeDisabled();
+  });
+
+  it("pull with options queues jobs for the chosen providers", async () => {
     renderWithClient(<AdminScreen />);
     await screen.findByRole("article", { name: "AWS prices" });
-    const form = screen.getByRole("form", { name: "Refresh prices" });
+    const form = screen.getByRole("form", { name: "Pull prices" });
     await userEvent.click(within(form).getByRole("checkbox", { name: "AWS" }));
-    await userEvent.click(within(form).getByRole("button", { name: "Refresh prices" }));
+    await userEvent.click(within(form).getByRole("button", { name: "Pull prices" }));
     expect(await within(form).findByText(/Queued 2 jobs/)).toBeInTheDocument();
+  });
+
+  it("coverage lists services and regions, and a name opens the search", async () => {
+    renderWithClient(<AdminScreen />);
+    const services = await screen.findByRole("table", {
+      name: "AWS services in the active snapshot",
+    });
+    expect(within(services).getByText("6,412,880")).toBeInTheDocument();
+    expect(
+      screen.getByRole("table", { name: "AWS regions in the active snapshot" }),
+    ).toBeInTheDocument();
+    await userEvent.click(within(services).getByRole("button", { name: "Search AWSELB prices" }));
+    const found = await screen.findByRole("table", { name: "Price rows found" });
+    expect(within(found).getAllByTestId("price-row")).toHaveLength(2);
+    expect(within(found).getByText("ALBL7T3M9Q2K5WXC.JRTCKXETXF")).toBeInTheDocument();
+  });
+
+  it("search needs a service, region or SKU, then pages through rows", async () => {
+    renderWithClient(<AdminScreen />);
+    const form = await screen.findByRole("form", { name: "Search prices" });
+    const go = within(form).getByRole("button", { name: "Search" });
+    expect(go).toBeDisabled();
+    expect(screen.getByText(/A search across every price of a provider/)).toBeInTheDocument();
+    await userEvent.type(within(form).getByLabelText("Region"), "ap-south-1");
+    await userEvent.type(within(form).getByLabelText("Text in an attribute"), "m6i.large");
+    await userEvent.click(go);
+    const found = await screen.findByRole("table", { name: "Price rows found" });
+    expect(within(found).getAllByTestId("price-row")).toHaveLength(2);
+    expect(within(found).getByText("Reserved")).toBeInTheDocument();
+    expect(within(found).getByText("$0.101")).toBeInTheDocument();
+  });
+
+  it("reads a Price used link into the Prices search", () => {
+    expect(
+      readAdminQuery(
+        "?tab=prices&provider=aws&sku=NATB5V3T8Q2K7N9E.JRTCKXETXF&snapshot=0193e4a1-6a5b-7a0e-9d4d-0b1e2a3c4d01",
+      ),
+    ).toEqual({
+      section: "prices",
+      priceSearch: {
+        provider: "aws",
+        sku: "NATB5V3T8Q2K7N9E.JRTCKXETXF",
+        snapshot_id: "0193e4a1-6a5b-7a0e-9d4d-0b1e2a3c4d01",
+      },
+    });
+    expect(readAdminQuery("?tab=users")).toEqual({ section: "users", priceSearch: null });
+    expect(readAdminQuery("?provider=oracle&sku=x&snapshot=bad")).toEqual({
+      section: null,
+      priceSearch: null,
+    });
   });
 
   it("lists users and filters them", async () => {

@@ -1496,6 +1496,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pricing/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Price library: every kept snapshot
+         * @description Return each provider's kept snapshots, the refresh schedule and the disk used.
+         */
+        get: operations["library_api_v1_pricing_library_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pricing/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Price library: what a snapshot covers
+         * @description Return a snapshot's rows by service and by region.
+         */
+        get: operations["coverage_api_v1_pricing_coverage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pricing/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Price library: search price rows
+         * @description Return a page of price rows, ordered by SKU. Needs a service, a region or a SKU.
+         */
+        get: operations["search_api_v1_pricing_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pricing/rows/{provider}/{sku}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The price rows of one SKU
+         * @description Return each tier of one SKU in a snapshot; for every signed-in user.
+         */
+        get: operations["rows_api_v1_pricing_rows__provider___sku__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -2465,6 +2545,46 @@ export interface components {
             score: number;
         };
         /**
+         * CoverageCountOut
+         * @description Rows of one service or region.
+         */
+        CoverageCountOut: {
+            /** Name */
+            name: string;
+            /** Rows */
+            rows: number;
+            /** Count */
+            count: number;
+        };
+        /**
+         * CoverageOut
+         * @description What one snapshot holds, by service and by region.
+         */
+        CoverageOut: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "aws" | "azure" | "gcp";
+            /**
+             * Snapshot Id
+             * Format: uuid
+             */
+            snapshot_id: string;
+            /** Row Count */
+            row_count: number;
+            /** Services */
+            services: components["schemas"]["CoverageCountOut"][];
+            /** Regions */
+            regions: components["schemas"]["CoverageCountOut"][];
+            /** Regions Limit */
+            regions_limit: string[] | null;
+            /** Missing Regions */
+            missing_regions: string[];
+            /** Estimated Bytes */
+            estimated_bytes: number | null;
+        };
+        /**
          * DefinitionSetCreateIn
          * @description A new definition set and the YAML of its first version.
          */
@@ -2655,6 +2775,18 @@ export interface components {
          * @enum {string}
          */
         Dimension: "api_request_per_s" | "db_read_per_s" | "db_write_per_s" | "cache_read_per_s" | "cache_write_per_s" | "object_put_per_s" | "object_get_per_s" | "queue_message_per_s" | "function_invocation_per_s" | "function_ms_per_s" | "push_notification_per_s" | "log_bytes_per_s" | "network_bps" | "cpu_ms_per_s" | "memory_mb" | "connections" | "storage_bytes";
+        /**
+         * DiskOut
+         * @description Disk used by the ``prices`` table.
+         */
+        DiskOut: {
+            /** Table Bytes */
+            table_bytes: number;
+            /** Index Bytes */
+            index_bytes: number;
+            /** Total Bytes */
+            total_bytes: number;
+        };
         /**
          * DisplayCurrency
          * @description A currency to show totals in, at a manual exchange rate.
@@ -3197,6 +3329,18 @@ export interface components {
             [key: string]: components["schemas"]["JSONValue-Output"];
         } | null;
         /**
+         * LibraryOut
+         * @description Everything the Pulls section of the Prices page shows.
+         */
+        LibraryOut: {
+            /** Providers */
+            providers: components["schemas"]["ProviderLibraryOut"][];
+            schedule: components["schemas"]["ScheduleOut"];
+            /** Keep Snapshots */
+            keep_snapshots: number;
+            disk: components["schemas"]["DiskOut"];
+        };
+        /**
          * LineItem
          * @description One priced (or unpriced) part of the estimate.
          *
@@ -3671,6 +3815,85 @@ export interface components {
             subnet_id?: components["schemas"]["AttrValue-Output"];
         };
         /**
+         * PriceRowOut
+         * @description One price row.
+         */
+        PriceRowOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Snapshot Id
+             * Format: uuid
+             */
+            snapshot_id: string;
+            /** Provider */
+            provider: string;
+            /** Service */
+            service: string;
+            /** Sku */
+            sku: string;
+            /** Region */
+            region: string;
+            /** Unit */
+            unit: string;
+            /** Usd Per Unit */
+            usd_per_unit: string;
+            /** Tier Start */
+            tier_start: string | null;
+            /** Tier End */
+            tier_end: string | null;
+            term: components["schemas"]["PriceTerm"];
+            /** Effective From */
+            effective_from: string | null;
+            /** Description */
+            description: string | null;
+            /** Usage Type */
+            usage_type: string | null;
+            /** Key Attributes */
+            key_attributes: {
+                [key: string]: string;
+            };
+            /** Attributes */
+            attributes: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * PriceRowsOut
+         * @description The rows of one SKU (one per tier) and the snapshot they belong to.
+         */
+        PriceRowsOut: {
+            snapshot: components["schemas"]["SnapshotOut"];
+            /** Rows */
+            rows: components["schemas"]["PriceRowOut"][];
+        };
+        /**
+         * PriceSearchOut
+         * @description A page of price rows, ordered by SKU.
+         */
+        PriceSearchOut: {
+            /**
+             * Snapshot Id
+             * Format: uuid
+             */
+            snapshot_id: string;
+            /** Rows */
+            rows: components["schemas"]["PriceRowOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+        };
+        /**
+         * PriceTerm
+         * @description Purchase term of a price row.
+         * @enum {string}
+         */
+        PriceTerm: "on_demand" | "reserved" | "savings_plan" | "spot";
+        /**
          * PricingAdjustments
          * @description A project's pricing settings.
          *
@@ -3900,6 +4123,31 @@ export interface components {
             settings?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /**
+         * ProviderLibraryOut
+         * @description One provider's snapshots.
+         */
+        ProviderLibraryOut: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "aws" | "azure" | "gcp";
+            /** Source */
+            source: string;
+            /** Configured */
+            configured: boolean;
+            /** Not Configured */
+            not_configured: string | null;
+            /** Regions Limit */
+            regions_limit: string[] | null;
+            active: components["schemas"]["SnapshotDetailOut"] | null;
+            running: components["schemas"]["SnapshotDetailOut"] | null;
+            /** Snapshots */
+            snapshots: components["schemas"]["SnapshotDetailOut"][];
+            /** Estimated Bytes */
+            estimated_bytes: number;
         };
         /** @enum {string} */
         ProviderName: "aws" | "azure" | "gcp";
@@ -4392,6 +4640,22 @@ export interface components {
             definition_set_version_id?: string | null;
         };
         /**
+         * ScheduleOut
+         * @description When the scheduler next downloads prices.
+         */
+        ScheduleOut: {
+            /** Cron */
+            cron: string;
+            /**
+             * Timezone
+             * @default UTC
+             * @constant
+             */
+            timezone: "UTC";
+            /** Next Runs */
+            next_runs: string[];
+        };
+        /**
          * SessionOut
          * @description A started session: the user and the CSRF token to send with unsafe requests.
          */
@@ -4407,6 +4671,45 @@ export interface components {
         };
         /** @enum {string} */
         SettingsSource: "saved" | "environment" | "default";
+        /**
+         * SnapshotDetailOut
+         * @description A snapshot with what the Prices page shows about it.
+         */
+        SnapshotDetailOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Provider */
+            provider: string;
+            status: components["schemas"]["SnapshotStatus"];
+            /** Source */
+            source: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Activated At */
+            activated_at: string | null;
+            /** Row Count */
+            row_count: number;
+            /** Origin */
+            origin: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Failure */
+            failure: string | null;
+            /** Stalled */
+            stalled: boolean;
+            /** Forced */
+            forced: boolean;
+            /** Services */
+            services: number;
+            /** Estimated Bytes */
+            estimated_bytes: number | null;
+        };
         /**
          * SnapshotOut
          * @description One price snapshot.
@@ -9969,6 +10272,216 @@ export interface operations {
             };
             /** @description Not gzip */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    library_api_v1_pricing_library_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    coverage_api_v1_pricing_coverage_get: {
+        parameters: {
+            query: {
+                provider: "aws" | "azure" | "gcp";
+                /** @description Defaults to the active snapshot. */
+                snapshot_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverageOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    search_api_v1_pricing_search_get: {
+        parameters: {
+            query: {
+                provider: "aws" | "azure" | "gcp";
+                /** @description Defaults to the active snapshot. */
+                snapshot_id?: string | null;
+                service?: string | null;
+                region?: string | null;
+                sku?: string | null;
+                /** @description Text in the SKU or any attribute. */
+                q?: string | null;
+                term?: components["schemas"]["PriceTerm"] | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceSearchOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rows_api_v1_pricing_rows__provider___sku__get: {
+        parameters: {
+            query?: {
+                /** @description Defaults to the active snapshot. */
+                snapshot_id?: string | null;
+            };
+            header?: never;
+            path: {
+                provider: "aws" | "azure" | "gcp";
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceRowsOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
