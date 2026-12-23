@@ -64,6 +64,10 @@ for Python packaging. The first development release is 1.0.0.dev1.
   address that answers 403 `agent_key_scope_missing` for the same key.
 - The reprice job's query used `Select.distinct()` with columns, deprecated in SQLAlchemy
   2.1; it uses `DISTINCT ON` through `postgresql.distinct_on` with the same result.
+- The Network and Flow diagrams keep every resource and edge drawn when the estimate updates
+  (moving a driver slider, typing a value): before, each update left only the empty frames
+  until the view was switched. An update no longer lays the diagram out again, so the zoom,
+  the scroll position and the selection stay where they were.
 - The scan list showed "$0" for a scan whose estimate had nothing priced. Each scan's
   `summary` in `GET /projects/{id}/scans` carries `unpriced`, and the list shows "Unknown"
   or "Partial: N items not priced" as the overview does, with no change arrow against an

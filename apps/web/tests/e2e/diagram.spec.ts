@@ -159,3 +159,34 @@ test("the charts open from the status bar as a sheet", async ({ page }) => {
   await page.getByRole("button", { name: "Hide charts" }).first().click();
   await expect(page.getByRole("region", { name: "Charts" })).toHaveCount(0);
 });
+
+test("an estimate update keeps every node drawn and the viewport where it was", async ({
+  page,
+}) => {
+  const resources = page.locator(".react-flow__node-resource");
+  const count = await resources.count();
+  expect(count).toBeGreaterThan(5);
+  const viewport = page.locator(".react-flow__viewport");
+  const slider = page.locator('input[type="range"]').first();
+  const nudge = async () => {
+    const total = await page.getByTestId("monthly-total").innerText();
+    await slider.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("monthly-total")).not.toHaveText(total);
+    await expect(resources).toHaveCount(count);
+    for (const n of await resources.all()) await expect(n).toBeVisible();
+    await expect(page.locator(".react-flow__edge").first()).toBeVisible();
+  };
+  for (const mode of ["Network", "Flow"]) {
+    await page.getByRole("radio", { name: mode, exact: true }).click();
+    await nudge();
+    // Zoom in, then the next edits must leave the zoom alone.
+    await page.mouse.move(800, 450);
+    await page.mouse.wheel(0, -300);
+    await expect.poll(async () => viewport.getAttribute("style")).not.toContain("scale(0.8)");
+    const before = await viewport.getAttribute("style");
+    await nudge();
+    await nudge();
+    expect(await viewport.getAttribute("style")).toBe(before);
+  }
+});

@@ -15,12 +15,12 @@ import { cn } from "@/lib/cn";
 import { absoluteRects } from "@/lib/diagram/elk";
 import type { Rect } from "@/lib/diagram/hull";
 import { placeLabels } from "@/lib/diagram/labels";
+import { presentNodes } from "@/lib/diagram/present";
 import { layout } from "@/lib/diagram/layout";
 import { toFlow } from "@/lib/diagram/toFlow";
 import { buildLoadFlow } from "@/lib/diagram/loadflow";
 import type { EdgeRoutes, FlowEdge, FlowNode, GraphMode } from "@/lib/diagram/types";
 import { useViewMode } from "@/lib/diagram/viewMode";
-import { percent } from "@/lib/format";
 import { styleFor } from "@/lib/lenses";
 import type { LensId, LensStyles } from "@/lib/lenses/types";
 import { ChipNodeView } from "./ChipNode";
@@ -184,14 +184,11 @@ function DiagramInner({
     [costs],
   );
   const graphMode: GraphMode = mode === "flow" ? "flow" : "network";
+  // The layout depends on the stack's shape only, never on the estimate: an edit to a driver
+  // keeps every node where it is and the viewport where the person left it.
   const flow = useMemo(
-    () =>
-      toFlow(view, collapsed, {
-        expandedFree,
-        costs: flowCosts,
-        containment: graphMode === "network",
-      }),
-    [view, collapsed, expandedFree, flowCosts, graphMode],
+    () => toFlow(view, collapsed, { expandedFree, containment: graphMode === "network" }),
+    [view, collapsed, expandedFree, graphMode],
   );
 
   useEffect(() => {
@@ -282,31 +279,16 @@ function DiagramInner({
     return placeLabels(labels, routes, obstacles);
   }, [shownLabels, laidNodes, rects, routes]);
 
+  const loadRes = evaluation.load.resources;
   const nodes = useMemo(
     () =>
-      laidNodes.map((n) => {
-        const selectable = SELECTABLE.has(n.type);
-        const u = evaluation.load.resources[n.id]?.peak_utilisation;
-        const label =
-          n.type === "resource" || n.type === "derived"
-            ? n.data.resource.label
-            : n.type === "external"
-              ? n.data.external.label
-              : undefined;
-        return {
-          ...n,
-          selected: n.id === selected,
-          selectable,
-          focusable: selectable,
-          draggable: false,
-          ...(label
-            ? {
-                ariaLabel: `${label}${u !== undefined && u !== null ? `, ${percent(u)} at peak` : ""}`,
-              }
-            : {}),
-        };
+      presentNodes(laidNodes, {
+        selected,
+        selectable: SELECTABLE,
+        utilisation: (id) => loadRes[id]?.peak_utilisation,
+        costs: flowCosts,
       }),
-    [laidNodes, selected, evaluation],
+    [laidNodes, selected, loadRes, flowCosts],
   );
 
   const freeHidden = useMemo(
