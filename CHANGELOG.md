@@ -30,6 +30,18 @@ for Python packaging. The first development release is 1.0.0.dev1.
   `scans.manage` (rename and delete the project's scans), offered as "Manage scans" when a
   key is created.
 
+- The inspector sums up the whole stack in plain sentences for the diagram's active view
+  when nothing is selected, and behind a "Selected resource" / "Whole stack" switch when
+  something is. Load: requests entering at peak, where each driver's traffic comes in, the
+  busiest resources and how close each is to capacity, and what has no capacity figure.
+  Cost: total and range, biggest costs, costs that are easy to miss, and what is unpriced
+  and why (from the API's unpriced notes). Bottlenecks: what runs out first and at what load,
+  what would help (the bigger-class suggestion where there is one) and what comes next.
+  Division: cost and traffic by region, network, subnet, kind of service and driver.
+  Resources named in the text select that resource; the raw figures sit behind an expander.
+- A selected resource opens with a few plain sentences (what and where it is, load at peak,
+  bottleneck rank, monthly cost), and its Attributes tab names settings in words ("Multi
+  AZ: Yes") with the code's names under "The raw values".
 - Every unpriced part of an estimate says why in a plain sentence. Evaluation responses
   (`POST /scenarios/{id}/evaluate`, `POST /scans/{id}/evaluate`, `GET /evaluations/{id}` and
   the JSON export) carry `unpriced`: one note per unpriced line item, and per unpriced

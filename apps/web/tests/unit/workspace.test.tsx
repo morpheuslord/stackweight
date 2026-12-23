@@ -38,7 +38,8 @@ describe("inspector", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Attributes" }));
     const db = graph.resources.find((r) => r.address === "aws_db_instance.main");
     for (const [name, value] of Object.entries(db?.attributes ?? {})) {
-      const row = screen.getByText(name).parentElement as HTMLElement;
+      // Rows read in words; the code's own name is the hover text.
+      const row = screen.getByTitle(name).parentElement as HTMLElement;
       expect(within(row).getByText(value.source)).toBeInTheDocument();
     }
   });
@@ -57,7 +58,7 @@ describe("inspector", () => {
       />,
     );
     await userEvent.click(screen.getByRole("tab", { name: "Attributes" }));
-    const picker = await screen.findByRole("combobox", { name: "instance_class" });
+    const picker = await screen.findByRole("combobox", { name: "Instance class" });
     expect(
       within(picker)
         .getAllByRole("option")

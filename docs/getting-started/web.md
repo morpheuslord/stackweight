@@ -73,6 +73,41 @@ Rates on the lines are averages; utilisation on the nodes is at peak (the peak f
 the key). With no load definition, or one that routes nothing to this stack, the view says
 so instead of drawing an empty canvas.
 
+### The inspector
+
+![The inspector summing up the whole stack under the Load view.](../assets/screenshots/inspector-summary-light.png)
+
+The column on the right explains what you are looking at in plain sentences. With nothing
+selected it sums up the whole stack for the view picked above the diagram; with a resource
+selected, **Selected resource** and **Whole stack** at its top switch between the two, and
+picking another resource shows that resource again. With views combined, it shows one
+summary per view. Every resource it names is a button that selects that resource, and
+**The figures behind this** opens the raw numbers the sentences come from.
+
+- **Load**: how many requests a second enter the stack at peak and on average, where each
+  driver's traffic comes in, the busiest resources with how close each is to its capacity
+  ("getting close to its limit", "over its capacity"), and what carries traffic without a
+  capacity figure, with the reason.
+- **Cost**: the monthly total and its range, the biggest costs with their share, the costs
+  that are easy to miss (NAT processing, cross-zone transfer, public addresses), and what has
+  no price and why. A total with unpriced parts reads "at least"; with nothing priced it
+  reads unknown, never $0.
+- **Bottlenecks**: what runs out first, on which dimension, and at what multiple of today's
+  load it fills up; what would help, including a bigger class with its load at peak and its
+  price difference where one is known; and what runs out next.
+- **Division**: how cost and traffic split by region, network, subnet, kind of service
+  (servers, databases, load balancers) and driver.
+
+A selected resource opens with a few sentences on what and where it is, how busy it gets at
+peak, whether it is a bottleneck and what it costs. Its **Attributes** tab names each setting
+in words ("Instance class", "Multi AZ") with where the value came from; the names as the code
+spells them sit under **The raw values**. The text is worked out from the estimate in the
+browser, the same way every time.
+
+The diagram keeps every node in place when the estimate changes: moving a driver updates the
+meters, costs and the inspector without laying the stack out again, so the zoom, scroll and
+selection stay where you left them.
+
 ![Sign in, with a section drawing of load on a stack.](../assets/screenshots/sign-in-light.png)
 
 ![Instance administration: price snapshot status per provider, refresh and import.](../assets/screenshots/admin-dark.png)

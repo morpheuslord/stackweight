@@ -6,13 +6,14 @@ import { describe, expect, it, vi } from "vitest";
 import { AdminScreen } from "@/components/admin/AdminScreen";
 import { BenchmarksScreen } from "@/components/benchmarks/BenchmarksScreen";
 import { ClassSuggestionCard } from "@/components/inspector/ClassSuggestionCard";
+import { Inspector } from "@/components/inspector/Inspector";
 import { OrgScreen } from "@/components/org/OrgScreen";
 import { ProjectHome } from "@/components/project/ProjectHome";
 import { ProjectsScreen } from "@/components/projects/ProjectsScreen";
 import { AccessScreen } from "@/components/settings/AccessScreen";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { suggestMock } from "@/lib/mocks/suggest";
-import { baseline, graph } from "../fixtures";
+import { baseline, evaluation, graph } from "../fixtures";
 import { renderWithClient } from "../render";
 
 vi.mock("next/navigation", () => ({
@@ -105,5 +106,37 @@ describe("axe: no serious or critical violations", () => {
     await check(<OrgScreen slug="atlas-team" section="members" />, () =>
       screen.findByRole("table", { name: "Members of the organisation" }),
     );
+  });
+
+  it("inspector, whole stack in every view and a selected resource", async () => {
+    const { container, rerender } = renderWithClient(
+      <Inspector
+        view={graph}
+        evaluation={evaluation}
+        address={null}
+        overrides={{}}
+        canEdit
+        onOverride={vi.fn()}
+        onToggle={vi.fn()}
+        onSelect={vi.fn()}
+        lenses={["load", "cost", "bottlenecks", "division"]}
+      />,
+    );
+    for (const d of container.querySelectorAll("details")) d.open = true;
+    expect(await serious(container)).toEqual([]);
+    rerender(
+      <Inspector
+        view={graph}
+        evaluation={evaluation}
+        address="aws_db_instance.main"
+        overrides={{}}
+        canEdit
+        onOverride={vi.fn()}
+        onToggle={vi.fn()}
+        onSelect={vi.fn()}
+        lenses={["load"]}
+      />,
+    );
+    expect(await serious(container)).toEqual([]);
   });
 });

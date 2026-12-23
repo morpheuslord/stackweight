@@ -53,6 +53,18 @@ const shots: { name: string; path: string; ready: (page: Page) => Promise<void> 
     },
   },
   {
+    name: "inspector-summary",
+    path: WORKSPACE,
+    ready: async (p) => {
+      await workspaceReady(p);
+      const inspector = p.getByRole("complementary", { name: "Inspector" });
+      await inspector.getByRole("tab", { name: "Whole stack" }).click();
+      await expect(inspector.getByTestId("stack-summary")).toBeVisible();
+      await p.mouse.move(0, 0);
+      await p.waitForTimeout(400);
+    },
+  },
+  {
     name: "charts",
     path: WORKSPACE,
     ready: async (p) => {

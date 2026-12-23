@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { ChevronRight, X } from "lucide-react";
 import { forwardRef, useState, type ReactNode } from "react";
 import { BandSwatch } from "@/components/ui/BandSwatch";
 import { Switch } from "@/components/ui/Switch";
@@ -11,12 +11,15 @@ import { CLASS_ATTRIBUTES } from "@/lib/diagram/classes";
 import { serviceTag } from "@/lib/diagram/tag";
 import { costTotal, count, percent } from "@/lib/format";
 import { bandOf } from "@/lib/lenses/bands";
+import type { LensId } from "@/lib/lenses/types";
 import { useDebouncedValue } from "@/lib/scenario/debounce";
 import { EDIT_DEBOUNCE_MS } from "@/lib/scenario/useScenarioEditor";
+import { resourceSummary } from "@/lib/summary";
 import { AttributeRow } from "./AttributeRow";
 import { ClassSuggestionCard } from "./ClassSuggestionCard";
 import { LineItems } from "./LineItems";
 import { LoadTable } from "./LoadTable";
+import { Prose, StackSummary } from "./StackSummary";
 import { WhyTree } from "./WhyTree";
 
 interface InspectorProps {
@@ -34,6 +37,10 @@ interface InspectorProps {
   input?: ScenarioInput;
   /** False while an edit waits for its evaluation; the card then keeps its last answer. */
   settled?: boolean;
+  /** The diagram's active views, for the whole-stack summary. */
+  lenses?: LensId[];
+  /** Selects a resource named in the whole-stack summary. */
+  onSelect?: (address: string) => void;
 }
 
 /** Peak utilisation above which the inspector suggests a bigger class. */
@@ -81,8 +88,82 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
   </section>
 );
 
+type Scope = "resource" | "stack";
+
+/**
+ * The inspector: the selected resource, or the whole stack in plain sentences for the
+ * diagram's active view. With a selection, a switch moves between the two; a new selection
+ * shows the resource again.
+ */
+export const Inspector = forwardRef<HTMLHeadingElement, InspectorProps>(
+  function Inspector(props, headingRef) {
+    const {
+      view,
+      evaluation,
+      address,
+      lenses = ["load"],
+      onSelect,
+      scanId,
+      input,
+      settled,
+    } = props;
+    const [scope, setScope] = useState<Scope>("resource");
+    const [seen, setSeen] = useState(address);
+    if (seen !== address) {
+      setSeen(address);
+      setScope("resource");
+    }
+    const selection =
+      address !== null &&
+      (view.resources.some((r) => r.address === address) ||
+        view.externals.some((x) => x.id === address));
+    const stack = !selection || scope === "stack";
+    const summary = (
+      <StackSummary
+        ref={headingRef}
+        view={view}
+        evaluation={evaluation}
+        lenses={lenses}
+        {...(onSelect ? { onSelect } : {})}
+        {...(scanId ? { scanId } : {})}
+        {...(input ? { input } : {})}
+        {...(settled !== undefined ? { settled } : {})}
+      />
+    );
+    if (!selection) return <div className="px-[18px] pt-4 pb-6">{summary}</div>;
+    return (
+      <div>
+        <div className="px-[18px] pt-3">
+          <Tabs
+            idBase="inspector-scope"
+            label="What the inspector shows"
+            items={[
+              { id: "resource", label: "Selected resource" },
+              { id: "stack", label: "Whole stack" },
+            ]}
+            value={scope}
+            onChange={setScope}
+            size="sm"
+          />
+        </div>
+        <div
+          role="tabpanel"
+          id={panelId("inspector-scope", scope)}
+          aria-labelledby={tabId("inspector-scope", scope)}
+        >
+          {stack ? (
+            <div className="px-[18px] pt-4 pb-6">{summary}</div>
+          ) : (
+            <ResourceInspector ref={headingRef} {...props} />
+          )}
+        </div>
+      </div>
+    );
+  },
+);
+
 /** The selected resource: attributes with sources, include toggle, load, cost and the why tree. */
-export const Inspector = forwardRef<HTMLHeadingElement, InspectorProps>(function Inspector(
+const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(function ResourceInspector(
   {
     view,
     evaluation,
@@ -95,6 +176,7 @@ export const Inspector = forwardRef<HTMLHeadingElement, InspectorProps>(function
     scanId,
     input,
     settled = true,
+    onSelect,
   },
   headingRef,
 ) {
@@ -185,11 +267,6 @@ export const Inspector = forwardRef<HTMLHeadingElement, InspectorProps>(function
             />
           ) : null}
         </div>
-        {r.derived ? (
-          <p className="mt-1 text-caption text-ink-2">
-            Derived from {r.derived.parent}. Its cost stays in the parent.
-          </p>
-        ) : null}
         {chips.length ? (
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {chips.map((c) => (
@@ -199,6 +276,15 @@ export const Inspector = forwardRef<HTMLHeadingElement, InspectorProps>(function
             ))}
           </div>
         ) : null}
+        <p className="mt-3 text-caption leading-relaxed text-ink-2" data-testid="resource-summary">
+          {resourceSummary(view, evaluation, r.address).map((line, i) => (
+            // Sentences keep their order, so the position is a stable key.
+            <span key={i}>
+              {i ? " " : null}
+              <Prose text={line} onSelect={onSelect} />
+            </span>
+          ))}
+        </p>
       </header>
       <Tabs
         idBase="inspector"
@@ -278,7 +364,7 @@ export const Inspector = forwardRef<HTMLHeadingElement, InspectorProps>(function
           </Section>
         ) : null}
         {tab === "attributes" ? (
-          <Section title="Settings, with where each value comes from">
+          <Section title="Settings, and where each value comes from">
             <dl>
               {Object.entries(r.attributes).map(([name, value]) => (
                 <AttributeRow
@@ -294,6 +380,24 @@ export const Inspector = forwardRef<HTMLHeadingElement, InspectorProps>(function
                 />
               ))}
             </dl>
+            <details className="group mt-3 border-t border-line pt-2.5">
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-sm text-caption font-medium text-ink-2 [&::-webkit-details-marker]:hidden">
+                <ChevronRight
+                  aria-hidden
+                  size={13}
+                  className="transition-transform group-open:rotate-90 motion-reduce:transition-none"
+                />
+                The raw values, as the code names them
+              </summary>
+              <pre className="code mt-2 overflow-x-auto font-mono text-[11px] leading-relaxed">
+                {Object.entries(r.attributes)
+                  .map(
+                    ([name, v]) =>
+                      `${name} = ${JSON.stringify(overrides[owner]?.[name] ?? v.value)}`,
+                  )
+                  .join("\n")}
+              </pre>
+            </details>
           </Section>
         ) : null}
         {tab === "why" ? (

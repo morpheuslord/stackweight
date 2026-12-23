@@ -363,6 +363,8 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                 scanId={scanId}
                 input={editor.input}
                 settled={!editor.pending}
+                lenses={lenses}
+                onSelect={setSelected}
                 onClose={() => {
                   setSelected(null);
                 }}
