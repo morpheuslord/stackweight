@@ -1,0 +1,158 @@
+import type { Evaluation, GraphView, UnpricedNote } from "../api/types";
+import { money, percent } from "../format";
+import { clause, humanise, named } from "./names";
+import { listOf, plain, plural, type Point, type Sentence, type Summary } from "./text";
+
+const TOP = 5;
+
+/** Groups unpriced notes by their sentence, so one reason names every resource it covers. */
+function byReason(
+  notes: UnpricedNote[],
+): { message: string; addresses: string[]; keys: string[] }[] {
+  const out = new Map<string, { message: string; addresses: string[]; keys: string[] }>();
+  for (const n of notes) {
+    const key = n.code === "usage_not_set" ? `${n.code}:${n.address}` : n.message;
+    const g = out.get(key) ?? { message: n.message, addresses: [], keys: [] };
+    if (!g.addresses.includes(n.address)) g.addresses.push(n.address);
+    for (const k of n.usage_keys) if (!g.keys.includes(k)) g.keys.push(k);
+    out.set(key, g);
+  }
+  return [...out.values()];
+}
+
+/**
+ * The Cost view in words: the monthly total and its range, the biggest items, the costs that
+ * are easy to miss, and what has no price and why.
+ */
+export function costSummary(view: GraphView, evaluation: Evaluation): Summary {
+  const est = evaluation.estimate;
+  const unpriced = est.coverage.unpriced;
+  const total = est.total_monthly;
+  const known = new Set(view.resources.map((r) => r.address));
+  const sections: Summary["sections"] = [];
+
+  const range = est.range.high - est.range.low > 1;
+  const lead: Sentence =
+    unpriced > 0 && total <= 0
+      ? [
+          `The monthly cost is unknown: nothing is priced yet (${plural(unpriced, "resource")} without a price).`,
+        ]
+      : [
+          unpriced > 0 ? "At least " : "About ",
+          `${money(total)} a month`,
+          range
+            ? `, between ${money(est.range.low)} and ${money(est.range.high)} depending on usage`
+            : "",
+          ".",
+          unpriced > 0
+            ? ` ${plural(unpriced, "resource")} ${unpriced === 1 ? "has" : "have"} no price yet, so the real total is higher.`
+            : "",
+        ];
+
+  const providers = Object.entries(est.totals_by_provider).filter(([, v]) => v > 0);
+  if (providers.length > 1) {
+    sections.push({
+      title: "By provider",
+      points: providers
+        .sort((a, b) => b[1] - a[1])
+        .map(([p, v]) => ({
+          text: [`${p.toUpperCase()}: ${money(v)} a month (${percent(total ? v / total : 0)}).`],
+        })),
+    });
+  }
+
+  const items = Object.entries(est.resources)
+    .filter(([a, c]) => known.has(a) && c.monthly > 0)
+    .sort((a, b) => b[1].monthly - a[1].monthly);
+  const biggest: Point[] = items.slice(0, TOP).map(([a, c]) => ({
+    text: [
+      ...named(view, a),
+      `: ${money(c.monthly)} a month`,
+      total > 0 ? `, ${percent(c.monthly / total)} of the total` : "",
+      c.state === "priced_with_assumptions" ? ", priced with some assumed values" : "",
+      c.state === "unpriced" ? ", with a part not priced" : "",
+      ".",
+    ],
+  }));
+  if (items.length > TOP) {
+    const rest = items.slice(TOP).reduce((s, [, c]) => s + c.monthly, 0);
+    biggest.push({
+      text: [`The other ${plural(items.length - TOP, "resource")} add ${money(rest)} a month.`],
+    });
+  }
+  if (biggest.length) sections.push({ title: "Biggest costs", points: biggest });
+
+  const hidden = est.hidden;
+  if (hidden.length) {
+    const sum = hidden.reduce((s, h) => s + (h.included_in ? 0 : (h.monthly ?? 0)), 0);
+    sections.push({
+      title: `Costs that are easy to miss${sum > 0 ? `, ${money(sum)} a month` : ""}`,
+      points: hidden.map((h) => ({
+        text: [
+          `${h.title}: `,
+          h.included_in
+            ? "already counted inside another resource's price"
+            : h.monthly === null
+              ? "no price yet"
+              : `${money(h.monthly)} a month`,
+          h.detail ? ` (${h.detail.replace(/\.$/, "")}).` : ".",
+        ],
+      })),
+    });
+  }
+
+  const reasons = byReason(est.unpriced_notes.filter((n) => known.has(n.address)));
+  if (reasons.length) {
+    sections.push({
+      title: "Not priced, and why",
+      points: reasons.map((g) => ({
+        tone: "warn" as const,
+        text: [
+          ...listOf(g.addresses.map((a) => named(view, a))),
+          `: ${clause(g.message)}`,
+          g.keys.length && !g.message.includes(humanise(g.keys[0] ?? ""))
+            ? ` (set ${plain(listOf(g.keys.map((k) => [humanise(k)])))})`
+            : "",
+          ".",
+        ],
+      })),
+    });
+  }
+
+  const c = est.coverage;
+  const covered = c.priced + c.priced_with_assumptions + c.free;
+  sections.push({
+    title: "How complete the price is",
+    points: [
+      {
+        text: [
+          `${String(covered)} of ${plural(c.total - c.excluded, "resource")} ${covered === 1 ? "is" : "are"} priced or free`,
+          c.free ? ` (${String(c.free)} free)` : "",
+          c.priced_with_assumptions
+            ? `; ${String(c.priced_with_assumptions)} use assumed values for usage you have not set`
+            : "",
+          c.excluded ? `; ${String(c.excluded)} switched off in this scenario` : "",
+          ".",
+        ],
+      },
+    ],
+  });
+
+  return {
+    title: "Cost",
+    lead,
+    sections,
+    details: [
+      {
+        caption: "Line items",
+        headers: ["Resource", "Item", "Monthly", "State"],
+        rows: est.line_items.map((i) => [
+          i.address,
+          i.description,
+          i.monthly === null ? "not priced" : money(i.monthly, { cents: true }),
+          humanise(i.state),
+        ]),
+      },
+    ],
+  };
+}

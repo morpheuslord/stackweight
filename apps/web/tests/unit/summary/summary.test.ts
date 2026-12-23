@@ -1,0 +1,330 @@
+import { describe, expect, it } from "vitest";
+import type { Bottleneck, ClassSuggestion, Evaluation } from "@/lib/api/types";
+import { bottleneckSummary, remedy, saturates, suggestionText } from "@/lib/summary/bottlenecks";
+import { costSummary } from "@/lib/summary/cost";
+import { divisionSummary } from "@/lib/summary/division";
+import { closeness, loadSummary } from "@/lib/summary/load";
+import { attributeName, clause, dimensionName, kindOf, valueText } from "@/lib/summary/names";
+import { plain, resourceSummary, summaryFor, type Summary } from "@/lib/summary";
+import { LENS_ORDER } from "@/lib/lenses/types";
+import { evaluation, graph } from "../../fixtures";
+
+/** Every sentence of a summary, as plain strings. */
+const all = (s: Summary) => [
+  plain(s.lead),
+  ...s.sections.flatMap((sec) => [sec.title, ...sec.points.map((p) => plain(p.text))]),
+];
+const section = (s: Summary, title: RegExp) =>
+  s.sections.find((x) => title.test(x.title))?.points.map((p) => plain(p.text)) ?? [];
+
+describe("names", () => {
+  it("names resource kinds the way people do", () => {
+    expect(kindOf("aws_db_instance")).toBe("database");
+    expect(kindOf("aws_lb")).toBe("load balancer");
+    expect(kindOf("aws_instance", true)).toBe("servers");
+    expect(kindOf("google_sql_database_instance")).toBe("database");
+    expect(kindOf("aws_made_up_thing")).toBe("made up thing resource");
+  });
+
+  it("reads dimensions, attributes and values as words", () => {
+    expect(dimensionName("writes/s")).toBe("writes per second");
+    expect(dimensionName("connections")).toBe("connections");
+    expect(attributeName("multi_az")).toBe("Multi AZ");
+    expect(attributeName("kms_key_id")).toBe("KMS key ID");
+    expect(valueText(true)).toBe("Yes");
+    expect(valueText(null)).toBe("not set");
+    expect(valueText(["a", "b"])).toBe("a, b");
+    expect(valueText({ Name: "api", env: "prod" })).toBe("Name: api, env: prod");
+    expect(valueText([{ a: 1 }, { a: 2 }])).toBe("2 entries");
+  });
+
+  it("lower-cases a server sentence after a colon, but not a name", () => {
+    expect(clause("Needs a usage figure.")).toBe("needs a usage figure");
+    expect(clause("Stackweight does not price this.")).toBe("Stackweight does not price this");
+    expect(clause("EBS volumes are priced inside.")).toBe("EBS volumes are priced inside");
+  });
+});
+
+describe("every summary", () => {
+  it("names resources by their diagram names, never by raw address", () => {
+    for (const lens of LENS_ORDER) {
+      for (const line of all(summaryFor(lens, graph, evaluation)))
+        expect(line, `${lens}: ${line}`).not.toMatch(/aws_[a-z_]+\./);
+    }
+  });
+
+  it("is deterministic", () => {
+    for (const lens of LENS_ORDER)
+      expect(summaryFor(lens, graph, evaluation)).toEqual(summaryFor(lens, graph, evaluation));
+  });
+
+  it("keeps the raw figures for the expander", () => {
+    for (const lens of LENS_ORDER) {
+      const d = summaryFor(lens, graph, evaluation).details[0];
+      expect(d?.rows.length).toBeGreaterThan(0);
+      expect(d?.rows.every((r) => r.length === d.headers.length)).toBe(true);
+    }
+  });
+});
+
+describe("loadSummary", () => {
+  const s = loadSummary(graph, evaluation);
+
+  it("leads with the traffic at peak and on average", () => {
+    expect(plain(s.lead)).toBe(
+      "At peak (2× the average) about 4,000 requests a second enter the stack, 2,000 a second on average.",
+    );
+  });
+
+  it("says where each driver's traffic comes in", () => {
+    expect(section(s, /comes in/)).toEqual([
+      "images per user: 2,000 a second at peak, coming in through cdn (CDN) and alb (load balancer).",
+      "messages per user: 2,000 a second at peak, coming in through alb (load balancer).",
+    ]);
+  });
+
+  it("ranks the busiest parts and marks how close each is", () => {
+    const busiest = s.sections.find((x) => /Busiest/.test(x.title))?.points ?? [];
+    expect(plain(busiest[0]?.text ?? [])).toBe(
+      "db primary (database) is at 208% of its capacity at peak (writes per second), over its capacity.",
+    );
+    expect(busiest[0]?.tone).toBe("error");
+    expect(busiest[2]?.tone).toBe("warn");
+    expect(plain(busiest.at(-1)?.text ?? [])).toMatch(/2 more resources .* less busy/);
+  });
+
+  it("lists what carries traffic but has no capacity figure, with the reason", () => {
+    expect(section(s, /No capacity/)[0]).toBe(
+      "alb (load balancer) handles about 3,000 a second at peak. Scales with load; billed per LCU, no fixed capacity.",
+    );
+  });
+
+  it("says so when no traffic reaches the stack", () => {
+    const empty: Evaluation = {
+      ...evaluation,
+      load: { ...evaluation.load, hops: [], resources: {} },
+    };
+    expect(plain(loadSummary(graph, empty).lead)).toMatch(/^No traffic reaches this stack yet/);
+  });
+
+  it("puts each utilisation in words", () => {
+    expect([0.3, 0.7, 0.95, 1.4].map(closeness)).toEqual([
+      "has room to spare",
+      "getting close to its limit",
+      "at its limit",
+      "over its capacity",
+    ]);
+  });
+});
+
+describe("costSummary", () => {
+  const s = costSummary(graph, evaluation);
+
+  it("leads with the total, the range and what is missing", () => {
+    expect(plain(s.lead)).toBe(
+      "At least $897 a month, between $738 and $1,163 depending on usage. 2 resources have no price yet, so the real total is higher.",
+    );
+  });
+
+  it("never shows a partial sum as the cost when nothing is priced", () => {
+    const none: Evaluation = {
+      ...evaluation,
+      estimate: { ...evaluation.estimate, total_monthly: 0 },
+    };
+    expect(plain(costSummary(graph, none).lead)).toMatch(/^The monthly cost is unknown/);
+  });
+
+  it("lists the biggest items with their share", () => {
+    expect(section(s, /Biggest/)[0]).toBe("cdn (CDN): $325 a month, 36% of the total.");
+    expect(section(s, /Biggest/).at(-1)).toBe("The other 7 resources add $216 a month.");
+  });
+
+  it("lists the costs that are easy to miss", () => {
+    const hidden = s.sections.find((x) => /easy to miss/.test(x.title));
+    expect(hidden?.title).toBe("Costs that are easy to miss, $131 a month");
+    expect(section(s, /easy to miss/)[0]).toBe(
+      "NAT data processing: $62 a month (Push calls through nat-a).",
+    );
+    expect(section(s, /easy to miss/).at(-1)).toMatch(/already counted inside/);
+  });
+
+  it("says why each unpriced item has no price, from the API's reasons", () => {
+    expect(section(s, /Not priced/)).toEqual([
+      "waf (web firewall): Stackweight does not price this kind of resource yet.",
+      "logs (log group): a value it depends on has no value in the code, such as a variable without a default.",
+      "db primary (database): needs a usage figure to be priced: backup storage gb.",
+    ]);
+  });
+
+  it("groups resources that share a reason", () => {
+    const two: Evaluation = {
+      ...evaluation,
+      estimate: {
+        ...evaluation.estimate,
+        unpriced_notes: [
+          {
+            address: "aws_lb.public",
+            component_id: "a",
+            code: "not_in_catalog",
+            message: "Not in the catalog.",
+            usage_keys: [],
+          },
+          {
+            address: "aws_nat_gateway.main",
+            component_id: "b",
+            code: "not_in_catalog",
+            message: "Not in the catalog.",
+            usage_keys: [],
+          },
+        ],
+      },
+    };
+    expect(section(costSummary(graph, two), /Not priced/)).toEqual([
+      "alb (load balancer) and nat-a (NAT gateway): not in the catalog.",
+    ]);
+  });
+});
+
+describe("bottleneckSummary", () => {
+  const s = bottleneckSummary(graph, evaluation);
+  const b = (patch: Partial<Bottleneck>): Bottleneck => ({
+    rank: 1,
+    address: "x",
+    dimension: "cpu",
+    utilisation: 0.5,
+    saturation_scale: 2,
+    saturation_driver_value: null,
+    ...patch,
+  });
+
+  it("leads with what runs out first and when", () => {
+    expect(plain(s.lead)).toBe(
+      "db primary (database) runs out of writes per second first (208% at peak). It is already past its limit: it fills up at 0.48× today's load (about 480 users).",
+    );
+  });
+
+  it("leaves out a standby that fills with its parent, and names what comes next", () => {
+    const next = section(s, /next/);
+    expect(next).toHaveLength(3);
+    expect(next.join(" ")).not.toMatch(/standby/);
+    expect(next[0]).toBe(
+      "api-1 (server), on requests per second (71% at peak). It fills up when load grows to 1.4× today's (about 1,400 users).",
+    );
+  });
+
+  it("says what usually helps when there is no class suggestion", () => {
+    expect(section(s, /fix|help/)).toEqual([
+      "What usually helps: a bigger class, batching writes, or a queue in front to smooth them out.",
+    ]);
+    expect(remedy("connections")).toMatch(/connection pool/);
+    expect(remedy("requests/s")).toMatch(/more instances/);
+  });
+
+  it("uses the API's bigger-class suggestion where there is one", () => {
+    const suggestion: ClassSuggestion = {
+      address: "aws_db_instance.main",
+      attribute: "instance_class",
+      current_class: "db.t3.medium",
+      dimension: "writes/s",
+      unit: "writes/s",
+      demand_peak: 2500,
+      current_capacity: 1200,
+      current_util_peak: 2.08,
+      current_monthly: 127,
+      target: 0.8,
+      suggested: {
+        instance_class: "db.r6g.large",
+        capacity: 4000,
+        util_peak: 0.625,
+        band: "mid",
+        meets_target: true,
+        benchmark_id: null,
+        monthly: 320,
+        delta: 193,
+        reason: null,
+      },
+      options: [],
+      reason: null,
+    };
+    const fix = section(bottleneckSummary(graph, evaluation, suggestion), /fix/);
+    expect(fix[0]).toBe(
+      "Moving db primary from db.t3.medium to db.r6g.large brings it to 63% at peak, +$193 a month.",
+    );
+    expect(fix[1]).toMatch(/^Other options: /);
+    const none = suggestionText(graph, {
+      ...suggestion,
+      suggested: null,
+      reason: "No benchmark covers the bigger classes.",
+    });
+    expect(plain(none ?? [])).toBe(
+      "No bigger class of db primary fixes it: no benchmark covers the bigger classes.",
+    );
+  });
+
+  it("phrases each saturation point", () => {
+    expect(saturates(b({ saturation_scale: 0.5 }))).toMatch(/^It is already past its limit/);
+    expect(saturates(b({ saturation_scale: 3, saturation_driver_value: 3000 }))).toBe(
+      "It fills up when load grows to 3× today's (about 3,000 users)",
+    );
+    expect(saturates(b({ saturation_scale: null }))).toMatch(/within the range of load tried/);
+    expect(saturates(b({ utilisation: null }))).toMatch(/no capacity for this at all/);
+  });
+
+  it("says when there is nothing to rank", () => {
+    const none: Evaluation = { ...evaluation, load: { ...evaluation.load, bottlenecks: [] } };
+    expect(plain(bottleneckSummary(graph, none).lead)).toMatch(/^Nothing to rank/);
+  });
+});
+
+describe("divisionSummary", () => {
+  const s = divisionSummary(graph, evaluation);
+
+  it("leads with where most of the cost sits", () => {
+    expect(plain(s.lead)).toBe(
+      "Most of the cost sits in ap-south-1, Mumbai (64%). By kind of service, the CDN costs the most, $325 a month.",
+    );
+  });
+
+  it("splits cost and traffic by region, network, subnet, kind and driver", () => {
+    expect(section(s, /region/)).toEqual([
+      "ap-south-1, Mumbai: $572 a month (64%), 86% of the traffic.",
+      "No single region (global): $325 a month (36%), 5% of the traffic.",
+    ]);
+    expect(section(s, /network/)[0]).toBe("vpc main: $475 a month (53%), 82% of the traffic.");
+    expect(section(s, /subnet/)[0]).toBe(
+      "private a, az a: $250 a month (28%), 32% of the traffic.",
+    );
+    expect(section(s, /kind/)).toContain("3 servers: $196 a month (22%), 14% of the traffic.");
+    expect(section(s, /kind/)).toContain("1 CDN: $325 a month (36%), 5% of the traffic.");
+    expect(section(s, /driver/)[0]).toMatch(/^messages per user: 77% of the operations/);
+  });
+});
+
+describe("resourceSummary", () => {
+  const text = (a: string) => resourceSummary(graph, evaluation, a).map(plain).join(" ");
+
+  it("says what and where a resource is, how busy it gets and what it costs", () => {
+    expect(text("aws_db_instance.main")).toBe(
+      "A database (RDS, db.t3.medium) in private a, az a. At peak it runs at 208% of its capacity for writes per second, over its capacity. It is the first bottleneck. It is already past its limit: it fills up at 0.48× today's load (about 480 users). It costs at least $127 a month, with some usage assumed. 1 part has no price: needs a usage figure to be priced: backup storage gb.",
+    );
+  });
+
+  it("covers derived, free, unpriced and unknown-capacity resources", () => {
+    expect(text("aws_db_instance.main#standby")).toMatch(
+      /adds it from db primary's settings.*Its cost is counted in db primary\.$/,
+    );
+    expect(text("aws_vpc.main")).toMatch(/carries no load of its own\. It is free\.$/);
+    expect(text("aws_wafv2_web_acl.edge")).toBe(
+      "A web firewall (WAF) not tied to one region. No load reaches it in this scenario. Its cost is unknown: Stackweight does not price this kind of resource yet.",
+    );
+    expect(text("aws_lb.public")).toMatch(
+      /How close it is to a limit is not known: scales with load/,
+    );
+    expect(resourceSummary(graph, evaluation, "ext:users")).toEqual([]);
+  });
+
+  it("names the parent as a link", () => {
+    const parts = resourceSummary(graph, evaluation, "aws_db_instance.main#standby").flat();
+    expect(parts).toContainEqual({ ref: "aws_db_instance.main", text: "db primary" });
+  });
+});
