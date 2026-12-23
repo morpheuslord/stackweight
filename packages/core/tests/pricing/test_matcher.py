@@ -393,3 +393,11 @@ def test_not_contains_filter_excludes_variants():
 )
 def test_wildcard_filter_values(pattern, actual, expected):
     assert filters_match({"usagetype": actual}, {"usagetype": pattern}) is expected
+
+
+def test_case_insensitive_suffix_filter():
+    attrs = {"usagetype": "APS3-Kafka.m5.large"}
+    assert filters_match(attrs, {"usagetype_isuffix": "-kafka.m5.large"})
+    assert not filters_match(attrs, {"usagetype_isuffix": "-kafka.m5.xlarge"})
+    assert not filters_match(attrs, {"usagetype_suffix": "-kafka.m5.large"})
+    assert not filters_match({}, {"usagetype_isuffix": "x"})

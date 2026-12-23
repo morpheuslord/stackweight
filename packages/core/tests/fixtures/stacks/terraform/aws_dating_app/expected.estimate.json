@@ -31,7 +31,7 @@
       "quantity": "200.0",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "GB",
       "unit_price_usd": "0.0850"
     },
@@ -52,7 +52,7 @@
       "quantity": "5000000.0",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "request",
       "unit_price_usd": "0.0000012"
     },
@@ -75,7 +75,7 @@
       "quantity": "730",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "hour",
       "unit_price_usd": "0.1440"
     },
@@ -99,7 +99,7 @@
       "quantity": "100.0",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "GB-month",
       "unit_price_usd": "0.2600"
     },
@@ -110,6 +110,7 @@
       "component_id": "backup_storage",
       "flow": null,
       "input_sources": {
+        "engine": "code",
         "usage.backup_stored_bytes": "usage"
       },
       "monthly_usd": "4.75000",
@@ -120,7 +121,7 @@
       "quantity": "50.0",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "GB-month",
       "unit_price_usd": "0.0950"
     },
@@ -139,7 +140,7 @@
       "quantity": "730",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "hour",
       "unit_price_usd": "0.0050"
     },
@@ -162,7 +163,7 @@
       "quantity": "730",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "hour",
       "unit_price_usd": "0.0450"
     },
@@ -185,7 +186,7 @@
       "quantity": "0.0",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "vCPU-hour",
       "unit_price_usd": "0.0500"
     },
@@ -206,7 +207,7 @@
       "quantity": "30.0",
       "reason": null,
       "rule_id": "aws.ebs_root_volumes",
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "GB-month",
       "unit_price_usd": "0.0880"
     },
@@ -229,7 +230,7 @@
       "quantity": "730",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "hour",
       "unit_price_usd": "0.0450"
     },
@@ -252,7 +253,7 @@
       "quantity": "0.0",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "vCPU-hour",
       "unit_price_usd": "0.0500"
     },
@@ -273,7 +274,7 @@
       "quantity": "30.0",
       "reason": null,
       "rule_id": "aws.ebs_root_volumes",
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "GB-month",
       "unit_price_usd": "0.0880"
     },
@@ -296,7 +297,7 @@
       "quantity": "730",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "hour",
       "unit_price_usd": "0.0450"
     },
@@ -319,7 +320,7 @@
       "quantity": "12.0",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "vCPU-hour",
       "unit_price_usd": "0.0500"
     },
@@ -340,7 +341,7 @@
       "quantity": "30.0",
       "reason": null,
       "rule_id": "aws.ebs_root_volumes",
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "GB-month",
       "unit_price_usd": "0.0880"
     },
@@ -361,7 +362,7 @@
       "quantity": "730",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "hour",
       "unit_price_usd": "0.0250"
     },
@@ -386,7 +387,7 @@
       "quantity": "584.0",
       "reason": null,
       "rule_id": "aws.lb_capacity_units",
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "LCU-hour",
       "unit_price_usd": "0.0080"
     },
@@ -409,7 +410,7 @@
       "quantity": "1460.0",
       "reason": null,
       "rule_id": "aws.public_ipv4",
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "hour",
       "unit_price_usd": "0.0050"
     },
@@ -428,7 +429,7 @@
       "quantity": "730",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "hour",
       "unit_price_usd": "0.0480"
     },
@@ -449,7 +450,7 @@
       "quantity": "2000000.0",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "request",
       "unit_price_usd": "4E-7"
     },
@@ -470,7 +471,7 @@
       "quantity": "200000.0",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "request",
       "unit_price_usd": "0.000005"
     },
@@ -491,7 +492,7 @@
       "quantity": "500.0",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "GB-month",
       "unit_price_usd": "0.0230"
     },
@@ -531,7 +532,7 @@
       "quantity": "20.0",
       "reason": null,
       "rule_id": null,
-      "snapshot_id": "aws-20261201T000000Z-f9b747dc0c9c",
+      "snapshot_id": "aws-20261201T000000Z-3a59396588f2",
       "unit": "GB-month",
       "unit_price_usd": "0.0300"
     }
@@ -609,7 +610,7 @@
     "module.logs.aws_cloudwatch_log_group.this[\"api\"]": "priced"
   },
   "snapshot_ids": {
-    "aws": "aws-20261201T000000Z-f9b747dc0c9c"
+    "aws": "aws-20261201T000000Z-3a59396588f2"
   },
   "totals": {
     "by_category": {

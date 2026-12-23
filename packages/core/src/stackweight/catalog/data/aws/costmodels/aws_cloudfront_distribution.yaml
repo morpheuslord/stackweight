@@ -1,5 +1,6 @@
 # aws_cloudfront_distribution: data out to viewers and HTTPS requests. CloudFront prices
-# vary by edge location; the price source answers for the resource's region.
+# vary by edge location; the price source answers for the resource's region with the edge
+# geography that serves it (the fetcher copies CloudFront's edge rows into each region).
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 # Price filters use the attribute names of the AWS Price List API offer files.
 type: aws_cloudfront_distribution
@@ -26,4 +27,4 @@ components:
       service: AmazonCloudFront
       filters:
         productFamily: Request
-        requestType: CloudFront-Request-HTTPS-Proxy
+        requestType: CloudFront-Request-Tier2

@@ -44,6 +44,10 @@ FILTERS = [
     {"missing_contains": "x"},
     {"missing_not_contains": "x"},
     {"usagetype": "100%_off"},
+    {"usagetype_isuffix": "-NATGATEWAY-hours"},
+    {"usagetype_isuffix": "boxusage:M5.Large"},
+    {"usagetype_isuffix": "%"},
+    {"missing_isuffix": "x"},
 ]
 
 

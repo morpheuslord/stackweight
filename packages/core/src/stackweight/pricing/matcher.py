@@ -23,7 +23,13 @@ __all__ = [
     "wildcard_match",
 ]
 
-_OPERATORS: Final = ("_not_contains", "_suffix", "_prefix", "_contains")
+_OPERATORS: Final = ("_not_contains", "_isuffix", "_suffix", "_prefix", "_contains")
+
+# Parts of an AWS usage type that mark a variant of a standard price: paid extended support
+# for an old engine version, the regional form of a NAT gateway, S3 object annotation
+# requests. When a catalog filter matches both a variant and the standard row, the standard
+# row wins.
+_VARIANT_MARKERS: Final = ("ExtendedSupport", "RegionalNatGateway", "Annotation")
 
 
 def filters_match(attributes: Mapping[str, str], filters: Mapping[str, str]) -> bool:
@@ -33,10 +39,11 @@ def filters_match(attributes: Mapping[str, str], filters: Mapping[str, str]) -> 
     the start or end of the wanted value matches any text there (``*-NatGateway-Hours``
     matches ``EU-NatGateway-Hours``), as catalog filter values are written. Otherwise a key
     ending in ``_suffix``, ``_prefix`` or ``_contains`` matches the end, start or any part of
-    the attribute named by the rest of the key (``usagetype_suffix`` reads ``usagetype``), and
-    a key ending in ``_not_contains`` matches when that attribute does not hold the text, so a
-    catalog can leave out variants such as spot prices. Any other filter on a missing
-    attribute fails, ``_not_contains`` included.
+    the attribute named by the rest of the key (``usagetype_suffix`` reads ``usagetype``), a
+    key ending in ``_isuffix`` matches the end ignoring letter case (``-kafka.m5.large``
+    matches ``APS3-Kafka.m5.large``), and a key ending in ``_not_contains`` matches when that
+    attribute does not hold the text, so a catalog can leave out variants such as spot prices.
+    Any other filter on a missing attribute fails, ``_not_contains`` included.
 
     Args:
         attributes: A price's attributes.
@@ -77,6 +84,8 @@ def _operator_match(attributes: Mapping[str, str], key: str, wanted: str) -> boo
                 return False
             if op == "_suffix":
                 return actual.endswith(wanted)
+            if op == "_isuffix":
+                return actual.lower().endswith(wanted.lower())
             if op == "_prefix":
                 return actual.startswith(wanted)
             if op == "_not_contains":
@@ -125,6 +134,11 @@ def _tie_key(value: str | None) -> tuple[int, Decimal, str]:
     return (0, number, "")
 
 
+def _is_variant(point: PricePoint) -> bool:
+    usage = point.attributes.get("usagetype", "")
+    return any(marker in usage for marker in _VARIANT_MARKERS)
+
+
 def select_price(candidates: list[PricePoint], selector: PriceSelector) -> PriceSelection | None:
     """Choose one price for ``selector`` from a source's candidates.
 
@@ -132,7 +146,9 @@ def select_price(candidates: list[PricePoint], selector: PriceSelector) -> Price
     attributes match ``selector.filters``; group them into prices by SKU and unit, dropping
     groups whose tiers do not form a contiguous range from zero; then order the prices by each
     ``tie_break`` attribute (lowest first, numbers compared as numbers, a missing attribute
-    last), then by the first tier's unit price, then by SKU. The first wins and the rest are
+    last), then standard rows before variants whose usage type names extended support, a
+    regional NAT gateway or annotation requests, then by the first tier's unit price, then by
+    SKU. The first wins and the rest are
     recorded as alternatives.
 
     Args:
@@ -156,7 +172,7 @@ def select_price(candidates: list[PricePoint], selector: PriceSelector) -> Price
     def order(tiers: list[PricePoint]) -> tuple[object, ...]:
         first = tiers[0]
         keys = tuple(_tie_key(first.attributes.get(name)) for name in selector.tie_break)
-        return (*keys, first.usd_per_unit, first.sku, first.unit)
+        return (*keys, _is_variant(first), first.usd_per_unit, first.sku, first.unit)
 
     prices.sort(key=order)
     chosen = prices[0]

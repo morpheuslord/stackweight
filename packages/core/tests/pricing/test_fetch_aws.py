@@ -6,7 +6,12 @@ import pytest
 import respx
 
 from stackweight.pricing.errors import FetchError
-from stackweight.pricing.fetchers.aws import AwsBulkFetcher, attribute_key, parse_offer_csv
+from stackweight.pricing.fetchers.aws import (
+    AwsBulkFetcher,
+    attribute_key,
+    edge_geography,
+    parse_offer_csv,
+)
 from stackweight.pricing.fetchers.base import PoliteHttp
 from stackweight.pricing.fetchers.textlines import iter_lines
 
@@ -323,3 +328,96 @@ def test_fetchers_refuse_plain_http_endpoints(make):
             AzureRetailFetcher(client, url="http://prices.example.test/api")
         else:
             GcpCatalogFetcher(client, "key", base_url="http://billing.example.test/v1")
+
+
+CF = f"{BASE}/offers/v1.0/aws/AmazonCloudFront"
+CF_INDEX = f"{CF}/current/region_index.json"
+_CF_META = (
+    '"FormatVersion","v1.0"\n"Disclaimer","test"\n"Publication Date","2026-12-23T00:00:00Z"\n'
+    '"Version","1"\n"OfferCode","AmazonCloudFront"\n'
+    '"SKU","OfferTermCode","RateCode","TermType","PriceDescription","EffectiveDate",'
+    '"StartingRange","EndingRange","Unit","PricePerUnit","Currency","Product Family",'
+    '"Transfer Type","From Location","usageType"\n'
+)
+CF_EDGE = _CF_META + (
+    '"XVZY","JRTCKXETXF","XVZY.JRTCKXETXF.6YS6EN2CT7","OnDemand","in","2026-12-01","0","10240",'
+    '"GB","0.109","USD","Data Transfer","CloudFront Outbound","India",'
+    '"IN-DataTransfer-Out-Bytes"\n'
+    '"GV2W","JRTCKXETXF","GV2W.JRTCKXETXF.6YS6EN2CT7","OnDemand","us","2026-12-01","0","10240",'
+    '"GB","0.085","USD","Data Transfer","CloudFront Outbound","United States",'
+    '"US-DataTransfer-Out-Bytes"\n'
+    '"GLOB","JRTCKXETXF","GLOB.JRTCKXETXF.6YS6EN2CT7","OnDemand","free","2026-12-01","0","1024",'
+    '"GB","0","USD","Data Transfer","CloudFront Outbound","Global",'
+    '"Global-DataTransfer-Out-Bytes"\n'
+)
+CF_APS3 = _CF_META + (
+    '"SHLD","JRTCKXETXF","SHLD.JRTCKXETXF.6YS6EN2CT7","OnDemand","shield","2026-12-01","0","Inf",'
+    '"GB","0","USD","Data Transfer","Origin Shield to origin","Asia Pacific (Mumbai)",'
+    '"APS3-OBytes-OriginShield"\n'
+)
+
+
+def _cf_routes() -> None:
+    regions = {
+        r: {"currentVersionUrl": f"/offers/v1.0/aws/AmazonCloudFront/20261201000000/{r}/index.json"}
+        for r in ("ap-south-1", "aws-other", "us-east-1")
+    }
+    respx.get(CF_INDEX).mock(return_value=httpx.Response(200, json={"regions": regions}))
+    respx.get(f"{CF}/20261201000000/aws-other/index.csv").mock(
+        return_value=httpx.Response(200, content=CF_EDGE.encode())
+    )
+    respx.get(f"{CF}/20261201000000/ap-south-1/index.csv").mock(
+        return_value=httpx.Response(200, content=CF_APS3.encode())
+    )
+    respx.get(f"{CF}/20261201000000/us-east-1/index.csv").mock(
+        return_value=httpx.Response(200, content=_CF_META.encode())
+    )
+
+
+@respx.mock
+def test_cloudfront_edge_rows_are_copied_into_the_regions_they_serve():
+    """CloudFront edge prices sit in the aws-other file; each region gets its geography's."""
+    _cf_routes()
+    with httpx.Client() as client:
+        rows = list(fetcher(client).fetch({"AmazonCloudFront"}, {"ap-south-1"}))
+    assert sorted((r.region, r.sku) for r in rows) == [
+        ("ap-south-1", "SHLD.JRTCKXETXF"),
+        ("ap-south-1", "XVZY.JRTCKXETXF"),
+    ]
+
+
+@respx.mock
+def test_cloudfront_every_region_keeps_the_edge_file_too():
+    _cf_routes()
+    with httpx.Client() as client:
+        rows = list(fetcher(client).fetch({"AmazonCloudFront"}, None))
+    by_region: dict[str, set[str]] = {}
+    for r in rows:
+        by_region.setdefault(r.region, set()).add(r.sku)
+    assert by_region == {
+        "ap-south-1": {"SHLD.JRTCKXETXF", "XVZY.JRTCKXETXF"},
+        "us-east-1": {"GV2W.JRTCKXETXF"},
+        "aws-other": {"XVZY.JRTCKXETXF", "GV2W.JRTCKXETXF", "GLOB.JRTCKXETXF"},
+    }
+
+
+@pytest.mark.parametrize(
+    ("region", "code"),
+    [
+        ("ap-south-1", "IN"),
+        ("ap-south-2", "IN"),
+        ("us-east-1", "US"),
+        ("us-gov-west-1", ""),
+        ("eu-west-1", "EU"),
+        ("ap-northeast-1", "JP"),
+        ("ap-southeast-2", "AU"),
+        ("ap-southeast-1", "AP"),
+        ("sa-east-1", "SA"),
+        ("af-south-1", "ZA"),
+        ("me-central-1", "ME"),
+        ("ca-central-1", "CA"),
+        ("cn-north-1", ""),
+    ],
+)
+def test_edge_geography(region: str, code: str) -> None:
+    assert edge_geography(region) == code

@@ -41,8 +41,10 @@
       quantity: "flow.bytes_per_month / unit_bytes"
       price:
         service: AmazonEC2
+        unit: GB
         filters:
           productFamily: NAT Gateway
+          operation: NatGateway
           usagetype_suffix: NatGateway-Bytes
   explanation: >-
     A NAT gateway charges for every GB it processes, in addition to its hourly charge. The

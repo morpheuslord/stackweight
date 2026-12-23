@@ -1,7 +1,8 @@
 # aws_s3_bucket: Standard storage and request charges. Data sent to the internet is priced
 # per flow by aws.internet_egress.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files.
+# Price filters use the attribute names of the AWS Price List API offer files. Requests read
+# the standard Tier1 (PUT, COPY, POST, LIST) and Tier2 (GET) rows, not the annotation rows.
 type: aws_s3_bucket
 provider: aws
 derived_from_infracost: true
@@ -27,6 +28,7 @@ components:
       filters:
         productFamily: API Request
         group: S3-API-Tier1
+        usagetype_suffix: Requests-Tier1
   - id: get_requests
     unit: request
     quantity: "usage.get_requests_per_month"
@@ -36,3 +38,4 @@ components:
       filters:
         productFamily: API Request
         group: S3-API-Tier2
+        usagetype_suffix: Requests-Tier2

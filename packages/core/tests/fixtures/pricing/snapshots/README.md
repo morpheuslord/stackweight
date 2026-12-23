@@ -18,3 +18,9 @@ stays the same from run to run.
 same infrastructure written in Terraform and in Ansible) and for the `aws_web_alb` Ansible
 stack. The Terraform/Ansible parity test prices both versions of the test stack with it and
 expects the same estimate.
+
+`aws_live_rows.jsonl` holds real AWS on-demand rows copied from the live ap-south-1 and
+us-east-1 offer files on 2026-12-23, trimmed to the attributes the catalog filters read. For
+each lookup it keeps the standard row and the look-alike rows that once matched instead
+(ElastiCache extended support, regional NAT gateway, S3 annotation requests, RDS rows of other
+engines). `test_live_aws_rows.py` checks that every lookup selects exactly one of them.

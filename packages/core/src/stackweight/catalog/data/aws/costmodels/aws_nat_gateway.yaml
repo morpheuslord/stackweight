@@ -1,7 +1,8 @@
 # aws_nat_gateway: gateway hours. Data processing is priced per flow by the hidden-cost rule
 # aws.nat_data_processing, so it is not repeated here.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files.
+# Price filters use the attribute names of the AWS Price List API offer files. The operation
+# NatGateway keeps out the regional NAT gateway rows, whose usage type ends the same way.
 type: aws_nat_gateway
 provider: aws
 derived_from_infracost: true
@@ -13,6 +14,8 @@ components:
     quantity: "730"
     price:
       service: AmazonEC2
+      unit: Hrs
       filters:
         productFamily: NAT Gateway
+        operation: NatGateway
         usagetype_suffix: NatGateway-Hours

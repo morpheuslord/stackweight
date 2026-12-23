@@ -114,6 +114,19 @@ for Python packaging. The first development release is 1.0.0.dev1.
 
 ### Fixed
 
+- AWS lookups now pick the standard price row from the live price lists. ElastiCache node
+  hours took the paid extended support row ($0.017 instead of $0.021 for cache.t3.micro in
+  ap-south-1); NAT gateway hours and processing took a regional NAT gateway row; RDS backup
+  storage took a SQL Server row (it now reads the engine's own row, or the Any row); S3 PUT
+  and GET requests took the annotation request rows. Each lookup now matches one SKU, checked
+  against real ap-south-1 and us-east-1 rows, and when a filter still matches a variant
+  (extended support, regional NAT gateway, annotation) the standard row wins.
+- MSK broker hours and storage, and CloudFront data out and HTTPS requests, matched no live
+  row. Broker rows name the broker as `Kafka.m5.large`, so the new `_isuffix` filter matches
+  the usage type ignoring case. CloudFront's edge prices sit in its `aws-other` offer file; the
+  fetcher now copies each edge geography's rows into the regions it serves (ap-south-1 gets
+  India, us-east-1 the United States), and HTTPS requests read the Tier2 GET/HEAD row instead
+  of the proxy request row. Refetch AWS prices to pick up the CloudFront rows.
 - `stackweight agent scan` printed `evaluating: https://<host>/api/v1/scans/<id>`, an
   address that answers 403 `agent_key_scope_missing` for the same key.
 - The reprice job's query used `Select.distinct()` with columns, deprecated in SQLAlchemy

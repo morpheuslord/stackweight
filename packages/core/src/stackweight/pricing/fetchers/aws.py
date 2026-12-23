@@ -25,6 +25,12 @@ live files title the capacity column ``CapacityStatus`` and the volume column
 ``volumeAPIName``, which no cost model filter matched, so every EC2 instance and EBS volume
 went unpriced.
 
+CloudFront publishes its edge prices (data out to viewers, requests) in one ``aws-other`` file,
+one row per edge geography (``IN-DataTransfer-Out-Bytes`` for India), and its per-region files
+hold only Origin Shield and Lambda@Edge rows. Those edge rows are copied into each fetched
+region whose viewers that geography serves (ap-south-1 gets the India rows, us-east-1 the
+United States rows), so a distribution's lookup in its own region finds them.
+
 Savings Plans offer files are not read yet; AWS savings plan prices are therefore not in
 snapshots built by this fetcher.
 """
@@ -51,6 +57,27 @@ _OFFER_PATH: Final = re.compile(
 )
 _SERVICE: Final = re.compile(r"^[A-Za-z0-9_.-]{1,100}$")
 _MAX_METADATA_LINES: Final = 20
+_CLOUDFRONT: Final = "AmazonCloudFront"
+_EDGE_FILE: Final = "aws-other"
+# Region prefix -> CloudFront edge geography code, the first part of the edge rows' usage
+# type. Longer prefixes are tried first; regions with no entry get no edge rows.
+_EDGE_GEOGRAPHY: Final = (
+    ("ap-northeast-1", "JP"),
+    ("ap-northeast-3", "JP"),
+    ("ap-southeast-2", "AU"),
+    ("ap-southeast-4", "AU"),
+    ("ap-southeast-6", "AU"),
+    ("ap-south-", "IN"),
+    ("ap-", "AP"),
+    ("us-gov-", ""),
+    ("us-", "US"),
+    ("ca-", "CA"),
+    ("eu-", "EU"),
+    ("me-", "ME"),
+    ("il-", "ME"),
+    ("af-", "ZA"),
+    ("sa-", "SA"),
+)
 MAX_OFFER_BYTES: Final = 32 * 1024**3
 """The largest offer file read (32 GiB). Files are streamed, so this bounds time, not memory."""
 
@@ -143,8 +170,31 @@ class AwsBulkFetcher:
             if not _SERVICE.match(service):
                 msg = f"not an AWS service code: {service!r}"
                 raise FetchError(msg)
+            if service == _CLOUDFRONT:
+                yield from self._cloudfront(regions)
+                continue
             for region, path in self._region_files(service, regions):
                 yield from self._read_region(service, region, path)
+
+    def _cloudfront(self, regions: set[str] | None) -> Iterator[PriceRow]:
+        files = self._region_files(_CLOUDFRONT, None)
+        listed = {region for region, _ in files}
+        targets = sorted(listed - {_EDGE_FILE} if regions is None else regions - {_EDGE_FILE})
+        for region, path in files:
+            if region != _EDGE_FILE and region in targets:
+                yield from self._read_region(_CLOUDFRONT, region, path)
+        edge = [path for region, path in files if region == _EDGE_FILE]
+        if not edge:
+            return
+        keep_edge_file = regions is None or _EDGE_FILE in regions
+        codes = {region: edge_geography(region) for region in targets}
+        for row in self._read_region(_CLOUDFRONT, _EDGE_FILE, edge[0]):
+            if keep_edge_file:
+                yield row
+            code = row.attributes.get("usagetype", "").split("-", 1)[0]
+            for region, wanted in codes.items():
+                if wanted and code == wanted:
+                    yield row.model_copy(update={"region": region})
 
     def _region_files(self, service: str, regions: set[str] | None) -> list[tuple[str, str]]:
         url = f"{self._base}/offers/v1.0/aws/{service}/current/region_index.json"
@@ -186,6 +236,18 @@ class AwsBulkFetcher:
             except httpx.TransportError as exc:
                 msg = f"offer file for {service} in {region} was cut off"
                 raise FetchError(msg, resume_from=f"{service}/{region}") from exc
+
+
+def edge_geography(region: str) -> str:
+    """Return the CloudFront edge geography code for viewers near ``region``, or ``""``.
+
+    The codes are the first part of the usage type of CloudFront's edge price rows
+    (``IN-DataTransfer-Out-Bytes``); see the module docstring.
+    """
+    for prefix, code in _EDGE_GEOGRAPHY:
+        if region.startswith(prefix):
+            return code
+    return ""
 
 
 def _capped(chunks: Iterator[str], limit: int, service: str, region: str) -> Iterator[str]:

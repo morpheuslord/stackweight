@@ -111,8 +111,13 @@ rest of the key:
 |---|---|
 | `_prefix` | starts with the value |
 | `_suffix` | ends with the value (AWS usage types carry a region prefix such as `EU-`) |
+| `_isuffix` | ends with the value, ignoring letter case (`-kafka.m5.large` matches `APS3-Kafka.m5.large`) |
 | `_contains` | holds the value |
 | `_not_contains` | does not hold the value, used to leave out variants such as spot prices |
+
+When the filters still match several prices, the `tie_break` attributes decide first; then a
+standard AWS row is preferred to a variant whose usage type names extended support, a
+regional NAT gateway or annotation requests; then the lowest price wins.
 
 A value may hold `${...}` templates, which are CEL filled from the component's names:
 `instanceType: "${attrs.instance_type}"`. A template must give text or a whole number.

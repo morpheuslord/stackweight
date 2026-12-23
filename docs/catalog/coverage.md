@@ -286,12 +286,12 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `aws_apigatewayv2_api` | `websocket_connection_minutes` | AmazonApiGateway | productFamily = WebSocket; usagetype_suffix = ApiGatewayMinute |
 | `aws_autoscaling_group` | `instance_hours` | AmazonEC2 | capacitystatus = Used; instanceType = ${attrs.instance_type}; licenseModel = No License required; operatingSystem = ${attrs.operating_system}; preInstalledSw = NA; productFamily = Compute Instance; tenancy = Shared |
 | `aws_cloudfront_distribution` | `data_out` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound |
-| `aws_cloudfront_distribution` | `https_requests` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-HTTPS-Proxy |
+| `aws_cloudfront_distribution` | `https_requests` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2 |
 | `aws_cloudwatch_log_group` | `storage` | AmazonCloudWatch | productFamily = Storage Snapshot; usagetype_suffix = TimedStorage-ByteHrs |
 | `aws_db_instance` | `instance_hours` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}; deploymentOption = ${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}; instanceType = ${attrs.instance_class}; productFamily = Database Instance |
 | `aws_db_instance` | `storage` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}; deploymentOption = ${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}; productFamily = Database Storage; volumeType = ${attrs.storage_type == 'gp3' ? 'General Purpose-GP3' : (attrs.storage_type == 'io1' ? 'Provisioned IOPS' : (attrs.storage_type == 'io2' ? 'Provisioned IOPS-IO2' : (attrs.storage_type == 'standard' ? 'Magnetic' : 'General Purpose')))} |
 | `aws_db_instance` | `provisioned_iops` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}; deploymentOption = ${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}; productFamily = Provisioned IOPS |
-| `aws_db_instance` | `backup_storage` | AmazonRDS | productFamily = Storage Snapshot; usagetype_suffix = ChargedBackupUsage |
+| `aws_db_instance` | `backup_storage` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : 'Any'))}; productFamily = Storage Snapshot; usagetype_suffix = RDS:ChargedBackupUsage |
 | `aws_dynamodb_table` | `read_capacity` | AmazonDynamoDB | group = DDB-ReadUnits; productFamily = Provisioned IOPS |
 | `aws_dynamodb_table` | `write_capacity` | AmazonDynamoDB | group = DDB-WriteUnits; productFamily = Provisioned IOPS |
 | `aws_dynamodb_table` | `read_requests` | AmazonDynamoDB | group = DDB-ReadUnits; productFamily = Amazon DynamoDB PayPerRequest Throughput |
@@ -314,10 +314,10 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `aws_eks_cluster` | `cluster_hours` | AmazonEKS | usagetype_suffix = AmazonEKS-Hours:perCluster |
 | `aws_eks_node_group` | `instance_hours` | AmazonEC2 | capacitystatus = Used; instanceType = ${attrs.instance_types[0]}; licenseModel = No License required; operatingSystem = Linux; preInstalledSw = NA; productFamily = Compute Instance; tenancy = Shared |
 | `aws_eks_node_group` | `node_volumes` | AmazonEC2 | productFamily = Storage; volumeApiName = ${attrs.disk_volume_type} |
-| `aws_elasticache_cluster` | `node_hours` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; instanceType = ${attrs.node_type}; productFamily = Cache Instance |
-| `aws_elasticache_cluster` | `snapshot_storage` | AmazonElastiCache | productFamily = Storage Snapshot; usagetype_suffix = BackupUsage |
-| `aws_elasticache_replication_group` | `node_hours` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; instanceType = ${attrs.node_type}; productFamily = Cache Instance |
-| `aws_elasticache_replication_group` | `snapshot_storage` | AmazonElastiCache | productFamily = Storage Snapshot; usagetype_suffix = BackupUsage |
+| `aws_elasticache_cluster` | `node_hours` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; instanceType = ${attrs.node_type}; productFamily = Cache Instance; usagetype_contains = NodeUsage:; usagetype_not_contains = ExtendedSupport |
+| `aws_elasticache_cluster` | `snapshot_storage` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; productFamily = Storage Snapshot; usagetype_contains = ElastiCache:BackupUsage |
+| `aws_elasticache_replication_group` | `node_hours` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; instanceType = ${attrs.node_type}; productFamily = Cache Instance; usagetype_contains = NodeUsage:; usagetype_not_contains = ExtendedSupport |
+| `aws_elasticache_replication_group` | `snapshot_storage` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; productFamily = Storage Snapshot; usagetype_contains = ElastiCache:BackupUsage |
 | `aws_instance` | `instance_hours` | AmazonEC2 | capacitystatus = Used; instanceType = ${attrs.instance_type}; licenseModel = No License required; operatingSystem = ${attrs.operating_system}; preInstalledSw = NA; productFamily = Compute Instance; tenancy = ${attrs.tenancy == 'dedicated' ? 'Dedicated' : 'Shared'} |
 | `aws_instance` | `detailed_monitoring` | AmazonCloudWatch | productFamily = Metric; usagetype_suffix = CW:MetricMonitorUsage |
 | `aws_instance` | `cpu_credits` | AmazonEC2 | operatingSystem = ${attrs.operating_system}; productFamily = CPU Credits; usagetype_suffix = CPUCredits:${attrs.instance_type.startsWith('t3a') ? 't3a' : (attrs.instance_type.startsWith('t4g') ? 't4g' : 't3')} |
@@ -329,9 +329,9 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `aws_lb` | `application_hours` | AmazonEC2 | productFamily = Load Balancer-Application; usagetype_suffix = LoadBalancerUsage |
 | `aws_lb` | `network_hours` | AmazonEC2 | productFamily = Load Balancer-Network; usagetype_suffix = LoadBalancerUsage |
 | `aws_lb` | `gateway_hours` | AmazonEC2 | productFamily = Load Balancer-Gateway; usagetype_suffix = LoadBalancerUsage |
-| `aws_msk_cluster` | `broker_hours` | AmazonMSK | instanceType = ${attrs.broker_node_group_info[0].instance_type} |
-| `aws_msk_cluster` | `broker_storage` | AmazonMSK | usagetype_contains = Kafka.Storage |
-| `aws_nat_gateway` | `hours` | AmazonEC2 | productFamily = NAT Gateway; usagetype_suffix = NatGateway-Hours |
+| `aws_msk_cluster` | `broker_hours` | AmazonMSK | group = Broker; operation = RunBroker; usagetype_isuffix = -${attrs.broker_node_group_info[0].instance_type} |
+| `aws_msk_cluster` | `broker_storage` | AmazonMSK | group = Storage; operation = RunVolume; usagetype_suffix = Kafka.Storage.GP2 |
+| `aws_nat_gateway` | `hours` | AmazonEC2 | operation = NatGateway; productFamily = NAT Gateway; usagetype_suffix = NatGateway-Hours |
 | `aws_opensearch_domain` | `data_node_hours` | AmazonES | instanceType = ${attrs.cluster_config[0].instance_type}; productFamily = Amazon OpenSearch Service Instance |
 | `aws_opensearch_domain` | `master_node_hours` | AmazonES | instanceType = ${attrs.cluster_config[0].dedicated_master_type}; productFamily = Amazon OpenSearch Service Instance |
 | `aws_opensearch_domain` | `storage` | AmazonES | productFamily = Amazon OpenSearch Service Volume; storageMedia = ${attrs.ebs_options[0].volume_type == 'gp2' ? 'GP2' : 'GP3'} |
@@ -344,8 +344,8 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `aws_route53_record` | `standard_queries` | AmazonRoute53 | productFamily = DNS Query; usagetype_suffix = DNS-Queries |
 | `aws_route53_zone` | `hosted_zone` | AmazonRoute53 | productFamily = DNS Zone |
 | `aws_s3_bucket` | `standard_storage` | AmazonS3 | productFamily = Storage; volumeType = Standard |
-| `aws_s3_bucket` | `put_requests` | AmazonS3 | group = S3-API-Tier1; productFamily = API Request |
-| `aws_s3_bucket` | `get_requests` | AmazonS3 | group = S3-API-Tier2; productFamily = API Request |
+| `aws_s3_bucket` | `put_requests` | AmazonS3 | group = S3-API-Tier1; productFamily = API Request; usagetype_suffix = Requests-Tier1 |
+| `aws_s3_bucket` | `get_requests` | AmazonS3 | group = S3-API-Tier2; productFamily = API Request; usagetype_suffix = Requests-Tier2 |
 | `aws_secretsmanager_secret` | `secret_months` | AWSSecretsManager | productFamily = Secret; usagetype_suffix = AWSSecretsManager-Secrets |
 | `aws_sns_topic` | `publish_requests` | AmazonSNS | productFamily = API Request; usagetype_suffix = Requests-Tier1 |
 | `aws_sqs_queue` | `requests` | AWSQueueService | productFamily = API Request; queueType = ${attrs.fifo_queue ? 'FIFO (first-in, first-out)' : 'Standard'} |
@@ -446,7 +446,7 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | rule `aws.kms_keys` | `requests` | awskms | usagetype_suffix = KMS-Requests |
 | rule `aws.lb_capacity_units` | `application_lcu` | AmazonEC2 | productFamily = Load Balancer-Application; usagetype_suffix = LCUUsage |
 | rule `aws.lb_capacity_units` | `network_lcu` | AmazonEC2 | productFamily = Load Balancer-Network; usagetype_suffix = LCUUsage |
-| rule `aws.nat_data_processing` | `data_processed` | AmazonEC2 | productFamily = NAT Gateway; usagetype_suffix = NatGateway-Bytes |
+| rule `aws.nat_data_processing` | `data_processed` | AmazonEC2 | operation = NatGateway; productFamily = NAT Gateway; usagetype_suffix = NatGateway-Bytes |
 | rule `aws.public_ipv4` | `instance_address` | AmazonVPC | usagetype_suffix = PublicIPv4:InUseAddress |
 | rule `aws.public_ipv4` | `load_balancer_node_addresses` | AmazonVPC | usagetype_suffix = PublicIPv4:InUseAddress |
 | rule `aws.rds_extended_support` | `extended_support_vcpu_hours` | AmazonRDS | usagetype_contains = ExtendedSupport:Yr1-Yr2 |

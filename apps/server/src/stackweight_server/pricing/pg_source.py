@@ -30,7 +30,7 @@ __all__ = ["NO_SNAPSHOT", "PgPriceSource", "filter_condition"]
 NO_SNAPSHOT: Final = "none"
 """Snapshot id reported for a provider with no active snapshot."""
 
-_OPERATORS: Final = ("_not_contains", "_suffix", "_prefix", "_contains")
+_OPERATORS: Final = ("_not_contains", "_isuffix", "_suffix", "_prefix", "_contains")
 _NUMBER = re.compile(r"(\d+(?:\.\d+)?)")
 _AWS_SPEC_SERVICE: Final = "AmazonEC2"
 
@@ -60,6 +60,9 @@ def _operator(key: str, wanted: str) -> tuple[sql.Composable, list[object]]:
         escaped = _escape_like(wanted)
         if op == "_suffix":
             test, value = sql.SQL("{} LIKE %s ESCAPE '\\'").format(text), "%" + escaped
+        elif op == "_isuffix":
+            text = sql.SQL("lower(attributes ->> %s)")
+            test, value = sql.SQL("{} LIKE %s ESCAPE '\\'").format(text), "%" + escaped.lower()
         elif op == "_prefix":
             test, value = sql.SQL("{} LIKE %s ESCAPE '\\'").format(text), escaped + "%"
         elif op == "_not_contains":

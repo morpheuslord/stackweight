@@ -1,7 +1,8 @@
 # aws_elasticache_replication_group: node hours for every node in the group: num_cache_clusters
 # nodes, or num_node_groups shards each with its replicas when cluster mode is on.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files.
+# Price filters use the attribute names of the AWS Price List API offer files. Node hours leave
+# out the paid extended support rows, which share the node's instance type.
 type: aws_elasticache_replication_group
 provider: aws
 derived_from_infracost: true
@@ -19,6 +20,8 @@ components:
         productFamily: Cache Instance
         instanceType: "${attrs.node_type}"
         cacheEngine: "${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}"
+        usagetype_contains: "NodeUsage:"
+        usagetype_not_contains: ExtendedSupport
   - id: snapshot_storage
     unit: GB-month
     unit_bytes: 1073741824
@@ -28,4 +31,5 @@ components:
       service: AmazonElastiCache
       filters:
         productFamily: Storage Snapshot
-        usagetype_suffix: BackupUsage
+        cacheEngine: "${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}"
+        usagetype_contains: "ElastiCache:BackupUsage"

@@ -2,7 +2,8 @@
 # free allowance. A Multi-AZ deployment is priced with the Multi-AZ rates, which include the
 # standby; the expansion rule aws.rds_multi_az_standby draws the standby without pricing it.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files.
+# Price filters use the attribute names of the AWS Price List API offer files. Backup storage
+# reads the engine's own row, or the engine-agnostic Any row for other engines.
 type: aws_db_instance
 provider: aws
 derived_from_infracost: true
@@ -52,4 +53,5 @@ components:
       service: AmazonRDS
       filters:
         productFamily: Storage Snapshot
-        usagetype_suffix: ChargedBackupUsage
+        databaseEngine: "${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : 'Any'))}"
+        usagetype_suffix: "RDS:ChargedBackupUsage"
