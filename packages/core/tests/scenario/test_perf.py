@@ -74,3 +74,18 @@ def test_progress_reports_keep_the_budget(evaluator, synthetic_500) -> None:
         timings.append(time.perf_counter() - t)
     assert min(timings) < 0.300
     assert seen
+
+
+@pytest.mark.perf
+@pytest.mark.skipif(_coverage_running(), reason="timings are not meaningful under coverage")
+def test_500_resource_sweep_under_1200ms(evaluator, synthetic_500) -> None:
+    # The whole evaluation with its 20-point sweep. Routing every point and pricing every
+    # resource again took about 3 s on the machine the budgets were set on.
+    evaluator.evaluate(*synthetic_500, with_sweep=True)  # warm caches
+    timings = []
+    for _ in range(3):
+        t = time.perf_counter()
+        evaluation = evaluator.evaluate(*synthetic_500, with_sweep=True)
+        timings.append(time.perf_counter() - t)
+    assert evaluation.sweep is not None and len(evaluation.sweep.points) == 20
+    assert min(timings) < 1.200

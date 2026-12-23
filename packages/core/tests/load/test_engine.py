@@ -17,7 +17,7 @@ from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.drivers import LoadInputs
 from stackweight.load.engine import LoadEngine, LoadResult
 from stackweight.load.operations import Dimension
-from stackweight.load.sweep import run_sweep, sweep_scales
+from stackweight.load.sweep import peaks_of, run_sweep, sweep_scales
 
 GOLDEN = Path(__file__).parent.parent / "fixtures" / "definitions" / "dating_app.expected.load.json"
 
@@ -139,7 +139,7 @@ def test_run_sweep_collects_points(
         _, utils = engine.route(
             stack_graph, dating_defs, LoadInputs(scale=scale), frozenset(), TraceStore()
         )
-        return None, utils
+        return None, peaks_of(utils)
 
     sweep = run_sweep(at, [1.0, 2.0])
     key = "aws_db_instance.main|db_write_per_s"

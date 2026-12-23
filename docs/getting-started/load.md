@@ -188,8 +188,13 @@ table of the monthly total and the highest peak use at each scale, with the reso
 dimension it belongs to. Use it to see how cost and headroom move together as activity
 grows.
 
-The sweep is the slow part of an evaluation: each point routes the load and prices the
-stack again. On a terminal `stackweight evaluate` shows how far it has got on one line of
+Routing is linear in the action rates, so the sweep routes each action once, at one event
+per second, and adds the actions up at each point's rates; this holds for any rate
+expression, including actions whose rate does not follow the count drivers. Between points
+only the resources whose usage changed are priced again. The points are computed coarse
+first (both ends, then the middle, then the points between), so a partial result already
+spans the whole range. On the 500-resource test stack a 20-point sweep takes about half a
+second. On a terminal `stackweight evaluate` shows how far it has got on one line of
 standard error, such as `Load sweep: point 7 of 20, 35%, about 10 s left`; `--quiet` hides
 it (see the [progress line](../reference/cli.md#progress-line)).
 

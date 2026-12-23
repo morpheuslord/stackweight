@@ -30,6 +30,7 @@ from stackweight.load.drivers import LoadInputs, action_rates, resolve_drivers, 
 from stackweight.load.relations import validate_against_graph
 from stackweight.load.routing import Router, RoutingResult
 from stackweight.load.schema import Diagnostic
+from stackweight.load.sweep import LoadBasis
 from stackweight.load.trace import TraceNode, TraceStore
 from stackweight.pricing.source import PriceSource
 from stackweight.progress import StepCallback
@@ -127,6 +128,42 @@ class LoadEngine:
     def benchmarks(self) -> BenchmarkSource:
         """Where capacities come from."""
         return self._benchmarks
+
+    def action_rates(self, defs: CompiledDefinitions, inputs: LoadInputs) -> dict[str, float]:
+        """Return each action's events per second at average load, without a trace."""
+        trace = TraceStore()
+        drivers = resolve_drivers(defs, inputs, trace)
+        return {name: rate for name, (rate, _) in action_rates(defs, drivers, trace).items()}
+
+    def basis(
+        self,
+        graph: StackGraph,
+        defs: CompiledDefinitions,
+        inputs: LoadInputs,
+        excluded: frozenset[str],
+    ) -> LoadBasis:
+        """Route each action alone at one event per second (see :class:`LoadBasis`).
+
+        Routing is linear in the action rates, so the load at any rates is a weighted sum
+        of these; a sweep routes once per action instead of once per point.
+        """
+        trace = TraceStore()
+        peak = resolve_peak_factor(defs, inputs)
+        unit = trace.add("one event per second", 1.0, "events/s")
+        routings = {
+            action: Router().route(defs, {action: (1.0, unit)}, graph, excluded, peak, trace)
+            for action in sorted(defs.rates)
+        }
+        return LoadBasis.build(
+            {
+                action: (
+                    routed,
+                    utilisation(routed, graph, self._benchmarks, self._prices, trace),
+                    usage_from_load(routed, graph, self._catalog),
+                )
+                for action, routed in routings.items()
+            }
+        )
 
     def route(
         self,

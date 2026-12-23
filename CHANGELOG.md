@@ -71,6 +71,12 @@ for Python packaging. The first development release is 1.0.0.dev1.
 - The scan files page, like the definitions page, lets Monaco add `<style>` elements
   (`style-src-elem 'unsafe-inline'`) on that one route; every other page keeps the
   nonce-only policy.
+- The load sweep is about five times faster: it routes each action once and adds the
+  actions up at each point's rates (routing is linear in the rates), and prices again only
+  the resources and hidden-cost items whose usage changed between points. A 20-point sweep
+  of the 500-resource test stack went from about 2.9 s to about 0.55 s; the results are the
+  same as routing and pricing every point from scratch. Points are computed coarse first
+  (both ends, the middle, then the points between).
 - The Komodo stack passes `GCP_PRICING_API_KEY` through (optional, empty by default) and
   keeps one price download per provider (`PRICING_KEEP_SNAPSHOTS`, 1 unless set): an
   all-region AWS download is about 17 GB in PostgreSQL. Its `.env.example` leaves

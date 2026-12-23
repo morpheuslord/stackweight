@@ -40,6 +40,7 @@ from stackweight.estimate.inputs import (
     input_sources,
     usage_activation,
 )
+from stackweight.estimate.memo import PricingMemo, usage_key
 from stackweight.estimate.model import Flow, LineItem, UnpricedReason, UsageMap
 from stackweight.expr import ExpressionError
 from stackweight.models.resource import Resource
@@ -77,8 +78,13 @@ def hidden_components(
     catalog: Catalog,
     prices: PriceSource,
     excluded: frozenset[str] = frozenset(),
+    memo: PricingMemo | None = None,
 ) -> list[PricedComponent]:
-    """Like :func:`hidden_line_items`, keeping what the engine needs for totals and range."""
+    """Like :func:`hidden_line_items`, keeping what the engine needs for totals and range.
+
+    ``memo`` keeps resource-scope items between estimates of the same graph (see
+    :class:`~stackweight.estimate.memo.PricingMemo`).
+    """
     out: list[PricedComponent] = []
     for address in sorted(graph.resources):
         resource = graph.resources[address]
@@ -86,9 +92,18 @@ def hidden_components(
             continue
         if cost_carrier(resource, graph.resources, catalog) is not None:
             continue
+        key = usage_key(address, usage.get(address, {})) if memo is not None else None
         for rule in catalog.hidden_rules(resource.provider):
-            if rule.scope == "resource" and _applies(rule, resource.type):
+            if rule.scope != "resource" or not _applies(rule, resource.type):
+                continue
+            if memo is None or key is None:
                 out.extend(_resource_rule(rule, resource, graph, usage, prices))
+                continue
+            found = memo.hidden.get((rule.id, key))
+            if found is None:
+                found = _resource_rule(rule, resource, graph, usage, prices)
+                memo.hidden[(rule.id, key)] = found
+            out.extend(found)
     for flow in flows:
         if {flow.source, flow.target, flow.via} & excluded:
             continue

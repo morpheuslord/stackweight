@@ -23,9 +23,9 @@ from pydantic import BaseModel, ConfigDict
 from stackweight.benchmarks.source import BenchmarkSource
 from stackweight.catalog import Catalog
 from stackweight.estimate.engine import EstimateEngine
+from stackweight.estimate.memo import PricingMemo
 from stackweight.estimate.model import Estimate, LineItem, UsageMap
 from stackweight.graph.build import StackGraph
-from stackweight.load.capacity import Utilisation
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.division import division_costs, usage_from_load
 from stackweight.load.engine import LoadEngine, LoadResult
@@ -40,6 +40,7 @@ from stackweight.load.upsize import (
 )
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Resource
+from stackweight.models.values import Unknown
 from stackweight.pricing.source import PriceSource
 from stackweight.progress import ProgressCallback, ProgressStage, StageReporter
 from stackweight.scenario.apply import apply_scenario
@@ -110,7 +111,9 @@ def evaluation_json(evaluation: Evaluation) -> str:
     return json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
-def merge_usage(from_load: UsageMap, by_hand: UsageMap | None) -> UsageMap:
+def merge_usage(
+    from_load: Mapping[str, Mapping[str, float | Unknown]], by_hand: UsageMap | None
+) -> UsageMap:
     """Return ``from_load`` with the figures in ``by_hand`` added or replacing its own."""
     merged = {address: dict(keys) for address, keys in from_load.items()}
     for address, keys in (by_hand or {}).items():
@@ -238,7 +241,13 @@ class Evaluator:
             load = load.model_copy(update={"division": division_costs(load.division, costs)})
             if scales:
                 sweep = self._sweep(
-                    graph, definitions, scenario, excluded, usage, scales, _stage(step, "sweep")
+                    graph,
+                    definitions,
+                    scenario,
+                    excluded,
+                    usage,
+                    scales,
+                    _stage(step, "sweep"),
                 )
         source = definitions.source if definitions else None
         digest = input_hash(stack, scenario, source, estimate.snapshot_ids, usage)
@@ -314,20 +323,28 @@ class Evaluator:
         scales: Sequence[float],
         on_point: Callable[[int, int], None] | None,
     ) -> Sweep:
-        inputs = scenario.load_inputs
+        """Utilisation and monthly cost at each scale.
 
-        def at(scale: float) -> tuple[Decimal | None, Sequence[Utilisation]]:
+        Each action is routed once (:meth:`LoadEngine.basis`); a point adds the actions up
+        at its rates. Resources whose usage figures did not change between points are not
+        priced again (:class:`~stackweight.estimate.memo.PricingMemo`).
+        """
+        inputs = scenario.load_inputs
+        basis = self._load.basis(graph, definitions, inputs, excluded)
+        memo = PricingMemo()
+
+        def at(scale: float) -> tuple[Decimal | None, dict[str, float]]:
             scaled = inputs.model_copy(update={"scale": inputs.scale * scale})
-            routed, utils = self._load.route(graph, definitions, scaled, excluded, TraceStore())
-            usage = usage_from_load(routed, graph, self._catalog)
+            peaks, usage, flows = basis.at(self._load.action_rates(definitions, scaled))
             estimate = self._estimate.estimate(
                 graph,
-                merge_usage({a: dict(k) for a, k in usage.items()}, by_hand),
+                merge_usage(usage, by_hand),
                 scenario.pricing,
-                routed.flows,
+                flows,
                 excluded,
+                memo=memo,
             )
-            return estimate.totals.total_usd, utils
+            return estimate.totals.total_usd, peaks
 
         return run_sweep(at, scales, on_point)
 

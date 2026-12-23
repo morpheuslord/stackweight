@@ -1,0 +1,38 @@
+"""Priced parts kept between estimates of one graph, so a sweep does not price them again.
+
+A resource's cost model and its resource-scope hidden-cost rules read only the resource, its
+place in the graph and its own usage figures. Within estimates of one graph under one set of
+excluded addresses (the points of a load sweep), a resource whose usage figures did not
+change gives the same line items, so they are kept by address and figures.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+from stackweight.estimate.components import PricedComponent
+from stackweight.estimate.model import ResourceState
+from stackweight.models.values import Unknown
+
+__all__ = ["PricingMemo", "usage_key"]
+
+type UsageKey = tuple[str, tuple[tuple[str, str], ...]]
+type PricedResource = tuple[ResourceState, str | None, list[PricedComponent]]
+
+
+def usage_key(address: str, figures: Mapping[str, float | Unknown]) -> UsageKey:
+    """Return a key for one resource and its usage figures."""
+    return address, tuple(sorted((k, repr(v)) for k, v in figures.items()))
+
+
+@dataclass(slots=True)
+class PricingMemo:
+    """Priced resources and resource-scope hidden-cost items, by :func:`usage_key`.
+
+    Use one memo only for estimates of the same graph, catalog, prices and excluded
+    addresses.
+    """
+
+    resources: dict[UsageKey, PricedResource] = field(default_factory=dict)
+    hidden: dict[tuple[str, UsageKey], list[PricedComponent]] = field(default_factory=dict)

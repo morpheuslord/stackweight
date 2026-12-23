@@ -42,6 +42,7 @@ from stackweight.estimate.inputs import (
     input_sources,
     usage_activation,
 )
+from stackweight.estimate.memo import PricedResource, PricingMemo, usage_key
 from stackweight.estimate.model import (
     ZERO,
     Estimate,
@@ -129,6 +130,7 @@ class EstimateEngine:
         flows: Sequence[Flow] = (),
         excluded: frozenset[str] = frozenset(),
         on_resource: Callable[[int, int], None] | None = None,
+        memo: PricingMemo | None = None,
     ) -> Estimate:
         """Estimate the monthly cost of ``graph``.
 
@@ -140,6 +142,9 @@ class EstimateEngine:
             excluded: Addresses toggled off in the scenario.
             on_resource: Called with ``(resources priced, resources in all)`` before the
                 first resource and every few resources after, for progress reports.
+            memo: Parts priced by earlier estimates of the same graph and excluded
+                addresses (see :class:`~stackweight.estimate.memo.PricingMemo`); filled as
+                parts are priced.
 
         Returns:
             The estimate.
@@ -153,7 +158,9 @@ class EstimateEngine:
         if on_resource is not None:
             on_resource(0, total)
         for done, address in enumerate(addresses, start=1):
-            state, reason, priced = self._resource(graph.resources[address], graph, usage, excluded)
+            state, reason, priced = self._memo_resource(
+                graph.resources[address], graph, usage, excluded, memo
+            )
             states[address] = state
             if reason is not None:
                 reasons[address] = reason
@@ -161,7 +168,7 @@ class EstimateEngine:
             if on_resource is not None and (done % stride == 0 or done == total):
                 on_resource(done, total)
         components.extend(
-            hidden_components(graph, usage, flows, self._catalog, self._prices, excluded)
+            hidden_components(graph, usage, flows, self._catalog, self._prices, excluded, memo)
         )
         components.extend(commitment_components(components, adjustments.commitments, self._prices))
         components.extend(discount_components(components, adjustments.discount_pct))
@@ -209,6 +216,23 @@ class EstimateEngine:
             return state, None, reason
         total = sum((pc.item.monthly_usd or ZERO for pc in priced), ZERO)
         return state, total, reason
+
+    def _memo_resource(
+        self,
+        resource: Resource,
+        graph: EstimateGraph,
+        usage: UsageMap,
+        excluded: frozenset[str],
+        memo: PricingMemo | None,
+    ) -> PricedResource:
+        if memo is None:
+            return self._resource(resource, graph, usage, excluded)
+        key = usage_key(resource.address, usage.get(resource.address, {}))
+        found = memo.resources.get(key)
+        if found is None:
+            found = self._resource(resource, graph, usage, excluded)
+            memo.resources[key] = found
+        return found
 
     def _resource(
         self,
