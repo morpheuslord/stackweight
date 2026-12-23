@@ -5,9 +5,12 @@ import { ApiError, ScenarioConflictError } from "@/lib/api/errors";
 import {
   applyScanEvent,
   createWorkspaceSource,
+  PROGRESS_STREAM_DELAY_MS,
+  progressToken,
   type UploadTransport,
 } from "@/lib/api/http-workspace";
 import type { UploadProgress } from "@/lib/api/types";
+import type { CalcProgress } from "@/lib/progress";
 import { fakeServer } from "./fake-server";
 import { evaluationOut, GRAPH, scanOut, scenarioOut, UNKNOWNS } from "./server-fixtures";
 
@@ -154,7 +157,16 @@ describe("uploads", () => {
       stages: [],
     };
     expect(
-      applyScanEvent(p, { stage: "mystery" as never, message: "", progress: null, at: "" }),
+      applyScanEvent(p, {
+        stage: "mystery" as never,
+        message: "",
+        progress: null,
+        step: null,
+        done: null,
+        total: null,
+        eta_seconds: null,
+        at: "",
+      }),
     ).toBe(p);
   });
 });
@@ -333,3 +345,120 @@ describe("evaluation, compare and export", () => {
     await expect(api.exportScenario("missing", "json")).rejects.toBeInstanceOf(ApiError);
   });
 });
+
+describe("evaluation progress", () => {
+  const event = (data: Record<string, unknown>) =>
+    `event: ${String(data.stage)}\ndata: ${JSON.stringify({ at: "2026-12-23T10:00:00Z", ...data })}\n\n`;
+
+  function slowSource(stream: string, answerAfterMs: number) {
+    const server = fakeServer({
+      "POST /api/v1/scans/scan-1/evaluate": { body: evaluationOut("120", "73") },
+    });
+    const slow = async (request: Request) => {
+      await new Promise((r) => setTimeout(r, answerAfterMs));
+      return server.fetch(request);
+    };
+    const client = createApiClient({ baseUrl: BASE, fetch: slow, cookies: () => "sw_csrf=tok" });
+    let streamSignal: AbortSignal | null = null;
+    const raw = vi.fn((request: Request) => {
+      streamSignal = request.signal;
+      return Promise.resolve(
+        new Response(stream, { status: 200, headers: { "content-type": "text/event-stream" } }),
+      );
+    });
+    const api = createWorkspaceSource(client, { baseUrl: BASE, fetch: raw });
+    return { api, requests: server.requests, raw, signal: () => streamSignal };
+  }
+
+  it("asks for a sweep with a progress token and forwards the server's reports", async () => {
+    const stream =
+      event({ stage: "queued", message: "Waiting for an evaluation worker" }) +
+      event({
+        stage: "evaluating",
+        message: "Load sweep: point 7 of 20",
+        progress: 0.4,
+        step: "sweep",
+        done: 6,
+        total: 20,
+        eta_seconds: 12.3,
+      }) +
+      event({ stage: "done", message: "The estimate is ready.", progress: 1 });
+    const { api, requests, raw } = slowSource(stream, PROGRESS_STREAM_DELAY_MS + 200);
+    const scenario = toScenario(scenarioOut("scn-base", 1));
+    const seen: CalcProgress[] = [];
+    await api.evaluate("scan-1", scenario.id, scenario, {
+      sweep: true,
+      onProgress: (p) => seen.push(p),
+    });
+    const search = new URLSearchParams(requests[0]?.search ?? "");
+    expect(search.get("sweep")).toBe("true");
+    const token = search.get("progress") ?? "";
+    expect(token).toMatch(/^[A-Za-z0-9_-]{24}$/);
+    expect(raw).toHaveBeenCalledOnce();
+    expect(raw.mock.calls[0]?.[0].url).toBe(`${BASE}/api/v1/evaluation-progress/${token}/events`);
+    expect(seen.map((p) => p.step)).toEqual(["queued", "sweep"]);
+    expect(seen[1]).toEqual({
+      step: "sweep",
+      message: "Load sweep: point 7 of 20",
+      fraction: 0.4,
+      done: 6,
+      total: 20,
+      eta_seconds: 12.3,
+    });
+  });
+
+  it("opens no stream for an evaluation that answers quickly", async () => {
+    const { api, requests, raw } = slowSource("", 0);
+    const scenario = toScenario(scenarioOut("scn-base", 1));
+    await api.evaluate("scan-1", scenario.id, scenario, { onProgress: () => undefined });
+    await new Promise((r) => setTimeout(r, PROGRESS_STREAM_DELAY_MS + 50));
+    expect(new URLSearchParams(requests[0]?.search ?? "").has("sweep")).toBe(false);
+    expect(raw).not.toHaveBeenCalled();
+  });
+
+  it("sends no token without a progress callback", async () => {
+    const { api, requests } = slowSource("", 0);
+    const scenario = toScenario(scenarioOut("scn-base", 1));
+    await api.evaluate("scan-1", scenario.id, scenario);
+    expect(requests[0]?.search).toBe("");
+  });
+
+  it("puts the baseline's step on the upload's evaluating stage", () => {
+    const p: UploadProgress = {
+      file_name: "stack.zip",
+      size_bytes: 10,
+      uploaded_bytes: 10,
+      scan_number: 3,
+      started_at: "",
+      stages: [],
+    };
+    const next = applyScanEvent(p, {
+      stage: "evaluating",
+      message: "Pricing: 312 of 500 resources",
+      progress: 0.2,
+      step: "pricing",
+      done: 312,
+      total: 500,
+      eta_seconds: null,
+      at: "",
+    });
+    expect(next.calc?.message).toBe("Pricing: 312 of 500 resources");
+    const done = applyScanEvent(next, { ...EMPTY_EVENT, stage: "done" });
+    expect(done.calc).toBeNull();
+  });
+
+  it("makes random tokens", () => {
+    expect(progressToken()).not.toBe(progressToken());
+  });
+});
+
+const EMPTY_EVENT = {
+  stage: "queued" as const,
+  message: "",
+  progress: null,
+  step: null,
+  done: null,
+  total: null,
+  eta_seconds: null,
+  at: "",
+};

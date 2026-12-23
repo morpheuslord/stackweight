@@ -15,8 +15,8 @@ import {
 } from "./adapters";
 import { CSRF_COOKIE, CSRF_HEADER, readCookie, toProblem, unwrap, type ApiClient } from "./client";
 import { ApiError, ScenarioConflictError } from "./errors";
-import { scanEvents, type ScanEvent, type ScanStage } from "./sse";
-import type { ApiSource } from "./source";
+import { scanEvents, toCalcProgress, type ScanEvent, type ScanStage } from "./sse";
+import type { ApiSource, EvaluateOptions } from "./source";
 import type { Scenario, ScenarioInput, Schema, UploadProgress } from "./types";
 
 type ScenarioOut = Schema<"ScenarioOut">;
@@ -89,6 +89,7 @@ export function applyScanEvent(p: UploadProgress, event: ScanEvent): UploadProgr
   if (at < 0) return p;
   return {
     ...p,
+    calc: event.stage === "evaluating" ? toCalcProgress(event) : null,
     stages: STAGES.map((s, i) => ({
       id: s.id,
       label: s.label,
@@ -110,6 +111,53 @@ function freshProgress(file: File, scanNumber: number): UploadProgress {
       state: i === 0 ? "active" : "waiting",
     })),
   };
+}
+
+/**
+ * Wait before opening an evaluation's progress stream: most evaluations answer sooner, and
+ * those need no second connection.
+ */
+export const PROGRESS_STREAM_DELAY_MS = 300;
+
+/** A random token naming one evaluation's progress stream (base64url, 24 characters). */
+export function progressToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(18));
+  let text = "";
+  for (const b of bytes) text += String.fromCharCode(b);
+  return btoa(text).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
+/**
+ * Follows `url`'s progress events until `until` settles, opening the stream only when the
+ * evaluation is still running after PROGRESS_STREAM_DELAY_MS. Stream errors are ignored:
+ * progress is a nicety and the evaluation's own answer decides the outcome.
+ */
+async function followProgress(
+  fetchImpl: (request: Request) => Promise<Response>,
+  url: string,
+  until: Promise<unknown>,
+  onProgress: NonNullable<EvaluateOptions["onProgress"]>,
+): Promise<void> {
+  const stop = new AbortController();
+  const done = until.then(
+    () => undefined,
+    () => undefined,
+  );
+  void done.then(() => {
+    stop.abort();
+  });
+  const ended = () => stop.signal.aborted;
+  await Promise.race([done, new Promise((r) => setTimeout(r, PROGRESS_STREAM_DELAY_MS))]);
+  if (ended()) return;
+  try {
+    for await (const event of scanEvents(fetchImpl, url, stop.signal)) {
+      if (ended()) return;
+      const calc = toCalcProgress(event);
+      if (calc) onProgress(calc);
+    }
+  } catch {
+    // Aborted when the evaluation answered, or the stream failed; either way, stop quietly.
+  }
 }
 
 function isScenarioOut(value: unknown): value is ScenarioOut {
@@ -160,17 +208,36 @@ export function createWorkspaceSource(
       ),
     );
 
-  const evaluateInline = async (scanId: string, scenarioId: string, input: ScenarioInput) =>
-    toEvaluation(
-      await read<Schema<"EvaluationOut">>(
-        client.POST("/api/v1/scans/{scan_id}/evaluate", {
-          params: { path: { scan_id: scanId } },
-          body: body(toSpec(input)),
-        }),
-      ),
-      scenarioId,
-      input.load_inputs.peak_factor ?? 1,
+  const evaluateInline = async (
+    scanId: string,
+    scenarioId: string,
+    input: ScenarioInput,
+    options: EvaluateOptions = {},
+  ) => {
+    const token = options.onProgress ? progressToken() : undefined;
+    const call = read<Schema<"EvaluationOut">>(
+      client.POST("/api/v1/scans/{scan_id}/evaluate", {
+        params: {
+          path: { scan_id: scanId },
+          query: {
+            ...(options.sweep ? { sweep: true } : {}),
+            ...(token ? { progress: token } : {}),
+          },
+        },
+        body: body(toSpec(input)),
+        ...(options.signal ? { signal: options.signal } : {}),
+      }),
     );
+    if (token && options.onProgress) {
+      void followProgress(
+        fetchImpl,
+        `${base}/api/v1/evaluation-progress/${token}/events`,
+        call,
+        options.onProgress,
+      );
+    }
+    return toEvaluation(await call, scenarioId, input.load_inputs.peak_factor ?? 1);
+  };
 
   return {
     scans: listScans,

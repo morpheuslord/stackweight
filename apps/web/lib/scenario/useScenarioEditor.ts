@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useEvaluation } from "../api/hooks/scans";
-import type { JSONValue, LoadInputs, Scenario, ScenarioInput } from "../api/types";
+import { useEvaluation, useSweepEvaluation } from "../api/hooks/scans";
+import type { Evaluation, JSONValue, LoadInputs, Scenario, ScenarioInput } from "../api/types";
+import type { CalcProgress } from "../progress";
 import { useDebouncedValue } from "./debounce";
 
 export const EDIT_DEBOUNCE_MS = 250;
@@ -24,6 +25,10 @@ export interface ScenarioEditor {
   evaluation: ReturnType<typeof useEvaluation>["data"];
   /** True while an edit waits for its debounce or its evaluation: show the old result dimmed. */
   pending: boolean;
+  /** The running evaluation's latest progress report, while it runs. */
+  progress: CalcProgress | null;
+  /** The running sweep's latest progress report, while the sweep is computed. */
+  sweepProgress: CalcProgress | null;
   dirty: boolean;
   applyOverride: (address: string, attribute: string, value: JSONValue) => void;
   toggle: (address: string, on: boolean) => void;
@@ -36,6 +41,23 @@ export interface ScenarioEditor {
   reset: () => void;
 }
 
+/** The evaluation with the separately computed sweep filled in, or marked pending. */
+function withSweep(
+  evaluation: Evaluation | undefined,
+  sweep: { data: Evaluation | undefined; isError: boolean } | null,
+): Evaluation | undefined {
+  if (!evaluation || !sweep) return evaluation;
+  if (sweep.data) {
+    return {
+      ...evaluation,
+      sweep_status: sweep.data.load.sweep ? "done" : sweep.data.sweep_status,
+      load: { ...evaluation.load, sweep: sweep.data.load.sweep },
+    };
+  }
+  if (sweep.isError) return { ...evaluation, sweep_status: "unavailable" };
+  return { ...evaluation, sweep_status: "pending" };
+}
+
 /**
  * Live scenario editing. Edits change a local draft; after 250 ms without another edit the
  * draft is evaluated. The previous evaluation stays visible (dimmed by the caller) until the
@@ -43,17 +65,32 @@ export interface ScenarioEditor {
  *
  * Every edit evaluates inline (POST /scans/{id}/evaluate) without saving. Saving is an
  * explicit step in the workspace: PATCH with If-Match, where a 409 offers the server's copy.
+ * An edit's evaluation has no load sweep; with `sweep` set (the charts are open) the sweep
+ * is asked for once the evaluation settles, and its progress is reported.
  */
 export function useScenarioEditor(
   scanId: string,
   scenario: Scenario | undefined,
-  _opts: { canSave: boolean },
+  opts: { canSave: boolean; sweep?: boolean },
 ): ScenarioEditor {
   const [draft, setDraft] = useState<{ id: string; input: ScenarioInput } | null>(null);
   const base = useMemo(() => (scenario ? inputOf(scenario) : undefined), [scenario]);
   const input = draft && draft.id === scenario?.id ? draft.input : base;
   const debounced = useDebouncedValue(input, EDIT_DEBOUNCE_MS);
   const query = useEvaluation(scanId, scenario?.id, debounced);
+  const needSweep = Boolean(
+    opts.sweep &&
+    query.data &&
+    !query.isPlaceholderData &&
+    query.data.sweep_status === "not_requested",
+  );
+  const sweep = useSweepEvaluation(scanId, scenario?.id, debounced, needSweep);
+  const sweepData = sweep.data;
+  const sweepFailed = sweep.isError;
+  const evaluation = useMemo(
+    () => withSweep(query.data, needSweep ? { data: sweepData, isError: sweepFailed } : null),
+    [query.data, needSweep, sweepData, sweepFailed],
+  );
 
   const update = (fn: (i: ScenarioInput) => ScenarioInput) => {
     if (!scenario || !input) return;
@@ -62,8 +99,10 @@ export function useScenarioEditor(
 
   return {
     input,
-    evaluation: query.data,
+    evaluation,
     pending: query.isPlaceholderData || query.isFetching || input !== debounced,
+    progress: query.progress,
+    sweepProgress: needSweep ? sweep.progress : null,
     dirty: Boolean(draft && draft.id === scenario?.id),
     applyOverride: (address, attribute, value) => {
       update((i) => ({

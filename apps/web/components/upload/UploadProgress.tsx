@@ -1,13 +1,19 @@
 import { Check } from "lucide-react";
+import { CalcProgressView } from "@/components/ui/CalcProgress";
 import type { UploadProgress as Progress } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
+import { progressText } from "@/lib/progress";
 
 const MB = 1_000_000;
 
 export function UploadProgress({ progress }: { progress: Progress }) {
   const bytes = progress.uploaded_bytes / Math.max(1, progress.size_bytes);
   const stagesDone = progress.stages.filter((s) => s.state === "done").length;
-  const overall = (bytes + stagesDone) / (progress.stages.length + 1);
+  const evaluating = progress.stages.find((s) => s.state === "active")?.id === "evaluating";
+  const calc = evaluating ? (progress.calc ?? null) : null;
+  // The evaluating stage fills its share as the server reports how far the baseline got.
+  const within = calc?.fraction ?? 0;
+  const overall = (bytes + stagesDone + within) / (progress.stages.length + 1);
   const finished = stagesDone === progress.stages.length;
   return (
     <div className="rounded-control border border-line bg-surface px-4 py-3">
@@ -24,6 +30,9 @@ export function UploadProgress({ progress }: { progress: Progress }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(overall * 100)}
+        {...(calc
+          ? { "aria-valuetext": `${String(Math.round(overall * 100))}%, ${progressText(calc)}` }
+          : {})}
         className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-3"
       >
         <div
@@ -52,6 +61,14 @@ export function UploadProgress({ progress }: { progress: Progress }) {
           </li>
         ))}
       </ol>
+      {calc ? (
+        <CalcProgressView
+          variant="block"
+          label="Baseline evaluation progress"
+          progress={calc}
+          className="mt-2.5"
+        />
+      ) : null}
       {finished ? (
         <p className="mt-2 text-caption text-ink-2">Scan {progress.scan_number} is ready.</p>
       ) : null}

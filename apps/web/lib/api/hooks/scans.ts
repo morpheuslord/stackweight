@@ -1,4 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useRef, useState } from "react";
+import type { CalcProgress } from "../../progress";
 import { api } from "../source";
 import type { Scenario, ScenarioInput } from "../types";
 import { qk } from "./keys";
@@ -24,15 +26,62 @@ export function useEvaluation(
   scenarioId: string | undefined,
   input: ScenarioInput | undefined,
 ) {
-  return useQuery({
+  const [progress, track] = useProgressReports();
+  const query = useQuery({
     queryKey: qk.evaluation(scanId, scenarioId ?? "", input),
-    queryFn: () => {
+    queryFn: ({ signal }) => {
       if (!scenarioId || !input) throw new Error("No scenario selected");
-      return api.evaluate(scanId, scenarioId, input);
+      return api.evaluate(scanId, scenarioId, input, { onProgress: track(), signal });
     },
     enabled: Boolean(scenarioId && input),
     placeholderData: keepPreviousData,
   });
+  return { ...query, progress: query.isFetching ? progress : null };
+}
+
+/**
+ * The load sweep of a scenario body, asked for separately because it is the slow part: an
+ * edit's evaluation answers without it, and the sweep follows when the charts need it.
+ */
+export function useSweepEvaluation(
+  scanId: string,
+  scenarioId: string | undefined,
+  input: ScenarioInput | undefined,
+  enabled: boolean,
+) {
+  const [progress, track] = useProgressReports();
+  const query = useQuery({
+    queryKey: qk.sweep(scanId, scenarioId ?? "", input),
+    queryFn: ({ signal }) => {
+      if (!scenarioId || !input) throw new Error("No scenario selected");
+      return api.evaluate(scanId, scenarioId, input, {
+        sweep: true,
+        onProgress: track(),
+        signal,
+      });
+    },
+    enabled: enabled && Boolean(scenarioId && input),
+    staleTime: 60_000,
+  });
+  return { ...query, progress: query.isFetching ? progress : null };
+}
+
+/**
+ * The progress reports of the run that started last. `track()` starts a run and returns
+ * its callback; reports from runs started earlier are dropped.
+ */
+function useProgressReports() {
+  const [progress, setProgress] = useState<CalcProgress | null>(null);
+  const run = useRef(0);
+  const track = useCallback(() => {
+    run.current += 1;
+    const id = run.current;
+    setProgress(null);
+    return (p: CalcProgress) => {
+      if (run.current === id) setProgress(p);
+    };
+  }, []);
+  return [progress, track] as const;
 }
 
 export function useComparison(scanId: string, a: Scenario | undefined, b: Scenario | undefined) {

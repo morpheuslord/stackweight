@@ -21,6 +21,7 @@ import type { Bottleneck, Evaluation, GraphView, Scenario } from "@/lib/api/type
 import { cn } from "@/lib/cn";
 import { costTotal, count, percent } from "@/lib/format";
 import { bandOf } from "@/lib/lenses/bands";
+import { percentDone, type CalcProgress } from "@/lib/progress";
 
 interface ScenarioBarProps {
   scenarios: Scenario[];
@@ -31,6 +32,8 @@ interface ScenarioBarProps {
   evaluation: Evaluation | undefined;
   view: GraphView | undefined;
   pending: boolean;
+  /** The running evaluation's progress: the line under the row fills as it goes. */
+  progress?: CalcProgress | null;
   dirty: boolean;
   canSave: boolean;
   unknownCount: number;
@@ -264,7 +267,14 @@ export function ScenarioBar(p: ScenarioBarProps) {
       </span>
       {p.pending ? (
         <span aria-hidden className="absolute inset-x-0 -bottom-px h-0.5 overflow-hidden">
-          <span className="block h-full w-1/3 animate-[sw-progress_1.1s_ease-in-out_infinite] bg-ink" />
+          {percentDone(p.progress) === null ? (
+            <span className="block h-full w-1/3 animate-[sw-progress_1.1s_ease-in-out_infinite] bg-ink" />
+          ) : (
+            <span
+              className="block h-full bg-ink transition-[width] duration-[var(--dur-meter)] ease-out"
+              style={{ width: `${String(percentDone(p.progress))}%` }}
+            />
+          )}
         </span>
       ) : null}
     </div>

@@ -2,6 +2,7 @@
 
 import { ChartColumn, ChevronDown, ChevronUp, X } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
+import { CalcProgressView } from "@/components/ui/CalcProgress";
 import { panelId, tabId, Tabs } from "@/components/ui/Tabs";
 import type { Comparison, Evaluation, GraphView } from "@/lib/api/types";
 import {
@@ -14,6 +15,7 @@ import {
   toWaterfall,
   type ChartPalette,
 } from "@/lib/charts/adapters";
+import type { CalcProgress } from "@/lib/progress";
 import { EChart } from "./EChart";
 
 type TabIdT =
@@ -23,6 +25,8 @@ interface DockProps {
   evaluation: Evaluation;
   view: GraphView;
   comparison: Comparison | null;
+  /** Progress of the sweep while it is computed. */
+  sweepProgress?: CalcProgress | null;
   onClose: () => void;
 }
 
@@ -47,7 +51,7 @@ export function ChartsToggle({ open, onToggle }: { open: boolean; onToggle: () =
 }
 
 /** The charts sheet above the status bar: chart tabs over the current scenario. */
-export function ChartsDock({ evaluation, view, comparison, onClose }: DockProps) {
+export function ChartsDock({ evaluation, view, comparison, sweepProgress, onClose }: DockProps) {
   const [tab, setTab] = useState<TabIdT>("overview");
   const { load, estimate } = evaluation;
   const radarAddresses = [...new Set(load.bottlenecks.map((b) => b.address))]
@@ -83,11 +87,26 @@ export function ChartsDock({ evaluation, view, comparison, onClose }: DockProps)
   );
   const time = useCallback((p: ChartPalette) => toTimeOfDay(evaluation, p), [evaluation]);
 
-  const pendingSweep = evaluation.sweep_status === "pending" || !load.sweep;
-  const calculating = (
+  const noSweep = evaluation.sweep_status === "unavailable";
+  const pendingSweep = !noSweep && (evaluation.sweep_status === "pending" || !load.sweep);
+  const calculating = noSweep ? (
     <p role="status" className="grid h-[260px] place-items-center text-caption text-ink-3">
-      Calculating…
+      No sweep: the project has no load definitions to scale.
     </p>
+  ) : (
+    <div className="grid h-[260px] place-items-center px-6">
+      <div className="w-full max-w-sm">
+        <span role="status" className="sr-only">
+          Calculating the load sweep
+        </span>
+        <CalcProgressView
+          variant="block"
+          label="Load sweep progress"
+          idle="Calculating…"
+          progress={sweepProgress}
+        />
+      </div>
+    </div>
   );
 
   const items: { id: TabIdT; label: string }[] = [
@@ -139,7 +158,7 @@ export function ChartsDock({ evaluation, view, comparison, onClose }: DockProps)
                 <EChart title="Capacity used per dimension at peak" build={radar} />
               </Card>
               <Card>
-                {pendingSweep ? (
+                {pendingSweep || noSweep ? (
                   calculating
                 ) : (
                   <EChart title="Load and cost as users grow" build={sweep} />
@@ -166,7 +185,7 @@ export function ChartsDock({ evaluation, view, comparison, onClose }: DockProps)
                 />
               ) : null}
               {tab === "sweep" ? (
-                pendingSweep ? (
+                pendingSweep || noSweep ? (
                   calculating
                 ) : (
                   <EChart
@@ -177,7 +196,7 @@ export function ChartsDock({ evaluation, view, comparison, onClose }: DockProps)
                 )
               ) : null}
               {tab === "heatmap" ? (
-                pendingSweep ? (
+                pendingSweep || noSweep ? (
                   calculating
                 ) : (
                   <EChart

@@ -10,6 +10,7 @@ import { Legend } from "@/components/diagram/Legend";
 import { DriversPanel } from "@/components/drivers/DriversPanel";
 import { Inspector } from "@/components/inspector/Inspector";
 import { ScenarioBar } from "@/components/scenarios/ScenarioBar";
+import { CalcProgressView } from "@/components/ui/CalcProgress";
 import { BandSwatch } from "@/components/ui/BandSwatch";
 import { Button } from "@/components/ui/Button";
 import { QueryState } from "@/components/ui/QueryState";
@@ -21,6 +22,7 @@ import { serviceTag } from "@/lib/diagram/tag";
 import { count, percent } from "@/lib/format";
 import { bandOf } from "@/lib/lenses/bands";
 import { LENS_LABEL, LENS_ORDER, type LensId } from "@/lib/lenses/types";
+import { percentDone, type CalcProgress } from "@/lib/progress";
 import { useWorkspace } from "./useWorkspace";
 
 /** The foot of the workspace: what the scan holds and whether the figures are current. */
@@ -31,6 +33,7 @@ function StatusBar({
   assumed,
   definitions,
   pending,
+  progress,
   charts,
 }: {
   resources: number;
@@ -39,6 +42,8 @@ function StatusBar({
   assumed: number;
   definitions: string | null;
   pending: boolean;
+  /** The running evaluation's progress, for the percentage beside "evaluating". */
+  progress?: CalcProgress | null;
   /** The charts toggle, at the right end. */
   charts?: ReactNode;
 }) {
@@ -58,21 +63,28 @@ function StatusBar({
           aria-hidden
           className={cn("size-[7px] rounded-full", pending ? "bg-line-strong" : "bg-band-low")}
         />
-        {pending ? "evaluating" : "up to date"}
+        {pending ? evaluatingLabel(progress) : "up to date"}
       </span>
       {charts}
     </footer>
   );
 }
 
+/** "evaluating", with the percentage once the server reports one. */
+function evaluatingLabel(progress: CalcProgress | null | undefined): string {
+  const pct = percentDone(progress);
+  return pct === null ? "evaluating" : `evaluating, ${String(pct)}%`;
+}
+
 /** The scan workspace: scenario bar, drivers, diagram, inspector, charts and the coverage drawer. */
 export function Workspace({ org, slug, scanId }: { org: string; slug: string; scanId: string }) {
-  const w = useWorkspace(org, slug, scanId);
+  const [dockOpen, setDockOpen] = useState(false);
+  // The sweep is the slow part of an evaluation, so it is only asked for while the charts show.
+  const w = useWorkspace(org, slug, scanId, { sweep: dockOpen });
   const me = useMe();
   const [lenses, setLenses] = useState<LensId[]>(["load"]);
   const [combine, setCombine] = useState(false);
   const [selected, setSelected] = useState<string | null>("aws_db_instance.main");
-  const [dockOpen, setDockOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
   const { editor } = w;
@@ -180,6 +192,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
         evaluation={evaluation}
         view={view}
         pending={editor.pending}
+        progress={editor.progress}
         dirty={editor.dirty}
         canSave={w.canSave}
         unknownCount={w.unknowns.data?.items.length ?? 0}
@@ -320,11 +333,17 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                 />
               </div>
               {editor.pending ? (
-                <span
-                  role="status"
-                  className="absolute top-14 left-1/2 z-20 -translate-x-1/2 rounded-full border border-line-2 bg-surface px-3 py-1 text-caption text-ink-2 shadow-[var(--shadow-2)]"
-                >
-                  Updating the estimate
+                <span className="absolute top-14 left-1/2 z-20 -translate-x-1/2">
+                  <span role="status" className="sr-only">
+                    Updating the estimate
+                  </span>
+                  <CalcProgressView
+                    variant="pill"
+                    label="Evaluation progress"
+                    idle="Updating the estimate"
+                    progress={editor.progress}
+                    className="max-w-[min(560px,70vw)]"
+                  />
                 </span>
               ) : null}
             </section>
@@ -351,9 +370,17 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
             </aside>
           </div>
         ) : (
-          <p role="status" className="p-8 text-ink-3">
-            Evaluating the scenario
-          </p>
+          <div className="max-w-md p-8">
+            <span role="status" className="sr-only">
+              Evaluating the scenario
+            </span>
+            <CalcProgressView
+              variant="block"
+              label="Evaluation progress"
+              idle="Evaluating the scenario"
+              progress={editor.progress}
+            />
+          </div>
         )}
       </QueryState>
       {view && evaluation && dockOpen ? (
@@ -362,6 +389,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
             evaluation={evaluation}
             view={view}
             comparison={w.comparison}
+            sweepProgress={editor.sweepProgress}
             onClose={() => {
               setDockOpen(false);
             }}
@@ -383,6 +411,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
               : null
           }
           pending={editor.pending}
+          progress={editor.progress}
           charts={
             <ChartsToggle
               open={dockOpen}

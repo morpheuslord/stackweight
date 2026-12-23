@@ -16,6 +16,8 @@ export const qk = {
   scenarios: (scanId: string) => ["scans", scanId, "scenarios"] as const,
   evaluation: (scanId: string, scenarioId: string, input: unknown) =>
     ["scans", scanId, "evaluate", scenarioId, input] as const,
+  sweep: (scanId: string, scenarioId: string, input: unknown) =>
+    ["scans", scanId, "sweep", scenarioId, input] as const,
   compare: (scanId: string, a: string, b: string, inputs: unknown) =>
     ["scans", scanId, "compare", a, b, inputs] as const,
   unknowns: (scanId: string) => ["scans", scanId, "unknowns"] as const,

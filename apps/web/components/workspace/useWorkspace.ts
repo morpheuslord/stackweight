@@ -20,7 +20,12 @@ import { parse, readDrivers } from "@/lib/definitions/yamlDoc";
 import { useScenarioEditor } from "@/lib/scenario/useScenarioEditor";
 
 /** Everything the scan workspace reads, plus the live scenario editor and its saves. */
-export function useWorkspace(org: string, slug: string, scanId: string) {
+export function useWorkspace(
+  org: string,
+  slug: string,
+  scanId: string,
+  opts: { sweep?: boolean } = {},
+) {
   const project = useProject(org, slug);
   const graph = useGraph(scanId);
   const scenarios = useScenarios(scanId);
@@ -39,7 +44,7 @@ export function useWorkspace(org: string, slug: string, scanId: string) {
   const scenario =
     list.find((s) => s.id === scenarioId) ?? list.find((s) => s.is_baseline) ?? list[0];
   const canSave = project.data?.my_permissions.includes("scenario.write") ?? false;
-  const editor = useScenarioEditor(scanId, scenario, { canSave });
+  const editor = useScenarioEditor(scanId, scenario, { canSave, sweep: opts.sweep ?? false });
 
   const current: Scenario | undefined =
     scenario && editor.input ? { ...scenario, ...editor.input } : undefined;

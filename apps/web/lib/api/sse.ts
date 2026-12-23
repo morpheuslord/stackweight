@@ -3,6 +3,7 @@
  * and reconnects on its own after the stream ends, so the scan progress stream is read with
  * fetch and parsed here (https://html.spec.whatwg.org/multipage/server-sent-events.html).
  */
+import type { CalcProgress, CalcStep } from "../progress";
 import { toProblem } from "./client";
 import { ApiError } from "./errors";
 
@@ -79,7 +80,39 @@ export interface ScanEvent {
   stage: ScanStage;
   message: string;
   progress: number | null;
+  /** While evaluating: the engine's step, with counts and the time left when known. */
+  step: Exclude<CalcStep, "queued"> | null;
+  done: number | null;
+  total: number | null;
+  eta_seconds: number | null;
   at: string;
+}
+
+const STEPS = new Set(["scenario", "load", "saturation", "pricing", "sweep"]);
+
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+/** The calculation progress an event reports, or null for events that are not part of one. */
+export function toCalcProgress(event: ScanEvent): CalcProgress | null {
+  if (event.stage === "queued") {
+    return {
+      step: "queued",
+      message: event.message,
+      fraction: null,
+      done: null,
+      total: null,
+      eta_seconds: null,
+    };
+  }
+  if (event.stage !== "evaluating") return null;
+  return {
+    step: event.step ?? "scenario",
+    message: event.message,
+    fraction: event.progress,
+    done: event.done,
+    total: event.total,
+    eta_seconds: event.eta_seconds,
+  };
 }
 
 function isScanEvent(value: unknown): value is ScanEvent {
@@ -89,8 +122,9 @@ function isScanEvent(value: unknown): value is ScanEvent {
 }
 
 /**
- * Reads GET /scans/{id}/events until `done` or `failed` (the server then closes the stream).
- * Messages that are not scan events are ignored.
+ * Reads a progress stream (GET /scans/{id}/events or /evaluation-progress/{token}/events)
+ * until `done` or `failed` (the server then closes the stream). Messages that are not
+ * progress events are ignored.
  */
 export async function* scanEvents(
   fetchImpl: (request: Request) => Promise<Response>,
@@ -131,10 +165,16 @@ export async function* scanEvents(
       continue;
     }
     if (!isScanEvent(parsed)) continue;
+    const raw = parsed as unknown as Record<string, unknown>;
+    const step = typeof raw.step === "string" && STEPS.has(raw.step) ? raw.step : null;
     const event: ScanEvent = {
       stage: parsed.stage,
       message: parsed.message,
-      progress: typeof parsed.progress === "number" ? parsed.progress : null,
+      progress: num(raw.progress),
+      step: step as ScanEvent["step"],
+      done: num(raw.done),
+      total: num(raw.total),
+      eta_seconds: num(raw.eta_seconds),
       at: typeof parsed.at === "string" ? parsed.at : new Date().toISOString(),
     };
     yield event;

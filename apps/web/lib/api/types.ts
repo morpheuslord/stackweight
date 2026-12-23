@@ -5,6 +5,7 @@
  * lib/api/paths.ts. Scans, the graph, estimates, scenarios and definitions are view shapes
  * the screens draw from; lib/api/adapters.ts maps the server's answers onto them.
  */
+import type { CalcProgress } from "../progress";
 import type { Schema } from "./paths";
 
 export type { Schema };
@@ -303,7 +304,12 @@ export interface Evaluation {
   scenario_id: string;
   computed_at: string;
   duration_ms: number;
-  sweep_status: "pending" | "done";
+  /**
+   * pending: a sweep is being computed; done: `load.sweep` holds it (or is null when there is
+   * no load); not_requested: this evaluation skipped it, ask with `sweep: true`;
+   * unavailable: the project has no load definitions, so there is no sweep.
+   */
+  sweep_status: "pending" | "done" | "not_requested" | "unavailable";
   estimate: Estimate;
   load: LoadResult;
 }
@@ -549,6 +555,8 @@ export interface UploadProgress {
   scan_id?: string;
   started_at: string;
   stages: { id: string; label: string; state: "done" | "active" | "waiting" }[];
+  /** While the server evaluates the baseline: its step, counts and time left. */
+  calc?: CalcProgress | null;
 }
 
 export interface Grant {

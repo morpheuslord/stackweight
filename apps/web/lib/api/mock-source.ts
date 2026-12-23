@@ -6,6 +6,7 @@ import { parseDocument } from "yaml";
 import { mockAgentKeys, mockAudit, mockDirectory, mockGrants } from "../mocks/access";
 import { mockDefinitionSet } from "../mocks/definitions";
 import { compareMock, evaluateMock } from "../mocks/engine";
+import { playProgress } from "../mocks/progress";
 import { mockGraph } from "../mocks/graph";
 import { suggestMock } from "../mocks/suggest";
 import { mockMe, mockProjects, mockScans, mockUpload } from "../mocks/projects";
@@ -18,6 +19,7 @@ import type {
   AgentKey,
   CreatedAgentKey,
   Diagnostic,
+  Evaluation,
   Grant,
   Permission,
   Scenario,
@@ -37,6 +39,20 @@ const keys: AgentKey[] = [...mockAgentKeys];
 const grants: Grant[] = [...mockGrants];
 let definitionSet = mockDefinitionSet;
 const scenarios: Scenario[] = structuredClone(mockScenarios);
+
+/** Whether a scenario body matches the saved scenario, so its stored evaluation applies. */
+function sameContent(saved: Scenario, input: ScenarioInput): boolean {
+  const content = (s: ScenarioInput) =>
+    JSON.stringify([
+      s.overrides,
+      s.toggles,
+      s.added_resources,
+      s.unknown_fills,
+      s.load_inputs,
+      s.pricing_adjustments,
+    ]);
+  return content(saved) === content(input);
+}
 
 /** CSV export of a mock evaluation, in the server's column order. */
 function exportCsv(scenario: Scenario): string {
@@ -249,8 +265,17 @@ export const mockSource: ApiSource = {
         ...s,
         state: j <= i ? "done" : j === i + 1 ? "active" : "waiting",
       }));
+      p.calc = null;
       onProgress(structuredClone(p));
-      await delay(null, step * 5);
+      if (p.stages[i + 1]?.id === "evaluating") {
+        // The baseline's evaluation with its sweep, step by step, as the server reports it.
+        const plan = { resources: mockGraph.resources.length, checks: 6, sweepPoints: 20 };
+        await playProgress(plan, step * 60, (calc) => {
+          onProgress({ ...structuredClone(p), calc });
+        });
+      } else {
+        await delay(null, step * 5);
+      }
     }
     return structuredClone(p);
   },
@@ -308,8 +333,29 @@ export const mockSource: ApiSource = {
       type: "application/json",
     });
   },
-  evaluate: (_scanId, scenarioId, input: ScenarioInput) =>
-    delay(evaluateMock(input, scenarioId, mockGraph), LATENCY * 2),
+  evaluate: async (_scanId, scenarioId, input: ScenarioInput, options = {}) => {
+    const full = evaluateMock(input, scenarioId, mockGraph);
+    // Like the server: a saved scenario's stored evaluation has its sweep; an edit is
+    // evaluated without one unless asked, and the sweep is the slow part.
+    const stored = scenarios.find((s) => s.id === scenarioId);
+    const sweep = options.sweep === true || (stored !== undefined && sameContent(stored, input));
+    const result: Evaluation = sweep
+      ? full
+      : { ...full, sweep_status: "not_requested", load: { ...full.load, sweep: null } };
+    if (!options.onProgress) return delay(result, LATENCY * 2);
+    const plan = {
+      resources: mockGraph.resources.length,
+      checks: full.load.bottlenecks.length,
+      sweepPoints: options.sweep ? 20 : 0,
+    };
+    await playProgress(
+      plan,
+      options.sweep ? LATENCY * 30 : LATENCY * 2,
+      options.onProgress,
+      options.signal,
+    );
+    return structuredClone(result);
+  },
   compare: (_scanId, a, b) =>
     delay(
       compareMock(evaluateMock(a, a.id, mockGraph), evaluateMock(b, b.id, mockGraph), [

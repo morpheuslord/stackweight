@@ -161,7 +161,7 @@ describe("evaluation", () => {
 
   it("keeps an empty load result when the load engine did not run", () => {
     expect(evaluation.load).toEqual(emptyLoad(2));
-    expect(evaluation.sweep_status).toBe("done");
+    expect(evaluation.sweep_status).toBe("unavailable");
     expect(toLoad(null, 1)).toEqual(emptyLoad(1));
   });
 

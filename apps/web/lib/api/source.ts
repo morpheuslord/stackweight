@@ -5,6 +5,7 @@
  * the HTTP source (http-source.ts and http-workspace.ts), which calls the server through the
  * openapi-fetch client and refuses what the server does not serve yet with ApiNotWiredError.
  */
+import type { CalcProgress } from "../progress";
 import { MOCK_MODE } from "../env";
 import { createApiClient } from "./client";
 import { createHttpSource } from "./http-source";
@@ -46,6 +47,12 @@ import type {
   UnknownsView,
   UploadProgress,
 } from "./types";
+
+export interface EvaluateOptions {
+  sweep?: boolean;
+  onProgress?: (progress: CalcProgress) => void;
+  signal?: AbortSignal;
+}
 
 export interface ApiSource {
   /* ---- Session and account ---- */
@@ -126,7 +133,16 @@ export interface ApiSource {
    */
   saveScenario(scenario: Scenario, input: ScenarioInput): Promise<Scenario>;
   deleteScenario(scenarioId: string): Promise<void>;
-  evaluate(scanId: string, scenarioId: string, input: ScenarioInput): Promise<Evaluation>;
+  /**
+   * Evaluates a scenario body without saving it. With `sweep` the load sweep is computed too
+   * (slower). `onProgress` gets the server's progress reports while the evaluation runs.
+   */
+  evaluate(
+    scanId: string,
+    scenarioId: string,
+    input: ScenarioInput,
+    options?: EvaluateOptions,
+  ): Promise<Evaluation>;
   compare(scanId: string, a: Scenario, b: Scenario): Promise<Comparison>;
   /**
    * A bigger class for one resource under the scenario as edited: the cheapest whose

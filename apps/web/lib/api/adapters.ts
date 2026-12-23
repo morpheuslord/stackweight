@@ -411,10 +411,19 @@ export function toEvaluation(
     scenario_id: scenarioId,
     computed_at: computedAt,
     duration_ms: out.duration_ms,
-    sweep_status: out.sweep_status === "pending" ? "pending" : "done",
+    sweep_status: sweepStatus(out.sweep_status, out.sweep !== null),
     estimate: toEstimate(out.estimate, out.unpriced),
     load: toLoad(out.load, peakFactor, out.sweep),
   };
+}
+
+function sweepStatus(status: string | undefined, has: boolean): Evaluation["sweep_status"] {
+  if (has) return "done";
+  if (status === "pending" || status === "unavailable" || status === "not_requested") {
+    return status;
+  }
+  // "ready" without a sweep, or no status at all: there is nothing more to wait for.
+  return "done";
 }
 
 /* ---------- Compare ---------- */
