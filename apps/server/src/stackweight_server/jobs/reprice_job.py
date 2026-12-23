@@ -19,6 +19,7 @@ from typing import Any, Final
 
 import structlog
 from sqlalchemy import Select, and_, delete, func, or_, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight_server.db.models import EvaluationRecord, PriceSnapshot, Scan, ScenarioRecord
@@ -50,7 +51,7 @@ def stale_baselines(provider: str, active: str) -> Select[Any]:
         .join(Scan, Scan.id == ScenarioRecord.scan_id)
         .join(EvaluationRecord, EvaluationRecord.scenario_id == ScenarioRecord.id)
         .where(ScenarioRecord.is_baseline.is_(True), Scan.status == ScanStatus.DONE)
-        .distinct(ScenarioRecord.id)
+        .ext(distinct_on(ScenarioRecord.id))
         .order_by(ScenarioRecord.id, EvaluationRecord.computed_at.desc())
         .subquery()
     )
