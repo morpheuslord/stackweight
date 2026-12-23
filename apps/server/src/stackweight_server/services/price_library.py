@@ -432,8 +432,11 @@ class PriceLibraryService:
         return snapshot
 
     async def _timeout(self, ms: int) -> None:
-        # SET LOCAL lasts until the end of this request's transaction.
-        await self.ctx.db.execute(text(f"SET LOCAL statement_timeout = {int(ms)}"))
+        # Like SET LOCAL: set_config(..., true) lasts until the end of this request's
+        # transaction. The value goes in as a bound parameter, never into the SQL text.
+        await self.ctx.db.execute(
+            select(func.set_config("statement_timeout", f"{int(ms)}ms", True))
+        )
 
     async def coverage(self, provider: Provider, snapshot_id: uuid.UUID | None) -> CoverageOut:
         """Return the rows of a snapshot (the active one by default) by service and region."""
