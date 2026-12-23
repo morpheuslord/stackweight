@@ -1,7 +1,7 @@
 import type { ElkNode } from "elkjs/lib/elk-api";
 import { applyLayout, edgeRoutes, toElkGraph } from "./elk";
 import { nestedLayout } from "./nested";
-import type { EdgeRoutes, FlowEdge, FlowNode, ViewMode } from "./types";
+import type { EdgeRoutes, FlowEdge, FlowNode, GraphMode } from "./types";
 
 let worker: Worker | null = null;
 let seq = 0;
@@ -49,7 +49,7 @@ export interface Laid {
 export async function layout(
   nodes: FlowNode[],
   edges: FlowEdge[],
-  mode: Exclude<ViewMode, "flat"> = "network",
+  mode: GraphMode = "network",
 ): Promise<Laid> {
   if (mode === "network") return nestedLayout(nodes, edges);
   const laid = await runElk(toElkGraph(nodes, edges, mode));

@@ -49,8 +49,14 @@ export interface FlowEdgeData extends Record<string, unknown> {
 
 export type FlowEdge = Edge<FlowEdgeData>;
 
-/** How the diagram is drawn: containment frames, request-flow layers only, or a table. */
-export type ViewMode = "network" | "flow" | "flat";
+/**
+ * How the diagram is drawn: containment frames, request-flow layers only, the traffic the
+ * load definition sends from entry to output, or a table.
+ */
+export type ViewMode = "network" | "flow" | "loadflow" | "flat";
+
+/** The views laid out from the stack graph (frames or flow layers). */
+export type GraphMode = "network" | "flow";
 
 export const RESOURCE_SIZE: Record<NodeSize, { width: number; height: number }> = {
   standard: { width: 132, height: 62 },

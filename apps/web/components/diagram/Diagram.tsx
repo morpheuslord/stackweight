@@ -17,7 +17,8 @@ import type { Rect } from "@/lib/diagram/hull";
 import { placeLabels } from "@/lib/diagram/labels";
 import { layout } from "@/lib/diagram/layout";
 import { toFlow } from "@/lib/diagram/toFlow";
-import type { EdgeRoutes, FlowEdge, FlowNode, ViewMode } from "@/lib/diagram/types";
+import { buildLoadFlow } from "@/lib/diagram/loadflow";
+import type { EdgeRoutes, FlowEdge, FlowNode, GraphMode } from "@/lib/diagram/types";
 import { useViewMode } from "@/lib/diagram/viewMode";
 import { percent } from "@/lib/format";
 import { styleFor } from "@/lib/lenses";
@@ -31,6 +32,7 @@ import { FlatTable } from "./FlatTable";
 import { GroupNodeView } from "./GroupNode";
 import { HullLayer } from "./HullLayer";
 import { LoadEdge } from "./LoadEdge";
+import { COLUMN_HEAD, LoadFlowCanvas, offPathBox } from "./loadflow/LoadFlowCanvas";
 import { ResourceNodeView } from "./ResourceNode";
 import { useDiagramKeys } from "./useDiagramKeys";
 import { ViewSwitch } from "./ViewSwitch";
@@ -51,6 +53,8 @@ const edgeTypes: EdgeTypes = { load: LoadEdge };
 export const READABLE_ZOOM = 0.8;
 /** Room the floating tool row (top) and legend (bottom) take over the canvas. */
 const INSET = { top: 56, bottom: 52, side: 16 };
+/** More room the load flow's trace row (top) and key (bottom) take. */
+const LOAD_FLOW_INSET = { top: 40, bottom: 56 };
 
 const SELECTABLE = new Set<string | undefined>(["resource", "derived", "external"]);
 
@@ -151,7 +155,7 @@ export function edgeLabels(edges: FlowEdge[], styles: LensStyles): Map<string, s
 }
 
 interface Laid {
-  mode: Exclude<ViewMode, "flat">;
+  mode: GraphMode;
   nodes: FlowNode[];
   routes: EdgeRoutes;
 }
@@ -179,7 +183,7 @@ function DiagramInner({
     () => Object.fromEntries(Object.entries(costs).map(([k, v]) => [k, v.monthly])),
     [costs],
   );
-  const graphMode: Exclude<ViewMode, "flat"> = mode === "flow" ? "flow" : "network";
+  const graphMode: GraphMode = mode === "flow" ? "flow" : "network";
   const flow = useMemo(
     () =>
       toFlow(view, collapsed, {
@@ -207,34 +211,64 @@ function DiagramInner({
 
   const laidNodes = useMemo(() => laid?.nodes ?? [], [laid]);
   const routes = useMemo(() => laid?.routes ?? {}, [laid]);
-  const rects = useMemo(() => absoluteRects(laidNodes), [laidNodes]);
+  const graphRects = useMemo(() => absoluteRects(laidNodes), [laidNodes]);
+  const loadFlow = useMemo(
+    () => (mode === "loadflow" ? buildLoadFlow(view, evaluation.load) : null),
+    [mode, view, evaluation.load],
+  );
+  const flowRects = useMemo(() => {
+    const out = new Map<string, Rect>();
+    if (!loadFlow) return out;
+    if (loadFlow.columns.length)
+      out.set("lf-columns", { x: 0, y: -COLUMN_HEAD, width: loadFlow.width, height: 1 });
+    for (const n of loadFlow.nodes)
+      out.set(n.id, { x: n.x, y: n.y, width: n.width, height: n.height });
+    if (loadFlow.offPath.length) out.set("lf-offpath", { ...offPathBox(loadFlow), height: 72 });
+    return out;
+  }, [loadFlow]);
+  const rects = mode === "loadflow" ? flowRects : graphRects;
 
   const fitTo = useCallback(
     (min: number, duration: number) => {
       const el = wrapper.current;
       if (!el || !rects.size) return;
+      // The load flow has a trace row under the tools and a taller key at the foot.
+      const extra = mode === "loadflow" ? LOAD_FLOW_INSET : { top: 0, bottom: 0 };
       const vp = initialViewport(
         bounds(rects.values()),
         {
           width: el.clientWidth,
-          height: el.clientHeight,
+          height: el.clientHeight - extra.top - extra.bottom,
         },
         min,
       );
-      void flowApi.setViewport(vp, { duration });
+      void flowApi.setViewport({ ...vp, y: vp.y + extra.top }, { duration });
     },
-    [rects, flowApi],
+    [rects, flowApi, mode],
   );
 
   // Open at a readable zoom: the whole stack when it fits, else its top left.
   const fittedFor = useRef<Laid | null>(null);
   useEffect(() => {
-    if (!laid || mode === "flat" || fittedFor.current === laid) return;
+    if (!laid || mode === "flat" || mode === "loadflow" || fittedFor.current === laid) return;
     fittedFor.current = laid;
     requestAnimationFrame(() => {
       fitTo(READABLE_ZOOM, 0);
     });
   }, [laid, mode, fitTo]);
+  // The load flow fits when it opens and when the scan changes, not on every driver edit.
+  const flowFittedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (mode !== "loadflow") {
+      flowFittedFor.current = null;
+      return;
+    }
+    if (!flowRects.size || flowFittedFor.current === view.scan_id) return;
+    flowFittedFor.current = view.scan_id;
+    requestAnimationFrame(() => {
+      fitTo(0.45, 0);
+    });
+  }, [mode, flowRects, view.scan_id, fitTo]);
 
   const styles = useMemo(() => styleFor(lenses, evaluation, view), [lenses, evaluation, view]);
 
@@ -363,12 +397,14 @@ function DiagramInner({
       <div className="flex h-full min-h-0 flex-col">
         <div
           ref={wrapper}
-          onKeyDownCapture={mode === "flat" ? undefined : onKeyDown}
+          onKeyDownCapture={mode === "flat" || mode === "loadflow" ? undefined : onKeyDown}
           className="canvas-grid relative min-h-0 flex-1"
           aria-label={
             mode === "flat"
               ? "Resource list"
-              : "Infrastructure diagram. Arrow keys move between resources, Enter opens the inspector, Escape clears the selection."
+              : mode === "loadflow"
+                ? "Load flow diagram. Arrow keys move between entries and resources, Enter on an entry traces its path, Enter on a resource opens the inspector, Escape clears both."
+                : "Infrastructure diagram. Arrow keys move between resources, Enter opens the inspector, Escape clears the selection."
           }
           role="region"
           data-view={mode}
@@ -398,7 +434,7 @@ function DiagramInner({
               </div>
             )}
           </div>
-          {footer ? (
+          {footer && mode !== "loadflow" ? (
             <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-end gap-3">
               <div className="pointer-events-auto rounded-control border border-line bg-surface px-3 py-1.5 shadow-[var(--shadow-1)]">
                 {footer}
@@ -411,7 +447,16 @@ function DiagramInner({
               ) : null}
             </div>
           ) : null}
-          {mode === "flat" ? (
+          {mode === "loadflow" && loadFlow ? (
+            <LoadFlowCanvas
+              model={loadFlow}
+              view={view}
+              peakFactor={evaluation.load.peak_factor}
+              selected={selected}
+              onSelect={onSelect}
+              onOpen={onOpen}
+            />
+          ) : mode === "flat" ? (
             <FlatTable
               view={view}
               evaluation={evaluation}

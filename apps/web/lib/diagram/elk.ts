@@ -7,7 +7,7 @@ import {
   type FlowNode,
   type GroupKind,
   type Point,
-  type ViewMode,
+  type GraphMode,
 } from "./types";
 
 /**
@@ -43,7 +43,7 @@ const SHARED: Record<string, string> = {
 };
 
 /** Network: frames nest, request flow runs down. Flow: no frames, layers run left to right. */
-export const ROOT_OPTIONS: Record<Exclude<ViewMode, "flat">, Record<string, string>> = {
+export const ROOT_OPTIONS: Record<GraphMode, Record<string, string>> = {
   network: {
     ...SHARED,
     "elk.direction": "DOWN",
@@ -65,7 +65,7 @@ export const ROOT_OPTIONS: Record<Exclude<ViewMode, "flat">, Record<string, stri
 export function toElkGraph(
   nodes: FlowNode[],
   edges: FlowEdge[],
-  mode: Exclude<ViewMode, "flat"> = "network",
+  mode: GraphMode = "network",
 ): ElkNode {
   const root: ElkNode = { id: "root", layoutOptions: ROOT_OPTIONS[mode], children: [], edges: [] };
   const byId = new Map<string, ElkNode>();

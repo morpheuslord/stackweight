@@ -36,6 +36,7 @@ const shots: { name: string; path: string; ready: (page: Page) => Promise<void> 
   { name: "workspace-bottlenecks", path: WORKSPACE, ready: lens("Bottlenecks") },
   { name: "workspace-division", path: WORKSPACE, ready: lens("Division") },
   { name: "workspace-flow", path: WORKSPACE, ready: view("Flow") },
+  { name: "workspace-loadflow", path: WORKSPACE, ready: view("Load flow") },
   { name: "workspace-flat", path: WORKSPACE, ready: view("Flat") },
   {
     name: "inspector",
@@ -112,8 +113,11 @@ async function workspaceReady(page: Page) {
 function view(name: string) {
   return async (page: Page) => {
     await workspaceReady(page);
-    await page.getByRole("radio", { name }).click();
-    await expect(page.getByRole("radio", { name })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("radio", { name, exact: true }).click();
+    await expect(page.getByRole("radio", { name, exact: true })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
     await page.mouse.move(0, 0);
     await page.waitForTimeout(800);
   };

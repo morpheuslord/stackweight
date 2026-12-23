@@ -65,12 +65,17 @@ test("Flow drops the frames, Flat lists the resources, and the choice is remembe
   page,
 }) => {
   await expect(page.locator(".react-flow__node-group").first()).toBeVisible();
-  await page.getByRole("radio", { name: "Flow" }).click();
+  await page.getByRole("radio", { name: "Flow", exact: true }).click();
   await expect(page.locator(".react-flow__node-group")).toHaveCount(0);
   await expect(page.locator('.react-flow__node[data-id="aws_db_instance.main"]')).toBeVisible();
 
   // Arrow keys move the choice, like any radio group.
-  await page.getByRole("radio", { name: "Flow" }).press("ArrowRight");
+  await page.getByRole("radio", { name: "Flow", exact: true }).press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Load flow" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.getByRole("radio", { name: "Load flow" }).press("ArrowRight");
   await expect(page.getByRole("radio", { name: "Flat" })).toHaveAttribute("aria-checked", "true");
   const table = page.getByRole("table", { name: /Resources in this scan/ });
   await expect(table.getByRole("columnheader", { name: /Load at peak/ })).toHaveAttribute(
@@ -88,6 +93,51 @@ test("Flow drops the frames, Flat lists the resources, and the choice is remembe
   await page.reload();
   await expect(page.getByRole("radio", { name: "Flat" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("table", { name: /Resources in this scan/ })).toBeVisible();
+  await page.getByRole("radio", { name: "Network" }).click();
+});
+
+test("Load flow draws traffic from entry to output and traces one driver", async ({ page }) => {
+  await page.getByRole("radio", { name: "Load flow" }).click();
+  const node = (id: string) => page.locator(`.react-flow__node[data-id="${id}"]`);
+  await expect(page.getByText(/Traffic enters on the left/)).toBeVisible();
+
+  // Entries on the left, then the services the definition names, then the outputs.
+  const entry = node("driver:messages_per_user");
+  await expect(entry).toBeVisible();
+  const entryBox = await entry.boundingBox();
+  const lbBox = await node("aws_lb.public").boundingBox();
+  const dbBox = await node("aws_db_instance.main").boundingBox();
+  expect(entryBox && lbBox && dbBox).toBeTruthy();
+  if (!entryBox || !lbBox || !dbBox) return;
+  expect(entryBox.x).toBeLessThan(lbBox.x);
+  expect(lbBox.x).toBeLessThan(dbBox.x);
+
+  // Load is visible on every node: utilisation where there is a capacity, else a share.
+  await expect(node("aws_lb.public")).toContainText(/of traffic · 1,500\/s/);
+  await expect(page.getByLabel("Most load, bottleneck rank 1")).toBeVisible();
+  await expect(page.getByText("Not on a traffic path")).toBeVisible();
+  await expect(page.locator(".react-flow__edge").first()).toBeAttached();
+
+  // Trace one driver from the legend: only its path stays in full.
+  await page.getByRole("radio", { name: "messages_per_user" }).click();
+  await expect(node("aws_cloudfront_distribution.media").locator("[data-dim]")).toHaveCount(1);
+  await expect(node("aws_nat_gateway.main").locator("[data-dim]")).toHaveCount(0);
+  await page.getByRole("radio", { name: "All traffic" }).click();
+  await expect(node("aws_cloudfront_distribution.media").locator("[data-dim]")).toHaveCount(0);
+
+  // By keyboard: Enter on an entry traces it, Escape clears; Enter on a resource opens it.
+  await entry.focus();
+  await page.keyboard.press("Enter");
+  await expect(entry.locator("[data-traced]")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(entry.locator("[data-traced]")).toHaveCount(0);
+  await entry.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(node("aws_lb.public")).toBeFocused();
+  await page.keyboard.press("Enter");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector.getByRole("heading", { level: 2 })).toBeFocused();
+
   await page.getByRole("radio", { name: "Network" }).click();
 });
 

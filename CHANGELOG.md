@@ -85,6 +85,15 @@ for Python packaging. The first development release is 1.0.0.dev1.
   `load.routing`): how much of each action moves from one end to the next along the load
   definition's relations, by operation, with its unit, including where traffic enters from
   `internet` and leaves through a gateway to `internet`. Results without hops still load.
+- Load flow, a fourth diagram view next to Network, Flow and Flat. Traffic enters on the left
+  at one node per driver, moves through the services the load definition names, and ends at
+  storage, databases or outside the stack. Line width follows requests per second (log scale
+  with a floor) and the busiest lines print their rate; each node shows its utilisation at
+  peak with its band, or a share bar, and its share of the stack's traffic; the top three
+  bottlenecks are ranked, rank 1 marked "most load". Pick a driver under Trace, hover its
+  entry or press Enter on it to draw only its path. Resources no traffic reaches are grouped
+  as "Not on a traffic path". Keyboard navigation, both themes, and flow marks along traced
+  lines that stop under reduced motion.
 
 ## [1.0.0.dev3] - 2026-12-23
 

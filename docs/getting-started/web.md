@@ -26,10 +26,45 @@ The Cost lens. Lenses switch with the buttons above the diagram, and Combine ove
 
 ![The Flow view: the same stack without frames, laid out by request flow.](../assets/screenshots/workspace-flow-light.png)
 
-Next to the search box, Network, Flow and Flat pick how the stack is drawn: nested frames
-(provider, region, network, zone, subnet), request flow only with no frames, or a sortable
-table of the resources with their load and monthly cost. The choice is remembered in the
-browser for each person. The charts open from the status bar at the foot.
+Next to the search box, Network, Flow, Load flow and Flat pick how the stack is drawn:
+nested frames (provider, region, network, zone, subnet), request flow only with no frames,
+the traffic your load definition sends (below), or a sortable table of the resources with
+their load and monthly cost. The choice is remembered in the browser for each person. The
+charts open from the status bar at the foot.
+
+### Load flow
+
+![The Load flow view: drivers on the left, the services the load definition names, and where the traffic ends.](../assets/screenshots/workspace-loadflow-light.png)
+
+Load flow draws the traffic itself. Traffic enters on the left, moves through the services
+your load definition names, and ends at storage or outside. Thicker lines carry more
+requests.
+
+- **Entries** (first column) are your drivers, one node each, with the events per second
+  their actions add up to and the actions they start. An action is drawn from the rate
+  driver it reads (`page_views` per user), or from its count driver when it reads no rate.
+- **Processing** columns follow the relations in the load definition hop by hop (load
+  balancer, API instances, cache, database, NAT gateway). Each node shows its utilisation at
+  peak with its band, or a share bar when it has no capacity figure, and its share of the
+  stack's traffic with its rate (`25% of traffic · 2,500/s`).
+- **Where it ends** (last column) holds the outputs: storage, databases and anything outside
+  the stack (the internet through a gateway, or a third-party service).
+- Line width follows requests per second on a log scale with a floor, so a quiet path stays
+  visible. The busiest lines print their rate. A dashed line carries only bytes (logs, for
+  example), with no counted request alongside.
+- The top three bottlenecks carry their rank; rank 1 is marked "most load".
+- Resources the definition sends no traffic to sit in "Not on a traffic path" under the
+  flow, managed ones first. Pick one to open it in the inspector.
+
+To follow one driver, pick it under **Trace** above the flow, hover its entry, or focus the
+entry and press Enter. Only that driver's path stays drawn in full, with its own rate on
+each line; everything else recedes. Arrow keys move between entries and resources, Enter on
+a resource opens the inspector and Escape clears the trace and the selection. With reduced
+motion off, small marks run along the traced lines.
+
+Rates on the lines are averages; utilisation on the nodes is at peak (the peak factor is in
+the key). With no load definition, or one that routes nothing to this stack, the view says
+so instead of drawing an empty canvas.
 
 ![Sign in, with a section drawing of load on a stack.](../assets/screenshots/sign-in-light.png)
 
@@ -107,7 +142,8 @@ The workspace draws the server's load result: utilisation per resource and dimen
 the benchmark behind each capacity and the derivation trace in the inspector's "why" panel,
 bottlenecks in rank order with the driver scale at which each saturates, data flow rates on
 edges, the division of work by action, and, for saved scenarios, the sweep once the server
-has computed it. Driver values and action rates are read from the trace.
+has computed it. Driver values, action rates and the drivers each action reads are read
+from the trace. The load flow view draws `load.routing.hops`.
 
 The drivers panel sends driver values, the peak factor and a time profile with the
 scenario. A peak factor left unset uses the definition's `peak_factor` driver. The time

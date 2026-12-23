@@ -112,7 +112,15 @@ Prices: aws aws-20261201T000000Z-f9b747dc0c9c
 
 `--format json` gives the full evaluation: the estimate with every line item, the load
 result with demand, utilisation, the working behind each figure (`trace`), the division of
-operations by action and resource, and the sweep when asked for. Its wall time is left
+operations by action and resource, the hops traffic takes (`routing.hops`), and the sweep
+when asked for.
+
+Each hop is one step along the relations: `source` and `target` (an address, or `internet`
+where traffic enters the stack or leaves it through a `via` gateway), the `operation`, its
+`unit` (`ops/s` for counted operations such as requests and writes, `B/s` for bytes,
+`ms/s` for compute time, `MB` or `connections` for concurrency), `per_s_avg` at average load
+and `by_action`, each action's part. A `via` resource is a hop of its own. The web
+workspace's Load flow view draws the counted hops. Its wall time is left
 out, so the same inputs give the same file, byte for byte.
 
 ## Usage figures and the load

@@ -24,7 +24,7 @@ describe("ViewSwitch", () => {
     render(<Harness />);
     const group = screen.getByRole("radiogroup", { name: "Diagram view" });
     const radios = within(group).getAllByRole("radio");
-    expect(radios.map((r) => r.textContent)).toEqual(["Network", "Flow", "Flat"]);
+    expect(radios.map((r) => r.textContent)).toEqual(["Network", "Flow", "Load flow", "Flat"]);
     expect(screen.getByRole("radio", { name: "Network" })).toHaveAttribute("aria-checked", "true");
     expect(radios.filter((r) => r.tabIndex === 0)).toHaveLength(1);
   });
