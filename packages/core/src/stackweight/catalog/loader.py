@@ -3,7 +3,7 @@
 Layout of a catalog directory::
 
     manual_usage_keys.yaml          usage keys entered by hand (list of ManualUsageKey)
-    <provider>/                     aws, azure or gcp; other directories are ignored
+    <provider>/                     a name from stackweight.providers; others are ignored
         costmodels/<type>.yaml      one CostModel per file, named after its type
         defaults/*.yaml             lists of DefaultRule
         expansions/*.yaml           lists of ExpansionRule
@@ -14,6 +14,8 @@ Layout of a catalog directory::
         assumptions.yaml            list of DataSourceAssumption
         free_allowances.yaml        list of FreeAllowance
         plans.yaml                  list of FlatRatePlan
+        accounts.yaml               list of AccountCharge: plan fees and credits
+        prices.yaml                 list of PricePage, for providers without a price list
 
 Loading never raises for a bad file: the problem is kept and reported by
 :meth:`Catalog.validate`, so one command lists every problem at once.
@@ -24,12 +26,13 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Final, get_args
+from typing import Any, Final
 
 from pydantic import BaseModel, ValidationError
 
 from stackweight.catalog.content import CatalogContent, CatalogIssue, Located
 from stackweight.catalog.schema import (
+    AccountCharge,
     CostModel,
     DataSourceAssumption,
     DefaultRule,
@@ -40,15 +43,15 @@ from stackweight.catalog.schema import (
     FreeTypes,
     HiddenRule,
     ManualUsageKey,
-    ProviderName,
     UsageMapping,
 )
 from stackweight.catalog.validate import validate_content
 from stackweight.errors import StackweightError
+from stackweight.pricing.pages import PricePage
+from stackweight.providers import PROVIDERS
 from stackweight.yamlsafe import load_yaml
 
 BUILTIN_DIR: Final = Path(__file__).with_name("data")
-PROVIDERS: Final[tuple[str, ...]] = get_args(ProviderName.__value__)
 _LIST_DIRS: Final[dict[str, type[BaseModel]]] = {
     "defaults": DefaultRule,
     "expansions": ExpansionRule,
@@ -60,6 +63,8 @@ _LIST_FILES: Final[dict[str, type[BaseModel]]] = {
     "assumptions.yaml": DataSourceAssumption,
     "free_allowances.yaml": FreeAllowance,
     "plans.yaml": FlatRatePlan,
+    "accounts.yaml": AccountCharge,
+    "prices.yaml": PricePage,
 }
 _LIST_FILE_ATTRS: Final[dict[str, str]] = {
     "edges.yaml": "edges",
@@ -67,6 +72,8 @@ _LIST_FILE_ATTRS: Final[dict[str, str]] = {
     "assumptions.yaml": "assumptions",
     "free_allowances.yaml": "allowances",
     "plans.yaml": "plans",
+    "accounts.yaml": "account_charges",
+    "prices.yaml": "price_pages",
 }
 
 
@@ -146,9 +153,8 @@ class Catalog:
         return list(self._usage_maps.get(type, ()))
 
     def plans(self, type: str) -> list[FlatRatePlan]:
-        """Return the flat-rate plans for ``type``, cheapest first."""
-        found = [p.item for p in self._content.plans if p.item.type == type]
-        return sorted(found, key=lambda p: (p.monthly_usd, p.id))
+        """Return the flat-rate plans for ``type``, in file order."""
+        return [p.item for p in self._content.plans if p.item.type == type]
 
     def is_free(self, type: str) -> bool:
         """Whether ``type`` is listed as costing nothing by itself."""
@@ -169,6 +175,14 @@ class Catalog:
     def free_allowances(self) -> list[tuple[str, FreeAllowance]]:
         """Return every free allowance with its provider, by provider then file order."""
         return [(a.provider, a.item) for a in sorted(self._content.allowances, key=_provider)]
+
+    def account_charges(self) -> list[tuple[str, AccountCharge]]:
+        """Return every plan fee and credit with its provider, in file order."""
+        return [(c.provider, c.item) for c in self._content.account_charges]
+
+    def price_pages(self, provider: str) -> list[PricePage]:
+        """Return the published pages ``provider``'s prices are read from, in file order."""
+        return [p.item for p in self._content.price_pages if p.provider == provider]
 
     def manual_usage_keys(self) -> list[ManualUsageKey]:
         """Return the usage keys documented as manual input, in file order."""

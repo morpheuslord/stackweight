@@ -1,0 +1,19 @@
+# The Pro plan's monthly fee and the credit that comes with it.
+- id: pro_plan
+  kind: fee
+  title: Pro plan
+  applies_to: [vercel_project, vercel_blob_store]
+  price: {service: Vercel, region: global, filters: {price: pro_plan}}
+  explanation: >-
+    The Pro plan with one seat that can deploy. Each further seat costs the same again. The
+    free Hobby plan is for personal projects only and pauses at its limits.
+  reference: https://vercel.com/docs/plans/pro-plan
+- id: pro_credit
+  kind: credit
+  title: Pro plan usage credit
+  applies_to: [vercel_project, vercel_blob_store]
+  price: {service: Vercel, region: global, filters: {price: pro_credit}}
+  covers:
+    - {service: Vercel, filters: {credit: "yes"}}
+  explanation: The Pro plan's monthly credit pays for the first part of the usage.
+  reference: https://vercel.com/docs/plans/pro-plan

@@ -1,0 +1,28 @@
+# Where Supabase publishes its Pro plan rates: its documentation repository. No amount is
+# written here.
+- url: https://raw.githubusercontent.com/supabase/supabase/master/apps/docs/content/guides/platform/billing-on-supabase.mdx
+  reference: https://supabase.com/docs/guides/platform/billing-on-supabase
+  service: Supabase
+  prices:
+    - {sku: egress, section: [Variable Usage Fees], row: Egress, column: Pro/Team, after: then, expect: per GB, unit: GB}
+    - {sku: file_storage, section: [Variable Usage Fees], row: Storage Size, column: Pro/Team, after: then, expect: per GB, unit: GB-month}
+    - {sku: active_users, section: [Variable Usage Fees], row: Monthly Active Users, column: Pro/Team, after: then, expect: per MAU, unit: user}
+    - {sku: function_calls, section: [Variable Usage Fees], row: Edge Function Invocations, column: Pro/Team, after: then, expect: per million, unit: invocation, per: 1000000, billing_step: 1000000}
+    - {sku: realtime_messages, section: [Variable Usage Fees], row: Realtime Message Count, column: Pro/Team, after: then, expect: per million, unit: message, per: 1000000, billing_step: 1000000}
+- url: https://raw.githubusercontent.com/supabase/supabase/master/apps/docs/content/guides/platform/manage-your-usage/compute.mdx
+  reference: https://supabase.com/docs/guides/platform/manage-your-usage/compute
+  service: Supabase
+  prices:
+    - {sku: compute, section: [Pricing], each_row: size, skip_rows: [Nano, ">"], column: Hourly Price, unit: hour}
+    - {sku: compute_credit, section: [Compute Credits], phrase: "Paid plans include {amount} in Compute Credits", unit: month}
+    - {sku: pro_plan, section: [One project], row: Pro Plan, column: Costs, unit: month}
+- url: https://raw.githubusercontent.com/supabase/supabase/master/apps/docs/content/guides/platform/manage-your-usage/disk-size.mdx
+  reference: https://supabase.com/docs/guides/platform/manage-your-usage/disk-size
+  service: Supabase
+  prices:
+    - {sku: disk, section: ["General purpose disks"], row: Pro, column: Over-Usage per GB per month, unit: GB-month}
+- url: https://raw.githubusercontent.com/supabase/supabase/master/apps/docs/content/guides/platform/manage-your-usage/ipv4.mdx
+  reference: https://supabase.com/docs/guides/platform/manage-your-usage/ipv4
+  service: Supabase
+  prices:
+    - {sku: ipv4, section: [Pricing], phrase: "{amount} per hour", unit: hour}

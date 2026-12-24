@@ -1,0 +1,25 @@
+# Load engine demand turned into the monthly figures Upstash bills: every call is a command.
+- type: upstash_redis_database
+  dimension: cache_read_per_s
+  usage_key: commands_per_month
+  factor: SECONDS_PER_MONTH
+- type: upstash_redis_database
+  dimension: cache_write_per_s
+  usage_key: commands_per_month
+  factor: SECONDS_PER_MONTH
+- type: upstash_redis_database
+  dimension: db_read_per_s
+  usage_key: commands_per_month
+  factor: SECONDS_PER_MONTH
+- type: upstash_redis_database
+  dimension: db_write_per_s
+  usage_key: commands_per_month
+  factor: SECONDS_PER_MONTH
+- type: upstash_redis_database
+  dimension: queue_message_per_s
+  usage_key: commands_per_month
+  factor: SECONDS_PER_MONTH
+- type: upstash_redis_database
+  dimension: sent_bytes_per_s
+  usage_key: sent_bytes_per_month
+  factor: SECONDS_PER_MONTH

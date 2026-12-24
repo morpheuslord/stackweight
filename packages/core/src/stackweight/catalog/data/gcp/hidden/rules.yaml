@@ -25,31 +25,53 @@
   provider: gcp
   scope: flow
   applies_to: ["*"]
-  when: "flow.source_type.startsWith('google_') && (flow.leaves_provider || flow.crosses_zone)"
+  when: "flow.source_type.startsWith('google_') && (flow.leaves_provider || flow.crosses_zone || flow.crosses_region)"
   components:
     - id: internet_egress
       unit: GiB
       unit_bytes: 1073741824
       quantity: "flow.bytes_per_month / unit_bytes"
-      when: "flow.leaves_provider"
+      when: "flow.leaves_provider && !flow.same_region && !flow.crosses_region"
       price:
         service: Compute Engine
         filters:
           usage_type: OnDemand
-          description_prefix: Network Internet Egress from
+          description_prefix: Network Internet Data Transfer Out from
+    - id: regional_egress
+      unit: GiB
+      unit_bytes: 1073741824
+      quantity: "flow.bytes_per_month / unit_bytes"
+      when: "flow.leaves_provider && flow.same_region"
+      price:
+        service: Compute Engine
+        filters:
+          usage_type: OnDemand
+          description_prefix: Network Inter Zone Data Transfer Out
     - id: inter_zone_egress
       unit: GiB
       unit_bytes: 1073741824
       quantity: "flow.bytes_per_month * flow.cross_zone_share / unit_bytes"
-      when: "flow.crosses_zone && !flow.leaves_provider"
+      when: "flow.crosses_zone && !flow.leaves_provider && !flow.crosses_region"
       price:
         service: Compute Engine
         filters:
           usage_type: OnDemand
-          description_prefix: Network Inter Zone Egress
+          description_prefix: Network Inter Zone Data Transfer Out
+    - id: inter_region_egress
+      unit: GiB
+      unit_bytes: 1073741824
+      quantity: "flow.bytes_per_month / unit_bytes"
+      when: "flow.crosses_region"
+      price:
+        service: Compute Engine
+        filters:
+          usage_type: OnDemand
+          description_prefix: Network Inter Region Data Transfer Out from
   explanation: >-
-    Google Cloud charges per GiB for data sent to the internet and for data between zones in
-    the same region.
+    Google Cloud charges per GiB for data sent to the internet, between regions and between
+    zones in the same region. A hosted service in the same region is reached at the inter-zone
+    rate. The rate to another region depends on the pair of regions; the estimate uses the
+    lowest one listed from the sending region and names the others as alternatives.
   reference: https://cloud.google.com/vpc/network-pricing
 - id: gcp.cloud_logging_ingestion
   title: Cloud Logging ingestion

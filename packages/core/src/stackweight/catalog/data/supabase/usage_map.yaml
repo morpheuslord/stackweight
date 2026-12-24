@@ -1,0 +1,13 @@
+# Load engine demand turned into the monthly figures Supabase bills.
+- type: supabase_project
+  dimension: sent_bytes_per_s
+  usage_key: sent_bytes_per_month
+  factor: SECONDS_PER_MONTH
+- type: supabase_project
+  dimension: function_invocation_per_s
+  usage_key: invocations_per_month
+  factor: SECONDS_PER_MONTH
+- type: supabase_edge_function
+  dimension: function_invocation_per_s
+  usage_key: invocations_per_month
+  factor: SECONDS_PER_MONTH

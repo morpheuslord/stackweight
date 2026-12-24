@@ -1,0 +1,5 @@
+# What belongs to which project.
+- {type: neon_branch, attribute: project_id, kind: network}
+- {type: neon_endpoint, attribute: project_id, kind: network}
+- {type: neon_database, attribute: project_id, kind: network}
+- {type: neon_role, attribute: project_id, kind: network}

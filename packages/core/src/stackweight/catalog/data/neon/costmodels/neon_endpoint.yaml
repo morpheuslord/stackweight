@@ -1,0 +1,27 @@
+# neon_endpoint: compute of an extra endpoint, such as a read replica or a branch's own compute,
+# priced like the project's.
+type: neon_endpoint
+provider: neon
+references:
+  - https://neon.com/docs/introduction/plans
+components:
+  - id: compute_launch
+    unit: CU-hour
+    quantity: "has(usage.compute_unit_hours_per_month) ? usage.compute_unit_hours_per_month : attrs.min_compute_units * 730.0"
+    optional_usage_keys: [compute_unit_hours_per_month]
+    when: "attrs.plan == 'launch'"
+    price:
+      service: Neon
+      region: global
+      filters:
+        price: launch_compute
+  - id: compute_scale
+    unit: CU-hour
+    quantity: "has(usage.compute_unit_hours_per_month) ? usage.compute_unit_hours_per_month : attrs.min_compute_units * 730.0"
+    optional_usage_keys: [compute_unit_hours_per_month]
+    when: "attrs.plan == 'scale'"
+    price:
+      service: Neon
+      region: global
+      filters:
+        price: scale_compute

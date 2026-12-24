@@ -23,6 +23,7 @@ from typing import Protocol
 
 from stackweight.load.schema import SelectorDef, Target
 from stackweight.models.resource import Resource
+from stackweight.providers import canonical_type
 
 __all__ = ["ResourceGraph", "resolve_target", "target_key"]
 
@@ -82,10 +83,11 @@ def resolve_target(target: Target, resources: Mapping[str, Resource]) -> list[st
     """
     managed = {a: r for a, r in resources.items() if r.mode == "managed"}
     if isinstance(target, SelectorDef):
+        wanted = canonical_type(target.type)
         chosen = {
             a
             for a, r in managed.items()
-            if r.derived_from is None and r.type == target.type and _tags_match(r, target.tags)
+            if r.derived_from is None and r.type == wanted and _tags_match(r, target.tags)
         }
         if target.derived is None:
             return sorted(chosen)

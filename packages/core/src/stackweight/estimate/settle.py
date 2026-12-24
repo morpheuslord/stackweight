@@ -17,10 +17,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from decimal import Decimal
 
-from stackweight.estimate.account import FREE_ALLOWANCE_ID, AccountPricing, Allowances
+from stackweight.estimate.account import (
+    ACCOUNT_CREDIT_ID,
+    FREE_ALLOWANCE_ID,
+    AccountCredit,
+    AccountPricing,
+    Allowances,
+)
 from stackweight.estimate.adjustments import DisplayCurrency, PricingAdjustments, multiplier
 from stackweight.estimate.components import PricedComponent
 from stackweight.estimate.model import DisplayTotal, LineItem
@@ -69,6 +75,7 @@ def cost_range(
     components: Iterable[PricedComponent],
     adjustments: PricingAdjustments,
     allowances: Allowances = (),
+    plan_credits: Sequence[AccountCredit] = (),
 ) -> tuple[Decimal, Decimal] | None:
     """Return the monthly totals at the low and high usage multipliers.
 
@@ -77,13 +84,14 @@ def cost_range(
         adjustments: The settings holding the multipliers, discounts and the free allowance
             switch.
         allowances: The catalog's free allowances, with their provider.
+        plan_credits: The credits of the plans the stack uses.
 
     Returns:
         ``(low, high)``, or ``None`` when a scaled quantity runs past a price's last tier.
     """
-    recomputed = {DISCOUNT_ID, FREE_ALLOWANCE_ID}
+    recomputed = {DISCOUNT_ID, FREE_ALLOWANCE_ID, ACCOUNT_CREDIT_ID}
     kept = [pc for pc in components if pc.item.component_id not in recomputed]
-    account = AccountPricing(kept, allowances)
+    account = AccountPricing(kept, allowances, plan_credits)
     ends: list[Decimal] = []
     for factor in (adjustments.range_low, adjustments.range_high):
         scaled = account.provider_totals(multiplier(factor), adjustments.free_allowances)

@@ -1,0 +1,10 @@
+# Where Neon publishes its plan rates: its website repository. No amount is written here.
+- url: https://raw.githubusercontent.com/neondatabase/website/main/content/docs/introduction/plans.md
+  reference: https://neon.com/docs/introduction/plans
+  service: Neon
+  prices:
+    - {sku: launch_compute, section: [Plan overview], row: Compute, column: Launch, expect: /CU-hour, unit: CU-hour, attributes: {plan: launch}}
+    - {sku: scale_compute, section: [Plan overview], row: Compute, column: Scale, expect: /CU-hour, unit: CU-hour, attributes: {plan: scale}}
+    - {sku: storage, section: [Plan overview], row: Storage, column: Launch, expect: /GB-month, unit: GB-month}
+    - {sku: transfer, section: [Plan overview], row: Public network transfer, column: Launch, after: then, expect: /GB, unit: GB}
+    - {sku: history, section: [Instant restore], phrase: "Launch: Up to 7 days, billed at {amount}/GB-month", unit: GB-month}

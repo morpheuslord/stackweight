@@ -1,0 +1,85 @@
+# Data that Atlas clusters send out, by where it goes. Data coming in is free, and so is
+# everything on Flex and Free clusters.
+- id: mongodbatlas.data_transfer
+  title: Atlas data transfer
+  provider: mongodbatlas
+  scope: flow
+  applies_to: [mongodbatlas_advanced_cluster, mongodbatlas_cluster]
+  when: "!(has(flow.source_attrs.cluster_kind) && flow.source_attrs.cluster_kind in ['flex', 'free'])"
+  components:
+    - id: aws_same_region
+      unit: GB
+      unit_bytes: 1000000000
+      quantity: "flow.bytes_per_month / unit_bytes"
+      when: "flow.source_cloud == 'aws' && flow.same_region"
+      price:
+        service: Atlas data transfer
+        region: global
+        filters:
+          price: aws_same_region
+    - id: aws_other_region
+      unit: GB
+      unit_bytes: 1000000000
+      quantity: "flow.bytes_per_month / unit_bytes"
+      when: "flow.source_cloud == 'aws' && flow.same_cloud && !flow.same_region"
+      price:
+        service: Atlas data transfer
+        region: global
+        filters:
+          price: aws_other_region
+    - id: aws_internet
+      unit: GB
+      unit_bytes: 1000000000
+      quantity: "flow.bytes_per_month / unit_bytes"
+      when: "flow.source_cloud == 'aws' && !flow.same_cloud"
+      price:
+        service: Atlas data transfer
+        region: global
+        filters:
+          price: aws_internet
+    - id: azure_same_region
+      unit: GB
+      unit_bytes: 1000000000
+      quantity: "flow.bytes_per_month / unit_bytes"
+      when: "flow.source_cloud == 'azure' && flow.same_region"
+      price:
+        service: Atlas data transfer
+        region: global
+        filters:
+          price: azure_same_region
+    - id: azure_out
+      unit: GB
+      unit_bytes: 1000000000
+      quantity: "flow.bytes_per_month / unit_bytes"
+      when: "flow.source_cloud == 'azure' && !flow.same_region"
+      price:
+        service: Atlas data transfer
+        region: global
+        filters:
+          price: azure_internet
+    - id: gcp_same_region
+      unit: GB
+      unit_bytes: 1000000000
+      quantity: "flow.bytes_per_month / unit_bytes"
+      when: "flow.source_cloud == 'gcp' && flow.same_region"
+      price:
+        service: Atlas data transfer
+        region: global
+        filters:
+          price: gcp_same_region
+    - id: gcp_out
+      unit: GB
+      unit_bytes: 1000000000
+      quantity: "flow.bytes_per_month / unit_bytes"
+      when: "flow.source_cloud == 'gcp' && !flow.same_region"
+      price:
+        service: Atlas data transfer
+        region: global
+        filters:
+          price: gcp_internet
+  explanation: >-
+    Atlas passes on the cloud's transfer charge for data its clusters send: least inside the
+    region, more to another region and most to the internet. The page gives a range; the
+    estimate uses the top of the range inside a region and the lowest rate elsewhere, which
+    is the rate for United States regions.
+  reference: https://www.mongodb.com/docs/atlas/billing/data-transfer-costs/

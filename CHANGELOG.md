@@ -9,6 +9,25 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+### Added
+
+- Cloudflare, Vercel, Netlify, Supabase, Neon, MongoDB Atlas and Upstash resources are priced
+  from the prices the platforms publish: R2, Workers, KV, D1, Queues and zone plans, Vercel
+  functions and data transfer, managed Postgres, MongoDB and Redis. Plan fees, included
+  usage and monthly credits are counted once per account. Snowflake, Databricks and Redis
+  Cloud resources are recognised and shown as unknown, because they publish no price list.
+- Traffic between clouds and platforms is charged by where each end really runs: a database
+  hosted in the same AWS region is regional transfer, one in another region is inter-region
+  transfer, and only the rest is internet egress.
+- `stackweight prices fetch` reads the platforms' pricing pages, and
+  `stackweight prices check-pages` reports a price that is no longer where it was.
+
+### Fixed
+
+- Google Cloud transfer is looked up under its current name ("Data Transfer Out", formerly
+  "Egress"), and Azure internet egress uses the default routing instead of the cheaper
+  internet routing option. Transfer between two Azure or Google Cloud regions is charged.
+
 ### Changed
 
 - The PyPI page shows the full README, with images and links that work outside the

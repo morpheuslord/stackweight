@@ -1,0 +1,60 @@
+# upstash_redis_database: pay as you go by command, stored data and data sent out, or one monthly
+# price on a fixed plan. Stored data counts once per replica.
+type: upstash_redis_database
+provider: upstash
+references:
+  - https://upstash.com/pricing/redis
+components:
+  - id: commands
+    unit: command
+    quantity: "usage.commands_per_month"
+    usage_keys: [commands_per_month]
+    when: "attrs.fixed_tier == ''"
+    price:
+      service: Upstash Redis
+      region: global
+      filters:
+        price: commands
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1000000000
+    quantity: "usage.stored_bytes / unit_bytes * attrs.replica_count"
+    usage_keys: [stored_bytes]
+    when: "attrs.fixed_tier == ''"
+    price:
+      service: Upstash Redis
+      region: global
+      filters:
+        price: storage
+  - id: bandwidth
+    unit: GB
+    unit_bytes: 1000000000
+    quantity: "usage.sent_bytes_per_month / unit_bytes"
+    usage_keys: [sent_bytes_per_month]
+    skip_without_usage: true
+    when: "attrs.fixed_tier == ''"
+    price:
+      service: Upstash Redis
+      region: global
+      filters:
+        price: bandwidth
+  - id: fixed_plan
+    unit: month
+    quantity: "1"
+    when: "attrs.fixed_tier != ''"
+    price:
+      service: Upstash Redis
+      region: global
+      filters:
+        price: fixed
+        tier: "Fixed ${attrs.fixed_tier}"
+  - id: fixed_read_regions
+    unit: month
+    quantity: "attrs.replica_count - 1.0"
+    when: "attrs.fixed_tier != '' && attrs.replica_count > 1.0"
+    price:
+      service: Upstash Redis
+      region: global
+      filters:
+        price: fixed_read_region
+        tier: "Fixed ${attrs.fixed_tier}"

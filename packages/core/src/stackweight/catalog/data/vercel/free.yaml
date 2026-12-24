@@ -1,0 +1,31 @@
+# Vercel settings that carry no charge of their own.
+references:
+  - https://vercel.com/docs/plans/pro-plan
+types:
+  - vercel_access_group
+  - vercel_access_group_project
+  - vercel_alias
+  - vercel_attack_challenge_mode
+  - vercel_custom_certificate
+  - vercel_custom_environment
+  - vercel_deployment
+  - vercel_dns_record
+  - vercel_edge_config
+  - vercel_edge_config_item
+  - vercel_edge_config_schema
+  - vercel_edge_config_token
+  - vercel_endpoint_verification
+  - vercel_firewall_bypass
+  - vercel_firewall_config
+  - vercel_integration_project_access
+  - vercel_project_crons
+  - vercel_project_deployment_retention
+  - vercel_project_domain
+  - vercel_project_environment_variable
+  - vercel_project_environment_variables
+  - vercel_project_members
+  - vercel_project_rolling_release
+  - vercel_shared_environment_variable
+  - vercel_shared_environment_variable_project_link
+  - vercel_team_config
+  - vercel_webhook

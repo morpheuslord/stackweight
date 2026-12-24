@@ -10,8 +10,9 @@ from pydantic import BaseModel, ConfigDict
 class PriceSelector(BaseModel):
     """The price a cost component needs, as written in the catalog.
 
-    The region is not part of the selector: it always comes from the resource, and the price
-    source never answers with another region's prices.
+    The region normally comes from the resource, and the price source never answers with
+    another region's prices. ``region`` is set only for platforms that run in a cloud region
+    but charge one price everywhere.
 
     Attributes:
         service: The provider's service code, such as ``AmazonEC2`` or ``Virtual Machines``.
@@ -24,6 +25,8 @@ class PriceSelector(BaseModel):
         term: The purchase term.
         tie_break: Attribute names used in order when several SKUs match; the lowest value
             wins.
+        region: ``global`` when the provider's price is the same in every region, so the
+            resource's own region (known or not) does not matter.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -33,3 +36,4 @@ class PriceSelector(BaseModel):
     unit: str | None = None
     term: Literal["on_demand", "reserved", "savings_plan"] = "on_demand"
     tie_break: list[str] = []
+    region: Literal["global"] | None = None

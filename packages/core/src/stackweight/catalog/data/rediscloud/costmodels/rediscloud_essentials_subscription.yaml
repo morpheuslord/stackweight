@@ -1,0 +1,15 @@
+# rediscloud_essentials_subscription: one monthly price per subscription, which depends on its
+# plan, memory and throughput. Redis Cloud does not publish the rates in a form a program can
+# read. Give the price in the load definitions to get a cost.
+type: rediscloud_essentials_subscription
+provider: rediscloud
+references:
+  - https://redis.io/pricing/
+components:
+  - id: subscription
+    unit: month
+    quantity: "1"
+    price:
+      service: Redis Cloud
+      filters:
+        price: not_published

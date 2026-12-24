@@ -1,0 +1,56 @@
+# Usage Supabase's paid plan includes every month, subtracted once per scope from the line items
+# it matches. Amounts are what the pages state.
+- id: egress
+  label: 250 GB data out
+  service: Supabase
+  filters: {price: egress}
+  unit: GB
+  amount: 250
+  scope: account
+  source: https://supabase.com/docs/guides/platform/billing-on-supabase
+  checked: 2026-12-24
+- id: disk
+  label: 8 GB disk per project
+  service: Supabase
+  filters: {price: disk}
+  unit: GB-month
+  amount: 8
+  scope: resource
+  source: https://supabase.com/docs/guides/platform/billing-on-supabase
+  checked: 2026-12-24
+- id: file_storage
+  label: 100 GB of files
+  service: Supabase
+  filters: {price: file_storage}
+  unit: GB-month
+  amount: 100
+  scope: account
+  source: https://supabase.com/docs/guides/platform/billing-on-supabase
+  checked: 2026-12-24
+- id: active_users
+  label: 100,000 monthly active users
+  service: Supabase
+  filters: {price: active_users}
+  unit: user
+  amount: 100000
+  scope: account
+  source: https://supabase.com/docs/guides/platform/billing-on-supabase
+  checked: 2026-12-24
+- id: function_calls
+  label: 2 million function calls
+  service: Supabase
+  filters: {price: function_calls}
+  unit: invocation
+  amount: 2000000
+  scope: account
+  source: https://supabase.com/docs/guides/platform/billing-on-supabase
+  checked: 2026-12-24
+- id: realtime_messages
+  label: 5 million realtime messages
+  service: Supabase
+  filters: {price: realtime_messages}
+  unit: message
+  amount: 5000000
+  scope: account
+  source: https://supabase.com/docs/guides/platform/billing-on-supabase
+  checked: 2026-12-24

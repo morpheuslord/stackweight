@@ -1,0 +1,31 @@
+# cloudflare_zone_subscription: the plan of a zone, for provider version 5, where the zone itself
+# no longer names it.
+type: cloudflare_zone_subscription
+provider: cloudflare
+references:
+  - https://www.cloudflare.com/plans/
+components:
+  - id: pro_plan
+    unit: month
+    quantity: "1"
+    when: "attrs.rate_plan.id == 'pro'"
+    price:
+      service: Zone plans
+      filters:
+        price: pro
+  - id: business_plan
+    unit: month
+    quantity: "1"
+    when: "attrs.rate_plan.id == 'business'"
+    price:
+      service: Zone plans
+      filters:
+        price: business
+  - id: enterprise_plan
+    unit: month
+    quantity: "1"
+    when: "attrs.rate_plan.id == 'enterprise'"
+    price:
+      service: Zone plans
+      filters:
+        price: not_published

@@ -9,10 +9,16 @@ expressions read ``resource`` (``type``, ``attrs`` as plain values, ``zone``, ``
 Flow-scope rules run once per data flow whose source type the rule names (or every flow for
 ``"*"``). Their expressions read ``flow``: ``bytes_per_month``, ``source_zone``,
 ``target_zone``, ``source_type``, ``target_type``, ``via_type`` (``null`` for an end that is
-not a resource in the stack, such as ``internet``), ``crosses_zone`` (both ends are resources
+not a resource in the stack, such as ``internet``), ``source_attrs`` (the sending resource's
+attributes as plain values), ``crosses_zone`` (both ends are resources
 that may be in different zones; unknown when either zone is not known), ``cross_zone_share``
 (the expected share of the bytes that cross zones) and ``leaves_provider`` (the target is
-outside the stack or with another provider).
+outside the stack or with another provider). Hosted platforms run in the large clouds, so
+``source_cloud``, ``target_cloud`` and ``target_region`` say where each end really runs
+(:mod:`stackweight.graph.hosting`), ``same_cloud`` whether that is one cloud, ``same_region``
+whether both are known to be in one region of it, and ``crosses_region`` whether they are
+known to be in two. The rules of every provider at either end or in between run, each pricing
+in its own end's region.
 
 ``cross_zone_share`` is 1 or 0 when both ends have one known zone. A resource the provider
 places in one of several zones (a database in a two-zone subnet group, a cache node) has its
@@ -52,6 +58,7 @@ from stackweight.estimate.inputs import (
 from stackweight.estimate.memo import FlowDecisionKey, PricingMemo, usage_key
 from stackweight.estimate.model import Flow, LineItem, UnpricedReason, UsageMap
 from stackweight.expr import ExpressionError
+from stackweight.graph.hosting import Hosting, hosting_of
 from stackweight.models.resource import Resource
 from stackweight.models.values import Source, Unknown
 from stackweight.pricing.source import PriceSource
@@ -241,64 +248,100 @@ def _flow_rules(
     source = graph.resources.get(flow.source)
     target = graph.resources.get(flow.target)
     via = graph.resources.get(flow.via) if flow.via is not None else None
-    anchor = source or target or via
-    if anchor is None:
+    if source is None and target is None and via is None:
         return []
     zones = {
         name: _zone(graph, end) if end is not None else None
         for name, end in (("source_zone", source), ("target_zone", target))
     }
-    crosses: bool | Unknown = False
-    share: float | Unknown = 0.0
-    share_assumed = False
-    if source is not None and target is not None:
-        a, b = graph.zones_of(source.address), graph.zones_of(target.address)
-        if len(a) == 1 and len(b) == 1:
-            crosses = a != b
-            share = 1.0 if crosses else 0.0
-        else:
-            expected, share_assumed = _cross_share(graph, source, target, region_zones)
-            if expected is None:
-                ends = (zones["source_zone"], zones["target_zone"])
-                unknowns = [z for z in ends if isinstance(z, Unknown)]
-                unknowns = unknowns or [Unknown.of("zone not known")]
-                crosses = unknowns[0] if len(unknowns) == 1 else unknowns[0].merge(unknowns[1])
-                share = crosses
-            else:
-                crosses, share = expected > 0, expected
+    where = _places(graph, source, target)
     leaves = target is None or (source is not None and target.provider != source.provider)
+    crosses, share, share_assumed = (
+        (False, 0.0, False)
+        if leaves or source is None or target is None
+        else _zone_crossing(graph, source, target, zones, region_zones)
+    )
+    if isinstance(crosses, Unknown) and where["crosses_region"]:
+        crosses, share = True, 1.0
     activation: dict[str, Any] = {
         "flow": {
             "bytes_per_month": flow.bytes_per_month,
             **zones,
             "source_type": source.type if source else None,
+            "source_attrs": plain_attributes(source.attributes) if source else {},
             "target_type": target.type if target else None,
             "via_type": via.type if via else None,
             "crosses_zone": crosses,
             "cross_zone_share": share,
             "leaves_provider": leaves,
+            **where,
         }
     }
-    region = _region(graph, anchor)
     source_type = source.type if source else None
+    by_provider: dict[str, Resource] = {}
+    for end in (source, target, via):
+        if end is not None:
+            by_provider.setdefault(end.provider, end)
     out: list[PricedComponent] = []
-    for rule in catalog.hidden_rules(anchor.provider):
-        if rule.scope == "flow" and _applies(rule, source_type):
-            out.extend(
-                _run_rule(
-                    rule,
-                    anchor.address,
-                    anchor.provider,
-                    region,
-                    activation,
-                    prices,
-                    None,
-                    flow,
-                    share_assumed,
-                    decisions=decisions,
+    for provider, end in by_provider.items():
+        region = _region(graph, end)
+        for rule in catalog.hidden_rules(provider):
+            if rule.scope == "flow" and _applies(rule, source_type):
+                out.extend(
+                    _run_rule(
+                        rule,
+                        end.address,
+                        provider,
+                        region,
+                        activation,
+                        prices,
+                        None,
+                        flow,
+                        share_assumed,
+                        decisions=decisions,
+                    )
                 )
-            )
     return out
+
+
+def _zone_crossing(
+    graph: EstimateGraph,
+    source: Resource,
+    target: Resource,
+    zones: Mapping[str, str | Unknown | None],
+    region_zones: Mapping[str, frozenset[str]],
+) -> tuple[bool | Unknown, float | Unknown, bool]:
+    """Return whether two resources sit in different zones, the share that does, and if assumed."""
+    a, b = graph.zones_of(source.address), graph.zones_of(target.address)
+    if len(a) == 1 and len(b) == 1:
+        return a != b, 1.0 if a != b else 0.0, False
+    expected, assumed = _cross_share(graph, source, target, region_zones)
+    if expected is not None:
+        return expected > 0, expected, assumed
+    ends = (zones["source_zone"], zones["target_zone"])
+    unknowns = [z for z in ends if isinstance(z, Unknown)] or [Unknown.of("zone not known")]
+    crosses = unknowns[0] if len(unknowns) == 1 else unknowns[0].merge(unknowns[1])
+    return crosses, crosses, assumed
+
+
+def _places(
+    graph: EstimateGraph, source: Resource | None, target: Resource | None
+) -> dict[str, object]:
+    """Return the cloud and region facts of a flow's two ends."""
+    a, b = (
+        hosting_of(end, graph.region_of(end.address)) if end is not None else Hosting(None, None)
+        for end in (source, target)
+    )
+    same_cloud = a.cloud is not None and a.cloud == b.cloud
+    known = a.region is not None and b.region is not None
+    return {
+        "source_cloud": a.cloud,
+        "target_cloud": b.cloud,
+        "target_region": b.region,
+        "same_cloud": same_cloud,
+        "same_region": same_cloud and known and a.region == b.region,
+        "crosses_region": same_cloud and known and a.region != b.region,
+    }
 
 
 def _rules_out(unless: str, condition: Mapping[str, Any]) -> bool:

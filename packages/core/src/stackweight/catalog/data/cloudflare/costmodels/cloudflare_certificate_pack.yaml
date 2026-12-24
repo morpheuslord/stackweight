@@ -1,0 +1,13 @@
+# cloudflare_certificate_pack: Advanced Certificate Manager, charged by the month per zone.
+type: cloudflare_certificate_pack
+provider: cloudflare
+references:
+  - https://www.cloudflare.com/plans/
+components:
+  - id: advanced_certificates
+    unit: month
+    quantity: "1"
+    price:
+      service: Zone plans
+      filters:
+        price: advanced_certificates

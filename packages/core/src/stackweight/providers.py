@@ -1,0 +1,150 @@
+"""The platforms a stack can use: the one list every other module reads.
+
+A platform is a cloud (AWS, Azure, Google Cloud), an edge network (Cloudflare), a hosting
+platform (Vercel, Netlify), a managed data service (Supabase, Neon, MongoDB Atlas, Upstash,
+Redis Cloud, Snowflake, Databricks) or ``outside``: a service nobody's code declares, named
+in the load definitions or found in the application's settings.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Final, Literal, get_args
+
+__all__ = [
+    "CLOUDS",
+    "GLOBAL_REGION",
+    "OUTSIDE",
+    "PLATFORMS",
+    "PROVIDERS",
+    "Platform",
+    "PlatformKind",
+    "ProviderName",
+    "canonical_type",
+    "provider_label",
+    "provider_of_type",
+]
+
+type ProviderName = Literal[
+    "aws",
+    "azure",
+    "gcp",
+    "cloudflare",
+    "vercel",
+    "netlify",
+    "supabase",
+    "neon",
+    "mongodbatlas",
+    "upstash",
+    "rediscloud",
+    "snowflake",
+    "databricks",
+    "outside",
+]
+type PlatformKind = Literal["cloud", "edge", "hosting", "data", "outside"]
+
+GLOBAL_REGION: Final = "global"
+"""The region of a resource whose platform has no regions, and of prices that hold everywhere."""
+
+OUTSIDE: Final = "outside"
+"""The provider of services that no infrastructure code in the stack declares."""
+
+
+@dataclass(frozen=True, slots=True)
+class Platform:
+    """What the parsers, the graph and the price fetchers need to know about one platform.
+
+    Attributes:
+        name: The provider name used everywhere (``mongodbatlas``).
+        label: The name people see (``MongoDB Atlas``).
+        kind: What sort of platform it is.
+        prefixes: Terraform resource type prefixes that belong to it.
+        local_name: The provider's usual local name in Terraform.
+        regional: Whether its resources run in a region that the code chooses. Resources of
+            other platforms get the region ``global``.
+        prices: Where prices come from: a price ``list`` (an API), its published ``pages``,
+            or ``none`` that a program can read.
+    """
+
+    name: str
+    label: str
+    kind: PlatformKind
+    prefixes: tuple[str, ...]
+    local_name: str
+    regional: bool
+    prices: Literal["list", "pages", "none"]
+
+
+_ALL: Final = (
+    Platform("aws", "AWS", "cloud", ("aws_",), "aws", True, "list"),
+    Platform("azure", "Azure", "cloud", ("azurerm_", "azapi_"), "azurerm", True, "list"),
+    Platform("gcp", "Google Cloud", "cloud", ("google_",), "google", True, "list"),
+    Platform("cloudflare", "Cloudflare", "edge", ("cloudflare_",), "cloudflare", False, "pages"),
+    Platform("vercel", "Vercel", "hosting", ("vercel_",), "vercel", True, "pages"),
+    Platform("netlify", "Netlify", "hosting", ("netlify_",), "netlify", False, "pages"),
+    Platform("supabase", "Supabase", "data", ("supabase_",), "supabase", True, "pages"),
+    Platform("neon", "Neon", "data", ("neon_",), "neon", True, "pages"),
+    Platform(
+        "mongodbatlas", "MongoDB Atlas", "data", ("mongodbatlas_",), "mongodbatlas", True, "pages"
+    ),
+    Platform("upstash", "Upstash", "data", ("upstash_",), "upstash", True, "pages"),
+    Platform("rediscloud", "Redis Cloud", "data", ("rediscloud_",), "rediscloud", True, "none"),
+    Platform("snowflake", "Snowflake", "data", ("snowflake_",), "snowflake", False, "none"),
+    Platform("databricks", "Databricks", "data", ("databricks_",), "databricks", False, "none"),
+    Platform(OUTSIDE, "Outside services", "outside", ("outside_",), OUTSIDE, False, "none"),
+)
+
+PLATFORMS: Final[Mapping[str, Platform]] = {p.name: p for p in _ALL}
+"""Every platform by name, clouds first."""
+
+PROVIDERS: Final[tuple[str, ...]] = get_args(ProviderName.__value__)
+"""Every provider name, in the order of :data:`PLATFORMS`."""
+
+CLOUDS: Final[frozenset[str]] = frozenset(p.name for p in _ALL if p.kind == "cloud")
+
+
+_RENAMED: Final = {
+    "cloudflare_record": "cloudflare_dns_record",
+    "cloudflare_worker_cron_trigger": "cloudflare_workers_cron_trigger",
+    "cloudflare_worker_domain": "cloudflare_workers_custom_domain",
+    "cloudflare_worker_route": "cloudflare_workers_route",
+    "cloudflare_worker_script": "cloudflare_workers_script",
+    "cloudflare_worker_secret": "cloudflare_workers_secret",
+    "cloudflare_workers_domain": "cloudflare_workers_custom_domain",
+}
+_RENAMED_PREFIXES: Final = (
+    ("cloudflare_access_", "cloudflare_zero_trust_access_"),
+    ("cloudflare_tunnel", "cloudflare_zero_trust_tunnel_cloudflared"),
+)
+
+
+def canonical_type(resource_type: str) -> str:
+    """Return the current name of a resource type that its provider has renamed.
+
+    Cloudflare renamed many types in version 5 of its Terraform provider
+    (``cloudflare_worker_script`` became ``cloudflare_workers_script``). Both names stand for
+    the same thing, so the catalog knows only the current one; addresses keep the name the
+    code uses.
+    """
+    renamed = _RENAMED.get(resource_type)
+    if renamed is not None:
+        return renamed
+    for old, new in _RENAMED_PREFIXES:
+        if resource_type.startswith(old):
+            return new + resource_type.removeprefix(old)
+    return resource_type
+
+
+def provider_of_type(resource_type: str) -> ProviderName | None:
+    """Return the platform a resource type belongs to, from its prefix, or ``None``."""
+    for platform in _ALL:
+        if resource_type.startswith(platform.prefixes):
+            return platform.name  # type: ignore[return-value]
+    return None
+
+
+def provider_label(provider: str) -> str:
+    """Return the name people see for ``provider``; the name itself when it is not known."""
+    platform = PLATFORMS.get(provider)
+    return provider if platform is None else platform.label

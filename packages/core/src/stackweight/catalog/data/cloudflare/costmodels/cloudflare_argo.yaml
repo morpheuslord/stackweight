@@ -1,0 +1,26 @@
+# cloudflare_argo: the monthly charge per zone when smart routing is on. Traffic above the
+# included amount is billed per GB at a rate the plans page does not state.
+type: cloudflare_argo
+provider: cloudflare
+references:
+  - https://www.cloudflare.com/plans/
+components:
+  - id: smart_routing
+    unit: month
+    quantity: "1"
+    when: "has(attrs.smart_routing) && attrs.smart_routing == 'on'"
+    price:
+      service: Zone plans
+      filters:
+        price: argo
+  - id: smart_routing_traffic
+    unit: GB
+    unit_bytes: 1000000000
+    quantity: "usage.accelerated_bytes_per_month / unit_bytes"
+    usage_keys: [accelerated_bytes_per_month]
+    skip_without_usage: true
+    when: "has(attrs.smart_routing) && attrs.smart_routing == 'on'"
+    price:
+      service: Zone plans
+      filters:
+        price: not_published

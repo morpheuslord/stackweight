@@ -1,0 +1,33 @@
+# cloudflare_d1_database: rows read, rows written and data stored. The load counts one row per
+# read or write call; a query that scans more reads more, so give rows_read_per_month when it is
+# known.
+type: cloudflare_d1_database
+provider: cloudflare
+references:
+  - https://developers.cloudflare.com/d1/platform/pricing/
+components:
+  - id: rows_read
+    unit: row
+    quantity: "usage.rows_read_per_month"
+    usage_keys: [rows_read_per_month]
+    price:
+      service: D1
+      filters:
+        price: rows_read
+  - id: rows_written
+    unit: row
+    quantity: "usage.rows_written_per_month"
+    usage_keys: [rows_written_per_month]
+    price:
+      service: D1
+      filters:
+        price: rows_written
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1000000000
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    price:
+      service: D1
+      filters:
+        price: storage

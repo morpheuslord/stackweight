@@ -57,6 +57,12 @@ BYTES_PROCESSED_KEY: Final = "bytes_processed_per_month"
 """The usage key ``via`` flows fill on the resource they pass through."""
 
 
+SENT_DIMENSION: Final = "sent_bytes_per_s"
+"""Load figure: bytes a resource sends along every data flow that starts at it."""
+FUNCTION_BYTES_DIMENSION: Final = "function_bytes_per_s"
+"""Load figure: bytes that pass between a hosting platform's network and its functions."""
+
+
 class UsageGraph(Protocol):
     """What usage mapping needs from a graph. ``StackGraph`` satisfies it."""
 
@@ -134,7 +140,9 @@ def load_figures(routing: RoutingResult) -> dict[str, dict[str, float]]:
     Each resource gets its demand dimensions (``storage_bytes`` as growth per month, every
     other one per second), ``<operation>_per_s`` for each operation it handles, and
     ``db_read_units_per_s`` and ``db_write_units_per_s`` for the request units its database
-    calls count (see :attr:`~stackweight.load.routing.RoutingResult.request_units`).
+    calls count (see :attr:`~stackweight.load.routing.RoutingResult.request_units`),
+    ``sent_bytes_per_s`` for the data flows that start at it, and ``function_bytes_per_s``
+    for the bytes its functions take in and give back.
     """
     out: dict[str, dict[str, float]] = {}
     for (address, dimension), demand in routing.demand.items():
@@ -150,6 +158,35 @@ def load_figures(routing: RoutingResult) -> dict[str, dict[str, float]]:
         out.setdefault(address, {})[f"{op}_bytes_per_s"] = moved
     for (address, op), busy in routing.call_ms.items():
         out.setdefault(address, {})[f"{op}_ms_per_s"] = busy
+    for flow in routing.flows:
+        if flow.source in out:
+            figures = out[flow.source]
+            sent = flow.bytes_per_month / SECONDS_PER_MONTH
+            figures[SENT_DIMENSION] = figures.get(SENT_DIMENSION, 0.0) + sent
+    for address, behind in _function_bytes(routing).items():
+        out.setdefault(address, {})[FUNCTION_BYTES_DIMENSION] = behind
+    return out
+
+
+def _function_bytes(routing: RoutingResult) -> dict[str, float]:
+    """Return the bytes per second that pass between a platform's network and its functions.
+
+    On a platform that serves files and runs functions behind one address, only requests that
+    call a function carry bytes to and from it: each action's bytes times its function calls
+    per request.
+    """
+    out: dict[str, float] = {}
+    for (address, op), calls in routing.op_rates.items():
+        if op != Operation.FUNCTION_INVOCATION:
+            continue
+        requests = routing.op_rates.get((address, Operation.API_REQUEST), {})
+        for name in (Operation.BYTES_IN, Operation.BYTES_OUT):
+            for action, moved in routing.op_rates.get((address, name), {}).items():
+                called = calls.get(action, 0.0)
+                asked = requests.get(action, 0.0)
+                share = min(1.0, called / asked) if asked > 0 else float(called > 0)
+                if moved * share > 0:
+                    out[address] = out.get(address, 0.0) + moved * share
     return out
 
 

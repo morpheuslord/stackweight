@@ -1,0 +1,17 @@
+# Redis Cloud resources billed as part of their subscription.
+references:
+  - https://redis.io/pricing/
+types:
+  - rediscloud_subscription_database
+  - rediscloud_active_active_subscription_database
+  - rediscloud_active_active_subscription_regions
+  - rediscloud_essentials_database
+  - rediscloud_subscription_peering
+  - rediscloud_active_active_subscription_peering
+  - rediscloud_cloud_account
+  - rediscloud_acl_role
+  - rediscloud_acl_rule
+  - rediscloud_acl_user
+  - rediscloud_private_service_connect
+  - rediscloud_private_link
+  - rediscloud_transit_gateway_attachment

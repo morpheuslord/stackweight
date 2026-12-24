@@ -1,0 +1,17 @@
+# Values the provider uses when the code leaves an attribute unset.
+- type: cloudflare_zone
+  attribute: plan
+  value: free
+  source: assumed
+  reason: the code does not name a plan; a zone subscription resource adds its own cost
+  reference: https://developers.cloudflare.com/billing/understand/
+- type: cloudflare_r2_bucket
+  attribute: storage_class
+  value: Standard
+  source: default
+  reference: https://developers.cloudflare.com/r2/buckets/storage-classes/
+- type: cloudflare_argo_smart_routing
+  attribute: value
+  value: "off"
+  source: default
+  reference: https://developers.cloudflare.com/argo-smart-routing/

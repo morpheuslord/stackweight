@@ -31,12 +31,13 @@ from pydantic import BaseModel, ConfigDict
 from stackweight.graph.build import StackGraph, known_strings
 from stackweight.models.graph import EdgeKind
 from stackweight.models.resource import Resource
+from stackweight.providers import PLATFORMS
 
 __all__ = ["GroupKind", "GroupNode", "group_tree", "security_group_hulls"]
 
 type GroupKind = Literal["provider", "region", "network", "zone", "subnet"]
 
-PROVIDER_LABELS: Final = {"aws": "AWS", "azure": "Azure", "gcp": "Google Cloud"}
+PROVIDER_LABELS: Final = {name: platform.label for name, platform in PLATFORMS.items()}
 UNKNOWN_REGION: Final = "Region not known"
 UNKNOWN_ZONE: Final = "Zone not known"
 

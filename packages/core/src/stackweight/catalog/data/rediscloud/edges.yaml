@@ -1,0 +1,3 @@
+# What belongs to what.
+- {type: rediscloud_subscription_database, attribute: subscription_id, kind: network}
+- {type: rediscloud_essentials_database, attribute: subscription_id, kind: network}

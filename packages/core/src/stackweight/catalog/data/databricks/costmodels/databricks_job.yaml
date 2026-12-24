@@ -1,0 +1,15 @@
+# databricks_job: Databricks units used by the job's runs, on top of the machines they start in
+# the cloud account.
+type: databricks_job
+provider: databricks
+references:
+  - https://www.databricks.com/product/pricing
+components:
+  - id: dbu
+    unit: DBU
+    quantity: "usage.dbu_per_month"
+    usage_keys: [dbu_per_month]
+    price:
+      service: Databricks
+      filters:
+        price: not_published

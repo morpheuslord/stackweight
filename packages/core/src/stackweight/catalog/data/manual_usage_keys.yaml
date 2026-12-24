@@ -67,3 +67,21 @@
   description: Share of viewers (0 to 1) in South America, when that is not the geography near the resource's region. Filled from the viewers setting.
 - key: lcu_hours_per_month
   description: Load balancer capacity unit hours each month, each hour billed on its largest dimension. Worked out from the hourly load profile unless given.
+- key: accelerated_bytes_per_month
+  description: Bytes sent through Argo smart routing each month.
+- key: file_stored_bytes
+  description: Average bytes of files kept in the platform's object storage over the month, apart from the database.
+- key: monthly_active_users
+  description: People who sign in at least once in the month through the platform's own sign-in.
+- key: realtime_messages_per_month
+  description: Realtime messages sent and received each month.
+- key: compute_unit_hours_per_month
+  description: Compute unit hours used each month, from the console's usage page. Without it the endpoint is taken to run all month at its smallest size.
+- key: deploys_per_month
+  description: Production deploys each month.
+- key: running_hours_per_month
+  description: Hours the warehouse runs each month; one that suspends itself when idle runs far fewer than 730.
+- key: dbu_per_month
+  description: Databricks units used each month, from the account's usage page.
+- key: dns_queries_per_month
+  description: DNS queries answered by the load balancer each month, for hostnames that are not proxied.

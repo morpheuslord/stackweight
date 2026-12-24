@@ -35,7 +35,7 @@
   provider: azure
   scope: flow
   applies_to: ["*"]
-  when: "flow.leaves_provider && flow.source_type.startsWith('azurerm_')"
+  when: "flow.leaves_provider && !flow.same_region && !flow.crosses_region && flow.source_type.startsWith('azurerm_')"
   components:
     - id: internet_egress
       unit: GB
@@ -44,11 +44,32 @@
       price:
         service: Bandwidth
         filters:
+          productName: "Rtn Preference: MGN"
           meterName: Standard Data Transfer Out
   explanation: >-
     Data sent from Azure to the internet is charged per GB in tiers after the first 100 GB
     each month. The bandwidth pricing page lists no charge for transfer between availability
     zones in one region, so inter-zone flows add nothing here.
+  reference: https://azure.microsoft.com/en-us/pricing/details/bandwidth/
+- id: azure.inter_region_transfer
+  title: Transfer to another Azure region
+  provider: azure
+  scope: flow
+  applies_to: ["*"]
+  when: "flow.crosses_region && flow.source_type.startsWith('azurerm_')"
+  components:
+    - id: inter_region_transfer
+      unit: GB
+      unit_bytes: 1073741824
+      quantity: "flow.bytes_per_month / unit_bytes"
+      price:
+        service: Bandwidth
+        filters:
+          productName: "Rtn Preference: MGN"
+          meterName: Standard Inter-Region Data Transfer
+  explanation: >-
+    Data sent to another Azure region, to a resource of this stack or to a hosted service that
+    runs there, is charged per GB by the sending region. Data coming in is free.
   reference: https://azure.microsoft.com/en-us/pricing/details/bandwidth/
 - id: azure.log_analytics_ingestion
   title: Log Analytics ingestion

@@ -1,0 +1,6 @@
+cloudflare_r2_bucket.media: {stored_bytes: 510000000000, class_a_operations_per_month: 1200000, class_b_operations_per_month: 25000000}
+cloudflare_workers_script.edge: {invocations_per_month: 30000000, cpu_ms_per_month: 90000000}
+vercel_project.web: {requests_per_month: 20000000, bytes_out_per_month: 1500000000000, invocations_per_month: 5000000, cpu_ms_per_month: 100000000, avg_duration_ms: 120, function_bytes_per_month: 50000000000}
+supabase_project.main: {stored_bytes: 28000000000, sent_bytes_per_month: 300000000000}
+neon_project.analytics: {stored_bytes: 40000000000, sent_bytes_per_month: 600000000000}
+upstash_redis_database.sessions: {commands_per_month: 60000000, stored_bytes: 3000000000, sent_bytes_per_month: 250000000000}

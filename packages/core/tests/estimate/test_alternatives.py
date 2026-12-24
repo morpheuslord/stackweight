@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from support.estimating import SimpleGraph, resource
+from support.estimating import MemoryPrices, SimpleGraph, resource
 
 from stackweight.catalog import Catalog
 from stackweight.estimate.alternatives import alternatives
@@ -32,7 +32,7 @@ def _line(address: str, component: str, usd: str | None, **extra: object) -> Lin
 def _cdn(requests: float, gb: float, lines: list[LineItem]) -> list:
     graph = SimpleGraph([resource(CDN)])
     usage = {CDN: {"requests_per_month": requests, "bytes_out_per_month": gb * GIB}}
-    return alternatives(graph, usage, lines, CATALOG)
+    return alternatives(graph, usage, lines, CATALOG, MemoryPrices())
 
 
 def test_the_cheapest_plan_that_fits_is_offered_with_its_saving() -> None:
@@ -61,11 +61,14 @@ def test_s3_gateway_endpoint_saves_the_nat_processing_of_s3_traffic() -> None:
     flow = Flow(source=api, target=bucket, via=nat, bytes_per_month=GIB)
     processing = _line(api, "data_processed", "7.5", rule_id="aws.nat_data_processing", flow=flow)
     items = [resource(nat), resource(bucket), resource(api)]
-    (offer,) = alternatives(SimpleGraph(items), {}, [processing], CATALOG)
+    (offer,) = alternatives(SimpleGraph(items), {}, [processing], CATALOG, MemoryPrices())
     assert (offer.id, offer.address, offer.saving_usd) == (
         "aws.s3_gateway_endpoint",
         nat,
         Decimal("7.5"),
     )
     endpoint = resource("aws_vpc_endpoint.s3", attrs={"service_name": "com.amazonaws.us-east-1.s3"})
-    assert alternatives(SimpleGraph([*items, endpoint]), {}, [processing], CATALOG) == []
+    assert (
+        alternatives(SimpleGraph([*items, endpoint]), {}, [processing], CATALOG, MemoryPrices())
+        == []
+    )

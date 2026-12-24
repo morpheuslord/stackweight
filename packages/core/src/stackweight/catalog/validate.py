@@ -11,6 +11,7 @@ from stackweight.catalog.content import CatalogContent, CatalogIssue, Located
 from stackweight.catalog.filters import cached_expression, filter_problem, template_sources
 from stackweight.catalog.schema import PROVIDER_PREFIXES, CostComponent
 from stackweight.expr import ExpressionError
+from stackweight.pricing.selector import PriceSelector
 
 COMPONENT_ROOTS: Final = frozenset(
     {"attrs", "usage", "unit_bytes", "region", "zone", "spec", "subnet_count"}
@@ -34,6 +35,61 @@ def validate_content(content: CatalogContent) -> list[CatalogIssue]:
     issues += _check_rules(content)
     issues += _check_usage_keys(content)
     issues += _check_allowances(content)
+    issues += _check_account_charges(content)
+    issues += _check_page_prices(content)
+    return issues
+
+
+def _check_account_charges(content: CatalogContent) -> list[CatalogIssue]:
+    issues: list[CatalogIssue] = []
+    ids = Counter((c.provider, c.item.id) for c in content.account_charges)
+    for located in content.account_charges:
+        charge = located.item
+        where = f"account charge {charge.id}"
+        if ids[(located.provider, charge.id)] > 1:
+            issues.append(CatalogIssue(located.path, f"{where} is declared more than once"))
+        for type_name in charge.applies_to:
+            issues += _type_issue(located, type_name)
+        for key, value in sorted(charge.price.filters.items()):
+            problem = filter_problem(value)
+            if problem is None and template_sources(value):
+                problem = "templates are not allowed in an account charge"
+            if problem is not None:
+                issues.append(CatalogIssue(located.path, f"{where}: filter {key}: {problem}"))
+    return issues
+
+
+NOT_PUBLISHED: Final = "not_published"
+"""The ``price`` a component names when the provider's page does not give its rate."""
+
+
+def _check_page_prices(content: CatalogContent) -> list[CatalogIssue]:
+    """Every price a page-priced provider's rule names must have a recipe on that provider."""
+    issues: list[CatalogIssue] = []
+    recipes: dict[str, set[tuple[str, str]]] = {}
+    for page in content.price_pages:
+        known = recipes.setdefault(page.provider, set())
+        for price in page.item.prices:
+            key = (page.item.service, price.sku)
+            if key in known:
+                message = f"price {price.sku} of {page.item.service} is declared more than once"
+                issues.append(CatalogIssue(page.path, message))
+            known.add(key)
+    named: list[tuple[str, str, PriceSelector]] = [
+        (m.path, m.provider, c.price) for m in content.cost_models for c in m.item.components
+    ]
+    named += [(h.path, h.provider, c.price) for h in content.hidden for c in h.item.components]
+    named += [(a.path, a.provider, a.item.price) for a in content.account_charges]
+    named += [(p.path, p.provider, p.item.price) for p in content.plans if p.item.price]
+    for path, provider, selector in named:
+        if provider not in recipes:
+            continue
+        sku = selector.filters.get("price")
+        if sku is None:
+            issues.append(CatalogIssue(path, f"{selector.service} price needs a price filter"))
+        elif sku != NOT_PUBLISHED and (selector.service, sku) not in recipes[provider]:
+            message = f"no recipe for price {sku} of {selector.service} in prices.yaml"
+            issues.append(CatalogIssue(path, message))
     return issues
 
 

@@ -1,0 +1,15 @@
+# supabase_branch: a preview branch runs its own Micro server, which compute credits do not cover.
+type: supabase_branch
+provider: supabase
+references:
+  - https://supabase.com/docs/guides/platform/manage-your-usage/branching
+components:
+  - id: compute
+    unit: hour
+    quantity: "730"
+    price:
+      service: Supabase
+      region: global
+      filters:
+        price: compute
+        size: "Micro"

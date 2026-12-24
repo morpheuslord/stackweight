@@ -34,6 +34,7 @@ from stackweight.parsers.terraform.references import Reference, find_references
 from stackweight.parsers.terraform.scope import Preevaluated, Scope
 from stackweight.parsers.terraform.syntax import Conditional
 from stackweight.parsers.terraform.variables import unknown_record_for
+from stackweight.providers import canonical_type
 
 META_ARGUMENTS = frozenset(
     {"count", "for_each", "provider", "depends_on", "lifecycle", "provisioner", "connection"}
@@ -109,7 +110,7 @@ class InstanceBuilder:
         out.resource = Resource(
             address=inst.address,
             provider=cloud,
-            type=type_,
+            type=canonical_type(type_),
             name=block.labels[1],
             mode="data" if block.kind is BlockKind.DATA else "managed",
             attributes=attrs,

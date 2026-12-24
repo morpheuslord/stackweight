@@ -1,0 +1,35 @@
+# Where Vercel publishes its Pro plan rates: one page per region, read as Markdown when prices
+# are pulled. No amount is written here.
+- url: https://vercel.com/docs/pricing/regional-pricing/{region}.md
+  reference: https://vercel.com/docs/pricing/regional-pricing
+  service: Vercel
+  regions: [arn1, bom1, cdg1, cle1, cpt1, dub1, fra1, gru1, hkg1, hnd1, iad1, icn1, kix1, lhr1, pdx1, sfo1, sin1, syd1, yul1]
+  prices:
+    - {sku: fast_data_transfer, row: Fast Data Transfer, column: On-demand, expect: per 1 GB, unit: GB, attributes: {credit: "yes"}}
+    - {sku: cdn_requests, row: CDN Requests, column: On-demand, expect: "per 1,000,000 Requests", unit: request, per: 1000000, attributes: {credit: "yes"}}
+    - {sku: fast_origin_transfer, row: Fast Origin Transfer, column: On-demand, expect: per 1 GB, unit: GB, attributes: {credit: "yes"}}
+    - {sku: active_cpu, row: Active CPU, column: On-demand, expect: per Hour, unit: CPU-hour, attributes: {credit: "yes"}}
+    - {sku: provisioned_memory, row: Provisioned Memory, column: On-demand, expect: per GB-hr, unit: GB-hour, attributes: {credit: "yes"}}
+    - {sku: private_data_transfer, row: Private Data Transfer, column: On-demand, expect: per 1 GB, unit: GB, attributes: {credit: "yes"}}
+    - {sku: blob_storage, row: Blob Storage Size, column: On-demand, expect: per GB, unit: GB-month, attributes: {credit: "yes"}}
+    - {sku: blob_simple, row: Blob Simple Operations, column: On-demand, expect: per 1M, unit: operation, per: 1000000, attributes: {credit: "yes"}}
+    - {sku: blob_advanced, row: Blob Advanced Operations, column: On-demand, expect: per 1M, unit: operation, per: 1000000, attributes: {credit: "yes"}}
+    - {sku: blob_transfer, row: Blob Data Transfer, column: On-demand, expect: per GB, unit: GB, attributes: {credit: "yes"}}
+- url: https://vercel.com/docs/functions/usage-and-pricing.md
+  reference: https://vercel.com/docs/functions/usage-and-pricing
+  service: Vercel
+  prices:
+    - {sku: invocations, row: On-demand Invocations, column: Pro, expect: per million, unit: invocation, per: 1000000, attributes: {credit: "yes"}}
+- url: https://vercel.com/docs/plans/pro-plan.md
+  reference: https://vercel.com/docs/plans/pro-plan
+  service: Vercel
+  prices:
+    - {sku: pro_plan, section: [Platform fee], phrase: "{amount}/month Pro platform fee", unit: month}
+    - {sku: pro_credit, section: [Platform fee], phrase: "{amount}/month in usage credit", unit: month}
+- url: https://vercel.com/docs/pricing/flat-rate-cdn.md
+  reference: https://vercel.com/docs/pricing/flat-rate-cdn
+  service: Vercel
+  prices:
+    - {sku: cdn_10m, section: [Flat Rate CDN tiers], phrase: "{amount}/mo | 10M | 50 TB", unit: month}
+    - {sku: cdn_50m, section: [Flat Rate CDN tiers], phrase: "{amount}/mo | 50M | 50 TB", unit: month}
+    - {sku: cdn_150m, section: [Flat Rate CDN tiers], phrase: "{amount}/mo | 150M | 50 TB", unit: month}

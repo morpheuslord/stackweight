@@ -1,0 +1,4 @@
+# What belongs to which project.
+- {type: supabase_settings, attribute: project_ref, kind: network}
+- {type: supabase_branch, attribute: parent_project_ref, kind: network}
+- {type: supabase_edge_function, attribute: project_ref, kind: network}

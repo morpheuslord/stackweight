@@ -1,0 +1,38 @@
+# Databricks objects that carry no charge of their own.
+references:
+  - https://www.databricks.com/product/pricing
+types:
+  - databricks_catalog
+  - databricks_schema
+  - databricks_sql_table
+  - databricks_volume
+  - databricks_external_location
+  - databricks_storage_credential
+  - databricks_grants
+  - databricks_grant
+  - databricks_group
+  - databricks_group_member
+  - databricks_user
+  - databricks_service_principal
+  - databricks_permissions
+  - databricks_notebook
+  - databricks_directory
+  - databricks_workspace_file
+  - databricks_repo
+  - databricks_secret
+  - databricks_secret_scope
+  - databricks_secret_acl
+  - databricks_token
+  - databricks_cluster_policy
+  - databricks_instance_pool
+  - databricks_metastore
+  - databricks_metastore_assignment
+  - databricks_mws_credentials
+  - databricks_mws_networks
+  - databricks_mws_storage_configurations
+  - databricks_mws_workspaces
+  - databricks_library
+  - databricks_dbfs_file
+  - databricks_sql_global_config
+  - databricks_workspace_conf
+  - databricks_entitlements

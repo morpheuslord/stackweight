@@ -1,6 +1,7 @@
 """``stackweight prices``: build and check price snapshot files.
 
-``fetch`` reads a provider's public price list over HTTPS and writes a snapshot file;
+``fetch`` reads a provider's public price list or pricing pages over HTTPS and writes a
+snapshot file; ``check-pages`` reads every pricing page and lists what it could not find;
 ``import`` builds a snapshot from a JSON Lines file of price rows; ``verify`` checks
 snapshot files and describes them. ``stackweight estimate --prices`` reads the snapshots.
 """
@@ -17,11 +18,13 @@ from typing import Annotated, Final
 import httpx
 import typer
 
+from stackweight.catalog import Catalog
 from stackweight.pricing.errors import PricingError
 from stackweight.pricing.fetchers.aws import AwsBulkFetcher
 from stackweight.pricing.fetchers.azure import AzureRetailFetcher
 from stackweight.pricing.fetchers.base import PriceFetcher, PriceRow, build_client
 from stackweight.pricing.fetchers.gcp import GcpCatalogFetcher
+from stackweight.pricing.fetchers.pages import PageFetcher
 from stackweight.pricing.snapshot_file import (
     SnapshotHeader,
     read_row_lines,
@@ -29,6 +32,7 @@ from stackweight.pricing.snapshot_file import (
     write_snapshot,
 )
 from stackweight.pricing.snapshot_source import snapshot_id
+from stackweight.providers import PLATFORMS, provider_label
 
 prices_app = typer.Typer(help="Fetch, import and check price snapshot files.", no_args_is_help=True)
 
@@ -41,12 +45,24 @@ SOURCES: Final = {
 }
 
 
+PAGES_SOURCE: Final = "published-pricing-pages"
+PAGE_PROVIDERS: Final = tuple(p.name for p in PLATFORMS.values() if p.prices == "pages")
+"""Platforms whose prices are read from their published pages."""
+
+
 class Provider(StrEnum):
     """Providers with a price fetcher."""
 
     AWS = "aws"
     AZURE = "azure"
     GCP = "gcp"
+    CLOUDFLARE = "cloudflare"
+    VERCEL = "vercel"
+    NETLIFY = "netlify"
+    SUPABASE = "supabase"
+    NEON = "neon"
+    MONGODBATLAS = "mongodbatlas"
+    UPSTASH = "upstash"
 
 
 OutFile = Annotated[
@@ -69,7 +85,9 @@ def make_fetcher(provider: str, client: httpx.Client) -> PriceFetcher:
         return AwsBulkFetcher(client)
     if provider == Provider.AZURE:
         return AzureRetailFetcher(client)
-    return GcpCatalogFetcher(client, os.environ.get(GCP_KEY_ENV, ""))
+    if provider == Provider.GCP:
+        return GcpCatalogFetcher(client, os.environ.get(GCP_KEY_ENV, ""))
+    return PageFetcher(provider, Catalog.load_builtin().price_pages(provider), client)
 
 
 def _write(rows: Iterator[PriceRow], out: Path, provider: str, source: str) -> SnapshotHeader:
@@ -87,16 +105,17 @@ def _write(rows: Iterator[PriceRow], out: Path, provider: str, source: str) -> S
 
 @prices_app.command("fetch")
 def fetch_cmd(
-    provider: Annotated[Provider, typer.Argument(help="aws, azure or gcp.")],
+    provider: Annotated[Provider, typer.Argument(help="A platform with published prices.")],
     out: OutFile,
     service: Annotated[
-        list[str],
+        list[str] | None,
         typer.Option(
             "--service",
             help="Service to fetch, as the provider names it (AmazonEC2, Virtual Machines, "
-            "Compute Engine). Repeat for several.",
+            "Compute Engine). Repeat for several. Needed for aws, azure and gcp; every "
+            "service of the other platforms is read when not given.",
         ),
-    ],
+    ] = None,
     region: Annotated[
         list[str] | None,
         typer.Option("--region", help="Region to keep; every region when not given. Repeat."),
@@ -106,14 +125,58 @@ def fetch_cmd(
 
     GCP needs an API key in the GCP_PRICING_API_KEY environment variable.
     """
+    name = provider.value
+    services = set(service or ())
+    if not services:
+        if name not in PAGE_PROVIDERS:
+            msg = f"name at least one --service to fetch from {name}"
+            raise typer.BadParameter(msg)
+        services = {p.service for p in Catalog.load_builtin().price_pages(name)}
     try:
         with build_client() as client:
-            fetcher = make_fetcher(provider.value, client)
-            rows = fetcher.fetch(set(service), set(region) if region else None)
-            header = _write(rows, out, provider.value, SOURCES[provider.value])
+            fetcher = make_fetcher(name, client)
+            rows = fetcher.fetch(services, set(region) if region else None)
+            header = _write(rows, out, name, SOURCES.get(name, PAGES_SOURCE))
     except PricingError as exc:
         raise _fail(str(exc)) from None
+    if isinstance(fetcher, PageFetcher):
+        for problem in fetcher.problems:
+            typer.echo(f"warning: {problem}", err=True)
     typer.echo(f"wrote {out}: {header.row_count} {provider.value} price rows")
+
+
+@prices_app.command("check-pages")
+def check_pages_cmd(
+    provider: Annotated[
+        list[Provider] | None,
+        typer.Argument(help="Platforms to check; every one with published pages by default."),
+    ] = None,
+) -> None:
+    """Read every published pricing page and list each price that could not be found.
+
+    A provider that rewrites its page breaks the recipe for a price, and costs that need it
+    then show as unknown. This finds out before a scheduled pull does.
+    """
+    chosen = [p.value for p in provider] if provider else list(PAGE_PROVIDERS)
+    catalog = Catalog.load_builtin()
+    failed = False
+    with build_client() as client:
+        for name in chosen:
+            pages = catalog.price_pages(name)
+            fetcher = PageFetcher(name, pages, client)
+            problems: list[str] = []
+            count = 0
+            try:
+                count = sum(1 for _ in fetcher.fetch({p.service for p in pages}, None))
+            except PricingError as exc:
+                problems.append(str(exc))
+            problems.extend(fetcher.problems)
+            typer.echo(f"{provider_label(name)}: {count} prices read, {len(problems)} not found")
+            for problem in problems:
+                typer.echo(f"  {problem}")
+            failed = failed or bool(problems) or count == 0
+    if failed:
+        raise typer.Exit(code=EXIT_ERROR)
 
 
 @prices_app.command("import")

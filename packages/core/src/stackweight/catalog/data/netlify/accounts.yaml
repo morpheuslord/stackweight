@@ -1,0 +1,19 @@
+# The Pro plan's monthly fee and the credits it includes, at their dollar value.
+- id: pro_plan
+  kind: fee
+  title: Pro plan
+  applies_to: [netlify_site_build_settings]
+  price: {service: Netlify, filters: {price: pro_plan}}
+  explanation: >-
+    One fee for the team, with unlimited members. The code does not say which plan the team
+    is on; the Free plan stops at its included credits.
+  reference: https://www.netlify.com/pricing/
+- id: included_credits
+  kind: credit
+  title: Pro plan included credits
+  applies_to: [netlify_site_build_settings]
+  price: {service: Netlify, filters: {price: included_credits}}
+  covers:
+    - {service: Netlify, filters: {credit: "yes"}}
+  explanation: The Pro plan includes 3,000 credits a month, which pay for the first part of the usage.
+  reference: https://www.netlify.com/pricing/

@@ -1,0 +1,31 @@
+# cloudflare_zone: the zone's plan. Requests and bandwidth through the network are not metered on
+# any plan. A Free zone costs nothing; Enterprise prices are not published.
+type: cloudflare_zone
+provider: cloudflare
+references:
+  - https://www.cloudflare.com/plans/
+components:
+  - id: pro_plan
+    unit: month
+    quantity: "1"
+    when: "attrs.plan == 'pro'"
+    price:
+      service: Zone plans
+      filters:
+        price: pro
+  - id: business_plan
+    unit: month
+    quantity: "1"
+    when: "attrs.plan == 'business'"
+    price:
+      service: Zone plans
+      filters:
+        price: business
+  - id: enterprise_plan
+    unit: month
+    quantity: "1"
+    when: "attrs.plan == 'enterprise'"
+    price:
+      service: Zone plans
+      filters:
+        price: not_published

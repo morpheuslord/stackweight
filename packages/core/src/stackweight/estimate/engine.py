@@ -9,7 +9,8 @@ component is, ``priced_with_assumptions`` when a priced component read an assume
 ``priced`` otherwise. Data sources are not resources that cost money and are left out.
 
 Hidden-cost rules (:mod:`stackweight.estimate.hidden`) then add their line items. They do
-not change resource states: a resource's state describes its own cost model. Account-wide
+not change resource states: a resource's state describes its own cost model. Plan fees
+(:mod:`stackweight.estimate.account_charges`) add one line per account. Account-wide
 tiers and free allowances (:mod:`stackweight.estimate.account`) are settled next. Commitments
 (:mod:`stackweight.estimate.commitments`) and discounts (:mod:`stackweight.estimate.settle`)
 follow as line items of their own; the range and the display-currency total come last.
@@ -29,6 +30,7 @@ from stackweight.catalog.activation import plain_attributes, plain_value, subnet
 from stackweight.catalog.expansions import cost_carrier
 from stackweight.catalog.schema import CostComponent, CostModel
 from stackweight.estimate.account import AccountPricing
+from stackweight.estimate.account_charges import account_charges
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.alternatives import alternatives
 from stackweight.estimate.commitments import commitment_components
@@ -186,14 +188,17 @@ class EstimateEngine:
             )
         )
         allowances = self._catalog.free_allowances()
-        components = AccountPricing(components, allowances).settled(adjustments.free_allowances)
+        fees, plan_credits = account_charges(graph, self._catalog, self._prices, excluded)
+        components.extend(fees)
+        account = AccountPricing(components, allowances, plan_credits)
+        components = account.settled(adjustments.free_allowances)
         components.extend(commitment_components(components, adjustments.commitments, self._prices))
         components.extend(discount_components(components, adjustments.discount_pct))
         components.sort(key=_order)
         line_items = [pc.item for pc in components]
-        offered = alternatives(graph, usage, line_items, self._catalog, excluded)
+        offered = alternatives(graph, usage, line_items, self._catalog, self._prices, excluded)
         totals = compute_totals(components)
-        usd_range = cost_range(components, adjustments, allowances)
+        usd_range = cost_range(components, adjustments, allowances, plan_credits)
         display = (
             display_total(totals.total_usd, usd_range, adjustments.display)
             if adjustments.display is not None

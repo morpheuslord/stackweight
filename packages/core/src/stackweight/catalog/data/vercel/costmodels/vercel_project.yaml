@@ -1,0 +1,65 @@
+# vercel_project: Pro plan on-demand usage in the project's function region: requests and data
+# from the network, function calls, the CPU time they use and the memory they hold while they run
+# or wait. Functions hold 2 GB, or 4 GB on the performance size.
+type: vercel_project
+provider: vercel
+references:
+  - https://vercel.com/docs/pricing/regional-pricing
+  - https://vercel.com/docs/functions/usage-and-pricing
+  - https://vercel.com/docs/functions/configuring-functions/memory
+components:
+  - id: cdn_requests
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    price:
+      service: Vercel
+      filters:
+        price: cdn_requests
+  - id: fast_data_transfer
+    unit: GB
+    unit_bytes: 1000000000
+    quantity: "usage.bytes_out_per_month / unit_bytes"
+    usage_keys: [bytes_out_per_month]
+    price:
+      service: Vercel
+      filters:
+        price: fast_data_transfer
+  - id: function_invocations
+    unit: invocation
+    quantity: "usage.invocations_per_month"
+    usage_keys: [invocations_per_month]
+    skip_without_usage: true
+    price:
+      service: Vercel
+      region: global
+      filters:
+        price: invocations
+  - id: function_active_cpu
+    unit: CPU-hour
+    quantity: "usage.cpu_ms_per_month / 3600000.0"
+    usage_keys: [cpu_ms_per_month]
+    skip_without_usage: true
+    price:
+      service: Vercel
+      filters:
+        price: active_cpu
+  - id: function_memory
+    unit: GB-hour
+    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 3600000.0 * (has(attrs.resource_config.function_default_cpu_type) && attrs.resource_config.function_default_cpu_type == 'performance' ? 4.0 : 2.0)"
+    usage_keys: [invocations_per_month, avg_duration_ms]
+    skip_without_usage: true
+    price:
+      service: Vercel
+      filters:
+        price: provisioned_memory
+  - id: fast_origin_transfer
+    unit: GB
+    unit_bytes: 1000000000
+    quantity: "usage.function_bytes_per_month / unit_bytes"
+    usage_keys: [function_bytes_per_month]
+    skip_without_usage: true
+    price:
+      service: Vercel
+      filters:
+        price: fast_origin_transfer

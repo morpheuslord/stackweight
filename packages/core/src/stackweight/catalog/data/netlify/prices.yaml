@@ -1,0 +1,12 @@
+# Where Netlify publishes its credit rates in dollars: the page's own Markdown version. No
+# amount is written here.
+- url: https://netlify.com/pricing.md
+  reference: https://www.netlify.com/pricing/
+  service: Netlify
+  prices:
+    - {sku: bandwidth, section: [Per-Feature USD Cost], row: Bandwidth, column: USD Cost, expect: per GB, unit: GB, attributes: {credit: "yes"}}
+    - {sku: requests, section: [Per-Feature USD Cost], row: Web requests, column: USD Cost, expect: per 10k requests, unit: request, per: 10000, attributes: {credit: "yes"}}
+    - {sku: compute, section: [Per-Feature USD Cost], row: Compute, column: USD Cost, expect: per GB-hour, unit: GB-hour, attributes: {credit: "yes"}}
+    - {sku: deploys, section: [Per-Feature USD Cost], row: Production deploys, column: USD Cost, expect: each, unit: deploy, attributes: {credit: "yes"}}
+    - {sku: included_credits, section: [Credits-to-USD Calculator], row: "3,000", column: USD, unit: month}
+    - {sku: pro_plan, phrase: "Pro — {amount}//month with", unit: month}

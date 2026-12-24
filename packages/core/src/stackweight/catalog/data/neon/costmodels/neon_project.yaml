@@ -1,0 +1,60 @@
+# neon_project: compute of the project's own endpoint, data stored, data sent out and restore
+# history. Without a figure for compute unit hours the endpoint is taken to run all month at its
+# smallest size, which is what a database behind a live app does; one that sleeps costs less.
+type: neon_project
+provider: neon
+references:
+  - https://neon.com/docs/introduction/plans
+components:
+  - id: compute_launch
+    unit: CU-hour
+    quantity: "has(usage.compute_unit_hours_per_month) ? usage.compute_unit_hours_per_month : attrs.min_compute_units * 730.0"
+    optional_usage_keys: [compute_unit_hours_per_month]
+    when: "attrs.plan == 'launch'"
+    price:
+      service: Neon
+      region: global
+      filters:
+        price: launch_compute
+  - id: compute_scale
+    unit: CU-hour
+    quantity: "has(usage.compute_unit_hours_per_month) ? usage.compute_unit_hours_per_month : attrs.min_compute_units * 730.0"
+    optional_usage_keys: [compute_unit_hours_per_month]
+    when: "attrs.plan == 'scale'"
+    price:
+      service: Neon
+      region: global
+      filters:
+        price: scale_compute
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1000000000
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    price:
+      service: Neon
+      region: global
+      filters:
+        price: storage
+  - id: transfer
+    unit: GB
+    unit_bytes: 1000000000
+    quantity: "usage.sent_bytes_per_month / unit_bytes"
+    usage_keys: [sent_bytes_per_month]
+    skip_without_usage: true
+    price:
+      service: Neon
+      region: global
+      filters:
+        price: transfer
+  - id: history
+    unit: GB-month
+    unit_bytes: 1000000000
+    quantity: "usage.retained_bytes / unit_bytes"
+    usage_keys: [retained_bytes]
+    skip_without_usage: true
+    price:
+      service: Neon
+      region: global
+      filters:
+        price: history

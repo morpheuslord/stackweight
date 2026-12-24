@@ -1,0 +1,13 @@
+# The code does not name the plan an organization is on.
+- type: neon_project
+  attribute: plan
+  value: launch
+  source: assumed
+  reason: the code does not name the plan; Launch is the first paid one
+  reference: https://neon.com/docs/introduction/plans
+- type: neon_endpoint
+  attribute: plan
+  value: launch
+  source: assumed
+  reason: the code does not name the plan; Launch is the first paid one
+  reference: https://neon.com/docs/introduction/plans

@@ -1,0 +1,54 @@
+# Where Cloudflare publishes its usage prices. Cloudflare has no price API; its documentation
+# is a public repository, so each page is read as Markdown when prices are pulled. No amount
+# is written here: a recipe names the table, row and column (or the sentence) that holds it.
+- url: https://raw.githubusercontent.com/cloudflare/cloudflare-docs/production/src/content/docs/r2/pricing.mdx
+  reference: https://developers.cloudflare.com/r2/pricing/
+  service: R2
+  prices:
+    - {sku: storage, section: [R2 pricing], row: Storage, column: Standard storage, expect: / GB-month, unit: GB-month, billing_step: 1, attributes: {class: Standard}}
+    - {sku: class_a, section: [R2 pricing], row: Class A Operations, column: Standard storage, expect: / million requests, unit: request, per: 1000000, billing_step: 1000000, attributes: {class: Standard}}
+    - {sku: class_b, section: [R2 pricing], row: Class B Operations, column: Standard storage, expect: / million requests, unit: request, per: 1000000, billing_step: 1000000, attributes: {class: Standard}}
+    - {sku: ia_storage, section: [R2 pricing], row: Storage, column: Infrequent Access storage, expect: / GB-month, unit: GB-month, billing_step: 1, attributes: {class: InfrequentAccess}}
+    - {sku: ia_class_a, section: [R2 pricing], row: Class A Operations, column: Infrequent Access storage, expect: / million requests, unit: request, per: 1000000, billing_step: 1000000, attributes: {class: InfrequentAccess}}
+    - {sku: ia_class_b, section: [R2 pricing], row: Class B Operations, column: Infrequent Access storage, expect: / million requests, unit: request, per: 1000000, billing_step: 1000000, attributes: {class: InfrequentAccess}}
+    - {sku: ia_retrieval, section: [R2 pricing], row: Data Retrieval, column: Infrequent Access storage, expect: / GB, unit: GB, billing_step: 1, attributes: {class: InfrequentAccess}}
+- url: https://raw.githubusercontent.com/cloudflare/cloudflare-docs/production/src/content/docs/workers/platform/pricing.mdx
+  reference: https://developers.cloudflare.com/workers/platform/pricing/
+  service: Workers
+  prices:
+    - {sku: paid_plan, phrase: "for a minimum charge of {amount} USD per month for an account", unit: month}
+    - {sku: requests, section: [Workers], row: Standard, column: Requests, after: included per month, expect: per additional million, unit: request, per: 1000000}
+    - {sku: cpu_ms, section: [Workers], row: Standard, column: CPU time, after: included per month, expect: per additional million CPU milliseconds, unit: CPU-ms, per: 1000000}
+- url: https://raw.githubusercontent.com/cloudflare/cloudflare-docs/production/src/content/partials/workers/kv_pricing.mdx
+  reference: https://developers.cloudflare.com/kv/platform/pricing/
+  service: Workers KV
+  prices:
+    - {sku: reads, row: Keys read, column: Paid plan, expect: /million, unit: request, per: 1000000}
+    - {sku: writes, row: Keys written, column: Paid plan, expect: /million, unit: request, per: 1000000}
+    - {sku: storage, row: Stored data, column: Paid plan, expect: / GB-month, unit: GB-month}
+- url: https://raw.githubusercontent.com/cloudflare/cloudflare-docs/production/src/content/partials/workers/d1-pricing.mdx
+  reference: https://developers.cloudflare.com/d1/platform/pricing/
+  service: D1
+  prices:
+    - {sku: rows_read, row: Rows read, column: Workers Paid, expect: / million rows, unit: row, per: 1000000}
+    - {sku: rows_written, row: Rows written, column: Workers Paid, expect: / million rows, unit: row, per: 1000000}
+    - {sku: storage, row: Storage, column: Workers Paid, expect: / GB-mo, unit: GB-month}
+- url: https://raw.githubusercontent.com/cloudflare/cloudflare-docs/production/src/content/partials/workers/queues_pricing.mdx
+  reference: https://developers.cloudflare.com/queues/platform/pricing/
+  service: Queues
+  prices:
+    - {sku: operations, row: Standard operations, column: Workers Paid, expect: /million operations, unit: operation, per: 1000000}
+- url: https://raw.githubusercontent.com/cloudflare/cloudflare-docs/production/src/content/docs/cloudflare-for-platforms/cloudflare-for-saas/plans.mdx
+  reference: https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/plans/
+  service: Cloudflare for SaaS
+  prices:
+    - {sku: custom_hostname, row: Price per additional hostname, column: Free, unit: hostname-month}
+- url: https://www.cloudflare.com/plans/network-cdn.md
+  reference: https://www.cloudflare.com/plans/
+  service: Zone plans
+  prices:
+    - {sku: pro, section: [Plans], row: Pro, column: Billing, after: or, expect: billed monthly, unit: month}
+    - {sku: business, section: [Plans], row: Business, column: Billing, after: or, expect: billed monthly, unit: month}
+    - {sku: load_balancing, section: [Load Balancing], phrase: "Price: Starting at {amount}/mo", unit: month}
+    - {sku: argo, section: [Smart Shield + Argo Smart Routing], phrase: "Price: Starting at {amount}/mo", unit: month}
+    - {sku: advanced_certificates, section: [Advanced Certificate Manager], phrase: "Price: {amount}/mo", unit: month}

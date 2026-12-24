@@ -1,0 +1,13 @@
+# cloudflare_custom_hostname: a customer's own hostname on Cloudflare for SaaS.
+type: cloudflare_custom_hostname
+provider: cloudflare
+references:
+  - https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/plans/
+components:
+  - id: hostname
+    unit: hostname-month
+    quantity: "1"
+    price:
+      service: Cloudflare for SaaS
+      filters:
+        price: custom_hostname

@@ -1,0 +1,15 @@
+# supabase_edge_function: calls to the function. Two million a month are included.
+type: supabase_edge_function
+provider: supabase
+references:
+  - https://supabase.com/docs/guides/platform/manage-your-usage/edge-function-invocations
+components:
+  - id: function_calls
+    unit: invocation
+    quantity: "usage.invocations_per_month"
+    usage_keys: [invocations_per_month]
+    price:
+      service: Supabase
+      region: global
+      filters:
+        price: function_calls

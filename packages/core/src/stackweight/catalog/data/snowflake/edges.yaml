@@ -1,0 +1,3 @@
+# What belongs to what.
+- {type: snowflake_schema, attribute: database, kind: network}
+- {type: snowflake_table, attribute: database, kind: network}

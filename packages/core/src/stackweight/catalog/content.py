@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from stackweight.catalog.schema import (
+    AccountCharge,
     CostModel,
     DataSourceAssumption,
     DefaultRule,
@@ -17,6 +18,7 @@ from stackweight.catalog.schema import (
     ManualUsageKey,
     UsageMapping,
 )
+from stackweight.pricing.pages import PricePage
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,4 +58,6 @@ class CatalogContent:
     allowances: list[Located[FreeAllowance]] = field(default_factory=list)
     manual_keys: list[Located[ManualUsageKey]] = field(default_factory=list)
     plans: list[Located[FlatRatePlan]] = field(default_factory=list)
+    account_charges: list[Located[AccountCharge]] = field(default_factory=list)
+    price_pages: list[Located[PricePage]] = field(default_factory=list)
     issues: list[CatalogIssue] = field(default_factory=list)

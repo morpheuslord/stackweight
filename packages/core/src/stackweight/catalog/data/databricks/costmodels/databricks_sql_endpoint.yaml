@@ -1,0 +1,17 @@
+# databricks_sql_endpoint: Databricks units (DBU): the size's units per hour for the hours the
+# warehouse runs. The price of a unit depends on the warehouse type, plan, cloud and region and is
+# not published in a form a program can read. Give the price in the load definitions to get a
+# cost. Classic and Pro warehouses also run machines in the cloud account.
+type: databricks_sql_endpoint
+provider: databricks
+references:
+  - https://www.databricks.com/product/pricing/databricks-sql
+components:
+  - id: dbu
+    unit: DBU
+    quantity: "usage.running_hours_per_month * attrs.units_per_hour"
+    usage_keys: [running_hours_per_month]
+    price:
+      service: Databricks
+      filters:
+        price: not_published

@@ -7,9 +7,20 @@ Do not edit it by hand.
 
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
-| AWS | 39 | 69 | 13 | 3 |
-| Azure | 21 | 27 | 4 | 6 |
+| AWS | 39 | 69 | 15 | 3 |
+| Azure | 21 | 27 | 5 | 6 |
 | Google Cloud | 18 | 20 | 4 | 2 |
+| Cloudflare | 13 | 90 | 0 | 0 |
+| Vercel | 2 | 27 | 0 | 0 |
+| Netlify | 1 | 10 | 0 | 0 |
+| Supabase | 3 | 4 | 0 | 0 |
+| Neon | 2 | 7 | 0 | 0 |
+| MongoDB Atlas | 3 | 23 | 1 | 0 |
+| Upstash | 1 | 1 | 0 | 0 |
+| Redis Cloud | 3 | 13 | 0 | 0 |
+| Snowflake | 2 | 33 | 0 | 0 |
+| Databricks | 3 | 34 | 0 | 0 |
+| Outside services | 0 | 0 | 0 | 0 |
 
 ## AWS
 
@@ -229,6 +240,366 @@ Free types (no charge of their own):
 - `google_storage_bucket_iam_binding`
 - `google_storage_bucket_iam_member`
 
+## Cloudflare
+
+| Type | Priced parts | Based on Infracost |
+|---|---|---|
+| `cloudflare_argo` | `smart_routing` (fixed), `smart_routing_traffic` (usage) | no |
+| `cloudflare_argo_smart_routing` | `smart_routing` (fixed), `smart_routing_traffic` (usage) | no |
+| `cloudflare_certificate_pack` | `advanced_certificates` (fixed) | no |
+| `cloudflare_custom_hostname` | `hostname` (fixed) | no |
+| `cloudflare_d1_database` | `rows_read` (usage), `rows_written` (usage), `storage` (usage) | no |
+| `cloudflare_load_balancer` | `dns_queries` (usage) | no |
+| `cloudflare_pages_project` | `function_requests` (usage), `function_cpu_time` (usage) | no |
+| `cloudflare_queue` | `operations` (usage) | no |
+| `cloudflare_r2_bucket` | `storage` (usage), `class_a_operations` (usage), `class_b_operations` (usage), `infrequent_storage` (usage), `infrequent_class_a_operations` (usage), `infrequent_class_b_operations` (usage), `infrequent_retrieval` (usage) | no |
+| `cloudflare_workers_kv_namespace` | `reads` (usage), `writes` (usage), `storage` (usage) | no |
+| `cloudflare_workers_script` | `requests` (usage), `cpu_time` (usage) | no |
+| `cloudflare_zone` | `pro_plan` (fixed), `business_plan` (fixed), `enterprise_plan` (fixed) | no |
+| `cloudflare_zone_subscription` | `pro_plan` (fixed), `business_plan` (fixed), `enterprise_plan` (fixed) | no |
+
+Free types (no charge of their own):
+
+- `cloudflare_account`
+- `cloudflare_account_member`
+- `cloudflare_account_token`
+- `cloudflare_api_shield`
+- `cloudflare_api_token`
+- `cloudflare_argo_tiered_caching`
+- `cloudflare_authenticated_origin_pulls`
+- `cloudflare_authenticated_origin_pulls_certificate`
+- `cloudflare_authenticated_origin_pulls_settings`
+- `cloudflare_bot_management`
+- `cloudflare_custom_hostname_fallback_origin`
+- `cloudflare_custom_pages`
+- `cloudflare_custom_ssl`
+- `cloudflare_dns_record`
+- `cloudflare_dns_zone_transfers_tsig`
+- `cloudflare_email_routing_address`
+- `cloudflare_email_routing_catch_all`
+- `cloudflare_email_routing_dns`
+- `cloudflare_email_routing_rule`
+- `cloudflare_email_routing_settings`
+- `cloudflare_filter`
+- `cloudflare_firewall_rule`
+- `cloudflare_healthcheck`
+- `cloudflare_hostname_tls_setting`
+- `cloudflare_hyperdrive_config`
+- `cloudflare_leaked_credential_check`
+- `cloudflare_list`
+- `cloudflare_list_item`
+- `cloudflare_load_balancer_monitor`
+- `cloudflare_load_balancer_pool`
+- `cloudflare_logpull_retention`
+- `cloudflare_managed_transforms`
+- `cloudflare_mtls_certificate`
+- `cloudflare_notification_policy`
+- `cloudflare_notification_policy_webhooks`
+- `cloudflare_observatory_scheduled_test`
+- `cloudflare_origin_ca_certificate`
+- `cloudflare_page_rule`
+- `cloudflare_pages_domain`
+- `cloudflare_queue_consumer`
+- `cloudflare_r2_bucket_cors`
+- `cloudflare_r2_bucket_event_notification`
+- `cloudflare_r2_bucket_lifecycle`
+- `cloudflare_r2_bucket_lock`
+- `cloudflare_r2_bucket_sippy`
+- `cloudflare_r2_custom_domain`
+- `cloudflare_r2_managed_domain`
+- `cloudflare_regional_hostname`
+- `cloudflare_ruleset`
+- `cloudflare_snippet`
+- `cloudflare_snippet_rules`
+- `cloudflare_tiered_cache`
+- `cloudflare_total_tls`
+- `cloudflare_turnstile_widget`
+- `cloudflare_universal_ssl_setting`
+- `cloudflare_url_normalization_settings`
+- `cloudflare_user`
+- `cloudflare_user_agent_blocking_rule`
+- `cloudflare_web_analytics_rule`
+- `cloudflare_web_analytics_site`
+- `cloudflare_worker`
+- `cloudflare_worker_version`
+- `cloudflare_workers_cron_trigger`
+- `cloudflare_workers_custom_domain`
+- `cloudflare_workers_deployment`
+- `cloudflare_workers_kv`
+- `cloudflare_workers_route`
+- `cloudflare_workers_script_subdomain`
+- `cloudflare_workers_secret`
+- `cloudflare_zero_trust_access_application`
+- `cloudflare_zero_trust_access_group`
+- `cloudflare_zero_trust_access_identity_provider`
+- `cloudflare_zero_trust_access_mtls_certificate`
+- `cloudflare_zero_trust_access_mtls_hostname_settings`
+- `cloudflare_zero_trust_access_policy`
+- `cloudflare_zero_trust_access_service_token`
+- `cloudflare_zero_trust_access_short_lived_certificate`
+- `cloudflare_zero_trust_gateway_policy`
+- `cloudflare_zero_trust_list`
+- `cloudflare_zero_trust_organization`
+- `cloudflare_zero_trust_tunnel_cloudflared`
+- `cloudflare_zero_trust_tunnel_cloudflared_config`
+- `cloudflare_zero_trust_tunnel_cloudflared_route`
+- `cloudflare_zero_trust_tunnel_cloudflared_virtual_network`
+- `cloudflare_zone_cache_variants`
+- `cloudflare_zone_dnssec`
+- `cloudflare_zone_hold`
+- `cloudflare_zone_lockdown`
+- `cloudflare_zone_setting`
+- `cloudflare_zone_settings_override`
+
+## Vercel
+
+| Type | Priced parts | Based on Infracost |
+|---|---|---|
+| `vercel_blob_store` | `storage` (usage), `simple_operations` (usage), `advanced_operations` (usage), `data_transfer` (usage) | no |
+| `vercel_project` | `cdn_requests` (usage), `fast_data_transfer` (usage), `function_invocations` (usage), `function_active_cpu` (usage), `function_memory` (usage), `fast_origin_transfer` (usage) | no |
+
+Free types (no charge of their own):
+
+- `vercel_access_group`
+- `vercel_access_group_project`
+- `vercel_alias`
+- `vercel_attack_challenge_mode`
+- `vercel_custom_certificate`
+- `vercel_custom_environment`
+- `vercel_deployment`
+- `vercel_dns_record`
+- `vercel_edge_config`
+- `vercel_edge_config_item`
+- `vercel_edge_config_schema`
+- `vercel_edge_config_token`
+- `vercel_endpoint_verification`
+- `vercel_firewall_bypass`
+- `vercel_firewall_config`
+- `vercel_integration_project_access`
+- `vercel_project_crons`
+- `vercel_project_deployment_retention`
+- `vercel_project_domain`
+- `vercel_project_environment_variable`
+- `vercel_project_environment_variables`
+- `vercel_project_members`
+- `vercel_project_rolling_release`
+- `vercel_shared_environment_variable`
+- `vercel_shared_environment_variable_project_link`
+- `vercel_team_config`
+- `vercel_webhook`
+
+## Netlify
+
+| Type | Priced parts | Based on Infracost |
+|---|---|---|
+| `netlify_site_build_settings` | `requests` (usage), `bandwidth` (usage), `function_compute` (usage), `deploys` (usage) | no |
+
+Free types (no charge of their own):
+
+- `netlify_deploy_key`
+- `netlify_dns_record`
+- `netlify_dns_zone`
+- `netlify_environment_variable`
+- `netlify_log_drain`
+- `netlify_site_collaboration_tools`
+- `netlify_site_domain_settings`
+- `netlify_site_firewall_traffic_rules`
+- `netlify_team_firewall_traffic_rules`
+- `netlify_waf_policy`
+
+## Supabase
+
+| Type | Priced parts | Based on Infracost |
+|---|---|---|
+| `supabase_branch` | `compute` (fixed) | no |
+| `supabase_edge_function` | `function_calls` (usage) | no |
+| `supabase_project` | `compute` (fixed), `disk` (usage), `egress` (usage), `file_storage` (usage), `active_users` (usage), `function_calls` (usage), `realtime_messages` (usage) | no |
+
+Free types (no charge of their own):
+
+- `supabase_apikey`
+- `supabase_edge_function_secrets`
+- `supabase_network_restrictions`
+- `supabase_settings`
+
+## Neon
+
+| Type | Priced parts | Based on Infracost |
+|---|---|---|
+| `neon_endpoint` | `compute_launch` (usage), `compute_scale` (usage) | no |
+| `neon_project` | `compute_launch` (usage), `compute_scale` (usage), `storage` (usage), `transfer` (usage), `history` (usage) | no |
+
+Free types (no charge of their own):
+
+- `neon_api_key`
+- `neon_branch`
+- `neon_database`
+- `neon_project_permission`
+- `neon_role`
+- `neon_vpc_endpoint_assignment`
+- `neon_vpc_endpoint_restriction`
+
+## MongoDB Atlas
+
+| Type | Priced parts | Based on Infracost |
+|---|---|---|
+| `mongodbatlas_advanced_cluster` | `nodes_aws` (fixed), `nodes_azure` (fixed), `nodes_gcp` (fixed), `extra_storage` (fixed), `flex_0_ops` (usage), `flex_100_ops` (usage), `flex_200_ops` (usage), `flex_300_ops` (usage), `flex_400_ops` (usage) | no |
+| `mongodbatlas_cluster` | `nodes_aws` (fixed), `nodes_azure` (fixed), `nodes_gcp` (fixed), `extra_storage` (fixed), `flex_0_ops` (usage), `flex_100_ops` (usage), `flex_200_ops` (usage), `flex_300_ops` (usage), `flex_400_ops` (usage) | no |
+| `mongodbatlas_flex_cluster` | `flex_0_ops` (usage), `flex_100_ops` (usage), `flex_200_ops` (usage), `flex_300_ops` (usage), `flex_400_ops` (usage) | no |
+
+Free types (no charge of their own):
+
+- `mongodbatlas_access_list_api_key`
+- `mongodbatlas_alert_configuration`
+- `mongodbatlas_api_key`
+- `mongodbatlas_cloud_backup_schedule`
+- `mongodbatlas_cloud_provider_access_authorization`
+- `mongodbatlas_cloud_provider_access_setup`
+- `mongodbatlas_custom_db_role`
+- `mongodbatlas_database_user`
+- `mongodbatlas_encryption_at_rest`
+- `mongodbatlas_event_trigger`
+- `mongodbatlas_maintenance_window`
+- `mongodbatlas_network_container`
+- `mongodbatlas_network_peering`
+- `mongodbatlas_organization`
+- `mongodbatlas_project`
+- `mongodbatlas_project_api_key`
+- `mongodbatlas_project_ip_access_list`
+- `mongodbatlas_project_service_account`
+- `mongodbatlas_resource_policy`
+- `mongodbatlas_search_index`
+- `mongodbatlas_service_account`
+- `mongodbatlas_team`
+- `mongodbatlas_team_project_assignment`
+
+## Upstash
+
+| Type | Priced parts | Based on Infracost |
+|---|---|---|
+| `upstash_redis_database` | `commands` (usage), `storage` (usage), `bandwidth` (usage), `fixed_plan` (fixed), `fixed_read_regions` (fixed) | no |
+
+Free types (no charge of their own):
+
+- `upstash_team`
+
+## Redis Cloud
+
+| Type | Priced parts | Based on Infracost |
+|---|---|---|
+| `rediscloud_active_active_subscription` | `subscription` (fixed) | no |
+| `rediscloud_essentials_subscription` | `subscription` (fixed) | no |
+| `rediscloud_subscription` | `subscription` (fixed) | no |
+
+Free types (no charge of their own):
+
+- `rediscloud_acl_role`
+- `rediscloud_acl_rule`
+- `rediscloud_acl_user`
+- `rediscloud_active_active_subscription_database`
+- `rediscloud_active_active_subscription_peering`
+- `rediscloud_active_active_subscription_regions`
+- `rediscloud_cloud_account`
+- `rediscloud_essentials_database`
+- `rediscloud_private_link`
+- `rediscloud_private_service_connect`
+- `rediscloud_subscription_database`
+- `rediscloud_subscription_peering`
+- `rediscloud_transit_gateway_attachment`
+
+## Snowflake
+
+| Type | Priced parts | Based on Infracost |
+|---|---|---|
+| `snowflake_database` | `storage` (usage) | no |
+| `snowflake_warehouse` | `credits` (usage) | no |
+
+Free types (no charge of their own):
+
+- `snowflake_account_role`
+- `snowflake_api_authentication_integration`
+- `snowflake_database_role`
+- `snowflake_file_format`
+- `snowflake_function_sql`
+- `snowflake_grant_account_role`
+- `snowflake_grant_database_role`
+- `snowflake_grant_ownership`
+- `snowflake_grant_privileges_to_account_role`
+- `snowflake_grant_privileges_to_database_role`
+- `snowflake_grant_privileges_to_share`
+- `snowflake_legacy_service_user`
+- `snowflake_masking_policy`
+- `snowflake_materialized_view_grant`
+- `snowflake_network_policy`
+- `snowflake_network_rule`
+- `snowflake_procedure_sql`
+- `snowflake_resource_monitor`
+- `snowflake_row_access_policy`
+- `snowflake_saml2_integration`
+- `snowflake_schema`
+- `snowflake_secondary_database`
+- `snowflake_secure_view`
+- `snowflake_sequence`
+- `snowflake_service_user`
+- `snowflake_share`
+- `snowflake_stage`
+- `snowflake_storage_integration`
+- `snowflake_stream`
+- `snowflake_table`
+- `snowflake_tag`
+- `snowflake_user`
+- `snowflake_view`
+
+## Databricks
+
+| Type | Priced parts | Based on Infracost |
+|---|---|---|
+| `databricks_cluster` | `dbu` (usage) | no |
+| `databricks_job` | `dbu` (usage) | no |
+| `databricks_sql_endpoint` | `dbu` (usage) | no |
+
+Free types (no charge of their own):
+
+- `databricks_catalog`
+- `databricks_cluster_policy`
+- `databricks_dbfs_file`
+- `databricks_directory`
+- `databricks_entitlements`
+- `databricks_external_location`
+- `databricks_grant`
+- `databricks_grants`
+- `databricks_group`
+- `databricks_group_member`
+- `databricks_instance_pool`
+- `databricks_library`
+- `databricks_metastore`
+- `databricks_metastore_assignment`
+- `databricks_mws_credentials`
+- `databricks_mws_networks`
+- `databricks_mws_storage_configurations`
+- `databricks_mws_workspaces`
+- `databricks_notebook`
+- `databricks_permissions`
+- `databricks_repo`
+- `databricks_schema`
+- `databricks_secret`
+- `databricks_secret_acl`
+- `databricks_secret_scope`
+- `databricks_service_principal`
+- `databricks_sql_global_config`
+- `databricks_sql_table`
+- `databricks_storage_credential`
+- `databricks_token`
+- `databricks_user`
+- `databricks_volume`
+- `databricks_workspace_conf`
+- `databricks_workspace_file`
+
+## Outside services
+
+| Type | Priced parts | Based on Infracost |
+|---|---|---|
+
 ## Hidden-cost rules
 
 | Rule | Scope | Applies to | What it catches |
@@ -238,6 +609,7 @@ Free types (no charge of their own):
 | `aws.ebs_root_volumes` | resource | `aws_instance` | Every instance has an EBS root volume that is charged like any other volume, even when the code never declares it. |
 | `aws.ebs_snapshots` | resource | `aws_backup_plan`, `aws_dlm_lifecycle_policy` | Backup plans and lifecycle policies keep EBS snapshots, which are charged per GB-month of changed blocks stored. |
 | `aws.eks_extended_support` | resource | `aws_eks_cluster` | An EKS cluster on a Kubernetes version past standard support pays the extended support rate for its control plane, several times the standard rate. |
+| `aws.inter_region_transfer` | flow | `*` | Data sent to another AWS region, to a resource of this stack or to a hosted service that runs there, is charged per GB by the pair of regions. Data coming in is free. |
 | `aws.internet_egress` | flow | `*` | Data sent from AWS to the internet is charged per GB in tiers. CloudFront's data out is priced by its own cost model. |
 | `aws.kms_keys` | resource | `aws_kms_key` | Each customer managed key also charges for requests, including the encrypt and decrypt calls that other services such as S3 and EBS make on your behalf. |
 | `aws.lb_capacity_units` | resource | `aws_lb` | Load balancers charge per capacity unit hour on top of their hourly charge. Each hour is billed on the largest of new connections, active connections, data processed and (for application load balancers) rule evaluations, divided by what one unit covers. The estimate works out each hour of the day's load profile and adds them up, so a sharp evening peak costs more than the monthly average would show. |
@@ -245,15 +617,18 @@ Free types (no charge of their own):
 | `aws.public_ipv4` | resource | `aws_instance`, `aws_lb` | AWS charges by the hour for every public IPv4 address. An instance launched with a public address and each zone node of an internet-facing load balancer hold one. Elastic IPs are priced by their own cost model, so a NAT gateway's address is counted there. |
 | `aws.rds_extended_support` | resource | `aws_db_instance`, `aws_rds_cluster_instance` | RDS and Aurora charge per vCPU hour for an engine major version past the end of standard support. The rate shown is the one for the first two years; it rises in the third. |
 | `aws.rds_managed_secret` | resource | `aws_db_instance`, `aws_rds_cluster` | With manage_master_user_password, RDS keeps the master password in a Secrets Manager secret that it creates and rotates. The secret is charged by the month like any other. |
+| `aws.regional_public_transfer` | flow | `*` | The service at the other end runs in AWS in the same region, so data over public addresses is charged at the regional rate in each direction instead of as internet egress. A private endpoint or peering, where the service offers one, changes this charge. |
 | `aws.secrets_manager` | resource | `aws_secretsmanager_secret` | Secrets Manager charges for API calls in addition to the monthly fee per secret. Applications that read a secret on every request can make this the larger charge. |
 | `azure.bandwidth_egress` | flow | `*` | Data sent from Azure to the internet is charged per GB in tiers after the first 100 GB each month. The bandwidth pricing page lists no charge for transfer between availability zones in one region, so inter-zone flows add nothing here. |
+| `azure.inter_region_transfer` | flow | `*` | Data sent to another Azure region, to a resource of this stack or to a hosted service that runs there, is charged per GB by the sending region. Data coming in is free. |
 | `azure.log_analytics_ingestion` | resource | `azurerm_monitor_diagnostic_setting` | A diagnostic setting that sends logs or metrics to a Log Analytics workspace is charged per GB ingested by the workspace, on top of the resource it watches. |
 | `azure.managed_disk_os` | resource | `azurerm_linux_virtual_machine`, `azurerm_windows_virtual_machine`, `azurerm_linux_virtual_machine_scale_set` | Every virtual machine and scale set instance has a managed OS disk, billed at the size tier that holds it, even when the code declares no azurerm_managed_disk. |
 | `azure.public_ip` | resource | `azurerm_kubernetes_cluster`, `azurerm_linux_virtual_machine_scale_set` | Standard public IP addresses are charged by the hour. AKS creates one for the outbound load balancer unless another outbound type is set, and a scale set with a public IP configuration gives every instance its own address. Addresses declared as azurerm_public_ip are priced by their own cost model. |
 | `gcp.boot_disks` | resource | `google_compute_instance` | Every instance has a boot persistent disk, charged per GiB-month by disk type, even when the code declares no google_compute_disk. |
 | `gcp.cloud_logging_ingestion` | resource | `google_container_cluster`, `google_cloud_run_v2_service`, `google_cloudfunctions2_function`, `google_compute_instance` | Cloud Logging charges per GiB of logs stored above the free allotment each project gets per month. GKE clusters, Cloud Run services, functions and instances with the Ops Agent write logs by default. The free allotment is shared by the whole project. |
-| `gcp.egress` | flow | `*` | Google Cloud charges per GiB for data sent to the internet and for data between zones in the same region. |
+| `gcp.egress` | flow | `*` | Google Cloud charges per GiB for data sent to the internet, between regions and between zones in the same region. A hosted service in the same region is reached at the inter-zone rate. The rate to another region depends on the pair of regions; the estimate uses the lowest one listed from the sending region and names the others as alternatives. |
 | `gcp.external_ip` | resource | `google_compute_instance` | An access_config block without nat_ip gives the instance an ephemeral external IPv4 address, which is charged by the hour like a static one. Static addresses (google_compute_address) are priced by their own cost model. Forwarding rule addresses are covered by the forwarding rule's charge. |
+| `mongodbatlas.data_transfer` | flow | `mongodbatlas_advanced_cluster`, `mongodbatlas_cluster` | Atlas passes on the cloud's transfer charge for data its clusters send: least inside the region, more to another region and most to the internet. The page gives a range; the estimate uses the top of the range inside a region and the lowest rate elsewhere, which is the rate for United States regions. |
 
 ## Expansion rules
 
@@ -436,6 +811,40 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `azurerm_storage_account` | `write_operations` | Storage | meterName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} Write Operations; productName = General Block Blob v2; skuName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} |
 | `azurerm_storage_account` | `read_operations` | Storage | meterName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} Read Operations; productName = General Block Blob v2; skuName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} |
 | `azurerm_windows_virtual_machine` | `vm_hours` | Virtual Machines | armSkuName = ${attrs.size}; meterName_not_contains = Low Priority; productName_contains = Windows; skuName_not_contains = Spot |
+| `cloudflare_argo` | `smart_routing` | Zone plans | price = argo |
+| `cloudflare_argo` | `smart_routing_traffic` | Zone plans | price = not_published |
+| `cloudflare_argo_smart_routing` | `smart_routing` | Zone plans | price = argo |
+| `cloudflare_argo_smart_routing` | `smart_routing_traffic` | Zone plans | price = not_published |
+| `cloudflare_certificate_pack` | `advanced_certificates` | Zone plans | price = advanced_certificates |
+| `cloudflare_custom_hostname` | `hostname` | Cloudflare for SaaS | price = custom_hostname |
+| `cloudflare_d1_database` | `rows_read` | D1 | price = rows_read |
+| `cloudflare_d1_database` | `rows_written` | D1 | price = rows_written |
+| `cloudflare_d1_database` | `storage` | D1 | price = storage |
+| `cloudflare_load_balancer` | `dns_queries` | Zone plans | price = not_published |
+| `cloudflare_pages_project` | `function_requests` | Workers | price = requests |
+| `cloudflare_pages_project` | `function_cpu_time` | Workers | price = cpu_ms |
+| `cloudflare_queue` | `operations` | Queues | price = operations |
+| `cloudflare_r2_bucket` | `storage` | R2 | price = storage |
+| `cloudflare_r2_bucket` | `class_a_operations` | R2 | price = class_a |
+| `cloudflare_r2_bucket` | `class_b_operations` | R2 | price = class_b |
+| `cloudflare_r2_bucket` | `infrequent_storage` | R2 | price = ia_storage |
+| `cloudflare_r2_bucket` | `infrequent_class_a_operations` | R2 | price = ia_class_a |
+| `cloudflare_r2_bucket` | `infrequent_class_b_operations` | R2 | price = ia_class_b |
+| `cloudflare_r2_bucket` | `infrequent_retrieval` | R2 | price = ia_retrieval |
+| `cloudflare_workers_kv_namespace` | `reads` | Workers KV | price = reads |
+| `cloudflare_workers_kv_namespace` | `writes` | Workers KV | price = writes |
+| `cloudflare_workers_kv_namespace` | `storage` | Workers KV | price = storage |
+| `cloudflare_workers_script` | `requests` | Workers | price = requests |
+| `cloudflare_workers_script` | `cpu_time` | Workers | price = cpu_ms |
+| `cloudflare_zone` | `pro_plan` | Zone plans | price = pro |
+| `cloudflare_zone` | `business_plan` | Zone plans | price = business |
+| `cloudflare_zone` | `enterprise_plan` | Zone plans | price = not_published |
+| `cloudflare_zone_subscription` | `pro_plan` | Zone plans | price = pro |
+| `cloudflare_zone_subscription` | `business_plan` | Zone plans | price = business |
+| `cloudflare_zone_subscription` | `enterprise_plan` | Zone plans | price = not_published |
+| `databricks_cluster` | `dbu` | Databricks | price = not_published |
+| `databricks_job` | `dbu` | Databricks | price = not_published |
+| `databricks_sql_endpoint` | `dbu` | Databricks | price = not_published |
 | `google_cloud_run_v2_service` | `requests` | Cloud Run | description_contains = Requests; usage_type = OnDemand |
 | `google_cloud_run_v2_service` | `vcpu_seconds` | Cloud Run | description_contains = CPU Allocation Time; usage_type = OnDemand |
 | `google_cloud_run_v2_service` | `memory_seconds` | Cloud Run | description_contains = Memory Allocation Time; usage_type = OnDemand |
@@ -474,6 +883,69 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `google_storage_bucket` | `storage` | Cloud Storage | resource_family = Storage; resource_group = ${attrs.storage_class == 'NEARLINE' ? 'NearlineStorage' : (attrs.storage_class == 'COLDLINE' ? 'ColdlineStorage' : (attrs.storage_class == 'ARCHIVE' ? 'ArchiveStorage' : (attrs.location in ['US', 'EU', 'ASIA'] ? 'MultiRegionalStorage' : 'RegionalStorage')))}; usage_type = OnDemand |
 | `google_storage_bucket` | `class_a_operations` | Cloud Storage | description_contains = Class A Operations; description_prefix = ${attrs.storage_class == 'NEARLINE' ? 'Nearline' : (attrs.storage_class == 'COLDLINE' ? 'Coldline' : (attrs.storage_class == 'ARCHIVE' ? 'Archive' : 'Standard'))}; usage_type = OnDemand |
 | `google_storage_bucket` | `class_b_operations` | Cloud Storage | description_contains = Class B Operations; description_prefix = ${attrs.storage_class == 'NEARLINE' ? 'Nearline' : (attrs.storage_class == 'COLDLINE' ? 'Coldline' : (attrs.storage_class == 'ARCHIVE' ? 'Archive' : 'Standard'))}; usage_type = OnDemand |
+| `mongodbatlas_advanced_cluster` | `nodes_aws` | Atlas on AWS | price = dedicated; tier = ${attrs.instance_size} |
+| `mongodbatlas_advanced_cluster` | `nodes_azure` | Atlas on Azure | price = dedicated; tier = ${attrs.instance_size} |
+| `mongodbatlas_advanced_cluster` | `nodes_gcp` | Atlas on Google Cloud | price = dedicated; tier = ${attrs.instance_size} |
+| `mongodbatlas_advanced_cluster` | `extra_storage` | Atlas on AWS | price = not_published |
+| `mongodbatlas_advanced_cluster` | `flex_0_ops` | Atlas Flex | operations_prefix = 0 - 100; price = flex |
+| `mongodbatlas_advanced_cluster` | `flex_100_ops` | Atlas Flex | operations_prefix = 100 - 200; price = flex |
+| `mongodbatlas_advanced_cluster` | `flex_200_ops` | Atlas Flex | operations_prefix = 200 - 300; price = flex |
+| `mongodbatlas_advanced_cluster` | `flex_300_ops` | Atlas Flex | operations_prefix = 300 - 400; price = flex |
+| `mongodbatlas_advanced_cluster` | `flex_400_ops` | Atlas Flex | operations_prefix = 400 - 500; price = flex |
+| `mongodbatlas_cluster` | `nodes_aws` | Atlas on AWS | price = dedicated; tier = ${attrs.instance_size} |
+| `mongodbatlas_cluster` | `nodes_azure` | Atlas on Azure | price = dedicated; tier = ${attrs.instance_size} |
+| `mongodbatlas_cluster` | `nodes_gcp` | Atlas on Google Cloud | price = dedicated; tier = ${attrs.instance_size} |
+| `mongodbatlas_cluster` | `extra_storage` | Atlas on AWS | price = not_published |
+| `mongodbatlas_cluster` | `flex_0_ops` | Atlas Flex | operations_prefix = 0 - 100; price = flex |
+| `mongodbatlas_cluster` | `flex_100_ops` | Atlas Flex | operations_prefix = 100 - 200; price = flex |
+| `mongodbatlas_cluster` | `flex_200_ops` | Atlas Flex | operations_prefix = 200 - 300; price = flex |
+| `mongodbatlas_cluster` | `flex_300_ops` | Atlas Flex | operations_prefix = 300 - 400; price = flex |
+| `mongodbatlas_cluster` | `flex_400_ops` | Atlas Flex | operations_prefix = 400 - 500; price = flex |
+| `mongodbatlas_flex_cluster` | `flex_0_ops` | Atlas Flex | operations_prefix = 0 - 100; price = flex |
+| `mongodbatlas_flex_cluster` | `flex_100_ops` | Atlas Flex | operations_prefix = 100 - 200; price = flex |
+| `mongodbatlas_flex_cluster` | `flex_200_ops` | Atlas Flex | operations_prefix = 200 - 300; price = flex |
+| `mongodbatlas_flex_cluster` | `flex_300_ops` | Atlas Flex | operations_prefix = 300 - 400; price = flex |
+| `mongodbatlas_flex_cluster` | `flex_400_ops` | Atlas Flex | operations_prefix = 400 - 500; price = flex |
+| `neon_endpoint` | `compute_launch` | Neon | price = launch_compute |
+| `neon_endpoint` | `compute_scale` | Neon | price = scale_compute |
+| `neon_project` | `compute_launch` | Neon | price = launch_compute |
+| `neon_project` | `compute_scale` | Neon | price = scale_compute |
+| `neon_project` | `storage` | Neon | price = storage |
+| `neon_project` | `transfer` | Neon | price = transfer |
+| `neon_project` | `history` | Neon | price = history |
+| `netlify_site_build_settings` | `requests` | Netlify | price = requests |
+| `netlify_site_build_settings` | `bandwidth` | Netlify | price = bandwidth |
+| `netlify_site_build_settings` | `function_compute` | Netlify | price = compute |
+| `netlify_site_build_settings` | `deploys` | Netlify | price = deploys |
+| `rediscloud_active_active_subscription` | `subscription` | Redis Cloud | price = not_published |
+| `rediscloud_essentials_subscription` | `subscription` | Redis Cloud | price = not_published |
+| `rediscloud_subscription` | `subscription` | Redis Cloud | price = not_published |
+| `snowflake_database` | `storage` | Snowflake | price = not_published |
+| `snowflake_warehouse` | `credits` | Snowflake | price = not_published |
+| `supabase_branch` | `compute` | Supabase | price = compute; size = Micro |
+| `supabase_edge_function` | `function_calls` | Supabase | price = function_calls |
+| `supabase_project` | `compute` | Supabase | price = compute; size = ${attrs.compute_size} |
+| `supabase_project` | `disk` | Supabase | price = disk |
+| `supabase_project` | `egress` | Supabase | price = egress |
+| `supabase_project` | `file_storage` | Supabase | price = file_storage |
+| `supabase_project` | `active_users` | Supabase | price = active_users |
+| `supabase_project` | `function_calls` | Supabase | price = function_calls |
+| `supabase_project` | `realtime_messages` | Supabase | price = realtime_messages |
+| `upstash_redis_database` | `commands` | Upstash Redis | price = commands |
+| `upstash_redis_database` | `storage` | Upstash Redis | price = storage |
+| `upstash_redis_database` | `bandwidth` | Upstash Redis | price = bandwidth |
+| `upstash_redis_database` | `fixed_plan` | Upstash Redis | price = fixed; tier = Fixed ${attrs.fixed_tier} |
+| `upstash_redis_database` | `fixed_read_regions` | Upstash Redis | price = fixed_read_region; tier = Fixed ${attrs.fixed_tier} |
+| `vercel_blob_store` | `storage` | Vercel | price = blob_storage |
+| `vercel_blob_store` | `simple_operations` | Vercel | price = blob_simple |
+| `vercel_blob_store` | `advanced_operations` | Vercel | price = blob_advanced |
+| `vercel_blob_store` | `data_transfer` | Vercel | price = blob_transfer |
+| `vercel_project` | `cdn_requests` | Vercel | price = cdn_requests |
+| `vercel_project` | `fast_data_transfer` | Vercel | price = fast_data_transfer |
+| `vercel_project` | `function_invocations` | Vercel | price = invocations |
+| `vercel_project` | `function_active_cpu` | Vercel | price = active_cpu |
+| `vercel_project` | `function_memory` | Vercel | price = provisioned_memory |
+| `vercel_project` | `fast_origin_transfer` | Vercel | price = fast_origin_transfer |
 | rule `aws.cloudwatch_logs` | `lambda_log_ingestion` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessing-Bytes |
 | rule `aws.cloudwatch_logs` | `ecs_log_ingestion` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessing-Bytes |
 | rule `aws.cloudwatch_logs` | `access_log_ingestion` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessing-Bytes |
@@ -482,6 +954,7 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | rule `aws.ebs_root_volumes` | `root_volume_storage` | AmazonEC2 | productFamily = Storage; volumeApiName = ${resource.attrs.root_block_device[0].volume_type} |
 | rule `aws.ebs_snapshots` | `snapshot_storage` | AmazonEC2 | productFamily = Storage Snapshot; usagetype_suffix = EBS:SnapshotUsage |
 | rule `aws.eks_extended_support` | `extended_support_hours` | AmazonEKS | usagetype_suffix = AmazonEKS-Hours:extendedSupport |
+| rule `aws.inter_region_transfer` | `inter_region_transfer` | AWSDataTransfer | productFamily = Data Transfer; toRegionCode = ${flow.target_region}; transferType = InterRegion Outbound |
 | rule `aws.internet_egress` | `data_out` | AWSDataTransfer | productFamily = Data Transfer; transferType = AWS Outbound; usagetype_not_contains = Global; usagetype_suffix = DataTransfer-Out-Bytes |
 | rule `aws.kms_keys` | `requests` | awskms | usagetype_suffix = KMS-Requests |
 | rule `aws.lb_capacity_units` | `application_lcu` | AmazonEC2 | productFamily = Load Balancer-Application; usagetype_suffix = LCUUsage |
@@ -491,14 +964,25 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | rule `aws.public_ipv4` | `load_balancer_node_addresses` | AmazonVPC | usagetype_suffix = PublicIPv4:InUseAddress |
 | rule `aws.rds_extended_support` | `extended_support_vcpu_hours` | AmazonRDS | usagetype_contains = ExtendedSupport:Yr1-Yr2 |
 | rule `aws.rds_managed_secret` | `secret_months` | AWSSecretsManager | productFamily = Secret; usagetype_suffix = AWSSecretsManager-Secrets |
+| rule `aws.regional_public_transfer` | `regional_transfer` | AWSDataTransfer | productFamily = Data Transfer; transferType = IntraRegion; usagetype_not_contains = Global; usagetype_suffix = DataTransfer-Regional-Bytes |
 | rule `aws.secrets_manager` | `api_calls` | AWSSecretsManager | usagetype_suffix = AWSSecretsManager-APIRequest |
-| rule `azure.bandwidth_egress` | `internet_egress` | Bandwidth | meterName = Standard Data Transfer Out |
+| rule `azure.bandwidth_egress` | `internet_egress` | Bandwidth | meterName = Standard Data Transfer Out; productName = Rtn Preference: MGN |
+| rule `azure.inter_region_transfer` | `inter_region_transfer` | Bandwidth | meterName = Standard Inter-Region Data Transfer; productName = Rtn Preference: MGN |
 | rule `azure.log_analytics_ingestion` | `ingestion` | Log Analytics | meterName_contains = Data Ingestion |
 | rule `azure.managed_disk_os` | `os_disk_months` | Storage | productName = ${resource.attrs.os_disk[0].storage_account_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : (resource.attrs.os_disk[0].storage_account_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks')}; skuName = ${(resource.attrs.os_disk[0].storage_account_type.startsWith('Premium') ? 'P' : (resource.attrs.os_disk[0].storage_account_type.startsWith('StandardSSD') ? 'E' : 'S')) + (resource.attrs.os_disk[0].disk_size_gb <= 4 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '1' : resource.attrs.os_disk[0].disk_size_gb <= 8 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '2' : resource.attrs.os_disk[0].disk_size_gb <= 16 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '3' : resource.attrs.os_disk[0].disk_size_gb <= 32 ? '4' : resource.attrs.os_disk[0].disk_size_gb <= 64 ? '6' : resource.attrs.os_disk[0].disk_size_gb <= 128 ? '10' : resource.attrs.os_disk[0].disk_size_gb <= 256 ? '15' : resource.attrs.os_disk[0].disk_size_gb <= 512 ? '20' : resource.attrs.os_disk[0].disk_size_gb <= 1024 ? '30' : resource.attrs.os_disk[0].disk_size_gb <= 2048 ? '40' : resource.attrs.os_disk[0].disk_size_gb <= 4096 ? '50' : resource.attrs.os_disk[0].disk_size_gb <= 8192 ? '60' : resource.attrs.os_disk[0].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (resource.attrs.os_disk[0].storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS')} |
 | rule `azure.public_ip` | `aks_outbound_address` | Virtual Network | meterName = Standard IPv4 Static Public IP; productName = IP Addresses |
 | rule `azure.public_ip` | `scale_set_instance_addresses` | Virtual Network | meterName = Standard IPv4 Static Public IP; productName = IP Addresses |
 | rule `gcp.boot_disks` | `boot_disk_capacity` | Compute Engine | description_prefix = ${resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-ssd' ? 'SSD backed PD Capacity' : (resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-balanced' ? 'Balanced PD Capacity' : (resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-extreme' ? 'Extreme PD Capacity' : 'Storage PD Capacity'))}; usage_type = OnDemand |
 | rule `gcp.cloud_logging_ingestion` | `log_ingestion` | Cloud Logging | description_contains = Log Volume; usage_type = OnDemand |
-| rule `gcp.egress` | `internet_egress` | Compute Engine | description_prefix = Network Internet Egress from; usage_type = OnDemand |
-| rule `gcp.egress` | `inter_zone_egress` | Compute Engine | description_prefix = Network Inter Zone Egress; usage_type = OnDemand |
+| rule `gcp.egress` | `internet_egress` | Compute Engine | description_prefix = Network Internet Data Transfer Out from; usage_type = OnDemand |
+| rule `gcp.egress` | `regional_egress` | Compute Engine | description_prefix = Network Inter Zone Data Transfer Out; usage_type = OnDemand |
+| rule `gcp.egress` | `inter_zone_egress` | Compute Engine | description_prefix = Network Inter Zone Data Transfer Out; usage_type = OnDemand |
+| rule `gcp.egress` | `inter_region_egress` | Compute Engine | description_prefix = Network Inter Region Data Transfer Out from; usage_type = OnDemand |
 | rule `gcp.external_ip` | `ephemeral_addresses` | Compute Engine | description_prefix = External IP Charge on a Standard VM; usage_type = OnDemand |
+| rule `mongodbatlas.data_transfer` | `aws_same_region` | Atlas data transfer | price = aws_same_region |
+| rule `mongodbatlas.data_transfer` | `aws_other_region` | Atlas data transfer | price = aws_other_region |
+| rule `mongodbatlas.data_transfer` | `aws_internet` | Atlas data transfer | price = aws_internet |
+| rule `mongodbatlas.data_transfer` | `azure_same_region` | Atlas data transfer | price = azure_same_region |
+| rule `mongodbatlas.data_transfer` | `azure_out` | Atlas data transfer | price = azure_internet |
+| rule `mongodbatlas.data_transfer` | `gcp_same_region` | Atlas data transfer | price = gcp_same_region |
+| rule `mongodbatlas.data_transfer` | `gcp_out` | Atlas data transfer | price = gcp_internet |

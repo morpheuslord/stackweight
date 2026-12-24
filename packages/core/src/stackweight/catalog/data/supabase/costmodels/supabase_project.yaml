@@ -1,0 +1,80 @@
+# supabase_project: one dedicated Postgres server per project by compute size, disk beyond the
+# included 8 GB, data sent out, stored files, and the parts of the platform the app uses. The Pro
+# plan's fee and compute credit are account charges (accounts.yaml).
+type: supabase_project
+provider: supabase
+references:
+  - https://supabase.com/docs/guides/platform/billing-on-supabase
+  - https://supabase.com/docs/guides/platform/manage-your-usage/compute
+components:
+  - id: compute
+    unit: hour
+    quantity: "730"
+    price:
+      service: Supabase
+      region: global
+      filters:
+        price: compute
+        size: "${attrs.compute_size}"
+  - id: disk
+    unit: GB-month
+    unit_bytes: 1000000000
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    price:
+      service: Supabase
+      region: global
+      filters:
+        price: disk
+  - id: egress
+    unit: GB
+    unit_bytes: 1000000000
+    quantity: "usage.sent_bytes_per_month / unit_bytes"
+    usage_keys: [sent_bytes_per_month]
+    skip_without_usage: true
+    price:
+      service: Supabase
+      region: global
+      filters:
+        price: egress
+  - id: file_storage
+    unit: GB-month
+    unit_bytes: 1000000000
+    quantity: "usage.file_stored_bytes / unit_bytes"
+    usage_keys: [file_stored_bytes]
+    skip_without_usage: true
+    price:
+      service: Supabase
+      region: global
+      filters:
+        price: file_storage
+  - id: active_users
+    unit: user
+    quantity: "usage.monthly_active_users"
+    usage_keys: [monthly_active_users]
+    skip_without_usage: true
+    price:
+      service: Supabase
+      region: global
+      filters:
+        price: active_users
+  - id: function_calls
+    unit: invocation
+    quantity: "usage.invocations_per_month"
+    usage_keys: [invocations_per_month]
+    skip_without_usage: true
+    price:
+      service: Supabase
+      region: global
+      filters:
+        price: function_calls
+  - id: realtime_messages
+    unit: message
+    quantity: "usage.realtime_messages_per_month"
+    usage_keys: [realtime_messages_per_month]
+    skip_without_usage: true
+    price:
+      service: Supabase
+      region: global
+      filters:
+        price: realtime_messages

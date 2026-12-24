@@ -20,9 +20,11 @@ from typing import Final
 from stackweight.catalog import Catalog
 from stackweight.catalog.activation import plain_value
 from stackweight.catalog.schema import FlatRatePlan
+from stackweight.estimate.account_charges import global_price
 from stackweight.estimate.inputs import EstimateGraph
 from stackweight.estimate.model import ZERO, Alternative, LineItem, UsageMap
 from stackweight.models.values import Unknown
+from stackweight.pricing.source import PriceSource
 
 __all__ = ["alternatives"]
 
@@ -39,6 +41,7 @@ def alternatives(
     usage: UsageMap,
     items: Sequence[LineItem],
     catalog: Catalog,
+    prices: PriceSource,
     excluded: frozenset[str] = frozenset(),
 ) -> list[Alternative]:
     """Return the alternatives for an estimate's line items (see the module docstring)."""
@@ -50,13 +53,28 @@ def alternatives(
         resource = graph.resources[address]
         if resource.mode == "data" or address in excluded:
             continue
-        plans = catalog.plans(resource.type)
+        plans = _priced(resource.provider, catalog.plans(resource.type), prices)
         if plans:
             found = _plan(address, plans, usage.get(address, {}), by_address.get(address, []))
             if found is not None:
                 out.append(found)
     out.extend(_s3_endpoint(graph, items, excluded))
     return out
+
+
+def _priced(
+    provider: str, plans: Sequence[FlatRatePlan], prices: PriceSource
+) -> list[tuple[Decimal, FlatRatePlan]]:
+    """Return the plans whose price is known with it, cheapest first."""
+    out: list[tuple[Decimal, FlatRatePlan]] = []
+    for plan in plans:
+        amount = plan.monthly_usd
+        if plan.price is not None:
+            found = global_price(provider, plan.price, prices)
+            amount = found.tiers[0].usd_per_unit if found is not None else None
+        if amount is not None:
+            out.append((amount, plan))
+    return sorted(out, key=lambda p: (p[0], p[1].id))
 
 
 def _replaced(plan: FlatRatePlan, item: LineItem) -> bool:
@@ -76,26 +94,26 @@ def _fits(plan: FlatRatePlan, figures: Mapping[str, float | Unknown]) -> bool:
 
 def _plan(
     address: str,
-    plans: Sequence[FlatRatePlan],
+    plans: Sequence[tuple[Decimal, FlatRatePlan]],
     figures: Mapping[str, float | Unknown],
     items: Sequence[LineItem],
 ) -> Alternative | None:
-    for plan in plans:  # cheapest first
+    for amount, plan in plans:  # cheapest first
         if not _fits(plan, figures):
             continue
         replaced = [i for i in items if _replaced(plan, i)]
         if not replaced or any(i.monthly_usd is None for i in replaced):
             return None
         current = sum((i.monthly_usd or ZERO for i in replaced), ZERO)
-        if plan.monthly_usd >= current:
+        if amount >= current:
             return None
         return Alternative(
             id=plan.id,
             address=address,
             title=plan.title,
-            monthly_usd=plan.monthly_usd,
+            monthly_usd=amount,
             replaces_usd=current,
-            saving_usd=current - plan.monthly_usd,
+            saving_usd=current - amount,
             replaces=sorted({i.component_id for i in replaced}),
             explanation=plan.explanation,
             reference=str(plan.reference),

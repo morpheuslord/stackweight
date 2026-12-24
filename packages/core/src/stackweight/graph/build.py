@@ -2,7 +2,8 @@
 
 :func:`build_graph` takes a parsed stack and the catalog and:
 
-1. applies provider defaults to every managed resource;
+1. applies provider defaults to every managed resource, and fills in the plain attributes
+   hosted platforms' cost models read (:mod:`stackweight.graph.platforms`);
 2. adds an edge of the catalog's kind for every reference edge whose attribute an edge rule
    names (the reference edge stays);
 3. resolves zone and network placement through edge rules with ``placement_from``: a
@@ -26,6 +27,7 @@ from stackweight.catalog.defaults import apply_defaults
 from stackweight.catalog.expansions import apply_expansions
 from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import EdgeRule
+from stackweight.graph.platforms import complete_platform
 from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Resource
@@ -113,7 +115,7 @@ def build_graph(stack: ParsedStack, catalog: Catalog) -> StackGraph:
     Returns:
         The graph, with derived resources added.
     """
-    resources = {r.address: apply_defaults(r, catalog) for r in stack.resources}
+    resources = {r.address: complete_platform(apply_defaults(r, catalog)) for r in stack.resources}
     edges = list(stack.edges)
     rule_edges = _rule_edges(stack.edges, resources, catalog)
     edges.extend(rule_edges)

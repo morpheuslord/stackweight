@@ -1,0 +1,38 @@
+# Flat Rate CDN: one monthly price for the team's requests and data out, opted into on the Pro
+# plan. Shown next to the estimate as a cheaper way to pay, per project.
+- id: vercel.flat_rate_cdn.included
+  type: vercel_project
+  title: Flat Rate CDN included with Pro
+  monthly_usd: "0"
+  limits: {requests_per_month: 1000000, bytes_out_per_month: 1000000000000}
+  replaces: [cdn_requests, fast_data_transfer]
+  explanation: >-
+    One million requests and 1 TB a month come with the Pro plan once Flat Rate CDN is turned on.
+  reference: https://vercel.com/docs/pricing/flat-rate-cdn
+- id: vercel.flat_rate_cdn.10m
+  type: vercel_project
+  title: Flat Rate CDN 10 million requests
+  price: {service: Vercel, region: global, filters: {price: cdn_10m}}
+  limits: {requests_per_month: 10000000, bytes_out_per_month: 50000000000000}
+  replaces: [cdn_requests, fast_data_transfer]
+  explanation: >-
+    Ten million requests and 50 TB a month at a fixed price. A one-day spike is not billed.
+  reference: https://vercel.com/docs/pricing/flat-rate-cdn
+- id: vercel.flat_rate_cdn.50m
+  type: vercel_project
+  title: Flat Rate CDN 50 million requests
+  price: {service: Vercel, region: global, filters: {price: cdn_50m}}
+  limits: {requests_per_month: 50000000, bytes_out_per_month: 50000000000000}
+  replaces: [cdn_requests, fast_data_transfer]
+  explanation: >-
+    Fifty million requests and 50 TB a month at a fixed price. A one-day spike is not billed.
+  reference: https://vercel.com/docs/pricing/flat-rate-cdn
+- id: vercel.flat_rate_cdn.150m
+  type: vercel_project
+  title: Flat Rate CDN 150 million requests
+  price: {service: Vercel, region: global, filters: {price: cdn_150m}}
+  limits: {requests_per_month: 150000000, bytes_out_per_month: 50000000000000}
+  replaces: [cdn_requests, fast_data_transfer]
+  explanation: >-
+    150 million requests and 50 TB a month at a fixed price. A one-day spike is not billed.
+  reference: https://vercel.com/docs/pricing/flat-rate-cdn

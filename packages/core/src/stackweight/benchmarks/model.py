@@ -30,6 +30,7 @@ from pydantic import (
 from stackweight.expr import Expression, ExpressionError, compile_expression
 from stackweight.load.operations import Dimension
 from stackweight.models.values import JSONValue
+from stackweight.providers import PROVIDERS
 
 __all__ = [
     "FORMULA_ROOTS",
@@ -45,7 +46,7 @@ FORMULA_ROOTS: Final = frozenset({"spec", "attrs"})
 """The names a capacity formula may read."""
 
 _ID: Final = re.compile(r"^[a-z0-9][a-z0-9_.\-]*$")
-_PROVIDERS: Final = frozenset({"aws", "azure", "gcp"})
+_PROVIDERS: Final = frozenset(PROVIDERS)
 
 
 def _entry_id(value: str) -> str:

@@ -1,0 +1,16 @@
+# databricks_cluster: Databricks units for the hours the cluster runs, on top of the machines it
+# starts in the cloud account. Units per hour depend on the machine type, so give dbu_per_month
+# from the usage page.
+type: databricks_cluster
+provider: databricks
+references:
+  - https://www.databricks.com/product/pricing
+components:
+  - id: dbu
+    unit: DBU
+    quantity: "usage.dbu_per_month"
+    usage_keys: [dbu_per_month]
+    price:
+      service: Databricks
+      filters:
+        price: not_published

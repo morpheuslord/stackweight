@@ -1,0 +1,25 @@
+# Reads and writes per second pick the Flex price.
+- type: mongodbatlas_flex_cluster
+  dimension: db_read_per_s
+  usage_key: operations_per_s
+  factor: 1
+- type: mongodbatlas_flex_cluster
+  dimension: db_write_per_s
+  usage_key: operations_per_s
+  factor: 1
+- type: mongodbatlas_advanced_cluster
+  dimension: db_read_per_s
+  usage_key: operations_per_s
+  factor: 1
+- type: mongodbatlas_advanced_cluster
+  dimension: db_write_per_s
+  usage_key: operations_per_s
+  factor: 1
+- type: mongodbatlas_cluster
+  dimension: db_read_per_s
+  usage_key: operations_per_s
+  factor: 1
+- type: mongodbatlas_cluster
+  dimension: db_write_per_s
+  usage_key: operations_per_s
+  factor: 1

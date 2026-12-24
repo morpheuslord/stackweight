@@ -1,0 +1,37 @@
+# Snowflake objects that carry no charge of their own.
+references:
+  - https://docs.snowflake.com/en/user-guide/warehouses-overview
+types:
+  - snowflake_account_role
+  - snowflake_database_role
+  - snowflake_schema
+  - snowflake_table
+  - snowflake_view
+  - snowflake_secure_view
+  - snowflake_materialized_view_grant
+  - snowflake_stage
+  - snowflake_file_format
+  - snowflake_sequence
+  - snowflake_stream
+  - snowflake_user
+  - snowflake_legacy_service_user
+  - snowflake_service_user
+  - snowflake_resource_monitor
+  - snowflake_network_policy
+  - snowflake_network_rule
+  - snowflake_storage_integration
+  - snowflake_grant_account_role
+  - snowflake_grant_database_role
+  - snowflake_grant_ownership
+  - snowflake_grant_privileges_to_account_role
+  - snowflake_grant_privileges_to_database_role
+  - snowflake_grant_privileges_to_share
+  - snowflake_share
+  - snowflake_tag
+  - snowflake_masking_policy
+  - snowflake_row_access_policy
+  - snowflake_procedure_sql
+  - snowflake_function_sql
+  - snowflake_secondary_database
+  - snowflake_api_authentication_integration
+  - snowflake_saml2_integration

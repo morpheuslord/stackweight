@@ -1,0 +1,5 @@
+# Load engine demand turned into the monthly figures Neon bills.
+- type: neon_project
+  dimension: sent_bytes_per_s
+  usage_key: sent_bytes_per_month
+  factor: SECONDS_PER_MONTH

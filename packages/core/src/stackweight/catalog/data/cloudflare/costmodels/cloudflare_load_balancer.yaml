@@ -1,0 +1,16 @@
+# cloudflare_load_balancer: the subscription is an account charge (accounts.yaml). Cloudflare does
+# not publish the rate for DNS queries above the included amount.
+type: cloudflare_load_balancer
+provider: cloudflare
+references:
+  - https://www.cloudflare.com/plans/
+components:
+  - id: dns_queries
+    unit: query
+    quantity: "usage.dns_queries_per_month"
+    usage_keys: [dns_queries_per_month]
+    skip_without_usage: true
+    price:
+      service: Zone plans
+      filters:
+        price: not_published

@@ -1,0 +1,41 @@
+# vercel_blob_store: stored data, operations and data sent out. Reads are simple operations and
+# writes are advanced ones.
+type: vercel_blob_store
+provider: vercel
+references:
+  - https://vercel.com/docs/vercel-blob/usage-and-pricing
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1000000000
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    price:
+      service: Vercel
+      filters:
+        price: blob_storage
+  - id: simple_operations
+    unit: operation
+    quantity: "usage.read_operations_per_month"
+    usage_keys: [read_operations_per_month]
+    price:
+      service: Vercel
+      filters:
+        price: blob_simple
+  - id: advanced_operations
+    unit: operation
+    quantity: "usage.write_operations_per_month"
+    usage_keys: [write_operations_per_month]
+    price:
+      service: Vercel
+      filters:
+        price: blob_advanced
+  - id: data_transfer
+    unit: GB
+    unit_bytes: 1000000000
+    quantity: "usage.bytes_out_per_month / unit_bytes"
+    usage_keys: [bytes_out_per_month]
+    price:
+      service: Vercel
+      filters:
+        price: blob_transfer

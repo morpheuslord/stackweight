@@ -112,6 +112,11 @@ class TargetResolver:
             self._zones[address] = self._zone_of(address) if address in self._resources else None
         return self._zones[address]
 
+    def other_provider(self, source: str, target: str) -> bool:
+        """Whether both ends are resources of different platforms."""
+        a, b = self._resources.get(source), self._resources.get(target)
+        return a is not None and b is not None and a.provider != b.provider
+
     def is_resource(self, address: str) -> bool:
         """Whether ``address`` is a managed resource in the graph."""
         return address in self._resources

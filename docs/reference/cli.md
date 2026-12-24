@@ -131,7 +131,7 @@ Output: the JSON file, and a line such as
 ## `stackweight prices fetch`
 
 ```text
-stackweight prices fetch PROVIDER --service NAME... [--region REGION]... --out FILE
+stackweight prices fetch PROVIDER [--service NAME]... [--region REGION]... --out FILE
 ```
 
 Reads a provider's public list prices over HTTPS and writes a price snapshot file
@@ -139,12 +139,13 @@ Reads a provider's public list prices over HTTPS and writes a price snapshot fil
 
 | Argument or option | Required | Meaning |
 |---|---|---|
-| `PROVIDER` | yes | `aws` (AWS Price List Bulk API), `azure` (Azure Retail Prices API) or `gcp` (GCP Cloud Billing Catalog API) |
-| `--service NAME` | yes | Service to fetch, as the provider names it (`AmazonEC2`, `Virtual Machines`, `Compute Engine`). Repeat for several |
+| `PROVIDER` | yes | `aws` (AWS Price List Bulk API), `azure` (Azure Retail Prices API), `gcp` (GCP Cloud Billing Catalog API), or `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas` and `upstash`, whose prices are read from their published pricing pages |
+| `--service NAME` | for `aws`, `azure` and `gcp` | Service to fetch, as the provider names it (`AmazonEC2`, `Virtual Machines`, `Compute Engine`). Repeat for several. The other platforms' services are all read when it is not given |
 | `--region REGION` | no | Region to keep. Repeat for several; every region when not given |
 | `--out FILE` | yes | Snapshot file to write. It is replaced only once the new file is complete |
 
-GCP needs an API key in the `GCP_PRICING_API_KEY` environment variable.
+GCP needs an API key in the `GCP_PRICING_API_KEY` environment variable. A price that is no
+longer where the catalog expects it on a page is left out with a warning.
 
 Output: `wrote FILE: N PROVIDER price rows` on standard output.
 
@@ -152,7 +153,19 @@ Output: `wrote FILE: N PROVIDER price rows` on standard output.
 |---|---|
 | 0 | The snapshot was written |
 | 1 | The price list could not be read (the HTTP status or error is printed), the GCP key is missing, nothing matched the services and regions given, or the file could not be written. No file is left behind |
-| 2 | Usage error: unknown provider, `--service` or `--out` missing |
+| 2 | Usage error: unknown provider, `--out` missing, or `--service` missing for `aws`, `azure` or `gcp` |
+
+## `stackweight prices check-pages`
+
+```text
+stackweight prices check-pages [PROVIDER]...
+```
+
+Reads every published pricing page the catalog uses and lists each price that could not be
+found on it. A provider that rewrites its page breaks the recipe for a price, and costs that
+need it then show as unknown. Without `PROVIDER` it checks every platform priced from pages.
+
+Exit code 0 when every price was found, 1 when one was not or a page could not be read.
 
 ## `stackweight prices import`
 

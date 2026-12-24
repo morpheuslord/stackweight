@@ -1,0 +1,17 @@
+# Load engine demand turned into the monthly figures Netlify bills.
+- type: netlify_site_build_settings
+  dimension: api_request_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: netlify_site_build_settings
+  dimension: object_get_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: netlify_site_build_settings
+  dimension: bytes_out_per_s
+  usage_key: bytes_out_per_month
+  factor: SECONDS_PER_MONTH
+- type: netlify_site_build_settings
+  dimension: function_invocation_per_s
+  usage_key: invocations_per_month
+  factor: SECONDS_PER_MONTH

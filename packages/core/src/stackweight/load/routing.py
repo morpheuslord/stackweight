@@ -69,6 +69,7 @@ __all__ = ["DemandFigure", "Hop", "Router", "RoutingGraph", "RoutingResult", "Un
 
 _FLOW_BYTE_OPS: Final = frozenset({Operation.BYTES_IN, Operation.BYTES_OUT, Operation.LOG_BYTES})
 _NETWORK_OPS: Final = frozenset({Operation.BYTES_IN, Operation.BYTES_OUT})
+_READ_OPS: Final = frozenset({Operation.DB_READ, Operation.CACHE_READ, Operation.OBJECT_GET})
 _TIMED_OPS: Final = frozenset({Operation.FUNCTION_INVOCATION, Operation.API_REQUEST})
 _READ_UNIT_BYTES: Final = 4096
 _WRITE_UNIT_BYTES: Final = 1024
@@ -546,7 +547,11 @@ class Router:
             else:
                 continue
             bytes_per_s = value * pair.fraction * pair_bytes
-            ends = (pair.target, pair.source) if reverse else (pair.source, pair.target)
+            # A read's bytes are nearly all answer. Between platforms the direction decides
+            # who pays, so they flow from the store; inside one it makes no difference.
+            answer = op in _READ_OPS and state.resolver.other_provider(pair.source, pair.target)
+            back = reverse or answer
+            ends = (pair.target, pair.source) if back else (pair.source, pair.target)
             shares = via_share.get(pair.source) if pair.first_hop else None
             if not shares:
                 if not (assumed and state.same_zone(pair.source, pair.target)):

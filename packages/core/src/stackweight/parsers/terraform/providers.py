@@ -9,6 +9,10 @@ Region rules:
 - GCP: the resource's ``region``, else its ``zone`` or ``location`` (a zone gives its region,
   marked derived), else the provider's ``region``, else the provider's ``zone``.
 
+- Platforms: resources of a platform without regions (Cloudflare) are in ``global``; the others
+  name their region themselves (``region``, Neon's ``region_id``), have the platform's
+  default, or stay unknown.
+
 A provider without a region gives ``Unknown("provider region not set")``.
 """
 
@@ -17,7 +21,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any
 
 from stackweight.catalog.schema import DataSourceAssumption
 from stackweight.models.values import AttrValue, JSONValue, Origin, Source
@@ -27,26 +31,36 @@ from stackweight.parsers.terraform.hclvalues import find_unknown, to_json_value
 from stackweight.parsers.terraform.loader import RawBlock
 from stackweight.parsers.terraform.scope import Scope
 from stackweight.parsers.terraform.syntax import GetAttr, Name
-
-type ProviderName = Literal["aws", "azure", "gcp"]
+from stackweight.providers import (
+    CLOUDS,
+    GLOBAL_REGION,
+    PLATFORMS,
+    ProviderName,
+    provider_of_type,
+)
 
 DATA_LOOKUP_REASON = "data source requires live lookup: {type}"
-_PREFIXES: tuple[tuple[str, ProviderName], ...] = (
-    ("aws_", "aws"),
-    ("azurerm_", "azure"),
-    ("google_", "gcp"),
-)
-PROVIDER_LOCAL_NAMES = {"aws": "aws", "azure": "azurerm", "gcp": "google"}
+PROVIDER_LOCAL_NAMES = {name: platform.local_name for name, platform in PLATFORMS.items()}
+_NOT_PARSED = ("azapi_", "outside_")
+"""Prefixes the registry knows that no Terraform resource is read from: ``azapi_resource``
+holds any Azure type behind one name, and ``outside_`` types come from load definitions."""
+_REGION_KEYS = {
+    "vercel": ("serverless_function_region",),
+    "neon": ("region_id",),
+    "upstash": ("primary_region",),
+}
+"""Arguments besides ``region`` that name a platform resource's region."""
+_DEFAULT_REGIONS = {"vercel": "iad1", "neon": "aws-us-east-2"}
+"""The region a platform uses when the code names none."""
 _ZONE = re.compile(r"^([a-z]+-[a-z]+\d+)-[a-z]$")
 _SOURCE_ORDER = (Source.OVERRIDE, Source.VARIABLE, Source.DEFAULT)
 
 
 def provider_of(resource_type: str) -> ProviderName | None:
-    """Return the cloud a resource type belongs to, from its prefix, or ``None``."""
-    for prefix, name in _PREFIXES:
-        if resource_type.startswith(prefix):
-            return name
-    return None
+    """Return the platform a resource type belongs to, from its prefix, or ``None``."""
+    if resource_type.startswith(_NOT_PARSED):
+        return None
+    return provider_of_type(resource_type)
 
 
 def attr_value(evaluation: Evaluation, origin: Origin | None) -> AttrValue:
@@ -123,6 +137,8 @@ class ProviderConfigs:
         cloud = provider_of(resource_type)
         if cloud is None:
             return AttrValue.unknown(f"not a supported cloud resource: {resource_type}")
+        if not PLATFORMS[cloud].regional:
+            return AttrValue(value=GLOBAL_REGION, source=Source.DEFAULT)
         config = self._config(cloud, resource_body)
         if isinstance(config, AttrValue):
             return config
@@ -133,6 +149,18 @@ class ProviderConfigs:
         own = self._own(resource_body, "region", scope)
         if own is not None:
             return own
+        for key in _REGION_KEYS.get(cloud, ()):
+            named = self._own(resource_body, key, scope)
+            if named is not None:
+                return named
+        if cloud == "vercel":
+            found = _function_region(self._own(resource_body, "resource_config", scope))
+            if found is not None:
+                return found
+        if cloud in _DEFAULT_REGIONS:
+            return AttrValue(value=_DEFAULT_REGIONS[cloud], source=Source.DEFAULT)
+        if cloud not in CLOUDS:
+            return AttrValue.unknown("region not set on resource")
         if cloud == "gcp":
             for key in ("zone", "location"):
                 located = self._own(resource_body, key, scope)
@@ -157,6 +185,16 @@ class ProviderConfigs:
         if key not in body or self.evaluator is None:
             return None
         return attr_value(self.evaluator.evaluate_detailed(body[key], scope), None)
+
+
+def _function_region(config: AttrValue | None) -> AttrValue | None:
+    """Return the first region a Vercel project's functions run in, when it names any."""
+    if config is None or not isinstance(config.value, dict):
+        return None
+    regions = config.value.get("function_default_regions")
+    if isinstance(regions, list) and regions and isinstance(regions[0], str):
+        return AttrValue(value=regions[0], source=Source.CODE, origin=config.origin)
+    return None
 
 
 def region_of_zone(value: AttrValue) -> AttrValue:

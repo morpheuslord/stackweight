@@ -1,0 +1,11 @@
+# Usage Neon's paid plan includes every month, subtracted once per scope from the line items
+# it matches. Amounts are what the pages state.
+- id: transfer
+  label: 500 GB data out per project
+  service: Neon
+  filters: {price: transfer}
+  unit: GB
+  amount: 500
+  scope: resource
+  source: https://neon.com/docs/introduction/plans
+  checked: 2026-12-24

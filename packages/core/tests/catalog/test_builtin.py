@@ -1,5 +1,6 @@
 """Checks on the catalog shipped with the package."""
 
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -199,8 +200,7 @@ def test_no_price_values_in_catalog_files() -> None:
         if path.name == "plans.yaml":
             continue
         text = path.read_text(encoding="utf-8")
-        assert "usd" not in text.lower(), path
-        assert "$0" not in text and "$1" not in text, path
+        assert not re.search(r"\$\s*\d|usd\w*[\"']?\s*:|\d\s*usd", text, re.IGNORECASE), path
 
 
 def _component_activation(resource: Resource, component: CostComponent) -> dict[str, Any]:
@@ -263,14 +263,21 @@ def test_flow_rules_fire_on_matching_flows(catalog: Catalog) -> None:
                         "source_zone": "a",
                         "target_zone": "b" if crosses else "a",
                         "source_type": source,
+                        "source_attrs": {},
                         "target_type": "x",
                         "via_type": via,
                         "crosses_zone": crosses,
                         "cross_zone_share": 1.0 if crosses else 0.0,
                         "leaves_provider": leaves,
+                        "source_cloud": None,
+                        "target_cloud": None,
+                        "target_region": None,
+                        "same_cloud": False,
+                        "same_region": False,
+                        "crosses_region": False,
                     }
                     for rule in catalog.hidden_rules():
-                        if rule.scope != "flow":
+                        if rule.scope != "flow" or not {"*", source} & set(rule.applies_to):
                             continue
                         activation = {"flow": flow, "unit_bytes": 1073741824.0}
                         if cached_expression(rule.when).evaluate(activation) is True:

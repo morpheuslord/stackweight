@@ -14,7 +14,8 @@ Evaluation contexts (the names a CEL string may read):
   ``region``), ``usage``, ``unit_bytes`` and ``spec``;
 - hidden rule with ``scope: flow``: ``flow`` (``bytes_per_month``, ``source_zone``,
   ``target_zone``, ``source_type``, ``target_type``, ``via_type``, ``crosses_zone``,
-  ``leaves_provider``) and ``unit_bytes``;
+  ``leaves_provider``, ``source_cloud``, ``target_cloud``, ``target_region``, ``same_cloud``,
+  ``same_region``, ``crosses_region``) and ``unit_bytes``;
 - default rule ``when``: ``attrs`` and ``region``;
 - expansion rule ``when``: ``attrs``, ``region`` and ``zone``.
 
@@ -43,11 +44,13 @@ from stackweight.models.graph import EdgeKind
 from stackweight.models.values import JSONValue
 from stackweight.pricing.money import NonNegativeAmount
 from stackweight.pricing.selector import PriceSelector
+from stackweight.providers import PLATFORMS, ProviderName
 from stackweight.units import HOURS_PER_MONTH, SECONDS_PER_MONTH
 
 __all__ = [
     "PROVIDER_PREFIXES",
     "REGION_PLACEHOLDER",
+    "AccountCharge",
     "CostComponent",
     "CostModel",
     "DataSourceAssumption",
@@ -59,17 +62,14 @@ __all__ = [
     "FreeTypes",
     "HiddenRule",
     "ManualUsageKey",
+    "PriceMatch",
     "PriceSelector",
     "ProviderName",
     "UsageMapping",
 ]
 
-type ProviderName = Literal["aws", "azure", "gcp"]
-
 PROVIDER_PREFIXES: Final[dict[str, tuple[str, ...]]] = {
-    "aws": ("aws_",),
-    "azure": ("azurerm_", "azapi_"),
-    "gcp": ("google_",),
+    name: platform.prefixes for name, platform in PLATFORMS.items()
 }
 """Resource type prefixes that belong to each provider."""
 
@@ -418,7 +418,9 @@ class FlatRatePlan(_Model):
         id: Unique plan id, such as ``aws.cloudfront_flat_rate.pro``.
         type: The resource type the plan is for.
         title: The plan's name as the provider writes it.
-        monthly_usd: The plan's price per resource and month.
+        monthly_usd: The plan's price per resource and month, for a provider whose price list
+            leaves its plans out.
+        price: Where the plan's price is found instead, for a provider whose page lists it.
         limits: Usage key to the most the plan includes each month; usage above any limit
             does not fit the plan.
         replaces: Component ids (or id prefixes, matched up to ``_``) whose charges the plan
@@ -430,11 +432,19 @@ class FlatRatePlan(_Model):
     id: RuleId
     type: str
     title: str = Field(min_length=1, max_length=80)
-    monthly_usd: NonNegativeAmount
+    monthly_usd: NonNegativeAmount | None = None
+    price: PriceSelector | None = None
     limits: dict[Key, float] = Field(min_length=1)
     replaces: list[RuleId] = Field(min_length=1)
     explanation: str = Field(min_length=1)
     reference: HttpUrl
+
+    @model_validator(mode="after")
+    def _one_price(self) -> Self:
+        if (self.monthly_usd is None) == (self.price is None):
+            msg = "a plan needs either monthly_usd or price"
+            raise ValueError(msg)
+        return self
 
 
 class FreeTypes(_Model):
@@ -480,6 +490,50 @@ class FreeAllowance(_Model):
     scope: Literal["account", "region", "resource"]
     source: HttpUrl
     checked: date
+
+
+class PriceMatch(_Model):
+    """Which prices an account credit pays for.
+
+    Attributes:
+        service: The price's service code.
+        filters: Conditions on the price's attributes; every one must match.
+    """
+
+    service: str = Field(min_length=1)
+    filters: dict[str, str] = {}
+
+
+class AccountCharge(_Model):
+    """A plan fee, or the credit that comes with a plan, charged once per account.
+
+    Attributes:
+        id: Unique within the provider, such as ``workers_paid``.
+        kind: ``fee`` adds the price once; ``credit`` pays for the charges in ``covers`` up
+            to the price.
+        title: A short name, such as ``Workers Paid plan``.
+        applies_to: Resource types; the charge applies when the stack holds any of them.
+        price: The monthly fee, or the credit's monthly amount.
+        covers: With ``credit``, the prices it pays for.
+        explanation: Plain words shown in the UI, including what is assumed.
+        reference: The provider page that states the fee or credit.
+    """
+
+    id: Key
+    kind: Literal["fee", "credit"]
+    title: str = Field(min_length=1, max_length=60)
+    applies_to: list[str] = Field(min_length=1)
+    price: PriceSelector
+    covers: list[PriceMatch] = []
+    explanation: str = Field(min_length=1)
+    reference: HttpUrl
+
+    @model_validator(mode="after")
+    def _covers(self) -> Self:
+        if (self.kind == "credit") != bool(self.covers):
+            msg = "a credit needs covers, and a fee takes none"
+            raise ValueError(msg)
+        return self
 
 
 class ManualUsageKey(_Model):

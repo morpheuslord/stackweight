@@ -1,0 +1,12 @@
+# Neon resources that carry no charge of their own. A branch is billed for its changes, which count
+# towards the project's storage.
+references:
+  - https://neon.com/docs/introduction/plans
+types:
+  - neon_api_key
+  - neon_branch
+  - neon_database
+  - neon_role
+  - neon_project_permission
+  - neon_vpc_endpoint_assignment
+  - neon_vpc_endpoint_restriction

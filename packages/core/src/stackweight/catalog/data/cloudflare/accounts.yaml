@@ -1,0 +1,20 @@
+# Plan fees Cloudflare charges once per account.
+- id: workers_paid
+  kind: fee
+  title: Workers Paid plan
+  applies_to: [cloudflare_workers_script, cloudflare_workers_kv_namespace, cloudflare_d1_database, cloudflare_queue]
+  price: {service: Workers, filters: {price: paid_plan}}
+  explanation: >-
+    One monthly fee for the account that covers Workers, KV, D1 and Queues with the usage
+    each includes. A small app can stay on the Workers Free plan, which stops at daily
+    limits instead of charging; the code does not say which plan is in use.
+  reference: https://developers.cloudflare.com/workers/platform/pricing/
+- id: load_balancing
+  kind: fee
+  title: Load Balancing
+  applies_to: [cloudflare_load_balancer]
+  price: {service: Zone plans, filters: {price: load_balancing}}
+  explanation: >-
+    The starting price of the Load Balancing add-on, charged once for the account. More
+    origins and more regions checked for health cost more.
+  reference: https://www.cloudflare.com/plans/

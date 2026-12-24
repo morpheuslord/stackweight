@@ -1,0 +1,20 @@
+# The Pro plan's monthly fee per organization and the compute credit that comes with it.
+- id: pro_plan
+  kind: fee
+  title: Pro plan
+  applies_to: [supabase_project]
+  price: {service: Supabase, region: global, filters: {price: pro_plan}}
+  explanation: >-
+    One fee for the organization, however many projects it holds. The code does not say
+    which plan the organization is on; the Team plan costs more and the Free plan pauses
+    idle projects.
+  reference: https://supabase.com/docs/guides/platform/billing-on-supabase
+- id: compute_credit
+  kind: credit
+  title: Pro plan compute credit
+  applies_to: [supabase_project]
+  price: {service: Supabase, region: global, filters: {price: compute_credit}}
+  covers:
+    - {service: Supabase, filters: {price: compute}}
+  explanation: Paid plans come with a monthly compute credit that covers one Micro project.
+  reference: https://supabase.com/docs/guides/platform/manage-your-usage/compute

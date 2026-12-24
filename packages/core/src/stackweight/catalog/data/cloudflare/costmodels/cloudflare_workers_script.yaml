@@ -1,0 +1,24 @@
+# cloudflare_workers_script: requests and CPU time. Time spent waiting for a database or another
+# service is not billed, and neither is data sent out. The Workers Paid plan is an account charge
+# (accounts.yaml).
+type: cloudflare_workers_script
+provider: cloudflare
+references:
+  - https://developers.cloudflare.com/workers/platform/pricing/
+components:
+  - id: requests
+    unit: request
+    quantity: "usage.invocations_per_month"
+    usage_keys: [invocations_per_month]
+    price:
+      service: Workers
+      filters:
+        price: requests
+  - id: cpu_time
+    unit: CPU-ms
+    quantity: "usage.cpu_ms_per_month"
+    usage_keys: [cpu_ms_per_month]
+    price:
+      service: Workers
+      filters:
+        price: cpu_ms

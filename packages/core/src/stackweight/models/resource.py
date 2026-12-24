@@ -7,8 +7,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.models.values import AttrValue, Origin
+from stackweight.providers import ProviderName
 
-type ProviderName = Literal["aws", "azure", "gcp"]
+__all__ = ["Placement", "ProviderName", "Resource"]
 
 
 def _not_set() -> AttrValue:

@@ -1,0 +1,32 @@
+# cloudflare_workers_kv_namespace: keys read, keys written and data stored. Deletes and lists are
+# billed like writes.
+type: cloudflare_workers_kv_namespace
+provider: cloudflare
+references:
+  - https://developers.cloudflare.com/kv/platform/pricing/
+components:
+  - id: reads
+    unit: request
+    quantity: "usage.reads_per_month"
+    usage_keys: [reads_per_month]
+    price:
+      service: Workers KV
+      filters:
+        price: reads
+  - id: writes
+    unit: request
+    quantity: "usage.writes_per_month"
+    usage_keys: [writes_per_month]
+    price:
+      service: Workers KV
+      filters:
+        price: writes
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1000000000
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    price:
+      service: Workers KV
+      filters:
+        price: storage

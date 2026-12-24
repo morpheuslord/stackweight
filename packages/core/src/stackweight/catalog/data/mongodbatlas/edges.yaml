@@ -1,0 +1,3 @@
+# Peering between Atlas and a network in the stack.
+- {type: mongodbatlas_network_peering, attribute: vpc_id, kind: network}
+- {type: mongodbatlas_network_peering, attribute: container_id, kind: network}

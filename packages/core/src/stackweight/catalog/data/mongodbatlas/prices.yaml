@@ -1,0 +1,47 @@
+# Where MongoDB publishes Atlas rates. The page gives one region per cloud; clusters elsewhere
+# are priced with it and say that the region is assumed. No amount is written here.
+- url: https://www.mongodb.com/pricing.md
+  reference: https://www.mongodb.com/pricing
+  service: Atlas on AWS
+  base_region: us-east-1
+  prices:
+    - {sku: dedicated, section: [Dedicated, Pricing, Amazon Web Services], each_row: tier, column: Base Price, expect: /hr, unit: hour}
+- url: https://www.mongodb.com/pricing.md
+  reference: https://www.mongodb.com/pricing
+  service: Atlas on Azure
+  base_region: eastus2
+  prices:
+    - {sku: dedicated, section: [Dedicated, Pricing, Microsoft Azure], each_row: tier, column: Base Price, expect: /hr, unit: hour}
+- url: https://www.mongodb.com/pricing.md
+  reference: https://www.mongodb.com/pricing
+  service: Atlas on Google Cloud
+  base_region: us-central1
+  prices:
+    - {sku: dedicated, section: [Dedicated, Pricing, Google Cloud], each_row: tier, column: Base Price, expect: /hr, unit: hour}
+- url: https://www.mongodb.com/pricing.md
+  reference: https://www.mongodb.com/pricing
+  service: Atlas Flex
+  prices:
+    - {sku: flex, section: [Flex, Pricing, Amazon Web Services], each_row: operations, column: Total Monthly Cost, unit: month}
+- url: https://www.mongodb.com/docs/atlas/billing/data-transfer-costs.md
+  reference: https://www.mongodb.com/docs/atlas/billing/data-transfer-costs/
+  service: Atlas data transfer
+  base_region: us-east-1
+  prices:
+    - {sku: aws_same_region, section: [AWS], row: Same Region, column: Price per GB, after: to, unit: GB}
+    - {sku: aws_other_region, section: [AWS], row: Different Region, column: Price per GB, unit: GB}
+    - {sku: aws_internet, section: [AWS], row: Out to Internet, column: Price per GB, unit: GB}
+- url: https://www.mongodb.com/docs/atlas/billing/data-transfer-costs.md
+  reference: https://www.mongodb.com/docs/atlas/billing/data-transfer-costs/
+  service: Atlas data transfer
+  base_region: eastus2
+  prices:
+    - {sku: azure_same_region, section: [Azure], row: VNET Data Transfer, column: Price per GB, unit: GB}
+    - {sku: azure_internet, section: [Azure], row: Data Transfer, column: Price per GB, unit: GB}
+- url: https://www.mongodb.com/docs/atlas/billing/data-transfer-costs.md
+  reference: https://www.mongodb.com/docs/atlas/billing/data-transfer-costs/
+  service: Atlas data transfer
+  base_region: us-central1
+  prices:
+    - {sku: gcp_same_region, section: [Google Cloud], row: Data Transfer (between zones, column: Price per GB, unit: GB}
+    - {sku: gcp_internet, section: [Google Cloud], row: Data Transfer (Internet), column: Price per GB, unit: GB}

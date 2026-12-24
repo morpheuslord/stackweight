@@ -1,0 +1,43 @@
+# netlify_site_build_settings: what the site it belongs to uses: requests, data out, function time
+# and production deploys, at the dollar rate of the Pro plan's credits. Functions hold 1 GB unless
+# avg_memory_gib says otherwise.
+type: netlify_site_build_settings
+provider: netlify
+references:
+  - https://www.netlify.com/pricing/
+components:
+  - id: requests
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    price:
+      service: Netlify
+      filters:
+        price: requests
+  - id: bandwidth
+    unit: GB
+    unit_bytes: 1000000000
+    quantity: "usage.bytes_out_per_month / unit_bytes"
+    usage_keys: [bytes_out_per_month]
+    price:
+      service: Netlify
+      filters:
+        price: bandwidth
+  - id: function_compute
+    unit: GB-hour
+    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 3600000.0"
+    usage_keys: [invocations_per_month, avg_duration_ms]
+    skip_without_usage: true
+    price:
+      service: Netlify
+      filters:
+        price: compute
+  - id: deploys
+    unit: deploy
+    quantity: "usage.deploys_per_month"
+    usage_keys: [deploys_per_month]
+    skip_without_usage: true
+    price:
+      service: Netlify
+      filters:
+        price: deploys

@@ -1,0 +1,11 @@
+# Usage Upstash's paid plan includes every month, subtracted once per scope from the line items
+# it matches. Amounts are what the pages state.
+- id: bandwidth
+  label: 200 GB data out per database
+  service: Upstash Redis
+  filters: {price: bandwidth}
+  unit: GB
+  amount: 200
+  scope: resource
+  source: https://upstash.com/pricing/redis
+  checked: 2026-12-24

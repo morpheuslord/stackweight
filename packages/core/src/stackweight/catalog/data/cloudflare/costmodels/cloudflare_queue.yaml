@@ -1,0 +1,15 @@
+# cloudflare_queue: operations. Each message up to 64 KB takes three: one write, one read and one
+# delete.
+type: cloudflare_queue
+provider: cloudflare
+references:
+  - https://developers.cloudflare.com/queues/platform/pricing/
+components:
+  - id: operations
+    unit: operation
+    quantity: "usage.messages_per_month * 3.0"
+    usage_keys: [messages_per_month]
+    price:
+      service: Queues
+      filters:
+        price: operations

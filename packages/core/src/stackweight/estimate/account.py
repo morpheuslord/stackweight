@@ -26,6 +26,12 @@ to each resource on its own. After every component is priced, this step:
    with component ``adjustment:free_allowance``, rule id ``<provider>.free.<id>`` and a
    plain label; it is left out when it saves nothing.
 
+5. **Rounds up** a pool whose price says the provider bills whole steps (the price attribute
+   ``billing_step``: Cloudflare R2 charges by the million requests), after the allowance.
+6. **Applies account credits** (:class:`~stackweight.catalog.schema.AccountCharge` of kind
+   ``credit``): a plan's monthly credit pays for the charges it covers, up to its amount,
+   as one negative line item with component ``adjustment:account_credit``.
+
 The cost range (:func:`~stackweight.estimate.settle.cost_range`) builds the same pools from
 the settled line items and settles them again at its scaled quantities, so the range moves
 across tier boundaries and allowances the same way the expected total does.
@@ -35,17 +41,21 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 
-from stackweight.catalog.schema import FreeAllowance
+from stackweight.catalog.schema import AccountCharge, FreeAllowance
 from stackweight.estimate.components import PricedComponent
 from stackweight.estimate.model import LineItem, TierPool
+from stackweight.models.values import Source
 from stackweight.pricing.errors import TierError
 from stackweight.pricing.matcher import filters_match, tiered_cost
-from stackweight.pricing.source import PricePoint
+from stackweight.pricing.source import PricePoint, PriceSelection
+from stackweight.providers import provider_label
 
 __all__ = [
+    "ACCOUNT_CREDIT_ID",
     "FREE_ALLOWANCE_ID",
+    "AccountCredit",
     "AccountPricing",
     "Allowances",
     "allowance_label",
@@ -53,16 +63,30 @@ __all__ = [
 ]
 
 FREE_ALLOWANCE_ID = "adjustment:free_allowance"
+ACCOUNT_CREDIT_ID = "adjustment:account_credit"
 _ZERO = Decimal(0)
-_PROVIDER_NAMES = {"aws": "AWS", "azure": "Azure", "gcp": "Google Cloud"}
 
 type Allowances = Sequence[tuple[str, FreeAllowance]]
 type _PoolKey = tuple[str, str, str, str, str]
 
 
+@dataclass(frozen=True, slots=True)
+class AccountCredit:
+    """A plan's monthly credit with the price that gives its amount."""
+
+    provider: str
+    charge: AccountCharge
+    price: PriceSelection
+
+    @property
+    def amount(self) -> Decimal:
+        """The most the credit pays each month."""
+        return self.price.tiers[0].usd_per_unit
+
+
 def allowance_label(provider: str, allowance: FreeAllowance) -> str:
     """Return the line item label for ``allowance``: ``AWS free allowance: <label>``."""
-    return f"{_PROVIDER_NAMES.get(provider, provider)} free allowance: {allowance.label}"
+    return f"{provider_label(provider)} free allowance: {allowance.label}"
 
 
 def is_pool_member(pc: PricedComponent) -> bool:
@@ -83,11 +107,19 @@ class _Pool:
     members: list[int]
     tiers: list[PricePoint]
     stripped: bool
+    step: Decimal | None = None
     allowances: list[int] = field(default_factory=list)
 
     @property
     def first_end(self) -> Decimal | None:
         return self.tiers[0].tier_end if len(self.tiers) > 1 else None
+
+    def cost(self, quantity: Decimal) -> Decimal:
+        """Return the cost of ``quantity``, rounded up to the provider's billing step."""
+        if self.step is not None:
+            steps = (quantity / self.step).to_integral_value(rounding=ROUND_CEILING)
+            quantity = steps * self.step
+        return tiered_cost(quantity, self.tiers)
 
     def crosses(self, quantity: Decimal) -> bool:
         end = self.first_end
@@ -108,6 +140,7 @@ class _Settlement:
     costs: dict[int, Decimal]
     pool_totals: dict[int, Decimal]
     savings: list[_Saving]
+    credits: list[tuple[AccountCredit, Decimal]]
 
 
 class AccountPricing:
@@ -117,10 +150,17 @@ class AccountPricing:
         components: Priced components; only :func:`is_pool_member` ones are pooled.
         allowances: Free allowances with their provider, as
             :meth:`~stackweight.catalog.Catalog.free_allowances` returns them.
+        account_credits: Monthly credits of the plans the stack uses.
     """
 
-    def __init__(self, components: Sequence[PricedComponent], allowances: Allowances) -> None:
+    def __init__(
+        self,
+        components: Sequence[PricedComponent],
+        allowances: Allowances,
+        account_credits: Sequence[AccountCredit] = (),
+    ) -> None:
         """Group the components into pools and match the allowances to them."""
+        self._credits = list(account_credits)
         self._components = list(components)
         self._allowances = list(allowances)
         groups: dict[_PoolKey, list[int]] = {}
@@ -137,7 +177,9 @@ class AccountPricing:
                 if _matches(first, provider, allowance)
             ]
             tiers, stripped = _without_free_tier(first.tiers) if matched else (first.tiers, False)
-            self._pools.append(_Pool(key, members, tiers, stripped, matched))
+            step = tiers[0].attributes.get("billing_step")
+            pool = _Pool(key, members, tiers, stripped, Decimal(step) if step else None, matched)
+            self._pools.append(pool)
 
     def settled(self, apply_allowances: bool) -> list[PricedComponent]:
         """Return the components with pooled costs and the allowance line items added.
@@ -154,7 +196,7 @@ class AccountPricing:
             if pool_index not in settlement.pool_totals:
                 continue
             total_q = _sum(quantities, pool)
-            pooled = len(pool.members) > 1 and pool.crosses(total_q)
+            pooled = len(pool.members) > 1 and (pool.crosses(total_q) or pool.step is not None)
             marker = TierPool(quantity=total_q, lines=len(pool.members)) if pooled else None
             for index in pool.members:
                 cost = settlement.costs.get(index)
@@ -162,6 +204,7 @@ class AccountPricing:
                     continue
                 out[index] = _recosted(out[index], cost, pool, marker)
         out.extend(self._allowance_lines(settlement.savings))
+        out.extend(_credit_line(credit, amount) for credit, amount in settlement.credits)
         return out
 
     def provider_totals(self, factor: Decimal, apply_allowances: bool) -> dict[str, Decimal] | None:
@@ -191,6 +234,8 @@ class AccountPricing:
             add(self._pools[pool_index].key[0], total)
         for saving in settlement.savings:
             add(self._allowances[saving.allowance][0], -saving.saving)
+        for credit, amount in settlement.credits:
+            add(credit.provider, -amount)
         return out
 
     def _quantities(self, factor: Decimal) -> dict[int, Decimal]:
@@ -214,13 +259,34 @@ class AccountPricing:
                 if strict:
                     return None
         savings: list[_Saving] = []
+        saved = dict.fromkeys(totals, _ZERO)
         if apply_allowances:
             used = dict.fromkeys(totals, _ZERO)
             for allowance in range(len(self._allowances)):
-                saving = self._apply(allowance, quantities, totals, used)
+                saving = self._apply(allowance, quantities, totals, used, saved)
                 if saving is not None:
                     savings.append(saving)
-        return _Settlement(costs, totals, savings)
+        return _Settlement(costs, totals, savings, self._spend_credits(totals, saved))
+
+    def _spend_credits(
+        self, totals: Mapping[int, Decimal], saved: Mapping[int, Decimal]
+    ) -> list[tuple[AccountCredit, Decimal]]:
+        """Return what each credit pays: up to its amount of the charges it covers."""
+        out: list[tuple[AccountCredit, Decimal]] = []
+        for credit in self._credits:
+            covered = _ZERO
+            for index, total in totals.items():
+                first = self._components[self._pools[index].members[0]]
+                if first.provider == credit.provider and any(
+                    c.service == first.service
+                    and filters_match(first.tiers[0].attributes, c.filters)
+                    for c in credit.charge.covers
+                ):
+                    covered += total - saved[index]
+            amount = min(credit.amount, covered)
+            if amount > 0:
+                out.append((credit, amount))
+        return out
 
     def _pool_costs(
         self, pool: _Pool, quantities: Mapping[int, Decimal], costs: dict[int, Decimal]
@@ -231,7 +297,7 @@ class AccountPricing:
         if last_end is not None and total_q > last_end:
             msg = f"quantity {total_q} is past the last price tier, which ends at {last_end}"
             raise TierError(msg)
-        if len(pool.members) == 1 or not pool.crosses(total_q):
+        if pool.step is None and (len(pool.members) == 1 or not pool.crosses(total_q)):
             total = _ZERO
             for index in pool.members:
                 pc = self._components[index]
@@ -243,7 +309,7 @@ class AccountPricing:
                     costs[index] = cost
                 total += cost
             return total
-        total = tiered_cost(total_q, pool.tiers)
+        total = pool.cost(total_q)
         shared = _ZERO
         for position, index in enumerate(pool.members):
             if position == len(pool.members) - 1:
@@ -260,6 +326,7 @@ class AccountPricing:
         quantities: Mapping[int, Decimal],
         totals: Mapping[int, Decimal],
         used: dict[int, Decimal],
+        saved: dict[int, Decimal],
     ) -> _Saving | None:
         allowance = self._allowances[allowance_index][1]
         buckets: dict[tuple[str, ...], list[tuple[int, Decimal]]] = {}
@@ -276,7 +343,8 @@ class AccountPricing:
             for pool_index, covered in shares:
                 pool = self._pools[pool_index]
                 left = _sum(quantities, pool) - used[pool_index]
-                saving = tiered_cost(left, pool.tiers) - tiered_cost(left - covered, pool.tiers)
+                saving = pool.cost(left) - pool.cost(left - covered)
+                saved[pool_index] += saving
                 used[pool_index] += covered
                 covered_all += covered
                 saving_all += saving
@@ -322,6 +390,26 @@ class AccountPricing:
             )
             out.append(PricedComponent(item, provider, allowance.service))
         return out
+
+
+def _credit_line(credit: AccountCredit, amount: Decimal) -> PricedComponent:
+    first = credit.price.tiers[0]
+    item = LineItem(
+        address=f"adjustment.{credit.provider}",
+        component_id=ACCOUNT_CREDIT_ID,
+        category="usage",
+        quantity=amount,
+        unit="USD",
+        unit_price_usd=Decimal(-1),
+        monthly_usd=-amount,
+        priced=True,
+        price_skus=[first.sku],
+        snapshot_id=first.snapshot_id,
+        rule_id=f"{credit.provider}.account.{credit.charge.id}",
+        label=f"{provider_label(credit.provider)}: {credit.charge.title}",
+        input_sources={"plan": Source.ASSUMED},
+    )
+    return PricedComponent(item, credit.provider, credit.charge.price.service)
 
 
 def _key(pc: PricedComponent) -> _PoolKey:

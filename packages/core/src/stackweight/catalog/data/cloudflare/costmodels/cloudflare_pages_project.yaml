@@ -1,0 +1,25 @@
+# cloudflare_pages_project: static files are free and unlimited; Pages Functions are billed as
+# Workers requests and CPU time.
+type: cloudflare_pages_project
+provider: cloudflare
+references:
+  - https://developers.cloudflare.com/pages/functions/pricing/
+components:
+  - id: function_requests
+    unit: request
+    quantity: "usage.invocations_per_month"
+    usage_keys: [invocations_per_month]
+    skip_without_usage: true
+    price:
+      service: Workers
+      filters:
+        price: requests
+  - id: function_cpu_time
+    unit: CPU-ms
+    quantity: "usage.cpu_ms_per_month"
+    usage_keys: [cpu_ms_per_month]
+    skip_without_usage: true
+    price:
+      service: Workers
+      filters:
+        price: cpu_ms

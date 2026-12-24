@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -149,20 +149,21 @@ def price_component(
         return unpriced(UnpricedReason.EXPRESSION_FAILED, str(exc))
     if isinstance(filters, Unknown):
         return unpriced(UnpricedReason.UNKNOWN_INPUT, filters.reason_text(), quantity)
-    if isinstance(request.region, Unknown):
-        return unpriced(UnpricedReason.REGION_UNKNOWN, request.region.reason_text(), quantity)
+    region = component.price.region or request.region
+    if isinstance(region, Unknown):
+        return unpriced(UnpricedReason.REGION_UNKNOWN, region.reason_text(), quantity)
     selector = component.price.model_copy(update={"filters": filters})
     query = PriceQuery(
         provider=request.provider,
         service=service,
-        region=request.region,
+        region=region,
         unit=selector.unit,
         filters=filters,
         term=selector.term,
     )
     selection = select_price(prices.find(query), selector)
     if selection is None:
-        detail = f"{service} {_describe(filters)} in {request.region}"
+        detail = f"{service} {_describe(filters)} in {region}"
         return unpriced(UnpricedReason.PRICE_NOT_FOUND, detail, quantity)
     try:
         monthly = tiered_cost(quantity, selection.tiers)
@@ -172,6 +173,10 @@ def price_component(
     unit_price = (
         first.usd_per_unit if len(selection.tiers) == 1 or quantity == 0 else monthly / quantity
     )
+    base_region = first.attributes.get("base_region")
+    if base_region is not None and base_region != request.region:
+        # The provider publishes one region's price only: say the region is assumed.
+        request = replace(request, sources={**request.sources, "price_region": Source.ASSUMED})
     item = _item(
         component,
         request,
@@ -187,7 +192,7 @@ def price_component(
         request.provider,
         service,
         selector=selector,
-        region=request.region,
+        region=region,
         tiers=selection.tiers,
         scalable=scalable,
     )

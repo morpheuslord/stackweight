@@ -371,7 +371,10 @@ def test_validate_reports_bad_free_allowances(write_catalog):
 
 def test_builtin_free_allowances_name_their_source():
     allowances = Catalog.load_builtin().free_allowances()
-    assert {p for p, _ in allowances} == {"aws", "azure", "gcp"}
+    assert {p for p, _ in allowances} == {
+        *("aws", "azure", "gcp"),
+        *("cloudflare", "neon", "supabase", "upstash"),
+    }
     ids = {(p, a.id) for p, a in allowances}
     assert {
         ("aws", "cloudfront_data_out"),

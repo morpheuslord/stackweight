@@ -1,0 +1,119 @@
+# Usage each Cloudflare plan includes every month, subtracted once per scope from the line items it
+# matches. Amounts are what the pages state; the prices themselves are never written here.
+- id: r2_storage
+  label: R2 10 GB-month
+  service: R2
+  filters: {price: storage}
+  unit: GB-month
+  amount: 10
+  scope: account
+  source: https://developers.cloudflare.com/r2/pricing/
+  checked: 2026-12-24
+- id: r2_class_a
+  label: R2 1 million class A operations
+  service: R2
+  filters: {price: class_a}
+  unit: request
+  amount: 1000000
+  scope: account
+  source: https://developers.cloudflare.com/r2/pricing/
+  checked: 2026-12-24
+- id: r2_class_b
+  label: R2 10 million class B operations
+  service: R2
+  filters: {price: class_b}
+  unit: request
+  amount: 10000000
+  scope: account
+  source: https://developers.cloudflare.com/r2/pricing/
+  checked: 2026-12-24
+- id: workers_requests
+  label: Workers 10 million requests
+  service: Workers
+  filters: {price: requests}
+  unit: request
+  amount: 10000000
+  scope: account
+  source: https://developers.cloudflare.com/workers/platform/pricing/
+  checked: 2026-12-24
+- id: workers_cpu
+  label: Workers 30 million CPU milliseconds
+  service: Workers
+  filters: {price: cpu_ms}
+  unit: CPU-ms
+  amount: 30000000
+  scope: account
+  source: https://developers.cloudflare.com/workers/platform/pricing/
+  checked: 2026-12-24
+- id: kv_reads
+  label: Workers KV 10 million reads
+  service: Workers KV
+  filters: {price: reads}
+  unit: request
+  amount: 10000000
+  scope: account
+  source: https://developers.cloudflare.com/kv/platform/pricing/
+  checked: 2026-12-24
+- id: kv_writes
+  label: Workers KV 1 million writes
+  service: Workers KV
+  filters: {price: writes}
+  unit: request
+  amount: 1000000
+  scope: account
+  source: https://developers.cloudflare.com/kv/platform/pricing/
+  checked: 2026-12-24
+- id: kv_storage
+  label: Workers KV 1 GB stored
+  service: Workers KV
+  filters: {price: storage}
+  unit: GB-month
+  amount: 1
+  scope: account
+  source: https://developers.cloudflare.com/kv/platform/pricing/
+  checked: 2026-12-24
+- id: d1_rows_read
+  label: D1 25 billion rows read
+  service: D1
+  filters: {price: rows_read}
+  unit: row
+  amount: 25000000000
+  scope: account
+  source: https://developers.cloudflare.com/d1/platform/pricing/
+  checked: 2026-12-24
+- id: d1_rows_written
+  label: D1 50 million rows written
+  service: D1
+  filters: {price: rows_written}
+  unit: row
+  amount: 50000000
+  scope: account
+  source: https://developers.cloudflare.com/d1/platform/pricing/
+  checked: 2026-12-24
+- id: d1_storage
+  label: D1 5 GB stored
+  service: D1
+  filters: {price: storage}
+  unit: GB-month
+  amount: 5
+  scope: account
+  source: https://developers.cloudflare.com/d1/platform/pricing/
+  checked: 2026-12-24
+- id: queues_operations
+  label: Queues 1 million operations
+  service: Queues
+  filters: {price: operations}
+  unit: operation
+  amount: 1000000
+  scope: account
+  source: https://developers.cloudflare.com/queues/platform/pricing/
+  checked: 2026-12-24
+- id: custom_hostnames
+  label: 100 custom hostnames
+  service: Cloudflare for SaaS
+  filters: {price: custom_hostname}
+  unit: hostname-month
+  amount: 100
+  scope: account
+  source: https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/plans/
+  checked: 2026-12-24

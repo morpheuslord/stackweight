@@ -1,0 +1,5 @@
+# Upstash resources that carry no charge of their own.
+references:
+  - https://upstash.com/pricing/redis
+types:
+  - upstash_team

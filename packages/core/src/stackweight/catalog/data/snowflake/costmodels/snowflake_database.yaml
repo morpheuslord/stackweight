@@ -1,0 +1,16 @@
+# snowflake_database: stored data. Snowflake does not publish its storage rate in a form a program
+# can read.
+type: snowflake_database
+provider: snowflake
+references:
+  - https://www.snowflake.com/en/data-cloud/pricing-options/
+components:
+  - id: storage
+    unit: TB-month
+    quantity: "usage.stored_bytes / 1000000000000.0"
+    usage_keys: [stored_bytes]
+    skip_without_usage: true
+    price:
+      service: Snowflake
+      filters:
+        price: not_published

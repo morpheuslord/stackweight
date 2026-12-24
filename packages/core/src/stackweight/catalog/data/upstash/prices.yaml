@@ -1,0 +1,11 @@
+# Where Upstash publishes its Redis rates: the page's own Markdown version. No amount is
+# written here.
+- url: https://upstash.com/pricing/redis.md
+  reference: https://upstash.com/pricing/redis
+  service: Upstash Redis
+  prices:
+    - {sku: commands, section: [Pay as You Go], phrase: "Commands: {amount} per 100K commands", unit: command, per: 100000}
+    - {sku: storage, section: [Pay as You Go], phrase: "Storage: {amount} per GB", unit: GB-month}
+    - {sku: bandwidth, section: [Pay as You Go], phrase: "Bandwidth: Free up to 200 GB/month, then {amount}/GB", unit: GB}
+    - {sku: fixed, section: [Fixed Plans], each_row: tier, column: Monthly Price, unit: month}
+    - {sku: fixed_read_region, section: [Fixed Plans], each_row: tier, column: Per Read Region, unit: month}

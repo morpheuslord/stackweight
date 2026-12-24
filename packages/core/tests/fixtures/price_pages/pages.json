@@ -1,0 +1,23 @@
+{
+  "https://netlify.com/pricing.md": "netlify-pricing.md",
+  "https://raw.githubusercontent.com/cloudflare/cloudflare-docs/production/src/content/docs/cloudflare-for-platforms/cloudflare-for-saas/plans.mdx": "cloudflare-for-platforms-cloudflare-for-saas-plans.md",
+  "https://raw.githubusercontent.com/cloudflare/cloudflare-docs/production/src/content/docs/r2/pricing.mdx": "docs-r2-pricing.md",
+  "https://raw.githubusercontent.com/cloudflare/cloudflare-docs/production/src/content/docs/workers/platform/pricing.mdx": "workers-platform-pricing.md",
+  "https://raw.githubusercontent.com/cloudflare/cloudflare-docs/production/src/content/partials/workers/d1-pricing.mdx": "partials-workers-d1-pricing.md",
+  "https://raw.githubusercontent.com/cloudflare/cloudflare-docs/production/src/content/partials/workers/kv_pricing.mdx": "partials-workers-kv_pricing.md",
+  "https://raw.githubusercontent.com/cloudflare/cloudflare-docs/production/src/content/partials/workers/queues_pricing.mdx": "partials-workers-queues_pricing.md",
+  "https://raw.githubusercontent.com/neondatabase/website/main/content/docs/introduction/plans.md": "docs-introduction-plans.md",
+  "https://raw.githubusercontent.com/supabase/supabase/master/apps/docs/content/guides/platform/billing-on-supabase.mdx": "guides-platform-billing-on-supabase.md",
+  "https://raw.githubusercontent.com/supabase/supabase/master/apps/docs/content/guides/platform/manage-your-usage/compute.mdx": "platform-manage-your-usage-compute.md",
+  "https://raw.githubusercontent.com/supabase/supabase/master/apps/docs/content/guides/platform/manage-your-usage/disk-size.mdx": "platform-manage-your-usage-disk-size.md",
+  "https://raw.githubusercontent.com/supabase/supabase/master/apps/docs/content/guides/platform/manage-your-usage/ipv4.mdx": "platform-manage-your-usage-ipv4.md",
+  "https://upstash.com/pricing/redis.md": "upstash-redis.md",
+  "https://vercel.com/docs/functions/usage-and-pricing.md": "vercel-functions.md",
+  "https://vercel.com/docs/plans/pro-plan.md": "vercel-pro-plan.md",
+  "https://vercel.com/docs/pricing/flat-rate-cdn.md": "vercel-flat-rate-cdn.md",
+  "https://vercel.com/docs/pricing/regional-pricing/bom1.md": "vercel-bom1.md",
+  "https://vercel.com/docs/pricing/regional-pricing/iad1.md": "vercel-iad1.md",
+  "https://www.cloudflare.com/plans/network-cdn.md": "cloudflare-plans.md",
+  "https://www.mongodb.com/docs/atlas/billing/data-transfer-costs.md": "atlas-data-transfer.md",
+  "https://www.mongodb.com/pricing.md": "atlas-pricing.md"
+}

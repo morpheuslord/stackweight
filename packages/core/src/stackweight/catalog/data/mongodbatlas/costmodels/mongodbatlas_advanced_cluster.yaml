@@ -1,0 +1,102 @@
+# mongodbatlas_advanced_cluster: an hourly price per three nodes of the cluster tier, which
+# includes the tier's standard storage. Data sent out is priced per flow by the data transfer
+# rules. Storage above the standard size has no published rate.
+type: mongodbatlas_advanced_cluster
+provider: mongodbatlas
+references:
+  - https://www.mongodb.com/pricing
+components:
+  - id: nodes_aws
+    unit: hour
+    quantity: "730 * attrs.node_sets"
+    when: "attrs.cluster_kind == 'dedicated' && attrs.cloud_provider == 'aws'"
+    price:
+      service: Atlas on AWS
+      region: global
+      filters:
+        price: dedicated
+        tier: "${attrs.instance_size}"
+  - id: nodes_azure
+    unit: hour
+    quantity: "730 * attrs.node_sets"
+    when: "attrs.cluster_kind == 'dedicated' && attrs.cloud_provider == 'azure'"
+    price:
+      service: Atlas on Azure
+      region: global
+      filters:
+        price: dedicated
+        tier: "${attrs.instance_size}"
+  - id: nodes_gcp
+    unit: hour
+    quantity: "730 * attrs.node_sets"
+    when: "attrs.cluster_kind == 'dedicated' && attrs.cloud_provider == 'gcp'"
+    price:
+      service: Atlas on Google Cloud
+      region: global
+      filters:
+        price: dedicated
+        tier: "${attrs.instance_size}"
+  - id: extra_storage
+    unit: GB-month
+    quantity: "attrs.extra_storage_gb"
+    when: "attrs.cluster_kind == 'dedicated' && attrs.extra_storage_gb > 0.0"
+    price:
+      service: Atlas on AWS
+      region: global
+      filters:
+        price: not_published
+  - id: flex_0_ops
+    unit: month
+    quantity: "1"
+    optional_usage_keys: [operations_per_s]
+    when: "attrs.cluster_kind == 'flex' && (has(usage.operations_per_s) ? usage.operations_per_s : 0.0) >= 0.0 && (has(usage.operations_per_s) ? usage.operations_per_s : 0.0) < 100.0"
+    price:
+      service: Atlas Flex
+      region: global
+      filters:
+        price: flex
+        operations_prefix: "0 - 100"
+  - id: flex_100_ops
+    unit: month
+    quantity: "1"
+    optional_usage_keys: [operations_per_s]
+    when: "attrs.cluster_kind == 'flex' && (has(usage.operations_per_s) ? usage.operations_per_s : 0.0) >= 100.0 && (has(usage.operations_per_s) ? usage.operations_per_s : 0.0) < 200.0"
+    price:
+      service: Atlas Flex
+      region: global
+      filters:
+        price: flex
+        operations_prefix: "100 - 200"
+  - id: flex_200_ops
+    unit: month
+    quantity: "1"
+    optional_usage_keys: [operations_per_s]
+    when: "attrs.cluster_kind == 'flex' && (has(usage.operations_per_s) ? usage.operations_per_s : 0.0) >= 200.0 && (has(usage.operations_per_s) ? usage.operations_per_s : 0.0) < 300.0"
+    price:
+      service: Atlas Flex
+      region: global
+      filters:
+        price: flex
+        operations_prefix: "200 - 300"
+  - id: flex_300_ops
+    unit: month
+    quantity: "1"
+    optional_usage_keys: [operations_per_s]
+    when: "attrs.cluster_kind == 'flex' && (has(usage.operations_per_s) ? usage.operations_per_s : 0.0) >= 300.0 && (has(usage.operations_per_s) ? usage.operations_per_s : 0.0) < 400.0"
+    price:
+      service: Atlas Flex
+      region: global
+      filters:
+        price: flex
+        operations_prefix: "300 - 400"
+  - id: flex_400_ops
+    unit: month
+    quantity: "1"
+    optional_usage_keys: [operations_per_s]
+    when: "attrs.cluster_kind == 'flex' && (has(usage.operations_per_s) ? usage.operations_per_s : 0.0) >= 400.0"
+    price:
+      service: Atlas Flex
+      region: global
+      filters:
+        price: flex
+        operations_prefix: "400 - 500"

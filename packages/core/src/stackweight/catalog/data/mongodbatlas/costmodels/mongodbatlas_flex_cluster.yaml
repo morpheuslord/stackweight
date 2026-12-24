@@ -1,0 +1,62 @@
+# mongodbatlas_flex_cluster: a monthly price by operations per second. The load gives the
+# operations; without one the base price applies.
+type: mongodbatlas_flex_cluster
+provider: mongodbatlas
+references:
+  - https://www.mongodb.com/pricing
+components:
+  - id: flex_0_ops
+    unit: month
+    quantity: "1"
+    optional_usage_keys: [operations_per_s]
+    when: "(has(usage.operations_per_s) ? usage.operations_per_s : 0.0) >= 0.0 && (has(usage.operations_per_s) ? usage.operations_per_s : 0.0) < 100.0"
+    price:
+      service: Atlas Flex
+      region: global
+      filters:
+        price: flex
+        operations_prefix: "0 - 100"
+  - id: flex_100_ops
+    unit: month
+    quantity: "1"
+    optional_usage_keys: [operations_per_s]
+    when: "(has(usage.operations_per_s) ? usage.operations_per_s : 0.0) >= 100.0 && (has(usage.operations_per_s) ? usage.operations_per_s : 0.0) < 200.0"
+    price:
+      service: Atlas Flex
+      region: global
+      filters:
+        price: flex
+        operations_prefix: "100 - 200"
+  - id: flex_200_ops
+    unit: month
+    quantity: "1"
+    optional_usage_keys: [operations_per_s]
+    when: "(has(usage.operations_per_s) ? usage.operations_per_s : 0.0) >= 200.0 && (has(usage.operations_per_s) ? usage.operations_per_s : 0.0) < 300.0"
+    price:
+      service: Atlas Flex
+      region: global
+      filters:
+        price: flex
+        operations_prefix: "200 - 300"
+  - id: flex_300_ops
+    unit: month
+    quantity: "1"
+    optional_usage_keys: [operations_per_s]
+    when: "(has(usage.operations_per_s) ? usage.operations_per_s : 0.0) >= 300.0 && (has(usage.operations_per_s) ? usage.operations_per_s : 0.0) < 400.0"
+    price:
+      service: Atlas Flex
+      region: global
+      filters:
+        price: flex
+        operations_prefix: "300 - 400"
+  - id: flex_400_ops
+    unit: month
+    quantity: "1"
+    optional_usage_keys: [operations_per_s]
+    when: "(has(usage.operations_per_s) ? usage.operations_per_s : 0.0) >= 400.0"
+    price:
+      service: Atlas Flex
+      region: global
+      filters:
+        price: flex
+        operations_prefix: "400 - 500"

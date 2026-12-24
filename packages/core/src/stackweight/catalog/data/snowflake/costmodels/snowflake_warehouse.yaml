@@ -1,0 +1,17 @@
+# snowflake_warehouse: compute credits: the size's credits per hour for the hours the warehouse
+# runs. Snowflake does not publish the price of a credit in a form a program can read; it depends
+# on edition, cloud and region. Give the price in the load definitions to get a cost.
+type: snowflake_warehouse
+provider: snowflake
+references:
+  - https://docs.snowflake.com/en/user-guide/warehouses-overview
+  - https://www.snowflake.com/en/data-cloud/pricing-options/
+components:
+  - id: credits
+    unit: credit
+    quantity: "usage.running_hours_per_month * attrs.credits_per_hour"
+    usage_keys: [running_hours_per_month]
+    price:
+      service: Snowflake
+      filters:
+        price: not_published

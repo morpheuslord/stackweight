@@ -12,11 +12,12 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Final
 
-from stackweight.catalog.loader import PROVIDERS, Catalog
+from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import PROVIDER_PREFIXES, CostComponent
 from stackweight.errors import StackweightError
+from stackweight.providers import PLATFORMS, PROVIDERS
 
-_NAMES: Final = {"aws": "AWS", "azure": "Azure", "gcp": "Google Cloud"}
+_NAMES: Final = {name: platform.label for name, platform in PLATFORMS.items()}
 
 
 def provider_types(schema_files: Iterable[Path]) -> dict[str, set[str]]:

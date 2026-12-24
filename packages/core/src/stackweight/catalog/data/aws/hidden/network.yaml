@@ -64,7 +64,7 @@
   unless: >-
     flow.source_type in ['aws_s3_bucket', 'aws_cloudfront_distribution', 'aws_cloudwatch_log_group', 'aws_sqs_queue', 'aws_sns_topic', 'aws_dynamodb_table', 'aws_lambda_function', 'aws_lb']
     || flow.target_type in ['aws_s3_bucket', 'aws_cloudfront_distribution', 'aws_cloudwatch_log_group', 'aws_sqs_queue', 'aws_sns_topic', 'aws_dynamodb_table', 'aws_lambda_function', 'aws_lb']
-  when: "flow.crosses_zone && !flow.leaves_provider && flow.source_type.startsWith('aws_')"
+  when: "flow.crosses_zone && !flow.leaves_provider && !flow.crosses_region && flow.source_type.startsWith('aws_')"
   components:
     - id: inter_zone_transfer
       unit: GB
@@ -89,7 +89,7 @@
   provider: aws
   scope: flow
   applies_to: ["*"]
-  when: "flow.leaves_provider && flow.source_type.startsWith('aws_') && flow.source_type != 'aws_cloudfront_distribution'"
+  when: "flow.leaves_provider && !flow.same_region && !flow.crosses_region && flow.source_type.startsWith('aws_') && flow.source_type != 'aws_cloudfront_distribution'"
   components:
     - id: data_out
       unit: GB
@@ -105,6 +105,57 @@
   explanation: >-
     Data sent from AWS to the internet is charged per GB in tiers. CloudFront's data out is
     priced by its own cost model.
+  reference: https://aws.amazon.com/ec2/pricing/on-demand/#Data_Transfer
+# A service outside the stack often runs on AWS too (Supabase, Neon, Atlas, Vercel). Data
+# between it and an instance over public addresses in one region is regional transfer.
+- id: aws.regional_public_transfer
+  title: Transfer to services in the same region
+  provider: aws
+  scope: flow
+  applies_to: ["*"]
+  unless: >-
+    flow.source_type in ['aws_s3_bucket', 'aws_cloudfront_distribution', 'aws_cloudwatch_log_group', 'aws_sqs_queue', 'aws_sns_topic', 'aws_dynamodb_table']
+    || flow.target_type in ['aws_s3_bucket', 'aws_cloudfront_distribution', 'aws_cloudwatch_log_group', 'aws_sqs_queue', 'aws_sns_topic', 'aws_dynamodb_table']
+  when: "flow.leaves_provider && flow.same_region"
+  components:
+    - id: regional_transfer
+      unit: GB
+      unit_bytes: 1073741824
+      quantity: "flow.bytes_per_month / unit_bytes"
+      price:
+        service: AWSDataTransfer
+        filters:
+          productFamily: Data Transfer
+          transferType: IntraRegion
+          usagetype_suffix: DataTransfer-Regional-Bytes
+          usagetype_not_contains: Global
+  explanation: >-
+    The service at the other end runs in AWS in the same region, so data over public addresses
+    is charged at the regional rate in each direction instead of as internet egress. A private
+    endpoint or peering, where the service offers one, changes this charge.
+  reference: https://aws.amazon.com/ec2/pricing/on-demand/#Data_Transfer_within_the_same_AWS_Region
+- id: aws.inter_region_transfer
+  title: Transfer to another AWS region
+  provider: aws
+  scope: flow
+  applies_to: ["*"]
+  # CloudFront is not in a region: its transfer is priced by its own cost model.
+  unless: "flow.source_type == 'aws_cloudfront_distribution' || flow.target_type == 'aws_cloudfront_distribution'"
+  when: "flow.crosses_region && flow.source_type.startsWith('aws_')"
+  components:
+    - id: inter_region_transfer
+      unit: GB
+      unit_bytes: 1073741824
+      quantity: "flow.bytes_per_month / unit_bytes"
+      price:
+        service: AWSDataTransfer
+        filters:
+          productFamily: Data Transfer
+          transferType: InterRegion Outbound
+          toRegionCode: "${flow.target_region}"
+  explanation: >-
+    Data sent to another AWS region, to a resource of this stack or to a hosted service that
+    runs there, is charged per GB by the pair of regions. Data coming in is free.
   reference: https://aws.amazon.com/ec2/pricing/on-demand/#Data_Transfer
 - id: aws.lb_capacity_units
   title: Load balancer capacity units

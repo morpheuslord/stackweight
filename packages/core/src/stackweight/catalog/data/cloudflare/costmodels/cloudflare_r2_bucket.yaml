@@ -1,0 +1,75 @@
+# cloudflare_r2_bucket: storage and requests by storage class. Data sent from R2 to the internet
+# is free; Infrequent Access charges for data read. Writes and lists are class A, reads are class
+# B. Cloudflare rounds each account total up to a whole GB-month or million requests.
+type: cloudflare_r2_bucket
+provider: cloudflare
+references:
+  - https://developers.cloudflare.com/r2/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1000000000
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "attrs.storage_class == 'Standard'"
+    price:
+      service: R2
+      filters:
+        price: storage
+  - id: class_a_operations
+    unit: request
+    quantity: "usage.class_a_operations_per_month"
+    usage_keys: [class_a_operations_per_month]
+    when: "attrs.storage_class == 'Standard'"
+    price:
+      service: R2
+      filters:
+        price: class_a
+  - id: class_b_operations
+    unit: request
+    quantity: "usage.class_b_operations_per_month"
+    usage_keys: [class_b_operations_per_month]
+    when: "attrs.storage_class == 'Standard'"
+    price:
+      service: R2
+      filters:
+        price: class_b
+  - id: infrequent_storage
+    unit: GB-month
+    unit_bytes: 1000000000
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "attrs.storage_class == 'InfrequentAccess'"
+    price:
+      service: R2
+      filters:
+        price: ia_storage
+  - id: infrequent_class_a_operations
+    unit: request
+    quantity: "usage.class_a_operations_per_month"
+    usage_keys: [class_a_operations_per_month]
+    when: "attrs.storage_class == 'InfrequentAccess'"
+    price:
+      service: R2
+      filters:
+        price: ia_class_a
+  - id: infrequent_class_b_operations
+    unit: request
+    quantity: "usage.class_b_operations_per_month"
+    usage_keys: [class_b_operations_per_month]
+    when: "attrs.storage_class == 'InfrequentAccess'"
+    price:
+      service: R2
+      filters:
+        price: ia_class_b
+  - id: infrequent_retrieval
+    unit: GB
+    unit_bytes: 1000000000
+    quantity: "usage.bytes_out_per_month / unit_bytes"
+    usage_keys: [bytes_out_per_month]
+    skip_without_usage: true
+    when: "attrs.storage_class == 'InfrequentAccess'"
+    price:
+      service: R2
+      filters:
+        price: ia_retrieval
