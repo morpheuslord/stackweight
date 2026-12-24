@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 
 const WORKSPACE = "/atlas-team/p/dating-app/scans/scan_14";
 
@@ -224,4 +224,61 @@ test.describe("outside services", () => {
     const drawing = page.getByRole("article", { name: "Open page request" });
     await expect(drawing.getByText(/85 ms from arrival to reply/)).toBeVisible();
   });
+
+  for (const width of [1280, 1440]) {
+    test(`nothing overlaps at ${String(width)} pixels wide`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(SHOP);
+      const lenses = page.getByRole("group", { name: "Lenses" });
+      await expect(lenses).toBeInViewport({ ratio: 1 });
+      const box = async (l: Locator) => {
+        const b = await l.boundingBox();
+        if (!b) throw new Error("not drawn");
+        return b;
+      };
+      const sideways = await page.evaluate(() => {
+        const d = document.documentElement;
+        return d.scrollWidth - d.clientWidth;
+      });
+      expect(sideways).toBeLessThanOrEqual(0);
+
+      // The controls sit beside each other or wrap; none covers another.
+      const canvas = await box(page.getByRole("region", { name: /Infrastructure diagram/ }));
+      const parts = await Promise.all(
+        [
+          page.getByRole("search"),
+          page.getByRole("radiogroup", { name: "Diagram view" }),
+          page.getByRole("switch", { name: "Combine" }),
+          page.getByRole("button", { name: /^Zoom \d+%/ }),
+        ].map(box),
+      );
+      for (const [i, a] of parts.entries()) {
+        expect(a.x + a.width).toBeLessThanOrEqual(canvas.x + canvas.width);
+        for (const b of parts.slice(i + 1)) {
+          const apart =
+            a.x + a.width <= b.x ||
+            b.x + b.width <= a.x ||
+            a.y + a.height <= b.y ||
+            b.y + b.height <= a.y;
+          expect(apart).toBe(true);
+        }
+      }
+
+      await page.getByRole("radio", { name: "Requests" }).click();
+      const toolbar = await box(page.getByTestId("diagram-toolbar"));
+      const list = await box(page.getByRole("navigation", { name: "Requests" }));
+      expect(toolbar.y + toolbar.height).toBeLessThanOrEqual(list.y);
+      const drawing = page.getByRole("article", { name: /request$/ });
+      const cut = await drawing.evaluate((el) => {
+        const s = el.parentElement;
+        return s ? s.scrollWidth - s.clientWidth : 0;
+      });
+      if (width >= 1440) expect(cut).toBeLessThanOrEqual(0);
+      // No name in the drawing runs into the time axis next to it.
+      const spills = await drawing
+        .locator("tbody th")
+        .evaluateAll((cells) => cells.filter((c) => c.scrollWidth > c.clientWidth + 1).length);
+      expect(spills).toBe(0);
+    });
+  }
 });

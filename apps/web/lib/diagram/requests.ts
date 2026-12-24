@@ -3,7 +3,7 @@ import { checksBetween, worst } from "../access";
 import type { GraphView, PathCheck, RequestPath, RequestStep } from "../api/types";
 import { humanise } from "../summary/names";
 
-const KIND_WORDS: Record<string, string> = {
+export const KIND_WORDS: Record<string, string> = {
   compute: "Work on the CPU",
   call: "Call",
   db_read: "Read from the database",

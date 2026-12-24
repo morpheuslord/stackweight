@@ -29,7 +29,7 @@ const shots: { name: string; path: string; ready: (page: Page) => Promise<void> 
     path: "/atlas-team/p/dating-app",
     ready: async (p) => {
       await expect(p.getByRole("heading", { name: "Scans" })).toBeVisible();
-      await expect(p.getByRole("link", { name: "14", exact: true })).toBeVisible();
+      await expect(p.getByRole("link", { name: /#14/ })).toBeVisible();
       await p.waitForLoadState("networkidle");
     },
   },
@@ -110,7 +110,7 @@ const shots: { name: string; path: string; ready: (page: Page) => Promise<void> 
   },
   {
     name: "access-and-agent-keys",
-    path: "/atlas-team/p/dating-app/settings",
+    path: "/atlas-team/p/dating-app/access",
     ready: async (p) => {
       await expect(p.getByRole("heading", { name: "Agent keys" })).toBeVisible();
     },

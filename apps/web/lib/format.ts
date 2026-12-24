@@ -86,3 +86,11 @@ export function duration(ms: number): string {
   if (ms >= 999.5) return `${(ms / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })} s`;
   return `${ms.toLocaleString("en-US", { maximumFractionDigits: ms < 10 ? 1 : 0 })} ms`;
 }
+
+/** An average rate in the unit that reads best: "4.63/s", "1.39/min", "2/h", "3/day". */
+export function pace(perSecond: number): string {
+  if (perSecond >= 1 || perSecond <= 0) return `${count(perSecond)}/s`;
+  if (perSecond * 60 >= 1) return `${count(perSecond * 60)}/min`;
+  if (perSecond * 3600 >= 1) return `${count(perSecond * 3600)}/h`;
+  return `${count(perSecond * 86400)}/day`;
+}

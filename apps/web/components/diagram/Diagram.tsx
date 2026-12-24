@@ -384,7 +384,7 @@ function DiagramInner({
         <div
           ref={wrapper}
           onKeyDownCapture={LISTS.has(mode) || mode === "loadflow" ? undefined : onKeyDown}
-          className="canvas-grid relative min-h-0 flex-1"
+          className={cn("canvas-grid relative min-h-0 flex-1", LISTS.has(mode) && "flex flex-col")}
           aria-label={
             mode === "requests"
               ? "Requests, step by step"
@@ -397,13 +397,19 @@ function DiagramInner({
           role="region"
           data-view={mode}
         >
-          <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap items-center gap-2">
-            <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+          <div
+            data-testid="diagram-toolbar"
+            className={cn(
+              "pointer-events-none z-10 flex flex-wrap items-center gap-2",
+              // Over the drawing, but above a list: a toolbar on two rows must not cover it.
+              LISTS.has(mode) ? "relative mx-3 mt-3 mb-2" : "absolute inset-x-3 top-3",
+            )}
+          >
+            <div className="pointer-events-auto flex flex-[1_1_0%] items-center gap-2">
               <DiagramSearch resources={view.resources} onFound={jumpTo} />
               <ViewSwitch value={mode} onChange={setMode} />
               {toolbar}
             </div>
-            <span className="flex-1" />
             {LISTS.has(mode) ? null : (
               <div className="pointer-events-auto">
                 <DiagramControls

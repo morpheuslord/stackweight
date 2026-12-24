@@ -6,7 +6,7 @@ import type { Evaluation, GraphView, RequestPath, RequestStep } from "@/lib/api/
 import { checksBetween, worst } from "@/lib/access";
 import { cn } from "@/lib/cn";
 import { groupName, spanOf, stepAnswer, stepName, ticks, type Tick } from "@/lib/diagram/requests";
-import { count, dataSize, duration, money, percent } from "@/lib/format";
+import { count, dataSize, duration, money, pace, percent } from "@/lib/format";
 import { humanise } from "@/lib/summary/names";
 
 type Answer = "yes" | "no" | "unknown" | null;
@@ -185,7 +185,7 @@ function Drawing({
   const marks = ticks(span);
   const waiting = Math.max(0, request.handler_ms - request.compute_ms);
   return (
-    <article aria-label={`${title(request.action)} request`} className="min-w-[760px] px-5 py-4">
+    <article aria-label={`${title(request.action)} request`} className="min-w-[660px] px-5 py-4">
       <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <h3 className="type-heading text-h3 text-ink">{title(request.action)}</h3>
         <p className="tnum text-caption text-ink-2">
@@ -195,7 +195,7 @@ function Drawing({
         </p>
       </header>
       <p className="mt-1 mb-4 max-w-[75ch] text-caption text-ink-2">
-        {count(request.per_second)} a second on average.{" "}
+        {pace(request.per_second)} on average.{" "}
         {request.inside ? "It starts inside the stack. " : ""}
         {duration(request.handler_ms)} from arrival to reply: {duration(request.compute_ms)} of CPU
         work and {duration(waiting)} waiting for answers. It brings back{" "}
@@ -207,12 +207,12 @@ function Drawing({
           Steps of {humanise(request.action)}, in order, with their time, data and cost
         </caption>
         <colgroup>
-          <col className="w-[210px]" />
+          <col className="w-[186px]" />
           <col />
-          <col className="w-[84px]" />
-          <col className="w-[84px]" />
-          <col className="w-[84px]" />
-          <col className="w-[78px]" />
+          <col className="w-[68px]" />
+          <col className="w-[68px]" />
+          <col className="w-[72px]" />
+          <col className="w-[72px]" />
         </colgroup>
         <thead>
           <tr className="border-b border-line-strong text-left align-bottom text-micro text-ink-3">
@@ -223,13 +223,13 @@ function Drawing({
               <span className="sr-only">Time</span>
               <Axis marks={marks} />
             </th>
-            <th scope="col" className="py-1.5 pr-3 text-right font-medium">
+            <th scope="col" className="py-1.5 pr-2 text-right font-medium">
               Sends
             </th>
-            <th scope="col" className="py-1.5 pr-3 text-right font-medium">
+            <th scope="col" className="py-1.5 pr-2 text-right font-medium">
               Brings back
             </th>
-            <th scope="col" className="py-1.5 pr-3 text-right font-medium">
+            <th scope="col" className="py-1.5 pr-2 text-right font-medium">
               $/month
             </th>
             <th scope="col" className="py-1.5 font-medium">
@@ -258,13 +258,13 @@ function Drawing({
                 <td className="request-track px-2 py-2">
                   <StepBar step={s} span={span} />
                 </td>
-                <td className="tnum py-2 pr-3 text-right text-ink-2">
+                <td className="tnum py-2 pr-2 text-right text-ink-2">
                   {s.send_bytes ? dataSize(s.send_bytes) : "-"}
                 </td>
-                <td className="tnum py-2 pr-3 text-right text-ink-2">
+                <td className="tnum py-2 pr-2 text-right text-ink-2">
                   {s.receive_bytes ? dataSize(s.receive_bytes) : "-"}
                 </td>
-                <td className="tnum py-2 pr-3 text-right text-ink">
+                <td className="tnum py-2 pr-2 text-right text-ink">
                   {compute ? "" : usd(s.monthly)}
                 </td>
                 <td className="py-2">
@@ -297,7 +297,7 @@ function Drawing({
                 />
               </div>
             </td>
-            <td className="tnum py-2 pr-3 text-right text-ink-2">
+            <td className="tnum py-2 pr-2 text-right text-ink-2">
               {request.reply_bytes ? dataSize(request.reply_bytes) : "-"}
             </td>
             <td />
@@ -314,10 +314,10 @@ function Drawing({
           ).map(([label, value]) =>
             value === null || (value === 0 && label.startsWith("What it passes")) ? null : (
               <tr key={label}>
-                <th scope="row" colSpan={4} className="py-1 pr-3 text-right font-normal">
+                <th scope="row" colSpan={4} className="py-1 pr-2 text-right font-normal">
                   {label}
                 </th>
-                <td className="tnum py-1 pr-3 text-right text-ink">{usd(value)}</td>
+                <td className="tnum py-1 pr-2 text-right text-ink">{usd(value)}</td>
                 <td />
               </tr>
             ),
@@ -346,7 +346,7 @@ export function RequestsView({
   const request = requests.find((r) => r.action === chosen) ?? requests[0];
   if (!request)
     return (
-      <div className="absolute inset-x-3 top-[56px] bottom-14 grid place-items-center">
+      <div className="grid min-h-0 flex-1 place-items-center px-3 pb-14">
         <div className="max-w-[52ch] text-center text-caption text-ink-2">
           <p className="text-body font-medium text-ink">No request is spelled out yet</p>
           <p className="mt-1">
@@ -359,49 +359,57 @@ export function RequestsView({
       </div>
     );
   return (
-    <div className="absolute inset-x-3 top-[56px] bottom-14 grid grid-cols-[212px_minmax(0,1fr)] overflow-hidden rounded-panel border border-line bg-surface shadow-[var(--shadow-1)]">
-      <nav aria-label="Requests" className="overflow-y-auto border-r border-line">
-        <ul>
-          {requests.map((r) => {
-            const on = r.action === request.action;
-            const blocked = r.steps.some(
-              (s) => stepAnswer(evaluation.access, r, s).answer === "no",
-            );
-            return (
-              <li key={r.action} className="border-b border-line">
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => {
-                    setChosen(r.action);
-                  }}
-                  className={cn(
-                    "w-full px-3.5 py-2.5 text-left focus-visible:shadow-[inset_0_0_0_2px_var(--ink)] focus-visible:outline-none",
-                    on ? "bg-surface-3" : "hover:bg-surface-2",
-                  )}
+    <div className="@container mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-[var(--shadow-1)]">
+      <div className="flex min-h-0 flex-1 flex-col @5xl:flex-row">
+        <nav
+          aria-label="Requests"
+          className="shrink-0 overflow-auto border-b border-line @5xl:w-[212px] @5xl:border-r @5xl:border-b-0"
+        >
+          <ul className="flex @5xl:block">
+            {requests.map((r) => {
+              const on = r.action === request.action;
+              const blocked = r.steps.some(
+                (s) => stepAnswer(evaluation.access, r, s).answer === "no",
+              );
+              return (
+                <li
+                  key={r.action}
+                  className="min-w-[148px] flex-1 border-r border-line @5xl:border-r-0 @5xl:border-b"
                 >
-                  <span className="flex items-baseline justify-between gap-2 text-[13px] font-semibold text-ink">
-                    <span className="min-w-0 truncate">{title(r.action)}</span>
-                    <span className="tnum shrink-0 font-medium">{usd(r.monthly)}</span>
-                  </span>
-                  <span className="tnum block text-[11.5px] text-ink-3">
-                    {count(r.per_second)}/s, {duration(r.handler_ms)}
-                    {blocked ? <span className="text-band-high">, a step is blocked</span> : null}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-      <div className="overflow-auto">
-        <Drawing
-          key={request.action}
-          request={request}
-          view={view}
-          evaluation={evaluation}
-          onSelect={onSelect}
-        />
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      setChosen(r.action);
+                    }}
+                    className={cn(
+                      "w-full px-3.5 py-2.5 text-left focus-visible:shadow-[inset_0_0_0_2px_var(--ink)] focus-visible:outline-none",
+                      on ? "bg-surface-3" : "hover:bg-surface-2",
+                    )}
+                  >
+                    <span className="flex items-baseline justify-between gap-2 text-[13px] font-semibold text-ink">
+                      <span className="min-w-0 truncate">{title(r.action)}</span>
+                      <span className="tnum shrink-0 font-medium">{usd(r.monthly)}</span>
+                    </span>
+                    <span className="tnum block text-[11.5px] text-ink-3">
+                      {pace(r.per_second)}, {duration(r.handler_ms)}
+                      {blocked ? <span className="text-band-high">, a step is blocked</span> : null}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <div className="min-h-0 min-w-0 flex-1 overflow-auto">
+          <Drawing
+            key={request.action}
+            request={request}
+            view={view}
+            evaluation={evaluation}
+            onSelect={onSelect}
+          />
+        </div>
       </div>
     </div>
   );

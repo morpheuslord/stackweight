@@ -1,5 +1,6 @@
 import type { Evaluation } from "../api/types";
-import { count } from "../format";
+import { stepName } from "../diagram/requests";
+import { count, duration, pace } from "../format";
 import type { ActionDef, RelationDef } from "./yamlDoc";
 
 export interface PreviewLine {
@@ -58,6 +59,15 @@ export function previewTrace(
         warning: unknown,
       });
     }
+  }
+  const traced = evaluation.load.requests.find((r) => r.action === action.name);
+  for (const s of traced?.steps ?? []) {
+    const nowhere = s.targets.length === 0;
+    lines.push({
+      depth: 1,
+      text: `${stepName(s)} ${pace(s.per_second)}, ${duration(s.time_ms)}${s.kind === "compute" ? "" : ` at ${s.target}`}${nowhere ? ": matches no resource in the scan" : ""}`,
+      ...(nowhere ? { warning: true } : {}),
+    });
   }
   if (action.latency_ms !== null) {
     lines.push({

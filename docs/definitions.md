@@ -424,7 +424,9 @@ and, against a scan, targets, `runs_on` and usage targets that match no resource
 warning).
 
 - In the web app, the definitions screen checks the set with the server and previews each
-  action's trace: its rate, each operation and where the relations send it. The script
+  action's trace: its rate, each operation and where the relations send it, and each step of
+  its request. The form beside it edits drivers, rates, the steps' times and sizes, and the
+  prices of outside services; an empty box means the assumed value. The script
   view is a code editor (Monaco) that checks the YAML's shape as you type against
   `apps/web/lib/definitions/schema.json`, and underlines the lines the server's diagnostics
   point at. See [the script editor](getting-started/web.md#the-definitions-script-editor).

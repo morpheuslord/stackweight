@@ -103,7 +103,7 @@ export function FlatTable({
   const max = Math.max(1, ...rows.map((r) => r.cost));
 
   return (
-    <div className="absolute inset-x-3 top-[56px] bottom-14 overflow-auto rounded-panel border border-line bg-surface shadow-[var(--shadow-1)]">
+    <div className="mx-3 mb-14 min-h-0 flex-1 overflow-auto rounded-panel border border-line bg-surface shadow-[var(--shadow-1)]">
       <table className="sw-table compact">
         <caption className="sr-only">
           Resources in this scan. Sorted by {HEADERS.find((h) => h.key === sort.key)?.label},{" "}

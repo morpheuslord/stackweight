@@ -19,11 +19,18 @@ import {
   setRelationTarget,
   type DefDoc,
 } from "@/lib/definitions/yamlDoc";
+import {
+  readServices,
+  setRequestSize,
+  setServicePrice,
+  setStepField,
+} from "@/lib/definitions/request";
 import { useDebouncedValue } from "@/lib/scenario/debounce";
 import { ActionForm } from "./ActionForm";
 import { DriverForm } from "./DriverForm";
 import { PreviewTrace } from "./PreviewTrace";
 import { RelationForm } from "./RelationForm";
+import { ServiceForm } from "./ServiceForm";
 import { ScriptEditor } from "./ScriptEditor";
 
 interface EditorProps {
@@ -67,6 +74,7 @@ export function DefinitionsEditor({
 
   const drivers = useMemo(() => (parsedOk ? readDrivers(doc) : []), [doc, parsedOk]);
   const actions = useMemo(() => (parsedOk ? readActions(doc) : []), [doc, parsedOk]);
+  const services = useMemo(() => (parsedOk ? readServices(doc) : []), [doc, parsedOk]);
   const relations = useMemo(() => (parsedOk ? readRelations(doc) : []), [doc, parsedOk]);
   const targets = useMemo(
     () => [
@@ -207,6 +215,24 @@ export function DefinitionsEditor({
             onRate={(n, r) => {
               edit((d) => {
                 setActionRate(d, n, r);
+              });
+            }}
+            onSize={(n, f, v) => {
+              edit((d) => {
+                setRequestSize(d, n, f, v);
+              });
+            }}
+            onStep={(n, i, f, v) => {
+              edit((d) => {
+                setStepField(d, n, i, f, v);
+              });
+            }}
+          />
+          <ServiceForm
+            services={services}
+            onPrice={(n, f, v) => {
+              edit((d) => {
+                setServicePrice(d, n, f, v);
               });
             }}
           />

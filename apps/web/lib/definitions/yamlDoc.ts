@@ -3,6 +3,7 @@
  * nodes in it and the script panel edits its text, so comments and key order in the
  * script survive form edits.
  */
+import { readRequest, type RequestDef } from "./request";
 import { isMap, isScalar, isSeq, parseDocument, type Document, type YAMLMap } from "yaml";
 
 export type DefDoc = Document.Parsed;
@@ -20,6 +21,7 @@ export interface ActionDef {
   rate: string;
   latency_ms: number | null;
   ops: Record<string, string | number>;
+  request: RequestDef | null;
 }
 
 export interface RelationDef {
@@ -163,6 +165,7 @@ export function readActions(doc: DefDoc): ActionDef[] {
     rate: str(a.rate) ?? "",
     latency_ms: typeof a.latency_ms === "number" ? a.latency_ms : null,
     ops: (a.ops && typeof a.ops === "object" ? a.ops : {}) as Record<string, string | number>,
+    request: readRequest(a.request),
   }));
 }
 

@@ -52,7 +52,8 @@ came before it are summed up in its entry.
 - The web app shows all of it. The diagram draws every platform, the outside services and the
   clients, with the traffic between them. A Requests view draws each request on a time axis
   with its bytes, cost and blocked steps. An Access lens and an Access tab in the inspector
-  say who can reach each resource and by which rule.
+  say who can reach each resource and by which rule. The definitions form edits a request's
+  steps and the prices of outside services.
 - What moves between platforms each month and what it costs on both sides, per direction, in
   the evaluation and in the web app's Cost summary.
 - Ansible: a function's environment, subnets and security groups are read from

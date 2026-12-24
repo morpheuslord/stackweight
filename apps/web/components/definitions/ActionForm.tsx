@@ -4,7 +4,9 @@ import { Panel } from "@/components/ui/Panel";
 import type { Evaluation } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import type { ActionDef } from "@/lib/definitions/yamlDoc";
+import type { StepField } from "@/lib/definitions/request";
 import { count } from "@/lib/format";
+import { RequestForm } from "./RequestForm";
 
 interface ActionFormProps {
   actions: ActionDef[];
@@ -12,10 +14,12 @@ interface ActionFormProps {
   onSelect: (name: string) => void;
   evaluation: Evaluation | undefined;
   onRate: (name: string, rate: string) => void;
+  onSize: (name: string, field: "body" | "reply", value: string) => void;
+  onStep: (name: string, step: number, field: StepField, value: string) => void;
 }
 
 /** Actions: the open one shows its rate expression and the operations each event causes. */
-export function ActionForm({ actions, selected, onSelect, evaluation, onRate }: ActionFormProps) {
+export function ActionForm({ actions, selected, onSelect, evaluation, ...edits }: ActionFormProps) {
   return (
     <Panel ruled title="Actions">
       <ul className="flex flex-col gap-2">
@@ -40,7 +44,7 @@ export function ActionForm({ actions, selected, onSelect, evaluation, onRate }: 
                   {rate === undefined ? "" : `${count(rate)} events/s now`}
                 </span>
               </button>
-              {open ? <ActionDetail action={a} onRate={onRate} /> : null}
+              {open ? <ActionDetail action={a} {...edits} /> : null}
             </li>
           );
         })}
@@ -52,10 +56,9 @@ export function ActionForm({ actions, selected, onSelect, evaluation, onRate }: 
 function ActionDetail({
   action,
   onRate,
-}: {
-  action: ActionDef;
-  onRate: (name: string, rate: string) => void;
-}) {
+  onSize,
+  onStep,
+}: { action: ActionDef } & Pick<ActionFormProps, "onRate" | "onSize" | "onStep">) {
   const id = `rate-${action.name}`;
   return (
     <div className="flex flex-col gap-2 border-t border-line px-3 py-3">
@@ -70,8 +73,10 @@ function ActionDetail({
         }}
         className="h-9 rounded-control border border-line-strong bg-surface px-2.5 font-mono text-caption"
       />
-      <p className="text-caption text-ink-2">Each event causes</p>
-      <ul className="flex flex-wrap gap-1.5">
+      {Object.keys(action.ops).length ? (
+        <p className="text-caption text-ink-2">Each event causes</p>
+      ) : null}
+      <ul className="flex flex-wrap gap-1.5 empty:hidden">
         {Object.entries(action.ops).map(([op, amount]) => (
           <li
             key={op}
@@ -81,6 +86,18 @@ function ActionDetail({
           </li>
         ))}
       </ul>
+      {action.request ? (
+        <RequestForm
+          action={action.name}
+          request={action.request}
+          onSize={(f, v) => {
+            onSize(action.name, f, v);
+          }}
+          onStep={(i, f, v) => {
+            onStep(action.name, i, f, v);
+          }}
+        />
+      ) : null}
       {action.latency_ms !== null ? (
         <p className="text-caption text-ink-3">
           Latency {action.latency_ms} ms, used for connections and memory (rate × latency).
