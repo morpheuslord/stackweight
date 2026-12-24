@@ -17,21 +17,41 @@
 
 # Stackweight
 
-Stackweight estimates what a Terraform or Ansible stack will cost per month on AWS, Azure
-and GCP, how much load each component carries for a given amount of business activity, and
-which component saturates first. It reads your infrastructure code without running it and
-runs on your own hardware.
+**Know what your infrastructure costs, how much load it carries and what breaks first, before
+you deploy it.**
+
+Stackweight reads Terraform and Ansible code for AWS, Azure and Google Cloud without running
+it. It draws the whole stack, prices every resource from the providers' own live price lists,
+turns business numbers such as users and requests into load on each component, and names the
+one that saturates first. It runs on your own hardware.
+
+```sh
+pip install stackweight
+stackweight prices fetch aws --service AmazonEC2 --service AmazonRDS --region eu-west-1 --out aws.jsonl.gz
+stackweight estimate ./my-terraform --prices aws.jsonl.gz
+```
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/workspace-load-dark.png">
   <img src="docs/assets/screenshots/workspace-load-light.png" alt="The scan workspace: load drivers on the left, the stack drawn as nested provider, region, network, zone and subnet frames with a capacity meter on each resource, and the inspector for db primary at 208 percent of its write capacity on the right." width="100%">
 </picture>
 
-> **Status: 1.0.0, the first stable release.** This README
-> describes what is on `main` today. Anything not yet built is listed under
-> [Planned](#planned).
+## Why Stackweight
 
-## What works today
+| Question | What you get |
+| --- | --- |
+| What will this cost? | A line for every cost, with its quantity, unit price, SKU and where each input came from. Hidden costs such as public IPv4 addresses, NAT processing and cross-zone traffic have their own lines. |
+| Will it hold? | Load on every resource for the users and requests you expect, measured against a benchmark library that cites its sources. |
+| What breaks first? | A ranked list of bottlenecks and the point, as a multiple of today's load, where each one saturates. |
+| What if we change it? | Scenarios: edit sizes, counts and load on the diagram and compare cost and load side by side. |
+| Can I trust it? | A price or value it cannot know is shown as unknown with the reason. It is never counted as zero. |
+
+[Documentation](https://morpheuslord.github.io/stackweight/) ·
+[Install](docs/getting-started/install.md) ·
+[Deploy the web app](docs/deploy/homelab.md) ·
+[Changelog](CHANGELOG.md)
+
+## What it does
 
 - **Safe ingestion.** A zip extractor that rejects path traversal, symlinks, encrypted
   entries, nested archives and zip bombs (entry count, streamed size and compression ratio
@@ -204,14 +224,13 @@ Sign in with any email and the password `correct horse battery staple`. See
 ## Deploy
 
 A Docker Compose stack in `deploy/compose` runs the API, the background worker, the web app,
-PostgreSQL, Redis and an optional Caddy for HTTPS on one machine. Images are built from the
-repository until the first release:
+PostgreSQL, Redis and an optional Caddy for HTTPS on one machine:
 
 ```sh
 cd deploy/compose
 cp .env.example .env            # set PUBLIC_BASE_URL
 ./generate-secrets.sh
-docker compose build
+docker compose pull             # or: docker compose build
 docker compose --profile tls up -d
 docker compose exec server stackweight-server create-superadmin --email you@example.com
 ```
@@ -238,18 +257,13 @@ container publishes it through a Cloudflare Tunnel. See
 | `docs/adr` | Architecture decision records |
 | `docs/RELEASING.md` | How releases are cut |
 
-## Planned
+## Releases
 
-These are designed but not built yet:
-
-- The first release. The release workflow is in place: it publishes the PyPI package, signed
-  multi-architecture images on GHCR (scanned with Trivy before they are pushed), the agent
-  executables, CycloneDX SBOMs, price snapshots, the OpenAPI document and the `ParsedStack`
-  schema, all signed and listed in `SHA256SUMS`
-  ([verifying releases](docs/verifying-releases.md)). Nothing has been published yet.
-- Assumed zone names for more regions. The catalog lists them only where a provider page
-  states them in full: `aws_availability_zones` for us-east-2 and `google_compute_zones` for
-  africa-south1 today, plus `aws_region`. Other data sources are unknown with a reason.
+Every release publishes the [`stackweight` package on PyPI](https://pypi.org/project/stackweight/),
+signed images for amd64 and arm64 on GHCR (`stackweight-server` and `stackweight-web`), scan
+agent executables for Linux and Windows, CycloneDX SBOMs, price snapshots, the OpenAPI
+document and the `ParsedStack` schema. All of them are signed and listed in `SHA256SUMS`; see
+[verifying releases](docs/verifying-releases.md).
 
 ## Documentation
 

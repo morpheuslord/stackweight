@@ -169,6 +169,3 @@ git tag -v v1.0.0
 
 The tag is signed with the maintainer's SSH signing key, which is listed as a signing key on
 the morpheuslord GitHub account.
-
-!!! note
-    No release has been published yet. The commands above apply from the first release on.

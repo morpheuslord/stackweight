@@ -20,7 +20,7 @@ runs on your own hardware.
 
 !!! note "Status"
     Stackweight 1.0.0 is the first stable release. These pages describe what is on the
-    `main` branch today. Features that are designed but not built are labelled as planned.
+    `main` branch today.
 
 ## What works today
 
@@ -47,10 +47,6 @@ runs on your own hardware.
 - The web app: sign-in, settings, uploads, the scan workspace, scenarios, the definitions
   editor and benchmarks against the server, or every screen on sample data in mock mode.
 - A Docker Compose deployment for one machine, with an optional Caddy for HTTPS.
-
-## Planned
-
-The first release on PyPI and GHCR.
 
 ## Where to go next
 

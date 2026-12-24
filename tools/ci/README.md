@@ -29,3 +29,7 @@ its `.npmrc` keeps the 7-day release-age cooldown. CI installs it with
 `pnpm --dir tools/ci/cyclonedx-npm install --frozen-lockfile`.
 
 Dependabot proposes updates to these files after the 7-day cooldown.
+
+`pypi_readme.py` writes `packages/core/README.md`, the project page on PyPI, from the README at
+the repository root with absolute links. Run it after changing the root README; a test fails
+when the two differ.

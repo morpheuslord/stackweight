@@ -9,6 +9,14 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+### Changed
+
+- The PyPI page shows the full README, with images and links that work outside the
+  repository. `tools/ci/pypi_readme.py` writes it from the README at the root and a test
+  fails when the two differ.
+- The README opens with what the tool answers and a three-line start, and no longer says that
+  nothing has been released.
+
 ## [1.0.0] - 2026-12-23
 
 The first stable release of Stackweight: it parses Terraform and Ansible stacks, models the
