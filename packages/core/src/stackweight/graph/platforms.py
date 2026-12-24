@@ -84,9 +84,17 @@ def _attr(resource: Resource, name: str) -> object:
 def _tree(resource: Resource, name: str) -> object:
     """Return a nested value with whatever is known of it; the unknown parts are ``None``."""
     value = resource.attributes.get(name)
-    if value is not None and value.is_unknown and value.value is not None:
-        return value.value
+    if value is not None and value.is_unknown and isinstance(value.value, list | dict):
+        return _without_references(value.value)
     return _attr(resource, name)
+
+
+def _without_references(value: JSONValue) -> JSONValue:
+    if isinstance(value, list):
+        return [_without_references(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _without_references(v) for k, v in value.items()}
+    return None if isinstance(value, str) and "${" in value else value
 
 
 def _derived(value: JSONValue) -> AttrValue:

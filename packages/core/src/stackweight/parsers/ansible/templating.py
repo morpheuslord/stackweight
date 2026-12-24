@@ -22,7 +22,7 @@ import math
 import re
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from typing import Any, cast
+from typing import Any, Final, cast
 
 from jinja2 import nodes
 from jinja2.exceptions import SecurityError, TemplateError, TemplateSyntaxError
@@ -44,6 +44,7 @@ from stackweight.parsers.ansible.sandbox import (
 from stackweight.yamlsafe import UnsafeText
 
 __all__ = [
+    "AFTER_APPLY",
     "MAX_RANGE",
     "MAX_RENDER_CHARS",
     "OMIT",
@@ -351,9 +352,19 @@ def find_unknown(value: Rendered) -> Unknown | None:
     return found
 
 
+AFTER_APPLY: Final = "known after apply: "
+
+
 def strip_unknown(value: Rendered) -> JSONValue:
-    """Replace every ``Unknown`` inside ``value`` with ``None``."""
+    """Replace every ``Unknown`` inside ``value`` with ``None``.
+
+    A value that comes from one resource created earlier becomes ``${address.id}``, the way the
+    Terraform parser writes a reference, so what it points at can still be followed.
+    """
     if isinstance(value, Unknown):
+        reasons = sorted(value.reasons)
+        if len(reasons) == 1 and reasons[0].startswith(AFTER_APPLY):
+            return f"${{{reasons[0].removeprefix(AFTER_APPLY)}.id}}"
         return None
     if isinstance(value, dict):
         return {k: strip_unknown(v) for k, v in value.items()}

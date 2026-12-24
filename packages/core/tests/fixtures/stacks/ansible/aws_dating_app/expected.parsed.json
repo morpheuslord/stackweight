@@ -301,7 +301,7 @@
           },
           "reason": "known after apply: ansible.site.create_vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.create_vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -438,7 +438,7 @@
           "reason": "known after apply: ansible.site.alb_security_group.aws_security_group",
           "source": "unknown",
           "value": [
-            null
+            "${ansible.site.alb_security_group.aws_security_group.id}"
           ]
         },
         "subnets": {
@@ -449,8 +449,8 @@
           "reason": "known after apply: ansible.site.create_subnets.aws_subnet[0]; known after apply: ansible.site.create_subnets.aws_subnet[1]",
           "source": "unknown",
           "value": [
-            null,
-            null
+            "${ansible.site.create_subnets.aws_subnet[0].id}",
+            "${ansible.site.create_subnets.aws_subnet[1].id}"
           ]
         }
       },
@@ -615,7 +615,7 @@
           "source": "unknown",
           "value": [
             {
-              "group_id": null,
+              "group_id": "${ansible.site.alb_security_group.aws_security_group.id}",
               "ports": [
                 8080
               ],
@@ -639,7 +639,7 @@
           },
           "reason": "known after apply: ansible.site.create_vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.create_vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -727,7 +727,7 @@
           },
           "reason": "known after apply: ansible.site.create_subnets.aws_subnet[2]",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.create_subnets.aws_subnet[2].id}"
         },
         "tags": {
           "origin": {
@@ -748,7 +748,7 @@
           "reason": "known after apply: ansible.site.api_security_group.aws_security_group",
           "source": "unknown",
           "value": [
-            null
+            "${ansible.site.api_security_group.aws_security_group.id}"
           ]
         }
       },
@@ -843,7 +843,7 @@
           },
           "reason": "known after apply: ansible.site.create_subnets.aws_subnet[3]",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.create_subnets.aws_subnet[3].id}"
         },
         "tags": {
           "origin": {
@@ -864,7 +864,7 @@
           "reason": "known after apply: ansible.site.api_security_group.aws_security_group",
           "source": "unknown",
           "value": [
-            null
+            "${ansible.site.api_security_group.aws_security_group.id}"
           ]
         }
       },
@@ -959,7 +959,7 @@
           },
           "reason": "known after apply: ansible.site.create_subnets.aws_subnet[2]",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.create_subnets.aws_subnet[2].id}"
         },
         "tags": {
           "origin": {
@@ -980,7 +980,7 @@
           "reason": "known after apply: ansible.site.api_security_group.aws_security_group",
           "source": "unknown",
           "value": [
-            null
+            "${ansible.site.api_security_group.aws_security_group.id}"
           ]
         }
       },
@@ -1082,7 +1082,7 @@
           },
           "reason": "known after apply: ansible.site.create_vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.create_vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -1156,7 +1156,7 @@
           },
           "reason": "known after apply: ansible.site.api_servers.aws_instance[0]",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.api_servers.aws_instance[0].id}"
         }
       },
       "conditional": false,
@@ -1230,7 +1230,7 @@
           },
           "reason": "known after apply: ansible.site.api_servers.aws_instance[1]",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.api_servers.aws_instance[1].id}"
         }
       },
       "conditional": false,
@@ -1304,7 +1304,7 @@
           },
           "reason": "known after apply: ansible.site.api_servers.aws_instance[2]",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.api_servers.aws_instance[2].id}"
         }
       },
       "conditional": false,
@@ -1435,7 +1435,7 @@
           },
           "reason": "known after apply: ansible.site.create_vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.create_vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -1491,7 +1491,7 @@
           },
           "reason": "known after apply: ansible.site.allocate_nat_address.aws_eip",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.allocate_nat_address.aws_eip.id}"
         },
         "subnet_id": {
           "origin": {
@@ -1500,7 +1500,7 @@
           },
           "reason": "known after apply: ansible.site.create_subnets.aws_subnet[0]",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.create_subnets.aws_subnet[0].id}"
         }
       },
       "conditional": false,
@@ -1600,7 +1600,7 @@
           },
           "reason": "known after apply: ansible.site.create_vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.create_vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -1697,7 +1697,7 @@
           },
           "reason": "known after apply: ansible.site.create_vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.create_vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -1794,7 +1794,7 @@
           },
           "reason": "known after apply: ansible.site.create_vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.create_vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -1891,7 +1891,7 @@
           },
           "reason": "known after apply: ansible.site.create_vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.create_vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -2116,7 +2116,7 @@
           "reason": "known after apply: ansible.site.db_security_group.aws_security_group",
           "source": "unknown",
           "value": [
-            null
+            "${ansible.site.db_security_group.aws_security_group.id}"
           ]
         }
       },
@@ -2181,7 +2181,7 @@
           "source": "unknown",
           "value": [
             {
-              "group_id": null,
+              "group_id": "${ansible.site.api_security_group.aws_security_group.id}",
               "ports": [
                 5432
               ],
@@ -2205,7 +2205,7 @@
           },
           "reason": "known after apply: ansible.site.create_vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.create_vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -2271,8 +2271,8 @@
           "reason": "known after apply: ansible.site.create_subnets.aws_subnet[2]; known after apply: ansible.site.create_subnets.aws_subnet[3]",
           "source": "unknown",
           "value": [
-            null,
-            null
+            "${ansible.site.create_subnets.aws_subnet[2].id}",
+            "${ansible.site.create_subnets.aws_subnet[3].id}"
           ]
         }
       },
@@ -2681,7 +2681,7 @@
           "value": [
             {
               "dest": "0.0.0.0/0",
-              "nat_gateway_id": null
+              "nat_gateway_id": "${ansible.site.create_nat_gateway.aws_nat_gateway.id}"
             }
           ]
         },
@@ -2692,7 +2692,7 @@
           },
           "reason": "known after apply: ansible.site.create_vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.create_vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -2757,7 +2757,7 @@
           },
           "reason": "known after apply: ansible.site.create_subnets.aws_subnet[2]",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.create_subnets.aws_subnet[2].id}"
         }
       },
       "conditional": false,
@@ -2828,7 +2828,7 @@
           },
           "reason": "known after apply: ansible.site.create_subnets.aws_subnet[3]",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.create_subnets.aws_subnet[3].id}"
         }
       },
       "conditional": false,

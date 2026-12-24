@@ -6,6 +6,7 @@ from typing import Annotated
 
 import typer
 
+from stackweight.cli.access_cmd import access_cmd
 from stackweight.cli.agent_cmd import agent_app
 from stackweight.cli.benchmarks_cmd import benchmarks_app
 from stackweight.cli.catalog_cmd import catalog_app, schema_app
@@ -28,6 +29,7 @@ app.command("parse")(parse_cmd)
 app.add_typer(prices_app, name="prices")
 app.command("estimate")(estimate_cmd)
 app.command("evaluate")(evaluate_cmd)
+app.command("access")(access_cmd)
 app.add_typer(agent_app, name="agent")
 
 

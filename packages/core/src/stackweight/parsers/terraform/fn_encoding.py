@@ -16,10 +16,12 @@ import json
 import math
 from urllib.parse import quote_plus
 
+from stackweight.models.values import Unknown
 from stackweight.parsers.terraform.fnbase import HclFunction, arity, fn
 from stackweight.parsers.terraform.hclvalues import (
     EvalError,
     HclValue,
+    find_unknown,
     format_number,
     to_json_value,
     to_string,
@@ -81,10 +83,13 @@ def json_encode(value: HclValue) -> str:
     return text.replace("\u2029", "\\u2029")
 
 
-@fn("jsonencode")
+@fn("jsonencode", accepts_unknown=True)
 def _jsonencode(*args: HclValue) -> HclValue:
+    """Encode the value; one with unknown parts stays unknown and keeps what is known of it."""
     arity("jsonencode", args, 1)
-    return json_encode(args[0])
+    unknown = find_unknown(args[0])
+    text = json_encode(args[0])
+    return text if unknown is None else Unknown(unknown.reasons, text)
 
 
 @fn("urlencode")

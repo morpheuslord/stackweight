@@ -417,8 +417,8 @@
           "reason": "known after apply: aws_subnet.private_a.id; known after apply: aws_subnet.private_b.id",
           "source": "unknown",
           "value": [
-            null,
-            null
+            "${aws_subnet.private_a.id}",
+            "${aws_subnet.private_b.id}"
           ]
         }
       },
@@ -652,7 +652,7 @@
           },
           "reason": "known after apply: aws_subnet.private_a.id",
           "source": "unknown",
-          "value": null
+          "value": "${aws_subnet.private_a.id}"
         },
         "tags": {
           "origin": {
@@ -673,7 +673,7 @@
           "reason": "known after apply: aws_security_group.api.id",
           "source": "unknown",
           "value": [
-            null
+            "${aws_security_group.api.id}"
           ]
         }
       },
@@ -768,7 +768,7 @@
           },
           "reason": "known after apply: aws_subnet.private_b.id",
           "source": "unknown",
-          "value": null
+          "value": "${aws_subnet.private_b.id}"
         },
         "tags": {
           "origin": {
@@ -789,7 +789,7 @@
           "reason": "known after apply: aws_security_group.api.id",
           "source": "unknown",
           "value": [
-            null
+            "${aws_security_group.api.id}"
           ]
         }
       },
@@ -884,7 +884,7 @@
           },
           "reason": "known after apply: aws_subnet.private_a.id",
           "source": "unknown",
-          "value": null
+          "value": "${aws_subnet.private_a.id}"
         },
         "tags": {
           "origin": {
@@ -905,7 +905,7 @@
           "reason": "known after apply: aws_security_group.api.id",
           "source": "unknown",
           "value": [
-            null
+            "${aws_security_group.api.id}"
           ]
         }
       },
@@ -968,7 +968,7 @@
           },
           "reason": "known after apply: aws_vpc.main.id",
           "source": "unknown",
-          "value": null
+          "value": "${aws_vpc.main.id}"
         }
       },
       "conditional": false,
@@ -1043,7 +1043,7 @@
           "reason": "known after apply: aws_security_group.alb.id",
           "source": "unknown",
           "value": [
-            null
+            "${aws_security_group.alb.id}"
           ]
         },
         "subnets": {
@@ -1054,8 +1054,8 @@
           "reason": "known after apply: aws_subnet.public_a.id; known after apply: aws_subnet.public_b.id",
           "source": "unknown",
           "value": [
-            null,
-            null
+            "${aws_subnet.public_a.id}",
+            "${aws_subnet.public_b.id}"
           ]
         }
       },
@@ -1151,7 +1151,7 @@
           },
           "reason": "known after apply: aws_vpc.main.id",
           "source": "unknown",
-          "value": null
+          "value": "${aws_vpc.main.id}"
         }
       },
       "conditional": false,
@@ -1207,7 +1207,7 @@
           },
           "reason": "known after apply: aws_lb_target_group.api.arn",
           "source": "unknown",
-          "value": null
+          "value": "${aws_lb_target_group.api.arn}"
         },
         "target_id": {
           "origin": {
@@ -1216,7 +1216,7 @@
           },
           "reason": "known after apply: aws_instance.api[0].id",
           "source": "unknown",
-          "value": null
+          "value": "${aws_instance.api[0].id}"
         }
       },
       "conditional": false,
@@ -1269,7 +1269,7 @@
           },
           "reason": "known after apply: aws_lb_target_group.api.arn",
           "source": "unknown",
-          "value": null
+          "value": "${aws_lb_target_group.api.arn}"
         },
         "target_id": {
           "origin": {
@@ -1278,7 +1278,7 @@
           },
           "reason": "known after apply: aws_instance.api[1].id",
           "source": "unknown",
-          "value": null
+          "value": "${aws_instance.api[1].id}"
         }
       },
       "conditional": false,
@@ -1331,7 +1331,7 @@
           },
           "reason": "known after apply: aws_lb_target_group.api.arn",
           "source": "unknown",
-          "value": null
+          "value": "${aws_lb_target_group.api.arn}"
         },
         "target_id": {
           "origin": {
@@ -1340,7 +1340,7 @@
           },
           "reason": "known after apply: aws_instance.api[2].id",
           "source": "unknown",
-          "value": null
+          "value": "${aws_instance.api[2].id}"
         }
       },
       "conditional": false,
@@ -1393,7 +1393,7 @@
           },
           "reason": "known after apply: aws_eip.nat.id",
           "source": "unknown",
-          "value": null
+          "value": "${aws_eip.nat.id}"
         },
         "subnet_id": {
           "origin": {
@@ -1402,7 +1402,7 @@
           },
           "reason": "known after apply: aws_subnet.public_a.id",
           "source": "unknown",
-          "value": null
+          "value": "${aws_subnet.public_a.id}"
         }
       },
       "conditional": false,
@@ -1562,7 +1562,7 @@
           },
           "reason": "known after apply: aws_vpc.main.id",
           "source": "unknown",
-          "value": null
+          "value": "${aws_vpc.main.id}"
         }
       },
       "conditional": false,
@@ -1641,7 +1641,7 @@
               "from_port": 8000,
               "protocol": "tcp",
               "security_groups": [
-                null
+                "${aws_security_group.alb.id}"
               ],
               "to_port": 8000
             }
@@ -1663,7 +1663,7 @@
           },
           "reason": "known after apply: aws_vpc.main.id",
           "source": "unknown",
-          "value": null
+          "value": "${aws_vpc.main.id}"
         }
       },
       "conditional": false,
@@ -1737,7 +1737,7 @@
           },
           "reason": "known after apply: aws_vpc.main.id",
           "source": "unknown",
-          "value": null
+          "value": "${aws_vpc.main.id}"
         }
       },
       "conditional": false,
@@ -1814,7 +1814,7 @@
           },
           "reason": "known after apply: aws_vpc.main.id",
           "source": "unknown",
-          "value": null
+          "value": "${aws_vpc.main.id}"
         }
       },
       "conditional": false,
@@ -1900,7 +1900,7 @@
           },
           "reason": "known after apply: aws_vpc.main.id",
           "source": "unknown",
-          "value": null
+          "value": "${aws_vpc.main.id}"
         }
       },
       "conditional": false,
@@ -1986,7 +1986,7 @@
           },
           "reason": "known after apply: aws_vpc.main.id",
           "source": "unknown",
-          "value": null
+          "value": "${aws_vpc.main.id}"
         }
       },
       "conditional": false,

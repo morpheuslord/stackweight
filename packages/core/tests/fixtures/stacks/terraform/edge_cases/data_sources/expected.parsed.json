@@ -31,7 +31,7 @@
           },
           "reason": "data source requires live lookup: aws_caller_identity",
           "source": "unknown",
-          "value": null
+          "value": "audit-${data.aws_caller_identity.current.account_id}"
         }
       },
       "conditional": false,
@@ -84,7 +84,7 @@
           },
           "reason": "data source requires live lookup: aws_availability_zones (no assumed values for region us-east-1)",
           "source": "unknown",
-          "value": null
+          "value": "${data.aws_availability_zones.available.names}"
         },
         "cidr_block": {
           "origin": {
@@ -141,7 +141,7 @@
           },
           "reason": "data source requires live lookup: aws_availability_zones (no assumed values for region us-east-1)",
           "source": "unknown",
-          "value": null
+          "value": "${data.aws_availability_zones.available.names}"
         }
       },
       "provider": "aws",

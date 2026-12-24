@@ -43,7 +43,7 @@
           },
           "reason": "known after apply: module.cache.aws_subnet.cache.id",
           "source": "unknown",
-          "value": null
+          "value": "${module.cache.aws_subnet.cache.id}"
         }
       },
       "conditional": false,

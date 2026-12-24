@@ -128,6 +128,35 @@ Output: the JSON file, and a line such as
 | 1 | No Terraform or Ansible files were found, the zip was rejected (the reason is printed, for example `archive rejected: path_traversal`), `PATH` is a file that is not a zip, or the output could not be written |
 | 2 | Usage error: `PATH` does not exist, `--out` is missing, an assignment has no `=` or holds invalid JSON, or an absolute `--var-file` does not exist |
 
+## `stackweight access`
+
+```text
+stackweight access PATH [--format table|json] [--out FILE] [--fail-on-findings]
+```
+
+Shows who can reach each resource and what each role may do, from the security groups,
+firewall rules, bucket policies and IAM policies in the stack. Nothing is asked of a cloud
+account. A rule that cannot be read is shown as not known, never as open or closed.
+
+| Argument or option | Required | Meaning |
+|---|---|---|
+| `PATH` | yes | Stack directory, `.zip` archive, or ParsedStack JSON file |
+| `--format FORMAT` | no | `table` (the default) or `json` |
+| `--out FILE` | no | Write to this file instead of standard output |
+| `--fail-on-findings` | no | Exit with 1 when a warning was found, for use in CI |
+| `--catalog DIR` | no | Catalog directory to use instead of the one shipped with the package |
+
+It takes the same `--var-file`, `--var`, `--workspace` and `--extra-var` options as
+`stackweight parse`.
+
+Warnings are given for a resource behind Cloudflare or CloudFront that also accepts traffic
+from anyone, SSH or remote desktop open to the internet, a database that accepts connections
+from any address, and a role that may do everything. Notes are given for a role with full
+access to every resource of a service, and for a function in a network with no way out.
+
+Exit code 0 on success; 1 when the stack cannot be used, the output cannot be written, or
+`--fail-on-findings` is given and a warning was found; 2 for a usage error.
+
 ## `stackweight prices fetch`
 
 ```text

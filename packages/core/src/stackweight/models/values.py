@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Self
 
@@ -73,9 +73,17 @@ class Unknown:
     """A value that cannot be known statically, with the reasons why.
 
     Evaluators return ``Unknown`` instead of guessing; combining unknowns unions their reasons.
+
+    Attributes:
+        reasons: Why the value is not known.
+        text: The value as written, with ``${address.name}`` where each unknown part goes, for
+            a reference or a string built from references. The access map reads it to follow
+            ``"${aws_s3_bucket.media.arn}/*"`` to the bucket. Two unknowns with the same
+            reasons are equal whatever their text.
     """
 
     reasons: frozenset[str]
+    text: str | None = field(default=None, compare=False)
 
     @staticmethod
     def of(reason: str) -> Unknown:

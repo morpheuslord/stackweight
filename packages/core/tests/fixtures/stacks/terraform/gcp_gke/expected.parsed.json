@@ -150,7 +150,7 @@
           },
           "reason": "known after apply: google_compute_network.main.id",
           "source": "unknown",
-          "value": null
+          "value": "${google_compute_network.main.id}"
         },
         "prefix_length": {
           "origin": {
@@ -304,7 +304,7 @@
           },
           "reason": "known after apply: google_compute_network.main.id",
           "source": "unknown",
-          "value": null
+          "value": "${google_compute_network.main.id}"
         },
         "region": {
           "origin": {
@@ -434,7 +434,7 @@
           },
           "reason": "known after apply: google_compute_network.main.id",
           "source": "unknown",
-          "value": null
+          "value": "${google_compute_network.main.id}"
         },
         "remove_default_node_pool": {
           "origin": {
@@ -452,7 +452,7 @@
           },
           "reason": "known after apply: google_compute_subnetwork.gke.id",
           "source": "unknown",
-          "value": null
+          "value": "${google_compute_subnetwork.gke.id}"
         }
       },
       "conditional": false,
@@ -522,7 +522,7 @@
           },
           "reason": "known after apply: google_container_cluster.main.id",
           "source": "unknown",
-          "value": null
+          "value": "${google_container_cluster.main.id}"
         },
         "location": {
           "origin": {
@@ -617,7 +617,7 @@
           },
           "reason": "known after apply: google_compute_network.main.id",
           "source": "unknown",
-          "value": null
+          "value": "${google_compute_network.main.id}"
         },
         "reserved_peering_ranges": {
           "origin": {
@@ -736,7 +736,7 @@
               "ip_configuration": [
                 {
                   "ipv4_enabled": false,
-                  "private_network": null
+                  "private_network": "${google_compute_network.main.id}"
                 }
               ],
               "tier": "db-custom-2-7680"

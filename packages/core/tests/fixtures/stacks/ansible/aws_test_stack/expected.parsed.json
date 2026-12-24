@@ -242,7 +242,7 @@
           },
           "reason": "known after apply: ansible.site.vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -330,7 +330,7 @@
           },
           "reason": "known after apply: ansible.site.private_subnet_a.aws_subnet",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.private_subnet_a.aws_subnet.id}"
         },
         "tags": {
           "origin": {
@@ -351,7 +351,7 @@
           "reason": "known after apply: ansible.site.api_security_group.aws_security_group",
           "source": "unknown",
           "value": [
-            null
+            "${ansible.site.api_security_group.aws_security_group.id}"
           ]
         }
       },
@@ -446,7 +446,7 @@
           },
           "reason": "known after apply: ansible.site.private_subnet_b.aws_subnet",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.private_subnet_b.aws_subnet.id}"
         },
         "tags": {
           "origin": {
@@ -467,7 +467,7 @@
           "reason": "known after apply: ansible.site.api_security_group.aws_security_group",
           "source": "unknown",
           "value": [
-            null
+            "${ansible.site.api_security_group.aws_security_group.id}"
           ]
         }
       },
@@ -562,7 +562,7 @@
           },
           "reason": "known after apply: ansible.site.private_subnet_a.aws_subnet",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.private_subnet_a.aws_subnet.id}"
         },
         "tags": {
           "origin": {
@@ -583,7 +583,7 @@
           "reason": "known after apply: ansible.site.api_security_group.aws_security_group",
           "source": "unknown",
           "value": [
-            null
+            "${ansible.site.api_security_group.aws_security_group.id}"
           ]
         }
       },
@@ -733,7 +733,7 @@
           "source": "unknown",
           "value": [
             {
-              "group_id": null,
+              "group_id": "${ansible.site.alb_security_group.aws_security_group.id}",
               "ports": [
                 8000
               ],
@@ -757,7 +757,7 @@
           },
           "reason": "known after apply: ansible.site.vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -840,7 +840,7 @@
           },
           "reason": "known after apply: ansible.site.vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -986,8 +986,8 @@
           "reason": "known after apply: ansible.site.private_subnet_a.aws_subnet; known after apply: ansible.site.private_subnet_b.aws_subnet",
           "source": "unknown",
           "value": [
-            null,
-            null
+            "${ansible.site.private_subnet_a.aws_subnet.id}",
+            "${ansible.site.private_subnet_b.aws_subnet.id}"
           ]
         }
       },
@@ -1084,7 +1084,7 @@
           "reason": "known after apply: ansible.site.alb_security_group.aws_security_group",
           "source": "unknown",
           "value": [
-            null
+            "${ansible.site.alb_security_group.aws_security_group.id}"
           ]
         },
         "subnets": {
@@ -1095,8 +1095,8 @@
           "reason": "known after apply: ansible.site.public_subnet_a.aws_subnet; known after apply: ansible.site.public_subnet_b.aws_subnet",
           "source": "unknown",
           "value": [
-            null,
-            null
+            "${ansible.site.public_subnet_a.aws_subnet.id}",
+            "${ansible.site.public_subnet_b.aws_subnet.id}"
           ]
         }
       },
@@ -1165,7 +1165,7 @@
           },
           "reason": "known after apply: ansible.site.vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -1274,7 +1274,7 @@
           },
           "reason": "known after apply: ansible.site.nat_address.aws_eip",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.nat_address.aws_eip.id}"
         },
         "subnet_id": {
           "origin": {
@@ -1283,7 +1283,7 @@
           },
           "reason": "known after apply: ansible.site.public_subnet_a.aws_subnet",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.public_subnet_a.aws_subnet.id}"
         }
       },
       "conditional": false,
@@ -1506,7 +1506,7 @@
           },
           "reason": "known after apply: ansible.site.vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -1583,7 +1583,7 @@
           },
           "reason": "known after apply: ansible.site.vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -1669,7 +1669,7 @@
           },
           "reason": "known after apply: ansible.site.vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -1755,7 +1755,7 @@
           },
           "reason": "known after apply: ansible.site.vpc.aws_vpc",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.vpc.aws_vpc.id}"
         }
       },
       "conditional": false,
@@ -1814,7 +1814,7 @@
           },
           "reason": "known after apply: ansible.site.api_instances.aws_instance[0]",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.api_instances.aws_instance[0].id}"
         }
       },
       "conditional": false,
@@ -1867,7 +1867,7 @@
           },
           "reason": "known after apply: ansible.site.api_instances.aws_instance[1]",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.api_instances.aws_instance[1].id}"
         }
       },
       "conditional": false,
@@ -1920,7 +1920,7 @@
           },
           "reason": "known after apply: ansible.site.api_instances.aws_instance[2]",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.api_instances.aws_instance[2].id}"
         }
       },
       "conditional": false,

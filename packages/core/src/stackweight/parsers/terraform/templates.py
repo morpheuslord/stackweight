@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from stackweight.models.values import Unknown
+from stackweight.models.values import Unknown, first_unknown
 from stackweight.parsers.terraform.access import iteration_pairs
 from stackweight.parsers.terraform.hclvalues import HclValue, find_unknown, to_bool, to_string
 from stackweight.parsers.terraform.scope import Scope
@@ -28,16 +28,22 @@ def single_interpolation(template: Template) -> Node | None:
 def render(template: Template, evaluate: NodeEvaluator, scope: Scope) -> str | Unknown:
     """Render ``template`` to a string; any unknown part makes the whole result unknown.
 
+    When every unknown part is a reference, the result keeps the text with the references in
+    their places.
+
     Raises:
         EvalError: when an interpolated value cannot be converted to a string.
     """
-    out: list[str] = []
-    for part in template.parts:
-        piece = _render_part(part, evaluate, scope)
-        if isinstance(piece, Unknown):
-            return piece
-        out.append(piece)
-    return "".join(out)
+    return _joined([_render_part(part, evaluate, scope) for part in template.parts])
+
+
+def _joined(pieces: list[str | Unknown]) -> str | Unknown:
+    unknown = first_unknown(*pieces)
+    if unknown is None:
+        return "".join(p for p in pieces if isinstance(p, str))
+    texts = [p.text if isinstance(p, Unknown) else p for p in pieces]
+    known = [t for t in texts if t is not None]
+    return Unknown(unknown.reasons, "".join(known) if len(known) == len(texts) else None)
 
 
 def _render_part(part: str | Node, evaluate: NodeEvaluator, scope: Scope) -> str | Unknown:
@@ -61,13 +67,10 @@ def _render_for(part: TemplateFor, evaluate: NodeEvaluator, scope: Scope) -> str
     pairs = iteration_pairs(evaluate(part.collection, scope))
     if isinstance(pairs, Unknown):
         return pairs
-    out: list[str] = []
+    out: list[str | Unknown] = []
     for key, item in pairs:
         names: dict[str, HclValue] = {part.value_var: item}
         if part.key_var:
             names[part.key_var] = key
-        piece = render(part.body, evaluate, scope.with_names(names))
-        if isinstance(piece, Unknown):
-            return piece
-        out.append(piece)
-    return "".join(out)
+        out.append(render(part.body, evaluate, scope.with_names(names)))
+    return _joined(out)

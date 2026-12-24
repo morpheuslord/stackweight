@@ -21,6 +21,14 @@ came before it are summed up in its entry.
   transfer, and only the rest is internet egress.
 - `stackweight prices fetch` reads the platforms' pricing pages, and
   `stackweight prices check-pages` reports a price that is no longer where it was.
+- An access map, read from the stack's own rules: who can reach each resource (the internet,
+  only Cloudflare, only CloudFront, named addresses, or its own network), and what each
+  instance, function and service may do through its role. It understands security groups,
+  network security groups, firewall rules, bucket policies, IAM, role assignments and Worker
+  bindings, for Terraform and Ansible. `stackweight access` prints it and can fail a build
+  when, for example, a load balancer behind Cloudflare also accepts traffic from anyone.
+- Values that are only known after apply keep the reference they were written with, so a policy
+  for `"${aws_s3_bucket.media.arn}/*"` is followed to the bucket.
 
 ### Fixed
 

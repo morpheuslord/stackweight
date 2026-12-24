@@ -165,8 +165,8 @@
           "source": "unknown",
           "value": [
             {
-              "network": null,
-              "subnetwork": null
+              "network": "${ansible.site.network.google_compute_network.id}",
+              "subnetwork": "${ansible.site.subnet.google_compute_subnetwork.id}"
             }
           ]
         },
@@ -266,7 +266,7 @@
           },
           "reason": "known after apply: ansible.site.network.google_compute_network",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.network.google_compute_network.id}"
         },
         "subnetwork": {
           "origin": {
@@ -275,7 +275,7 @@
           },
           "reason": "known after apply: ansible.site.subnet.google_compute_subnetwork",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.subnet.google_compute_subnetwork.id}"
         }
       },
       "conditional": false,
@@ -496,7 +496,7 @@
           },
           "reason": "known after apply: ansible.site.cluster.google_container_cluster",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.cluster.google_container_cluster.id}"
         },
         "location": {
           "origin": {
@@ -670,7 +670,7 @@
           },
           "reason": "known after apply: ansible.site.network.google_compute_network",
           "source": "unknown",
-          "value": null
+          "value": "${ansible.site.network.google_compute_network.id}"
         },
         "region": {
           "origin": {

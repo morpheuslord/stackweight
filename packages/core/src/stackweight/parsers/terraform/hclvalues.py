@@ -67,8 +67,10 @@ class ComputedObject(dict[str, HclValue]):
     def missing(self, name: str) -> Unknown:
         """Return the unknown value for an attribute that is not set."""
         if self.missing_reason:
-            return Unknown.of(self.missing_reason.replace("{name}", name))
-        return Unknown.of(f"known after apply: {self.address}.{name}")
+            reason = self.missing_reason.replace("{name}", name)
+        else:
+            reason = f"known after apply: {self.address}.{name}"
+        return Unknown(frozenset({reason}), f"${{{self.address}.{name}}}")
 
 
 def normalise_number(value: int | float) -> int | float:
@@ -173,9 +175,13 @@ def find_unknown(value: HclValue) -> Unknown | None:
 
 
 def to_json_value(value: HclValue) -> JSONValue:
-    """Convert to plain JSON data, replacing unknowns with ``None`` and unwrapping assumptions."""
+    """Convert to plain JSON data and unwrap assumptions.
+
+    An unknown becomes its text (``${aws_sqs_queue.jobs.arn}``) when it is a reference or a
+    string built from references, and ``None`` otherwise.
+    """
     if isinstance(value, Unknown):
-        return None
+        return value.text
     if isinstance(value, Assumed):
         return to_json_value(value.value)
     if isinstance(value, list):

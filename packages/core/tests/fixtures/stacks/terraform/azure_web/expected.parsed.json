@@ -190,7 +190,7 @@
           "value": [
             {
               "name": "public",
-              "public_ip_address_id": null
+              "public_ip_address_id": "${azurerm_public_ip.lb.id}"
             }
           ]
         },
@@ -278,7 +278,7 @@
           },
           "reason": "known after apply: azurerm_lb.web.id",
           "source": "unknown",
-          "value": null
+          "value": "${azurerm_lb.web.id}"
         },
         "name": {
           "origin": {
@@ -392,11 +392,11 @@
               "ip_configuration": [
                 {
                   "load_balancer_backend_address_pool_ids": [
-                    null
+                    "${azurerm_lb_backend_address_pool.web.id}"
                   ],
                   "name": "internal",
                   "primary": true,
-                  "subnet_id": null
+                  "subnet_id": "${azurerm_subnet.web.id}"
                 }
               ],
               "name": "nic",
@@ -652,7 +652,7 @@
           },
           "reason": "known after apply: azurerm_subnet.db.id",
           "source": "unknown",
-          "value": null
+          "value": "${azurerm_subnet.db.id}"
         },
         "location": {
           "origin": {
@@ -679,7 +679,7 @@
           },
           "reason": "known after apply: azurerm_private_dns_zone.postgres.id",
           "source": "unknown",
-          "value": null
+          "value": "${azurerm_private_dns_zone.postgres.id}"
         },
         "resource_group_name": {
           "origin": {
@@ -1082,7 +1082,7 @@
           },
           "reason": "known after apply: azurerm_storage_account.assets.id",
           "source": "unknown",
-          "value": null
+          "value": "${azurerm_storage_account.assets.id}"
         }
       },
       "conditional": false,
@@ -1317,7 +1317,7 @@
           },
           "reason": "known after apply: azurerm_network_security_group.web.id",
           "source": "unknown",
-          "value": null
+          "value": "${azurerm_network_security_group.web.id}"
         },
         "subnet_id": {
           "origin": {
@@ -1326,7 +1326,7 @@
           },
           "reason": "known after apply: azurerm_subnet.web.id",
           "source": "unknown",
-          "value": null
+          "value": "${azurerm_subnet.web.id}"
         }
       },
       "conditional": false,

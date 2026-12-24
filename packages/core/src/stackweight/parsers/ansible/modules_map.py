@@ -18,7 +18,6 @@ from typing import Any, Final
 from stackweight.parsers.ansible.mapping_schema import CollectionMapping, ModuleMapping
 from stackweight.parsers.ansible.models import Task
 from stackweight.parsers.ansible.module_build import (
-    AFTER_APPLY,
     MAX_INSTANCES,
     UNDEFINED,
     MappedTask,
@@ -27,7 +26,7 @@ from stackweight.parsers.ansible.module_build import (
     get_path,
     is_absent,
 )
-from stackweight.parsers.ansible.templating import Rendered, Templar
+from stackweight.parsers.ansible.templating import AFTER_APPLY, Rendered, Templar
 from stackweight.yamlsafe import load_yaml
 
 __all__ = [

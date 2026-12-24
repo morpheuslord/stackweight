@@ -391,7 +391,7 @@ def test_unknown_attributes_are_recorded(runner: TaskRunner) -> None:
     assert records["instance_class"].fillable and records["instance_class"].variable == "db_class"
     assert not records["username"].fillable
     attrs = out.resources[0].attributes
-    assert attrs["vpc_security_group_ids"].value == [None]
+    assert attrs["vpc_security_group_ids"].value == ["${ansible.site.sg.aws_security_group.id}"]
     assert attrs["vpc_security_group_ids"].reason == (
         "known after apply: ansible.s.sg.aws_security_group"
     )

@@ -167,7 +167,7 @@
           },
           "reason": "data source requires live lookup: aws_availability_zones (configuration sets exclude_names)",
           "source": "unknown",
-          "value": null
+          "value": "${data.aws_availability_zones.trimmed.names}"
         },
         "cidr_block": {
           "origin": {
@@ -224,7 +224,7 @@
           },
           "reason": "data source requires live lookup: aws_availability_zones (configuration sets exclude_names)",
           "source": "unknown",
-          "value": null
+          "value": "${data.aws_availability_zones.trimmed.names}"
         }
       },
       "provider": "aws",

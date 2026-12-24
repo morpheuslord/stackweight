@@ -20,6 +20,7 @@ from stackweight.parsers.ansible.mapping_schema import (
 from stackweight.parsers.ansible.mapping_schema import Placement as PlacementSpec
 from stackweight.parsers.ansible.models import Task
 from stackweight.parsers.ansible.templating import (
+    AFTER_APPLY,
     OMIT,
     Rendered,
     Templar,
@@ -32,7 +33,6 @@ MAX_INSTANCES = 10_000
 """Most resources one task may expand to through a count; more becomes one placeholder."""
 
 UNDEFINED = "undefined variable: "
-AFTER_APPLY = "known after apply: "
 _ZONE = re.compile(r"^([a-z]+(?:-[a-z0-9]+)+?)-[a-z]$")
 _AWS_ZONE = re.compile(r"^([a-z]{2}(?:-[a-z]+)+-\d+)[a-z]$")
 _REGION = re.compile(r"^[a-z]+(?:-[a-z]+)+-?\d+$")
