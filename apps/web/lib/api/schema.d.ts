@@ -4150,7 +4150,7 @@ export interface components {
             estimated_bytes: number;
         };
         /** @enum {string} */
-        ProviderName: "aws" | "azure" | "gcp";
+        ProviderName: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash" | "rediscloud" | "snowflake" | "databricks" | "outside";
         /**
          * ProviderStatusOut
          * @description The prices one provider is answered from, and the latest load attempt.

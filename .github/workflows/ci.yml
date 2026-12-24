@@ -149,10 +149,11 @@ jobs:
           "$RUNNER_TEMP/semgrep/bin/semgrep" scan
           --config p/python --config p/owasp-top-ten
           --error --metrics off --exclude apps/web/node_modules
+      # A longer socket timeout than pip-audit's 15 seconds: PyPI is slow at times.
       - name: pip-audit
         run: |
           uv export --all-packages --all-groups --no-emit-workspace --format requirements-txt > requirements-audit.txt
-          "$RUNNER_TEMP/pip-audit/bin/pip-audit" --strict --disable-pip -r requirements-audit.txt
+          "$RUNNER_TEMP/pip-audit/bin/pip-audit" --strict --disable-pip --timeout 60 -r requirements-audit.txt
       - name: Runtime dependency licences
         run: |
           uv sync --all-packages --no-dev

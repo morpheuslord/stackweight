@@ -13,7 +13,21 @@ export type { Schema };
 export type JSONValue =
   string | number | boolean | null | JSONValue[] | { [key: string]: JSONValue };
 
-export type Provider = "aws" | "azure" | "gcp";
+export type Provider =
+  | "aws"
+  | "azure"
+  | "gcp"
+  | "cloudflare"
+  | "vercel"
+  | "netlify"
+  | "supabase"
+  | "neon"
+  | "mongodbatlas"
+  | "upstash"
+  | "rediscloud"
+  | "snowflake"
+  | "databricks"
+  | "outside";
 
 /** Where a value came from. Every attribute shown in the UI carries one. */
 export type Source = Schema<"Source">;
