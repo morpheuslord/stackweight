@@ -28,6 +28,7 @@ from stackweight.estimate.derived import UsageContext, derive_usage
 from stackweight.estimate.engine import EstimateEngine
 from stackweight.estimate.memo import PricingMemo
 from stackweight.estimate.model import Estimate, LineItem, ResourceState, UsageMap
+from stackweight.estimate.platform_traffic import platform_traffic
 from stackweight.graph.build import StackGraph
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.division import (
@@ -290,7 +291,11 @@ class Evaluator:
             division = division_costs(load.division, costs)
             unpriced = {i.address for i in estimate.line_items if not i.priced}
             requests = request_costs(load.requests, division, load.routing, unpriced)
-            load = load.model_copy(update={"division": division, "requests": requests})
+            providers = {a: r.provider for a, r in graph.resources.items()}
+            platforms = platform_traffic(load.routing.flows, estimate.line_items, providers)
+            load = load.model_copy(
+                update={"division": division, "requests": requests, "platforms": platforms}
+            )
             if scales:
                 sweep = self._sweep(
                     graph,

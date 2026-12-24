@@ -1257,6 +1257,7 @@
         ]
       ]
     },
+    "platforms": [],
     "requests": [],
     "routing": {
       "call_bytes": {

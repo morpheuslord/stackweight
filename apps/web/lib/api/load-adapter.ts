@@ -66,6 +66,7 @@ export function emptyLoad(peakFactor: number): LoadResult {
     sweep: null,
     time_profile: null,
     requests: [],
+    platforms: [],
   };
 }
 
@@ -405,6 +406,14 @@ export function toLoad(
     division: division(load),
     sweep: toSweep(sweep),
     requests: requestsOf(load),
+    platforms: load.platforms.map((p) => ({
+      source: p.source,
+      target: p.target,
+      bytes_per_month: p.bytes_per_month,
+      monthly: Number(p.monthly_usd),
+      unpriced: p.unpriced,
+      paths: p.paths,
+    })),
     time_profile: load.time_of_day?.map((p) => ({ hour: p.hour, factor: p.scale })) ?? null,
   };
 }

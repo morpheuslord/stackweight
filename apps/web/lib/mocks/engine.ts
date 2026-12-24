@@ -262,6 +262,7 @@ export function evaluateMock(
       ),
       hops,
       requests: requestsMock(rates, estimate),
+      platforms: [],
       peak_factor: pf,
       resources,
       edges,

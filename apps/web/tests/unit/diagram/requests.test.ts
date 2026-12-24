@@ -4,6 +4,7 @@ import { toFlow } from "@/lib/diagram/toFlow";
 import { withTraffic } from "@/lib/diagram/traffic";
 import { accessLens } from "@/lib/lenses/access";
 import { widest } from "@/lib/lenses/types";
+import { costSummary } from "@/lib/summary/cost";
 import { shopEvaluation, shopGraph } from "@/lib/mocks/shop";
 import type { Evaluation, GraphView } from "@/lib/api/types";
 import { graph } from "../../fixtures";
@@ -85,5 +86,20 @@ describe("access lens", () => {
     const { nodes } = accessLens(evaluation, view);
     expect(nodes["aws_lb.api"]?.reach?.level).toBe("cloudflare");
     expect(nodes["vercel_project.web"]?.reach?.level).toBe("internet");
+  });
+});
+
+describe("traffic between platforms", () => {
+  it("sums what each direction moves and costs, by the platform's name", () => {
+    const section = costSummary(view, evaluation).sections.find((s) =>
+      s.title.startsWith("Data between platforms"),
+    );
+    const lines =
+      section?.points.map((p) =>
+        p.text.map((t) => (typeof t === "string" ? t : t.text)).join(""),
+      ) ?? [];
+    expect(section?.title).toBe("Data between platforms, $40.20 a month");
+    expect(lines).toContain("AWS to Cloudflare: 243 GB a month, $24.78.");
+    expect(lines).toContain("MongoDB Atlas to AWS: 183 GB a month, $13.04.");
   });
 });

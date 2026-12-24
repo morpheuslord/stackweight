@@ -204,3 +204,13 @@ resource "google_compute_instance" "public" {
     assert graph.gateways["azurerm_linux_virtual_machine.vm"] == ["azurerm_nat_gateway.nat"]
     assert graph.gateways["google_compute_instance.private"] == ["google_compute_router_nat.nat"]
     assert "google_compute_instance.public" not in graph.gateways
+
+
+def test_an_ansible_function_calls_outside_services_like_a_terraform_one() -> None:
+    stack = Path(__file__).parents[1] / "fixtures" / "stacks" / "ansible" / "outside_calls"
+    graph = build_graph(parse_stack(stack, ParseOptions()), catalog())
+    function = next(r for r in graph.resources.values() if r.type == "aws_lambda_function")
+    assert function.placement.subnet_id.value == "ansible.site.subnet.aws_subnet"
+    called = {e.target for e in graph.edges if e.source == function.address}
+    assert "outside.api.stripe.com" in called
+    assert "outside.db.example.supabase.co" in called

@@ -1,6 +1,7 @@
 import { FREE_ALLOWANCE_COMPONENT } from "../api/types";
 import type { Evaluation, GraphView, UnpricedNote } from "../api/types";
-import { money, percent } from "../format";
+import { dataSize, money, percent } from "../format";
+import { providerLabel } from "../providers";
 import { clause, humanise, named } from "./names";
 import { listOf, plain, plural, type Point, type Sentence, type Summary } from "./text";
 
@@ -76,7 +77,30 @@ export function costSummary(view: GraphView, evaluation: Evaluation): Summary {
       points: providers
         .sort((a, b) => b[1] - a[1])
         .map(([p, v]) => ({
-          text: [`${p.toUpperCase()}: ${money(v)} a month (${percent(total ? v / total : 0)}).`],
+          text: [`${providerLabel(p)}: ${money(v)} a month (${percent(total ? v / total : 0)}).`],
+        })),
+    });
+  }
+
+  const between = evaluation.load.platforms;
+  if (between.length) {
+    const sum = between.reduce((s, p) => s + p.monthly, 0);
+    const known = between.every((p) => !p.unpriced);
+    sections.push({
+      title: `Data between platforms, ${known ? "" : "at least "}${money(sum, { cents: sum < 100 })} a month`,
+      points: [...between]
+        .sort((a, b) => b.monthly - a.monthly)
+        .map((p) => ({
+          text: [
+            `${providerLabel(p.source)} to ${providerLabel(p.target)}: `,
+            `${dataSize(p.bytes_per_month)} a month, `,
+            p.unpriced && p.monthly === 0
+              ? "no price yet"
+              : p.monthly === 0
+                ? "not charged"
+                : `${p.unpriced ? "at least " : ""}${money(p.monthly, { cents: p.monthly < 100 })}`,
+            ".",
+          ],
         })),
     });
   }

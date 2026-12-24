@@ -177,6 +177,26 @@ def test_a_step_with_no_known_price_is_unknown_not_free(traces: dict[str, Reques
     assert traces["browse"].unpriced == []
 
 
+def test_traffic_between_platforms_is_added_up_per_direction(result: Evaluation) -> None:
+    assert result.load is not None
+    rows = {(p.source, p.target): p for p in result.load.platforms}
+    # Every browse brings 15 KB back from the catalogue, on either of two servers.
+    atlas = rows["mongodbatlas", "aws"]
+    assert atlas.bytes_per_month == pytest.approx(VIEWS * 15_000)
+    assert atlas.paths == 2
+    items = [
+        i
+        for i in result.estimate.line_items
+        if i.flow is not None and i.flow.source == "mongodbatlas_advanced_cluster.catalogue"
+    ]
+    assert atlas.monthly_usd == sum((i.monthly_usd or Decimal(0) for i in items), Decimal(0))
+    assert float(atlas.monthly_usd) == pytest.approx(13.04, abs=0.01)
+    assert ("aws", "cloudflare") in rows and ("aws", "aws") not in rows
+    assert [p.bytes_per_month for p in result.load.platforms] == sorted(
+        (p.bytes_per_month for p in result.load.platforms), reverse=True
+    )
+
+
 def test_calls_out_of_the_private_subnets_go_through_the_nat_gateway(result: Evaluation) -> None:
     assert result.load is not None
     routing = result.load.routing

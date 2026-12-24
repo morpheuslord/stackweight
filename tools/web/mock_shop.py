@@ -10,12 +10,14 @@ Prices are the rows the core tests use. Run it after a change to the engine's re
 from __future__ import annotations
 
 import json
+import re
 import sys
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CORE_TESTS = ROOT / "packages" / "core" / "tests"
+SNAPSHOT_ID = re.compile(r"\b([a-z]+)-\d{8}T\d{6}Z-[0-9a-f]{12}\b")
 OUT = ROOT / "apps" / "web" / "lib" / "mocks" / "shop.json"
 
 sys.path.insert(0, str(CORE_TESTS))
@@ -74,7 +76,9 @@ def build() -> dict[str, object]:
 
 def main() -> int:
     """Write the file."""
-    OUT.write_text(json.dumps(build(), separators=(",", ":")) + "\n", encoding="utf-8")
+    text = json.dumps(build(), separators=(",", ":"))
+    # Snapshot ids hold the time they were made, so every run would change the file.
+    OUT.write_text(SNAPSHOT_ID.sub(r"\1-example", text) + "\n", encoding="utf-8")
     return 0
 
 

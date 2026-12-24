@@ -10,3 +10,5 @@
 dc766d1cbba49e5a99636ab141cde231de42a017:packages/core/src/stackweight/providers.py:cloudflare-api-key:118
 dc766d1cbba49e5a99636ab141cde231de42a017:packages/core/tests/fixtures/stacks/terraform/platforms/main.tf:hashicorp-tf-password:53
 9a9e513a1a52a0878ea0438500fffee2e7b5fdc9:packages/core/tests/fixtures/stacks/terraform/edge_only/main.tf:hashicorp-tf-password:210
+# The id of a price snapshot in the web app's example data (now a fixed word).
+b9bc9284a6c56b954862d39bf411a06754daccd8:apps/web/lib/mocks/shop.json:cloudflare-api-key:5341

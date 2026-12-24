@@ -404,6 +404,17 @@ export interface RequestPath {
   unpriced: string[];
 }
 
+/** What moves from one platform to another in a month, and what it costs on both sides. */
+export interface PlatformTraffic {
+  source: string;
+  target: string;
+  bytes_per_month: number;
+  monthly: number;
+  /** Part of the path has no known price, so `monthly` leaves it out. */
+  unpriced: boolean;
+  paths: number;
+}
+
 export interface LoadResult {
   drivers: DriverValue[];
   actions: Record<string, number>;
@@ -420,6 +431,7 @@ export interface LoadResult {
   time_profile: { hour: number; factor: number }[] | null;
   /** Each action's request, step by step; empty when the definition spells out none. */
   requests: RequestPath[];
+  platforms: PlatformTraffic[];
 }
 
 export interface Evaluation {

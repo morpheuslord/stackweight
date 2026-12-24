@@ -17,6 +17,7 @@ from stackweight.benchmarks.declared import DeclaredLimits
 from stackweight.benchmarks.source import BenchmarkSource
 from stackweight.catalog import Catalog
 from stackweight.estimate.model import UsageMap
+from stackweight.estimate.platform_traffic import PlatformTraffic
 from stackweight.graph.build import StackGraph
 from stackweight.load.bottlenecks import (
     Bottleneck,
@@ -77,6 +78,8 @@ class LoadResult(BaseModel):
         diagnostics: Warnings from validation against the graph and from routing.
         requests: What one request of each action does, step by step, for actions that have
             a ``request``.
+        platforms: What moves between platforms in a month and what it costs, filled by the
+            evaluator once the estimate is known.
         time_of_day: Hourly series, when the inputs or the definitions carry a time profile.
     """
 
@@ -90,6 +93,7 @@ class LoadResult(BaseModel):
     trace: dict[str, TraceNode]
     diagnostics: list[Diagnostic]
     requests: list[RequestTrace] = []
+    platforms: list[PlatformTraffic] = []
     time_of_day: list[TimeOfDayPoint] | None = None
 
     def usage_map(self) -> UsageMap:

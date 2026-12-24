@@ -12340,6 +12340,14 @@
             "title": "Requests",
             "default": []
           },
+          "platforms": {
+            "items": {
+              "$ref": "#/components/schemas/PlatformTraffic"
+            },
+            "type": "array",
+            "title": "Platforms",
+            "default": []
+          },
           "time_of_day": {
             "anyOf": [
               {
@@ -12367,7 +12375,7 @@
           "diagnostics"
         ],
         "title": "LoadResult",
-        "description": "Everything the load engine produces for one scenario.\n\nAttributes:\n    routing: Demand, flows, edges and unserved demand.\n    utilisation: Demand against capacity per pair.\n    bottlenecks: Assessable pairs ranked by peak utilisation.\n    division: Operations per second per action and resource.\n    usage: Monthly usage per address for the estimate engine.\n    trace: Every trace node, by id.\n    diagnostics: Warnings from validation against the graph and from routing.\n    requests: What one request of each action does, step by step, for actions that have\n        a ``request``.\n    time_of_day: Hourly series, when the inputs or the definitions carry a time profile."
+        "description": "Everything the load engine produces for one scenario.\n\nAttributes:\n    routing: Demand, flows, edges and unserved demand.\n    utilisation: Demand against capacity per pair.\n    bottlenecks: Assessable pairs ranked by peak utilisation.\n    division: Operations per second per action and resource.\n    usage: Monthly usage per address for the estimate engine.\n    trace: Every trace node, by id.\n    diagnostics: Warnings from validation against the graph and from routing.\n    requests: What one request of each action does, step by step, for actions that have\n        a ``request``.\n    platforms: What moves between platforms in a month and what it costs, filled by the\n        evaluator once the estimate is known.\n    time_of_day: Hourly series, when the inputs or the definitions carry a time profile."
       },
       "LoginIn": {
         "properties": {
@@ -13156,6 +13164,46 @@
         "type": "object",
         "title": "Placement",
         "description": "Where a resource runs: region, zone, network and subnet, each with provenance."
+      },
+      "PlatformTraffic": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "bytes_per_month": {
+            "type": "number",
+            "title": "Bytes Per Month"
+          },
+          "monthly_usd": {
+            "type": "string",
+            "title": "Monthly Usd"
+          },
+          "unpriced": {
+            "type": "boolean",
+            "title": "Unpriced",
+            "default": false
+          },
+          "paths": {
+            "type": "integer",
+            "title": "Paths"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "target",
+          "bytes_per_month",
+          "monthly_usd",
+          "paths"
+        ],
+        "title": "PlatformTraffic",
+        "description": "Data moving from one platform to another in an average month.\n\nAttributes:\n    source: The provider it leaves.\n    target: The provider it arrives at.\n    bytes_per_month: Bytes sent.\n    monthly_usd: What moving them costs, on both sides and through any gateway.\n    unpriced: Part of the path has no known price, so the cost leaves it out.\n    paths: How many pairs of resources it covers."
       },
       "PriceRowOut": {
         "properties": {

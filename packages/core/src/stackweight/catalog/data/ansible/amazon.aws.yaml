@@ -17,6 +17,7 @@ modules:
       # The module's name argument is the instance's Name tag.
       tags: "{{ ({'Name': args.name} if args.name is defined else {}) | combine(args.tags | default({})) or omit }}"
       ebs_optimized: ebs_optimized
+      user_data: user_data
       root_block_device: "{{ [args.volumes[0].ebs] if args.volumes is defined and args.volumes and args.volumes[0].ebs is defined else omit }}"
     count_from: [exact_count, count]
     skip_when: {state: [absent, terminated]}
@@ -221,9 +222,16 @@ modules:
       memory_size: memory_size
       timeout: timeout
       architectures: architecture
+      # The addresses of outside services are read from the environment.
+      environment: "{{ [{'variables': args.environment_variables}] if args.environment_variables is defined and args.environment_variables else omit }}"
+      vpc_config: "{{ [{'subnet_ids': args.vpc_subnet_ids, 'security_group_ids': args.vpc_security_group_ids | default([])}] if args.vpc_subnet_ids is defined and args.vpc_subnet_ids else omit }}"
     skip_when: {state: [absent]}
     placement:
       region: [region, aws_region, ec2_region]
+      subnet: [vpc_subnet_ids]
+    references:
+      - {arg: vpc_subnet_ids, type: aws_subnet, attribute: vpc_config}
+      - {arg: vpc_security_group_ids, type: aws_security_group, attribute: vpc_config}
   amazon.aws.cloudwatchlogs_log_group:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/cloudwatchlogs_log_group_module.html
     type: aws_cloudwatch_log_group

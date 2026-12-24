@@ -1,0 +1,34 @@
+- name: A function that calls services outside the stack
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    region: ap-south-1
+  tasks:
+    - name: Network
+      amazon.aws.ec2_vpc_net:
+        name: main
+        cidr_block: 10.0.0.0/16
+        region: "{{ region }}"
+      register: vpc
+    - name: Subnet
+      amazon.aws.ec2_vpc_subnet:
+        vpc_id: "{{ vpc.vpc.id }}"
+        cidr: 10.0.1.0/24
+        az: "{{ region }}a"
+        region: "{{ region }}"
+        tags: {Name: private}
+      register: subnet
+    - name: Function
+      amazon.aws.lambda:
+        name: orders
+        region: "{{ region }}"
+        runtime: python3.13
+        handler: app.handler
+        role: arn:aws:iam::123456789012:role/orders
+        memory_size: 512
+        vpc_subnet_ids: ["{{ subnet.subnet.id }}"]
+        environment_variables:
+          DATABASE_URL: postgres://app@db.example.supabase.co:5432/postgres
+          PAYMENTS_URL: https://api.stripe.com/v1
+          LOG_LEVEL: info

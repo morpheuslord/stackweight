@@ -3582,6 +3582,8 @@ export interface components {
          *         diagnostics: Warnings from validation against the graph and from routing.
          *         requests: What one request of each action does, step by step, for actions that have
          *             a ``request``.
+         *         platforms: What moves between platforms in a month and what it costs, filled by the
+         *             evaluator once the estimate is known.
          *         time_of_day: Hourly series, when the inputs or the definitions carry a time profile.
          */
         LoadResult: {
@@ -3608,6 +3610,11 @@ export interface components {
              * @default []
              */
             requests: components["schemas"]["RequestTrace"][];
+            /**
+             * Platforms
+             * @default []
+             */
+            platforms: components["schemas"]["PlatformTraffic"][];
             /** Time Of Day */
             time_of_day?: components["schemas"]["TimeOfDayPoint"][] | null;
         };
@@ -3959,6 +3966,35 @@ export interface components {
             zone?: components["schemas"]["AttrValue-Output"];
             network_id?: components["schemas"]["AttrValue-Output"];
             subnet_id?: components["schemas"]["AttrValue-Output"];
+        };
+        /**
+         * PlatformTraffic
+         * @description Data moving from one platform to another in an average month.
+         *
+         *     Attributes:
+         *         source: The provider it leaves.
+         *         target: The provider it arrives at.
+         *         bytes_per_month: Bytes sent.
+         *         monthly_usd: What moving them costs, on both sides and through any gateway.
+         *         unpriced: Part of the path has no known price, so the cost leaves it out.
+         *         paths: How many pairs of resources it covers.
+         */
+        PlatformTraffic: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Bytes Per Month */
+            bytes_per_month: number;
+            /** Monthly Usd */
+            monthly_usd: string;
+            /**
+             * Unpriced
+             * @default false
+             */
+            unpriced: boolean;
+            /** Paths */
+            paths: number;
         };
         /**
          * PriceRowOut

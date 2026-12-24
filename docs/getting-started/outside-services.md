@@ -98,7 +98,7 @@ stackweight evaluate packages/core/tests/fixtures/stacks/terraform/outside_app \
 ```
 
 The result holds the monthly cost of every platform, the load on each resource and service
-against its limit, each request with its steps, time, bytes and cost per million, and the
+against its limit, what moves between platforms and what that costs, each request with its steps, time, bytes and cost per million, and the
 steps the stack's own rules would block. In the [web app](web.md) the same results are the
 diagram, the Requests view and the Access lens.
 

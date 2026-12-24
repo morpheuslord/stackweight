@@ -100,6 +100,7 @@
     ],
     "usd_per_month": null
   },
+  "platforms": [],
   "requests": [],
   "routing": {
     "call_bytes": {

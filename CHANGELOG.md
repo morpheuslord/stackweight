@@ -53,6 +53,12 @@ came before it are summed up in its entry.
   clients, with the traffic between them. A Requests view draws each request on a time axis
   with its bytes, cost and blocked steps. An Access lens and an Access tab in the inspector
   say who can reach each resource and by which rule.
+- What moves between platforms each month and what it costs on both sides, per direction, in
+  the evaluation and in the web app's Cost summary.
+- Ansible: a function's environment, subnets and security groups are read from
+  `amazon.aws.lambda`, and the start script from `amazon.aws.ec2_instance`, so outside
+  services and access work the same as with Terraform.
+- A weekly check that reads every published pricing page and fails when a price has moved.
 - AI explanations can explain the access map and the requests, from the same computed results.
 
 ### Fixed
