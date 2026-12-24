@@ -193,11 +193,11 @@ def _function_bytes(routing: RoutingResult) -> dict[str, float]:
     for (address, op), calls in routing.op_rates.items():
         if op != Operation.FUNCTION_INVOCATION:
             continue
-        requests = routing.op_rates.get((address, Operation.API_REQUEST), {})
+        arriving = routing.op_rates.get((address, Operation.API_REQUEST), {})
         for name in (Operation.BYTES_IN, Operation.BYTES_OUT):
             for action, moved in routing.op_rates.get((address, name), {}).items():
                 called = calls.get(action, 0.0)
-                asked = requests.get(action, 0.0)
+                asked = arriving.get(action, 0.0)
                 share = min(1.0, called / asked) if asked > 0 else float(called > 0)
                 if moved * share > 0:
                     out[address] = out.get(address, 0.0) + moved * share

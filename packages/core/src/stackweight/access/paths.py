@@ -172,7 +172,7 @@ def _subnet_out(reader: GraphReader, subnet: Resource, *, nat_only: bool) -> Ans
         if table.mode != "managed":
             return "unknown"
         holders = [table, *reader.referrers(address, "aws_route")]
-        gateways = {t for h in holders for t in reader.references(h)}
+        gateways = {t for h in holders for t in reader.references(h, None)}
         kinds = {reader.graph.resources[g].type for g in gateways}
         if "aws_nat_gateway" in kinds or "aws_instance" in kinds:
             return "yes"

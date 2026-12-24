@@ -107,7 +107,7 @@ def _aws_block(
     members = [t for n in _MEMBER_NAMES for t in strings(block.get(n))]
     named = [a for text in members for a in _group_named(reader, text)]
     if members and not named:
-        named = [a for a in reader.references(group, name, "aws_security_group")]
+        named = reader.references(group, name, "aws_security_group")
     if block.get("self") is True:
         named.append(group.address)
     out.extend(
@@ -190,16 +190,16 @@ def firewalls_of(
     reader: GraphReader, resource: Resource, known: Mapping[str, Firewall]
 ) -> list[str]:
     """Return the addresses of the security groups and NSGs that guard ``resource``."""
-    own = [a for a in reader.references(resource) if a in known]
+    own = [a for a in reader.references(resource, None) if a in known]
     for template in reader.references(resource, None, "aws_launch_template"):
-        own.extend(a for a in reader.references(template) if a in known)
+        own.extend(a for a in reader.references(template, None) if a in known)
     if resource.provider == "azure":
         nics = reader.references(resource, None, "azurerm_network_interface")
         places = [*nics, *(s for n in nics for s in reader.references(n, None, "azurerm_subnet"))]
         places.extend(reader.references(resource, None, "azurerm_subnet"))
         for place in places:
             for link in reader.referrers(place, *_AZURE_ASSOCIATIONS):
-                own.extend(a for a in reader.references(link) if a in known)
+                own.extend(a for a in reader.references(link, None) if a in known)
     return list(dict.fromkeys(own))
 
 

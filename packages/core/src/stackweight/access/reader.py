@@ -89,9 +89,7 @@ class GraphReader:
         value = resource.attributes.get(name)
         return value.reason if value is not None and value.is_unknown else None
 
-    def references(
-        self, resource: Resource | str, name: str | None = None, *types: str
-    ) -> list[str]:
+    def references(self, resource: Resource | str, name: str | None, *types: str) -> list[str]:
         """Return what an attribute (or any, for ``None``) refers to, of ``types`` if given."""
         address = resource if isinstance(resource, str) else resource.address
         found = self._refs.get((address, name), ())

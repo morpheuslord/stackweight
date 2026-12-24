@@ -212,5 +212,5 @@ def test_an_ansible_function_calls_outside_services_like_a_terraform_one() -> No
     function = next(r for r in graph.resources.values() if r.type == "aws_lambda_function")
     assert function.placement.subnet_id.value == "ansible.site.subnet.aws_subnet"
     called = {e.target for e in graph.edges if e.source == function.address}
-    assert "outside.api.stripe.com" in called
-    assert "outside.db.example.supabase.co" in called
+    outside = sorted(address for address in called if address.startswith("outside."))
+    assert outside == ["outside.api.stripe.com", "outside.db.example.supabase.co"]

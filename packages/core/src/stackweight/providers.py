@@ -122,15 +122,17 @@ PRICED_PROVIDERS: Final[tuple[PricedProvider, ...]] = get_args(PricedProvider.__
 CLOUDS: Final[frozenset[str]] = frozenset(p.name for p in _ALL if p.kind == "cloud")
 
 
-_RENAMED: Final = {
-    "cloudflare_record": "cloudflare_dns_record",
-    "cloudflare_worker_cron_trigger": "cloudflare_workers_cron_trigger",
-    "cloudflare_worker_domain": "cloudflare_workers_custom_domain",
-    "cloudflare_worker_route": "cloudflare_workers_route",
-    "cloudflare_worker_script": "cloudflare_workers_script",
-    "cloudflare_worker_secret": "cloudflare_workers_secret",
-    "cloudflare_workers_domain": "cloudflare_workers_custom_domain",
-}
+_RENAMED: Final = dict(
+    (
+        ("cloudflare_record", "cloudflare_dns_record"),
+        ("cloudflare_worker_cron_trigger", "cloudflare_workers_cron_trigger"),
+        ("cloudflare_worker_domain", "cloudflare_workers_custom_domain"),
+        ("cloudflare_worker_route", "cloudflare_workers_route"),
+        ("cloudflare_worker_script", "cloudflare_workers_script"),
+        ("cloudflare_worker_secret", "cloudflare_workers_secret"),
+        ("cloudflare_workers_domain", "cloudflare_workers_custom_domain"),
+    )
+)
 _RENAMED_PREFIXES: Final = (
     ("cloudflare_access_", "cloudflare_zero_trust_access_"),
     ("cloudflare_tunnel", "cloudflare_zero_trust_tunnel_cloudflared"),

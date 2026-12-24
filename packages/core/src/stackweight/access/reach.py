@@ -7,16 +7,23 @@ and a load balancer that only takes Cloudflare's addresses is reached by Cloudfl
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import re
+from collections.abc import Iterator, Mapping
 from typing import Final
 
 from stackweight.access.firewalls import Firewall, firewalls_of, google_firewalls
 from stackweight.access.model import AccessOrigin, Reach, ReachLevel
 from stackweight.access.origins import address_origins
-from stackweight.access.reader import GraphReader, as_list, blocks, strings
+from stackweight.access.reader import GraphReader, blocks, strings
 from stackweight.models.resource import Resource
 
 __all__ = ["COVERED_TYPES", "reach_of"]
+
+_CLOUDFRONT_SERVICE: Final = "cloudfront.amazonaws.com"
+_CLOUDFRONT_USER: Final = re.compile(
+    r"arn:aws[a-z-]*:iam::cloudfront:user/CloudFront Origin Access Identity [A-Z0-9]+$"
+)
+"""The name of an origin access identity, CloudFront's older way into a bucket."""
 
 _ORDER: Final[tuple[ReachLevel, ...]] = (
     *("internet", "unknown", "addresses", "cloudflare", "cloudfront", "network", "closed"),
@@ -164,27 +171,10 @@ def _bucket(reader: GraphReader, bucket: Resource) -> Reach:
     )
     origins: list[AccessOrigin] = []
     for policy in reader.referrers(bucket.address, "aws_s3_bucket_policy"):
-        document = reader.document(policy, "policy")
-        statements = blocks(document.get("Statement")) if document else []
-        if any(_anyone(s) for s in statements):
+        allowed = list(_allowed(reader, policy))
+        if any(kind == "AWS" and who == "*" and not limited for kind, who, limited in allowed):
             origins.append(AccessOrigin(kind="internet", via=policy.address))
-        elif document is None:
-            for data in reader.references(policy, "policy", "aws_iam_policy_document"):
-                source = reader.graph.resources[data]
-                for s in blocks(reader.tree(source, "statement")):
-                    principals = [
-                        i
-                        for p in blocks(s.get("principals"))
-                        for i in strings(p.get("identifiers"))
-                    ]
-                    if "*" in principals and not s.get("condition"):
-                        origins.append(AccessOrigin(kind="internet", via=policy.address))
-                    if "cloudfront.amazonaws.com" in principals:
-                        name = "CloudFront's origin access"
-                        origins.append(
-                            AccessOrigin(kind="cloudfront", name=name, via=policy.address)
-                        )
-        elif any("cloudfront" in str(s.get("Principal")) for s in statements):
+        if any(_is_cloudfront(reader, kind, who) for kind, who, _ in allowed):
             name = "CloudFront's origin access"
             origins.append(AccessOrigin(kind="cloudfront", name=name, via=policy.address))
     if blocked:
@@ -197,11 +187,42 @@ def _bucket(reader: GraphReader, bucket: Resource) -> Reach:
     )
 
 
-def _anyone(statement: Mapping[str, object]) -> bool:
-    principal = statement.get("Principal")
-    names = principal.get("AWS") if isinstance(principal, Mapping) else principal
-    allowed = str(statement.get("Effect", "Allow")) == "Allow" and not statement.get("Condition")
-    return allowed and "*" in as_list(names)
+def _allowed(reader: GraphReader, policy: Resource) -> Iterator[tuple[str, str, bool]]:
+    """Yield who a policy lets in: the kind of principal, its name, and whether on conditions.
+
+    The policy is a JSON document in the resource or an ``aws_iam_policy_document``.
+    """
+    document = reader.document(policy, "policy")
+    for s in blocks(document.get("Statement")) if document is not None else []:
+        if s.get("Effect", "Allow") != "Allow":
+            continue
+        principal = s.get("Principal")
+        named = principal if isinstance(principal, Mapping) else {"AWS": principal}
+        for kind, names in named.items():
+            for name in strings(names):
+                yield str(kind), name, bool(s.get("Condition"))
+    if document is not None:
+        return
+    for data in reader.references(policy, "policy", "aws_iam_policy_document"):
+        for s in blocks(reader.tree(reader.graph.resources[data], "statement")):
+            if (s.get("effect") or "Allow") != "Allow":
+                continue
+            for p in blocks(s.get("principals")):
+                kind = "AWS" if p.get("type") == "*" else str(p.get("type"))
+                for name in strings(p.get("identifiers")):
+                    yield kind, name, bool(s.get("condition"))
+
+
+def _is_cloudfront(reader: GraphReader, kind: str, name: str) -> bool:
+    """Whether a principal is CloudFront: its service, or one of its access identities."""
+    if kind == "Service":
+        return name == _CLOUDFRONT_SERVICE
+    if _CLOUDFRONT_USER.match(name):
+        return True
+    return any(
+        reader.graph.resources[a].type == "aws_cloudfront_origin_access_identity"
+        for a in reader.in_text(name)
+    )
 
 
 def _database_rules(reader: GraphReader, resource: Resource) -> list[AccessOrigin]:

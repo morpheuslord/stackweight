@@ -164,10 +164,6 @@ class Catalog:
         """Return every free type."""
         return self._free
 
-    def data_source_assumption(self, type: str) -> DataSourceAssumption | None:
-        """Return the assumed values for data source ``type``, or ``None``."""
-        return self._assumptions.get(type)
-
     def data_source_assumptions(self) -> dict[str, DataSourceAssumption]:
         """Return every data source assumption, keyed by data source type."""
         return dict(self._assumptions)

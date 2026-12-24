@@ -77,9 +77,10 @@ def test_loads_and_answers_lookups(write_catalog, cost_model, hidden_rule):
     assert catalog.hidden_rules("gcp") == []
     assert catalog.edge_rules("aws_instance")[0].placement_from == "availability_zone"
     assert catalog.usage_mappings("aws_instance") == []
-    assumption = catalog.data_source_assumption("aws_availability_zones")
+    assumptions = catalog.data_source_assumptions()
+    assumption = assumptions.get("aws_availability_zones")
     assert assumption is not None and assumption.attributes["names"] == ["a", "b", "c"]
-    assert catalog.data_source_assumption("aws_ami") is None
+    assert "aws_ami" not in assumptions
     assert [m.key for m in catalog.manual_usage_keys()] == ["bytes_processed_per_month"]
 
 

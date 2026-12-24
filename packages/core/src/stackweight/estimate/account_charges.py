@@ -70,7 +70,7 @@ def account_charges(
     """
     used = {r.type for a, r in graph.resources.items() if r.mode != "data" and a not in excluded}
     fees: list[PricedComponent] = []
-    credits: list[AccountCredit] = []
+    credited: list[AccountCredit] = []
     for provider, charge in catalog.account_charges():
         if used.isdisjoint(charge.applies_to):
             continue
@@ -78,8 +78,8 @@ def account_charges(
         if charge.kind == "fee":
             fees.append(_fee(provider, charge, found))
         elif found is not None:
-            credits.append(AccountCredit(provider, charge, found))
-    return fees, credits
+            credited.append(AccountCredit(provider, charge, found))
+    return fees, credited
 
 
 def _fee(provider: str, charge: AccountCharge, price: PriceSelection | None) -> PricedComponent:

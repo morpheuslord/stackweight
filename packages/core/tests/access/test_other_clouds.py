@@ -196,6 +196,7 @@ data "aws_iam_policy_document" "d" {{
     }}
   }}
 }}
+resource "aws_cloudfront_origin_access_identity" "o" {{ comment = "b" }}
 resource "aws_s3_bucket_policy" "p" {{
   bucket = aws_s3_bucket.b.id
   policy = {policy}
@@ -227,6 +228,34 @@ JSON = (
             *("AWS", "x"),
             JSON.replace("WHO", '{ Service = "cloudfront.amazonaws.com" }'),
             *("", "cloudfront"),
+        ),
+        # An access identity, by its name and by reference.
+        (
+            *("AWS", "x"),
+            JSON.replace(
+                "WHO",
+                '{ AWS = "arn:aws:iam::cloudfront:user/CloudFront Origin Access Identity E2QWR" }',
+            ),
+            *("", "cloudfront"),
+        ),
+        ("AWS", "${aws_cloudfront_origin_access_identity.o.iam_arn}", DOCUMENT, "", "cloudfront"),
+        # Names that only contain the word are someone else.
+        (
+            *("AWS", "x"),
+            JSON.replace("WHO", '{ AWS = "arn:aws:iam::123456789012:role/cloudfront-logs" }'),
+            *("", "closed"),
+        ),
+        (
+            *("AWS", "x"),
+            JSON.replace("WHO", '{ Service = "cloudfront.amazonaws.com.example.org" }'),
+            *("", "closed"),
+        ),
+        ("Service", "logs.cloudfront.amazonaws.com", DOCUMENT, "", "closed"),
+        # A statement that denies lets nobody in.
+        (
+            *("AWS", "x"),
+            JSON.replace("WHO", '"*"').replace('"Allow"', '"Deny"'),
+            *("", "closed"),
         ),
     ],
 )

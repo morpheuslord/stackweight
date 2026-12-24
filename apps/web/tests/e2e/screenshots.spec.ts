@@ -163,7 +163,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto(s.path);
       await s.ready(page);
       // Mock answers arrive after a short delay; wait until no loading placeholder is left.
-      await expect(page.locator(".animate-pulse")).toHaveCount(0);
+      await expect(page.locator("[role=status] .animate-pulse")).toHaveCount(0);
       await page.screenshot({ path: `${OUT}/${s.name}-${theme}.png`, animations: "disabled" });
     });
   }

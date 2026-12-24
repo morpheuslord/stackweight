@@ -125,17 +125,18 @@ def _google(
         given = [*strings(reader.tree(member, "member")), *strings(reader.tree(member, "members"))]
         named = {a for text in given for a in reader.in_text(text)}
         named.update(reader.references(member, "member"), reader.references(member, "members"))
-        if not named & accounts and not any(f":{n}@" in text for n in names for text in given):
+        matched = named & accounts
+        if not matched and not any(f":{n}@" in text for n in names for text in given):
             continue
         targets = [
             a
-            for a in reader.references(member)
+            for a in reader.references(member, None)
             if reader.graph.resources[a].type != "google_service_account"
         ]
         project = member.type.startswith("google_project")
         yield RolePermission(
             holder=holder.address,
-            role=next(iter(accounts)),
+            role=min(matched or accounts),
             actions=strings(reader.known(member, "role")),
             targets=[] if project else targets,
             resource="*" if project else None,
