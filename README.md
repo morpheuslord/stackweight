@@ -20,10 +20,12 @@
 **Know what your infrastructure costs, how much load it carries and what breaks first, before
 you deploy it.**
 
-Stackweight reads Terraform and Ansible code for AWS, Azure and Google Cloud without running
-it. It draws the whole stack, prices every resource from the providers' own live price lists,
-turns business numbers such as users and requests into load on each component, and names the
-one that saturates first. It runs on your own hardware.
+Stackweight reads Terraform and Ansible code without running it, and maps the app from the
+client to the last service it calls: AWS, Azure, Google Cloud, Cloudflare, Vercel, Netlify,
+hosted databases such as Supabase, Neon, MongoDB Atlas and Upstash, and outside APIs. It
+prices every resource from the providers' own published prices, turns business numbers such as
+users and requests into load on each component, names the one that saturates first, and says
+who can reach what. It runs on your own hardware.
 
 ```sh
 pip install stackweight
@@ -43,6 +45,8 @@ stackweight estimate ./my-terraform --prices aws.jsonl.gz
 | What will this cost? | A line for every cost, with its quantity, unit price, SKU and where each input came from. Hidden costs such as public IPv4 addresses, NAT processing and cross-zone traffic have their own lines. |
 | Will it hold? | Load on every resource for the users and requests you expect, measured against a benchmark library that cites its sources. |
 | What breaks first? | A ranked list of bottlenecks and the point, as a multiple of today's load, where each one saturates. |
+| What does one request do? | Each request step by step: the CPU work, the data it pulls and sends, the services it waits for, its time and its cost per million. |
+| Who can reach it? | An access map from the stack's own rules: open to anyone, only through Cloudflare or CloudFront, or its own network. Steps that a rule would block are marked. |
 | What if we change it? | Scenarios: edit sizes, counts and load on the diagram and compare cost and load side by side. |
 | Can I trust it? | A price or value it cannot know is shown as unknown with the reason. It is never counted as zero. |
 
@@ -82,8 +86,25 @@ stackweight estimate ./my-terraform --prices aws.jsonl.gz
   Compute Engine machine types carry their vCPU and memory figures from the providers'
   size pages, since their price lists have none. `stackweight catalog validate` checks it
   and `stackweight catalog coverage` reports what it covers.
+- **Beyond the clouds.** Cloudflare (zones, R2, Workers, KV, D1, Queues), Vercel, Netlify,
+  Supabase, Neon, MongoDB Atlas and Upstash resources are drawn and priced next to the
+  clouds', with plan fees and included usage counted once per account. Data lakes and streams
+  (Athena, Glue, Redshift, Kinesis, BigQuery, Synapse, Event Hubs and others) have cost
+  models too. Services the app calls but the code does not declare are found from the
+  addresses in its settings; name them in the load definitions to give them a price and a
+  limit. Snowflake, Databricks and Redis Cloud publish no price list, so they show as unknown
+  until you give one. Traffic between platforms is charged on both sides and added up per
+  direction. See [Map everything outside the
+  stack](docs/getting-started/outside-services.md).
+- **Access map.** `stackweight access` reads security groups, firewall rules, bucket
+  policies, IAM and role assignments, and lists who can reach each resource and what each
+  role may do. `--fail-on-findings` fails a build when, for example, a load balancer behind
+  Cloudflare also accepts traffic from anyone.
+- **Requests.** An action in the load definitions can spell out its request: compute, reads
+  and writes, calls and the reply. Stackweight works out its time, traffic, load and cost,
+  and checks each step against the stack's rules.
 - **Price snapshots.** `stackweight prices fetch` reads the AWS, Azure and GCP public price
-  lists into dated snapshot files checked by row count and SHA-256; `prices import` builds
+  lists, and the pricing pages of the other platforms, into dated snapshot files checked by row count and SHA-256; `prices import` builds
   one from your own rows and `prices verify` checks one.
 - **`stackweight estimate`.** Prices a stack directory, zip or `ParsedStack` file with the
   snapshots: line items with quantity, unit price, SKU, snapshot id and the source of every
@@ -125,7 +146,7 @@ stackweight estimate ./my-terraform --prices aws.jsonl.gz
   estimate, project settings (access grants, agent keys, upload retention, discounts and
   commitments), instance administration (prices, users, organisations),
   scans and uploads, the scan workspace (infrastructure diagram with nested zones and
-  security group hulls, load, cost, bottleneck and division lenses, inspector, drivers
+  security group hulls, load, cost, bottleneck, division and access lenses, each request step by step, inspector, drivers
   panel, charts dock, scenarios), the coverage and unknowns drawer, the definitions editor
   and the benchmarks screen all run against the server. Mock mode runs every screen on
   fixture data without a server. CI runs the Playwright specs in mock mode and against the

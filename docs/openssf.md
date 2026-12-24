@@ -88,7 +88,7 @@ not fully met yet are listed under [Open items](#open-items).
 
 | Criterion | Status | What meets it |
 |---|---|---|
-| `version_tags` | Met | Signed tags from `v1.0.0.dev1` to `v1.0.0`, as described in `docs/RELEASING.md` |
+| `version_tags` | Met | Signed tags from `v1.0.0.dev1` to `v1.0.1`, as described in `docs/RELEASING.md` |
 | `release_notes` | Met | `CHANGELOG.md` is human written and the release workflow publishes each release's section as its notes |
 
 Every passing criterion is met by the repository as it is.

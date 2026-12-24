@@ -36,9 +36,9 @@ network.
 Estimates use the prices of the active price snapshot in PostgreSQL. Two services keep it
 current:
 
-- `scheduler` sends a refresh message for AWS and Azure every day at 02:00 UTC
-  (`PRICING_REFRESH_CRON` in `.env`, a five-field cron expression in UTC), and for GCP too
-  when a GCP pricing API key is set. It needs nothing but Redis.
+- `scheduler` sends a refresh message for every provider with published prices every day at 02:00 UTC
+  (`PRICING_REFRESH_CRON` in `.env`, a five-field cron expression in UTC); GCP needs a
+  pricing API key. It needs nothing but Redis.
 - `pricing-worker` serves the `pricing` queue: it runs those refreshes, the ones started
   with `POST /api/v1/pricing/refresh`, and imports of snapshot files uploaded with
   `POST /api/v1/pricing/import` (read from the `uploads` volume). It reaches PostgreSQL and
@@ -46,7 +46,10 @@ current:
   other service joins. It needs outbound HTTPS to:
     - `pricing.us-east-1.amazonaws.com` for AWS,
     - `prices.azure.com` for Azure,
-    - `cloudbilling.googleapis.com` for GCP, with an API key.
+    - `cloudbilling.googleapis.com` for GCP, with an API key,
+    - `raw.githubusercontent.com` and `www.cloudflare.com` for Cloudflare,
+      `raw.githubusercontent.com` for Supabase and Neon, `vercel.com`, `netlify.com`,
+      `www.mongodb.com` and `upstash.com`: their pricing pages, a few dozen in all.
 
 The parse worker never joins `egress`, so the service that reads uploaded stacks has no
 route to the internet.

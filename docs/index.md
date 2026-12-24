@@ -13,13 +13,13 @@
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](https://www.python.org/)
 [![Conventional Commits](https://img.shields.io/badge/commits-conventional-informational)](https://www.conventionalcommits.org/)
 
-Stackweight estimates what a Terraform or Ansible stack will cost per month on AWS, Azure
-and GCP, how much load each component carries for a given amount of business activity, and
+Stackweight estimates what a Terraform or Ansible stack will cost per month on AWS, Azure,
+Google Cloud, Cloudflare, Vercel and the hosted databases and services it uses, how much load each component carries for a given amount of business activity, and
 which component saturates first. It reads infrastructure code without running it, and it
 runs on your own hardware.
 
 !!! note "Status"
-    Stackweight 1.0.0 is the first stable release. These pages describe what is on the
+    Stackweight 1.0.1 is the current release. These pages describe what is on the
     `main` branch today.
 
 ## What works today
@@ -34,6 +34,11 @@ runs on your own hardware.
 - A catalog of cost models, defaults, derived resources and hidden-cost rules for AWS, Azure
   and Google Cloud, price snapshots fetched from the providers' public price lists, and
   `stackweight estimate` for monthly cost with line items, a range and a coverage score.
+- Cloudflare, Vercel, Netlify, Supabase, Neon, MongoDB Atlas and Upstash resources, data
+  lakes, and services outside the stack, priced from what each provider publishes:
+  [Map everything outside the stack](getting-started/outside-services.md).
+- An access map of who can reach each resource and what each role may do, and requests
+  described step by step, with their time, traffic and cost.
 - A load engine and benchmark library: demand per resource, utilisation, bottlenecks and
   saturation points for given business activity, and scenarios that run load and estimate
   together. `stackweight evaluate` runs them from the command line.

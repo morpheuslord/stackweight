@@ -9,6 +9,11 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-24
+
+Maps the app from the client to the last service it calls: Cloudflare, Vercel, hosted databases,
+data lakes and outside APIs next to the clouds, who can reach what, and what each request does.
+
 ### Added
 
 - Cloudflare, Vercel, Netlify, Supabase, Neon, MongoDB Atlas and Upstash resources are priced
@@ -64,6 +69,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- When an evaluation process dies on a busy host, the log names how it ended instead of
+  sometimes saying "no exit codes".
 - Lambda requests above one million a month had no price: the free allowance row of the AWS
   price list was picked in place of the regional one.
 - A block with one argument known only after apply (a role ARN, for example) no longer makes

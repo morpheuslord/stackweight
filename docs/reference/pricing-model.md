@@ -1,6 +1,7 @@
 # How cloud prices are built
 
-This page explains, in plain language, what AWS, Azure and Google Cloud charge for, and which
+This page explains, in plain language, what AWS, Azure, Google Cloud and the platforms
+around them charge for, and which
 charges move with load. It is the background for the estimate engine and for the list of
 known gaps on [Pricing gaps](pricing-gaps.md). Prices change: the figures here are examples
 read from the providers' pages and Stackweight's own price snapshots in December 2026, not
@@ -215,6 +216,26 @@ Sources: [VM instance pricing](https://cloud.google.com/compute/vm-instance-pric
 [Cloud Logging pricing](https://cloud.google.com/stackdriver/pricing),
 [GKE pricing](https://cloud.google.com/kubernetes-engine/pricing).
 
+## Edge, hosting and database platforms
+
+These platforms mix a plan fee with usage beyond what the plan includes. Stackweight counts
+the plan and its included usage once per account, not once per resource.
+
+| Platform | Provisioned | Usage | Worth knowing |
+| --- | --- | --- | --- |
+| Cloudflare | Zone plans, Workers Paid, load balancing | R2 storage and operations, Workers requests and CPU time, KV, D1, Queues | R2 charges nothing for data out. Workers are billed for CPU time, not for waiting. |
+| Vercel | Pro plan | Function CPU, memory and invocations, data transfer, edge requests, blob storage | Prices differ per region. The plan's credit is taken off usage. |
+| Netlify | Pro plan | Credits | One credit pool covers bandwidth, compute and requests. |
+| Supabase | Pro plan, compute size per project, disk | Data out, storage | Each project runs its own compute; the plan's credit covers one Micro project. |
+| Neon | - | Compute hours, storage, data out | Compute can sleep when idle. Without a figure for compute hours the smallest size is priced for the whole month, which is what a busy app needs. |
+| MongoDB Atlas | Cluster tier per hour, by region | Data transfer, storage beyond the tier | Transfer within the same cloud region costs less than out to the internet. |
+| Upstash | Fixed plans | Commands, storage, data out | Pay as you go suits low rates; a fixed plan suits steady ones. |
+| Snowflake, Databricks, Redis Cloud | - | - | No price list is published. Give your own price under `services` in the load definitions. |
+
+A function that waits for an outside service differs most between platforms: AWS Lambda bills
+the whole wait, Cloudflare Workers only the CPU time, and Vercel the CPU time plus memory for
+as long as the request runs.
+
 ## Relations that create charges
 
 A resource can cost money because of what it talks to. These are the relations to look for
@@ -231,6 +252,7 @@ in any stack, with the provider that charges them.
 | Viewer uploads through the CDN to the origin | per GB to the origin | yes | see the Front Door page | see the Cloud CDN page |
 | Load balancer traffic | capacity units or GB processed | LCUs | GB processed / capacity units | GB processed |
 | Internet-facing load balancer | public IPv4 per zone node | yes | one static IP | one forwarding rule |
+| A database or service on another platform | egress on one side, sometimes a transfer price on the other | regional transfer when it runs in the same region, else egress | egress | egress |
 | Logs from every request | GB ingested, then stored | yes | yes | beyond 50 GiB |
 | Encryption with a customer managed key | per request | yes | yes | yes |
 | Backups and snapshots | beyond the allowance | beyond 100% of DB storage | beyond 100% | per GB |

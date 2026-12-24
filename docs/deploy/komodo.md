@@ -27,7 +27,7 @@ Compared with the [Docker Compose guide](homelab.md) it is deliberately simple:
     | `LAN_HOST` | The host's LAN IP or LAN name, such as `192.168.1.20` |
     | `HTTP_PORT`, `HTTPS_PORT` | Host ports, `8080` and `8443` by default |
     | `POSTGRES_DIR`, `REDIS_DIR`, `UPLOADS_DIR`, `CADDY_DIR` | Host folders for data, `./data/...` next to the compose file by default |
-    | `STACKWEIGHT_VERSION` | Image tag, `1.0.0` |
+    | `STACKWEIGHT_VERSION` | Image tag, `1.0.1` |
     | `PRICING_REGIONS` | Optional. Leave it out (or `null`) for every region, the default; a JSON list such as `["ap-south-1"]` narrows the download. See [Prices](#prices) |
     | `GCP_PRICING_API_KEY` | Optional. A free Cloud Billing API key for Google Cloud prices. See [Prices](#prices) |
     | `CLOUDFLARE_TUNNEL_TOKEN` | The tunnel's token (see below). Not using Cloudflare? Delete the `cloudflared` service from the compose file |
@@ -84,6 +84,13 @@ Each unpriced item says why: prices not downloaded yet, still downloading, a reg
 server does not download, no price in that region, a usage figure to set, a value only known
 after deploy, or a resource type Stackweight does not price yet. The Coverage page lists
 them.
+
+### Prices of the other platforms
+
+Cloudflare, Vercel, Netlify, Supabase, Neon, MongoDB Atlas and Upstash publish their prices
+as web pages. The nightly refresh reads them in under a minute, whatever `PRICING_REGIONS`
+says. When a provider moves a price on its page, Stackweight keeps the last value it read
+and **Admin > Prices** names the price.
 
 ### Google Cloud prices
 
@@ -156,6 +163,8 @@ Back up the four folders and your `.env` (above all `SECRET_KEY_ENCRYPTION`). Th
 ## Upgrade
 
 Change `STACKWEIGHT_VERSION` and redeploy. The API runs database migrations when it starts.
+After an upgrade to 1.0.1 the scheduler downloads the prices of the new platforms when it
+starts; scans of stacks that use them are priced again once it is done.
 
 ## Troubleshooting
 
