@@ -23,9 +23,10 @@ import multiprocessing
 import os
 import signal
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import Executor, Future, ProcessPoolExecutor
-from typing import Any
+from typing import Any, Final
 
 import redis as redis_sync
 
@@ -40,6 +41,8 @@ from stackweight_server.evaluation.evaluator import (
 from stackweight_server.evaluation.progress import BlockingReporter, ProgressTarget
 from stackweight_server.evaluation.scenario import ScenarioSpec
 from stackweight_server.settings import Settings
+
+EXIT_CODE_WAIT_S: Final = 0.5
 
 
 class _WorkerState:
@@ -148,6 +151,20 @@ def exit_codes(executor: ProcessPoolExecutor) -> dict[int, int | None]:
     return {pid: process.exitcode for pid, process in dict(processes or {}).items()}
 
 
+def _settled_exit_codes(executor: ProcessPoolExecutor) -> dict[int, int | None]:
+    """Return the exit codes once a process has one, or after a short wait.
+
+    An executor is marked broken when a process's pipe closes, which on a busy host is a
+    moment before the system reports how the process ended.
+    """
+    deadline = time.monotonic() + EXIT_CODE_WAIT_S
+    codes = exit_codes(executor)
+    while codes and all(c is None for c in codes.values()) and time.monotonic() < deadline:
+        time.sleep(0.01)
+        codes = exit_codes(executor)
+    return codes
+
+
 def is_broken(executor: ProcessPoolExecutor) -> bool:
     """Return whether the executor refuses new work because a process died."""
     return bool(getattr(executor, "_broken", False))
@@ -194,7 +211,7 @@ class EvaluationPool(Executor):
         with self._lock:
             if failed is not self._current:
                 return False
-            codes = exit_codes(failed)
+            codes = _settled_exit_codes(failed)
             ended = ", ".join(
                 f"process {pid} {exit_description(code)}"
                 for pid, code in sorted(codes.items())

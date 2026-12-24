@@ -32,7 +32,7 @@ export function DiagramSearch({
     <form
       role="search"
       onSubmit={submit}
-      className={`input-wrap sm w-[230px] min-w-[130px] shrink bg-surface shadow-[var(--shadow-1)] ${miss ? "err" : ""}`}
+      className={`input-wrap sm max-w-[230px] flex-[1_1_130px] bg-surface shadow-[var(--shadow-1)] ${miss ? "err" : ""}`}
     >
       <Search aria-hidden size={14} />
       <input

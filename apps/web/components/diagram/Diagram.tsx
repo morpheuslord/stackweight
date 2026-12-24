@@ -405,7 +405,7 @@ function DiagramInner({
               LISTS.has(mode) ? "relative mx-3 mt-3 mb-2" : "absolute inset-x-3 top-3",
             )}
           >
-            <div className="pointer-events-auto flex flex-[1_1_0%] items-center gap-2">
+            <div className="pointer-events-auto flex flex-[1_1_0%] flex-wrap items-center gap-2">
               <DiagramSearch resources={view.resources} onFound={jumpTo} />
               <ViewSwitch value={mode} onChange={setMode} />
               {toolbar}

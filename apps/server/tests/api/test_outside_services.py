@@ -33,8 +33,9 @@ async def world(app: FastAPI) -> tuple[object, object, object]:
     return world, scan, baseline
 
 
+# PRICING_REGIONS names cloud regions; the platforms' own prices are kept all the same.
 async def test_an_evaluation_holds_requests_and_access(app: FastAPI, world: tuple) -> None:  # type: ignore[type-arg]
-    settings = services(app).settings.model_copy(update={"pricing_regions": ["iad1", "bom1"]})
+    settings = services(app).settings.model_copy(update={"pricing_regions": ["ap-south-1"]})
     for provider in PAGE_PROVIDERS:
         refresh_provider(settings, provider, factory=lambda p, *_: page_fetcher(p))
     who, _, baseline = world

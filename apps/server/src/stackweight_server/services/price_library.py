@@ -27,6 +27,7 @@ from sqlalchemy.exc import DBAPIError
 from stackweight.providers import PRICED_PROVIDERS, PricedProvider, provider_label
 from stackweight_server.db.models import Price, PriceSnapshot
 from stackweight_server.db.models.enums import PriceTerm, SnapshotStatus
+from stackweight_server.pricing.regions import regions_limit
 from stackweight_server.problems import (
     BadRequestProblem,
     NotFoundProblem,
@@ -390,7 +391,6 @@ class PriceLibraryService:
                 estimated_bytes=None if building else share(s.row_count),
             )
 
-        limit = list(settings.pricing_regions) if settings.pricing_regions else None
         providers = []
         for provider in PRICED_PROVIDERS:
             own = [s for s in snapshots if s.provider == provider]
@@ -410,7 +410,7 @@ class PriceLibraryService:
                         if gcp_missing
                         else None
                     ),
-                    regions_limit=limit,
+                    regions_limit=regions_limit(settings, provider),
                     active=detail(active) if active else None,
                     running=detail(running) if running else None,
                     snapshots=[detail(s) for s in own],
@@ -475,7 +475,7 @@ class PriceLibraryService:
                 entry[0] += n
                 entry[1] += 1
         settings = self.ctx.services.settings
-        limit = list(settings.pricing_regions) if settings.pricing_regions else None
+        limit = regions_limit(settings, provider)
         disk = await self._disk()
         stored = (
             await self.ctx.db.execute(

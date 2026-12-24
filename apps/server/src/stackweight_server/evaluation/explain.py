@@ -83,7 +83,8 @@ class PriceStatus:
     Attributes:
         active: Providers with an active snapshot.
         downloading: Providers without one whose download is running.
-        regions: The regions downloaded, or ``None`` for every region.
+        regions: The regions of the clouds' price lists that are downloaded, or ``None`` for
+            every region.
         gcp_key: Whether GCP prices can be downloaded.
     """
 
@@ -183,7 +184,9 @@ def _price_gap(
         return "prices_not_downloaded", f"{name} prices have not been downloaded yet."
     if region == GLOBAL_REGION:
         region = None
-    if region is not None and status.regions is not None and region not in status.regions:
+    # Platforms that publish prices as pages are read whole, whatever the regions chosen.
+    limited = status.regions is not None and (platform is None or platform.prices != "pages")
+    if region is not None and limited and region not in (status.regions or ()):
         return (
             "region_not_downloaded",
             f"This server does not download prices for {region}.",

@@ -27,6 +27,7 @@ from stackweight_server.jobs.pricing_job import (
     register_pricing_actors,
 )
 from stackweight_server.jobs.runtime import builtin_catalog
+from stackweight_server.pricing.regions import regions_limit
 from stackweight_server.pricing.snapshot_service import SnapshotResult
 from stackweight_server.settings import Settings
 
@@ -79,6 +80,13 @@ def test_refresh_provider_uses_catalog_services_and_regions(settings: Settings) 
     assert fetcher.asked is not None
     services, regions = fetcher.asked
     assert regions == {"eastus"} and services
+
+
+def test_chosen_regions_limit_price_lists_but_not_published_pages(settings: Settings) -> None:
+    chosen = settings.model_copy(update={"pricing_regions": ["ap-south-1"]})
+    assert regions_limit(chosen, "aws") == ["ap-south-1"]
+    assert regions_limit(chosen, "vercel") is None
+    assert regions_limit(settings, "aws") is None
 
 
 def test_import_upload_deletes_file(settings: Settings) -> None:

@@ -25,6 +25,7 @@ from stackweight.pricing.fetchers.base import PriceFetcher, build_client
 from stackweight.providers import PRICED_PROVIDERS
 from stackweight_server.jobs.broker import PRICING_QUEUE, PRICING_TIME_LIMIT_MS, JobQueue
 from stackweight_server.jobs.runtime import builtin_catalog
+from stackweight_server.pricing.regions import regions_limit
 from stackweight_server.pricing.snapshot_service import (
     SnapshotRejected,
     SnapshotResult,
@@ -75,7 +76,8 @@ def refresh_provider(
     loader = service or SnapshotService(
         settings.database_url_sync, keep=settings.pricing_keep_snapshots
     )
-    regions = set(settings.pricing_regions) if settings.pricing_regions else None
+    limit = regions_limit(settings, provider)
+    regions = set(limit) if limit is not None else None
     services = catalog_services(builtin_catalog(), provider)
     with build_client() as client:
         fetcher = factory(provider, settings, client)
