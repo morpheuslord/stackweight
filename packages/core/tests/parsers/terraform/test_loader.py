@@ -116,9 +116,9 @@ def test_syntax_error_becomes_warning_not_crash(tmp_path):
     assert mod.skipped == ["broken.tf"]
 
 
-def test_an_attribute_set_twice_becomes_a_warning(tmp_path):
+def test_a_block_named_like_an_attribute_becomes_a_warning(tmp_path):
     """Found by fuzzing: hcl2 raises a bare RuntimeError for it."""
-    _write(tmp_path, "twice.tf", "a = 1\na = 2\n")
+    _write(tmp_path, "twice.tf", "a = 1\na {\n}\n")
     mod = load_module(tmp_path, tmp_path)
     assert [w.code for w in mod.warnings] == ["hcl_syntax"]
     assert "already defined" in mod.warnings[0].message
