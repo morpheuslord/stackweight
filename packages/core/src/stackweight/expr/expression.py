@@ -38,6 +38,8 @@ from stackweight.models.values import JSONValue, Unknown
 _WORD: Final = re.compile(r"\b\w+\b(?!\s*\()")  # every name but those of functions
 _STAND_IN: Final = "\x00unknown"
 """What an unknown field inside a value reads as in the second evaluation."""
+_MAX_KEPT_ITEMS: Final = 32
+_MAX_KEPT_RESULTS: Final = 256
 
 
 class Expression(Protocol):
@@ -71,7 +73,16 @@ class Expression(Protocol):
 class CelExpression:
     """An expression compiled for the CEL evaluator. Build with :func:`compile_expression`."""
 
-    __slots__ = ("_activation", "_cost", "_limits", "_program", "_references", "_source", "_words")
+    __slots__ = (
+        "_activation",
+        "_cost",
+        "_limits",
+        "_program",
+        "_references",
+        "_results",
+        "_source",
+        "_words",
+    )
 
     def __init__(self, source: str, limits: ExprLimits) -> None:
         """Check, analyse and compile ``source``.
@@ -89,6 +100,7 @@ class CelExpression:
         check_functions(source, root)
         self._source = source
         self._limits = limits
+        self._results: dict[str, JSONValue] = {}
         self._words = frozenset(_WORD.findall(source))
         self._references = references(root)
         cost = CostModel(root)
@@ -141,8 +153,24 @@ class CelExpression:
         return without if without == stand_in else prepared.inner
 
     def _run(self, prepared: Prepared) -> JSONValue:
+        """Run the program, or return the result it gave for the same small inputs.
+
+        A stack repeats itself: the instances of a group and the zones of a network ask each
+        rule the same question. Only plain results are kept, as a list could be changed.
+        """
+        if prepared.largest > _MAX_KEPT_ITEMS:
+            found = self._program.run(prepared.data)
+            return to_json(self._source, found, self._limits.max_list_size)
+        key = repr(prepared.data)
+        if key in self._results:
+            return self._results[key]
         found = self._program.run(prepared.data)
-        return to_json(self._source, found, self._limits.max_list_size)
+        result = to_json(self._source, found, self._limits.max_list_size)
+        if not isinstance(result, list | dict):
+            if len(self._results) >= _MAX_KEPT_RESULTS:
+                self._results.clear()
+            self._results[key] = result
+        return result
 
 
 def compile_expression(source: str, limits: ExprLimits = DEFAULT_LIMITS) -> Expression:
