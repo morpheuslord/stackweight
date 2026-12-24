@@ -232,6 +232,7 @@ describe("definitions schema", () => {
       "actions",
       "drivers",
       "relations",
+      "services",
       "time_profile",
       "usage",
       "version",
