@@ -35,6 +35,7 @@ const bareView: GraphView = {
   security_groups: [],
   externals: [],
   labels: {},
+  access: null,
 };
 
 function hop(source: string, target: string, per: number, action = "act"): LoadHop {

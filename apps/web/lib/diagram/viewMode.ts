@@ -3,11 +3,12 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { ViewMode } from "./types";
 
-export const VIEW_MODES: ViewMode[] = ["network", "flow", "loadflow", "flat"];
+export const VIEW_MODES: ViewMode[] = ["network", "flow", "loadflow", "requests", "flat"];
 export const VIEW_LABEL: Record<ViewMode, string> = {
   network: "Network",
   flow: "Flow",
   loadflow: "Load flow",
+  requests: "Requests",
   flat: "Flat",
 };
 

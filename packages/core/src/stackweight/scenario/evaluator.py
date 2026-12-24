@@ -288,7 +288,8 @@ class Evaluator:
         if load is not None and definitions is not None:
             costs = cost_by_address(estimate.line_items)
             division = division_costs(load.division, costs)
-            requests = request_costs(load.requests, division, load.routing)
+            unpriced = {i.address for i in estimate.line_items if not i.priced}
+            requests = request_costs(load.requests, division, load.routing, unpriced)
             load = load.model_copy(update={"division": division, "requests": requests})
             if scales:
                 sweep = self._sweep(

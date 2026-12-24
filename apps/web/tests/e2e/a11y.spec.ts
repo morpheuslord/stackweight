@@ -9,6 +9,7 @@ const PAGES = [
   "/atlas-team/projects",
   "/atlas-team/p/dating-app",
   "/atlas-team/p/dating-app/scans/scan_14",
+  "/atlas-team/p/storefront/scans/scan_s4",
   "/atlas-team/p/dating-app/scans",
   "/atlas-team/p/dating-app/scans/scan_12/files",
   "/atlas-team/p/dating-app/scans/scan_14/files",

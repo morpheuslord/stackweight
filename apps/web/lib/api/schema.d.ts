@@ -4379,6 +4379,8 @@ export interface components {
          *         handler_usd_per_month: Its part of the cost of what handles it.
          *         usd_per_month: The whole monthly cost of the action, on every resource it uses.
          *         usd_per_million: That cost per million requests.
+         *         unpriced: What the request uses that has a part with no known price, so the costs
+         *             leave it out.
          */
         RequestTrace: {
             /** Action */
@@ -4413,6 +4415,8 @@ export interface components {
             usd_per_month?: string | null;
             /** Usd Per Million */
             usd_per_million?: string | null;
+            /** Unpriced */
+            unpriced?: string[];
         };
         /**
          * Resource
@@ -5105,7 +5109,7 @@ export interface components {
          *         scan_bytes: Bytes one query reads where the data is kept.
          *         assumed: The figures the definition left out (``wait``, ``size``).
          *         usd_per_month: The step's part of the monthly cost of what it uses; None without
-         *             prices.
+         *             prices, or when nothing it uses has a known price.
          */
         StepTrace: {
             /** Do */
@@ -5311,7 +5315,7 @@ export interface components {
             saturation_scale?: number | null;
         };
         /** @enum {string} */
-        Topic: "overview" | "load" | "cost" | "bottlenecks" | "division" | "resource" | "question";
+        Topic: "overview" | "load" | "cost" | "bottlenecks" | "division" | "access" | "resource" | "question";
         /**
          * Totals
          * @description Monthly totals in USD, over priced line items only.

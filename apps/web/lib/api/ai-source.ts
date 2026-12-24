@@ -139,6 +139,8 @@ const MOCK_ANSWERS: Record<ExplainTopic, string> = {
     "aws_db_instance.main ranks first: its CPU is in the high band at peak and saturates at a little above today's load. The API instances rank next but have room.\n\nIn practice the database runs out of headroom first if users grow; the Inspector's bigger-class suggestion shows the cheapest class that brings it under the target.",
   division:
     "Most operations come from browsing profiles and sending matches. Browsing lands mainly on the API and the cache; matches write to the database, which is why the database carries the largest share of cost per action.",
+  access:
+    "Anyone on the internet can reach the load balancer and the media CDN, which is how people get in. The API instances and the database sit in the private network.\n\nThe rules allow every step the load takes that they decide.",
   resource:
     "aws_db_instance.main is the stack's largest cost and its first bottleneck. Its CPU is in the high band at peak; storage is low. It receives queries from the API instances only.",
   question:

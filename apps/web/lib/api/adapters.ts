@@ -6,6 +6,7 @@
  * in lib/api/load-adapter.ts.
  */
 import type {
+  AccessMap,
   AttrValue,
   ClassOption,
   ClassSuggestion,
@@ -202,7 +203,11 @@ function walk(groups: ServerGroup[], out: Record<string, string>): void {
   }
 }
 
-export function toGraph(scanId: string, g: ServerGraph): GraphView {
+export function toGraph(
+  scanId: string,
+  g: ServerGraph,
+  access: AccessMap | null = null,
+): GraphView {
   const resources: GraphResource[] = g.resources.map((r) => ({
     ...toResource(r),
     label: labelOf(r.address, r.name),
@@ -241,6 +246,7 @@ export function toGraph(scanId: string, g: ServerGraph): GraphView {
     })),
     externals: [],
     labels,
+    access,
   };
 }
 
@@ -444,6 +450,7 @@ export function toEvaluation(
     sweep_status: sweepStatus(out.sweep_status, out.sweep !== null),
     estimate: toEstimate(out.estimate, out.unpriced),
     load: toLoad(out.load, peakFactor, out.sweep),
+    access: out.access,
   };
 }
 

@@ -10,6 +10,7 @@ import {
   toLoad,
   toSweep,
   traceTree,
+  INTERNET,
 } from "@/lib/api/load-adapter";
 import type { Schema } from "@/lib/api/types";
 import { evaluationOut } from "./server-fixtures";
@@ -167,7 +168,13 @@ describe("load result from the server", () => {
       by_action: { view_image: 25 },
       monthly_cost: null,
     });
-    expect(Object.keys(load.edges)).toHaveLength(golden.routing.edges.length);
+    // Plus one edge from the clients to each place their traffic comes in.
+    const entries = Object.values(load.edges).filter((e) => e.from === INTERNET);
+    expect(entries.map((e) => e.to).sort()).toEqual([
+      "aws_cloudfront_distribution.media",
+      "aws_lb.api",
+    ]);
+    expect(Object.keys(load.edges)).toHaveLength(golden.routing.edges.length + entries.length);
   });
 
   it("flattens the division matrix into links without a driver", () => {

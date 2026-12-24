@@ -10,7 +10,8 @@ const str = (v: unknown): string | null => (typeof v === "string" && v ? v : nul
 export function groupPath(r: GraphResource): { id: string; kind: GroupKind; key: string }[] {
   const keys = [
     r.provider,
-    str(r.placement.region.value),
+    // Platforms without regions say "global", which is not a place worth a frame.
+    r.placement.region.value === "global" ? null : str(r.placement.region.value),
     str(r.placement.network_id.value),
     str(r.placement.zone.value),
     str(r.placement.subnet_id.value),
@@ -26,9 +27,20 @@ export function groupPath(r: GraphResource): { id: string; kind: GroupKind; key:
 }
 
 /** Tags drawn as one-line parts: they carry no load of their own. */
-const COMPACT_TAGS = new Set(["ALARM", "EIP", "IGW", "R53", "VPCE", "SNS"]);
+const COMPACT_TAGS = new Set(["ALARM", "EIP", "IGW", "R53", "VPCE", "SNS", "DNS"]);
 /** Tags drawn larger, with their address: the data stores that usually break first. */
-const LARGE_TAGS = new Set(["RDS", "SQL", "DDB", "CACHE", "MSK"]);
+const LARGE_TAGS = new Set([
+  "RDS",
+  "SQL",
+  "DDB",
+  "CACHE",
+  "MSK",
+  "SUPA",
+  "NEON",
+  "MDB",
+  "REDIS",
+  "SNOW",
+]);
 
 /** How much room a resource takes on the diagram. */
 export function sizeOf(r: GraphResource): NodeSize {

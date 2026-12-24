@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final, Literal
 
+from stackweight.access import AccessMap, PathCheck
 from stackweight.estimate.model import Estimate
 from stackweight.load.drivers import LoadInputs
 from stackweight.load.engine import LoadResult
@@ -23,7 +24,9 @@ from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Resource
 from stackweight_server.evaluation.explain import UnpricedNote
 
-type Topic = Literal["overview", "load", "cost", "bottlenecks", "division", "resource", "question"]
+type Topic = Literal[
+    "overview", "load", "cost", "bottlenecks", "division", "access", "resource", "question"
+]
 
 TOPICS: Final[tuple[Topic, ...]] = (
     "overview",
@@ -31,6 +34,7 @@ TOPICS: Final[tuple[Topic, ...]] = (
     "cost",
     "bottlenecks",
     "division",
+    "access",
     "resource",
     "question",
 )
@@ -83,6 +87,8 @@ _TOPIC_ASK: Final[dict[str, str]] = {
     "and what that means in practice.",
     "division": "Explain how each action's operations divide across the resources, and which "
     "actions cost the most.",
+    "access": "Explain who can reach which resources, which steps of the load the stack's own "
+    "rules block, and what is worth a look.",
     "resource": "Explain the focused resource: its cost, its load and limits, and how it "
     "connects to the rest of the stack.",
 }
@@ -313,6 +319,48 @@ def _links(
     return lines[:_MAX_EDGES], len(lines) > _MAX_EDGES
 
 
+def _requests(load: LoadResult, focus: str | None) -> tuple[list[str], bool]:
+    lines = []
+    for r in load.requests:
+        used = {a for s in r.steps for a in s.targets} | {a for hop in r.path for a in hop}
+        if focus is not None and focus not in used and focus not in r.at:
+            continue
+        missing = f", without the price of {', '.join(r.unpriced)}" if r.unpriced else ""
+        cost = "" if r.usd_per_month is None else f"; {_usd(r.usd_per_month)} per month{missing}"
+        lines.append(
+            f"- {r.action}: {_num(r.per_s_avg)}/s, handled by {', '.join(r.at) or 'nothing'} in "
+            f"{_num(r.handler_ms)} ms ({_num(r.compute_ms)} ms of it CPU); receives "
+            f"{_num(r.body_bytes)} B, replies {_num(r.reply_bytes)} B{cost}"
+        )
+        lines.extend(
+            f"  - {s.do} {', '.join(s.targets) or s.target}: {_num(s.time_ms)} ms, "
+            f"sends {_num(s.send_bytes)} B, brings back {_num(s.receive_bytes)} B"
+            for s in r.steps
+        )
+    return lines[:_MAX_EDGES], len(lines) > _MAX_EDGES
+
+
+def _reach(rules: AccessMap, focus: str | None) -> tuple[list[str], bool]:
+    rows = sorted(rules.reach, key=lambda r: (r.address != focus, r.address))
+    lines = [f"- {r.address}: reachable by {r.level}" for r in rows[:_MAX_ROWS]]
+    lines.extend(f"- worth a look: {f.message}" for f in rules.findings[:_MAX_ROWS])
+    return lines, len(rows) > _MAX_ROWS
+
+
+def _checks(checks: Iterable[PathCheck], focus: str | None) -> tuple[list[str], bool]:
+    order = {"no": 0, "unknown": 1, "yes": 2}
+    rows = sorted(
+        checks,
+        key=lambda c: (focus not in (c.source, c.target), order[c.allowed], c.source, c.target),
+    )
+    words = {"no": "blocked", "unknown": "not known", "yes": "allowed"}
+    lines = [
+        f"- {c.source} -> {c.target}: {words[c.allowed]}{f' ({c.reason})' if c.reason else ''}"
+        for c in rows[:_MAX_ROWS]
+    ]
+    return lines, len(rows) > _MAX_ROWS
+
+
 def build_prompt(
     *,
     topic: Topic,
@@ -324,6 +372,8 @@ def build_prompt(
     overrides: Mapping[str, Mapping[str, object]] | None = None,
     toggles: Mapping[str, bool] | None = None,
     added: Iterable[Resource] = (),
+    rules: AccessMap | None = None,
+    checks: Iterable[PathCheck] = (),
     address: str | None = None,
     question: str | None = None,
 ) -> BuiltPrompt:
@@ -341,6 +391,8 @@ def build_prompt(
         overrides: The scenario's attribute changes; only size classes and regions are read.
         toggles: Resources switched on or off.
         added: Resources the scenario adds.
+        rules: Who can reach each resource, from the stack's own rules.
+        checks: Whether those rules allow each step the load takes.
         address: The resource in focus.
         question: The person's question, for ``question``; cut at 500 characters.
     """
@@ -380,6 +432,12 @@ def build_prompt(
             add("Bottlenecks, ranked", _bottlenecks(load))
         if everything or topic == "division":
             add("Division of load: action -> resource at average load", _division(load, focus))
+        if everything or topic == "load":
+            add("Requests, step by step", _requests(load, focus))
+    if rules is not None and (everything or topic == "access"):
+        add("Who can reach what, from the stack's own rules", _reach(rules, focus))
+    if everything or topic == "access":
+        add("Steps of the load checked against the rules", _checks(checks, focus))
 
     body = "\n\n".join(f"## {title}\n" + "\n".join(lines) for title, lines in sections)
     if len(body) > MAX_CONTEXT_CHARS:

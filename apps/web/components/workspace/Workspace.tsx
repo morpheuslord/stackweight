@@ -20,6 +20,7 @@ import { toSankey, type ChartPalette } from "@/lib/charts/adapters";
 import { useMe } from "@/lib/api/hooks/auth";
 import { useRegisterCommands, type Command } from "@/lib/commands";
 import { serviceTag } from "@/lib/diagram/tag";
+import { withTraffic } from "@/lib/diagram/traffic";
 import { count, percent } from "@/lib/format";
 import { bandOf } from "@/lib/lenses/bands";
 import { LENS_LABEL, LENS_ORDER, type LensId } from "@/lib/lenses/types";
@@ -91,7 +92,9 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
   const { editor } = w;
   const evaluation = editor.evaluation;
-  const view = w.graph.data;
+  const load = evaluation?.load;
+  const drawn = w.graph.data;
+  const view = useMemo(() => (drawn && load ? withTraffic(drawn, load) : drawn), [drawn, load]);
 
   const loadRes = evaluation?.load.resources;
   const bands = useMemo(() => {
@@ -112,7 +115,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
   );
   const divisionOnly = lenses.length === 1 && lenses[0] === "division";
 
-  // Keys 1 to 4 pick a lens and / jumps to the resource search, unless typing in a field.
+  // Keys 1 to 5 pick a lens and / jumps to the resource search, unless typing in a field.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;

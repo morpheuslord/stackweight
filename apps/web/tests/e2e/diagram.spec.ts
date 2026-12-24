@@ -76,6 +76,11 @@ test("Flow drops the frames, Flat lists the resources, and the choice is remembe
     "true",
   );
   await page.getByRole("radio", { name: "Load flow" }).press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Requests" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.getByRole("radio", { name: "Requests" }).press("ArrowRight");
   await expect(page.getByRole("radio", { name: "Flat" })).toHaveAttribute("aria-checked", "true");
   const table = page.getByRole("table", { name: /Resources in this scan/ });
   await expect(table.getByRole("columnheader", { name: /Load at peak/ })).toHaveAttribute(
@@ -189,4 +194,34 @@ test("an estimate update keeps every node drawn and the viewport where it was", 
     await nudge();
     expect(await viewport.getAttribute("style")).toBe(before);
   }
+});
+
+test.describe("outside services", () => {
+  const SHOP = "/atlas-team/p/storefront/scans/scan_s4";
+
+  test("draws every platform, the clients and the paths between them", async ({ page }) => {
+    await page.goto(SHOP);
+    await expect(page.getByTestId("monthly-total")).toHaveText(/^\$1,54/);
+    for (const id of ["vercel_project.web", "cloudflare_zone.shop", "supabase_project.main"])
+      await expect(page.locator(`.react-flow__node[data-id="${id}"]`)).toHaveCount(1);
+    await expect(page.locator(".react-flow__node-external")).toHaveCount(1);
+  });
+
+  test("the Access lens says who can reach the balancer", async ({ page }) => {
+    await page.goto(SHOP);
+    await page.getByRole("button", { name: "Access", exact: true }).click();
+    const balancer = page.locator('.react-flow__node[data-id="aws_lb.api"]');
+    await expect(balancer).toContainText(/Cloudflare/i);
+  });
+
+  test("the Requests view draws a request step by step", async ({ page }) => {
+    await page.goto(SHOP);
+    await page.getByRole("radio", { name: "Requests" }).click();
+    await page
+      .getByRole("navigation", { name: "Requests" })
+      .getByRole("button", { name: /Open page/ })
+      .click();
+    const drawing = page.getByRole("article", { name: "Open page request" });
+    await expect(drawing.getByText(/85 ms from arrival to reply/)).toBeVisible();
+  });
 });

@@ -11,6 +11,8 @@ import type {
   Source,
 } from "../api/types";
 
+import { mockAccess } from "./access-map";
+
 export const MOCK_SCAN_ID = "scan_14";
 const REGION = "ap-south-1";
 const VPC = "vpc-0a1f";
@@ -375,4 +377,5 @@ export const mockGraph: GraphView = {
     "subnet-pub-b": "public b",
     "subnet-prv-b": "private b",
   },
+  access: mockAccess,
 };

@@ -67,3 +67,22 @@ export function shortDate(iso: string): string {
     year: "numeric",
   });
 }
+
+/** Bytes in decimal units, as definitions write them: "700 B", "20 KB", "1.5 GB". */
+export function dataSize(bytes: number): string {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let v = bytes;
+  let i = 0;
+  while (v >= 999.5 && i < units.length - 1) {
+    v /= 1000;
+    i += 1;
+  }
+  const digits = i === 0 || v >= 100 ? 0 : 1;
+  return `${v.toLocaleString("en-US", { maximumFractionDigits: digits })} ${units[i] ?? "B"}`;
+}
+
+/** A time in milliseconds: "0.4 ms", "19 ms", "1.2 s". */
+export function duration(ms: number): string {
+  if (ms >= 999.5) return `${(ms / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })} s`;
+  return `${ms.toLocaleString("en-US", { maximumFractionDigits: ms < 10 ? 1 : 0 })} ms`;
+}

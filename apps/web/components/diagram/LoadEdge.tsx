@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { arrowHead, roundedPath } from "@/lib/diagram/labels";
 import type { FlowEdge } from "@/lib/diagram/types";
 import { COST_EDGE_COLOR } from "@/lib/lenses/cost";
+import { widest } from "@/lib/lenses/types";
 import { useDiagram } from "./context";
 
 /**
@@ -14,7 +15,8 @@ import { useDiagram } from "./context";
 export function LoadEdge(props: EdgeProps<FlowEdge>) {
   const { styles, routes, labelAt, labels } = useDiagram();
   const ids = props.data?.graphEdgeIds ?? [props.id];
-  const style = ids.map((id) => styles.edges[id]).find(Boolean) ?? {};
+  // Several links can share one drawn edge: the busiest of them sets its style.
+  const style = widest(ids.flatMap((id) => styles.edges[id] ?? []));
   const route = routes[props.id];
   const [fallback, fx, fy] = getSmoothStepPath({ ...props, borderRadius: 8, offset: 16 });
   const path = route && route.length > 1 ? roundedPath(route, 7) : fallback;

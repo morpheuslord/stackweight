@@ -7,12 +7,14 @@ token counts and duration, never the prompt, the reply or the key.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from dataclasses import dataclass, replace
 from typing import Literal
 
 import structlog
 
+from stackweight.access import access_map
 from stackweight_server.ai.prompt import BuiltPrompt, Topic, build_prompt
 from stackweight_server.ai.providers import (
     PROVIDER_LABELS,
@@ -359,7 +361,8 @@ class AiExplainService:
         result, _ = await evaluation.evaluate_inline(scan_id, request.scenario)
         output = result.output
         _, stack = await evaluation.runner.stack_of(scan)
-        known = {r.address for r in stack.resources} | {
+        graph = await evaluation.drawn(scan, request.scenario.definition_set_version_id)
+        known = {*graph.resources, *(r.address for r in stack.resources)} | {
             r.address for r in request.scenario.added_resources
         }
         if request.address and request.address not in known:
@@ -375,6 +378,8 @@ class AiExplainService:
             overrides=request.scenario.overrides,
             toggles=request.scenario.toggles,
             added=request.scenario.added_resources,
+            rules=await asyncio.to_thread(lambda: access_map(graph)[0]),
+            checks=output.access,
             address=request.address,
             question=request.question,
         )

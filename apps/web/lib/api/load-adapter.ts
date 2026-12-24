@@ -19,6 +19,7 @@ import type {
   EdgeLoad,
   LoadHop,
   LoadResult,
+  RequestPath,
   ResourceLoad,
   Schema,
   Sweep,
@@ -29,6 +30,12 @@ type ServerLoad = Schema<"LoadResult">;
 type ServerTrace = ServerLoad["trace"];
 type ServerUtilisation = Schema<"Utilisation">;
 type ServerSweep = Schema<"Sweep">;
+
+/** Where traffic from outside the stack starts, in the engine's hops. */
+export const INTERNET = "internet";
+
+/** The edge id of the traffic clients send to a resource. */
+export const entryEdgeId = (target: string): string => `${INTERNET}->${target}:data_flow`;
 
 /** Deepest trace level shown in the "why" panel; deeper nodes are cut. */
 const MAX_TRACE_DEPTH = 12;
@@ -58,6 +65,7 @@ export function emptyLoad(peakFactor: number): LoadResult {
     division: { drivers: [], actions: [], resources: [], links: [] },
     sweep: null,
     time_profile: null,
+    requests: [],
   };
 }
 
@@ -246,6 +254,8 @@ function edgeLoads(load: ServerLoad): Record<string, EdgeLoad> {
     const ops = Object.values(byAction).reduce((s, v) => s + v, 0);
     out[id] = {
       edge_id: id,
+      from: e.from,
+      to: e.to,
       operation,
       ops_per_second: ops,
       by_action: byAction,
@@ -253,7 +263,66 @@ function edgeLoads(load: ServerLoad): Record<string, EdgeLoad> {
       label: `${count(ops)} ${operation}/s`,
     };
   }
+  // Traffic from clients has no graph edge: it enters from outside the stack.
+  for (const h of load.routing.hops) {
+    if (h.source !== INTERNET || h.unit !== "ops/s") continue;
+    const id = entryEdgeId(h.target);
+    const seenBefore = out[id];
+    const ops = (seenBefore?.ops_per_second ?? 0) + h.per_s_avg;
+    const byAction = { ...seenBefore?.by_action };
+    for (const [action, n] of Object.entries(h.by_action))
+      byAction[action] = (byAction[action] ?? 0) + n;
+    out[id] = {
+      edge_id: id,
+      from: INTERNET,
+      to: h.target,
+      operation: seenBefore ? "requests" : h.operation,
+      ops_per_second: ops,
+      by_action: byAction,
+      monthly_cost: null,
+      label: `${count(ops)} ${seenBefore ? "requests" : h.operation}/s`,
+    };
+  }
   return out;
+}
+
+/** Each action's request, with money as numbers. */
+export function requestsOf(load: ServerLoad): RequestPath[] {
+  return load.requests.map((r) => ({
+    action: r.action,
+    per_second: r.per_s_avg,
+    inside: r.inside,
+    path: r.path,
+    at: r.at,
+    body_bytes: r.body_bytes,
+    reply_bytes: r.reply_bytes,
+    handler_ms: r.handler_ms,
+    compute_ms: r.compute_ms,
+    pulled_bytes: r.pulled_bytes,
+    pushed_bytes: r.pushed_bytes,
+    path_monthly: decimal(r.path_usd_per_month),
+    handler_monthly: decimal(r.handler_usd_per_month),
+    monthly: decimal(r.usd_per_month),
+    per_million: decimal(r.usd_per_million),
+    unpriced: r.unpriced ?? [],
+    steps: r.steps.map((s) => ({
+      kind: s.do,
+      label: s.label,
+      operation: s.operation,
+      target: s.target,
+      targets: s.targets,
+      share: s.share,
+      times: s.times,
+      per_second: s.per_s_avg,
+      starts_ms: s.starts_ms,
+      time_ms: s.time_ms,
+      send_bytes: s.send_bytes,
+      receive_bytes: s.receive_bytes,
+      scan_bytes: s.scan_bytes,
+      assumed: s.assumed,
+      monthly: decimal(s.usd_per_month),
+    })),
+  }));
 }
 
 function bottlenecks(load: ServerLoad): Bottleneck[] {
@@ -335,6 +404,7 @@ export function toLoad(
     bottlenecks: bottlenecks(load),
     division: division(load),
     sweep: toSweep(sweep),
+    requests: requestsOf(load),
     time_profile: load.time_of_day?.map((p) => ({ hour: p.hour, factor: p.scale })) ?? null,
   };
 }

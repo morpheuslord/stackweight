@@ -49,6 +49,12 @@ came before it are summed up in its entry.
   Kinesis, Firehose and EMR Serverless; BigQuery, Bigtable and Spanner; Synapse, Data Factory,
   Event Hubs and Data Explorer.
 
+- The web app shows all of it. The diagram draws every platform, the outside services and the
+  clients, with the traffic between them. A Requests view draws each request on a time axis
+  with its bytes, cost and blocked steps. An Access lens and an Access tab in the inspector
+  say who can reach each resource and by which rule.
+- AI explanations can explain the access map and the requests, from the same computed results.
+
 ### Fixed
 
 - Lambda requests above one million a month had no price: the free allowance row of the AWS

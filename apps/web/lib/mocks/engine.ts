@@ -39,6 +39,8 @@ import {
   type Action,
   type PerEvent,
 } from "./catalog";
+import { MOCK_ACCESS_CHECKS } from "./access-map";
+import { requestsMock } from "./requests";
 import { MOCK_SNAPSHOTS, mockLineSku } from "./prices";
 
 type Rates = Record<Action, number>;
@@ -204,6 +206,8 @@ export function evaluateMock(
       if (spec.per_event[a]) by_action[a] = (rates[a] * (spec.per_event[a] ?? 0)) / spec.split;
     edges[edge.id] = {
       edge_id: edge.id,
+      from: edge.from,
+      to: edge.to,
       operation: spec.operation,
       ops_per_second: ops,
       by_action,
@@ -257,6 +261,7 @@ export function evaluateMock(
         ACTIONS.map((a) => [a, [ACTION_DRIVER[a], "users"].sort()]),
       ),
       hops,
+      requests: requestsMock(rates, estimate),
       peak_factor: pf,
       resources,
       edges,
@@ -266,6 +271,7 @@ export function evaluateMock(
       time_profile:
         input.load_inputs.time_profile?.map((factor, hour) => ({ hour, factor })) ?? null,
     },
+    access: MOCK_ACCESS_CHECKS,
   };
 }
 

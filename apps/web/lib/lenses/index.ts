@@ -1,4 +1,5 @@
 import type { Evaluation, GraphView } from "../api/types";
+import { accessLens } from "./access";
 import { bottlenecksLens } from "./bottlenecks";
 import { combine } from "./combine";
 import { costLens } from "./cost";
@@ -11,6 +12,7 @@ export const LENSES: Record<LensId, Lens> = {
   cost: costLens,
   bottlenecks: bottlenecksLens,
   division: divisionLens,
+  access: accessLens,
 };
 
 /** Runs the active lenses and merges them. */

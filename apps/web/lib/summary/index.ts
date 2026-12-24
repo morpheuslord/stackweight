@@ -1,11 +1,13 @@
 import type { ClassSuggestion, Evaluation, GraphView } from "../api/types";
 import type { LensId } from "../lenses/types";
+import { accessSummary } from "./access";
 import { bottleneckSummary } from "./bottlenecks";
 import { costSummary } from "./cost";
 import { divisionSummary } from "./division";
 import { loadSummary } from "./load";
 import type { Summary } from "./text";
 
+export { refTo } from "./names";
 export { resourceSummary } from "./resource";
 export { plain, type Part, type Point, type Ref, type Sentence, type Summary } from "./text";
 
@@ -25,5 +27,7 @@ export function summaryFor(
       return bottleneckSummary(view, evaluation, suggestion);
     case "division":
       return divisionSummary(view, evaluation);
+    case "access":
+      return accessSummary(view, evaluation);
   }
 }

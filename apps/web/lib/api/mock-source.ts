@@ -12,6 +12,14 @@ import { suggestMock } from "../mocks/suggest";
 import { mockMe, mockProjects, mockScans, mockUpload } from "../mocks/projects";
 import { mockScenarios } from "../mocks/scenarios";
 import {
+  SHOP_PROJECT_ID,
+  SHOP_SCAN_ID,
+  shopDefinitions,
+  shopEvaluation,
+  shopGraph,
+  shopScenarios,
+} from "../mocks/shop";
+import {
   hasMockFile,
   MOCK_EDITABLE_LIMIT,
   mockFiles,
@@ -416,8 +424,13 @@ export const mockSource: ApiSource = {
     return structuredClone(p);
   },
   graph: (scanId) =>
-    scanId === mockGraph.scan_id ? delay(mockGraph) : Promise.reject(notFound("The scan")),
-  scenarios: () => delay(structuredClone(scenarios)),
+    scanId === SHOP_SCAN_ID
+      ? shopGraph()
+      : scanId === mockGraph.scan_id
+        ? delay(mockGraph)
+        : Promise.reject(notFound("The scan")),
+  scenarios: (scanId) =>
+    delay(structuredClone(scanId === SHOP_SCAN_ID ? shopScenarios : scenarios)),
   createScenario: (scanId, name, input) => {
     const created: Scenario = {
       ...structuredClone(input),
@@ -469,7 +482,8 @@ export const mockSource: ApiSource = {
       type: "application/json",
     });
   },
-  evaluate: async (_scanId, scenarioId, input: ScenarioInput, options = {}) => {
+  evaluate: async (scanId, scenarioId, input: ScenarioInput, options = {}) => {
+    if (scanId === SHOP_SCAN_ID) return delay(await shopEvaluation(scenarioId), LATENCY);
     const full = evaluateMock(input, scenarioId, mockGraph);
     // Like the server: a saved scenario's stored evaluation has its sweep; an edit is
     // evaluated without one unless asked, and the sweep is the slow part.
@@ -510,7 +524,8 @@ export const mockSource: ApiSource = {
     delay(suggestMock(input, "draft", mockGraph, address), LATENCY * 2),
   unknowns: () => delay(mockUnknowns),
   catalogOptions: (type, attribute) => delay(CATALOG_OPTIONS[`${type}.${attribute}`] ?? []),
-  definitionSet: () => delay(definitionSet),
+  definitionSet: (projectId) =>
+    projectId === SHOP_PROJECT_ID ? shopDefinitions() : delay(definitionSet),
   validateDefinitions: (yaml) => delay(validate(yaml)),
   saveDefinitions: (_projectId, _setId, yaml) => {
     const next = (definitionSet.versions[0]?.version ?? 0) + 1;

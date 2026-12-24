@@ -134,7 +134,19 @@ export interface GraphView {
   externals: ExternalNode[];
   /** Display names for network ids, zone ids and regions. */
   labels: Record<string, string>;
+  /** Who can reach what, from the stack's own rules; null when it could not be read. */
+  access: AccessMap | null;
 }
+
+/* ---------- Access (GET /scans/{scan_id}/access) ---------- */
+
+export type AccessMap = Schema<"AccessMap">;
+export type Reach = Schema<"Reach">;
+export type ReachLevel = Schema<"ReachLevel">;
+export type RolePermission = Schema<"RolePermission">;
+export type AccessFinding = Schema<"Finding">;
+/** Whether the stack's rules allow one step the load takes. */
+export type PathCheck = Schema<"PathCheck">;
 
 /* ---------- Estimate (section 9) ---------- */
 
@@ -266,6 +278,8 @@ export interface ResourceLoad {
 
 export interface EdgeLoad {
   edge_id: string;
+  from: string;
+  to: string;
   operation: string;
   ops_per_second: number;
   by_action: Record<string, number>;
@@ -344,6 +358,52 @@ export interface LoadHop {
   by_action: Record<string, number>;
 }
 
+/** One step of a request: CPU work, or a call out and its answer. */
+export interface RequestStep {
+  /** "compute", "db_read", "call" and so on, as the definition writes it. */
+  kind: string;
+  label: string | null;
+  operation: string;
+  target: string;
+  targets: string[];
+  /** The part of requests that run it, 0 to 1. */
+  share: number;
+  times: number;
+  per_second: number;
+  /** Milliseconds after the request arrives, and how long it takes when it runs. */
+  starts_ms: number;
+  time_ms: number;
+  send_bytes: number;
+  receive_bytes: number;
+  scan_bytes: number;
+  /** Figures the definition left out: "wait", "size". */
+  assumed: string[];
+  monthly: number | null;
+}
+
+/** One action's request from arrival to reply, per request and at average load. */
+export interface RequestPath {
+  action: string;
+  per_second: number;
+  /** The work starts inside the stack (a queue, a schedule) instead of with a client. */
+  inside: boolean;
+  path: string[][];
+  at: string[];
+  body_bytes: number;
+  reply_bytes: number;
+  handler_ms: number;
+  compute_ms: number;
+  pulled_bytes: number;
+  pushed_bytes: number;
+  steps: RequestStep[];
+  path_monthly: number | null;
+  handler_monthly: number | null;
+  monthly: number | null;
+  per_million: number | null;
+  /** What it uses that has a part with no known price: the costs leave it out. */
+  unpriced: string[];
+}
+
 export interface LoadResult {
   drivers: DriverValue[];
   actions: Record<string, number>;
@@ -358,6 +418,8 @@ export interface LoadResult {
   division: Division;
   sweep: Sweep | null;
   time_profile: { hour: number; factor: number }[] | null;
+  /** Each action's request, step by step; empty when the definition spells out none. */
+  requests: RequestPath[];
 }
 
 export interface Evaluation {
@@ -374,6 +436,8 @@ export interface Evaluation {
   sweep_status: "pending" | "partial" | "done" | "not_requested" | "unavailable";
   estimate: Estimate;
   load: LoadResult;
+  /** Whether the stack's rules allow each step the load takes, where a rule decides. */
+  access: PathCheck[];
 }
 
 /* ---------- Class suggestion ---------- */

@@ -1,5 +1,6 @@
 /** MOCK FIXTURE. Session, organisations, projects and scans for mock mode. */
 import type { AuthConfig, Me, Project, ScanSummary, UploadProgress } from "../api/types";
+import { shopProject } from "./shop";
 
 export const mockAuthConfig: AuthConfig = {
   oidc: { enabled: true, label: "Atlas SSO" },
@@ -384,6 +385,7 @@ export const mockProjects: Project[] = [
     },
     mine: false,
   },
+  shopProject,
   {
     id: "prj_ops1",
     org_id: "org_atlas",

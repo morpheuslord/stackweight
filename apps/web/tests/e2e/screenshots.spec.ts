@@ -7,6 +7,8 @@ import { expect, test, type Page } from "@playwright/test";
 const OUT = "../../docs/assets/screenshots";
 const WORKSPACE = "/atlas-team/p/dating-app/scans/scan_14";
 
+const SHOP = "/atlas-team/p/storefront/scans/scan_s4";
+
 const shots: { name: string; path: string; ready: (page: Page) => Promise<void> }[] = [
   {
     name: "sign-in",
@@ -38,6 +40,13 @@ const shots: { name: string; path: string; ready: (page: Page) => Promise<void> 
   { name: "workspace-flow", path: WORKSPACE, ready: view("Flow") },
   { name: "workspace-loadflow", path: WORKSPACE, ready: view("Load flow") },
   { name: "workspace-flat", path: WORKSPACE, ready: view("Flat") },
+  { name: "outside-network", path: SHOP, ready: view("Network") },
+  { name: "outside-flow", path: SHOP, ready: view("Flow") },
+  { name: "outside-loadflow", path: SHOP, ready: view("Load flow") },
+  { name: "outside-access", path: SHOP, ready: lens("Access") },
+  { name: "outside-requests", path: SHOP, ready: view("Requests") },
+  { name: "workspace-access", path: WORKSPACE, ready: lens("Access") },
+  { name: "workspace-requests", path: WORKSPACE, ready: view("Requests") },
   {
     name: "inspector",
     path: WORKSPACE,
@@ -116,7 +125,7 @@ const shots: { name: string; path: string; ready: (page: Page) => Promise<void> 
 ];
 
 async function workspaceReady(page: Page) {
-  await expect(page.getByTestId("monthly-total")).toHaveText(/^\$897/);
+  await expect(page.getByTestId("monthly-total")).toHaveText(/^\$(897|1,54)/);
   await expect(page.locator(".react-flow__node-resource").first()).toBeVisible();
   await page.waitForTimeout(600);
 }

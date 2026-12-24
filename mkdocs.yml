@@ -53,6 +53,7 @@ nav:
       - Estimate monthly cost: getting-started/estimate.md
       - Evaluate load and bottlenecks: getting-started/load.md
       - "A realistic example: a shop": getting-started/realistic-example.md
+      - Map everything outside the stack: getting-started/outside-services.md
       - Scan with the agent: getting-started/agent.md
       - Use the web app: getting-started/web.md
       - Explain results with AI: getting-started/ai-explanations.md

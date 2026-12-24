@@ -48,7 +48,10 @@ it stays one click away after that. It holds only:
 - the estimate: totals, cost per resource, line items of the resource in focus, coverage
   and the plain reasons parts are unpriced;
 - the load results: driver values, utilisation per resource and dimension, ranked
-  bottlenecks with their saturation scale, and the division of operations per action;
+  bottlenecks with their saturation scale, the division of operations per action, and each
+  request with its steps, times, bytes and cost;
+- the access map: who can reach each resource, and which steps of the load the stack's own
+  rules allow or block;
 - the question, when someone asks one (up to 500 characters).
 
 It never holds uploaded file contents, any other attribute value (attributes can hold

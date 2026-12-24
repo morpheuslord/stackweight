@@ -296,7 +296,7 @@ async def test_question_and_topics(ai_app: FastAPI, provider: FakeProvider, tmp_
         hidden = await http.post(f"/api/v1/scans/{scan.id}/explain", json={"topic": "load"})
     assert hidden.status_code == 404
     async with client_for(ai_app, world.viewer) as http:
-        for topic in ("overview", "load", "bottlenecks", "division", "resource"):
+        for topic in ("overview", "load", "bottlenecks", "division", "access", "resource"):
             r = await http.post(f"/api/v1/scans/{scan.id}/explain/preview", json={"topic": topic})
             assert r.status_code == 200, (topic, r.text)
         empty = await http.post(f"/api/v1/scans/{scan.id}/explain", json={"topic": "question"})

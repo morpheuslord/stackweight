@@ -8,10 +8,10 @@ on that resource.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.division import DivisionMatrix, counted
@@ -50,7 +50,7 @@ class StepTrace(_Model):
         scan_bytes: Bytes one query reads where the data is kept.
         assumed: The figures the definition left out (``wait``, ``size``).
         usd_per_month: The step's part of the monthly cost of what it uses; None without
-            prices.
+            prices, or when nothing it uses has a known price.
     """
 
     do: str
@@ -90,6 +90,8 @@ class RequestTrace(_Model):
         handler_usd_per_month: Its part of the cost of what handles it.
         usd_per_month: The whole monthly cost of the action, on every resource it uses.
         usd_per_million: That cost per million requests.
+        unpriced: What the request uses that has a part with no known price, so the costs
+            leave it out.
     """
 
     action: str
@@ -108,6 +110,7 @@ class RequestTrace(_Model):
     handler_usd_per_month: Decimal | None = None
     usd_per_month: Decimal | None = None
     usd_per_million: Decimal | None = None
+    unpriced: list[str] = Field(default_factory=list)
 
 
 def request_traces(
@@ -168,20 +171,42 @@ def _moved(steps: tuple[StepPlan, ...], *, received: bool) -> float:
 
 
 def request_costs(
-    traces: list[RequestTrace], division: DivisionMatrix, routing: RoutingResult
+    traces: list[RequestTrace],
+    division: DivisionMatrix,
+    routing: RoutingResult,
+    unpriced: Collection[str] = (),
 ) -> list[RequestTrace]:
-    """Return the traces with their costs, from a division matrix that has costs."""
+    """Return the traces with their costs, from a division matrix that has costs.
+
+    Args:
+        traces: The requests.
+        division: The division matrix, with costs.
+        routing: Where the operations go.
+        unpriced: Addresses with a part that has no known price.
+    """
     if division.usd_per_month is None:
         return traces
     rows = {
         action: dict(zip(division.resources, division.usd_per_month[i], strict=True))
         for i, action in enumerate(division.actions)
     }
-    return [_with_cost(t, rows.get(t.action, {}), routing) for t in traces]
+    used = {
+        action: {a for a, ops in zip(division.resources, division.ops_per_s[i], strict=True) if ops}
+        for i, action in enumerate(division.actions)
+    }
+    unknown = frozenset(unpriced)
+    return [
+        _with_cost(t, rows.get(t.action, {}), routing, unknown, used.get(t.action, set()))
+        for t in traces
+    ]
 
 
 def _with_cost(
-    trace: RequestTrace, row: Mapping[str, Decimal], routing: RoutingResult
+    trace: RequestTrace,
+    row: Mapping[str, Decimal],
+    routing: RoutingResult,
+    unknown: frozenset[str],
+    used: set[str],
 ) -> RequestTrace:
     steps = []
     left = dict(row)
@@ -205,13 +230,17 @@ def _with_cost(
                 part = Decimal(repr(mine / every * step.per_s_avg / same))
                 usd += row.get(address, Decimal(0)) * part
                 left[address] = left.get(address, Decimal(0)) - row.get(address, Decimal(0)) * part
-        steps.append(step.model_copy(update={"usd_per_month": usd}))
+        # Nothing known about it: say so instead of a zero.
+        missing = usd == 0 and counted(step.operation) and not unknown.isdisjoint(step.targets)
+        steps.append(step.model_copy(update={"usd_per_month": None if missing else usd}))
     total = sum(row.values(), Decimal(0))
     monthly = trace.per_s_avg * SECONDS_PER_MONTH
     path = {a for hop in trace.path for a in hop} - set(trace.at)
+    targets = {a for step in trace.steps for a in step.targets}
     return trace.model_copy(
         update={
             "steps": steps,
+            "unpriced": sorted((path | targets | used | set(trace.at)) & unknown),
             "path_usd_per_month": sum((left.get(a, Decimal(0)) for a in path), Decimal(0)),
             "handler_usd_per_month": sum((left.get(a, Decimal(0)) for a in trace.at), Decimal(0)),
             "usd_per_month": total,

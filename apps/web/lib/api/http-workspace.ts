@@ -362,13 +362,17 @@ export function createWorkspaceSource(
       return progress;
     },
 
-    graph: async (scanId) =>
-      toGraph(
-        scanId,
-        await read<Schema<"GraphView">>(
-          client.GET("/api/v1/scans/{scan_id}/graph", { params: { path: { scan_id: scanId } } }),
+    graph: async (scanId) => {
+      const params = { path: { scan_id: scanId } };
+      const [graph, access] = await Promise.all([
+        read<Schema<"GraphView">>(client.GET("/api/v1/scans/{scan_id}/graph", { params })),
+        // The diagram is still useful without the access map, so its failure is not fatal.
+        read<Schema<"AccessMap">>(client.GET("/api/v1/scans/{scan_id}/access", { params })).catch(
+          () => null,
         ),
-      ),
+      ]);
+      return toGraph(scanId, graph, access);
+    },
 
     unknowns: async (scanId) =>
       toUnknowns(

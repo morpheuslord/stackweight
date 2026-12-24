@@ -3,6 +3,7 @@
 import { Minus } from "lucide-react";
 import type { NodeProps } from "@xyflow/react";
 import { cn } from "@/lib/cn";
+import { providerLabel } from "@/lib/providers";
 import type { GroupNode as GNode } from "@/lib/diagram/types";
 import { useDiagram } from "./context";
 
@@ -17,9 +18,9 @@ const FRAME: Record<GNode["data"]["kind"], string> = {
 
 const FOLDABLE = new Set(["network", "zone", "subnet"]);
 
-/** The frame's mono label: "aws", "ap-south-1, Mumbai", "vpc main vpc-0a1f", "az a ap-south-1a". */
+/** The frame's mono label: "AWS", "ap-south-1, Mumbai", "vpc main vpc-0a1f", "az a ap-south-1a". */
 function frameLabel(kind: GNode["data"]["kind"], label: string, key: string) {
-  if (kind === "provider") return { main: key, sub: null };
+  if (kind === "provider") return { main: providerLabel(key), sub: null };
   const sub =
     (kind === "zone" || kind === "network") && key !== label && !label.includes(key) ? key : null;
   return { main: label, sub };

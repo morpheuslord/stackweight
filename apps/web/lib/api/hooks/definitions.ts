@@ -29,6 +29,8 @@ export function useSaveDefinitions(projectId: string, setId: string) {
     mutationFn: (yaml: string) => api.saveDefinitions(projectId, setId, yaml),
     onSuccess: (saved) => {
       client.setQueryData(qk.definitionSet(projectId), saved);
+      // Definitions can name outside services, which the scans' diagrams then draw.
+      void client.invalidateQueries({ queryKey: ["scans"] });
     },
   });
 }

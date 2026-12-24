@@ -7,6 +7,7 @@ const NOTE: Record<string, string> = {
   usage_not_provided: "usage not provided",
   price_not_found: "no price found",
   no_cost_model: "no cost model",
+  not_published: "price not published",
 };
 
 /**

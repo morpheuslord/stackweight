@@ -15,6 +15,7 @@ import type { LensId } from "@/lib/lenses/types";
 import { useDebouncedValue } from "@/lib/scenario/debounce";
 import { EDIT_DEBOUNCE_MS } from "@/lib/scenario/useScenarioEditor";
 import { resourceSummary } from "@/lib/summary";
+import { AccessPanel } from "./AccessPanel";
 import { AttributeRow } from "./AttributeRow";
 import { ClassSuggestionCard } from "./ClassSuggestionCard";
 import { LineItems } from "./LineItems";
@@ -79,7 +80,7 @@ function SuggestionSlot({
   return <ClassSuggestionCard suggestion={query.data} canApply={canApply} onApply={onApply} />;
 }
 
-type Tab = "load" | "cost" | "attributes" | "why";
+type Tab = "load" | "cost" | "access" | "attributes" | "why";
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="pt-4">
@@ -229,6 +230,7 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
   const tabs: { id: Tab; label: string }[] = [
     { id: "load", label: "Load" },
     { id: "cost", label: "Cost" },
+    { id: "access", label: "Access" },
     { id: "attributes", label: "Attributes" },
     { id: "why", label: "Why" },
   ];
@@ -362,6 +364,9 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
               )}
             />
           </Section>
+        ) : null}
+        {tab === "access" ? (
+          <AccessPanel view={view} evaluation={evaluation} address={owner} onSelect={onSelect} />
         ) : null}
         {tab === "attributes" ? (
           <Section title="Settings, and where each value comes from">

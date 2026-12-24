@@ -15,7 +15,8 @@ function pick<T>(
 
 /**
  * Merges the styles of the active lenses with fixed precedence:
- * edge width from Load, else Division; edge colour from Division, then Bottlenecks, then Cost;
+ * edge width from Load, else Division, else Access; edge colour from Access where a step is
+ * blocked or not known, then Division, then Bottlenecks, then Cost;
  * node bar from the first active of Load, Cost, Division, Bottlenecks; outline, rank and fading
  * from Bottlenecks.
  */
@@ -41,20 +42,27 @@ export function combine(
     if (bar) style.bar = bar;
     if (label) style.label = label;
     if (cost) style.cost = cost;
+    const reach = pick(["access"], active, (id) => get(id)?.reach);
+    if (reach) style.reach = reach;
+    if (active.size === 1 && get("access")?.faded) style.faded = true;
     if (b?.outline) style.outline = true;
     if (b?.rank) style.rank = b.rank;
     if (b?.faded) style.faded = true;
-    const note = pick(["load"], active, (id) => get(id)?.note);
+    const note = pick(["load", "access"], active, (id) => get(id)?.note);
     if (note && !style.bar) style.note = note;
     out.nodes[n] = style;
   }
   for (const e of edgeIds) {
     const get = (id: LensId): EdgeStyle | undefined => styles[id]?.edges[e];
     const style: EdgeStyle = {};
-    const width = pick(["load", "division"], active, (id) => get(id)?.width);
-    const color = pick(["division", "bottlenecks", "cost"], active, (id) => get(id)?.color);
-    const label = pick(["load", "cost", "division"], active, (id) => get(id)?.label);
-    const dashed = pick(["cost"], active, (id) => get(id)?.dashed);
+    const width = pick(["load", "division", "access"], active, (id) => get(id)?.width);
+    const color = pick(
+      ["access", "division", "bottlenecks", "cost"],
+      active,
+      (id) => get(id)?.color,
+    );
+    const label = pick(["access", "load", "cost", "division"], active, (id) => get(id)?.label);
+    const dashed = pick(["access", "cost"], active, (id) => get(id)?.dashed);
     const b = active.has("bottlenecks") ? get("bottlenecks") : undefined;
     if (width !== undefined) style.width = width;
     if (color) style.color = color;

@@ -1,12 +1,13 @@
-import type { Evaluation, GraphView } from "../api/types";
+import type { Evaluation, GraphView, ReachLevel } from "../api/types";
 
-export type LensId = "load" | "cost" | "bottlenecks" | "division";
-export const LENS_ORDER: LensId[] = ["load", "cost", "bottlenecks", "division"];
+export type LensId = "load" | "cost" | "bottlenecks" | "division" | "access";
+export const LENS_ORDER: LensId[] = ["load", "cost", "bottlenecks", "division", "access"];
 export const LENS_LABEL: Record<LensId, string> = {
   load: "Load",
   cost: "Cost",
   bottlenecks: "Bottlenecks",
   division: "Division",
+  access: "Access",
 };
 
 export type Band = "low" | "mid" | "high";
@@ -40,9 +41,18 @@ export interface NodeCost {
   note?: string;
 }
 
+/** Who can reach a node, from the stack's own rules. */
+export interface NodeReach {
+  level: ReachLevel;
+  word: string;
+  /** Something about it is worth a look: the rule findings in one string. */
+  finding?: string;
+}
+
 export interface NodeStyle {
   bar?: NodeBar;
   cost?: NodeCost;
+  reach?: NodeReach;
   /** Extra text on the node, for example its monthly cost. */
   label?: string;
   outline?: boolean;
@@ -67,3 +77,12 @@ export interface LensStyles {
 }
 
 export type Lens = (evaluation: Evaluation, view: GraphView) => LensStyles;
+
+/** The style of one drawn edge that stands for several links: the unfaded, widest of them. */
+export function widest(styles: EdgeStyle[]): EdgeStyle {
+  return styles.reduce<EdgeStyle>((best, s, i) => {
+    if (i === 0) return s;
+    if (Boolean(best.faded) !== Boolean(s.faded)) return best.faded ? s : best;
+    return (s.width ?? 0) > (best.width ?? 0) ? s : best;
+  }, {});
+}

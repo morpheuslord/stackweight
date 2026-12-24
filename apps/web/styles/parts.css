@@ -868,6 +868,22 @@
         var(--hatch) var(--hatch-gap) calc(var(--hatch-gap) + 1.5px)
       );
   }
+  /* Waiting for an answer in the Requests view: open, with one diagonal, never a band colour. */
+  .wait-bar {
+    background-color: var(--surface);
+    background-image: repeating-linear-gradient(
+      135deg,
+      transparent 0 3px,
+      var(--line-strong) 3px 4px
+    );
+  }
+
+  .request-track {
+    background-image: linear-gradient(var(--line), var(--line));
+    background-size: 1px 100%;
+    background-repeat: no-repeat;
+    background-position: left 8px top;
+  }
   .swatch {
     width: 12px;
     height: 12px;

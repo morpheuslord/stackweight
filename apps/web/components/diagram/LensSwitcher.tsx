@@ -11,7 +11,7 @@ interface LensSwitcherProps {
 
 /**
  * The view: one lens at a time, or several when Combine is on. A segmented control; buttons
- * report their state with aria-pressed. Keys 1 to 4 switch lens from anywhere in the workspace.
+ * report their state with aria-pressed. Keys 1 to 5 switch lens from anywhere in the workspace.
  */
 export function LensSwitcher({ active, combine, onChange }: LensSwitcherProps) {
   const press = (id: LensId) => {

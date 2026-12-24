@@ -474,13 +474,14 @@ class EvaluationService:
     async def access(self, scan_id: uuid.UUID, version_id: uuid.UUID | None = None) -> AccessMap:
         """Return who can reach each resource and what each role may do."""
         scan = await self.scans.require_scan(scan_id, Permission.SCAN_READ)
+        graph = await self.drawn(scan, version_id)
+        return await asyncio.to_thread(lambda: access_map(graph)[0])
+
+    async def drawn(self, scan: Scan, version_id: uuid.UUID | None) -> StackGraph:
+        """Return the scan's graph with the services its load definitions name."""
         stack = await self._stack(scan)
         source = await self._definitions(scan, version_id)
-
-        def read() -> AccessMap:
-            return access_map(drawn_graph(stack, source))[0]
-
-        return await asyncio.to_thread(read)
+        return await asyncio.to_thread(drawn_graph, stack, source)
 
     async def _definitions(self, scan: Scan, version_id: uuid.UUID | None) -> str | None:
         project = await self.ctx.db.get(Project, scan.project_id)

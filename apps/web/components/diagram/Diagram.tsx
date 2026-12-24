@@ -19,16 +19,17 @@ import { presentNodes } from "@/lib/diagram/present";
 import { layout } from "@/lib/diagram/layout";
 import { toFlow } from "@/lib/diagram/toFlow";
 import { buildLoadFlow } from "@/lib/diagram/loadflow";
-import type { EdgeRoutes, FlowEdge, FlowNode, GraphMode } from "@/lib/diagram/types";
+import type { EdgeRoutes, FlowEdge, FlowNode, GraphMode, ViewMode } from "@/lib/diagram/types";
 import { useViewMode } from "@/lib/diagram/viewMode";
 import { styleFor } from "@/lib/lenses";
-import type { LensId, LensStyles } from "@/lib/lenses/types";
+import { widest, type LensId, type LensStyles } from "@/lib/lenses/types";
 import { ChipNodeView } from "./ChipNode";
 import { DiagramContext, type DiagramContextValue } from "./context";
 import { DiagramControls } from "./DiagramControls";
 import { DiagramSearch } from "./DiagramSearch";
 import { ExternalNodeView } from "./ExternalNode";
 import { FlatTable } from "./FlatTable";
+import { RequestsView } from "./RequestsView";
 import { GroupNodeView } from "./GroupNode";
 import { HullLayer } from "./HullLayer";
 import { LoadEdge } from "./LoadEdge";
@@ -120,8 +121,8 @@ export function edgeLabels(edges: FlowEdge[], styles: LensStyles): Map<string, s
   const all = edges
     .map((e) => {
       const ids = e.data?.graphEdgeIds ?? [e.id];
-      const s = ids.map((id) => styles.edges[id]).find(Boolean);
-      return s?.label && !s.faded ? { e, text: s.label, width: s.width ?? 0 } : null;
+      const s = widest(ids.flatMap((id) => styles.edges[id] ?? []));
+      return s.label && !s.faded ? { e, text: s.label, width: s.width ?? 0 } : null;
     })
     .filter((l): l is { e: FlowEdge; text: string; width: number } => l !== null);
   const groups = new Map<string, typeof all>();
@@ -159,6 +160,9 @@ interface Laid {
   nodes: FlowNode[];
   routes: EdgeRoutes;
 }
+
+/** Views that list instead of drawing on the canvas: no fit, fold or canvas keys. */
+const LISTS: ReadonlySet<ViewMode> = new Set<ViewMode>(["requests", "flat"]);
 
 function DiagramInner({
   view,
@@ -247,7 +251,7 @@ function DiagramInner({
   // Open at a readable zoom: the whole stack when it fits, else its top left.
   const fittedFor = useRef<Laid | null>(null);
   useEffect(() => {
-    if (!laid || mode === "flat" || mode === "loadflow" || fittedFor.current === laid) return;
+    if (!laid || LISTS.has(mode) || mode === "loadflow" || fittedFor.current === laid) return;
     fittedFor.current = laid;
     requestAnimationFrame(() => {
       fitTo(READABLE_ZOOM, 0);
@@ -379,14 +383,16 @@ function DiagramInner({
       <div className="flex h-full min-h-0 flex-col">
         <div
           ref={wrapper}
-          onKeyDownCapture={mode === "flat" || mode === "loadflow" ? undefined : onKeyDown}
+          onKeyDownCapture={LISTS.has(mode) || mode === "loadflow" ? undefined : onKeyDown}
           className="canvas-grid relative min-h-0 flex-1"
           aria-label={
-            mode === "flat"
-              ? "Resource list"
-              : mode === "loadflow"
-                ? "Load flow diagram. Arrow keys move between entries and resources, Enter on an entry traces its path, Enter on a resource opens the inspector, Escape clears both."
-                : "Infrastructure diagram. Arrow keys move between resources, Enter opens the inspector, Escape clears the selection."
+            mode === "requests"
+              ? "Requests, step by step"
+              : mode === "flat"
+                ? "Resource list"
+                : mode === "loadflow"
+                  ? "Load flow diagram. Arrow keys move between entries and resources, Enter on an entry traces its path, Enter on a resource opens the inspector, Escape clears both."
+                  : "Infrastructure diagram. Arrow keys move between resources, Enter opens the inspector, Escape clears the selection."
           }
           role="region"
           data-view={mode}
@@ -398,7 +404,7 @@ function DiagramInner({
               {toolbar}
             </div>
             <span className="flex-1" />
-            {mode === "flat" ? null : (
+            {LISTS.has(mode) ? null : (
               <div className="pointer-events-auto">
                 <DiagramControls
                   anyCollapsed={collapsed.size > 0}
@@ -416,7 +422,7 @@ function DiagramInner({
               </div>
             )}
           </div>
-          {footer && mode !== "loadflow" ? (
+          {footer && mode !== "loadflow" && mode !== "requests" ? (
             <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-end gap-3">
               <div className="pointer-events-auto rounded-control border border-line bg-surface px-3 py-1.5 shadow-[var(--shadow-1)]">
                 {footer}
@@ -438,6 +444,8 @@ function DiagramInner({
               onSelect={onSelect}
               onOpen={onOpen}
             />
+          ) : mode === "requests" ? (
+            <RequestsView view={view} evaluation={evaluation} onSelect={onSelect} />
           ) : mode === "flat" ? (
             <FlatTable
               view={view}

@@ -8,11 +8,12 @@ const HINT: Record<ViewMode, string> = {
   network: "Containment: provider, region, network, zone, subnet",
   flow: "Request flow only, no frames",
   loadflow: "Traffic from where it enters, through your services, to where it ends",
+  requests: "Each request step by step: time, data, cost and whether the rules allow it",
   flat: "A sortable list of the resources",
 };
 
 /**
- * Network, Flow, Load flow or Flat: a radio group drawn as a segmented control. Arrow keys move the
+ * Network, Flow, Load flow, Requests or Flat: a radio group drawn as a segmented control. Arrow keys move the
  * choice, as in any radio group; only the chosen button is in the tab order.
  */
 export function ViewSwitch({

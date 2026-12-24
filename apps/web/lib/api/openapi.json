@@ -14099,6 +14099,13 @@
               }
             ],
             "title": "Usd Per Million"
+          },
+          "unpriced": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unpriced"
           }
         },
         "additionalProperties": false,
@@ -14118,7 +14125,7 @@
           "steps"
         ],
         "title": "RequestTrace",
-        "description": "One action's request, from arrival to reply.\n\nAttributes:\n    action: The action.\n    per_s_avg: Requests per second at average load.\n    inside: The work starts inside the stack instead of with a client.\n    path: The addresses it passes through first, one list per hop.\n    at: The addresses that handle it.\n    body_bytes: Bytes the client sends.\n    reply_bytes: Bytes sent back to the client.\n    handler_ms: Average time from arrival to reply at the handler.\n    compute_ms: Average CPU time of it at the handler; the rest is waiting.\n    pulled_bytes: Average bytes the steps bring back per request.\n    pushed_bytes: Average bytes the steps send out per request.\n    steps: The steps in order.\n    path_usd_per_month: The action's part of the cost of what the request passes through.\n    handler_usd_per_month: Its part of the cost of what handles it.\n    usd_per_month: The whole monthly cost of the action, on every resource it uses.\n    usd_per_million: That cost per million requests."
+        "description": "One action's request, from arrival to reply.\n\nAttributes:\n    action: The action.\n    per_s_avg: Requests per second at average load.\n    inside: The work starts inside the stack instead of with a client.\n    path: The addresses it passes through first, one list per hop.\n    at: The addresses that handle it.\n    body_bytes: Bytes the client sends.\n    reply_bytes: Bytes sent back to the client.\n    handler_ms: Average time from arrival to reply at the handler.\n    compute_ms: Average CPU time of it at the handler; the rest is waiting.\n    pulled_bytes: Average bytes the steps bring back per request.\n    pushed_bytes: Average bytes the steps send out per request.\n    steps: The steps in order.\n    path_usd_per_month: The action's part of the cost of what the request passes through.\n    handler_usd_per_month: Its part of the cost of what handles it.\n    usd_per_month: The whole monthly cost of the action, on every resource it uses.\n    usd_per_million: That cost per million requests.\n    unpriced: What the request uses that has a part with no known price, so the costs\n        leave it out."
       },
       "Resource-Input": {
         "properties": {
@@ -15727,7 +15734,7 @@
           "assumed"
         ],
         "title": "StepTrace",
-        "description": "One step of a request.\n\nAttributes:\n    do: What the step does.\n    label: The name given in the definition, or None.\n    operation: The operation it puts on its targets.\n    target: The target as the definition writes it.\n    targets: The addresses it matches.\n    share: The part of requests that run it.\n    times: Calls per request that runs it.\n    per_s_avg: Times a second the step runs, at average load, all its calls counted.\n    starts_ms: When it starts after the request arrives.\n    time_ms: How long it takes when it runs: CPU time, or waiting for the answers.\n    send_bytes: Bytes one call sends.\n    receive_bytes: Bytes one call brings back.\n    scan_bytes: Bytes one query reads where the data is kept.\n    assumed: The figures the definition left out (``wait``, ``size``).\n    usd_per_month: The step's part of the monthly cost of what it uses; None without\n        prices."
+        "description": "One step of a request.\n\nAttributes:\n    do: What the step does.\n    label: The name given in the definition, or None.\n    operation: The operation it puts on its targets.\n    target: The target as the definition writes it.\n    targets: The addresses it matches.\n    share: The part of requests that run it.\n    times: Calls per request that runs it.\n    per_s_avg: Times a second the step runs, at average load, all its calls counted.\n    starts_ms: When it starts after the request arrives.\n    time_ms: How long it takes when it runs: CPU time, or waiting for the answers.\n    send_bytes: Bytes one call sends.\n    receive_bytes: Bytes one call brings back.\n    scan_bytes: Bytes one query reads where the data is kept.\n    assumed: The figures the definition left out (``wait``, ``size``).\n    usd_per_month: The step's part of the monthly cost of what it uses; None without\n        prices, or when nothing it uses has a known price."
       },
       "StoredEvaluationOut": {
         "properties": {
@@ -16084,6 +16091,7 @@
           "cost",
           "bottlenecks",
           "division",
+          "access",
           "resource",
           "question"
         ]

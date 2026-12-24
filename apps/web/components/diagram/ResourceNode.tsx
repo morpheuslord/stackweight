@@ -3,6 +3,7 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { TriangleAlert } from "lucide-react";
 import { Meter } from "@/components/ui/Meter";
+import { ReachMark } from "@/components/ui/ReachMark";
 import { cn } from "@/lib/cn";
 import { serviceTag } from "@/lib/diagram/tag";
 import { RESOURCE_SIZE, type ResourceNode as RNode } from "@/lib/diagram/types";
@@ -53,9 +54,22 @@ function CostBody({ cost }: { cost: NonNullable<NodeStyle["cost"]> }) {
   );
 }
 
+function ReachBody({ reach }: { reach: NonNullable<NodeStyle["reach"]> }) {
+  return (
+    <div className="mt-auto flex items-center gap-1.5 text-[11.5px] font-medium text-ink">
+      <ReachMark level={reach.level} />
+      <span className="min-w-0 truncate">{reach.word}</span>
+      {reach.finding ? (
+        <TriangleAlert aria-label="Worth a look" className="ml-auto shrink-0 text-warn" size={12} />
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * A resource on the diagram: its service tag and name (and address, for data stores), then
- * what the active lens says about it: a load meter, or its monthly cost and share.
+ * what the active lens says about it: a load meter, its monthly cost and share, or who can
+ * reach it.
  */
 export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>) {
   const { styles, costs, deltas, lenses } = useDiagram();
@@ -71,6 +85,10 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
   const compact = data.size === "compact";
   const faded = Boolean(style.faded) || excluded;
   const showCost = lenses.includes("cost") && !lenses.includes("load") && style.cost;
+  const reach =
+    lenses.includes("access") && !lenses.includes("load") && !lenses.includes("cost")
+      ? style.reach
+      : undefined;
   const notFullyPriced =
     lenses.includes("cost") && (style.cost?.state === "partial" || style.cost?.state === "unknown");
 
@@ -87,6 +105,13 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
     if (compact) {
       if (r.free || cost?.state === "free")
         return <span className="ml-auto shrink-0 text-[10.5px] text-ink-3">free</span>;
+      if (reach)
+        return (
+          <span className="ml-auto shrink-0 text-ink-2" title={reach.word}>
+            <ReachMark level={reach.level} />
+            <span className="sr-only">{reach.word}</span>
+          </span>
+        );
       if (lenses.includes("cost") && style.cost)
         return (
           <span className="type-figure ml-auto shrink-0 text-[12px] font-semibold text-ink">
@@ -124,6 +149,7 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
         derived ? "border-dashed border-line-strong" : "border-line-2",
         style.outline && !selected && "border-[1.5px] border-ink-2",
         notFullyPriced && "border-dashed border-warn",
+        reach?.finding && "border-warn",
         faded && "border-line bg-canvas shadow-none",
         selected &&
           "border-[1.5px] border-ink shadow-[0_0_0_4px_color-mix(in_srgb,var(--ink)_9%,transparent),var(--shadow-2)]",
@@ -154,6 +180,8 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
       ) : null}
       {compact ? null : excluded ? (
         <span className="mt-auto text-[11px] text-ink-3">excluded here</span>
+      ) : reach ? (
+        <ReachBody reach={reach} />
       ) : showCost && style.cost ? (
         <CostBody cost={style.cost} />
       ) : style.bar ? (

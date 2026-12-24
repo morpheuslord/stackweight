@@ -168,6 +168,15 @@ def test_the_cost_of_a_request_follows_what_it_uses(traces: dict[str, RequestTra
     )
 
 
+def test_a_step_with_no_known_price_is_unknown_not_free(traces: dict[str, RequestTrace]) -> None:
+    fulfil = traces["fulfil"]
+    charge = next(s for s in fulfil.steps if s.targets == ["service.payments"])
+    assert charge.usd_per_month is None
+    assert fulfil.unpriced == ["service.payments"]
+    assert fulfil.usd_per_month is not None and fulfil.usd_per_month > 0
+    assert traces["browse"].unpriced == []
+
+
 def test_calls_out_of_the_private_subnets_go_through_the_nat_gateway(result: Evaluation) -> None:
     assert result.load is not None
     routing = result.load.routing

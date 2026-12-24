@@ -119,6 +119,8 @@ const DIMENSION_WORDS: Record<string, string> = {
   memory_mb: "memory",
   connections: "connections",
   storage_bytes: "storage growth",
+  service_call_per_s: "service calls/s",
+  scan_bytes_per_s: "bytes queried/s",
 };
 
 /** Plain words for a capacity dimension: "object_put_per_s" reads "object writes/s". */

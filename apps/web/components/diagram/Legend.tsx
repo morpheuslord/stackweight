@@ -1,6 +1,12 @@
 import { BandSwatch } from "@/components/ui/BandSwatch";
+import { ReachMark } from "@/components/ui/ReachMark";
+import { REACH_WORD } from "@/lib/access";
+import type { ReachLevel } from "@/lib/api/types";
 import { count, money } from "@/lib/format";
 import type { Band, LensId } from "@/lib/lenses/types";
+
+/** The reach marks the legend explains; the others follow from their words. */
+const REACH_KEY: ReachLevel[] = ["internet", "cloudflare", "network", "closed"];
 
 const BAND_WORDS: Record<Band, string> = { low: "under 60%", mid: "60 to 90%", high: "over 90%" };
 
@@ -65,6 +71,22 @@ export function Legend({
             breaks first
           </span>
           <span className="text-ink-3">others fade</span>
+        </>
+      ) : null}
+      {active.includes("access") ? (
+        <>
+          {REACH_KEY.map((level) => (
+            <span key={level} className="inline-flex items-center gap-1.5">
+              <ReachMark level={level} />
+              {level === "cloudflare" ? "only an edge network" : REACH_WORD[level]}
+            </span>
+          ))}
+          <span className="inline-flex items-center gap-1.5">
+            <svg width="24" height="6" aria-hidden>
+              <path d="M0,3H24" stroke="var(--band-high)" strokeWidth="2" strokeDasharray="4 3" />
+            </svg>
+            blocked by the rules
+          </span>
         </>
       ) : null}
       {active.includes("division")

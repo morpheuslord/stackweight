@@ -26,9 +26,9 @@ The Cost lens. Lenses switch with the buttons above the diagram, and Combine ove
 
 ![The Flow view: the same stack without frames, laid out by request flow.](../assets/screenshots/workspace-flow-light.png)
 
-Next to the search box, Network, Flow, Load flow and Flat pick how the stack is drawn:
+Next to the search box, Network, Flow, Load flow, Requests and Flat pick how the stack is drawn:
 nested frames (provider, region, network, zone, subnet), request flow only with no frames,
-the traffic your load definition sends (below), or a sortable table of the resources with
+the traffic your load definition sends (below), each request step by step (below), or a sortable table of the resources with
 their load and monthly cost. The choice is remembered in the browser for each person. The
 charts open from the status bar at the foot.
 
@@ -72,6 +72,41 @@ motion off, small marks run along the traced lines.
 Rates on the lines are averages; utilisation on the nodes is at peak (the peak factor is in
 the key). With no load definition, or one that routes nothing to this stack, the view says
 so instead of drawing an empty canvas.
+
+### Requests
+
+Requests draws what happens inside one action, when the load definition gives it a
+[`request`](../definitions.md#requests). The list on the left holds every request with its
+monthly cost, its rate and its time. The drawing on the right shows the chosen one:
+
+- **The way in**: the client, each thing the request passes through (a CDN, a load
+  balancer) and what handles it, with the bytes that arrive.
+- **The steps**, in order, on a time axis. A solid bar is work on the CPU; a hatched bar is
+  waiting for an answer. Each step has the bytes it sends and brings back, its part of the
+  monthly cost, and whether the stack's own rules allow it: "allowed", "blocked" with the
+  reason, or "not known". Times and sizes the definition left out are marked as assumed.
+- **The reply**, with its bytes, and the cost of what the request passes through and of what
+  handles it.
+
+A cost that leaves out something with no known price reads "at least", and a step with no
+known price reads "unknown". Pick a resource in the drawing to open it in the inspector.
+
+### Who can reach what
+
+The **Access** lens (key 5) marks every resource with who can reach it, read from the
+stack's own rules: the internet, only Cloudflare, only CloudFront, named addresses, or its
+own network. A path of the load that a security group or a role would block is drawn as
+blocked, and one the rules say nothing about as not known. In the inspector the **Access**
+tab lists the rule behind each answer and what the resource's role may do, and **Whole
+stack** sums it up with the points worth a look. The same map is available as
+[`stackweight access`](../reference/cli.md#stackweight-access) and in the API.
+
+### Services outside the stack
+
+Services the app calls but the code does not declare (a payment API, a hosted database) are
+drawn next to the clouds, and clients get a node of their own, so the diagram runs from the
+client through every platform to the last service. See
+[Map everything outside the stack](outside-services.md).
 
 ### The inspector
 
