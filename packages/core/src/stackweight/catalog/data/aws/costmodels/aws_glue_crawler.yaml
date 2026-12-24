@@ -1,0 +1,18 @@
+# aws_glue_crawler: the data processing units a crawler holds while it runs, at least ten
+# minutes a run.
+type: aws_glue_crawler
+provider: aws
+references:
+  - https://aws.amazon.com/glue/pricing/
+components:
+  - id: crawler_runs
+    unit: DPU-hour
+    quantity: "usage.dpu_hours_per_month"
+    usage_keys: [dpu_hours_per_month]
+    filters_checked: 2026-12-24
+    price:
+      service: AWSGlue
+      unit: DPU-Hour
+      filters:
+        productFamily: AWS Glue
+        group: Data catalog crawler run

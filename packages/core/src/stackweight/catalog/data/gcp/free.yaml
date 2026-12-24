@@ -26,3 +26,9 @@ types:
   - google_kms_key_ring
   - google_secret_manager_secret_version
   - google_pubsub_topic_iam_member
+  - google_bigquery_table
+  - google_bigquery_dataset_iam_member
+  - google_bigquery_dataset_access
+  - google_bigtable_table
+  - google_bigtable_app_profile
+  - google_spanner_database

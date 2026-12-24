@@ -93,3 +93,25 @@
   scope: account
   source: https://cloud.google.com/secret-manager/pricing
   checked: 2026-12-23
+- id: bigquery_queries
+  label: BigQuery 1 TiB of queries
+  service: BigQuery
+  filters:
+    usage_type: OnDemand
+    description_prefix: "Analysis ("
+  unit: TiB
+  amount: 1
+  scope: account
+  source: https://cloud.google.com/bigquery/pricing
+  checked: 2026-12-24
+- id: bigquery_storage
+  label: BigQuery 10 GiB stored
+  service: BigQuery
+  filters:
+    usage_type: OnDemand
+    description_prefix: Active Logical Storage
+  unit: GiB-month
+  amount: 10
+  scope: account
+  source: https://cloud.google.com/bigquery/pricing
+  checked: 2026-12-24

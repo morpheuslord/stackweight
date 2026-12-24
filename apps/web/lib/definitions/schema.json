@@ -2,7 +2,7 @@
   "$defs": {
     "ActionDef": {
       "additionalProperties": false,
-      "description": "Something the business does, at a rate, causing operations.\n\n``runs_on`` names the resources the action runs on when it is work done inside the stack,\nsuch as a queue consumer: its operations then start there (divided evenly) instead of\noutside the stack or where the API requests end.",
+      "description": "Something the business does, at a rate, causing operations.\n\n``runs_on`` names the resources the action runs on when it is work done inside the stack,\nsuch as a queue consumer: its operations then start there (divided evenly) instead of\noutside the stack or where the API requests end.\n\nWhat one event does is said by ``ops`` (amounts per event, routed by the relations), by\n``request`` (the steps of one request, each naming what it uses), or by both when they\nname different operations. With ``request``, ``latency_ms`` is worked out from the steps\nunless it is given.",
       "properties": {
         "description": {
           "anyOf": [
@@ -32,7 +32,6 @@
           "additionalProperties": {
             "$ref": "#/$defs/Amount"
           },
-          "minProperties": 1,
           "title": "Ops",
           "type": "object"
         },
@@ -40,6 +39,17 @@
           "minLength": 1,
           "title": "Rate",
           "type": "string"
+        },
+        "request": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequestDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "runs_on": {
           "anyOf": [
@@ -54,8 +64,7 @@
         }
       },
       "required": [
-        "rate",
-        "ops"
+        "rate"
       ],
       "title": "ActionDef",
       "type": "object"
@@ -72,6 +81,42 @@
           "type": "string"
         }
       ]
+    },
+    "Bytes": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "Dimension": {
+      "description": "Capacity dimensions that operations put demand on and benchmarks give capacity for.",
+      "enum": [
+        "api_request_per_s",
+        "db_read_per_s",
+        "db_write_per_s",
+        "cache_read_per_s",
+        "cache_write_per_s",
+        "object_put_per_s",
+        "object_get_per_s",
+        "queue_message_per_s",
+        "function_invocation_per_s",
+        "function_ms_per_s",
+        "push_notification_per_s",
+        "log_bytes_per_s",
+        "service_call_per_s",
+        "scan_bytes_per_s",
+        "network_bps",
+        "cpu_ms_per_s",
+        "memory_mb",
+        "connections",
+        "storage_bytes"
+      ],
+      "title": "Dimension",
+      "type": "string"
     },
     "DriverDef": {
       "additionalProperties": false,
@@ -198,6 +243,87 @@
       ],
       "title": "HopDef",
       "type": "object"
+    },
+    "IncludedDef": {
+      "additionalProperties": false,
+      "description": "What the price already covers each month, taken off before the rest is charged.",
+      "properties": {
+        "bytes_in": {
+          "$ref": "#/$defs/Bytes",
+          "default": 0.0
+        },
+        "bytes_out": {
+          "$ref": "#/$defs/Bytes",
+          "default": 0.0
+        },
+        "bytes_scanned": {
+          "$ref": "#/$defs/Bytes",
+          "default": 0.0
+        },
+        "bytes_stored": {
+          "$ref": "#/$defs/Bytes",
+          "default": 0.0
+        },
+        "calls": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Calls",
+          "type": "number"
+        }
+      },
+      "title": "IncludedDef",
+      "type": "object"
+    },
+    "JSONValue": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JSONValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JSONValue"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "Milliseconds": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "Money": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ]
     },
     "NonNegative": {
       "type": "number"
@@ -367,6 +493,64 @@
       "title": "RelationDef",
       "type": "object"
     },
+    "RequestDef": {
+      "additionalProperties": false,
+      "description": "What one request does, from the client and back.\n\nAttributes:\n    path: What the request passes through before it is handled, from the client inwards\n        (a CDN, a load balancer). Empty when clients reach the handler directly.\n    at: Where it is handled. Not given for an action with ``runs_on``, which is handled\n        there.\n    body: Bytes the client sends.\n    reply: Bytes sent back to the client.\n    memory: Memory the handler holds for one request while it runs.\n    steps: What the handler does, in order.",
+      "properties": {
+        "at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Target"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "body": {
+          "$ref": "#/$defs/Bytes",
+          "default": 0.0
+        },
+        "memory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Bytes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "path": {
+          "items": {
+            "$ref": "#/$defs/Target"
+          },
+          "maxItems": 10,
+          "title": "Path",
+          "type": "array"
+        },
+        "reply": {
+          "$ref": "#/$defs/Bytes",
+          "default": 0.0
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/StepDef"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Steps",
+          "type": "array"
+        }
+      },
+      "required": [
+        "steps"
+      ],
+      "title": "RequestDef",
+      "type": "object"
+    },
     "SelectorDef": {
       "additionalProperties": false,
       "description": "A target chosen by resource type and tag values.\n\nA selector matches the resources the stack declares, never the nodes Stackweight derives\nfrom them, so the same selector fits a Terraform and an Ansible version of a stack.\n``derived`` names a kind of derived node instead (``standby`` for a Multi-AZ standby,\n``node`` for a load balancer's zone nodes): the selector then matches those nodes of the\nresources it would match.",
@@ -403,12 +587,432 @@
       "title": "SelectorDef",
       "type": "object"
     },
+    "ServiceDef": {
+      "additionalProperties": false,
+      "description": "One service the application uses that the stack's code does not declare.\n\nIt is one of three things:\n\n- ``kind`` (with ``host`` when it has one): any service, priced by ``price``. When the\n  application's settings already name the host, this replaces the node found there;\n- ``type`` with ``attributes`` and ``region``: a resource the catalog knows, such as a\n  ``supabase_project`` made by hand, priced like one in the code;\n- ``resource``: an address of the stack that has no published price, to give it one.\n\nAttributes:\n    kind: What sort of service it is.\n    type: A resource type of the catalog.\n    resource: An address in the stack.\n    attributes: The resource's settings, for ``type``.\n    host: The host name the application calls.\n    label: The name shown.\n    cloud: The cloud it runs in, when known; it decides what traffic to it costs.\n    region: Its region.\n    latency: How long the application waits for one call.\n    price: What it costs.\n    limits: The most it takes, by capacity dimension (``service_call_per_s: 100``,\n        ``connections: 60``).\n    description: Free text.",
+      "properties": {
+        "attributes": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JSONValue"
+          },
+          "title": "Attributes",
+          "type": "object"
+        },
+        "cloud": {
+          "anyOf": [
+            {
+              "enum": [
+                "aws",
+                "azure",
+                "gcp"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cloud"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "host": {
+          "anyOf": [
+            {
+              "maxLength": 253,
+              "pattern": "^[A-Za-z0-9.-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Host"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServiceKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "latency": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Milliseconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "limits": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/Dimension"
+          },
+          "title": "Limits",
+          "type": "object"
+        },
+        "price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServicePriceDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "region": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region"
+        },
+        "resource": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resource"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9]*_[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Type"
+        }
+      },
+      "title": "ServiceDef",
+      "type": "object"
+    },
+    "ServiceKind": {
+      "enum": [
+        "api",
+        "database",
+        "cache",
+        "queue",
+        "storage",
+        "warehouse",
+        "other"
+      ],
+      "type": "string"
+    },
+    "ServicePriceDef": {
+      "additionalProperties": false,
+      "description": "What a service costs, in US dollars, as its contract or pricing page says.\n\nAttributes:\n    per_month: A fixed monthly fee.\n    per_hour: Per running hour (730 a month unless ``running_hours_per_month`` is set).\n    per_credit: Per credit or unit a warehouse uses while it runs.\n    per_call: Per request, query or message.\n    per_gb_out: Per GB (10^9 bytes) the service sends back.\n    per_gb_in: Per GB sent to the service.\n    per_gb_month: Per GB kept for a month (``stored_bytes`` in ``usage``).\n    per_tb_scanned: Per TB (10^12 bytes) a query reads.\n    included: What is free each month.\n    reference: The page or contract the figures come from.",
+      "properties": {
+        "included": {
+          "$ref": "#/$defs/IncludedDef"
+        },
+        "per_call": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "per_credit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "per_gb_in": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "per_gb_month": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "per_gb_out": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "per_hour": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "per_month": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "per_tb_scanned": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference"
+        }
+      },
+      "title": "ServicePriceDef",
+      "type": "object"
+    },
     "Split": {
       "enum": [
         "even",
         "weighted",
         "by_zone",
         "all"
+      ],
+      "type": "string"
+    },
+    "StepDef": {
+      "additionalProperties": false,
+      "description": "One step of a request.\n\nAttributes:\n    do: What the step does. ``compute`` is work on the CPU; ``call`` is a request to\n        another service; ``function`` runs another function; ``scan`` is a query billed\n        by the data it reads; the others are the operations of the same name.\n    to: What it uses, named as in the relations. Compute runs where the request is handled\n        when it is not given; every other step needs it.\n    time: CPU time, for ``compute``.\n    send: Bytes sent to it, per call.\n    receive: Bytes it sends back, per call.\n    scan: Bytes the query reads, for ``scan``.\n    times: How many times the step runs per request.\n    share: The part of requests that run it (0.2 for a cache that misses one in five).\n    wait: How long the request waits for one answer.\n    alongside: It runs at the same time as the step before it, not after it.\n    via: A gateway its traffic goes through. A NAT gateway is found from the subnet's\n        route table when the step leaves the cloud, so this is rarely needed.\n    label: The name shown.",
+      "properties": {
+        "alongside": {
+          "default": false,
+          "title": "Alongside",
+          "type": "boolean"
+        },
+        "do": {
+          "$ref": "#/$defs/StepKind"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "receive": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Bytes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "scan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Bytes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "send": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Bytes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "share": {
+          "default": 1.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Share",
+          "type": "number"
+        },
+        "time": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Milliseconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "times": {
+          "default": 1.0,
+          "maximum": 100000,
+          "minimum": 0,
+          "title": "Times",
+          "type": "number"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Target"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "via": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Target"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "wait": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Milliseconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "do"
+      ],
+      "title": "StepDef",
+      "type": "object"
+    },
+    "StepKind": {
+      "enum": [
+        "compute",
+        "cache_read",
+        "cache_write",
+        "db_read",
+        "db_write",
+        "object_get",
+        "object_put",
+        "queue_message",
+        "function",
+        "call",
+        "scan",
+        "push_notification"
       ],
       "type": "string"
     },
@@ -471,6 +1075,13 @@
       },
       "title": "Relations",
       "type": "array"
+    },
+    "services": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ServiceDef"
+      },
+      "title": "Services",
+      "type": "object"
     },
     "time_profile": {
       "anyOf": [

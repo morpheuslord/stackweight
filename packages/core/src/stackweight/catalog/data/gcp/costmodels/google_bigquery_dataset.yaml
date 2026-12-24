@@ -1,0 +1,31 @@
+# google_bigquery_dataset: on-demand queries, billed by the data they read, and the storage of
+# the dataset's tables. BigQuery bills at least 10 MiB per table a query reads. Queries that
+# run on slots are billed on the reservation instead.
+# Price filters use the SKU fields of the Cloud Billing Catalog API; the descriptions are
+# those of Google's public SKU pages.
+type: google_bigquery_dataset
+provider: gcp
+references:
+  - https://cloud.google.com/bigquery/pricing
+  - https://cloud.google.com/skus/sku-groups/bigquery
+components:
+  - id: queries
+    unit: TiB
+    unit_bytes: 1099511627776
+    quantity: "usage.scanned_bytes_per_month / unit_bytes"
+    usage_keys: [scanned_bytes_per_month]
+    price:
+      service: BigQuery
+      filters:
+        usage_type: OnDemand
+        description_prefix: "Analysis ("
+  - id: active_storage
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    price:
+      service: BigQuery
+      filters:
+        usage_type: OnDemand
+        description_prefix: Active Logical Storage

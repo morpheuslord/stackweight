@@ -35,11 +35,15 @@ without ``to``) and the source and the via resource are not known to share a zon
 flow from the source to the via resource carries the same bytes, so cross-zone transfer to
 the gateway is priced: an instance in zone b reaching S3 through a NAT gateway in zone a pays
 for the leg to the gateway. ``bytes_stored`` makes no flow.
+
+Traffic from a private subnet to another platform (a hosted database, an outside API) leaves
+through the subnet's NAT gateway without the relation saying so. A step of a request moves
+what it sends and what it receives as two flows, one each way.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from math import ceil
 from typing import Final, Literal, Protocol
 
@@ -60,7 +64,14 @@ from stackweight.load.operations import (
 from stackweight.load.schema import Diagnostic, RelationDef
 from stackweight.load.targets import target_key
 from stackweight.load.trace import TraceStore
-from stackweight.load.walk import EXTERNAL, Reason, TargetResolver, Walk, walk_relation
+from stackweight.load.walk import (
+    EXTERNAL,
+    Pair,
+    Reason,
+    TargetResolver,
+    Walk,
+    walk_relation,
+)
 from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.resource import Resource
 from stackweight.units import SECONDS_PER_MONTH
@@ -122,6 +133,7 @@ class Unserved(_Model):
         reason: ``target_excluded`` when the target is switched off in the scenario,
             ``no_match`` when the target matches no resource.
         target: The target that could not take it.
+        path: Where the relation is in the definition.
     """
 
     operation: str
@@ -130,6 +142,7 @@ class Unserved(_Model):
     per_s_avg: float = Field(ge=0)
     reason: Literal["target_excluded", "no_match"]
     target: str
+    path: str | None = None
 
 
 class Hop(_Model):
@@ -238,8 +251,14 @@ def _dimension_unit(dimension: str) -> str:
 class _Routing:
     """Accumulates one routing run."""
 
-    def __init__(self, defs: CompiledDefinitions, resolver: TargetResolver) -> None:
+    def __init__(
+        self,
+        defs: CompiledDefinitions,
+        resolver: TargetResolver,
+        gateways: Mapping[str, Sequence[str]],
+    ) -> None:
         self.defs = defs
+        self.gateways = gateways
         self.resolver = resolver
         self.contrib: dict[tuple[str, str], dict[tuple[str, str, str], tuple[float, float]]] = {}
         self.op_rates: dict[tuple[str, str], dict[str, float]] = {}
@@ -259,6 +278,8 @@ class _Routing:
         factor = amount / op_value if op_value else 0.0
         slot = self.contrib.setdefault((address, dim), {})
         old, _ = slot.get((action, op, node), (0.0, factor))
+        if self.defs.factors and op_value:  # several steps of one request add up
+            factor = (old + amount) / op_value
         slot[(action, op, node)] = (old + amount, factor)
 
     def handled(self, address: str, op: str, action: str, node: str, value: float,
@@ -400,10 +421,10 @@ class Router:
             Demand, flows, edges and unserved demand.
         """
         resolver = TargetResolver(graph.resources, graph.zone_of, excluded)
-        state = _Routing(defs, resolver)
+        state = _Routing(defs, resolver, getattr(graph, "gateways", {}))
         units = self._units(defs, rates, trace, state)
         by_op: dict[str, list[tuple[int, RelationDef]]] = {}
-        for index, relation in enumerate(defs.doc.relations):
+        for index, relation in enumerate(defs.relations):
             by_op.setdefault(relation.op, []).append((index, relation))
         named = {
             op: frozenset(a for _, r in rels for a in (r.actions or ()))
@@ -488,16 +509,22 @@ class Router:
         sources: Mapping[str, float],
     ) -> None:
         op = relation.op
+        full = value
+        value *= state.defs.factors.get(index, 1.0)
         carries = op in _FLOW_BYTE_OPS
         each = state.defs.bytes_each.get(index)
         assumed = False
+        size = state.defs.sizes.get(index)
+        if size is not None:
+            each, assumed = size[1] if op in _READ_OPS else size[0], size[2]
         if each is None and not carries and op in DEFAULT_BYTES_EACH:
             each, assumed = float(DEFAULT_BYTES_EACH[op]), True
         units = _request_units(op, each, relation)
         latency = state.defs.latency_ms.get(action) if op in _TIMED_OPS else None
+        latency = state.defs.call_ms.get(index, latency)
         per_call_ms = float(ceil(latency)) if latency else 0.0
         for address, fraction in sorted(walk.handled.items()):
-            state.handled(address, op, action, node, value * fraction, value)
+            state.handled(address, op, action, node, value * fraction, full)
             slot = (address, op)
             if units:
                 state.request_units[slot] = (
@@ -528,7 +555,7 @@ class Router:
             if per_unit is None:
                 continue
             bytes_per_s = value * fraction * per_unit
-            state.demand(via, op, action, node, bytes_per_s, value, Dimension.NETWORK_BPS)
+            state.demand(via, op, action, node, bytes_per_s, full, Dimension.NETWORK_BPS)
             state.edge(source, via, op)
             if relation.to is None:
                 Router._via_only(state, op, source, via, bytes_per_s, assumed)
@@ -538,6 +565,11 @@ class Router:
         for pair in walk.pairs:
             state.edge(pair.source, pair.target, op)
             state.hop(pair.source, pair.target, op, action, value * pair.fraction)
+            if size is not None:
+                if pair.first_hop:
+                    moved = value * pair.fraction
+                    Router._call(state, op, pair, via_share, moved, size, (action, node, full))
+                continue
             if carries:
                 pair_bytes = 1.0
             elif pair.first_hop and each is not None and not (assumed and pair.source == EXTERNAL):
@@ -554,11 +586,69 @@ class Router:
             ends = (pair.target, pair.source) if back else (pair.source, pair.target)
             shares = via_share.get(pair.source) if pair.first_hop else None
             if not shares:
+                shares = Router._gateways(
+                    state, op, pair, bytes_per_s, back, assumed, (action, node, full)
+                )
+            if not shares:
                 if not (assumed and state.same_zone(pair.source, pair.target)):
                     state.flow(ends[0], ends[1], None, bytes_per_s, assumed)
                 continue
             for via, share in shares:
                 state.flow(ends[0], ends[1], via, bytes_per_s * share, assumed)
+
+    @staticmethod
+    def _call(
+        state: _Routing,
+        op: str,
+        pair: Pair,
+        via_share: Mapping[str, list[tuple[str, float]]],
+        calls: float,
+        size: tuple[float, float, bool],
+        origin: tuple[str, str, float],
+    ) -> None:
+        """Add the two flows of a request's step: what it sends, and the answer."""
+        send, receive, assumed = size
+        if assumed and state.same_zone(pair.source, pair.target):
+            return
+        for moved, back in ((calls * send, False), (calls * receive, True)):
+            if moved <= 0:
+                continue
+            ends = (pair.target, pair.source) if back else (pair.source, pair.target)
+            shares = via_share.get(pair.source) or Router._gateways(
+                state, op, pair, moved, back, assumed, origin
+            )
+            if not shares:
+                state.flow(ends[0], ends[1], None, moved, assumed)
+            for via, share in shares:
+                state.flow(ends[0], ends[1], via, moved * share, assumed)
+
+    @staticmethod
+    def _gateways(
+        state: _Routing,
+        op: str,
+        pair: Pair,
+        bytes_per_s: float,
+        inbound: bool,
+        assumed: bool,
+        origin: tuple[str, str, float],
+    ) -> list[tuple[str, float]]:
+        """Return the NAT gateways traffic to another platform leaves through, with shares.
+
+        They come from the caller's subnet, so a definition need not name them. The gateway
+        gets the bytes as demand, and the leg to it is priced when it is in another zone.
+        """
+        found = state.gateways.get(pair.source, ())
+        found = [g for g in found if g not in state.resolver.excluded]
+        if not found or not state.resolver.other_provider(pair.source, pair.target):
+            return []
+        action, node, full = origin
+        shares = [(gateway, 1.0 / len(found)) for gateway in found]
+        for gateway, share in shares:
+            moved = bytes_per_s * share
+            state.demand(gateway, op, action, node, moved, full, Dimension.NETWORK_BPS)
+            state.edge(pair.source, gateway, op)
+            Router._to_via(state, pair.source, gateway, moved, inbound, assumed)
+        return shares
 
     @staticmethod
     def _via_only(state: _Routing, op: str, source: str, via: str, bytes_per_s: float,
@@ -631,6 +721,7 @@ class Router:
                 per_s_avg=amount,
                 reason=reason,
                 target=target,
+                path=state.defs.relation_path(index),
             )
             for (op, index, action, reason, target), amount in sorted(state.unserved.items())
         ]

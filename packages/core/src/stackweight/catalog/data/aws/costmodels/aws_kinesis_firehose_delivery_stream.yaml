@@ -1,0 +1,49 @@
+# aws_kinesis_firehose_delivery_stream: data taken in, tiered by volume. Records sent straight
+# to it are rounded up to 5 KB each, so small records cost more than their size; the larger of
+# the two is billed. Dynamic partitioning and format conversion are extra.
+type: aws_kinesis_firehose_delivery_stream
+provider: aws
+references:
+  - https://aws.amazon.com/firehose/pricing/
+components:
+  - id: data_ingested
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "(has(attrs.kinesis_source_configuration) ? usage.received_bytes_per_month : (usage.messages_per_month * 5120.0 > usage.received_bytes_per_month ? usage.messages_per_month * 5120.0 : usage.received_bytes_per_month)) / unit_bytes"
+    usage_keys: [messages_per_month, received_bytes_per_month]
+    filters_checked: 2026-12-24
+    price:
+      service: AmazonKinesisFirehose
+      unit: GB
+      filters:
+        productFamily: Kinesis Firehose
+        operation: "${has(attrs.kinesis_source_configuration) ? 'GetKinesisRecords' : 'PutRecord'}"
+        description: "${has(attrs.kinesis_source_configuration) ? 'Per GB of data read from Kinesis Streams' : 'Per GB of data ingested'}"
+        usagetype_suffix: BilledBytes
+        usagetype_not_contains: VendedLogs
+  - id: format_conversion
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.received_bytes_per_month / unit_bytes"
+    usage_keys: [received_bytes_per_month]
+    when: "has(attrs.extended_s3_configuration) && size(attrs.extended_s3_configuration) > 0 && has(attrs.extended_s3_configuration[0].data_format_conversion_configuration)"
+    filters_checked: 2026-12-24
+    price:
+      service: AmazonKinesisFirehose
+      unit: GB
+      filters:
+        productFamily: Kinesis Firehose
+        usagetype_suffix: DFCBilledBytes
+  - id: dynamic_partitioning
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.received_bytes_per_month / unit_bytes"
+    usage_keys: [received_bytes_per_month]
+    when: "has(attrs.extended_s3_configuration) && size(attrs.extended_s3_configuration) > 0 && has(attrs.extended_s3_configuration[0].dynamic_partitioning_configuration)"
+    filters_checked: 2026-12-24
+    price:
+      service: AmazonKinesisFirehose
+      unit: GB
+      filters:
+        productFamily: Kinesis Firehose
+        usagetype_suffix: DPBytesDelivered

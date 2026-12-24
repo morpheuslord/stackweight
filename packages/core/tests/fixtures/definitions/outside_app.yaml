@@ -1,0 +1,101 @@
+# What each request of the outside_app stack does, from the client and back. The totals are
+# checked by hand in tests/scenario/test_outside_app.py. Test data, not a measured app.
+version: 1
+
+services:
+  payments:
+    kind: api
+    host: api.stripe.com
+    label: Stripe
+    latency: 400ms
+    limits: {service_call_per_s: 100}
+  mail:
+    kind: api
+    host: api.resend.com
+    label: Resend
+    latency: 150ms
+    price: {per_month: 20, per_call: "0.0009", included: {calls: 50000}}
+
+drivers:
+  users: {kind: count, value: 20000, unit: users}
+  views: {kind: rate, value: 20, per: users, every: day}
+  orders: {kind: rate, value: 0.1, per: users, every: day}
+  reports: {kind: rate, value: 2, every: hour}
+
+actions:
+  open_page:
+    description: The front end on Vercel renders a page with data from the API.
+    rate: "drivers.views * drivers.users"
+    request:
+      at: vercel_project.web
+      body: 2KB
+      reply: 120KB
+      steps:
+        - {do: compute, time: 25ms}
+        - {do: call, to: cloudflare_zone.shop, send: 1KB, receive: 20KB, wait: 60ms}
+  browse:
+    description: The API answers from the session store and the catalogue.
+    rate: "drivers.views * drivers.users"
+    request:
+      path: [cloudflare_zone.shop, {type: aws_lb}]
+      at: "aws_instance.api[*]"
+      body: 1KB
+      reply: 20KB
+      steps:
+        - {do: cache_read, to: upstash_redis_database.sessions, send: 200, receive: 2KB}
+        - {do: db_read, to: mongodbatlas_advanced_cluster.catalogue, send: 500, receive: 15KB, wait: 6ms}
+        - {do: compute, time: 12ms}
+  view_image:
+    rate: "drivers.views * drivers.users * 5"
+    ops: {object_get: 1, bytes_out: 80KB}
+  order:
+    description: The API puts the order on the queue and answers at once.
+    rate: "drivers.orders * drivers.users"
+    request:
+      path: [cloudflare_zone.shop, {type: aws_lb}]
+      at: "aws_instance.api[*]"
+      body: 4KB
+      reply: 1KB
+      steps:
+        - {do: compute, time: 20ms}
+        - {do: queue_message, to: aws_sqs_queue.orders, send: 2KB, receive: 0, wait: 10ms}
+  fulfil:
+    description: The worker charges the card, saves the order, and sends a mail.
+    rate: "drivers.orders * drivers.users"
+    runs_on: aws_lambda_function.orders
+    request:
+      steps:
+        - {do: call, to: service.payments, send: 3KB, receive: 5KB, label: Charge the card}
+        - {do: db_write, to: supabase_project.main, send: 4KB, receive: 500, times: 2, wait: 8ms}
+        - {do: compute, time: 34ms}
+        - {do: call, to: service.mail, send: 30KB, receive: 1KB}
+        - {do: object_put, to: aws_s3_bucket.lake, send: 5KB, alongside: true, wait: 40ms}
+  report:
+    rate: "drivers.reports"
+    runs_on: aws_lambda_function.orders
+    request:
+      steps:
+        - {do: scan, to: aws_athena_workgroup.reports, scan: 10GB, receive: 200KB, wait: 4s}
+
+relations:
+  - op: object_get
+    actions: [view_image]
+    to: cloudflare_r2_bucket.images
+  - op: bytes_out
+    actions: [view_image]
+    to: cloudflare_r2_bucket.images
+
+# Figures the request steps do not give.
+usage:
+  - target: {type: aws_lb}
+    figures: {active_connections: 200, rule_evaluations_per_s: 0}
+  - target: aws_lambda_function.orders
+    figures: {log_bytes_ingested_per_month: 1GiB}
+  - target: aws_s3_bucket.lake
+    figures: {stored_bytes: 500GiB, get_requests_per_month: 100000}
+  - target: cloudflare_r2_bucket.images
+    figures: {stored_bytes: 200GB, class_a_operations_per_month: 50000}
+  - target: supabase_project.main
+    figures: {stored_bytes: 6GB}
+  - target: upstash_redis_database.sessions
+    figures: {stored_bytes: 1GB}

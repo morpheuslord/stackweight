@@ -118,3 +118,32 @@
   dimension: log_bytes_per_s
   usage_key: log_bytes_ingested_per_month
   factor: SECONDS_PER_MONTH
+# Data lakes and streams: what queries read, jobs run, and records bring in.
+- type: aws_athena_workgroup
+  dimension: scan_bytes_per_s
+  usage_key: scanned_bytes_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_glue_job
+  dimension: function_invocation_per_s
+  usage_key: invocations_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_kinesis_stream
+  dimension: queue_message_per_s
+  usage_key: messages_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_kinesis_stream
+  dimension: received_bytes_per_s
+  usage_key: received_bytes_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_kinesis_firehose_delivery_stream
+  dimension: queue_message_per_s
+  usage_key: messages_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_kinesis_firehose_delivery_stream
+  dimension: received_bytes_per_s
+  usage_key: received_bytes_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_kinesis_stream
+  dimension: sent_bytes_per_s
+  usage_key: sent_bytes_per_month
+  factor: SECONDS_PER_MONTH

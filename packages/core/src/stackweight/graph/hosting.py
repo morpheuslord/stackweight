@@ -158,7 +158,7 @@ def hosting_of(resource: Resource, region: str | None) -> Hosting:
         return Hosting("aws", VERCEL_REGIONS.get(region or ""))
     if provider == "supabase":
         return Hosting("aws", region)
-    named = _text(resource, "cloud_provider")
+    named = _text(resource, "cloud_provider") or _text(resource, "cloud")
     known = region if region != GLOBAL_REGION else None
     if named is not None:
         return Hosting(named if named in CLOUDS else None, known)

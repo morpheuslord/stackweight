@@ -1,0 +1,29 @@
+# google_bigtable_instance: node hours and storage of each cluster, for up to four clusters.
+# An autoscaled cluster is counted at its smallest size.
+# Price filters use the SKU fields of the Cloud Billing Catalog API; the descriptions are
+# those of Google's public SKU pages.
+type: google_bigtable_instance
+provider: gcp
+references:
+  - https://cloud.google.com/bigtable/pricing
+  - https://cloud.google.com/skus/sku-groups/cloud-bigtable-compute
+components:
+  - id: node_hours
+    unit: node-hour
+    quantity: "730.0 * (has(attrs.cluster) && size(attrs.cluster) > 0 ? (has(attrs.cluster[0].autoscaling_config) && size(attrs.cluster[0].autoscaling_config) > 0 ? double(attrs.cluster[0].autoscaling_config[0].min_nodes) : has(attrs.cluster[0].num_nodes) ? double(attrs.cluster[0].num_nodes) : 1.0) + (size(attrs.cluster) > 1 ? (has(attrs.cluster[1].autoscaling_config) && size(attrs.cluster[1].autoscaling_config) > 0 ? double(attrs.cluster[1].autoscaling_config[0].min_nodes) : has(attrs.cluster[1].num_nodes) ? double(attrs.cluster[1].num_nodes) : 1.0) : 0.0) + (size(attrs.cluster) > 2 ? (has(attrs.cluster[2].autoscaling_config) && size(attrs.cluster[2].autoscaling_config) > 0 ? double(attrs.cluster[2].autoscaling_config[0].min_nodes) : has(attrs.cluster[2].num_nodes) ? double(attrs.cluster[2].num_nodes) : 1.0) : 0.0) + (size(attrs.cluster) > 3 ? (has(attrs.cluster[3].autoscaling_config) && size(attrs.cluster[3].autoscaling_config) > 0 ? double(attrs.cluster[3].autoscaling_config[0].min_nodes) : has(attrs.cluster[3].num_nodes) ? double(attrs.cluster[3].num_nodes) : 1.0) : 0.0) : 1.0)"
+    when: "!has(attrs.cluster) || size(attrs.cluster) <= 4"
+    price:
+      service: Cloud Bigtable
+      filters:
+        usage_type: OnDemand
+        description_prefix: Server Node in
+  - id: storage
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes * double(has(attrs.cluster) && size(attrs.cluster) > 0 ? size(attrs.cluster) : 1)"
+    usage_keys: [stored_bytes]
+    price:
+      service: Cloud Bigtable
+      filters:
+        usage_type: OnDemand
+        description_prefix: "${has(attrs.cluster) && size(attrs.cluster) > 0 && has(attrs.cluster[0].storage_type) && attrs.cluster[0].storage_type == 'HDD' ? 'HDD storage in' : 'SSD storage in'}"

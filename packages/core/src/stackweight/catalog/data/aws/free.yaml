@@ -81,3 +81,17 @@ types:
   - aws_apigatewayv2_stage
   - aws_apigatewayv2_route
   - aws_apigatewayv2_integration
+  - aws_athena_database
+  - aws_athena_named_query
+  - aws_athena_prepared_statement
+  - aws_glue_catalog_database
+  - aws_glue_catalog_table
+  - aws_glue_connection
+  - aws_glue_trigger
+  - aws_glue_workflow
+  - aws_glue_security_configuration
+  - aws_lakeformation_permissions
+  - aws_lakeformation_resource
+  - aws_redshift_subnet_group
+  - aws_redshift_parameter_group
+  - aws_lambda_event_source_mapping

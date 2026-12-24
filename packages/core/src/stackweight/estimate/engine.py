@@ -62,8 +62,10 @@ from stackweight.estimate.model import (
 )
 from stackweight.estimate.settle import cost_range, discount_components, display_total
 from stackweight.expr import ExpressionError
+from stackweight.graph.outside import DECLARED_PRICE, OUTSIDE_TYPE
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, Source, Unknown
+from stackweight.pricing.declared import DeclaredPrices
 from stackweight.pricing.source import PriceSource
 
 __all__ = ["INSTANCE_TYPE_ATTRIBUTES", "EstimateEngine", "machine_type_name"]
@@ -129,7 +131,7 @@ class EstimateEngine:
     def __init__(self, catalog: Catalog, prices: PriceSource) -> None:
         """Keep the collaborators; the engine holds no other state."""
         self._catalog = catalog
-        self._prices = prices
+        self._prices: PriceSource = DeclaredPrices(prices)
 
     def estimate(
         self,
@@ -276,7 +278,8 @@ class EstimateEngine:
         carrier = cost_carrier(resource, graph.resources, self._catalog)
         if carrier is not None:
             return ResourceState.FREE, f"cost carried by parent {carrier}", []
-        model = self._catalog.cost_model(resource.type)
+        declared = DECLARED_PRICE in resource.attributes
+        model = self._catalog.cost_model(OUTSIDE_TYPE if declared else resource.type)
         if model is None:
             if self._catalog.is_free(resource.type):
                 return ResourceState.FREE, f"free: the catalog lists {resource.type} as free", []
@@ -326,6 +329,9 @@ class EstimateEngine:
             except ExpressionError:  # reported as an unpriced item by price_component
                 refs = frozenset()
             activation = dict(base)
+            absent = {k for k in component.optional_usage_keys if k not in figures}
+            if absent:  # another component may need the key; this one asks for it with has()
+                activation["usage"] = {k: v for k, v in base["usage"].items() if k not in absent}
             if component.unit_bytes is not None:
                 activation["unit_bytes"] = component.unit_bytes
             if any(r == "spec" or r.startswith("spec.") for r in refs):

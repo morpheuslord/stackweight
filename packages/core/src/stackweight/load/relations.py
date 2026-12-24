@@ -5,13 +5,15 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from typing import TYPE_CHECKING
 
+from stackweight.load.request_schema import RequestDef
 from stackweight.load.schema import Diagnostic, HopDef, RelationDef, Target
 from stackweight.load.targets import ResourceGraph, resolve_target, target_key
+from stackweight.models.resource import Resource
 
 if TYPE_CHECKING:
     from stackweight.load.definitions import CompiledDefinitions
 
-__all__ = ["cycle_errors", "relation_targets", "validate_against_graph"]
+__all__ = ["cycle_errors", "relation_targets", "request_targets", "validate_against_graph"]
 
 
 def _hops(first: Target, then: HopDef | None, path: str) -> Iterator[tuple[Target, str]]:
@@ -123,6 +125,31 @@ def cycle_errors(
     return found
 
 
+def request_targets(name: str, request: RequestDef) -> Iterator[tuple[Target, str]]:
+    """Yield every target an action's request names, with its path in the document."""
+    base = f"actions.{name}.request"
+    yield from ((t, f"{base}.path[{i}]") for i, t in enumerate(request.path))
+    if request.at is not None:
+        yield request.at, f"{base}.at"
+    for i, step in enumerate(request.steps):
+        if step.to is not None:
+            yield step.to, f"{base}.steps[{i}].to"
+        if step.via is not None:
+            yield step.via, f"{base}.steps[{i}].via"
+
+
+def _request_targets(
+    defs: CompiledDefinitions, resources: Mapping[str, Resource]
+) -> Iterator[Diagnostic]:
+    for name, action in defs.doc.actions.items():
+        if action.request is None:
+            continue
+        for target, path in request_targets(name, action.request):
+            if not resolve_target(target, resources):
+                message = f"{target_key(target)} matches no resource in this scan"
+                yield Diagnostic(level="warning", path=path, message=message)
+
+
 def validate_against_graph(defs: CompiledDefinitions, graph: ResourceGraph) -> list[Diagnostic]:
     """Check a compiled set against a scanned stack.
 
@@ -141,24 +168,32 @@ def validate_against_graph(defs: CompiledDefinitions, graph: ResourceGraph) -> l
         if action.runs_on is not None and not resolve_target(action.runs_on, resources):
             message = f"{target_key(action.runs_on)} matches no resource in this scan"
             out.append(Diagnostic(level="warning", path=f"actions.{name}.runs_on", message=message))
+    for name, service in defs.doc.services.items():
+        if service.resource is not None and service.resource not in resources:
+            message = f"{service.resource} matches no resource in this scan"
+            out.append(
+                Diagnostic(level="warning", path=f"services.{name}.resource", message=message)
+            )
     for j, entry in enumerate(defs.doc.usage):
         if not resolve_target(entry.target, resources):
             message = f"{target_key(entry.target)} matches no resource in this scan"
             out.append(Diagnostic(level="warning", path=f"usage[{j}].target", message=message))
+    out += _request_targets(defs, resources)
     for i, relation in enumerate(defs.doc.relations):
+        base = f"relations[{i}]"
         for target, path in relation_targets(relation, i):
             if not resolve_target(target, resources):
                 message = f"{target_key(target)} matches no resource in this scan"
                 out.append(Diagnostic(level="warning", path=path, message=message))
         hops: list[tuple[Target, dict[str, float] | None, str]] = []
         if relation.to is not None:
-            hops.append((relation.to, relation.weights, f"relations[{i}]"))
-        then, hop_path = relation.then, f"relations[{i}].then"
+            hops.append((relation.to, relation.weights, base))
+        then, hop_path = relation.then, f"{base}.then"
         while then is not None:
             hops.append((then.to, then.weights, hop_path))
             then, hop_path = then.then, f"{hop_path}.then"
         miss: HopDef | None = relation.miss_to if isinstance(relation.miss_to, HopDef) else None
-        hop_path = f"relations[{i}].miss_to"
+        hop_path = f"{base}.miss_to"
         while miss is not None:
             hops.append((miss.to, miss.weights, hop_path))
             miss, hop_path = miss.then, f"{hop_path}.then"

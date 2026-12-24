@@ -21,7 +21,7 @@ from typing import Any, Protocol, runtime_checkable
 
 from pydantic import ValidationError
 
-from stackweight.benchmarks.model import BenchmarkEntry, CapacityFigure
+from stackweight.benchmarks.model import BenchmarkEntry, CapacityFigure, FigureSource
 from stackweight.errors import StackweightError
 from stackweight.expr import ExpressionError
 from stackweight.load.operations import Dimension
@@ -125,7 +125,7 @@ def _figure(
         value=value,
         entry_id=entry.id,
         method=entry.method,
-        source=entry.source,
+        source=FigureSource(**entry.source.model_dump()),
         unit=entry.unit,
         scope=entry.scope,
     )

@@ -11,24 +11,33 @@ Evaluation rules:
   double or an activation value is converted with ``double()``. ``attrs.size_gb * 2`` works
   whether ``size_gb`` is ``100`` or ``100.0``; ``7 / 2`` is still ``3``.
 - Before evaluating, every referenced path is read from the activation. If any value read
-  there (or anywhere inside it) is :class:`~stackweight.models.values.Unknown`, the merge of
-  those unknowns is returned without evaluating.
+  there, or an item of a list inside it, is :class:`~stackweight.models.values.Unknown`, the
+  merge of those unknowns is returned without evaluating.
+- A field further inside a value can be unknown (a block whose ARN is known only after apply).
+  When the expression names the field, the unknown is returned. Otherwise it is evaluated
+  with the field left out and with a stand-in for it, and the result is used when the two
+  agree: a count of the blocks does not depend on it, the number of fields in one does.
 - Source length, nesting depth, estimated cost and list size are limited by
   :class:`~stackweight.expr.limits.ExprLimits`.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
-from typing import Any, Protocol
+from typing import Any, Final, Protocol
 
 from stackweight.expr.analysis import CostModel, check_functions, promote_numbers, references
 from stackweight.expr.backend import CelProgram
 from stackweight.expr.errors import ExpressionError
 from stackweight.expr.limits import DEFAULT_LIMITS, ExprLimits
 from stackweight.expr.syntax import parse
-from stackweight.expr.values import ActivationBuilder, size_at, to_json
+from stackweight.expr.values import ActivationBuilder, Prepared, size_at, to_json
 from stackweight.models.values import JSONValue, Unknown
+
+_WORD: Final = re.compile(r"\b\w+\b(?!\s*\()")  # every name but those of functions
+_STAND_IN: Final = "\x00unknown"
+"""What an unknown field inside a value reads as in the second evaluation."""
 
 
 class Expression(Protocol):
@@ -62,7 +71,7 @@ class Expression(Protocol):
 class CelExpression:
     """An expression compiled for the CEL evaluator. Build with :func:`compile_expression`."""
 
-    __slots__ = ("_activation", "_cost", "_limits", "_program", "_references", "_source")
+    __slots__ = ("_activation", "_cost", "_limits", "_program", "_references", "_source", "_words")
 
     def __init__(self, source: str, limits: ExprLimits) -> None:
         """Check, analyse and compile ``source``.
@@ -80,6 +89,7 @@ class CelExpression:
         check_functions(source, root)
         self._source = source
         self._limits = limits
+        self._words = frozenset(_WORD.findall(source))
         self._references = references(root)
         cost = CostModel(root)
         self._cost = cost if cost.iterates else None
@@ -119,7 +129,20 @@ class CelExpression:
                 f"an input list or map has {prepared.largest} items; "
                 f"the limit is {limits.max_list_size}",
             )
-        return to_json(self._source, self._program.run(prepared.data), limits.max_list_size)
+        if prepared.inner is None:
+            return self._run(prepared)
+        if prepared.inner_keys & self._words:
+            return prepared.inner
+        try:
+            without = self._run(prepared)
+            stand_in = self._run(self._activation.build(activation, _STAND_IN))
+        except ExpressionError:
+            return prepared.inner
+        return without if without == stand_in else prepared.inner
+
+    def _run(self, prepared: Prepared) -> JSONValue:
+        found = self._program.run(prepared.data)
+        return to_json(self._source, found, self._limits.max_list_size)
 
 
 def compile_expression(source: str, limits: ExprLimits = DEFAULT_LIMITS) -> Expression:

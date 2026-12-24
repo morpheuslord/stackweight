@@ -15,6 +15,9 @@ from typing import Annotated, Final, Literal, Self
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from stackweight.errors import StackweightError
+from stackweight.load.request_schema import RequestDef
+from stackweight.load.services_schema import ServiceDef
+from stackweight.load.targets_schema import SelectorDef, Target
 from stackweight.pricing.edge import check_viewers
 from stackweight.units import Every
 
@@ -112,37 +115,40 @@ class DriverDef(_Model):
         return self
 
 
-class SelectorDef(_Model):
-    """A target chosen by resource type and tag values.
-
-    A selector matches the resources the stack declares, never the nodes Stackweight derives
-    from them, so the same selector fits a Terraform and an Ansible version of a stack.
-    ``derived`` names a kind of derived node instead (``standby`` for a Multi-AZ standby,
-    ``node`` for a load balancer's zone nodes): the selector then matches those nodes of the
-    resources it would match.
-    """
-
-    type: str = Field(min_length=1)
-    tags: dict[str, str] = Field(default_factory=dict)
-    derived: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_]{0,62}$")
-
-
-type Target = str | SelectorDef
-
-
 class ActionDef(_Model):
     """Something the business does, at a rate, causing operations.
 
     ``runs_on`` names the resources the action runs on when it is work done inside the stack,
     such as a queue consumer: its operations then start there (divided evenly) instead of
     outside the stack or where the API requests end.
+
+    What one event does is said by ``ops`` (amounts per event, routed by the relations), by
+    ``request`` (the steps of one request, each naming what it uses), or by both when they
+    name different operations. With ``request``, ``latency_ms`` is worked out from the steps
+    unless it is given.
     """
 
     rate: str = Field(min_length=1)
-    ops: dict[str, Amount] = Field(min_length=1)
+    ops: dict[str, Amount] = Field(default_factory=dict)
+    request: RequestDef | None = None
     latency_ms: Amount | None = None
     runs_on: Target | None = None
     description: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def _does_something(self) -> Self:
+        if not self.ops and self.request is None:
+            msg = "an action needs 'ops', 'request' or both"
+            raise ValueError(msg)
+        if self.request is not None:
+            if (self.request.at is None) == (self.runs_on is None):
+                msg = "a request needs 'at', or the action 'runs_on', and not both"
+                raise ValueError(msg)
+            inside = self.request.path or self.request.body or self.request.reply
+            if self.runs_on is not None and inside:
+                msg = "work that runs inside the stack has no 'path', 'body' or 'reply'"
+                raise ValueError(msg)
+        return self
 
 
 type Split = Literal["even", "weighted", "by_zone", "all"]
@@ -288,6 +294,8 @@ class DefinitionDoc(_Model):
     Attributes:
         version: The file format, 1.
         drivers: Business inputs by name.
+        services: What the application uses outside the stack, by name. Relations name one as
+            ``service.<name>``.
         actions: Actions by name.
         relations: How each operation is routed.
         time_profile: 24 hourly multipliers of average load (hour 0 to 23, mean 1.0), used
@@ -304,6 +312,7 @@ class DefinitionDoc(_Model):
 
     version: Literal[1]
     drivers: dict[str, DriverDef] = Field(default_factory=dict)
+    services: dict[str, ServiceDef] = Field(default_factory=dict)
     actions: dict[str, ActionDef] = Field(default_factory=dict)
     relations: list[RelationDef] = Field(default_factory=list)
     time_profile: Annotated[list[NonNegative] | None, AfterValidator(check_time_profile)] = None

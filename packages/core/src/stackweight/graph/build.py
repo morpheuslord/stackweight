@@ -11,7 +11,10 @@
    that attribute, read from the target's ``placement_from`` attribute or, when the target
    has none, from the target's own placement. Chains (instance to subnet group to subnets)
    resolve over several passes;
-4. adds the derived resources and edges of the catalog's expansion rules.
+4. adds the derived resources and edges of the catalog's expansion rules;
+5. adds a node for each service outside the stack that the application's settings name
+   (:mod:`stackweight.graph.outside`), and finds the gateway each resource's traffic to the
+   internet goes through (:mod:`stackweight.graph.gateways`).
 
 The result is deterministic: resources are keyed in address order and edges are sorted.
 """
@@ -27,6 +30,8 @@ from stackweight.catalog.defaults import apply_defaults
 from stackweight.catalog.expansions import apply_expansions
 from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import EdgeRule
+from stackweight.graph.gateways import internet_gateways
+from stackweight.graph.outside import outside_hosts
 from stackweight.graph.platforms import complete_platform
 from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.parsed_stack import ParsedStack
@@ -47,6 +52,8 @@ class StackGraph(BaseModel):
         zonal_types: Types the catalog places in a zone through a ``placement`` edge rule;
             the grouping uses it to tell a zone that is not known from a resource that has
             no zone.
+        gateways: The NAT gateways a resource's traffic to the internet goes through, for
+            the resources that use one.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -54,6 +61,7 @@ class StackGraph(BaseModel):
     resources: dict[str, Resource]
     edges: list[Edge]
     zonal_types: list[str] = []
+    gateways: dict[str, list[str]] = {}
 
     def neighbours(self, address: str, kind: EdgeKind | None = None) -> list[str]:
         """Return the addresses joined to ``address`` by an edge in either direction.
@@ -125,6 +133,10 @@ def build_graph(stack: ParsedStack, catalog: Catalog) -> StackGraph:
     for resource in derived:
         resources[resource.address] = resource
     edges.extend(derived_edges)
+    services, calls = outside_hosts(ordered, stack.edges)
+    for service in services:
+        resources[service.address] = service
+    edges.extend(calls)
     unique = {(e.source, e.target, e.kind, e.attribute or ""): e for e in edges}
     types = {r.type for r in resources.values()}
     zonal = sorted(
@@ -134,6 +146,7 @@ def build_graph(stack: ParsedStack, catalog: Catalog) -> StackGraph:
         resources={a: resources[a] for a in sorted(resources)},
         edges=[unique[k] for k in sorted(unique)],
         zonal_types=zonal,
+        gateways=internet_gateways(resources, stack.edges),
     )
 
 

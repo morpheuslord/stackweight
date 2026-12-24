@@ -131,11 +131,27 @@ def test_unknown_parent_counts() -> None:
     assert out == Unknown.of("d")
 
 
-def test_unknown_inside_referenced_collection() -> None:
-    out = compile_expression("size(attrs.disks)").evaluate(
-        {"attrs": {"disks": [{"size": 1}, {"size": Unknown.of("disk 2 size")}]}}
-    )
-    assert out == Unknown.of("disk 2 size")
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("size(attrs.disks)", 2),
+        ("attrs.disks[0].kind", "a"),
+        ("has(attrs.disks[1].type)", False),
+        ("attrs.disks[1].size + 1.0", Unknown.of("disk 2 size")),
+        ("has(attrs.disks[1].size)", Unknown.of("disk 2 size")),
+        ("has(attrs.disks[1].size) && attrs.disks[1].size == 3.0", Unknown.of("disk 2 size")),
+        ("size(attrs.disks[1])", Unknown.of("disk 2 size")),
+        ("attrs.disks[1].size == 'x' ? 1 : 2", Unknown.of("disk 2 size")),
+    ],
+)
+def test_unknown_field_inside_a_value_matters_only_when_read(source: str, expected: object) -> None:
+    disks = [{"size": 1, "kind": "a"}, {"size": Unknown.of("disk 2 size")}]
+    assert compile_expression(source).evaluate({"attrs": {"disks": disks}}) == expected
+
+
+def test_unknown_item_of_a_list_makes_the_result_unknown() -> None:
+    out = compile_expression("size(attrs.ids)").evaluate({"attrs": {"ids": [Unknown.of("id")]}})
+    assert out == Unknown.of("id")
 
 
 def test_unknown_outside_references_is_ignored() -> None:

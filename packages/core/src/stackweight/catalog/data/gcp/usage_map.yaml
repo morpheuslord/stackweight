@@ -35,3 +35,7 @@
   dimension: network_bps
   usage_key: bytes_processed_per_month
   factor: SECONDS_PER_MONTH
+- type: google_bigquery_dataset
+  dimension: scan_bytes_per_s
+  usage_key: scanned_bytes_per_month
+  factor: SECONDS_PER_MONTH

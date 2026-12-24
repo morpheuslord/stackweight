@@ -1,0 +1,99 @@
+# outside_service: a service the stack's code does not declare. Its price comes from the load
+# definitions (services.<name>.price); without one the cost is unknown.
+type: outside_service
+provider: outside
+references:
+  - https://github.com/morpheuslord/stackweight/blob/main/docs/definitions.md
+components:
+  - id: monthly_fee
+    unit: month
+    quantity: "1"
+    when: "has(attrs.declared_price) && has(attrs.declared_price.per_month)"
+    price:
+      service: Declared
+      region: global
+      filters: {usd: "${attrs.declared_price.per_month}"}
+  - id: running_hours
+    unit: hour
+    quantity: "has(usage.running_hours_per_month) ? usage.running_hours_per_month : 730.0"
+    optional_usage_keys: [running_hours_per_month]
+    when: "has(attrs.declared_price) && has(attrs.declared_price.per_hour)"
+    price:
+      service: Declared
+      region: global
+      filters: {usd: "${attrs.declared_price.per_hour}"}
+  - id: credits
+    unit: credit
+    quantity: "usage.running_hours_per_month * attrs.credits_per_hour"
+    usage_keys: [running_hours_per_month]
+    when: "has(attrs.declared_price) && has(attrs.declared_price.per_credit) && has(attrs.credits_per_hour)"
+    price:
+      service: Declared
+      region: global
+      filters: {usd: "${attrs.declared_price.per_credit}"}
+  - id: credits_used
+    unit: credit
+    quantity: "usage.credits_per_month"
+    usage_keys: [credits_per_month]
+    when: "has(attrs.declared_price) && has(attrs.declared_price.per_credit) && !has(attrs.credits_per_hour)"
+    price:
+      service: Declared
+      region: global
+      filters: {usd: "${attrs.declared_price.per_credit}"}
+  - id: calls
+    unit: call
+    quantity: "usage.calls_per_month > attrs.declared_included.calls ? usage.calls_per_month - attrs.declared_included.calls : 0.0"
+    usage_keys: [calls_per_month]
+    when: "has(attrs.declared_price) && has(attrs.declared_price.per_call)"
+    price:
+      service: Declared
+      region: global
+      filters: {usd: "${attrs.declared_price.per_call}"}
+  - id: data_out
+    unit: GB
+    unit_bytes: 1000000000
+    quantity: "usage.sent_bytes_per_month > attrs.declared_included.bytes_out ? (usage.sent_bytes_per_month - attrs.declared_included.bytes_out) / unit_bytes : 0.0"
+    usage_keys: [sent_bytes_per_month]
+    when: "has(attrs.declared_price) && has(attrs.declared_price.per_gb_out)"
+    price:
+      service: Declared
+      region: global
+      filters: {usd: "${attrs.declared_price.per_gb_out}"}
+  - id: data_in
+    unit: GB
+    unit_bytes: 1000000000
+    quantity: "usage.received_bytes_per_month > attrs.declared_included.bytes_in ? (usage.received_bytes_per_month - attrs.declared_included.bytes_in) / unit_bytes : 0.0"
+    usage_keys: [received_bytes_per_month]
+    when: "has(attrs.declared_price) && has(attrs.declared_price.per_gb_in)"
+    price:
+      service: Declared
+      region: global
+      filters: {usd: "${attrs.declared_price.per_gb_in}"}
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1000000000
+    quantity: "usage.stored_bytes > attrs.declared_included.bytes_stored ? (usage.stored_bytes - attrs.declared_included.bytes_stored) / unit_bytes : 0.0"
+    usage_keys: [stored_bytes]
+    when: "has(attrs.declared_price) && has(attrs.declared_price.per_gb_month)"
+    price:
+      service: Declared
+      region: global
+      filters: {usd: "${attrs.declared_price.per_gb_month}"}
+  - id: data_scanned
+    unit: TB
+    unit_bytes: 1000000000000
+    quantity: "usage.scanned_bytes_per_month > attrs.declared_included.bytes_scanned ? (usage.scanned_bytes_per_month - attrs.declared_included.bytes_scanned) / unit_bytes : 0.0"
+    usage_keys: [scanned_bytes_per_month]
+    when: "has(attrs.declared_price) && has(attrs.declared_price.per_tb_scanned)"
+    price:
+      service: Declared
+      region: global
+      filters: {usd: "${attrs.declared_price.per_tb_scanned}"}
+  - id: not_priced
+    unit: month
+    quantity: "1"
+    when: "!has(attrs.declared_price)"
+    price:
+      service: Declared
+      region: global
+      filters: {price: not_published}

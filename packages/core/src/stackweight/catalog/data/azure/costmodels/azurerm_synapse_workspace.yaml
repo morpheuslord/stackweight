@@ -1,0 +1,19 @@
+# azurerm_synapse_workspace: queries of the serverless SQL pool, billed by the data they
+# process. Dedicated pools and Spark pools are resources of their own.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
+type: azurerm_synapse_workspace
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/synapse-analytics/
+components:
+  - id: serverless_sql
+    unit: TB
+    unit_bytes: 1099511627776
+    quantity: "usage.scanned_bytes_per_month / unit_bytes"
+    usage_keys: [scanned_bytes_per_month]
+    price:
+      service: Azure Synapse Analytics
+      filters:
+        productName: Azure Synapse Analytics Serverless SQL Pool

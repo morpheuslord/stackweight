@@ -85,3 +85,15 @@
   description: Databricks units used each month, from the account's usage page.
 - key: dns_queries_per_month
   description: DNS queries answered by the load balancer each month, for hostnames that are not proxied.
+- key: vcpu_hours_per_month
+  description: vCPU hours the jobs or the cluster use each month, from the provider's usage page.
+- key: memory_gb_hours_per_month
+  description: GB of memory times the hours jobs hold it each month.
+- key: dpu_hours_per_month
+  description: Data processing unit hours the crawler uses each month, at least ten minutes a run.
+- key: busy_hours_per_month
+  description: Hours each month in which the warehouse is running queries.
+- key: diu_hours_per_month
+  description: Data integration units times the hours copy activities run each month.
+- key: credits_per_month
+  description: Credits or units the warehouse uses each month, from the account's usage page.

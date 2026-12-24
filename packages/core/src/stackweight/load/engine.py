@@ -13,6 +13,7 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from stackweight.benchmarks.declared import DeclaredLimits
 from stackweight.benchmarks.source import BenchmarkSource
 from stackweight.catalog import Catalog
 from stackweight.estimate.model import UsageMap
@@ -33,6 +34,7 @@ from stackweight.load.division import (
 )
 from stackweight.load.drivers import LoadInputs, action_rates, resolve_drivers, resolve_peak_factor
 from stackweight.load.relations import validate_against_graph
+from stackweight.load.requests import RequestTrace, request_traces
 from stackweight.load.routing import Router, RoutingResult
 from stackweight.load.schema import Diagnostic
 from stackweight.load.sweep import LoadBasis
@@ -73,6 +75,8 @@ class LoadResult(BaseModel):
         usage: Monthly usage per address for the estimate engine.
         trace: Every trace node, by id.
         diagnostics: Warnings from validation against the graph and from routing.
+        requests: What one request of each action does, step by step, for actions that have
+            a ``request``.
         time_of_day: Hourly series, when the inputs or the definitions carry a time profile.
     """
 
@@ -85,6 +89,7 @@ class LoadResult(BaseModel):
     usage: dict[str, dict[str, float]]
     trace: dict[str, TraceNode]
     diagnostics: list[Diagnostic]
+    requests: list[RequestTrace] = []
     time_of_day: list[TimeOfDayPoint] | None = None
 
     def usage_map(self) -> UsageMap:
@@ -126,7 +131,7 @@ class LoadEngine:
     def __init__(self, catalog: Catalog, benchmarks: BenchmarkSource, prices: PriceSource) -> None:
         """Keep the collaborators; the engine holds no other state."""
         self._catalog = catalog
-        self._benchmarks = benchmarks
+        self._benchmarks: BenchmarkSource = DeclaredLimits(benchmarks)
         self._prices = prices
 
     @property
@@ -241,5 +246,6 @@ class LoadEngine:
             usage=with_definition_usage(usage_from_load(routed, graph, self._catalog), defs, graph),
             trace=trace.to_json(),
             diagnostics=diagnostics,
+            requests=request_traces(defs, self.action_rates(defs, inputs), graph),
             time_of_day=time_of_day(utils, profile) if profile is not None else None,
         )

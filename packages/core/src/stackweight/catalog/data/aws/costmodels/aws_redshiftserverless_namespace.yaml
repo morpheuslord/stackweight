@@ -1,0 +1,18 @@
+# aws_redshiftserverless_namespace: the data a serverless warehouse keeps.
+type: aws_redshiftserverless_namespace
+provider: aws
+references:
+  - https://aws.amazon.com/redshift/pricing/
+components:
+  - id: managed_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-24
+    price:
+      service: AmazonRedshift
+      unit: GB-Mo
+      filters:
+        productFamily: Redshift Managed Storage
+        usagetype_suffix: RMS:Serverless

@@ -30,8 +30,28 @@ came before it are summed up in its entry.
 - Values that are only known after apply keep the reference they were written with, so a policy
   for `"${aws_s3_bucket.media.arn}/*"` is followed to the bucket.
 
+- An action can spell out its request: what it passes through, the CPU work, the data it pulls
+  and stores, the services it calls and the reply. Stackweight works out the time (a function
+  is billed while it waits), the traffic each way, the load on each resource and the cost of a
+  request, per month and per million, and lists any step the stack's own security groups or
+  roles would block.
+- Services outside the stack. Addresses in the app's settings (Lambda environments, container
+  definitions, app settings, Vercel and Netlify variables, start scripts) become services in
+  the graph, by host name only. A definition can name them, price them (`per_call`,
+  `per_gb_out`, `per_tb_scanned` and others), set their limits, and give a price to a resource
+  that publishes none.
+- Traffic from a private subnet to another platform is routed through the NAT gateway of its
+  route table without a relation saying so, on AWS, Azure and Google Cloud.
+- Data lakes and streams: Athena, Glue jobs and crawlers, Redshift and Redshift Serverless,
+  Kinesis, Firehose and EMR Serverless; BigQuery, Bigtable and Spanner; Synapse, Data Factory,
+  Event Hubs and Data Explorer.
+
 ### Fixed
 
+- Lambda requests above one million a month had no price: the free allowance row of the AWS
+  price list was picked in place of the regional one.
+- A block with one argument known only after apply (a role ARN, for example) no longer makes
+  every charge that reads the block unknown.
 - Google Cloud transfer is looked up under its current name ("Data Transfer Out", formerly
   "Egress"), and Azure internet egress uses the default routing instead of the cheaper
   internet routing option. Transfer between two Azure or Google Cloud regions is charged.

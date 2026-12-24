@@ -1,0 +1,20 @@
+# aws_athena_workgroup: queries billed by the data they read in S3. Athena bills at least
+# 10 MB per query and rounds up to the next megabyte, so many tiny queries cost more than the
+# bytes they read. A workgroup that runs on reserved capacity is billed on the reservation.
+type: aws_athena_workgroup
+provider: aws
+references:
+  - https://aws.amazon.com/athena/pricing/
+components:
+  - id: data_scanned
+    unit: TB
+    unit_bytes: 1099511627776
+    quantity: "usage.scanned_bytes_per_month / unit_bytes"
+    usage_keys: [scanned_bytes_per_month]
+    filters_checked: 2026-12-24
+    price:
+      service: AmazonAthena
+      unit: Terabytes
+      filters:
+        productFamily: Athena Queries
+        usagetype_suffix: DataScannedInTB

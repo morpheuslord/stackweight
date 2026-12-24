@@ -28,11 +28,30 @@ from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, JSONValue, Unknown
 
 
-def plain_value(value: AttrValue) -> JSONValue | Unknown:
-    """Return the attribute's value, or an ``Unknown`` with its reason when it is unknown."""
-    if value.is_unknown:
-        return Unknown.of(value.reason or "unknown")
-    return value.value
+def plain_value(value: AttrValue) -> Any:  # noqa: ANN401
+    """Return the attribute's value, or an ``Unknown`` with its reason when it is unknown.
+
+    A block with one argument known only after apply keeps the others: the parser records the
+    block with that argument as ``${reference}``, and only that argument becomes unknown.
+    """
+    if not value.is_unknown:
+        return value.value
+    reason = Unknown.of(value.reason or "unknown")
+    kept = value.value
+    if isinstance(kept, list) and kept and all(isinstance(block, dict) for block in kept):
+        return [_known_parts(block, reason) for block in kept]
+    return reason
+
+
+def _known_parts(value: JSONValue, reason: Unknown) -> Any:  # noqa: ANN401
+    """Return ``value`` with every text that holds a reference replaced by ``reason``."""
+    if isinstance(value, dict):
+        return {k: _known_parts(v, reason) for k, v in value.items()}
+    if isinstance(value, list):
+        if any(isinstance(v, str) and "${" in v for v in value):
+            return reason
+        return [_known_parts(v, reason) for v in value]
+    return reason if isinstance(value, str) and "${" in value else value
 
 
 def plain_attributes(attributes: Mapping[str, AttrValue]) -> dict[str, Any]:

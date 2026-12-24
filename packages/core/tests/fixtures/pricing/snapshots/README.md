@@ -24,3 +24,8 @@ us-east-1 offer files on 2026-12-23, trimmed to the attributes the catalog filte
 each lookup it keeps the standard row and the look-alike rows that once matched instead
 (ElastiCache extended support, regional NAT gateway, S3 annotation requests, RDS rows of other
 engines). `test_live_aws_rows.py` checks that every lookup selects exactly one of them.
+
+`aws_transfer_rows.jsonl`, `aws_data_lake.rows.jsonl` and `aws_outside_app.rows.jsonl` hold
+real AWS on-demand rows too, from the live ap-south-1 offer files of 2026-12-23 and 2026-12-24:
+data transfer, the data lake services with their look-alike rows, and the rows the
+`outside_app` stack uses. The tests that read them check each amount by hand.

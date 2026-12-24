@@ -36,6 +36,7 @@ __all__ = [
     "FORMULA_ROOTS",
     "BenchmarkEntry",
     "CapacityFigure",
+    "FigureSource",
     "Method",
     "SourceRef",
 ]
@@ -63,19 +64,28 @@ def _positive(value: float) -> float:
     return value
 
 
-class SourceRef(BaseModel):
-    """Where a benchmark figure comes from.
+class FigureSource(BaseModel):
+    """Where a capacity figure comes from: a benchmark entry, or a limit someone wrote down.
 
     Attributes:
         title: The document or run, such as a page title or ``pgbench run on 2026-12-19``.
-        url: The document's address; required for every method but ``user_measured``.
-        retrieved: When the figure was read or measured.
+        url: The document's address, when it has one.
+        retrieved: When the figure was read or measured; None for a limit in the definitions.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     title: str = Field(min_length=1, max_length=300)
     url: HttpUrl | None = None
+    retrieved: date | None = None
+
+
+class SourceRef(FigureSource):
+    """Where a benchmark entry comes from; it always says when the figure was read.
+
+    ``url`` is required for every method but ``user_measured``.
+    """
+
     retrieved: date
 
 
@@ -162,6 +172,6 @@ class CapacityFigure(BaseModel):
     value: float
     entry_id: str
     method: Method
-    source: SourceRef
+    source: FigureSource
     unit: str
     scope: str

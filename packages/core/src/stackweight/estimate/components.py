@@ -162,6 +162,11 @@ def price_component(
         term=selector.term,
     )
     selection = select_price(prices.find(query), selector)
+    if selection is None and "not_published" in filters.values():
+        detail = (
+            "there is no published price to read; give one under services in the load definitions"
+        )
+        return unpriced(UnpricedReason.NOT_PUBLISHED, detail, quantity)
     if selection is None:
         detail = f"{service} {_describe(filters)} in {region}"
         return unpriced(UnpricedReason.PRICE_NOT_FOUND, detail, quantity)

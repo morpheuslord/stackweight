@@ -26,6 +26,8 @@ from typing import Final
 
 from stackweight.catalog import Catalog
 from stackweight.graph.build import StackGraph, build_graph
+from stackweight.graph.services import with_services
+from stackweight.load.services_schema import ServiceDef
 from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Resource
@@ -172,7 +174,10 @@ def _added(scenario: Scenario, resources: dict[str, Resource]) -> None:
 
 
 def apply_scenario(
-    stack: ParsedStack, scenario: Scenario, catalog: Catalog
+    stack: ParsedStack,
+    scenario: Scenario,
+    catalog: Catalog,
+    services: Mapping[str, ServiceDef] | None = None,
 ) -> tuple[StackGraph, frozenset[str]]:
     """Apply ``scenario`` to ``stack`` and build the graph; see the module docstring.
 
@@ -180,6 +185,8 @@ def apply_scenario(
         stack: The parsed stack; it is not changed.
         scenario: The scenario.
         catalog: Supplies defaults, edge rules and expansions for the graph.
+        services: Services outside the stack that the load definitions name; they join the
+            graph and can be switched off like any resource.
 
     Returns:
         The graph and the addresses switched off.
@@ -198,7 +205,7 @@ def apply_scenario(
     late_fills = _apply_values(resources, fills)
     late_overrides = _apply_values(resources, overrides)
     changed = stack.model_copy(update={"resources": list(resources.values()), "edges": edges})
-    graph = build_graph(changed, catalog)
+    graph = with_services(build_graph(changed, catalog), services or {}, catalog)
     for late in (late_fills, late_overrides):
         missing = _apply_values(graph.resources, late)
         if missing:

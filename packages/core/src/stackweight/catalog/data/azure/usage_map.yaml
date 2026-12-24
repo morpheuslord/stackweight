@@ -43,3 +43,15 @@
   dimension: queries_per_s
   usage_key: queries_per_month
   factor: SECONDS_PER_MONTH
+- type: azurerm_synapse_workspace
+  dimension: scan_bytes_per_s
+  usage_key: scanned_bytes_per_month
+  factor: SECONDS_PER_MONTH
+- type: azurerm_data_factory
+  dimension: function_invocation_per_s
+  usage_key: invocations_per_month
+  factor: SECONDS_PER_MONTH
+- type: azurerm_eventhub_namespace
+  dimension: queue_message_per_s
+  usage_key: messages_per_month
+  factor: SECONDS_PER_MONTH

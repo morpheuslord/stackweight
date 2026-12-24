@@ -12,6 +12,11 @@ operations on ``<op>_per_s``, ``bytes_in`` and ``bytes_out`` on ``network_bps``,
 ``cpu_ms_per_s``, ``memory_mb`` on ``memory_mb`` and ``db_connection`` on ``connections``
 (both through concurrency), and ``bytes_stored`` on ``storage_bytes``.
 
+``service_call`` is a request one part of the application makes to another service, inside or
+outside the stack. ``scan_bytes`` is data an engine
+billed by the terabyte reads to answer a query (Athena, BigQuery): it is not moved over the
+network, so it makes no data flow.
+
 Custom operations are written ``custom:<name>``; they are counts and put demand on the
 dimension ``custom:<name>_per_s``, which is a plain string rather than a :class:`Dimension`.
 """
@@ -62,6 +67,8 @@ class Operation(StrEnum):
     MEMORY_MB = "memory_mb"
     PUSH_NOTIFICATION = "push_notification"
     LOG_BYTES = "log_bytes"
+    SERVICE_CALL = "service_call"
+    SCAN_BYTES = "scan_bytes"
 
     @staticmethod
     def custom(name: str) -> str:
@@ -100,6 +107,8 @@ class Dimension(StrEnum):
     FUNCTION_MS_PER_S = "function_ms_per_s"
     PUSH_NOTIFICATION_PER_S = "push_notification_per_s"
     LOG_BYTES_PER_S = "log_bytes_per_s"
+    SERVICE_CALL_PER_S = "service_call_per_s"
+    SCAN_BYTES_PER_S = "scan_bytes_per_s"
     NETWORK_BPS = "network_bps"
     CPU_MS_PER_S = "cpu_ms_per_s"
     MEMORY_MB = "memory_mb"
@@ -108,7 +117,13 @@ class Dimension(StrEnum):
 
 
 _BYTE_OPERATIONS: Final = frozenset(
-    {Operation.BYTES_IN, Operation.BYTES_OUT, Operation.BYTES_STORED, Operation.LOG_BYTES}
+    {
+        Operation.BYTES_IN,
+        Operation.BYTES_OUT,
+        Operation.BYTES_STORED,
+        Operation.LOG_BYTES,
+        Operation.SCAN_BYTES,
+    }
 )
 _MS_OPERATIONS: Final = frozenset({Operation.FUNCTION_MS, Operation.CPU_MS})
 
@@ -121,14 +136,16 @@ DEFAULT_BYTES_EACH: Final[dict[str, int]] = {
     Operation.CACHE_READ: 1024,
     Operation.CACHE_WRITE: 1024,
     Operation.QUEUE_MESSAGE: 1024,
+    Operation.SERVICE_CALL: 4096,
 }
 """Assumed bytes each database, cache and queue call moves, request and answer together.
 
 They apply when a relation gives no ``bytes_each``, so cross-zone transfer and NAT processing
 of those calls are priced; the flows they make are marked as assumed. A database read is a
 small query and a row or two back (2 KiB); a write, a cache read or write and a queue message
-about 1 KiB. Set ``bytes_each`` on the relation when the application moves more (large result
-sets, big cached pages). DynamoDB also counts its request units from the same size.
+about 1 KiB; a call to another service about 4 KiB. Set ``bytes_each`` on the relation when the
+application moves more (large result sets, big cached pages). DynamoDB also counts its request
+units from the same size.
 """
 
 _SPECIAL_DIMENSIONS: Final[dict[Operation, Dimension]] = {
@@ -144,6 +161,7 @@ DIMENSION_UNITS: Final[dict[Dimension, str]] = {
     **{d: "ops/s" for d in Dimension if d.value.endswith("_per_s")},
     Dimension.FUNCTION_MS_PER_S: "ms/s",
     Dimension.LOG_BYTES_PER_S: "B/s",
+    Dimension.SCAN_BYTES_PER_S: "B/s",
     Dimension.NETWORK_BPS: "B/s",
     Dimension.CPU_MS_PER_S: "ms/s",
     Dimension.MEMORY_MB: "MB",

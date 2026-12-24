@@ -1,0 +1,18 @@
+# aws_redshiftserverless_workgroup: processing units used while queries run, at least one
+# minute at a time. An idle workgroup costs nothing.
+type: aws_redshiftserverless_workgroup
+provider: aws
+references:
+  - https://aws.amazon.com/redshift/pricing/
+components:
+  - id: rpu_hours
+    unit: RPU-hour
+    quantity: "usage.busy_hours_per_month * (has(attrs.base_capacity) ? double(attrs.base_capacity) : 128.0)"
+    usage_keys: [busy_hours_per_month]
+    filters_checked: 2026-12-24
+    price:
+      service: AmazonRedshift
+      unit: RPU-Hr
+      filters:
+        productFamily: Serverless
+        usagetype_suffix: "Redshift:ServerlessUsage"

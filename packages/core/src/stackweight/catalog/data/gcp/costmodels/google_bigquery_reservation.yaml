@@ -1,0 +1,18 @@
+# google_bigquery_reservation: slots kept for queries, by edition. Autoscaled slots above the
+# baseline are billed while they run and are not covered here.
+# Price filters use the SKU fields of the Cloud Billing Catalog API; the descriptions are
+# those of Google's public SKU pages.
+type: google_bigquery_reservation
+provider: gcp
+references:
+  - https://cloud.google.com/bigquery/pricing
+  - https://cloud.google.com/skus/sku-groups/bigquery
+components:
+  - id: baseline_slots
+    unit: slot-hour
+    quantity: "730.0 * double(attrs.slot_capacity)"
+    price:
+      service: BigQuery Reservation API
+      filters:
+        usage_type: OnDemand
+        description_prefix: "${has(attrs.edition) && attrs.edition == 'STANDARD' ? 'BigQuery Standard Edition for' : has(attrs.edition) && attrs.edition == 'ENTERPRISE_PLUS' ? 'BigQuery Enterprise Plus Edition for' : 'BigQuery Enterprise Edition for'}"

@@ -7,9 +7,9 @@ Do not edit it by hand.
 
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
-| AWS | 39 | 69 | 15 | 3 |
-| Azure | 21 | 27 | 5 | 6 |
-| Google Cloud | 18 | 20 | 4 | 2 |
+| AWS | 49 | 83 | 15 | 3 |
+| Azure | 27 | 38 | 5 | 6 |
+| Google Cloud | 22 | 26 | 4 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
 | Vercel | 2 | 27 | 0 | 0 |
 | Netlify | 1 | 10 | 0 | 0 |
@@ -20,7 +20,7 @@ Do not edit it by hand.
 | Redis Cloud | 3 | 13 | 0 | 0 |
 | Snowflake | 2 | 33 | 0 | 0 |
 | Databricks | 3 | 34 | 0 | 0 |
-| Outside services | 0 | 0 | 0 | 0 |
+| Outside services | 1 | 0 | 0 | 0 |
 
 ## AWS
 
@@ -28,6 +28,8 @@ Do not edit it by hand.
 |---|---|---|
 | `aws_api_gateway_rest_api` | `requests` (usage) | yes |
 | `aws_apigatewayv2_api` | `http_requests` (usage), `websocket_messages` (usage), `websocket_connection_minutes` (usage) | yes |
+| `aws_athena_capacity_reservation` | `reserved_capacity` (fixed) | no |
+| `aws_athena_workgroup` | `data_scanned` (usage) | no |
 | `aws_autoscaling_group` | `instance_hours` (fixed) | yes |
 | `aws_cloudfront_distribution` | `data_out` (usage), `https_requests` (usage), `data_to_origin` (usage), `data_out_united_states` (usage), `https_requests_united_states` (usage), `data_to_origin_united_states` (usage), `data_out_canada` (usage), `https_requests_canada` (usage), `data_to_origin_canada` (usage), `data_out_europe` (usage), `https_requests_europe` (usage), `data_to_origin_europe` (usage), `data_out_india` (usage), `https_requests_india` (usage), `data_to_origin_india` (usage), `data_out_japan` (usage), `https_requests_japan` (usage), `data_to_origin_japan` (usage), `data_out_australia` (usage), `https_requests_australia` (usage), `data_to_origin_australia` (usage), `data_out_asia_pacific` (usage), `https_requests_asia_pacific` (usage), `data_to_origin_asia_pacific` (usage), `data_out_middle_east` (usage), `https_requests_middle_east` (usage), `data_to_origin_middle_east` (usage), `data_out_south_africa` (usage), `https_requests_south_africa` (usage), `data_to_origin_south_africa` (usage), `data_out_south_america` (usage), `https_requests_south_america` (usage), `data_to_origin_south_america` (usage) | yes |
 | `aws_cloudwatch_composite_alarm` | `composite_alarm` (fixed) | no |
@@ -45,7 +47,12 @@ Do not edit it by hand.
 | `aws_eks_node_group` | `instance_hours` (fixed), `node_volumes` (fixed) | yes |
 | `aws_elasticache_cluster` | `node_hours` (fixed), `snapshot_storage` (usage) | yes |
 | `aws_elasticache_replication_group` | `node_hours` (fixed), `snapshot_storage` (usage) | yes |
+| `aws_emrserverless_application` | `vcpu_hours` (usage), `memory_hours` (usage) | no |
+| `aws_glue_crawler` | `crawler_runs` (usage) | no |
+| `aws_glue_job` | `job_runs` (usage) | no |
 | `aws_instance` | `instance_hours` (fixed), `detailed_monitoring` (fixed), `cpu_credits` (usage) | yes |
+| `aws_kinesis_firehose_delivery_stream` | `data_ingested` (usage), `format_conversion` (usage), `dynamic_partitioning` (usage) | no |
+| `aws_kinesis_stream` | `shard_hours` (fixed), `payload_units` (usage), `stream_hours` (fixed), `data_in` (usage), `data_out` (usage) | no |
 | `aws_kms_key` | `key_months` (fixed) | yes |
 | `aws_lambda_function` | `requests` (usage), `duration_x86` (usage), `duration_arm` (usage) | yes |
 | `aws_launch_template` | `instance_hours` (usage) | yes |
@@ -55,6 +62,9 @@ Do not edit it by hand.
 | `aws_opensearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `storage` (fixed) | yes |
 | `aws_rds_cluster` | `storage` (usage), `io_requests` (usage), `storage_io_optimized` (usage), `backup_storage` (usage) | yes |
 | `aws_rds_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage) | yes |
+| `aws_redshift_cluster` | `node_hours` (fixed), `managed_storage` (usage) | no |
+| `aws_redshiftserverless_namespace` | `managed_storage` (usage) | no |
+| `aws_redshiftserverless_workgroup` | `rpu_hours` (usage) | no |
 | `aws_route53_record` | `standard_queries` (usage) | yes |
 | `aws_route53_zone` | `hosted_zone` (fixed) | yes |
 | `aws_s3_bucket` | `standard_storage` (usage), `put_requests` (usage), `get_requests` (usage) | yes |
@@ -77,6 +87,9 @@ Free types (no charge of their own):
 - `aws_apigatewayv2_integration`
 - `aws_apigatewayv2_route`
 - `aws_apigatewayv2_stage`
+- `aws_athena_database`
+- `aws_athena_named_query`
+- `aws_athena_prepared_statement`
 - `aws_autoscaling_policy`
 - `aws_cloudfront_origin_access_control`
 - `aws_cloudfront_origin_access_identity`
@@ -93,6 +106,12 @@ Free types (no charge of their own):
 - `aws_eks_addon`
 - `aws_elasticache_parameter_group`
 - `aws_elasticache_subnet_group`
+- `aws_glue_catalog_database`
+- `aws_glue_catalog_table`
+- `aws_glue_connection`
+- `aws_glue_security_configuration`
+- `aws_glue_trigger`
+- `aws_glue_workflow`
 - `aws_iam_group`
 - `aws_iam_instance_profile`
 - `aws_iam_openid_connect_provider`
@@ -105,6 +124,9 @@ Free types (no charge of their own):
 - `aws_internet_gateway`
 - `aws_key_pair`
 - `aws_kms_alias`
+- `aws_lakeformation_permissions`
+- `aws_lakeformation_resource`
+- `aws_lambda_event_source_mapping`
 - `aws_lambda_permission`
 - `aws_lb_listener`
 - `aws_lb_listener_rule`
@@ -116,6 +138,8 @@ Free types (no charge of their own):
 - `aws_network_interface`
 - `aws_placement_group`
 - `aws_rds_cluster_parameter_group`
+- `aws_redshift_parameter_group`
+- `aws_redshift_subnet_group`
 - `aws_route`
 - `aws_route_table`
 - `aws_route_table_association`
@@ -145,9 +169,12 @@ Free types (no charge of their own):
 | `azurerm_application_gateway` | `fixed_hours` (fixed), `capacity_units` (usage) | yes |
 | `azurerm_cdn_frontdoor_profile` | `base_fee` (fixed), `requests` (usage), `data_out` (usage), `data_to_origin` (usage) | yes |
 | `azurerm_cosmosdb_account` | `provisioned_throughput` (usage), `serverless_request_units` (usage), `storage` (usage) | yes |
+| `azurerm_data_factory` | `activity_runs` (usage), `data_movement` (usage) | yes |
+| `azurerm_eventhub_namespace` | `capacity` (fixed), `ingress_events` (usage) | yes |
 | `azurerm_key_vault` | `operations` (usage) | yes |
 | `azurerm_kubernetes_cluster` | `standard_tier_hours` (fixed), `default_pool_vm_hours` (fixed) | yes |
 | `azurerm_kubernetes_cluster_node_pool` | `linux_vm_hours` (fixed), `windows_vm_hours` (fixed) | yes |
+| `azurerm_kusto_cluster` | `engine_hours` (usage) | no |
 | `azurerm_lb` | `included_rules_hours` (fixed), `data_processed` (usage) | yes |
 | `azurerm_linux_function_app` | `executions` (usage), `execution_time` (usage) | yes |
 | `azurerm_linux_virtual_machine` | `vm_hours` (fixed) | yes |
@@ -162,11 +189,22 @@ Free types (no charge of their own):
 | `azurerm_redis_cache` | `cache_hours` (fixed) | yes |
 | `azurerm_service_plan` | `linux_worker_hours` (fixed), `windows_worker_hours` (fixed) | yes |
 | `azurerm_storage_account` | `blob_capacity` (usage), `write_operations` (usage), `read_operations` (usage) | yes |
+| `azurerm_synapse_spark_pool` | `vcore_hours` (usage) | yes |
+| `azurerm_synapse_sql_pool` | `pool_hours` (usage) | yes |
+| `azurerm_synapse_workspace` | `serverless_sql` (usage) | yes |
 | `azurerm_windows_virtual_machine` | `vm_hours` (fixed) | yes |
 
 Free types (no charge of their own):
 
+- `azurerm_data_factory_dataset_parquet`
+- `azurerm_data_factory_linked_service_azure_blob_storage`
+- `azurerm_data_factory_pipeline`
+- `azurerm_data_factory_trigger_schedule`
+- `azurerm_eventhub`
+- `azurerm_eventhub_authorization_rule`
+- `azurerm_eventhub_consumer_group`
 - `azurerm_key_vault_access_policy`
+- `azurerm_kusto_database`
 - `azurerm_lb_backend_address_pool`
 - `azurerm_lb_probe`
 - `azurerm_lb_rule`
@@ -187,10 +225,13 @@ Free types (no charge of their own):
 - `azurerm_route`
 - `azurerm_route_table`
 - `azurerm_storage_container`
+- `azurerm_storage_data_lake_gen2_filesystem`
 - `azurerm_subnet`
 - `azurerm_subnet_nat_gateway_association`
 - `azurerm_subnet_network_security_group_association`
 - `azurerm_subnet_route_table_association`
+- `azurerm_synapse_firewall_rule`
+- `azurerm_synapse_role_assignment`
 - `azurerm_user_assigned_identity`
 - `azurerm_virtual_network`
 
@@ -198,6 +239,9 @@ Free types (no charge of their own):
 
 | Type | Priced parts | Based on Infracost |
 |---|---|---|
+| `google_bigquery_dataset` | `queries` (usage), `active_storage` (usage) | no |
+| `google_bigquery_reservation` | `baseline_slots` (fixed) | no |
+| `google_bigtable_instance` | `node_hours` (fixed), `storage` (usage) | no |
 | `google_cloud_run_v2_service` | `requests` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage) | yes |
 | `google_cloudfunctions2_function` | `invocations` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage) | yes |
 | `google_compute_address` | `address_hours` (fixed) | yes |
@@ -214,11 +258,17 @@ Free types (no charge of their own):
 | `google_pubsub_topic` | `publish_throughput` (usage) | yes |
 | `google_redis_instance` | `capacity` (fixed) | yes |
 | `google_secret_manager_secret` | `active_versions` (usage), `access_operations` (usage) | yes |
+| `google_spanner_instance` | `compute` (fixed), `storage` (usage) | no |
 | `google_sql_database_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed), `storage` (fixed) | yes |
 | `google_storage_bucket` | `storage` (usage), `class_a_operations` (usage), `class_b_operations` (usage) | yes |
 
 Free types (no charge of their own):
 
+- `google_bigquery_dataset_access`
+- `google_bigquery_dataset_iam_member`
+- `google_bigquery_table`
+- `google_bigtable_app_profile`
+- `google_bigtable_table`
 - `google_compute_firewall`
 - `google_compute_network`
 - `google_compute_route`
@@ -235,6 +285,7 @@ Free types (no charge of their own):
 - `google_service_account_iam_member`
 - `google_service_account_key`
 - `google_service_networking_connection`
+- `google_spanner_database`
 - `google_sql_database`
 - `google_sql_user`
 - `google_storage_bucket_iam_binding`
@@ -599,6 +650,7 @@ Free types (no charge of their own):
 
 | Type | Priced parts | Based on Infracost |
 |---|---|---|
+| `outside_service` | `monthly_fee` (fixed), `running_hours` (usage), `credits` (usage), `credits_used` (usage), `calls` (usage), `data_out` (usage), `data_in` (usage), `storage` (usage), `data_scanned` (usage), `not_priced` (fixed) | no |
 
 ## Hidden-cost rules
 
@@ -779,11 +831,16 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `azurerm_cosmosdb_account` | `provisioned_throughput` | Azure Cosmos DB | meterName = 100 RU/s |
 | `azurerm_cosmosdb_account` | `serverless_request_units` | Azure Cosmos DB | meterName_contains = Serverless |
 | `azurerm_cosmosdb_account` | `storage` | Azure Cosmos DB | meterName = Data Stored |
+| `azurerm_data_factory` | `activity_runs` | Azure Data Factory v2 | meterName = Cloud Orchestration Activity Run; productName = Azure Data Factory v2 |
+| `azurerm_data_factory` | `data_movement` | Azure Data Factory v2 | meterName = Cloud Data Movement; productName = Azure Data Factory v2 |
+| `azurerm_eventhub_namespace` | `capacity` | Event Hubs | meterName_suffix = ${attrs.sku == 'Premium' ? 'Processing Unit' : 'Throughput Unit'}; skuName = ${attrs.sku} |
+| `azurerm_eventhub_namespace` | `ingress_events` | Event Hubs | meterName_suffix = Ingress Events; skuName = ${attrs.sku} |
 | `azurerm_key_vault` | `operations` | Key Vault | meterName = Operations; skuName = ${attrs.sku_name == 'premium' ? 'Premium' : 'Standard'} |
 | `azurerm_kubernetes_cluster` | `standard_tier_hours` | Azure Kubernetes Service | meterName_contains = Uptime SLA; skuName = Standard |
 | `azurerm_kubernetes_cluster` | `default_pool_vm_hours` | Virtual Machines | armSkuName = ${attrs.default_node_pool[0].vm_size}; meterName_not_contains = Low Priority; productName_not_contains = Windows; skuName_not_contains = Spot |
 | `azurerm_kubernetes_cluster_node_pool` | `linux_vm_hours` | Virtual Machines | armSkuName = ${attrs.vm_size}; meterName_not_contains = Low Priority; productName_not_contains = Windows; skuName_not_contains = Spot |
 | `azurerm_kubernetes_cluster_node_pool` | `windows_vm_hours` | Virtual Machines | armSkuName = ${attrs.vm_size}; meterName_not_contains = Low Priority; productName_contains = Windows; skuName_not_contains = Spot |
+| `azurerm_kusto_cluster` | `engine_hours` | Azure Data Explorer | meterName_contains = Engine |
 | `azurerm_lb` | `included_rules_hours` | Load Balancer | meterName = Standard Included LB Rules and Outbound Rules |
 | `azurerm_lb` | `data_processed` | Load Balancer | meterName = Standard Data Processed |
 | `azurerm_linux_function_app` | `executions` | Functions | meterName = Standard Total Executions |
@@ -810,6 +867,9 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `azurerm_storage_account` | `blob_capacity` | Storage | meterName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} Data Stored; productName = General Block Blob v2; skuName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} |
 | `azurerm_storage_account` | `write_operations` | Storage | meterName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} Write Operations; productName = General Block Blob v2; skuName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} |
 | `azurerm_storage_account` | `read_operations` | Storage | meterName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} Read Operations; productName = General Block Blob v2; skuName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} |
+| `azurerm_synapse_spark_pool` | `vcore_hours` | Azure Synapse Analytics | productName = Azure Synapse Analytics Serverless Apache Spark Pool - Memory Optimized; skuName = vCore |
+| `azurerm_synapse_sql_pool` | `pool_hours` | Azure Synapse Analytics | productName_contains = Dedicated SQL Pool; skuName = ${attrs.sku_name} |
+| `azurerm_synapse_workspace` | `serverless_sql` | Azure Synapse Analytics | productName = Azure Synapse Analytics Serverless SQL Pool |
 | `azurerm_windows_virtual_machine` | `vm_hours` | Virtual Machines | armSkuName = ${attrs.size}; meterName_not_contains = Low Priority; productName_contains = Windows; skuName_not_contains = Spot |
 | `cloudflare_argo` | `smart_routing` | Zone plans | price = argo |
 | `cloudflare_argo` | `smart_routing_traffic` | Zone plans | price = not_published |
@@ -845,6 +905,11 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `databricks_cluster` | `dbu` | Databricks | price = not_published |
 | `databricks_job` | `dbu` | Databricks | price = not_published |
 | `databricks_sql_endpoint` | `dbu` | Databricks | price = not_published |
+| `google_bigquery_dataset` | `queries` | BigQuery | description_prefix = Analysis (; usage_type = OnDemand |
+| `google_bigquery_dataset` | `active_storage` | BigQuery | description_prefix = Active Logical Storage; usage_type = OnDemand |
+| `google_bigquery_reservation` | `baseline_slots` | BigQuery Reservation API | description_prefix = ${has(attrs.edition) && attrs.edition == 'STANDARD' ? 'BigQuery Standard Edition for' : has(attrs.edition) && attrs.edition == 'ENTERPRISE_PLUS' ? 'BigQuery Enterprise Plus Edition for' : 'BigQuery Enterprise Edition for'}; usage_type = OnDemand |
+| `google_bigtable_instance` | `node_hours` | Cloud Bigtable | description_prefix = Server Node in; usage_type = OnDemand |
+| `google_bigtable_instance` | `storage` | Cloud Bigtable | description_prefix = ${has(attrs.cluster) && size(attrs.cluster) > 0 && has(attrs.cluster[0].storage_type) && attrs.cluster[0].storage_type == 'HDD' ? 'HDD storage in' : 'SSD storage in'}; usage_type = OnDemand |
 | `google_cloud_run_v2_service` | `requests` | Cloud Run | description_contains = Requests; usage_type = OnDemand |
 | `google_cloud_run_v2_service` | `vcpu_seconds` | Cloud Run | description_contains = CPU Allocation Time; usage_type = OnDemand |
 | `google_cloud_run_v2_service` | `memory_seconds` | Cloud Run | description_contains = Memory Allocation Time; usage_type = OnDemand |
@@ -877,6 +942,8 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `google_redis_instance` | `capacity` | Cloud Memorystore for Redis | description_prefix = Redis Capacity ${attrs.tier == 'STANDARD_HA' ? 'Standard' : 'Basic'} M${attrs.memory_size_gb <= 4 ? '1' : (attrs.memory_size_gb <= 10 ? '2' : (attrs.memory_size_gb <= 35 ? '3' : (attrs.memory_size_gb <= 100 ? '4' : '5')))}; usage_type = OnDemand |
 | `google_secret_manager_secret` | `active_versions` | Secret Manager | description_contains = Secret version replica storage; usage_type = OnDemand |
 | `google_secret_manager_secret` | `access_operations` | Secret Manager | description_contains = Access operations; usage_type = OnDemand |
+| `google_spanner_instance` | `compute` | Cloud Spanner | description_prefix = ${has(attrs.edition) && attrs.edition == 'ENTERPRISE_PLUS' ? 'Read-Write Replica for Enterprise Plus Edition' : has(attrs.edition) && attrs.edition == 'ENTERPRISE' ? 'Read-Write Replica for Enterprise Edition' : 'Read-Write Replica for Standard Edition'}; usage_type = OnDemand |
+| `google_spanner_instance` | `storage` | Cloud Spanner | description_prefix = SSD Storage for Replica; usage_type = OnDemand |
 | `google_sql_database_instance` | `vcpu_hours` | Cloud SQL | description_prefix = Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - vCPU; usage_type = OnDemand |
 | `google_sql_database_instance` | `memory_hours` | Cloud SQL | description_prefix = Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - RAM; usage_type = OnDemand |
 | `google_sql_database_instance` | `storage` | Cloud SQL | description_prefix = Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${attrs.settings[0].disk_type == 'PD_HDD' ? 'Low cost storage' : 'Standard storage'}; usage_type = OnDemand |
@@ -917,6 +984,16 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `netlify_site_build_settings` | `bandwidth` | Netlify | price = bandwidth |
 | `netlify_site_build_settings` | `function_compute` | Netlify | price = compute |
 | `netlify_site_build_settings` | `deploys` | Netlify | price = deploys |
+| `outside_service` | `monthly_fee` | Declared | usd = ${attrs.declared_price.per_month} |
+| `outside_service` | `running_hours` | Declared | usd = ${attrs.declared_price.per_hour} |
+| `outside_service` | `credits` | Declared | usd = ${attrs.declared_price.per_credit} |
+| `outside_service` | `credits_used` | Declared | usd = ${attrs.declared_price.per_credit} |
+| `outside_service` | `calls` | Declared | usd = ${attrs.declared_price.per_call} |
+| `outside_service` | `data_out` | Declared | usd = ${attrs.declared_price.per_gb_out} |
+| `outside_service` | `data_in` | Declared | usd = ${attrs.declared_price.per_gb_in} |
+| `outside_service` | `storage` | Declared | usd = ${attrs.declared_price.per_gb_month} |
+| `outside_service` | `data_scanned` | Declared | usd = ${attrs.declared_price.per_tb_scanned} |
+| `outside_service` | `not_priced` | Declared | price = not_published |
 | `rediscloud_active_active_subscription` | `subscription` | Redis Cloud | price = not_published |
 | `rediscloud_essentials_subscription` | `subscription` | Redis Cloud | price = not_published |
 | `rediscloud_subscription` | `subscription` | Redis Cloud | price = not_published |

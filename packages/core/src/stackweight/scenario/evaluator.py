@@ -20,6 +20,8 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
 
+from stackweight.access.load_paths import load_path_checks
+from stackweight.access.model import PathCheck
 from stackweight.benchmarks.source import BenchmarkSource
 from stackweight.catalog import Catalog
 from stackweight.estimate.derived import UsageContext, derive_usage
@@ -35,6 +37,7 @@ from stackweight.load.division import (
     with_definition_usage,
 )
 from stackweight.load.engine import LoadEngine, LoadResult
+from stackweight.load.requests import request_costs
 from stackweight.load.sweep import Sweep, run_sweep, sweep_scales
 from stackweight.load.trace import TraceStore
 from stackweight.load.upsize import (
@@ -71,6 +74,8 @@ class Evaluation(BaseModel):
         load: The load result; None when no definitions were given.
         sweep: Utilisation and cost across driver scales; None when not asked for or when
             there is no load.
+        access: Whether the stack's rules allow each step the load takes, for the steps some
+            rule decides (see :mod:`stackweight.access.load_paths`).
         input_hash: :func:`input_hash` of the inputs.
         duration_ms: Wall time of the evaluation.
     """
@@ -80,6 +85,7 @@ class Evaluation(BaseModel):
     estimate: Estimate
     load: LoadResult | None
     sweep: Sweep | None
+    access: list[PathCheck] = []
     input_hash: str
     duration_ms: int
 
@@ -254,7 +260,8 @@ class Evaluator:
         )
         if step is not None:
             step("scenario", 0, 1)
-        graph, excluded = apply_scenario(stack, scenario, self._catalog)
+        services = definitions.doc.services if definitions is not None else None
+        graph, excluded = apply_scenario(stack, scenario, self._catalog, services)
         if step is not None:
             step("scenario", 1, 1)
         load: LoadResult | None = None
@@ -280,7 +287,9 @@ class Evaluator:
         sweep: Sweep | None = None
         if load is not None and definitions is not None:
             costs = cost_by_address(estimate.line_items)
-            load = load.model_copy(update={"division": division_costs(load.division, costs)})
+            division = division_costs(load.division, costs)
+            requests = request_costs(load.requests, division, load.routing)
+            load = load.model_copy(update={"division": division, "requests": requests})
             if scales:
                 sweep = self._sweep(
                     graph,
@@ -298,6 +307,7 @@ class Evaluator:
             estimate=estimate,
             load=load,
             sweep=sweep,
+            access=load_path_checks(graph, load.routing.hops) if load is not None else [],
             input_hash=digest,
             duration_ms=round((time.perf_counter() - started) * 1000),
         )
@@ -322,7 +332,7 @@ class Evaluator:
             ScenarioError: When the scenario does not fit the stack or ``address`` is not in
                 its graph.
         """
-        graph, excluded = apply_scenario(stack, scenario, self._catalog)
+        graph, excluded = apply_scenario(stack, scenario, self._catalog, definitions.doc.services)
         resource = graph.resources.get(address)
         if resource is None:
             msg = f"no resource at {address}"

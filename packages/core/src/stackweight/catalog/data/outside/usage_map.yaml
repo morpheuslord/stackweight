@@ -1,0 +1,17 @@
+# Load engine demand turned into the monthly figures a declared price can bill.
+- type: outside_service
+  dimension: calls_per_s
+  usage_key: calls_per_month
+  factor: SECONDS_PER_MONTH
+- type: outside_service
+  dimension: sent_bytes_per_s
+  usage_key: sent_bytes_per_month
+  factor: SECONDS_PER_MONTH
+- type: outside_service
+  dimension: received_bytes_per_s
+  usage_key: received_bytes_per_month
+  factor: SECONDS_PER_MONTH
+- type: outside_service
+  dimension: scan_bytes_per_s
+  usage_key: scanned_bytes_per_month
+  factor: SECONDS_PER_MONTH

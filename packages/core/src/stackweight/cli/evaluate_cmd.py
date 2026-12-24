@@ -118,7 +118,7 @@ def _run(
             scenario = scenario.model_copy(update={"load_inputs": inputs})
         usage = load_usage(read_text(files.usage)) if files.usage else {}
         stack: ParsedStack = load_stack(path, options, flags_given)
-        graph, _ = apply_scenario(stack, scenario, catalog)
+        graph, _ = apply_scenario(stack, scenario, catalog, definitions.doc.services)
         warn_about_gaps(graph, prices, usage)
         with ProgressLine(quiet=quiet) as line:
             evaluation = Evaluator(catalog, prices, benchmarks).evaluate(

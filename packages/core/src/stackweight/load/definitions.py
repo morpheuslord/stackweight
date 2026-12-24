@@ -21,6 +21,7 @@ from pydantic import ValidationError
 
 from stackweight.expr import Expression, ExpressionError, ExprLimits, compile_expression
 from stackweight.expr.limits import DEFAULT_LIMITS
+from stackweight.load.expand import RequestPlan, expand_request
 from stackweight.load.operations import (
     CONCURRENCY_OPERATIONS,
     AmountKind,
@@ -29,16 +30,24 @@ from stackweight.load.operations import (
     amount_kind,
     is_operation,
 )
-from stackweight.load.relations import cycle_errors, relation_targets, validate_against_graph
+from stackweight.load.relations import (
+    cycle_errors,
+    relation_targets,
+    request_targets,
+    validate_against_graph,
+)
 from stackweight.load.schema import (
     NAME_PATTERN,
     PEAK_FACTOR_DRIVER,
     DefinitionDoc,
     DefinitionError,
     Diagnostic,
+    RelationDef,
     Target,
 )
+from stackweight.load.services_schema import SERVICE_PREFIX
 from stackweight.load.targets import target_key
+from stackweight.providers import provider_of_type
 from stackweight.units import UnitError, parse_ms, parse_size
 from stackweight.yamlsafe import YamlLoadError, load_yaml
 
@@ -67,6 +76,15 @@ class CompiledDefinitions:
         latency_ms: Each action's ``latency_ms`` in milliseconds, or None when not given.
         bytes_each: Each relation's ``bytes_each`` in bytes, by relation index, where set.
         usage: The ``usage`` entries' targets and figures as plain numbers (sizes in bytes).
+        generated: Relations made from the actions' requests, after the document's own.
+        paths: Where each generated relation comes from in the document.
+        factors: For generated relations, the part of the operation's units each takes, by
+            index in :attr:`relations`.
+        sizes: For steps of a request, the bytes one call sends and receives and whether they
+            are assumed, by index in :attr:`relations`.
+        call_ms: For steps that run another function, how long one call runs, by index in
+            :attr:`relations`.
+        plans: The requests with every figure filled in, by action.
         warnings: Problems that did not stop compilation.
     """
 
@@ -77,7 +95,23 @@ class CompiledDefinitions:
     latency_ms: dict[str, float | None] = field(default_factory=dict)
     bytes_each: dict[int, float] = field(default_factory=dict)
     usage: list[tuple[Target, dict[str, float]]] = field(default_factory=list)
+    generated: tuple[RelationDef, ...] = ()
+    paths: tuple[str, ...] = ()
+    factors: dict[int, float] = field(default_factory=dict)
+    sizes: dict[int, tuple[float, float, bool]] = field(default_factory=dict)
+    call_ms: dict[int, float] = field(default_factory=dict)
+    plans: dict[str, RequestPlan] = field(default_factory=dict)
     warnings: list[Diagnostic] = field(default_factory=list)
+
+    @property
+    def relations(self) -> list[RelationDef]:
+        """Every relation the router follows: the document's, then those of requests."""
+        return [*self.doc.relations, *self.generated]
+
+    def relation_path(self, index: int) -> str:
+        """Return where the relation at ``index`` of :attr:`relations` is in the document."""
+        own = len(self.doc.relations)
+        return f"relations[{index}]" if index < own else self.paths[index - own]
 
 
 class _Collector:
@@ -169,6 +203,32 @@ def _check_drivers(doc: DefinitionDoc, out: _Collector) -> None:
         out.error(f"drivers.{PEAK_FACTOR_DRIVER}", "the peak factor driver must be a count")
 
 
+def _check_services(doc: DefinitionDoc, out: _Collector) -> None:
+    for name, service in doc.services.items():
+        path = f"services.{name}"
+        if not NAME_PATTERN.match(name):
+            out.error(path, "service names are lower case letters, digits and underscores")
+        if service.type is not None and provider_of_type(service.type) is None:
+            out.error(f"{path}.type", f"no platform has resources of type {service.type!r}")
+        if service.price is None and service.kind is not None:
+            out.warning(f"{path}.price", "no price is given, so its cost shows as unknown")
+    named: list[tuple[Target, str]] = []
+    for i, relation in enumerate(doc.relations):
+        named.extend(relation_targets(relation, i))
+    for action_name, action in doc.actions.items():
+        if action.request is not None:
+            named.extend(request_targets(action_name, action.request))
+    for target, path in named:
+        if not isinstance(target, str) or not target.startswith(SERVICE_PREFIX):
+            continue
+        name = target.removeprefix(SERVICE_PREFIX)
+        if name not in doc.services:
+            out.error(path, f"no service named {name!r}")
+        elif doc.services[name].resource is not None:
+            address = doc.services[name].resource
+            out.error(path, f"{name} prices {address}; name that address instead")
+
+
 def _compile_rate(
     doc: DefinitionDoc, name: str, source: str, limits: ExprLimits, out: _Collector
 ) -> Expression | None:
@@ -229,6 +289,55 @@ def _check_actions(
                 "memory_mb and db_connection need latency_ms; they get no demand without it",
             )
     return rates, amounts, latency
+
+
+@dataclass(slots=True)
+class _Requests:
+    """What the actions' requests add to the compiled set."""
+
+    generated: list[RelationDef] = field(default_factory=list)
+    paths: list[str] = field(default_factory=list)
+    factors: dict[int, float] = field(default_factory=dict)
+    sizes: dict[int, tuple[float, float, bool]] = field(default_factory=dict)
+    call_ms: dict[int, float] = field(default_factory=dict)
+    plans: dict[str, RequestPlan] = field(default_factory=dict)
+
+
+def _expand_requests(
+    doc: DefinitionDoc,
+    amounts: dict[str, dict[str, float]],
+    latency: dict[str, float | None],
+    out: _Collector,
+) -> _Requests:
+    """Expand each action's request into operations and relations; see ``load.expand``."""
+    found = _Requests()
+    for name, action in doc.actions.items():
+        if action.request is None:
+            continue
+        expansion = expand_request(name, action, doc.services)
+        for op in sorted(expansion.amounts.keys() & amounts[name].keys()):
+            out.error(f"actions.{name}.ops.{op}", f"{op} is also in the request; keep one of them")
+        amounts[name].update(expansion.amounts)
+        first = len(doc.relations) + len(found.generated)
+        found.generated.extend(expansion.relations)
+        found.paths.extend(expansion.paths)
+        for i, factor in enumerate(expansion.factors):
+            found.factors[first + i] = factor
+        for i, size in expansion.sizes.items():
+            found.sizes[first + i] = size
+        for i, ms in expansion.call_ms.items():
+            found.call_ms[first + i] = ms
+        if expansion.plan is not None:
+            found.plans[name] = expansion.plan
+            if latency.get(name) is None:
+                latency[name] = expansion.plan.handler_ms
+        for i, step in enumerate(action.request.steps):
+            unsized = step.send is None and step.receive is None
+            if step.do in ("object_get", "object_put") and unsized:
+                path = f"actions.{name}.request.steps[{i}]"
+                message = "give 'receive' or 'send'; without a size no data is counted"
+                out.warning(path, message)
+    return found
 
 
 def _check_relations(doc: DefinitionDoc, out: _Collector) -> dict[int, float]:
@@ -328,7 +437,9 @@ def compile_definitions(yaml_text: str, limits: ExprLimits = DEFAULT_LIMITS) -> 
     except ValidationError as e:
         raise DefinitionError(_schema_diagnostics(data, e)) from None
     _check_drivers(doc, out)
+    _check_services(doc, out)
     rates, amounts, latency = _check_actions(doc, limits, out)
+    requests = _expand_requests(doc, amounts, latency, out)
     bytes_each = _check_relations(doc, out)
     usage = _check_usage(doc, out)
     if out.errors:
@@ -341,5 +452,11 @@ def compile_definitions(yaml_text: str, limits: ExprLimits = DEFAULT_LIMITS) -> 
         latency_ms=latency,
         bytes_each=bytes_each,
         usage=usage,
+        generated=tuple(requests.generated),
+        paths=tuple(requests.paths),
+        factors=requests.factors,
+        sizes=requests.sizes,
+        call_ms=requests.call_ms,
+        plans=requests.plans,
         warnings=out.items,
     )

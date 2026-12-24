@@ -1,0 +1,31 @@
+# google_spanner_instance: compute and storage of a regional instance. Google's page gives the
+# price of a node with its three replicas; the billing catalog lists one replica, so the
+# quantity counts three. 1000 processing units are one node.
+# Price filters use the SKU fields of the Cloud Billing Catalog API; the descriptions are
+# those of Google's public SKU pages.
+type: google_spanner_instance
+provider: gcp
+references:
+  - https://cloud.google.com/spanner/pricing
+  - https://cloud.google.com/skus/sku-groups/cloud-spanner
+components:
+  - id: compute
+    unit: replica-hour
+    quantity: "730.0 * 3.0 * (has(attrs.processing_units) ? double(attrs.processing_units) / 1000.0 : has(attrs.num_nodes) ? double(attrs.num_nodes) : 1.0)"
+    when: "!has(attrs.config) || !(attrs.config.contains('nam') || attrs.config.contains('eur'))"
+    price:
+      service: Cloud Spanner
+      filters:
+        usage_type: OnDemand
+        description_prefix: "${has(attrs.edition) && attrs.edition == 'ENTERPRISE_PLUS' ? 'Read-Write Replica for Enterprise Plus Edition' : has(attrs.edition) && attrs.edition == 'ENTERPRISE' ? 'Read-Write Replica for Enterprise Edition' : 'Read-Write Replica for Standard Edition'}"
+  - id: storage
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes * 3.0"
+    usage_keys: [stored_bytes]
+    when: "!has(attrs.config) || !(attrs.config.contains('nam') || attrs.config.contains('eur'))"
+    price:
+      service: Cloud Spanner
+      filters:
+        usage_type: OnDemand
+        description_prefix: SSD Storage for Replica

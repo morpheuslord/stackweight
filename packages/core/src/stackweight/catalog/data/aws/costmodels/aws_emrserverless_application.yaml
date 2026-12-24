@@ -1,0 +1,27 @@
+# aws_emrserverless_application: the vCPU and memory hours its workers use while jobs run.
+type: aws_emrserverless_application
+provider: aws
+references:
+  - https://aws.amazon.com/emr/pricing/
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "usage.vcpu_hours_per_month"
+    usage_keys: [vcpu_hours_per_month]
+    filters_checked: 2026-12-24
+    price:
+      service: ElasticMapReduce
+      unit: vCPU-Hours
+      filters:
+        productFamily: EMR Serverless
+        usagetype_suffix: "${has(attrs.architecture) && attrs.architecture == 'ARM64' ? 'EMR-SERVERLESS-ARM-vCPUHours' : 'EMR-SERVERLESS-vCPUHours'}"
+  - id: memory_hours
+    unit: GB-hour
+    quantity: "usage.memory_gb_hours_per_month"
+    usage_keys: [memory_gb_hours_per_month]
+    filters_checked: 2026-12-24
+    price:
+      service: ElasticMapReduce
+      filters:
+        productFamily: EMR Serverless
+        usagetype_suffix: "${has(attrs.architecture) && attrs.architecture == 'ARM64' ? 'EMR-SERVERLESS-ARM-MemoryGBHours' : 'EMR-SERVERLESS-MemoryGBHours'}"

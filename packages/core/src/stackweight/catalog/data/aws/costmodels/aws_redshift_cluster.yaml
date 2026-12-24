@@ -1,0 +1,30 @@
+# aws_redshift_cluster: node hours, and managed storage for the RA3 and RG nodes, which keep
+# data apart from the nodes. Dense compute nodes include their storage.
+type: aws_redshift_cluster
+provider: aws
+references:
+  - https://aws.amazon.com/redshift/pricing/
+components:
+  - id: node_hours
+    unit: hour
+    quantity: "730.0 * (has(attrs.number_of_nodes) ? double(attrs.number_of_nodes) : 1.0)"
+    filters_checked: 2026-12-24
+    price:
+      service: AmazonRedshift
+      unit: Hrs
+      filters:
+        productFamily: Compute Instance
+        usagetype_suffix: "Node:${attrs.node_type}"
+  - id: managed_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "attrs.node_type.startsWith('ra3') || attrs.node_type.startsWith('rg')"
+    filters_checked: 2026-12-24
+    price:
+      service: AmazonRedshift
+      unit: GB-Mo
+      filters:
+        productFamily: Redshift Managed Storage
+        usagetype_suffix: "RMS:${attrs.node_type}"

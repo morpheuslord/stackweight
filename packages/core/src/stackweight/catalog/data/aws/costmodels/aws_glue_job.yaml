@@ -1,0 +1,18 @@
+# aws_glue_job: the data processing units a job holds while it runs. A G.1X worker is one
+# unit, G.2X two and so on. Flexible jobs and Glue 6.0 have rates of their own.
+type: aws_glue_job
+provider: aws
+references:
+  - https://aws.amazon.com/glue/pricing/
+components:
+  - id: job_runs
+    unit: DPU-hour
+    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 3600000.0 * (has(attrs.max_capacity) ? double(attrs.max_capacity) : double(attrs.number_of_workers) * (attrs.worker_type == 'G.025X' ? 0.25 : attrs.worker_type == 'G.2X' ? 2.0 : attrs.worker_type == 'G.4X' ? 4.0 : attrs.worker_type == 'G.8X' ? 8.0 : attrs.worker_type == 'G.12X' ? 12.0 : attrs.worker_type == 'G.16X' ? 16.0 : 1.0))"
+    usage_keys: [invocations_per_month, avg_duration_ms]
+    filters_checked: 2026-12-24
+    price:
+      service: AWSGlue
+      unit: DPU-Hour
+      filters:
+        productFamily: AWS Glue
+        group: "${has(attrs.execution_class) && attrs.execution_class == 'FLEX' ? (has(attrs.glue_version) && attrs.glue_version == '6.0' ? 'ETL Flex Job Run Glue 6.0+' : 'ETL Flex Job Run') : (has(attrs.glue_version) && attrs.glue_version == '6.0' ? 'ETL Job Run Glue 6.0+' : 'ETL Job run')}"

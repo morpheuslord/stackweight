@@ -20,13 +20,18 @@ class Prepared:
 
     Attributes:
         data: Only the referenced parts of the activation, numbers converted to floats.
-        unknown: The merge of every ``Unknown`` met, or None.
+        unknown: The merge of every ``Unknown`` met at a path the expression names or in a
+            list, or None.
+        inner: The merge of every ``Unknown`` met as a field further inside, or None.
+        inner_keys: The names of those fields.
         missing: Activation names the expression reads that are absent.
         largest: The length of the largest list or map included.
     """
 
     data: dict[str, Any] = field(default_factory=dict)
     unknown: Unknown | None = None
+    inner: Unknown | None = None
+    inner_keys: set[str] = field(default_factory=set)
     missing: list[str] = field(default_factory=list)
     largest: int = 0
 
@@ -54,8 +59,13 @@ class ActivationBuilder:
                 kept.append(parts)
         self._paths = tuple(kept)
 
-    def build(self, activation: Mapping[str, Any]) -> Prepared:
+    def build(self, activation: Mapping[str, Any], inner_text: str | None = None) -> Prepared:
         """Copy and convert the referenced values out of ``activation``.
+
+        Args:
+            activation: The variables.
+            inner_text: Stands in for each unknown field inside a value; without it the field
+                is left out.
 
         Raises:
             ExpressionError: When a referenced value is not a JSON value.
@@ -77,10 +87,10 @@ class ActivationBuilder:
                     break
                 key, current = segment, current[segment]
             if key:
-                dest[key] = self._convert(current, out, 0)
+                dest[key] = self._convert(current, out, 0, inner_text)
         return out
 
-    def _convert(self, value: object, out: Prepared, depth: int) -> object:
+    def _convert(self, value: object, out: Prepared, depth: int, inner_text: str | None) -> object:
         if isinstance(value, Unknown):
             out.unknown = value if out.unknown is None else out.unknown.merge(value)
             return None
@@ -104,11 +114,17 @@ class ActivationBuilder:
             for key, item in value.items():
                 if not isinstance(key, str):
                     raise ExpressionError(self._source, f"input map key {key!r} is not a string")
-                converted[key] = self._convert(item, out, depth + 1)
+                if isinstance(item, Unknown):
+                    out.inner = item if out.inner is None else out.inner.merge(item)
+                    out.inner_keys.add(key)
+                    if inner_text is not None:
+                        converted[key] = inner_text
+                    continue
+                converted[key] = self._convert(item, out, depth + 1, inner_text)
             return converted
         if isinstance(value, list | tuple):
             out.largest = max(out.largest, len(value))
-            return [self._convert(item, out, depth + 1) for item in value]
+            return [self._convert(item, out, depth + 1, inner_text) for item in value]
         raise ExpressionError(
             self._source, f"input of type {type(value).__name__} is not a JSON value"
         )

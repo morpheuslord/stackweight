@@ -8,8 +8,13 @@ infrastructure. It has three main parts:
   (one API request, two database writes, 2 KiB stored).
 - **Relations**: which resources in the scanned stack handle each operation.
 
-Two optional parts complete it: a **time profile** (how the day's load spreads over the
-hours) and **usage** figures for costs the load cannot measure, such as bytes stored.
+An action can also spell out its [request](#requests) step by step (work on the CPU, data
+pulled, calls to other services, the reply), and Stackweight then derives the operations and
+relations itself.
+
+Three optional parts complete it: [**services**](#services) the app uses outside the scanned
+stack, a **time profile** (how the day's load spreads over the hours) and **usage** figures
+for costs the load cannot measure, such as bytes stored.
 
 The load engine multiplies the action rates out, walks each operation along its relations,
 and compares the demand on each resource with the capacity in the benchmark library. Every
@@ -222,6 +227,126 @@ ones still on. When every target is off, the demand is reported as not served wi
 reason `target_excluded`, and the bottlenecks list it, so it does not vanish. A relation
 whose target matches nothing in the scan is reported with the reason `no_match`. Replicas
 and `all` splits do not move shares: a switched-off replica's share is not served.
+
+## Requests
+
+A request is worked on somewhere, pulls and stores data over the network, waits for the
+answers and is sent back. Each of those costs money and takes capacity. Give an action a
+`request` to say what happens, in order:
+
+```yaml
+actions:
+  browse:
+    rate: "drivers.views * drivers.users"
+    request:
+      path: [cloudflare_zone.shop, {type: aws_lb}]
+      at: "aws_instance.api[*]"
+      body: 1KB
+      reply: 20KB
+      memory: 64MiB
+      steps:
+        - {do: cache_read, to: upstash_redis_database.sessions, send: 200, receive: 2KB}
+        - {do: db_read, to: mongodbatlas_advanced_cluster.catalogue, receive: 15KB, wait: 6ms}
+        - {do: compute, time: 12ms}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `path` | What the request passes through first, from the client inwards: a CDN, a load balancer. |
+| `at` | Where it is handled. An action with `runs_on` (a queue worker, a scheduled job) is handled there and has no `at`, `path`, `body` or `reply`. |
+| `body`, `reply` | Bytes from the client, and bytes sent back. |
+| `memory` | Memory the handler holds for one request while it runs. |
+| `steps` | What the handler does, in order. |
+
+Each step has a `do`:
+
+| `do` | What it is | Assumed wait | Assumed size, sent and received |
+| --- | --- | --- | --- |
+| `compute` | Work on the CPU, with `time` | - | - |
+| `cache_read`, `cache_write` | A cache | 1 ms | 100 B, 1 KiB / 1 KiB, 0 |
+| `db_read`, `db_write` | A database | 5 ms | 256 B, 2 KiB / 1 KiB, 0 |
+| `object_get`, `object_put` | Object storage | 30 ms / 50 ms | none; give `receive` or `send` |
+| `queue_message` | A queue or a stream | 10 ms | 1 KiB, 0 |
+| `function` | Another function | 100 ms | 1 KiB, 1 KiB |
+| `call` | Any other service | its `latency`, else 200 ms | 1 KiB, 3 KiB |
+| `scan` | A query billed by the data it reads, with `scan` | 2 s | 1 KiB, 2 KiB |
+| `push_notification` | A push service | 100 ms | 1 KiB, 0 |
+
+and these settings:
+
+- `to`: what it uses, written like a relation's target or `service.<name>`. Compute runs at
+  `at` unless it says otherwise.
+- `send`, `receive`: bytes per call. `wait`: how long the request waits for one answer.
+- `times`: calls per request. `share`: the part of requests that run the step, such as 0.2
+  for a cache that misses one time in five.
+- `alongside: true`: it runs at the same time as the step before, so only the longer of the
+  two counts towards the time.
+- `via`: a gateway its traffic goes through. A NAT gateway is found from the subnet's route
+  table when the step leaves the cloud, so this is rarely needed.
+- `label`: the name shown.
+
+From the steps Stackweight works out:
+
+- **the time**: CPU work plus the waits. It becomes the action's `latency_ms` unless you give
+  one. A function is billed for all of it, so a slow outside API costs money even though the
+  function only waits. When `at` is a function, each request also invokes it.
+- **the data moved**: every step makes a flow each way, priced by where the two ends run:
+  inside a zone, across zones or regions, through a NAT gateway, or out to the internet.
+- **the load**: every step counts on the resource it uses, and is compared with its capacity.
+- **the cost of one request**: each resource's monthly cost is divided among the actions that
+  use it, so the evaluation gives a cost per month and per million requests for the path, the
+  handler and each step.
+
+Sizes and waits that are assumed are marked in the result. An operation can be in `ops` or
+in the request, not both; use `ops` for anything the steps do not cover, such as `log_bytes`.
+
+The evaluation also checks each step against the stack's own rules: a call that no security
+group lets through, or a queue no role may write to, is listed as a step that would fail.
+
+## Services
+
+Most apps use services their infrastructure code does not declare: a payment API, a mail
+service, a database made by hand. Stackweight finds the ones whose address is in the app's
+settings (environment variables of functions, containers and projects, app settings, start
+scripts) and shows them as unknown. It keeps the host name only, never the path, user or
+password. Name them under `services` to say what they cost and what they can take:
+
+```yaml
+services:
+  mail:
+    kind: api
+    host: api.resend.com
+    label: Resend
+    latency: 150ms
+    price: {per_month: 20, per_call: "0.0009", included: {calls: 50000}}
+    limits: {service_call_per_s: 10}
+  reports_db:
+    type: supabase_project
+    region: ap-south-1
+    attributes: {instance_size: small}
+  warehouse:
+    resource: snowflake_warehouse.reports
+    price: {per_credit: 3}
+```
+
+A service is one of three things:
+
+- `kind` (`api`, `database`, `cache`, `queue`, `storage`, `warehouse` or `other`): any
+  service. With `host` it takes the place of the service found in the settings.
+- `type`, with `attributes` and `region`: a resource the catalog knows, priced from the
+  provider's published prices like one in the code.
+- `resource`: an address in the stack that has no published price, to give it one.
+
+Use it as `service.<name>` in a request step or a relation (for `resource`, use the address
+itself). `cloud` and `region` say where it runs, which decides what traffic to it costs.
+`latency` is how long a call takes. `limits` are the most it takes, by capacity dimension,
+and show up next to the bottlenecks.
+
+Prices are in US dollars, from the service's contract or pricing page: `per_month`,
+`per_hour`, `per_credit`, `per_call`, `per_gb_out`, `per_gb_in`, `per_gb_month` and
+`per_tb_scanned` (GB and TB of 10^9 and 10^12 bytes). `included` is what the plan already
+covers each month: `calls`, `bytes_out`, `bytes_in`, `bytes_stored` and `bytes_scanned`. A
+service without a price is shown as unknown and is never counted as free.
 
 ## Time profile
 

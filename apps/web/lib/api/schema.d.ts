@@ -2340,7 +2340,7 @@ export interface components {
             /** Entry Id */
             entry_id: string;
             method: components["schemas"]["Method"];
-            source: components["schemas"]["SourceRef"];
+            source: components["schemas"]["FigureSource"];
             /** Unit */
             unit: string;
             /** Scope */
@@ -2774,7 +2774,7 @@ export interface components {
          * @description Capacity dimensions that operations put demand on and benchmarks give capacity for.
          * @enum {string}
          */
-        Dimension: "api_request_per_s" | "db_read_per_s" | "db_write_per_s" | "cache_read_per_s" | "cache_write_per_s" | "object_put_per_s" | "object_get_per_s" | "queue_message_per_s" | "function_invocation_per_s" | "function_ms_per_s" | "push_notification_per_s" | "log_bytes_per_s" | "network_bps" | "cpu_ms_per_s" | "memory_mb" | "connections" | "storage_bytes";
+        Dimension: "api_request_per_s" | "db_read_per_s" | "db_write_per_s" | "cache_read_per_s" | "cache_write_per_s" | "object_put_per_s" | "object_get_per_s" | "queue_message_per_s" | "function_invocation_per_s" | "function_ms_per_s" | "push_notification_per_s" | "log_bytes_per_s" | "service_call_per_s" | "scan_bytes_per_s" | "network_bps" | "cpu_ms_per_s" | "memory_mb" | "connections" | "storage_bytes";
         /**
          * DiskOut
          * @description Disk used by the ``prices`` table.
@@ -3055,6 +3055,23 @@ export interface components {
         ExportOut: {
             scenario: components["schemas"]["ScenarioOut"];
             evaluation: components["schemas"]["EvaluationOut"];
+        };
+        /**
+         * FigureSource
+         * @description Where a capacity figure comes from: a benchmark entry, or a limit someone wrote down.
+         *
+         *     Attributes:
+         *         title: The document or run, such as a page title or ``pgbench run on 2026-12-19``.
+         *         url: The document's address, when it has one.
+         *         retrieved: When the figure was read or measured; None for a limit in the definitions.
+         */
+        FigureSource: {
+            /** Title */
+            title: string;
+            /** Url */
+            url?: string | null;
+            /** Retrieved */
+            retrieved?: string | null;
         };
         /**
          * Flow
@@ -3468,6 +3485,8 @@ export interface components {
          *         usage: Monthly usage per address for the estimate engine.
          *         trace: Every trace node, by id.
          *         diagnostics: Warnings from validation against the graph and from routing.
+         *         requests: What one request of each action does, step by step, for actions that have
+         *             a ``request``.
          *         time_of_day: Hourly series, when the inputs or the definitions carry a time profile.
          */
         LoadResult: {
@@ -3489,6 +3508,11 @@ export interface components {
             };
             /** Diagnostics */
             diagnostics: components["schemas"]["Diagnostic"][];
+            /**
+             * Requests
+             * @default []
+             */
+            requests: components["schemas"]["RequestTrace"][];
             /** Time Of Day */
             time_of_day?: components["schemas"]["TimeOfDayPoint"][] | null;
         };
@@ -4186,6 +4210,62 @@ export interface components {
             force: boolean;
         };
         /**
+         * RequestTrace
+         * @description One action's request, from arrival to reply.
+         *
+         *     Attributes:
+         *         action: The action.
+         *         per_s_avg: Requests per second at average load.
+         *         inside: The work starts inside the stack instead of with a client.
+         *         path: The addresses it passes through first, one list per hop.
+         *         at: The addresses that handle it.
+         *         body_bytes: Bytes the client sends.
+         *         reply_bytes: Bytes sent back to the client.
+         *         handler_ms: Average time from arrival to reply at the handler.
+         *         compute_ms: Average CPU time of it at the handler; the rest is waiting.
+         *         pulled_bytes: Average bytes the steps bring back per request.
+         *         pushed_bytes: Average bytes the steps send out per request.
+         *         steps: The steps in order.
+         *         path_usd_per_month: The action's part of the cost of what the request passes through.
+         *         handler_usd_per_month: Its part of the cost of what handles it.
+         *         usd_per_month: The whole monthly cost of the action, on every resource it uses.
+         *         usd_per_million: That cost per million requests.
+         */
+        RequestTrace: {
+            /** Action */
+            action: string;
+            /** Per S Avg */
+            per_s_avg: number;
+            /** Inside */
+            inside: boolean;
+            /** Path */
+            path: string[][];
+            /** At */
+            at: string[];
+            /** Body Bytes */
+            body_bytes: number;
+            /** Reply Bytes */
+            reply_bytes: number;
+            /** Handler Ms */
+            handler_ms: number;
+            /** Compute Ms */
+            compute_ms: number;
+            /** Pulled Bytes */
+            pulled_bytes: number;
+            /** Pushed Bytes */
+            pushed_bytes: number;
+            /** Steps */
+            steps: components["schemas"]["StepTrace"][];
+            /** Path Usd Per Month */
+            path_usd_per_month?: string | null;
+            /** Handler Usd Per Month */
+            handler_usd_per_month?: string | null;
+            /** Usd Per Month */
+            usd_per_month?: string | null;
+            /** Usd Per Million */
+            usd_per_million?: string | null;
+        };
+        /**
          * Resource
          * @description One resource instance in the canonical vocabulary (Terraform type names).
          *
@@ -4781,12 +4861,9 @@ export interface components {
         };
         /**
          * SourceRef
-         * @description Where a benchmark figure comes from.
+         * @description Where a benchmark entry comes from; it always says when the figure was read.
          *
-         *     Attributes:
-         *         title: The document or run, such as a page title or ``pgbench run on 2026-12-19``.
-         *         url: The document's address; required for every method but ``user_measured``.
-         *         retrieved: When the figure was read or measured.
+         *     ``url`` is required for every method but ``user_measured``.
          */
         SourceRef: {
             /** Title */
@@ -4809,6 +4886,60 @@ export interface components {
             /** Message */
             message: string;
             origin?: components["schemas"]["Origin"] | null;
+        };
+        /**
+         * StepTrace
+         * @description One step of a request.
+         *
+         *     Attributes:
+         *         do: What the step does.
+         *         label: The name given in the definition, or None.
+         *         operation: The operation it puts on its targets.
+         *         target: The target as the definition writes it.
+         *         targets: The addresses it matches.
+         *         share: The part of requests that run it.
+         *         times: Calls per request that runs it.
+         *         per_s_avg: Times a second the step runs, at average load, all its calls counted.
+         *         starts_ms: When it starts after the request arrives.
+         *         time_ms: How long it takes when it runs: CPU time, or waiting for the answers.
+         *         send_bytes: Bytes one call sends.
+         *         receive_bytes: Bytes one call brings back.
+         *         scan_bytes: Bytes one query reads where the data is kept.
+         *         assumed: The figures the definition left out (``wait``, ``size``).
+         *         usd_per_month: The step's part of the monthly cost of what it uses; None without
+         *             prices.
+         */
+        StepTrace: {
+            /** Do */
+            do: string;
+            /** Label */
+            label: string | null;
+            /** Operation */
+            operation: string;
+            /** Target */
+            target: string;
+            /** Targets */
+            targets: string[];
+            /** Share */
+            share: number;
+            /** Times */
+            times: number;
+            /** Per S Avg */
+            per_s_avg: number;
+            /** Starts Ms */
+            starts_ms: number;
+            /** Time Ms */
+            time_ms: number;
+            /** Send Bytes */
+            send_bytes: number;
+            /** Receive Bytes */
+            receive_bytes: number;
+            /** Scan Bytes */
+            scan_bytes: number;
+            /** Assumed */
+            assumed: string[];
+            /** Usd Per Month */
+            usd_per_month?: string | null;
         };
         /**
          * StoredEvaluationOut
@@ -5141,6 +5272,7 @@ export interface components {
          *         reason: ``target_excluded`` when the target is switched off in the scenario,
          *             ``no_match`` when the target matches no resource.
          *         target: The target that could not take it.
+         *         path: Where the relation is in the definition.
          */
         Unserved: {
             /** Operation */
@@ -5158,6 +5290,8 @@ export interface components {
             reason: "target_excluded" | "no_match";
             /** Target */
             target: string;
+            /** Path */
+            path?: string | null;
         };
         /**
          * UserOut

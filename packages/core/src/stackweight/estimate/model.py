@@ -53,6 +53,7 @@ class UnpricedReason(StrEnum):
     UNKNOWN_INPUT = "unknown_input"
     REGION_UNKNOWN = "region_unknown"
     PRICE_NOT_FOUND = "price_not_found"
+    NOT_PUBLISHED = "not_published"
     INVALID_QUANTITY = "invalid_quantity"
     EXPRESSION_FAILED = "expression_failed"
     PRICE_TIERS = "price_tiers"

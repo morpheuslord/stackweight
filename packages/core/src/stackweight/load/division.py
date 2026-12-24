@@ -32,6 +32,7 @@ from stackweight.estimate.derived import (
     REQUEST_BILLED_TYPES,
     SERVING_KEY,
 )
+from stackweight.graph.outside import DECLARED_PRICE, OUTSIDE_TYPE
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.operations import CONCURRENCY_OPERATIONS, Dimension, Operation, amount_kind
 from stackweight.load.routing import RoutingResult
@@ -45,6 +46,7 @@ __all__ = [
     "GROWTH_KEY",
     "DivisionMatrix",
     "UsageGraph",
+    "counted",
     "definition_usage",
     "division_costs",
     "division_matrix",
@@ -59,6 +61,10 @@ BYTES_PROCESSED_KEY: Final = "bytes_processed_per_month"
 
 SENT_DIMENSION: Final = "sent_bytes_per_s"
 """Load figure: bytes a resource sends along every data flow that starts at it."""
+RECEIVED_DIMENSION: Final = "received_bytes_per_s"
+"""Load figure: bytes a resource receives along every data flow that ends at it."""
+CALLS_DIMENSION: Final = "calls_per_s"
+"""Load figure: every counted operation a resource handles, added up."""
 FUNCTION_BYTES_DIMENSION: Final = "function_bytes_per_s"
 """Load figure: bytes that pass between a hosting platform's network and its functions."""
 
@@ -92,7 +98,8 @@ class DivisionMatrix(BaseModel):
     usd_per_month: list[list[Decimal]] | None = None
 
 
-def _counted(op: str) -> bool:
+def counted(op: str) -> bool:
+    """Whether an operation is a number of calls, not bytes, time or concurrency."""
     return amount_kind(op) == "count" and op not in CONCURRENCY_OPERATIONS
 
 
@@ -100,7 +107,7 @@ def division_matrix(routing: RoutingResult) -> DivisionMatrix:
     """Build the division matrix from the operations each resource handles."""
     cells: dict[tuple[str, str], float] = {}
     for (address, op), by_action in routing.op_rates.items():
-        if not _counted(op):
+        if not counted(op):
             continue
         for action, rate in by_action.items():
             cells[(action, address)] = cells.get((action, address), 0.0) + rate
@@ -141,8 +148,9 @@ def load_figures(routing: RoutingResult) -> dict[str, dict[str, float]]:
     other one per second), ``<operation>_per_s`` for each operation it handles, and
     ``db_read_units_per_s`` and ``db_write_units_per_s`` for the request units its database
     calls count (see :attr:`~stackweight.load.routing.RoutingResult.request_units`),
-    ``sent_bytes_per_s`` for the data flows that start at it, and ``function_bytes_per_s``
-    for the bytes its functions take in and give back.
+    ``sent_bytes_per_s`` and ``received_bytes_per_s`` for the data flows that start and end
+    at it, ``calls_per_s`` for every counted operation together, and
+    ``function_bytes_per_s`` for the bytes its functions take in and give back.
     """
     out: dict[str, dict[str, float]] = {}
     for (address, dimension), demand in routing.demand.items():
@@ -152,6 +160,8 @@ def load_figures(routing: RoutingResult) -> dict[str, dict[str, float]]:
             continue
         figures = out.setdefault(address, {})
         figures[f"{op}_per_s"] = sum(by_action.values())
+        if counted(op):
+            figures[CALLS_DIMENSION] = figures.get(CALLS_DIMENSION, 0.0) + sum(by_action.values())
     for (address, op), units in routing.request_units.items():
         out.setdefault(address, {})[f"{op}_units_per_s"] = units
     for (address, op), moved in routing.call_bytes.items():
@@ -163,6 +173,10 @@ def load_figures(routing: RoutingResult) -> dict[str, dict[str, float]]:
             figures = out[flow.source]
             sent = flow.bytes_per_month / SECONDS_PER_MONTH
             figures[SENT_DIMENSION] = figures.get(SENT_DIMENSION, 0.0) + sent
+        if flow.target in out:
+            figures = out[flow.target]
+            got = flow.bytes_per_month / SECONDS_PER_MONTH
+            figures[RECEIVED_DIMENSION] = figures.get(RECEIVED_DIMENSION, 0.0) + got
     for address, behind in _function_bytes(routing).items():
         out.setdefault(address, {})[FUNCTION_BYTES_DIMENSION] = behind
     return out
@@ -209,7 +223,10 @@ def usage_from_load(
         resource = graph.resources.get(address)
         if resource is None:
             continue
-        for mapping in catalog.usage_mappings(resource.type):
+        mappings = list(catalog.usage_mappings(resource.type))
+        if DECLARED_PRICE in resource.attributes and resource.type != OUTSIDE_TYPE:
+            mappings += catalog.usage_mappings(OUTSIDE_TYPE)
+        for mapping in mappings:
             value = figures[address].get(mapping.dimension)
             if value is None:
                 continue

@@ -1,4 +1,69 @@
 {
+  "access": [
+    {
+      "network": "no",
+      "permission": null,
+      "reason": "aws_security_group.api allows nothing out",
+      "source": "aws_instance.api[0]",
+      "target": "aws_db_instance.main"
+    },
+    {
+      "network": null,
+      "permission": "no",
+      "reason": "it has no role that allows anything on aws_s3_bucket.media",
+      "source": "aws_instance.api[0]",
+      "target": "aws_s3_bucket.media"
+    },
+    {
+      "network": "no",
+      "permission": null,
+      "reason": "aws_security_group.api allows nothing out",
+      "source": "aws_instance.api[1]",
+      "target": "aws_db_instance.main"
+    },
+    {
+      "network": null,
+      "permission": "no",
+      "reason": "it has no role that allows anything on aws_s3_bucket.media",
+      "source": "aws_instance.api[1]",
+      "target": "aws_s3_bucket.media"
+    },
+    {
+      "network": "no",
+      "permission": null,
+      "reason": "aws_security_group.api allows nothing out",
+      "source": "aws_instance.api[2]",
+      "target": "aws_db_instance.main"
+    },
+    {
+      "network": null,
+      "permission": "no",
+      "reason": "it has no role that allows anything on aws_s3_bucket.media",
+      "source": "aws_instance.api[2]",
+      "target": "aws_s3_bucket.media"
+    },
+    {
+      "network": "no",
+      "permission": null,
+      "reason": "aws_security_group.alb allows nothing out",
+      "source": "aws_lb.api",
+      "target": "aws_instance.api[0]"
+    },
+    {
+      "network": "no",
+      "permission": null,
+      "reason": "aws_security_group.alb allows nothing out",
+      "source": "aws_lb.api",
+      "target": "aws_instance.api[1]"
+    },
+    {
+      "network": "no",
+      "permission": null,
+      "reason": "aws_security_group.alb allows nothing out",
+      "source": "aws_lb.api",
+      "target": "aws_instance.api[2]"
+    }
+  ],
   "estimate": {
     "alternatives": [],
     "coverage": {
@@ -1192,6 +1257,7 @@
         ]
       ]
     },
+    "requests": [],
     "routing": {
       "call_bytes": {
         "aws_db_instance.main#standby|db_write": 2560000.0,

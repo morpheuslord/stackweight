@@ -100,7 +100,7 @@ def _sweep(sweep: Sweep) -> list[str]:
 
 
 def render_evaluation(evaluation: Evaluation, scenario: str, top: int = DEFAULT_TOP) -> str:
-    """Render cost, bottlenecks, unserved demand, gaps and the sweep as plain text.
+    """Render cost, bottlenecks, unserved demand, blocked steps, gaps and the sweep as text.
 
     Args:
         evaluation: The evaluation to show.
@@ -120,6 +120,11 @@ def render_evaluation(evaluation: Evaluation, scenario: str, top: int = DEFAULT_
         lines.extend(_not_assessable(load))
         warnings = [d for d in load.diagnostics if d.level == "warning"]
         lines.extend(f"Load warning: {d.path}: {d.message}" for d in warnings)
+    blocked = [c for c in evaluation.access if c.allowed == "no"]
+    if blocked:
+        lines.append("")
+        lines.append("Steps the stack's own rules do not allow:")
+        lines.extend(f"  {c.source} -> {c.target}: {c.reason}" for c in blocked)
     if evaluation.sweep is not None:
         lines.append("")
         lines.extend(_sweep(evaluation.sweep))

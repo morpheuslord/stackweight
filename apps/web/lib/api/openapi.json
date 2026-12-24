@@ -9584,7 +9584,7 @@
             "$ref": "#/components/schemas/Method"
           },
           "source": {
-            "$ref": "#/components/schemas/SourceRef"
+            "$ref": "#/components/schemas/FigureSource"
           },
           "unit": {
             "type": "string",
@@ -10529,6 +10529,8 @@
           "function_ms_per_s",
           "push_notification_per_s",
           "log_bytes_per_s",
+          "service_call_per_s",
+          "scan_bytes_per_s",
           "network_bps",
           "cpu_ms_per_s",
           "memory_mb",
@@ -11142,6 +11144,49 @@
         ],
         "title": "ExportOut",
         "description": "A scenario with its evaluation, for download."
+      },
+      "FigureSource": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2083,
+                "minLength": 1,
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "retrieved": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieved"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "FigureSource",
+        "description": "Where a capacity figure comes from: a benchmark entry, or a limit someone wrote down.\n\nAttributes:\n    title: The document or run, such as a page title or ``pgbench run on 2026-12-19``.\n    url: The document's address, when it has one.\n    retrieved: When the figure was read or measured; None for a limit in the definitions."
       },
       "Flow": {
         "properties": {
@@ -12039,6 +12084,14 @@
             "type": "array",
             "title": "Diagnostics"
           },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/RequestTrace"
+            },
+            "type": "array",
+            "title": "Requests",
+            "default": []
+          },
           "time_of_day": {
             "anyOf": [
               {
@@ -12066,7 +12119,7 @@
           "diagnostics"
         ],
         "title": "LoadResult",
-        "description": "Everything the load engine produces for one scenario.\n\nAttributes:\n    routing: Demand, flows, edges and unserved demand.\n    utilisation: Demand against capacity per pair.\n    bottlenecks: Assessable pairs ranked by peak utilisation.\n    division: Operations per second per action and resource.\n    usage: Monthly usage per address for the estimate engine.\n    trace: Every trace node, by id.\n    diagnostics: Warnings from validation against the graph and from routing.\n    time_of_day: Hourly series, when the inputs or the definitions carry a time profile."
+        "description": "Everything the load engine produces for one scenario.\n\nAttributes:\n    routing: Demand, flows, edges and unserved demand.\n    utilisation: Demand against capacity per pair.\n    bottlenecks: Assessable pairs ranked by peak utilisation.\n    division: Operations per second per action and resource.\n    usage: Monthly usage per address for the estimate engine.\n    trace: Every trace node, by id.\n    diagnostics: Warnings from validation against the graph and from routing.\n    requests: What one request of each action does, step by step, for actions that have\n        a ``request``.\n    time_of_day: Hourly series, when the inputs or the definitions carry a time profile."
       },
       "LoginIn": {
         "properties": {
@@ -13564,6 +13617,132 @@
         "title": "RefreshIn",
         "description": "Which providers to refresh. ``force`` skips the row count check."
       },
+      "RequestTrace": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "per_s_avg": {
+            "type": "number",
+            "title": "Per S Avg"
+          },
+          "inside": {
+            "type": "boolean",
+            "title": "Inside"
+          },
+          "path": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Path"
+          },
+          "at": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "At"
+          },
+          "body_bytes": {
+            "type": "number",
+            "title": "Body Bytes"
+          },
+          "reply_bytes": {
+            "type": "number",
+            "title": "Reply Bytes"
+          },
+          "handler_ms": {
+            "type": "number",
+            "title": "Handler Ms"
+          },
+          "compute_ms": {
+            "type": "number",
+            "title": "Compute Ms"
+          },
+          "pulled_bytes": {
+            "type": "number",
+            "title": "Pulled Bytes"
+          },
+          "pushed_bytes": {
+            "type": "number",
+            "title": "Pushed Bytes"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepTrace"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "path_usd_per_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Usd Per Month"
+          },
+          "handler_usd_per_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handler Usd Per Month"
+          },
+          "usd_per_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usd Per Month"
+          },
+          "usd_per_million": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usd Per Million"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "per_s_avg",
+          "inside",
+          "path",
+          "at",
+          "body_bytes",
+          "reply_bytes",
+          "handler_ms",
+          "compute_ms",
+          "pulled_bytes",
+          "pushed_bytes",
+          "steps"
+        ],
+        "title": "RequestTrace",
+        "description": "One action's request, from arrival to reply.\n\nAttributes:\n    action: The action.\n    per_s_avg: Requests per second at average load.\n    inside: The work starts inside the stack instead of with a client.\n    path: The addresses it passes through first, one list per hop.\n    at: The addresses that handle it.\n    body_bytes: Bytes the client sends.\n    reply_bytes: Bytes sent back to the client.\n    handler_ms: Average time from arrival to reply at the handler.\n    compute_ms: Average CPU time of it at the handler; the rest is waiting.\n    pulled_bytes: Average bytes the steps bring back per request.\n    pushed_bytes: Average bytes the steps send out per request.\n    steps: The steps in order.\n    path_usd_per_month: The action's part of the cost of what the request passes through.\n    handler_usd_per_month: Its part of the cost of what handles it.\n    usd_per_month: The whole monthly cost of the action, on every resource it uses.\n    usd_per_million: That cost per million requests."
+      },
       "Resource-Input": {
         "properties": {
           "address": {
@@ -14952,7 +15131,7 @@
           "retrieved"
         ],
         "title": "SourceRef",
-        "description": "Where a benchmark figure comes from.\n\nAttributes:\n    title: The document or run, such as a page title or ``pgbench run on 2026-12-19``.\n    url: The document's address; required for every method but ``user_measured``.\n    retrieved: When the figure was read or measured."
+        "description": "Where a benchmark entry comes from; it always says when the figure was read.\n\n``url`` is required for every method but ``user_measured``."
       },
       "StackWarning": {
         "properties": {
@@ -14983,6 +15162,110 @@
         ],
         "title": "StackWarning",
         "description": "A problem that did not stop the parse, such as a syntax error in one file."
+      },
+      "StepTrace": {
+        "properties": {
+          "do": {
+            "type": "string",
+            "title": "Do"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "operation": {
+            "type": "string",
+            "title": "Operation"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Targets"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          },
+          "times": {
+            "type": "number",
+            "title": "Times"
+          },
+          "per_s_avg": {
+            "type": "number",
+            "title": "Per S Avg"
+          },
+          "starts_ms": {
+            "type": "number",
+            "title": "Starts Ms"
+          },
+          "time_ms": {
+            "type": "number",
+            "title": "Time Ms"
+          },
+          "send_bytes": {
+            "type": "number",
+            "title": "Send Bytes"
+          },
+          "receive_bytes": {
+            "type": "number",
+            "title": "Receive Bytes"
+          },
+          "scan_bytes": {
+            "type": "number",
+            "title": "Scan Bytes"
+          },
+          "assumed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assumed"
+          },
+          "usd_per_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usd Per Month"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "do",
+          "label",
+          "operation",
+          "target",
+          "targets",
+          "share",
+          "times",
+          "per_s_avg",
+          "starts_ms",
+          "time_ms",
+          "send_bytes",
+          "receive_bytes",
+          "scan_bytes",
+          "assumed"
+        ],
+        "title": "StepTrace",
+        "description": "One step of a request.\n\nAttributes:\n    do: What the step does.\n    label: The name given in the definition, or None.\n    operation: The operation it puts on its targets.\n    target: The target as the definition writes it.\n    targets: The addresses it matches.\n    share: The part of requests that run it.\n    times: Calls per request that runs it.\n    per_s_avg: Times a second the step runs, at average load, all its calls counted.\n    starts_ms: When it starts after the request arrives.\n    time_ms: How long it takes when it runs: CPU time, or waiting for the answers.\n    send_bytes: Bytes one call sends.\n    receive_bytes: Bytes one call brings back.\n    scan_bytes: Bytes one query reads where the data is kept.\n    assumed: The figures the definition left out (``wait``, ``size``).\n    usd_per_month: The step's part of the monthly cost of what it uses; None without\n        prices."
       },
       "StoredEvaluationOut": {
         "properties": {
@@ -15726,6 +16009,17 @@
           "target": {
             "type": "string",
             "title": "Target"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
           }
         },
         "additionalProperties": false,
@@ -15739,7 +16033,7 @@
           "target"
         ],
         "title": "Unserved",
-        "description": "Demand that no resource serves.\n\nAttributes:\n    operation: The operation.\n    relation_index: The relation's position in ``relations``.\n    action: The action causing it.\n    per_s_avg: The demand lost, in the operation's unit, at average load.\n    reason: ``target_excluded`` when the target is switched off in the scenario,\n        ``no_match`` when the target matches no resource.\n    target: The target that could not take it."
+        "description": "Demand that no resource serves.\n\nAttributes:\n    operation: The operation.\n    relation_index: The relation's position in ``relations``.\n    action: The action causing it.\n    per_s_avg: The demand lost, in the operation's unit, at average load.\n    reason: ``target_excluded`` when the target is switched off in the scenario,\n        ``no_match`` when the target matches no resource.\n    target: The target that could not take it.\n    path: Where the relation is in the definition."
       },
       "UserOut": {
         "properties": {

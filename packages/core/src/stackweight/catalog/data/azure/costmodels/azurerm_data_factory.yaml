@@ -1,0 +1,29 @@
+# azurerm_data_factory: activity runs on the Azure integration runtime, and the hours it
+# spends copying data (units times hours).
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
+type: azurerm_data_factory
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/data-factory/data-pipeline/
+components:
+  - id: activity_runs
+    unit: 1000 runs
+    quantity: "usage.invocations_per_month / 1000.0"
+    usage_keys: [invocations_per_month]
+    price:
+      service: Azure Data Factory v2
+      filters:
+        productName: Azure Data Factory v2
+        meterName: Cloud Orchestration Activity Run
+  - id: data_movement
+    unit: DIU-hour
+    quantity: "usage.diu_hours_per_month"
+    usage_keys: [diu_hours_per_month]
+    skip_without_usage: true
+    price:
+      service: Azure Data Factory v2
+      filters:
+        productName: Azure Data Factory v2
+        meterName: Cloud Data Movement

@@ -1,0 +1,68 @@
+# aws_kinesis_stream: shard hours and 25 KB payload units when shards are provisioned; a
+# stream hour and the data in and out on demand. On-demand records are rounded up to 1 KB.
+type: aws_kinesis_stream
+provider: aws
+references:
+  - https://aws.amazon.com/kinesis/data-streams/pricing/
+components:
+  - id: shard_hours
+    unit: shard-hour
+    quantity: "730.0 * double(attrs.shard_count)"
+    when: "!(has(attrs.stream_mode_details) && size(attrs.stream_mode_details) > 0 && attrs.stream_mode_details[0].stream_mode == 'ON_DEMAND')"
+    filters_checked: 2026-12-24
+    price:
+      service: AmazonKinesis
+      unit: ShardHour
+      filters:
+        productFamily: Kinesis Streams
+        usagetype_suffix: Storage-ShardHour
+  - id: payload_units
+    unit: 25 KB unit
+    quantity: "usage.received_bytes_per_month / 25600.0 > usage.messages_per_month ? usage.received_bytes_per_month / 25600.0 : usage.messages_per_month"
+    usage_keys: [messages_per_month, received_bytes_per_month]
+    when: "!(has(attrs.stream_mode_details) && size(attrs.stream_mode_details) > 0 && attrs.stream_mode_details[0].stream_mode == 'ON_DEMAND')"
+    filters_checked: 2026-12-24
+    price:
+      service: AmazonKinesis
+      unit: PutRequest
+      filters:
+        productFamily: Kinesis Streams
+        usagetype_suffix: PutRequestPayloadUnits
+  - id: stream_hours
+    unit: stream-hour
+    quantity: "730"
+    when: "has(attrs.stream_mode_details) && size(attrs.stream_mode_details) > 0 && attrs.stream_mode_details[0].stream_mode == 'ON_DEMAND'"
+    filters_checked: 2026-12-24
+    price:
+      service: AmazonKinesis
+      unit: StreamHr
+      filters:
+        productFamily: Kinesis Streams
+        usagetype_suffix: OnDemand-StreamHour
+  - id: data_in
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.received_bytes_per_month / unit_bytes"
+    usage_keys: [received_bytes_per_month]
+    when: "has(attrs.stream_mode_details) && size(attrs.stream_mode_details) > 0 && attrs.stream_mode_details[0].stream_mode == 'ON_DEMAND'"
+    filters_checked: 2026-12-24
+    price:
+      service: AmazonKinesis
+      unit: GB
+      filters:
+        productFamily: Kinesis Streams
+        usagetype_suffix: OnDemand-BilledIncomingBytes
+  - id: data_out
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.sent_bytes_per_month / unit_bytes"
+    usage_keys: [sent_bytes_per_month]
+    skip_without_usage: true
+    when: "has(attrs.stream_mode_details) && size(attrs.stream_mode_details) > 0 && attrs.stream_mode_details[0].stream_mode == 'ON_DEMAND'"
+    filters_checked: 2026-12-24
+    price:
+      service: AmazonKinesis
+      unit: GB
+      filters:
+        productFamily: Kinesis Streams
+        usagetype_suffix: OnDemand-BilledOutgoingBytes

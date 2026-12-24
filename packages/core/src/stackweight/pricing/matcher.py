@@ -27,9 +27,10 @@ _OPERATORS: Final = ("_not_contains", "_isuffix", "_suffix", "_prefix", "_contai
 
 # Parts of an AWS usage type that mark a variant of a standard price: paid extended support
 # for an old engine version, the regional form of a NAT gateway, S3 object annotation
-# requests. When a catalog filter matches both a variant and the standard row, the standard
-# row wins.
-_VARIANT_MARKERS: Final = ("ExtendedSupport", "RegionalNatGateway", "Annotation")
+# requests, and the monthly free allowance that some price lists carry as a usage type of its
+# own (``Global-Request``: 0 to 1 million at no charge). When a catalog filter matches both a
+# variant and the standard row, the standard row wins; the free allowance is taken off apart.
+_VARIANT_MARKERS: Final = ("ExtendedSupport", "RegionalNatGateway", "Annotation", "Global-")
 
 
 def filters_match(attributes: Mapping[str, str], filters: Mapping[str, str]) -> bool:

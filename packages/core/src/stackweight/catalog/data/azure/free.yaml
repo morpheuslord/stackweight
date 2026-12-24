@@ -34,3 +34,14 @@ types:
   - azurerm_key_vault_access_policy
   - azurerm_monitor_diagnostic_setting
   - azurerm_private_dns_zone_virtual_network_link
+  - azurerm_eventhub
+  - azurerm_eventhub_consumer_group
+  - azurerm_eventhub_authorization_rule
+  - azurerm_data_factory_pipeline
+  - azurerm_data_factory_linked_service_azure_blob_storage
+  - azurerm_data_factory_dataset_parquet
+  - azurerm_data_factory_trigger_schedule
+  - azurerm_kusto_database
+  - azurerm_synapse_firewall_rule
+  - azurerm_synapse_role_assignment
+  - azurerm_storage_data_lake_gen2_filesystem
