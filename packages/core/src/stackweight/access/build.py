@@ -11,7 +11,7 @@ from typing import Final
 
 from stackweight.access.firewalls import firewalls
 from stackweight.access.fronts import fronts_of
-from stackweight.access.model import AccessMap, Finding, PathCheck, Permission, Reach
+from stackweight.access.model import AccessMap, Finding, PathCheck, Reach, RolePermission
 from stackweight.access.paths import check_path, way_out
 from stackweight.access.permissions import permissions
 from stackweight.access.reach import reach_of
@@ -111,7 +111,7 @@ def _reach_findings(graph: StackGraph, reach: Reach) -> Iterable[Finding]:
         )
 
 
-def _wildcards(allowed: list[Permission]) -> Iterable[Finding]:
+def _wildcards(allowed: list[RolePermission]) -> Iterable[Finding]:
     for item in allowed:
         wide = [a for a in item.actions if a == "*" or a.endswith(":*")]
         by_aws = item.policy is not None and item.policy.startswith("arn:aws:iam::aws:")

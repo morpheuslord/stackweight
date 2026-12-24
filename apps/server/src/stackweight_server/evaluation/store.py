@@ -146,6 +146,7 @@ def output_of(record: EvaluationRecord) -> EvaluationOutput:
             "estimate": record.estimate,
             "load": load.get("result"),
             "sweep": record.sweep,
+            "access": load.get("access", []),
             "notes": load.get("notes", []),
         }
     )
@@ -406,6 +407,7 @@ class Evaluations:
         estimate: dict[str, Any] = output.estimate.model_dump(mode="json")
         load: dict[str, Any] = {
             "result": output.load.model_dump(mode="json") if output.load is not None else None,
+            "access": [c.model_dump(mode="json") for c in output.access],
             "notes": output.notes,
         }
         sweep = output.sweep.model_dump(mode="json") if output.sweep is not None else None

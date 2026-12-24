@@ -8,6 +8,7 @@ import { Field, Input, Select } from "@/components/ui/Field";
 import { Switch } from "@/components/ui/Switch";
 import { useRenameProject, useUpdateProjectSettings } from "@/lib/api/hooks/projects";
 import type { Commitment, Project, ProjectSettings } from "@/lib/api/types";
+import { PLATFORMS, PROVIDER_NAMES, type ProviderName } from "@/lib/providers";
 
 type Provider = Commitment["provider"];
 
@@ -16,6 +17,12 @@ export const PROVIDERS: { id: Provider; label: string }[] = [
   { id: "azure", label: "Azure" },
   { id: "gcp", label: "Google Cloud" },
 ];
+
+/** Platforms besides the clouds, whose bills can carry a negotiated discount too. */
+const OTHER_PLATFORMS = PROVIDER_NAMES.filter(
+  (id) => PLATFORMS[id].kind !== "cloud" && PLATFORMS[id].kind !== "outside",
+).map((id) => ({ id, label: PLATFORMS[id].label }));
+const DISCOUNTED: { id: ProviderName; label: string }[] = [...PROVIDERS, ...OTHER_PLATFORMS];
 
 const KINDS: { id: Commitment["kind"]; label: string }[] = [
   { id: "savings_plan", label: "Savings plan" },
@@ -141,17 +148,21 @@ export function percentError(text: string, required: boolean): string | null {
 /** Turns the form's text into the settings the server stores; blank fields are dropped. */
 export function toSettings(
   retain: boolean,
-  discounts: Record<Provider, string>,
+  discounts: Partial<Record<ProviderName, string>>,
   commitments: CommitmentRow[],
   regions: Record<Provider, string> = { aws: "", azure: "", gcp: "" },
   estimate?: { month: number; viewers: Record<string, number> | null },
   freeAllowances = true,
+  keptRegions: Record<string, string> = {},
 ): Partial<ProjectSettings> {
   const kept: Record<string, string> = {};
-  const defaults: Record<string, string> = {};
-  for (const { id } of PROVIDERS) {
-    const t = discounts[id].trim();
+  const shown = new Set<string>(PROVIDERS.map((p) => p.id));
+  const defaults = Object.fromEntries(Object.entries(keptRegions).filter(([k]) => !shown.has(k)));
+  for (const { id } of DISCOUNTED) {
+    const t = (discounts[id] ?? "").trim();
     if (t !== "") kept[id] = String(Number(t));
+  }
+  for (const { id } of PROVIDERS) {
     const r = regions[id].trim();
     if (r !== "") defaults[id] = r;
   }
@@ -187,11 +198,9 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
   });
   const [retain, setRetain] = useState(initial.retain_uploads);
   const [freeAllowances, setFreeAllowances] = useState(initial.apply_free_allowances);
-  const [discounts, setDiscounts] = useState<Record<Provider, string>>({
-    aws: initial.discounts?.aws ?? "",
-    azure: initial.discounts?.azure ?? "",
-    gcp: initial.discounts?.gcp ?? "",
-  });
+  const [discounts, setDiscounts] = useState<Partial<Record<ProviderName, string>>>(
+    initial.discounts ?? {},
+  );
   const [nextKey, setNextKey] = useState((initial.commitments ?? []).length);
   const [rows, setRows] = useState<CommitmentRow[]>(
     (initial.commitments ?? []).map((c, i) => ({
@@ -212,8 +221,8 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
   const [saved, setSaved] = useState(false);
 
   const discountErrors = Object.fromEntries(
-    PROVIDERS.map(({ id }) => [id, percentError(discounts[id], false)]),
-  ) as Record<Provider, string | null>;
+    DISCOUNTED.map(({ id }) => [id, percentError(discounts[id] ?? "", false)]),
+  ) as Record<ProviderName, string | null>;
   const rowErrors = rows.map((r) => percentError(r.coverage, true));
   const regionErrors = Object.fromEntries(
     PROVIDERS.map(({ id }) => [id, regionError(regions[id])]),
@@ -247,6 +256,7 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
       regions,
       { month: Number(month.trim()), viewers: viewers.viewers },
       freeAllowances,
+      initial.default_regions ?? {},
     );
     const renamed = name.trim() !== project.name;
     void (async () => {
@@ -260,6 +270,26 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
     })();
   };
   const show = (error: string | null) => (tried && error ? error : undefined);
+
+  const discountField = ({ id, label }: { id: ProviderName; label: string }) => (
+    <Field key={id} label={`${label} discount (%)`} error={show(discountErrors[id])}>
+      {({ id: inputId, describedBy, invalid: bad }) => (
+        <Input
+          id={inputId}
+          inputMode="decimal"
+          placeholder="None"
+          aria-describedby={describedBy}
+          aria-invalid={bad}
+          disabled={!canEdit}
+          value={discounts[id] ?? ""}
+          onChange={(e) => {
+            change();
+            setDiscounts((d) => ({ ...d, [id]: e.target.value }));
+          }}
+        />
+      )}
+    </Field>
+  );
 
   return (
     <form
@@ -481,27 +511,13 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
           A negotiated discount on list prices, per provider. Estimates show it as an adjustment
           next to the list price. Leave blank for none.
         </p>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {PROVIDERS.map(({ id, label }) => (
-            <Field key={id} label={`${label} discount (%)`} error={show(discountErrors[id])}>
-              {({ id: inputId, describedBy, invalid: bad }) => (
-                <Input
-                  id={inputId}
-                  inputMode="decimal"
-                  placeholder="None"
-                  aria-describedby={describedBy}
-                  aria-invalid={bad}
-                  disabled={!canEdit}
-                  value={discounts[id]}
-                  onChange={(e) => {
-                    change();
-                    setDiscounts((d) => ({ ...d, [id]: e.target.value }));
-                  }}
-                />
-              )}
-            </Field>
-          ))}
-        </div>
+        <div className="grid gap-4 sm:grid-cols-3">{PROVIDERS.map(discountField)}</div>
+        <details open={OTHER_PLATFORMS.some(({ id }) => initial.discounts?.[id])}>
+          <summary className="cursor-pointer text-caption font-medium text-ink-2">
+            Other platforms
+          </summary>
+          <div className="mt-3 grid gap-4 sm:grid-cols-3">{OTHER_PLATFORMS.map(discountField)}</div>
+        </details>
       </fieldset>
 
       <fieldset className="sheet flex flex-col gap-3 overflow-hidden px-[18px] pb-[18px] [&>*:not(legend)]:clear-both">

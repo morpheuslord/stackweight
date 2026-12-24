@@ -13,6 +13,7 @@ from typing import Annotated, Any, Final
 from fastapi import APIRouter, Path, Query, Request
 from pydantic import BaseModel, Field
 
+from stackweight.providers import PRICED_PROVIDERS, PricedProvider
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.schemas import StrictModel
 from stackweight_server.db.models.enums import PriceTerm
@@ -25,9 +26,7 @@ from stackweight_server.services.price_library import (
     PriceSearchOut,
 )
 from stackweight_server.services.pricing import (
-    PROVIDERS,
     PricingService,
-    Provider,
     ProviderStatusOut,
 )
 
@@ -45,7 +44,9 @@ _IMPORT_BODY: Final[dict[str, Any]] = {
 class RefreshIn(StrictModel):
     """Which providers to refresh. ``force`` skips the row count check."""
 
-    providers: list[Provider] = Field(default_factory=lambda: list(PROVIDERS), min_length=1)
+    providers: list[PricedProvider] = Field(
+        default_factory=lambda: list(PRICED_PROVIDERS), min_length=1
+    )
     force: bool = False
 
 
@@ -95,7 +96,7 @@ async def library(ctx: Context) -> LibraryOut:
 @router.get("/pricing/coverage", summary="Price library: what a snapshot covers")
 async def coverage(
     ctx: Context,
-    provider: Provider,
+    provider: PricedProvider,
     snapshot_id: Annotated[
         uuid.UUID | None, Query(description="Defaults to the active snapshot.")
     ] = None,
@@ -111,7 +112,7 @@ async def coverage(
 )
 async def search(
     ctx: Context,
-    provider: Provider,
+    provider: PricedProvider,
     snapshot_id: Annotated[
         uuid.UUID | None, Query(description="Defaults to the active snapshot.")
     ] = None,
@@ -143,7 +144,7 @@ async def search(
 @router.get("/pricing/rows/{provider}/{sku}", summary="The price rows of one SKU")
 async def rows(
     ctx: Context,
-    provider: Provider,
+    provider: PricedProvider,
     sku: Annotated[str, Path(max_length=255)],
     snapshot_id: Annotated[
         uuid.UUID | None, Query(description="Defaults to the active snapshot.")

@@ -11,7 +11,7 @@ import ipaddress
 from collections.abc import Iterable
 from typing import Final
 
-from stackweight.access.model import Origin, OriginKind
+from stackweight.access.model import AccessOrigin, OriginKind
 from stackweight.access.reader import GraphReader, blocks
 
 __all__ = ["address_origins", "port_range", "prefix_list_origin"]
@@ -62,9 +62,9 @@ def _is_cloudflare(network: _Network) -> bool:
 
 def address_origins(
     reader: GraphReader, values: Iterable[str], ports: str, via: str
-) -> list[Origin]:
+) -> list[AccessOrigin]:
     """Return who a list of address ranges, service tags or references lets in."""
-    out: dict[tuple[str, str | None], Origin] = {}
+    out: dict[tuple[str, str | None], AccessOrigin] = {}
     plain: dict[OriginKind, list[str]] = {}
     for value in values:
         if "${" in value:
@@ -73,7 +73,7 @@ def address_origins(
         else:
             plain.setdefault(_kind_of(value), []).append(value)
     for kind, names in plain.items():
-        origin = Origin(kind=kind, name=_shown(kind, names), ports=ports, via=via)
+        origin = AccessOrigin(kind=kind, name=_shown(kind, names), ports=ports, via=via)
         out[origin.kind, origin.name] = origin
     return list(out.values())
 
@@ -101,28 +101,30 @@ def _shown(kind: OriginKind, names: list[str]) -> str | None:
     return ", ".join(names[:_SHOWN]) + (f" and {more} more" if more > 0 else "")
 
 
-def _referenced(reader: GraphReader, text: str, ports: str, via: str) -> Origin:
+def _referenced(reader: GraphReader, text: str, ports: str, via: str) -> AccessOrigin:
     if "cloudflare_ip_ranges" in text:
-        return Origin(kind="cloudflare", name="Cloudflare's addresses", ports=ports, via=via)
+        return AccessOrigin(kind="cloudflare", name="Cloudflare's addresses", ports=ports, via=via)
     named = reader.in_text(text)
     if named:
         kind = reader.graph.resources[named[0]].type
         if kind in {"aws_vpc", "aws_subnet", "google_compute_subnetwork", "azurerm_subnet"}:
-            return Origin(kind="network", name=named[0], ports=ports, via=via)
+            return AccessOrigin(kind="network", name=named[0], ports=ports, via=via)
         if kind in {"aws_eip", "aws_nat_gateway", "aws_instance", "azurerm_public_ip"}:
-            return Origin(kind="addresses", name=named[0], ports=ports, via=via)
-    return Origin(kind="unknown", name=f"{text} is not known", ports=ports, via=via)
+            return AccessOrigin(kind="addresses", name=named[0], ports=ports, via=via)
+    return AccessOrigin(kind="unknown", name=f"{text} is not known", ports=ports, via=via)
 
 
-def prefix_list_origin(reader: GraphReader, text: str, ports: str, via: str) -> Origin:
+def prefix_list_origin(reader: GraphReader, text: str, ports: str, via: str) -> AccessOrigin:
     """Return who an AWS prefix list lets in: CloudFront's own list, or a list of the stack."""
     for address in reader.in_text(text):
         resource = reader.graph.resources[address]
         name = reader.known(resource, "name")
         if isinstance(name, str) and _CLOUDFRONT_LIST in name:
-            return Origin(kind="cloudfront", name="CloudFront's addresses", ports=ports, via=via)
+            return AccessOrigin(
+                kind="cloudfront", name="CloudFront's addresses", ports=ports, via=via
+            )
         if resource.type == "aws_ec2_managed_prefix_list" and resource.mode == "managed":
             cidrs = [str(e["cidr"]) for e in blocks(reader.known(resource, "entry")) if "cidr" in e]
             if cidrs:
                 return address_origins(reader, cidrs, ports, address)[0]
-    return Origin(kind="unknown", name=f"prefix list {text}", ports=ports, via=via)
+    return AccessOrigin(kind="unknown", name=f"prefix list {text}", ports=ports, via=via)

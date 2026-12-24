@@ -8,12 +8,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { MAX_SNAPSHOT_BYTES, type Provider } from "@/lib/api/admin-source";
 import { useImportPricing, useRefreshPricing } from "@/lib/api/hooks/admin";
 import { cn } from "@/lib/cn";
+import { PRICED_PROVIDERS, providerLabel } from "@/lib/providers";
 
-const PROVIDERS: { id: Provider; name: string }[] = [
-  { id: "aws", name: "AWS" },
-  { id: "azure", name: "Azure" },
-  { id: "gcp", name: "Google Cloud" },
-];
+const PROVIDERS = PRICED_PROVIDERS.map((id) => ({ id, name: providerLabel(id) }));
 
 const rows = new Intl.NumberFormat("en-US");
 
@@ -21,7 +18,7 @@ const rows = new Intl.NumberFormat("en-US");
 export function RefreshForm() {
   const refresh = useRefreshPricing();
   const client = useQueryClient();
-  const [chosen, setChosen] = useState<Provider[]>(["aws", "azure", "gcp"]);
+  const [chosen, setChosen] = useState<Provider[]>(PRICED_PROVIDERS);
   const [force, setForce] = useState(false);
   const submit = (e: { preventDefault: () => void }) => {
     e.preventDefault();

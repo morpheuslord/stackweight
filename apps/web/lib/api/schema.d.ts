@@ -1012,8 +1012,31 @@ export interface paths {
         /**
          * Get the diagram view
          * @description Return resources with states and security groups, edges, groups and hulls.
+         *
+         *     Services that the load definitions name are drawn too: those of
+         *     ``definition_set_version_id``, or of the project's definitions without it.
          */
         get: operations["graph_api_v1_scans__scan_id__graph_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the access map
+         * @description Return who can reach each resource, what each role may do and what is worth a look.
+         */
+        get: operations["access_api_v1_scans__scan_id__access_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1880,6 +1903,52 @@ export interface components {
             session?: components["schemas"]["SessionOut"] | null;
         };
         /**
+         * AccessMap
+         * @description The access map of a stack: reach by address, permissions and findings.
+         */
+        AccessMap: {
+            /**
+             * Reach
+             * @default []
+             */
+            reach: components["schemas"]["Reach"][];
+            /**
+             * Permissions
+             * @default []
+             */
+            permissions: components["schemas"]["RolePermission"][];
+            /**
+             * Findings
+             * @default []
+             */
+            findings: components["schemas"]["Finding"][];
+        };
+        /**
+         * AccessOrigin
+         * @description Who a rule lets in.
+         *
+         *     Attributes:
+         *         kind: ``internet`` (any address), ``cloudflare`` or ``cloudfront`` (only that network's
+         *             published addresses), ``addresses`` (named public addresses), ``network``
+         *             (private addresses), ``group`` (members of a security group), ``service`` (a named
+         *             cloud service) or ``unknown``.
+         *         name: The addresses, the group's address in the stack, or why it is not known.
+         *         ports: The ports, such as ``443``, ``8080-8090`` or ``all``.
+         *         via: The address of the rule or group that says so.
+         */
+        AccessOrigin: {
+            kind: components["schemas"]["OriginKind"];
+            /** Name */
+            name?: string | null;
+            /**
+             * Ports
+             * @default all
+             */
+            ports: string;
+            /** Via */
+            via?: string | null;
+        };
+        /**
          * AgentKeyCreatedOut
          * @description A new key. ``token`` is shown only in this response; store it now.
          */
@@ -2561,11 +2630,7 @@ export interface components {
          * @description What one snapshot holds, by service and by region.
          */
         CoverageOut: {
-            /**
-             * Provider
-             * @enum {string}
-             */
-            provider: "aws" | "azure" | "gcp";
+            provider: components["schemas"]["PricedProvider"];
             /**
              * Snapshot Id
              * Format: uuid
@@ -2982,6 +3047,11 @@ export interface components {
             estimate: components["schemas"]["Estimate"];
             load: components["schemas"]["LoadResult"] | null;
             sweep: components["schemas"]["Sweep"] | null;
+            /**
+             * Access
+             * @default []
+             */
+            access: components["schemas"]["PathCheck"][];
             /** Notes */
             notes: string[];
             /** @default not_requested */
@@ -3072,6 +3142,31 @@ export interface components {
             url?: string | null;
             /** Retrieved */
             retrieved?: string | null;
+        };
+        /**
+         * Finding
+         * @description Something in the rules worth a look, in plain words.
+         */
+        Finding: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "origin_open" | "admin_port_open" | "database_open" | "wildcard_permission" | "path_not_allowed" | "no_way_out";
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "warning" | "info";
+            /** Address */
+            address: string;
+            /** Message */
+            message: string;
+            /**
+             * Related
+             * @default []
+             */
+            related: string[];
         };
         /**
          * Flow
@@ -3757,6 +3852,8 @@ export interface components {
             /** Line */
             line?: number | null;
         };
+        /** @enum {string} */
+        OriginKind: "internet" | "cloudflare" | "cloudfront" | "addresses" | "network" | "group" | "service" | "unknown";
         PairDict_DemandFigure_: {
             [key: string]: components["schemas"]["DemandFigure"];
         };
@@ -3811,6 +3908,31 @@ export interface components {
         PasswordResetRequestOut: {
             /** Detail */
             detail: string;
+        };
+        /**
+         * PathCheck
+         * @description Whether the rules let one resource use another.
+         *
+         *     Attributes:
+         *         source: The caller.
+         *         target: What it calls.
+         *         network: Whether a network rule lets the connection through; ``None`` when no network
+         *             rule applies, as for a service reached over its own API.
+         *         permission: Whether a policy allows the call; ``None`` when the service does not ask
+         *             for one.
+         *         reason: Why the answer is ``no`` or ``unknown``.
+         */
+        PathCheck: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Network */
+            network?: ("yes" | "no" | "unknown") | null;
+            /** Permission */
+            permission?: ("yes" | "no" | "unknown") | null;
+            /** Reason */
+            reason?: string | null;
         };
         /**
          * Permission
@@ -3917,6 +4039,8 @@ export interface components {
          * @enum {string}
          */
         PriceTerm: "on_demand" | "reserved" | "savings_plan" | "spot";
+        /** @enum {string} */
+        PricedProvider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash";
         /**
          * PricingAdjustments
          * @description A project's pricing settings.
@@ -4153,11 +4277,9 @@ export interface components {
          * @description One provider's snapshots.
          */
         ProviderLibraryOut: {
-            /**
-             * Provider
-             * @enum {string}
-             */
-            provider: "aws" | "azure" | "gcp";
+            provider: components["schemas"]["PricedProvider"];
+            /** Label */
+            label: string;
             /** Source */
             source: string;
             /** Configured */
@@ -4180,11 +4302,7 @@ export interface components {
          * @description The prices one provider is answered from, and the latest load attempt.
          */
         ProviderStatusOut: {
-            /**
-             * Provider
-             * @enum {string}
-             */
-            provider: "aws" | "azure" | "gcp";
+            provider: components["schemas"]["PricedProvider"];
             active: components["schemas"]["SnapshotOut"] | null;
             latest: components["schemas"]["SnapshotOut"] | null;
         };
@@ -4197,12 +4315,43 @@ export interface components {
             job_ids: string[];
         };
         /**
+         * Reach
+         * @description How far a resource can be reached from.
+         *
+         *     Attributes:
+         *         address: The resource.
+         *         level: The widest origin that can really connect. A resource without a public address
+         *             is at most ``network``, whatever its rules say.
+         *         public_address: Whether it has a public address or endpoint; ``None`` when not known.
+         *         origins: What its rules let in.
+         *         front: Addresses of what stands in front of it (a proxied DNS record, a CDN).
+         */
+        Reach: {
+            /** Address */
+            address: string;
+            level: components["schemas"]["ReachLevel"];
+            /** Public Address */
+            public_address?: boolean | null;
+            /**
+             * Origins
+             * @default []
+             */
+            origins: components["schemas"]["AccessOrigin"][];
+            /**
+             * Front
+             * @default []
+             */
+            front: string[];
+        };
+        /** @enum {string} */
+        ReachLevel: "internet" | "cloudflare" | "cloudfront" | "addresses" | "network" | "closed" | "unknown";
+        /**
          * RefreshIn
          * @description Which providers to refresh. ``force`` skips the row count check.
          */
         RefreshIn: {
             /** Providers */
-            providers?: ("aws" | "azure" | "gcp")[];
+            providers?: components["schemas"]["PricedProvider"][];
             /**
              * Force
              * @default false
@@ -4380,6 +4529,51 @@ export interface components {
          */
         RoleIn: {
             role: components["schemas"]["OrgRole"];
+        };
+        /**
+         * RolePermission
+         * @description What a compute resource may do through its role.
+         *
+         *     Attributes:
+         *         holder: The compute resource.
+         *         role: The role, service account or binding that gives it.
+         *         effect: ``allow`` or ``deny``.
+         *         actions: Actions as the policy names them, such as ``s3:GetObject``.
+         *         targets: Resources of the stack the statement covers.
+         *         resource: The resource text of the statement when it is not a resource of the stack.
+         *         known: ``False`` when the policy's text could not be read; ``actions`` is then empty.
+         *         policy: Where the statement comes from.
+         */
+        RolePermission: {
+            /** Holder */
+            holder: string;
+            /** Role */
+            role: string;
+            /**
+             * Effect
+             * @default allow
+             * @enum {string}
+             */
+            effect: "allow" | "deny";
+            /**
+             * Actions
+             * @default []
+             */
+            actions: string[];
+            /**
+             * Targets
+             * @default []
+             */
+            targets: string[];
+            /** Resource */
+            resource?: string | null;
+            /**
+             * Known
+             * @default true
+             */
+            known: boolean;
+            /** Policy */
+            policy?: string | null;
         };
         /**
          * RoutingResult
@@ -4787,6 +4981,10 @@ export interface components {
             forced: boolean;
             /** Services */
             services: number;
+            /** Problems */
+            problems: string[];
+            /** Kept Rows */
+            kept_rows: number;
             /** Estimated Bytes */
             estimated_bytes: number | null;
         };
@@ -4968,6 +5166,11 @@ export interface components {
             estimate: components["schemas"]["Estimate"];
             load: components["schemas"]["LoadResult"] | null;
             sweep: components["schemas"]["Sweep"] | null;
+            /**
+             * Access
+             * @default []
+             */
+            access: components["schemas"]["PathCheck"][];
             /** Notes */
             notes: string[];
             /**
@@ -5233,7 +5436,7 @@ export interface components {
             warnings: components["schemas"]["StackWarning"][];
         };
         /** @enum {string} */
-        UnpricedCode: "prices_not_downloaded" | "price_download_running" | "region_not_downloaded" | "no_price_in_region" | "usage_not_set" | "value_unknown" | "region_unknown" | "not_in_catalog" | "provider_needs_key" | "cannot_compute";
+        UnpricedCode: "prices_not_downloaded" | "price_not_published" | "price_download_running" | "region_not_downloaded" | "no_price_in_region" | "usage_not_set" | "value_unknown" | "region_unknown" | "not_in_catalog" | "provider_needs_key" | "cannot_compute";
         /**
          * UnpricedNote
          * @description Why one unpriced line item, or one unpriced resource without items, has no price.
@@ -8707,7 +8910,9 @@ export interface operations {
     };
     graph_api_v1_scans__scan_id__graph_get: {
         parameters: {
-            query?: never;
+            query?: {
+                definition_set_version_id?: string | null;
+            };
             header?: never;
             path: {
                 scan_id: string;
@@ -8723,6 +8928,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GraphView"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    access_api_v1_scans__scan_id__access_get: {
+        parameters: {
+            query?: {
+                definition_set_version_id?: string | null;
+            };
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessMap"];
                 };
             };
             /** @description Not signed in, or the credentials are not valid */
@@ -10213,7 +10478,7 @@ export interface operations {
     catalog_options_api_v1_catalog_options_get: {
         parameters: {
             query: {
-                provider: "aws" | "azure" | "gcp";
+                provider: components["schemas"]["ProviderName"];
                 type: string;
                 attribute: string;
                 region?: string | null;
@@ -10465,7 +10730,7 @@ export interface operations {
     coverage_api_v1_pricing_coverage_get: {
         parameters: {
             query: {
-                provider: "aws" | "azure" | "gcp";
+                provider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash";
                 /** @description Defaults to the active snapshot. */
                 snapshot_id?: string | null;
             };
@@ -10516,7 +10781,7 @@ export interface operations {
     search_api_v1_pricing_search_get: {
         parameters: {
             query: {
-                provider: "aws" | "azure" | "gcp";
+                provider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash";
                 /** @description Defaults to the active snapshot. */
                 snapshot_id?: string | null;
                 service?: string | null;
@@ -10580,7 +10845,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                provider: "aws" | "azure" | "gcp";
+                provider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash";
                 sku: string;
             };
             cookie?: never;

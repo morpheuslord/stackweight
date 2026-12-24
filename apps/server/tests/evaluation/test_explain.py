@@ -16,6 +16,10 @@ PRICED = PriceStatus(active=frozenset({"aws", "azure"}))
         ("azurerm_linux_virtual_machine.vm", "azure"),
         ("google_compute_instance.vm", "gcp"),
         ("adjustment.aws", "aws"),
+        ("cloudflare_zone.shop", "cloudflare"),
+        ("mongodbatlas_advanced_cluster.catalogue", "mongodbatlas"),
+        ("adjustment.vercel", "vercel"),
+        ("service.payments", "outside"),
         ("something.else", None),
     ],
 )
@@ -141,3 +145,23 @@ def test_explain_covers_items_and_resources_without_items() -> None:
         ("aws_instance.a", "instance_hours", "no_price_in_region"),
         ("aws_thing.b", None, "not_in_catalog"),
     ]
+
+
+def test_a_price_nobody_publishes_says_where_to_give_it() -> None:
+    reason = "not_published: there is no published price to read"
+    outside = explain_reason(reason, "service.payments", PRICED)
+    assert outside is not None and outside.code == "price_not_published"
+    assert "monthly fee" in outside.message
+    known = explain_reason(reason, "rediscloud_subscription.cache", PRICED)
+    assert known is not None and known.message.startswith("Redis Cloud publishes no price")
+    on_request = explain_reason(reason, "cloudflare_zone.shop", PRICED)
+    assert on_request is not None and "only on request" in on_request.message
+
+
+def test_a_service_that_stands_for_a_platform_names_that_platform() -> None:
+    reason = "price_not_found: Supabase {price=pro_plan} in global"
+    note = explain_reason(reason, "service.db", PRICED)
+    assert note is not None and note.code == "prices_not_downloaded"
+    assert note.message == "Supabase prices have not been downloaded yet."
+    pulled = explain_reason(reason, "service.db", PriceStatus(active=frozenset({"supabase"})))
+    assert pulled is not None and pulled.message == "Supabase lists no price for this."

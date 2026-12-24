@@ -5,6 +5,7 @@ from server_support.actors import client_for, make_actor, services
 from server_support.scans import queued
 from sqlalchemy import select
 
+from stackweight.providers import PRICED_PROVIDERS
 from stackweight_server.db.models import AuditEvent
 from stackweight_server.db.models.enums import SnapshotSource
 from stackweight_server.repositories.pricing import PriceRepository
@@ -73,7 +74,7 @@ async def test_status_lists_each_provider(app: FastAPI) -> None:
         response = await http.get("/api/v1/pricing/status")
     assert response.status_code == 200
     by_provider = {p["provider"]: p for p in response.json()}
-    assert set(by_provider) == {"aws", "azure", "gcp"}
+    assert set(by_provider) == set(PRICED_PROVIDERS)
     assert by_provider["aws"]["active"]["id"] == str(snapshot.id)
     assert by_provider["aws"]["latest"]["status"] == "building"
     assert by_provider["gcp"]["active"] is None

@@ -13,6 +13,9 @@ A load runs in this order:
    ``superseded``. Its ``meta`` records the rows per service and per service and region,
    which the Admin > Prices page shows. Readers see either the old prices or the new
    ones, never a mix.
+   Prices read from published pages are few and each one is found on its own, so a page that
+   changes can lose one price of many. Such a price keeps its last known row, with the date
+   it was read, and the problem is recorded in ``meta``.
 5. Snapshots beyond ``keep`` for the provider are deleted with their rows.
 6. After the commit the table is analysed, so the planner knows about the new rows.
 
@@ -37,6 +40,7 @@ import structlog
 from psycopg.types.json import Jsonb
 
 from stackweight.pricing.fetchers.base import PriceFetcher, PriceRow
+from stackweight.pricing.fetchers.pages import PageFetcher, UnreadPrice
 from stackweight.pricing.snapshot_file import read_snapshot
 from stackweight_server.db.base import new_id
 from stackweight_server.pricing.catalog_services import catalog_services
@@ -53,6 +57,8 @@ __all__ = [
 _log = structlog.get_logger(__name__)
 
 BATCH_SIZE: Final = 10_000
+MAX_PROBLEMS: Final = 50
+"""Most unread prices described in a snapshot's ``meta``."""
 MAX_ROW_DROP: Final = Decimal("0.2")
 """Largest fraction of a service's rows a refresh may lose without ``force``."""
 _COLUMNS: Final = (
@@ -161,7 +167,8 @@ class SnapshotService:
         """
         meta = {"services": sorted(services), "regions": sorted(regions) if regions else None}
         rows = fetcher.fetch(services, regions)
-        return self._load(provider, "fetch", rows, meta, force=force)
+        pages = fetcher if isinstance(fetcher, PageFetcher) else None
+        return self._load(provider, "fetch", rows, meta, force=force, pages=pages)
 
     def import_file(self, path: Path, *, force: bool = False) -> SnapshotResult:
         """Import a snapshot file written by ``stackweight pricing snapshot``.
@@ -186,6 +193,7 @@ class SnapshotService:
         meta: dict[str, Any],
         *,
         force: bool,
+        pages: PageFetcher | None = None,
     ) -> SnapshotResult:
         snapshot_id = new_id()
         with self._connect() as conn:
@@ -198,6 +206,10 @@ class SnapshotService:
             try:
                 regions: Counter[tuple[str, str]] = Counter()
                 counts = self._copy(conn, snapshot_id, provider, rows, regions)
+                if pages is not None:
+                    kept = self._last_known(conn, provider, pages.unread)
+                    counts += self._copy(conn, snapshot_id, provider, kept, regions)
+                    self._note_problems(conn, snapshot_id, pages.problems, len(kept))
                 previous = self._active_counts(conn, provider)
                 problems = [] if force else row_count_problems(previous, counts)
                 if problems:
@@ -258,6 +270,51 @@ class SnapshotService:
                     counts[row.service] += 1
                     by_region[row.service, row.region] += 1
         return counts
+
+    @staticmethod
+    def _last_known(
+        conn: psycopg.Connection[Any], provider: str, unread: Iterable[UnreadPrice]
+    ) -> list[PriceRow]:
+        """Return the active snapshot's rows of prices that could not be read this time."""
+        rows: list[PriceRow] = []
+        for price in unread:
+            found = conn.execute(
+                "SELECT p.sku, p.unit, p.usd_per_unit, p.tier_start, p.tier_end, p.term, "
+                "p.attributes, p.effective_from FROM prices p JOIN price_snapshots s "
+                "ON s.id = p.snapshot_id WHERE s.status = 'active' AND p.provider = %s "
+                "AND p.service = %s AND p.region = %s AND p.attributes ->> 'source' = %s "
+                "AND p.attributes ->> 'price' = %s ORDER BY p.sku",
+                [provider, price.service, price.region, price.source, price.sku],
+            ).fetchall()
+            for sku, unit, usd, start, end, term, attributes, read_on in found:
+                rows.append(
+                    PriceRow(
+                        provider=provider,
+                        service=price.service,
+                        sku=sku,
+                        region=price.region,
+                        unit=unit,
+                        usd_per_unit=usd,
+                        tier_start=start,
+                        tier_end=end,
+                        term=term,
+                        attributes=attributes,
+                        effective_from=read_on,
+                    )
+                )
+        return rows
+
+    @staticmethod
+    def _note_problems(
+        conn: psycopg.Connection[Any], snapshot_id: uuid.UUID, problems: list[str], kept: int
+    ) -> None:
+        conn.execute(
+            "UPDATE price_snapshots SET meta = meta || %s WHERE id = %s",
+            [
+                Jsonb({"problems": [p[:300] for p in problems[:MAX_PROBLEMS]], "kept": kept}),
+                snapshot_id,
+            ],
+        )
 
     @staticmethod
     def _analyze(conn: psycopg.Connection[Any]) -> None:

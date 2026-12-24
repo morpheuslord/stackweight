@@ -7,6 +7,7 @@ import { MOCK_MODE } from "../env";
 import { MOCK_PRICE_ROWS, MOCK_SNAPSHOTS, mockCoverage, mockLibrary } from "../mocks/prices";
 import { unwrap, type ApiClient } from "./client";
 import { delay, problem } from "./mock-account";
+import { providerLabel, type PricedProvider } from "../providers";
 import type { Schema } from "./paths";
 import { sideClient } from "./side-client";
 
@@ -18,7 +19,7 @@ export type PriceRow = Schema<"PriceRowOut">;
 export type PriceSearchPage = Schema<"PriceSearchOut">;
 export type PriceRows = Schema<"PriceRowsOut">;
 export type PriceTerm = PriceRow["term"];
-export type PriceProvider = "aws" | "azure" | "gcp";
+export type PriceProvider = PricedProvider;
 
 export interface PriceSearch {
   provider: PriceProvider;
@@ -74,12 +75,8 @@ export function createHttpPricesSource(base: () => ApiClient): PricesSource {
   };
 }
 
-const snapshotOf = (provider: string) =>
-  provider === "aws"
-    ? MOCK_SNAPSHOTS.aws
-    : provider === "azure"
-      ? MOCK_SNAPSHOTS.azure
-      : MOCK_SNAPSHOTS.gcp;
+const snapshotOf = (provider: PriceProvider) =>
+  mockLibrary().providers.find((p) => p.provider === provider)?.active?.id ?? MOCK_SNAPSHOTS.aws;
 
 /** The cursor mock mode hands out: the index of the next row, as text. */
 function mockSearch(filter: PriceSearch): PriceSearchPage {
@@ -120,7 +117,9 @@ export function createMockPricesSource(): PricesSource {
       const found = mockCoverage(provider);
       return found
         ? delay(found)
-        : Promise.reject(problem(404, "Not Found", `There are no active ${provider} prices yet.`));
+        : Promise.reject(
+            problem(404, "Not Found", `There are no active ${providerLabel(provider)} prices yet.`),
+          );
     },
     search: async (filter) => {
       await delay(null);
@@ -146,6 +145,8 @@ export function createMockPricesSource(): PricesSource {
         stalled: _s,
         forced: _g,
         services: _v,
+        problems: _p,
+        kept_rows: _k,
         estimated_bytes: _e,
         ...snapshot
       } = active;

@@ -10,14 +10,19 @@ from __future__ import annotations
 import contextlib
 import time
 from collections.abc import Callable
-from typing import Final
 
 import dramatiq
 import httpx
 import structlog
 
-from stackweight.pricing.fetchers import AwsBulkFetcher, AzureRetailFetcher, GcpCatalogFetcher
+from stackweight.pricing.fetchers import (
+    AwsBulkFetcher,
+    AzureRetailFetcher,
+    GcpCatalogFetcher,
+    PageFetcher,
+)
 from stackweight.pricing.fetchers.base import PriceFetcher, build_client
+from stackweight.providers import PRICED_PROVIDERS
 from stackweight_server.jobs.broker import PRICING_QUEUE, PRICING_TIME_LIMIT_MS, JobQueue
 from stackweight_server.jobs.runtime import builtin_catalog
 from stackweight_server.pricing.snapshot_service import (
@@ -29,8 +34,6 @@ from stackweight_server.pricing.snapshot_service import (
 from stackweight_server.settings import Settings
 
 _log = structlog.get_logger(__name__)
-
-PROVIDERS: Final = ("aws", "azure", "gcp")
 
 type FetcherFactory = Callable[[str, Settings, httpx.Client], PriceFetcher]
 
@@ -54,6 +57,8 @@ def build_fetcher(provider: str, settings: Settings, client: httpx.Client) -> Pr
             msg = "GCP prices need GCP_PRICING_API_KEY"
             raise PricingNotConfigured(msg)
         return GcpCatalogFetcher(client, settings.gcp_pricing_api_key.get_secret_value())
+    if provider in PRICED_PROVIDERS:
+        return PageFetcher(provider, builtin_catalog().price_pages(provider), client)
     msg = f"unknown provider {provider[:20]!r}"
     raise PricingNotConfigured(msg)
 

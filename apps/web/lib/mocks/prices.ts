@@ -4,6 +4,7 @@
  * (AWS Price List, Azure Retail Prices and Google Cloud Billing Catalog), with the SKUs the
  * mock estimate's line items name.
  */
+import { PRICED_PROVIDERS, providerLabel, type PricedProvider } from "../providers";
 import type {
   PriceCoverage,
   PriceLibrary,
@@ -476,7 +477,9 @@ function snap(
       ? "AWS Price List bulk files"
       : provider === "azure"
         ? "Azure Retail Prices API"
-        : "Google Cloud Billing Catalog API";
+        : provider === "gcp"
+          ? "Google Cloud Billing Catalog API"
+          : "Published pricing pages";
   return {
     id,
     provider,
@@ -490,11 +493,39 @@ function snap(
     failure: null,
     stalled: false,
     forced: false,
-    services: status === "failed" ? 0 : provider === "aws" ? 21 : provider === "azure" ? 14 : 9,
+    problems: [],
+    kept_rows: 0,
+    services:
+      status === "failed"
+        ? 0
+        : provider === "aws"
+          ? 21
+          : provider === "azure"
+            ? 14
+            : provider === "gcp"
+              ? 9
+              : 1,
     estimated_bytes: status === "building" ? null : Math.round(rows * 1210),
     ...extra,
   };
 }
+
+/** Prices read from each platform's pages, and the ones a page no longer gave. */
+const PLATFORM_ROWS: [PricedProvider, number, string[]][] = [
+  ["cloudflare", 23, []],
+  ["vercel", 43, []],
+  ["netlify", 6, []],
+  ["supabase", 19, []],
+  ["neon", 5, []],
+  ["mongodbatlas", 20, []],
+  [
+    "upstash",
+    17,
+    [
+      "https://upstash.com/pricing/redis storage: the page no longer says 'Storage: {amount} per GB'",
+    ],
+  ],
+];
 
 const pulling = new Set<string>();
 
@@ -522,7 +553,7 @@ export function mockLibrary(): PriceLibrary {
     pulling.has(provider)
       ? snap(
           provider,
-          `0193e8b0-4c2d-7e6f-b3a1-9c8d7e6f5a0${String(["aws", "azure", "gcp"].indexOf(provider))}`,
+          `0193e8b0-4c2d-7e6f-b3a1-9c8d7e6f5a0${String((PRICED_PROVIDERS as string[]).indexOf(provider))}`,
           "building",
           "2026-12-19T10:52:00Z",
           0,
@@ -532,6 +563,7 @@ export function mockLibrary(): PriceLibrary {
     providers: [
       {
         provider: "aws",
+        label: "AWS",
         source: "AWS Price List bulk files",
         configured: true,
         not_configured: null,
@@ -543,6 +575,7 @@ export function mockLibrary(): PriceLibrary {
       },
       {
         provider: "azure",
+        label: "Azure",
         source: "Azure Retail Prices API",
         configured: true,
         not_configured: null,
@@ -554,6 +587,7 @@ export function mockLibrary(): PriceLibrary {
       },
       {
         provider: "gcp",
+        label: "Google Cloud",
         source: "Google Cloud Billing Catalog API",
         configured: true,
         not_configured: null,
@@ -563,6 +597,25 @@ export function mockLibrary(): PriceLibrary {
         snapshots: [gcpFailed, gcp],
         estimated_bytes: 96_220 * 1210,
       },
+      ...PLATFORM_ROWS.map(([provider, rows, problems], i) => {
+        const id = `0193e4a1-7b2c-7d40-8e55-1f2a3b4c5d${String(60 + i)}`;
+        const active = snap(provider, id, "active", "2026-12-19T02:00:07Z", rows, {
+          problems,
+          kept_rows: problems.length,
+        });
+        return {
+          provider,
+          label: providerLabel(provider),
+          source: "Published pricing pages",
+          configured: true,
+          not_configured: null,
+          regions_limit: null,
+          active,
+          running: running(provider),
+          snapshots: [active],
+          estimated_bytes: rows * 1210,
+        };
+      }),
     ],
     schedule: {
       cron: "0 2 * * *",
@@ -632,12 +685,14 @@ export function mockCoverage(provider: PriceProvider): PriceCoverage | null {
             ["Azure Database for PostgreSQL", 96_402, 58],
             ["Load Balancer", 1_240, 60],
           ]
-        : [
-            ["Compute Engine", 71_406, 40],
-            ["Cloud Storage", 9_810, 40],
-            ["Cloud SQL", 12_604, 39],
-            ["Networking", 2_400, 40],
-          ];
+        : provider !== "gcp"
+          ? [[providerLabel(provider), active.row_count, 1]]
+          : [
+              ["Compute Engine", 71_406, 40],
+              ["Cloud Storage", 9_810, 40],
+              ["Cloud SQL", 12_604, 39],
+              ["Networking", 2_400, 40],
+            ];
   const regions =
     provider === "aws"
       ? AWS_REGIONS

@@ -11,6 +11,7 @@ from psycopg.types.json import Jsonb
 from pydantic import SecretStr
 
 from stackweight.catalog import Catalog
+from stackweight.providers import CLOUDS, PRICED_PROVIDERS
 from stackweight_server.jobs.broker import PRICING_QUEUE, JobQueue
 from stackweight_server.jobs.scheduler import (
     BUILDING_GRACE,
@@ -25,16 +26,20 @@ from stackweight_server.jobs.scheduler import (
 from stackweight_server.pricing.catalog_services import catalog_services
 from stackweight_server.settings import Settings
 
+PLATFORMS = [p for p in PRICED_PROVIDERS if p not in CLOUDS]
+WITHOUT_KEY = ["aws", "azure", *PLATFORMS]
+
+
+def _refreshes(providers: list[str]) -> list[tuple[str, tuple[object, ...]]]:
+    return [("refresh_prices", (p, False)) for p in providers]
+
 
 def test_scheduler_enqueues_only(settings: Settings) -> None:
     broker = StubBroker()
     queue = JobQueue(broker)
     enqueue_refreshes(settings, queue)
     pending = [dramatiq.Message.decode(m) for m in list(broker.queues[PRICING_QUEUE].queue)]
-    assert [(m.actor_name, m.args) for m in pending] == [
-        ("refresh_prices", ("aws", False)),
-        ("refresh_prices", ("azure", False)),
-    ]
+    assert [(m.actor_name, m.args) for m in pending] == _refreshes(WITHOUT_KEY)
     code = (
         "import sys, stackweight_server.jobs.scheduler\n"
         "print(sorted(m for m in sys.modules if 'fetchers' in m or 'pricing_job' in m))"
@@ -46,9 +51,9 @@ def test_scheduler_enqueues_only(settings: Settings) -> None:
 
 
 def test_gcp_scheduled_only_with_key(settings: Settings) -> None:
-    assert scheduled_providers(settings) == ["aws", "azure"]
+    assert scheduled_providers(settings) == WITHOUT_KEY
     keyed = settings.model_copy(update={"gcp_pricing_api_key": SecretStr("k")})
-    assert scheduled_providers(keyed) == ["aws", "azure", "gcp"]
+    assert scheduled_providers(keyed) == list(PRICED_PROVIDERS)
 
 
 def test_build_scheduler_uses_cron(settings: Settings) -> None:
@@ -78,11 +83,8 @@ def _snapshot(conn: psycopg.Connection[Any], provider: str, status: str, started
 def test_fresh_install_queues_a_refresh_for_every_provider(settings: Settings) -> None:
     broker = StubBroker()
     queued = enqueue_missing_prices(settings, JobQueue(broker))
-    assert queued == ["aws", "azure"]
-    assert _queued(broker) == [
-        ("refresh_prices", ("aws", False)),
-        ("refresh_prices", ("azure", False)),
-    ]
+    assert queued == WITHOUT_KEY
+    assert _queued(broker) == _refreshes(WITHOUT_KEY)
 
 
 def test_providers_with_prices_or_a_recent_build_are_skipped(settings: Settings) -> None:
@@ -90,9 +92,10 @@ def test_providers_with_prices_or_a_recent_build_are_skipped(settings: Settings)
     with psycopg.connect(settings.database_url_sync, autocommit=True) as conn:
         _snapshot(conn, "aws", "active", now - timedelta(days=3))
         _snapshot(conn, "azure", "building", now - timedelta(minutes=20))
-        assert providers_without_prices(settings, conn, now) == []
+        assert providers_without_prices(settings, conn, now) == PLATFORMS
         # A build that started long ago died with its worker, so azure is fetched again.
-        assert providers_without_prices(settings, conn, now + BUILDING_GRACE) == ["azure"]
+        later = providers_without_prices(settings, conn, now + BUILDING_GRACE)
+        assert later == ["azure", *PLATFORMS]
 
 
 def test_unreachable_database_queues_nothing(settings: Settings) -> None:
@@ -126,8 +129,8 @@ def test_providers_with_prices_get_their_baselines_repriced(settings: Settings) 
     with psycopg.connect(settings.database_url_sync, autocommit=True) as conn:
         _download(conn, "aws", sorted(catalog_services(catalog, "aws")))
     broker = StubBroker()
-    assert enqueue_missing_prices(settings, JobQueue(broker), catalog=catalog) == ["azure"]
-    assert _queued(broker) == [("refresh_prices", ("azure", False))]
+    assert enqueue_missing_prices(settings, JobQueue(broker), catalog=catalog) == WITHOUT_KEY[1:]
+    assert _queued(broker) == _refreshes(WITHOUT_KEY[1:])
     assert _delayed(broker) == [("reprice_baselines", ("aws",))]
 
 
@@ -138,5 +141,5 @@ def test_a_download_missing_a_catalog_service_is_refreshed(settings: Settings) -
         _snapshot(conn, "azure", "active", datetime.now(UTC))  # imported: no service list
         assert providers_missing_services(settings, conn, catalog) == ["aws"]
     broker = StubBroker()
-    assert enqueue_missing_prices(settings, JobQueue(broker), catalog=catalog) == ["aws"]
-    assert _queued(broker) == [("refresh_prices", ("aws", False))]
+    refreshed = enqueue_missing_prices(settings, JobQueue(broker), catalog=catalog)
+    assert sorted(refreshed) == sorted(["aws", *PLATFORMS])

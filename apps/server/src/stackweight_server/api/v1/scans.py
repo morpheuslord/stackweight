@@ -12,6 +12,7 @@ from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from stackweight.access import AccessMap
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.projects import TopBottleneckOut
 from stackweight_server.api.v1.schemas import StrictModel
@@ -363,9 +364,27 @@ async def events(scan_id: uuid.UUID, ctx: Context) -> StreamingResponse:
 
 
 @router.get("/scans/{scan_id}/graph", summary="Get the diagram view")
-async def graph(scan_id: uuid.UUID, ctx: Context) -> GraphView:
-    """Return resources with states and security groups, edges, groups and hulls."""
-    return await EvaluationService(ctx).graph(scan_id)
+async def graph(
+    scan_id: uuid.UUID,
+    ctx: Context,
+    definition_set_version_id: Annotated[uuid.UUID | None, Query()] = None,
+) -> GraphView:
+    """Return resources with states and security groups, edges, groups and hulls.
+
+    Services that the load definitions name are drawn too: those of
+    ``definition_set_version_id``, or of the project's definitions without it.
+    """
+    return await EvaluationService(ctx).graph(scan_id, definition_set_version_id)
+
+
+@router.get("/scans/{scan_id}/access", summary="Get the access map")
+async def access(
+    scan_id: uuid.UUID,
+    ctx: Context,
+    definition_set_version_id: Annotated[uuid.UUID | None, Query()] = None,
+) -> AccessMap:
+    """Return who can reach each resource, what each role may do and what is worth a look."""
+    return await EvaluationService(ctx).access(scan_id, definition_set_version_id)
 
 
 @router.get("/scans/{scan_id}/unknowns", summary="List unknown values")

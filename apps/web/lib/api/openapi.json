@@ -4420,7 +4420,7 @@
           "scans"
         ],
         "summary": "Get the diagram view",
-        "description": "Return resources with states and security groups, edges, groups and hulls.",
+        "description": "Return resources with states and security groups, edges, groups and hulls.\n\nServices that the load definitions name are drawn too: those of\n``definition_set_version_id``, or of the project's definitions without it.",
         "operationId": "graph_api_v1_scans__scan_id__graph_get",
         "parameters": [
           {
@@ -4432,6 +4432,23 @@
               "format": "uuid",
               "title": "Scan Id"
             }
+          },
+          {
+            "name": "definition_set_version_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Definition Set Version Id"
+            }
           }
         ],
         "responses": {
@@ -4441,6 +4458,97 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GraphView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scans/{scan_id}/access": {
+      "get": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Get the access map",
+        "description": "Return who can reach each resource, what each role may do and what is worth a look.",
+        "operationId": "access_api_v1_scans__scan_id__access_get",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scan Id"
+            }
+          },
+          {
+            "name": "definition_set_version_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Definition Set Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessMap"
                 }
               }
             }
@@ -6490,13 +6598,7 @@
             "in": "query",
             "required": true,
             "schema": {
-              "enum": [
-                "aws",
-                "azure",
-                "gcp"
-              ],
-              "type": "string",
-              "title": "Provider"
+              "$ref": "#/components/schemas/ProviderName"
             }
           },
           {
@@ -6848,7 +6950,14 @@
               "enum": [
                 "aws",
                 "azure",
-                "gcp"
+                "gcp",
+                "cloudflare",
+                "vercel",
+                "netlify",
+                "supabase",
+                "neon",
+                "mongodbatlas",
+                "upstash"
               ],
               "type": "string",
               "title": "Provider"
@@ -6935,7 +7044,14 @@
               "enum": [
                 "aws",
                 "azure",
-                "gcp"
+                "gcp",
+                "cloudflare",
+                "vercel",
+                "netlify",
+                "supabase",
+                "neon",
+                "mongodbatlas",
+                "upstash"
               ],
               "type": "string",
               "title": "Provider"
@@ -7137,7 +7253,14 @@
               "enum": [
                 "aws",
                 "azure",
-                "gcp"
+                "gcp",
+                "cloudflare",
+                "vercel",
+                "netlify",
+                "supabase",
+                "neon",
+                "mongodbatlas",
+                "upstash"
               ],
               "type": "string",
               "title": "Provider"
@@ -8320,6 +8443,79 @@
         ],
         "title": "AcceptOut",
         "description": "The organisation joined, and the new session when an account was created."
+      },
+      "AccessMap": {
+        "properties": {
+          "reach": {
+            "items": {
+              "$ref": "#/components/schemas/Reach"
+            },
+            "type": "array",
+            "title": "Reach",
+            "default": []
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/RolePermission"
+            },
+            "type": "array",
+            "title": "Permissions",
+            "default": []
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "type": "array",
+            "title": "Findings",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AccessMap",
+        "description": "The access map of a stack: reach by address, permissions and findings."
+      },
+      "AccessOrigin": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/OriginKind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "ports": {
+            "type": "string",
+            "title": "Ports",
+            "default": "all"
+          },
+          "via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Via"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "AccessOrigin",
+        "description": "Who a rule lets in.\n\nAttributes:\n    kind: ``internet`` (any address), ``cloudflare`` or ``cloudfront`` (only that network's\n        published addresses), ``addresses`` (named public addresses), ``network``\n        (private addresses), ``group`` (members of a security group), ``service`` (a named\n        cloud service) or ``unknown``.\n    name: The addresses, the group's address in the stack, or why it is not known.\n    ports: The ports, such as ``443``, ``8080-8090`` or ``all``.\n    via: The address of the rule or group that says so."
       },
       "AgentKeyCreatedOut": {
         "properties": {
@@ -10084,13 +10280,7 @@
       "CoverageOut": {
         "properties": {
           "provider": {
-            "type": "string",
-            "enum": [
-              "aws",
-              "azure",
-              "gcp"
-            ],
-            "title": "Provider"
+            "$ref": "#/components/schemas/PricedProvider"
           },
           "snapshot_id": {
             "type": "string",
@@ -10933,6 +11123,14 @@
               }
             ]
           },
+          "access": {
+            "items": {
+              "$ref": "#/components/schemas/PathCheck"
+            },
+            "type": "array",
+            "title": "Access",
+            "default": []
+          },
           "notes": {
             "items": {
               "type": "string"
@@ -11187,6 +11385,56 @@
         ],
         "title": "FigureSource",
         "description": "Where a capacity figure comes from: a benchmark entry, or a limit someone wrote down.\n\nAttributes:\n    title: The document or run, such as a page title or ``pgbench run on 2026-12-19``.\n    url: The document's address, when it has one.\n    retrieved: When the figure was read or measured; None for a limit in the definitions."
+      },
+      "Finding": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "origin_open",
+              "admin_port_open",
+              "database_open",
+              "wildcard_permission",
+              "path_not_allowed",
+              "no_way_out"
+            ],
+            "title": "Code"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "warning",
+              "info"
+            ],
+            "title": "Severity"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "related": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Related",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "severity",
+          "address",
+          "message"
+        ],
+        "title": "Finding",
+        "description": "Something in the rules worth a look, in plain words."
       },
       "Flow": {
         "properties": {
@@ -12643,6 +12891,19 @@
         "title": "Origin",
         "description": "A position in the stack's source files."
       },
+      "OriginKind": {
+        "type": "string",
+        "enum": [
+          "internet",
+          "cloudflare",
+          "cloudfront",
+          "addresses",
+          "network",
+          "group",
+          "service",
+          "unknown"
+        ]
+      },
       "PairDict_DemandFigure_": {
         "additionalProperties": {
           "$ref": "#/components/schemas/DemandFigure"
@@ -12760,6 +13021,69 @@
         ],
         "title": "PasswordResetRequestOut",
         "description": "The same answer for every address, whether or not it has an account."
+      },
+      "PathCheck": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "network": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "yes",
+                  "no",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network"
+          },
+          "permission": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "yes",
+                  "no",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permission"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "target"
+        ],
+        "title": "PathCheck",
+        "description": "Whether the rules let one resource use another.\n\nAttributes:\n    source: The caller.\n    target: What it calls.\n    network: Whether a network rule lets the connection through; ``None`` when no network\n        rule applies, as for a service reached over its own API.\n    permission: Whether a policy allows the call; ``None`` when the service does not ask\n        for one.\n    reason: Why the answer is ``no`` or ``unknown``."
       },
       "Permission": {
         "type": "string",
@@ -13035,6 +13359,21 @@
         "title": "PriceTerm",
         "description": "Purchase term of a price row."
       },
+      "PricedProvider": {
+        "type": "string",
+        "enum": [
+          "aws",
+          "azure",
+          "gcp",
+          "cloudflare",
+          "vercel",
+          "netlify",
+          "supabase",
+          "neon",
+          "mongodbatlas",
+          "upstash"
+        ]
+      },
       "PricingAdjustments-Input": {
         "properties": {
           "discount_pct": {
@@ -13306,11 +13645,7 @@
               "type": "string"
             },
             "propertyNames": {
-              "enum": [
-                "aws",
-                "azure",
-                "gcp"
-              ]
+              "$ref": "#/components/schemas/ProviderName"
             },
             "type": "object",
             "title": "Discounts"
@@ -13341,11 +13676,7 @@
               "pattern": "^[a-z][a-z0-9-]{1,39}$"
             },
             "propertyNames": {
-              "enum": [
-                "aws",
-                "azure",
-                "gcp"
-              ]
+              "$ref": "#/components/schemas/ProviderName"
             },
             "type": "object",
             "title": "Default Regions"
@@ -13426,13 +13757,11 @@
       "ProviderLibraryOut": {
         "properties": {
           "provider": {
+            "$ref": "#/components/schemas/PricedProvider"
+          },
+          "label": {
             "type": "string",
-            "enum": [
-              "aws",
-              "azure",
-              "gcp"
-            ],
-            "title": "Provider"
+            "title": "Label"
           },
           "source": {
             "type": "string",
@@ -13502,6 +13831,7 @@
         "type": "object",
         "required": [
           "provider",
+          "label",
           "source",
           "configured",
           "not_configured",
@@ -13536,13 +13866,7 @@
       "ProviderStatusOut": {
         "properties": {
           "provider": {
-            "type": "string",
-            "enum": [
-              "aws",
-              "azure",
-              "gcp"
-            ],
-            "title": "Provider"
+            "$ref": "#/components/schemas/PricedProvider"
           },
           "active": {
             "anyOf": [
@@ -13591,16 +13915,69 @@
         "title": "QueuedOut",
         "description": "Jobs sent to the pricing worker."
       },
+      "Reach": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "level": {
+            "$ref": "#/components/schemas/ReachLevel"
+          },
+          "public_address": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Address"
+          },
+          "origins": {
+            "items": {
+              "$ref": "#/components/schemas/AccessOrigin"
+            },
+            "type": "array",
+            "title": "Origins",
+            "default": []
+          },
+          "front": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Front",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "level"
+        ],
+        "title": "Reach",
+        "description": "How far a resource can be reached from.\n\nAttributes:\n    address: The resource.\n    level: The widest origin that can really connect. A resource without a public address\n        is at most ``network``, whatever its rules say.\n    public_address: Whether it has a public address or endpoint; ``None`` when not known.\n    origins: What its rules let in.\n    front: Addresses of what stands in front of it (a proxied DNS record, a CDN)."
+      },
+      "ReachLevel": {
+        "type": "string",
+        "enum": [
+          "internet",
+          "cloudflare",
+          "cloudfront",
+          "addresses",
+          "network",
+          "closed",
+          "unknown"
+        ]
+      },
       "RefreshIn": {
         "properties": {
           "providers": {
             "items": {
-              "type": "string",
-              "enum": [
-                "aws",
-                "azure",
-                "gcp"
-              ]
+              "$ref": "#/components/schemas/PricedProvider"
             },
             "type": "array",
             "minItems": 1,
@@ -14010,6 +14387,78 @@
         ],
         "title": "RoleIn",
         "description": "A new organisation role."
+      },
+      "RolePermission": {
+        "properties": {
+          "holder": {
+            "type": "string",
+            "title": "Holder"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "effect": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "deny"
+            ],
+            "title": "Effect",
+            "default": "allow"
+          },
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Actions",
+            "default": []
+          },
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Targets",
+            "default": []
+          },
+          "resource": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource"
+          },
+          "known": {
+            "type": "boolean",
+            "title": "Known",
+            "default": true
+          },
+          "policy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "holder",
+          "role"
+        ],
+        "title": "RolePermission",
+        "description": "What a compute resource may do through its role.\n\nAttributes:\n    holder: The compute resource.\n    role: The role, service account or binding that gives it.\n    effect: ``allow`` or ``deny``.\n    actions: Actions as the policy names them, such as ``s3:GetObject``.\n    targets: Resources of the stack the statement covers.\n    resource: The resource text of the statement when it is not a resource of the stack.\n    known: ``False`` when the policy's text could not be read; ``actions`` is then empty.\n    policy: Where the statement comes from."
       },
       "RoutingResult": {
         "properties": {
@@ -14918,6 +15367,17 @@
             "type": "integer",
             "title": "Services"
           },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "kept_rows": {
+            "type": "integer",
+            "title": "Kept Rows"
+          },
           "estimated_bytes": {
             "anyOf": [
               {
@@ -14945,6 +15405,8 @@
           "stalled",
           "forced",
           "services",
+          "problems",
+          "kept_rows",
           "estimated_bytes"
         ],
         "title": "SnapshotDetailOut",
@@ -15314,6 +15776,14 @@
                 "type": "null"
               }
             ]
+          },
+          "access": {
+            "items": {
+              "$ref": "#/components/schemas/PathCheck"
+            },
+            "type": "array",
+            "title": "Access",
+            "default": []
           },
           "notes": {
             "items": {
@@ -15925,6 +16395,7 @@
         "type": "string",
         "enum": [
           "prices_not_downloaded",
+          "price_not_published",
           "price_download_running",
           "region_not_downloaded",
           "no_price_in_region",

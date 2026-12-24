@@ -12,7 +12,7 @@ from typing import Annotated, Final
 
 import typer
 
-from stackweight.access import AccessMap, Permission, Reach, access_map
+from stackweight.access import AccessMap, Reach, RolePermission, access_map
 from stackweight.cli.parse_cmd import ExtraVars, VarFiles, Vars, Workspace, parse_options
 from stackweight.cli.stack_inputs import (
     EXIT_ERROR,
@@ -102,7 +102,7 @@ def _reach_row(reach: Reach) -> tuple[str, str, str]:
     return reach.address, _LEVELS[reach.level], "; ".join(allowed) or "-"
 
 
-def _permission_row(item: Permission) -> tuple[str, str, str]:
+def _permission_row(item: RolePermission) -> tuple[str, str, str]:
     actions = ", ".join(item.actions[:_SHOWN_ACTIONS])
     more = len(item.actions) - _SHOWN_ACTIONS
     if more > 0:

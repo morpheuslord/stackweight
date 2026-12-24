@@ -12,6 +12,7 @@ import { ApiError } from "./errors";
 import { mockStartPull } from "../mocks/prices";
 import { delay, problem } from "./mock-account";
 import { sideClient } from "./side-client";
+import type { PricedProvider } from "../providers";
 import type { Schema } from "./paths";
 import type { Problem } from "./types";
 
@@ -19,7 +20,7 @@ import type { Problem } from "./types";
  * The pricing schemas, as in openapi.json (ProviderStatusOut, SnapshotOut, QueuedOut),
  * written out here; they can move to Schema<...> from lib/api/paths.ts.
  */
-export type Provider = "aws" | "azure" | "gcp";
+export type Provider = PricedProvider;
 
 export interface Snapshot {
   id: string;

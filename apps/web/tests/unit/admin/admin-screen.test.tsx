@@ -20,7 +20,7 @@ describe("instance administration", () => {
     expect(within(gcp).getByText(/active snapshot stays in use/)).toBeInTheDocument();
     expect(screen.getByTestId("next-pull")).toHaveTextContent("0 2 * * *");
     const kept = screen.getByRole("table", { name: "Kept price snapshots, newest first" });
-    expect(within(kept).getAllByRole("row")).toHaveLength(6);
+    expect(within(kept).getAllByRole("row")).toHaveLength(13);
   });
 
   it("Pull now queues one provider and shows the pull in progress", async () => {
@@ -33,13 +33,30 @@ describe("instance administration", () => {
     expect(within(azure).getByRole("button", { name: "Pull Azure prices now" })).toBeDisabled();
   });
 
+  it("lists the platforms whose prices are read from their pages, with what was not found", async () => {
+    renderWithClient(<AdminScreen />);
+    const table = await screen.findByRole("table", {
+      name: "Prices of edge, hosting and data platforms",
+    });
+    expect(
+      within(table)
+        .getAllByRole("rowheader")
+        .map((h) => h.textContent),
+    ).toEqual(["Cloudflare", "Vercel", "Netlify", "Supabase", "Neon", "MongoDB Atlas", "Upstash"]);
+    const upstash = within(table).getByRole("row", { name: /^Upstash/ });
+    expect(within(upstash).getByText("1 not found on the page")).toBeInTheDocument();
+    await userEvent.click(within(table).getByRole("button", { name: "Pull Neon prices now" }));
+    const neon = within(table).getByRole("row", { name: /^Neon/ });
+    expect(await within(neon).findByText("Pulling")).toBeInTheDocument();
+  });
+
   it("pull with options queues jobs for the chosen providers", async () => {
     renderWithClient(<AdminScreen />);
     await screen.findByRole("article", { name: "AWS prices" });
     const form = screen.getByRole("form", { name: "Pull prices" });
     await userEvent.click(within(form).getByRole("checkbox", { name: "AWS" }));
     await userEvent.click(within(form).getByRole("button", { name: "Pull prices" }));
-    expect(await within(form).findByText(/Queued 2 jobs/)).toBeInTheDocument();
+    expect(await within(form).findByText(/Queued 9 jobs/)).toBeInTheDocument();
   });
 
   it("coverage lists services and regions, and a name opens the search", async () => {

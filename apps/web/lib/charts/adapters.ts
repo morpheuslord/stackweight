@@ -6,6 +6,7 @@
  * Pure adapters from API shapes to ECharts options. Each returns the option and a data
  * table with the same numbers, which EChart renders as a visually hidden fallback.
  */
+import { providerLabel, shortType } from "../providers";
 import type { DefaultLabelFormatterCallbackParams as Params, EChartsOption } from "echarts";
 import type {
   Bottleneck,
@@ -565,8 +566,8 @@ export function toSunburst(estimate: Estimate, p: ChartPalette, view: GraphView)
   for (const item of estimate.line_items) {
     if (!item.monthly || item.monthly <= 0) continue;
     const r = view.resources.find((x) => x.address === item.address);
-    const provider = (r?.provider ?? "other").toUpperCase();
-    const service = r?.type.replace(/^aws_|^azurerm_|^google_/, "") ?? "other";
+    const provider = r ? providerLabel(r.provider) : "Other";
+    const service = r ? shortType(r.type) : "other";
     const label = r?.label ?? item.address;
     const byService = tree.get(provider) ?? new Map<string, Map<string, SunNode[]>>();
     const byResource = byService.get(service) ?? new Map<string, SunNode[]>();

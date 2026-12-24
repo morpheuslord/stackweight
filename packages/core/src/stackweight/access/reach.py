@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from typing import Final
 
 from stackweight.access.firewalls import Firewall, firewalls_of, google_firewalls
-from stackweight.access.model import Origin, Reach, ReachLevel
+from stackweight.access.model import AccessOrigin, Reach, ReachLevel
 from stackweight.access.origins import address_origins
 from stackweight.access.reader import GraphReader, as_list, blocks, strings
 from stackweight.models.resource import Resource
@@ -78,7 +78,7 @@ def reach_of(
     if resource.type not in COVERED_TYPES or resource.mode != "managed":
         return None
     if resource.type in _ALWAYS_PUBLIC:
-        origins = [Origin(kind="internet", via=resource.address)]
+        origins = [AccessOrigin(kind="internet", via=resource.address)]
         return Reach(
             address=resource.address, level="internet", public_address=True, origins=origins
         )
@@ -101,7 +101,7 @@ def reach_of(
         public = _public_address(reader, resource)
         if not groups and public:
             reason = "no security group is set, so the network's default one applies"
-            origins = [Origin(kind="unknown", name=reason, via=resource.address)]
+            origins = [AccessOrigin(kind="unknown", name=reason, via=resource.address)]
     return Reach(
         address=resource.address,
         level=_level(origins, public=public),
@@ -110,7 +110,7 @@ def reach_of(
     )
 
 
-def _level(origins: list[Origin], *, public: bool | None) -> ReachLevel:
+def _level(origins: list[AccessOrigin], *, public: bool | None) -> ReachLevel:
     levels = {_LEVELS[o.kind] for o in origins}
     if not levels:
         return "closed"
@@ -162,12 +162,12 @@ def _bucket(reader: GraphReader, bucket: Resource) -> Reach:
         and reader.known(b, "restrict_public_buckets") is True
         for b in reader.referrers(bucket.address, "aws_s3_bucket_public_access_block")
     )
-    origins: list[Origin] = []
+    origins: list[AccessOrigin] = []
     for policy in reader.referrers(bucket.address, "aws_s3_bucket_policy"):
         document = reader.document(policy, "policy")
         statements = blocks(document.get("Statement")) if document else []
         if any(_anyone(s) for s in statements):
-            origins.append(Origin(kind="internet", via=policy.address))
+            origins.append(AccessOrigin(kind="internet", via=policy.address))
         elif document is None:
             for data in reader.references(policy, "policy", "aws_iam_policy_document"):
                 source = reader.graph.resources[data]
@@ -178,13 +178,15 @@ def _bucket(reader: GraphReader, bucket: Resource) -> Reach:
                         for i in strings(p.get("identifiers"))
                     ]
                     if "*" in principals and not s.get("condition"):
-                        origins.append(Origin(kind="internet", via=policy.address))
+                        origins.append(AccessOrigin(kind="internet", via=policy.address))
                     if "cloudfront.amazonaws.com" in principals:
                         name = "CloudFront's origin access"
-                        origins.append(Origin(kind="cloudfront", name=name, via=policy.address))
+                        origins.append(
+                            AccessOrigin(kind="cloudfront", name=name, via=policy.address)
+                        )
         elif any("cloudfront" in str(s.get("Principal")) for s in statements):
             name = "CloudFront's origin access"
-            origins.append(Origin(kind="cloudfront", name=name, via=policy.address))
+            origins.append(AccessOrigin(kind="cloudfront", name=name, via=policy.address))
     if blocked:
         origins = [o for o in origins if o.kind != "internet"]
     return Reach(
@@ -202,7 +204,7 @@ def _anyone(statement: Mapping[str, object]) -> bool:
     return allowed and "*" in as_list(names)
 
 
-def _database_rules(reader: GraphReader, resource: Resource) -> list[Origin]:
+def _database_rules(reader: GraphReader, resource: Resource) -> list[AccessOrigin]:
     """Hosted databases listen on a public address; the platform's allow list narrows it."""
     via, lists = resource.address, list[str]()
     if resource.type == "supabase_project":
@@ -223,16 +225,16 @@ def _database_rules(reader: GraphReader, resource: Resource) -> list[Origin]:
         ]
         if not entries:
             reason = "the project's access list is not in the code; nothing connects without one"
-            return [Origin(kind="unknown", name=reason, via=via)]
+            return [AccessOrigin(kind="unknown", name=reason, via=via)]
         via = entries[0].address
     if not lists:
-        return [Origin(kind="internet", via=via)]
+        return [AccessOrigin(kind="internet", via=via)]
     return address_origins(reader, lists, "all", via)
 
 
-def _azure_service(reader: GraphReader, resource: Resource) -> tuple[list[Origin], bool]:
+def _azure_service(reader: GraphReader, resource: Resource) -> tuple[list[AccessOrigin], bool]:
     if reader.known(resource, _AZURE_PUBLIC_FLAG) is False:
-        return [Origin(kind="network", name="private endpoints", via=resource.address)], False
+        return [AccessOrigin(kind="network", name="private endpoints", via=resource.address)], False
     rules = blocks(reader.tree(resource, "network_rules"))
     if rules and str(rules[0].get("default_action")).lower() == "deny":
         return address_origins(
@@ -245,15 +247,17 @@ def _azure_service(reader: GraphReader, resource: Resource) -> tuple[list[Origin
             t for r in limits for n in ("ip_address", "service_tag") for t in strings(r.get(n))
         ]
         return address_origins(reader, texts, "443", resource.address), True
-    return [Origin(kind="internet", via=resource.address)], True
+    return [AccessOrigin(kind="internet", via=resource.address)], True
 
 
-def _google_service(reader: GraphReader, resource: Resource) -> tuple[list[Origin], bool]:
+def _google_service(reader: GraphReader, resource: Resource) -> tuple[list[AccessOrigin], bool]:
     if resource.type == "google_cloud_run_v2_service":
         ingress = str(reader.known(resource, "ingress") or "INGRESS_TRAFFIC_ALL")
         if ingress != "INGRESS_TRAFFIC_ALL":
-            return [Origin(kind="network", name="internal traffic", via=resource.address)], False
-        return [Origin(kind="internet", ports="443", via=resource.address)], True
+            return [
+                AccessOrigin(kind="network", name="internal traffic", via=resource.address)
+            ], False
+        return [AccessOrigin(kind="internet", ports="443", via=resource.address)], True
     settings = blocks(reader.tree(resource, "settings"))
     ip = [i for s in settings for i in blocks(s.get("ip_configuration"))]
     public = not ip or ip[0].get("ipv4_enabled") is not False
@@ -261,5 +265,7 @@ def _google_service(reader: GraphReader, resource: Resource) -> tuple[list[Origi
         t for i in ip for n in blocks(i.get("authorized_networks")) for t in strings(n.get("value"))
     ]
     if not public:
-        return [Origin(kind="network", name="its private address", via=resource.address)], False
+        return [
+            AccessOrigin(kind="network", name="its private address", via=resource.address)
+        ], False
     return address_origins(reader, networks, "all", resource.address), True

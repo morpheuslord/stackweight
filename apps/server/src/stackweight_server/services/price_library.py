@@ -24,6 +24,7 @@ from pydantic import BaseModel
 from sqlalchemy import Text, cast, func, or_, select, text, tuple_
 from sqlalchemy.exc import DBAPIError
 
+from stackweight.providers import PRICED_PROVIDERS, PricedProvider, provider_label
 from stackweight_server.db.models import Price, PriceSnapshot
 from stackweight_server.db.models.enums import PriceTerm, SnapshotStatus
 from stackweight_server.problems import (
@@ -33,7 +34,7 @@ from stackweight_server.problems import (
 )
 from stackweight_server.rbac.permissions import Permission
 from stackweight_server.services.context import ServiceContext
-from stackweight_server.services.pricing import PROVIDERS, Provider, SnapshotOut
+from stackweight_server.services.pricing import SnapshotOut
 
 SEARCH_TIMEOUT_MS: Final = 5_000
 """Longest a price search may run before it is stopped."""
@@ -48,6 +49,8 @@ SOURCES: Final[dict[str, str]] = {
     "azure": "Azure Retail Prices API",
     "gcp": "Google Cloud Billing Catalog API",
 }
+PAGES_SOURCE: Final = "Published pricing pages"
+"""Where the prices of a provider without a price list come from."""
 
 # The attributes shown beside each row, per provider, in this order when present.
 KEY_ATTRIBUTES: Final[dict[str, tuple[str, ...]]] = {
@@ -80,6 +83,8 @@ KEY_ATTRIBUTES: Final[dict[str, tuple[str, ...]]] = {
     ),
     "gcp": ("resourceFamily", "resourceGroup", "usageType", "usageUnitDescription"),
 }
+PAGE_ATTRIBUTES: Final = ("source", "price", "plan", "size", "base_region", "billing_step")
+"""The attributes shown beside a price read from a published page."""
 _DESCRIPTION_KEYS: Final = ("priceDescription", "description", "meterName", "productName")
 _USAGE_KEYS: Final = ("usagetype", "usageType", "meterName")
 
@@ -105,6 +110,10 @@ class SnapshotDetailOut(SnapshotOut):
     """Still building long after the worker would have finished; the worker likely died."""
     forced: bool
     services: int
+    problems: list[str]
+    """Prices that their published page did not give, one sentence each."""
+    kept_rows: int
+    """Rows carried over from the snapshot before, for prices that could not be read."""
     estimated_bytes: int | None
     """This snapshot's share of the table and index size, by its row count."""
 
@@ -112,7 +121,9 @@ class SnapshotDetailOut(SnapshotOut):
 class ProviderLibraryOut(BaseModel):
     """One provider's snapshots."""
 
-    provider: Provider
+    provider: PricedProvider
+    label: str
+    """The provider's name in words, such as ``MongoDB Atlas``."""
     source: str
     configured: bool
     not_configured: str | None
@@ -157,7 +168,7 @@ class CoverageCountOut(BaseModel):
 class CoverageOut(BaseModel):
     """What one snapshot holds, by service and by region."""
 
-    provider: Provider
+    provider: PricedProvider
     snapshot_id: uuid.UUID
     row_count: int
     services: list[CoverageCountOut]
@@ -250,7 +261,7 @@ def _origin(snapshot: PriceSnapshot) -> str:
     if snapshot.source == "import":
         name = str((snapshot.meta or {}).get("file_source") or "").strip()
         return f"Imported file ({name})" if name else "Imported file"
-    return SOURCES.get(snapshot.provider, snapshot.provider)
+    return SOURCES.get(snapshot.provider, PAGES_SOURCE)
 
 
 def _text(value: object) -> str | None:
@@ -267,7 +278,7 @@ def _first(attributes: dict[str, Any], keys: tuple[str, ...]) -> str | None:
 def row_out(price: Price) -> PriceRowOut:
     """Build the output of one price row."""
     attributes = dict(price.attributes or {})
-    keys = KEY_ATTRIBUTES.get(price.provider, ())
+    keys = KEY_ATTRIBUTES.get(price.provider, PAGE_ATTRIBUTES)
     return PriceRowOut(
         id=price.id,
         snapshot_id=price.snapshot_id,
@@ -374,12 +385,14 @@ class PriceLibraryService:
                 stalled=building and now - s.started_at > STALLED_AFTER,
                 forced=bool(meta.get("forced")),
                 services=len(meta.get("service_rows") or {}),
+                problems=[str(p) for p in meta.get("problems") or []],
+                kept_rows=int(meta.get("kept") or 0),
                 estimated_bytes=None if building else share(s.row_count),
             )
 
         limit = list(settings.pricing_regions) if settings.pricing_regions else None
         providers = []
-        for provider in PROVIDERS:
+        for provider in PRICED_PROVIDERS:
             own = [s for s in snapshots if s.provider == provider]
             active = next((s for s in own if s.status is SnapshotStatus.ACTIVE), None)
             running = next((s for s in own if s.status is SnapshotStatus.BUILDING), None)
@@ -387,7 +400,8 @@ class PriceLibraryService:
             providers.append(
                 ProviderLibraryOut(
                     provider=provider,
-                    source=SOURCES[provider],
+                    label=provider_label(provider),
+                    source=SOURCES.get(provider, PAGES_SOURCE),
                     configured=not gcp_missing,
                     not_configured=(
                         "Google Cloud prices need a Cloud Billing API key in "
@@ -415,7 +429,9 @@ class PriceLibraryService:
             disk=disk,
         )
 
-    async def _snapshot(self, provider: Provider, snapshot_id: uuid.UUID | None) -> PriceSnapshot:
+    async def _snapshot(
+        self, provider: PricedProvider, snapshot_id: uuid.UUID | None
+    ) -> PriceSnapshot:
         query = select(PriceSnapshot).where(PriceSnapshot.provider == provider)
         if snapshot_id is None:
             query = query.where(PriceSnapshot.status == SnapshotStatus.ACTIVE)
@@ -426,7 +442,7 @@ class PriceLibraryService:
             raise NotFoundProblem(
                 "No such snapshot."
                 if snapshot_id
-                else f"There are no active {provider} prices yet.",
+                else f"There are no active {provider_label(provider)} prices yet.",
                 extra={"code": "snapshot_not_found"},
             )
         return snapshot
@@ -438,7 +454,9 @@ class PriceLibraryService:
             select(func.set_config("statement_timeout", f"{int(ms)}ms", True))
         )
 
-    async def coverage(self, provider: Provider, snapshot_id: uuid.UUID | None) -> CoverageOut:
+    async def coverage(
+        self, provider: PricedProvider, snapshot_id: uuid.UUID | None
+    ) -> CoverageOut:
         """Return the rows of a snapshot (the active one by default) by service and region."""
         self._require_admin()
         snapshot = await self._snapshot(provider, snapshot_id)
@@ -505,7 +523,7 @@ class PriceLibraryService:
     async def search(
         self,
         *,
-        provider: Provider,
+        provider: PricedProvider,
         snapshot_id: uuid.UUID | None = None,
         service: str | None = None,
         region: str | None = None,
@@ -574,7 +592,7 @@ class PriceLibraryService:
         )
 
     async def rows(
-        self, provider: Provider, sku: str, snapshot_id: uuid.UUID | None
+        self, provider: PricedProvider, sku: str, snapshot_id: uuid.UUID | None
     ) -> PriceRowsOut:
         """Return every row (tier) of one SKU in a snapshot, the active one by default.
 

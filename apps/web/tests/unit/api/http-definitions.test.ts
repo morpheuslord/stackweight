@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createApiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import {
-  FIRST_SET_NAME,
-  pickSet,
-  providerOf,
-  STARTER_DEFINITIONS,
-} from "@/lib/api/http-definitions";
+import { FIRST_SET_NAME, pickSet, STARTER_DEFINITIONS } from "@/lib/api/http-definitions";
 import { createHttpSource } from "@/lib/api/http-source";
 import type { Schema } from "@/lib/api/types";
 import { fakeServer, ORG } from "./fake-server";
@@ -65,6 +60,8 @@ function setOut(id: string, updated: string, versions: number[]): Schema<"Defini
 
 const OLD = setOut("ds-old", "2026-12-02T00:00:00Z", [1]);
 const NEW = setOut("ds-new", "2026-12-10T00:00:00Z", [1, 2]);
+
+import { providerOfType } from "@/lib/providers";
 
 describe("definition sets", () => {
   it("opens the project's default set", async () => {
@@ -175,7 +172,7 @@ describe("catalog options", () => {
     const { api, requests } = source({});
     expect(await api.catalogOptions("kubernetes_pod", "image")).toEqual([]);
     expect(requests).toHaveLength(0);
-    expect(providerOf("azurerm_linux_virtual_machine")).toBe("azure");
-    expect(providerOf("google_compute_instance")).toBe("gcp");
+    expect(providerOfType("azurerm_linux_virtual_machine")).toBe("azure");
+    expect(providerOfType("google_compute_instance")).toBe("gcp");
   });
 });

@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from stackweight.graph.build import build_graph
+from stackweight.graph.services import with_services
 from stackweight.load.definitions import (
     CompiledDefinitions,
     DefinitionError,
@@ -78,7 +79,9 @@ def _compile(source: str) -> CompiledDefinitions | list[Diagnostic]:
 
 
 def _graph_diagnostics(defs: CompiledDefinitions, stack: ParsedStack) -> list[Diagnostic]:
-    return validate_against_graph(defs, build_graph(stack, builtin_catalog()))
+    catalog = builtin_catalog()
+    graph = with_services(build_graph(stack, catalog), defs.doc.services, catalog)
+    return validate_against_graph(defs, graph)
 
 
 @dataclass(frozen=True, slots=True)

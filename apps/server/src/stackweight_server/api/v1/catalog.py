@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
+from stackweight.providers import ProviderName
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.services.catalog import CatalogService
 
@@ -29,7 +30,7 @@ class AttributeOptionsOut(BaseModel):
 @router.get("/catalog/options", summary="Allowed values for an attribute")
 async def catalog_options(
     ctx: Context,
-    provider: Annotated[Literal["aws", "azure", "gcp"], Query()],
+    provider: Annotated[ProviderName, Query()],
     type_: Annotated[str, Query(alias="type", min_length=1, max_length=200)],
     attribute: Annotated[str, Query(min_length=1, max_length=200)],
     region: Annotated[str | None, Query(max_length=100)] = None,

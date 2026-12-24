@@ -7,15 +7,13 @@ import { usePriceRows } from "@/lib/api/hooks/prices";
 import type { PriceProvider } from "@/lib/api/prices-source";
 import type { LineItem, UnpricedNote } from "@/lib/api/types";
 import { costTotal, money } from "@/lib/format";
+import { isPriced, providerOfAddress } from "@/lib/providers";
 import { SourceBadge } from "./SourceBadge";
 
-/** The provider of a line item, from its resource address (`aws_...`, `adjustment.aws`). */
+/** The provider whose price list a line item was priced from, from its resource address. */
 export function lineProvider(address: string): PriceProvider | null {
-  const head = address.startsWith("adjustment.") ? address.slice(11) : address;
-  if (head.startsWith("aws")) return "aws";
-  if (head.startsWith("azure")) return "azure";
-  if (head.startsWith("google") || head.startsWith("gcp")) return "gcp";
-  return null;
+  const provider = providerOfAddress(address);
+  return isPriced(provider) ? provider : null;
 }
 
 /** The Prices page link that opens one SKU of one snapshot in the search. */

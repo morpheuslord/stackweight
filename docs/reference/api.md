@@ -128,7 +128,8 @@ that fired. The list reads these figures for every project in one query.
 | `GET /scans/{scan_id}/files/content?path=` | `scan.create` | One editable file as text; 404 for no such file, 422 for an unsafe path or a file too large or not UTF-8 |
 | `POST /scans/{scan_id}/revisions` | `scan.create` | Save edited files as a new scan: `{changes: [{path, content}], deleted: [path], name}`. Answers 202 with the new queued scan, whose `parent_scan_id` is this scan; it is parsed and evaluated like an upload. 409 when the scan's files are not kept or it came from the agent, 413 past the upload limit, 422 for an unsafe path, a file type the parsers do not read, a file over 1 MiB, or no change. Audited as `scan.revised` |
 | `GET /scans/{scan_id}/events` | `scan.read` | Progress as server-sent events |
-| `GET /scans/{scan_id}/graph` | `scan.read` | Resources, edges, containment groups and security group hulls for the diagram |
+| `GET /scans/{scan_id}/graph` | `scan.read` | Resources, edges, containment groups and security group hulls for the diagram, with the services the load definitions name (`definition_set_version_id`, or the project's definitions) |
+| `GET /scans/{scan_id}/access` | `scan.read` | Who can reach each resource, what each role may do through its policies, and the findings worth a look; takes `definition_set_version_id` too |
 | `GET /scans/{scan_id}/unknowns` | `scan.read` | Values the parser could not resolve, and its warnings |
 
 **Uploads.** Send the archive as the body with `Content-Type: application/zip`, or as the
@@ -322,7 +323,7 @@ attribute, and holds at most 1,000 values (`truncated` says when there were more
 | Method and path | Permission | Purpose |
 |---|---|---|
 | `GET /pricing/status` | session | Active and latest snapshot per provider |
-| `POST /pricing/refresh` | `instance.pricing.refresh` | Queue a download for the listed providers (`{"providers": ["aws"], "force": false}`) |
+| `POST /pricing/refresh` | `instance.pricing.refresh` | Queue a download for the listed providers (`{"providers": ["aws", "vercel"], "force": false}`); every provider when the list is left out |
 | `POST /pricing/import?force=false` | `instance.pricing.refresh` | Upload a snapshot file (gzip) and queue its import |
 | `GET /pricing/library` | `instance.pricing.refresh` | Every kept snapshot per provider (source, state, plain failure reason, rows, estimated disk), the refresh schedule's next runs and the table's disk use |
 | `GET /pricing/coverage?provider=aws` | `instance.pricing.refresh` | Rows of a snapshot (the active one, or `snapshot_id`) by service and by region, and the regions `PRICING_REGIONS` names that have no rows |

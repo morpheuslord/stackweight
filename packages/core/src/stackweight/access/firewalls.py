@@ -6,7 +6,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
-from stackweight.access.model import Origin
+from stackweight.access.model import AccessOrigin
 from stackweight.access.origins import address_origins, port_range, prefix_list_origin
 from stackweight.access.reader import GraphReader, blocks, strings
 from stackweight.models.resource import Resource
@@ -41,10 +41,10 @@ class Firewall:
     """
 
     address: str
-    inbound: list[Origin] = field(default_factory=list)
-    outbound: list[Origin] = field(default_factory=list)
+    inbound: list[AccessOrigin] = field(default_factory=list)
+    outbound: list[AccessOrigin] = field(default_factory=list)
 
-    def add(self, origins: list[Origin], *, inbound: bool) -> None:
+    def add(self, origins: list[AccessOrigin], *, inbound: bool) -> None:
         """Add rules in one direction, leaving out repeats."""
         side = self.inbound if inbound else self.outbound
         side.extend(o for o in origins if o not in side)
@@ -82,12 +82,12 @@ def _unread(
         return
     reason = reader.unknown_reason(resource, name)
     if reason is not None:
-        group.add([Origin(kind="unknown", name=reason, via=group.address)], inbound=inbound)
+        group.add([AccessOrigin(kind="unknown", name=reason, via=group.address)], inbound=inbound)
 
 
 def _aws_block(
     reader: GraphReader, block: Mapping[str, Any], group: Resource, name: str
-) -> list[Origin]:
+) -> list[AccessOrigin]:
     """Return who one rule block lets in; Ansible's ``ec2_security_group`` has its own names."""
     via = group.address
     listed = strings(block.get("ports"))
@@ -110,9 +110,11 @@ def _aws_block(
         named = [a for a in reader.references(group, name, "aws_security_group")]
     if block.get("self") is True:
         named.append(group.address)
-    out.extend(Origin(kind="group", name=a, ports=ports, via=via) for a in dict.fromkeys(named))
+    out.extend(
+        AccessOrigin(kind="group", name=a, ports=ports, via=via) for a in dict.fromkeys(named)
+    )
     if not out:
-        out.append(Origin(kind="unknown", name="the rule's source is not known", via=via))
+        out.append(AccessOrigin(kind="unknown", name="the rule's source is not known", via=via))
     return out
 
 
@@ -151,9 +153,9 @@ def _aws_rule(reader: GraphReader, rule: Resource, found: dict[str, Firewall]) -
     ]
     if reader.known(rule, "self") is True:
         groups.extend(holders)
-    origins.extend(Origin(kind="group", name=a, ports=ports, via=via) for a in groups)
+    origins.extend(AccessOrigin(kind="group", name=a, ports=ports, via=via) for a in groups)
     if not origins:
-        origins = [Origin(kind="unknown", name="the rule's source is not known", via=via)]
+        origins = [AccessOrigin(kind="unknown", name="the rule's source is not known", via=via)]
     for holder in holders:
         if holder in found:
             found[holder].add(origins, inbound=direction != "egress")
@@ -174,11 +176,13 @@ def _azure_rule(reader: GraphReader, block: Mapping[str, Any], group: Firewall) 
     origins = address_origins(reader, values, ports or "all", group.address)
     for text in strings(block.get(f"{side}_application_security_group_ids")):
         origins.extend(
-            Origin(kind="group", name=a, ports=ports or "all", via=group.address)
+            AccessOrigin(kind="group", name=a, ports=ports or "all", via=group.address)
             for a in reader.in_text(text)
         )
     if not origins:
-        origins = [Origin(kind="unknown", name="the rule's source is not known", via=group.address)]
+        origins = [
+            AccessOrigin(kind="unknown", name="the rule's source is not known", via=group.address)
+        ]
     group.add(origins, inbound=inbound)
 
 
@@ -222,7 +226,7 @@ def google_firewalls(reader: GraphReader, resource: Resource) -> Iterator[Firewa
             reader, strings(reader.tree(rule, name)), ports or "all", rule.address
         )
         origins.extend(
-            Origin(kind="group", name=f"tag {t}", ports=ports or "all", via=rule.address)
+            AccessOrigin(kind="group", name=f"tag {t}", ports=ports or "all", via=rule.address)
             for t in strings(reader.known(rule, "source_tags"))
         )
         firewall = Firewall(rule.address)

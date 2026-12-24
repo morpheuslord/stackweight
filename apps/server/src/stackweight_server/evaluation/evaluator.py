@@ -23,6 +23,7 @@ from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict
 
+from stackweight.access import PathCheck
 from stackweight.benchmarks.model import BenchmarkEntry
 from stackweight.benchmarks.source import BenchmarkSource, LayeredBenchmarks, LibraryBenchmarks
 from stackweight.catalog import Catalog
@@ -116,6 +117,8 @@ class EvaluationOutput(BaseModel):
         load: The load result (utilisation, bottlenecks with saturation scales, division,
             trace), or ``None`` without definitions.
         sweep: Utilisation and cost across driver scales, when requested and possible.
+        access: Whether the stack's own rules allow each step the load takes, for the steps
+            some rule decides.
         notes: Plain-language notes on what the evaluation could not do.
     """
 
@@ -124,6 +127,7 @@ class EvaluationOutput(BaseModel):
     estimate: Estimate
     load: LoadResult | None = None
     sweep: Sweep | None = None
+    access: list[PathCheck] = []
     notes: list[str] = []
 
 
@@ -267,6 +271,7 @@ class CoreScenarioEvaluator:
             estimate=mark_unknown_types(result.estimate, stack, self._catalog),
             load=result.load,
             sweep=result.sweep,
+            access=result.access,
             notes=notes,
         )
 

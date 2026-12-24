@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
-import type { PriceProvider, PriceSearch } from "@/lib/api/prices-source";
+import type { PriceSearch } from "@/lib/api/prices-source";
 import { Tabs, panelId, tabId } from "@/components/ui/Tabs";
+import { isPriced } from "@/lib/providers";
 import { useMe } from "@/lib/api/hooks/auth";
 import { QueryState } from "@/components/ui/QueryState";
 import { PageHead } from "@/components/ui/PageHead";
@@ -16,7 +17,6 @@ import { UsersPanel } from "./UsersPanel";
 
 type Section = "prices" | "users" | "orgs" | "mail" | "ai" | "audit";
 const SECTIONS: Section[] = ["prices", "users", "orgs", "mail", "ai", "audit"];
-const PROVIDERS = new Set(["aws", "azure", "gcp"]);
 
 /**
  * Read `?tab=prices&provider=aws&sku=...&snapshot=...`, which a line item's "Price used" link
@@ -33,9 +33,9 @@ export function readAdminQuery(search: string): {
   const sku = q.get("sku")?.slice(0, 255) ?? "";
   const snapshot = q.get("snapshot") ?? "";
   const priceSearch =
-    PROVIDERS.has(provider) && sku
+    isPriced(provider) && sku
       ? {
-          provider: provider as PriceProvider,
+          provider,
           sku,
           ...(/^[0-9a-f-]{36}$/i.test(snapshot) ? { snapshot_id: snapshot } : {}),
         }
@@ -74,7 +74,7 @@ export function AdminScreen() {
             <PageHead
               eyebrow="instance"
               title="Instance administration"
-              lede="Settings for this whole installation. Prices come from snapshots of each provider's official price list, pulled live by this installation on a schedule; every estimate records the snapshot it used."
+              lede="Settings for this whole installation. Prices come from snapshots of each provider's official price list or published pricing pages, pulled live by this installation on a schedule; every estimate records the snapshot it used."
               className="mb-0"
             />
             <Tabs

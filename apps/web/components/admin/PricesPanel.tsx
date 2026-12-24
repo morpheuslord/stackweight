@@ -22,17 +22,13 @@ import {
   type PriceTerm,
   type ProviderLibrary,
 } from "@/lib/api/prices-source";
-import { cn } from "@/lib/cn";
 import { ago } from "@/lib/format";
 import { now } from "@/lib/now";
+import { PLATFORMS, PRICED_PROVIDERS, providerLabel } from "@/lib/providers";
+import { PlatformPulls } from "./PlatformPulls";
+import { State, providerState } from "./PriceState";
 import { ImportSnapshotForm, RefreshForm } from "./PricingPanel";
 
-export const PROVIDER_NAMES: Record<PriceProvider, string> = {
-  aws: "AWS",
-  azure: "Azure",
-  gcp: "Google Cloud",
-};
-const PROVIDER_IDS: PriceProvider[] = ["aws", "azure", "gcp"];
 const TERMS: { id: PriceTerm; label: string }[] = [
   { id: "on_demand", label: "On demand" },
   { id: "reserved", label: "Reserved" },
@@ -94,38 +90,9 @@ function local(iso: string): string {
 
 const short = (id: string) => id.slice(0, 8);
 
-type StateKey = "active" | "building" | "superseded" | "failed" | "none" | "off";
-
-const STATE: Record<StateKey, { text: string; tone: string; mark: string }> = {
-  active: { text: "Active", tone: "text-band-low", mark: "bg-band-low" },
-  building: { text: "Pulling", tone: "text-band-mid", mark: "hatch-mid" },
-  superseded: { text: "Kept", tone: "text-ink-3", mark: "bg-line-strong" },
-  failed: { text: "Failed", tone: "text-band-high", mark: "hatch-high" },
-  none: { text: "No prices", tone: "text-band-high", mark: "hatch-high" },
-  off: { text: "Not configured", tone: "text-ink-3", mark: "bg-line-strong" },
-};
-
-function State({ status }: { status: StateKey }) {
-  const s = STATE[status];
-  return (
-    <span className={cn("inline-flex items-center gap-1.5 text-caption font-semibold", s.tone)}>
-      <span aria-hidden className={cn("inline-block size-2.5 rounded-[2px]", s.mark)} />
-      {s.text}
-    </span>
-  );
-}
-
-function providerState(p: ProviderLibrary): StateKey {
-  if (p.running) return "building";
-  if (!p.configured && !p.active) return "off";
-  const newest = p.snapshots[0];
-  if (newest?.status === "failed") return "failed";
-  return p.active ? "active" : "none";
-}
-
 /** One provider: the snapshot prices come from, a pull in progress, and Pull now. */
 function ProviderPulls({ p, onPull }: { p: ProviderLibrary; onPull: (p: PriceProvider) => void }) {
-  const name = PROVIDER_NAMES[p.provider];
+  const name = providerLabel(p.provider);
   const refresh = useRefreshPricing();
   const client = useQueryClient();
   const active = p.active;
@@ -276,15 +243,19 @@ function SnapshotsTable({ providers }: { providers: ProviderLibrary[] }) {
         <tbody>
           {all.map((s) => (
             <tr key={s.id} className="border-t border-line align-top">
-              <td className="px-3 py-2.5 pl-4 font-medium text-ink">
-                {(PROVIDER_NAMES as Record<string, string | undefined>)[s.provider] ?? s.provider}
-              </td>
+              <td className="px-3 py-2.5 pl-4 font-medium text-ink">{providerLabel(s.provider)}</td>
               <td className="px-3 py-2.5 font-mono text-ink-2" title={s.id}>
                 {short(s.id)}
               </td>
               <td className="px-3 py-2.5">
                 <State status={s.status} />
                 {s.failure ? <span className="mt-0.5 block text-ink-3">{s.failure}</span> : null}
+                {s.problems.length ? (
+                  <span className="mt-0.5 block text-ink-3">
+                    {s.problems.length} {s.problems.length === 1 ? "price" : "prices"} not found on
+                    the page
+                  </span>
+                ) : null}
                 {s.forced ? (
                   <span className="mt-0.5 block text-ink-3">Row count check skipped</span>
                 ) : null}
@@ -403,7 +374,7 @@ function CoverageSection({
         <Tabs
           idBase="coverage"
           label="Provider"
-          items={PROVIDER_IDS.map((id) => ({ id, label: PROVIDER_NAMES[id] }))}
+          items={PRICED_PROVIDERS.map((id) => ({ id, label: providerLabel(id) }))}
           value={provider}
           onChange={setProvider}
           size="sm"
@@ -416,8 +387,8 @@ function CoverageSection({
         >
           {!library?.active ? (
             <p className="text-caption text-ink-3">
-              There are no active {PROVIDER_NAMES[provider]} prices yet, so there is nothing to
-              show. Pull them, or import a snapshot file.
+              There are no active {providerLabel(provider)} prices yet, so there is nothing to show.
+              Pull them, or import a snapshot file.
             </p>
           ) : (
             <QueryState query={coverage} what="coverage">
@@ -440,7 +411,7 @@ function CoverageSection({
                   ) : null}
                   <div className="grid gap-4 lg:grid-cols-2">
                     <CountTable
-                      caption={`${PROVIDER_NAMES[provider]} services in the active snapshot`}
+                      caption={`${providerLabel(provider)} services in the active snapshot`}
                       first="Service"
                       countLabel="Regions"
                       items={c.services}
@@ -450,7 +421,7 @@ function CoverageSection({
                       }}
                     />
                     <CountTable
-                      caption={`${PROVIDER_NAMES[provider]} regions in the active snapshot`}
+                      caption={`${providerLabel(provider)} regions in the active snapshot`}
                       first="Region"
                       countLabel="Services"
                       items={c.regions}
@@ -581,9 +552,9 @@ function SearchSection({
                 set({ provider: e.target.value as PriceProvider, service: "", region: "" });
               }}
             >
-              {PROVIDER_IDS.map((id) => (
+              {PRICED_PROVIDERS.map((id) => (
                 <option key={id} value={id}>
-                  {PROVIDER_NAMES[id]}
+                  {providerLabel(id)}
                 </option>
               ))}
             </Select>
@@ -769,6 +740,8 @@ export function PricesPanel({ initial = null }: { initial?: PriceSearch | null }
   const [jump, setJump] = useState<PriceSearch | null>(initial);
   const [jumps, setJumps] = useState(0);
   const providers = library.data?.providers ?? [];
+  const clouds = providers.filter((p) => PLATFORMS[p.provider].kind === "cloud");
+  const platforms = providers.filter((p) => PLATFORMS[p.provider].kind !== "cloud");
   const next = library.data?.schedule.next_runs[0];
   return (
     <div className="flex flex-col gap-6">
@@ -803,7 +776,7 @@ export function PricesPanel({ initial = null }: { initial?: PriceSearch | null }
         </div>
         <QueryState query={library} what="the price library">
           <div className="grid gap-4 md:grid-cols-3">
-            {providers.map((p) => (
+            {clouds.map((p) => (
               <ProviderPulls
                 key={p.provider}
                 p={p}
@@ -813,6 +786,14 @@ export function PricesPanel({ initial = null }: { initial?: PriceSearch | null }
               />
             ))}
           </div>
+          {platforms.length ? (
+            <PlatformPulls
+              providers={platforms}
+              onPull={() => {
+                void library.refetch();
+              }}
+            />
+          ) : null}
           <h3 className="type-heading mt-2 text-body font-semibold text-ink">Kept snapshots</h3>
           <SnapshotsTable providers={providers} />
         </QueryState>

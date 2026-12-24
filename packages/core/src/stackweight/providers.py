@@ -17,9 +17,11 @@ __all__ = [
     "GLOBAL_REGION",
     "OUTSIDE",
     "PLATFORMS",
+    "PRICED_PROVIDERS",
     "PROVIDERS",
     "Platform",
     "PlatformKind",
+    "PricedProvider",
     "ProviderName",
     "canonical_type",
     "provider_label",
@@ -42,6 +44,19 @@ type ProviderName = Literal[
     "databricks",
     "outside",
 ]
+type PricedProvider = Literal[
+    "aws",
+    "azure",
+    "gcp",
+    "cloudflare",
+    "vercel",
+    "netlify",
+    "supabase",
+    "neon",
+    "mongodbatlas",
+    "upstash",
+]
+"""The providers whose prices a program can read, from a price list or published pages."""
 type PlatformKind = Literal["cloud", "edge", "hosting", "data", "outside"]
 
 GLOBAL_REGION: Final = "global"
@@ -100,6 +115,9 @@ PLATFORMS: Final[Mapping[str, Platform]] = {p.name: p for p in _ALL}
 
 PROVIDERS: Final[tuple[str, ...]] = get_args(ProviderName.__value__)
 """Every provider name, in the order of :data:`PLATFORMS`."""
+
+PRICED_PROVIDERS: Final[tuple[PricedProvider, ...]] = get_args(PricedProvider.__value__)
+"""Every provider whose prices can be downloaded, in the order of :data:`PLATFORMS`."""
 
 CLOUDS: Final[frozenset[str]] = frozenset(p.name for p in _ALL if p.kind == "cloud")
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Final
 
-from stackweight.access.model import Permission
+from stackweight.access.model import RolePermission
 from stackweight.access.policies import Statement, covered, role_statements
 from stackweight.access.reader import GraphReader, strings
 from stackweight.models.resource import Resource
@@ -30,9 +30,9 @@ _BINDING_TYPES: Final = (
 )
 
 
-def permissions(reader: GraphReader) -> list[Permission]:
+def permissions(reader: GraphReader) -> list[RolePermission]:
     """Return what every compute resource of the stack may do."""
-    out: list[Permission] = []
+    out: list[RolePermission] = []
     cache: dict[str, list[tuple[Statement, list[str]]]] = {}
     google = [r for r in reader.graph.resources.values() if r.type.endswith(_GOOGLE_MEMBERS)]
     assignments = list(reader.of_type("azurerm_role_assignment"))
@@ -52,7 +52,7 @@ def permissions(reader: GraphReader) -> list[Permission]:
         elif holder.provider == "cloudflare":
             targets = reader.references(holder, None, *_BINDING_TYPES)
             out.extend(
-                Permission(holder=holder.address, role="binding", actions=["*"], targets=[t])
+                RolePermission(holder=holder.address, role="binding", actions=["*"], targets=[t])
                 for t in targets
             )
     return out
@@ -60,9 +60,9 @@ def permissions(reader: GraphReader) -> list[Permission]:
 
 def _from_statement(
     holder: Resource, role: str, statement: Statement, targets: list[str]
-) -> Permission:
+) -> RolePermission:
     other = ", ".join(statement.resources) if not targets and statement.resources else None
-    return Permission(
+    return RolePermission(
         holder=holder.address,
         role=role,
         effect=statement.effect,
@@ -93,7 +93,7 @@ def _aws_roles(reader: GraphReader, holder: Resource) -> list[str]:
 
 def _azure(
     reader: GraphReader, holder: Resource, assignments: list[Resource]
-) -> Iterator[Permission]:
+) -> Iterator[RolePermission]:
     identities = {
         holder.address,
         *reader.references(holder, None, "azurerm_user_assigned_identity"),
@@ -103,7 +103,7 @@ def _azure(
             continue
         scopes = reader.references(assignment, "scope")
         role = reader.known(assignment, "role_definition_name")
-        yield Permission(
+        yield RolePermission(
             holder=holder.address,
             role=assignment.address,
             actions=strings(role),
@@ -114,7 +114,9 @@ def _azure(
         )
 
 
-def _google(reader: GraphReader, holder: Resource, members: list[Resource]) -> Iterator[Permission]:
+def _google(
+    reader: GraphReader, holder: Resource, members: list[Resource]
+) -> Iterator[RolePermission]:
     accounts = set(reader.references(holder, None, "google_service_account"))
     names = {str(reader.known(reader.graph.resources[a], "account_id") or "") for a in accounts} - {
         ""
@@ -131,7 +133,7 @@ def _google(reader: GraphReader, holder: Resource, members: list[Resource]) -> I
             if reader.graph.resources[a].type != "google_service_account"
         ]
         project = member.type.startswith("google_project")
-        yield Permission(
+        yield RolePermission(
             holder=holder.address,
             role=next(iter(accounts)),
             actions=strings(reader.known(member, "role")),

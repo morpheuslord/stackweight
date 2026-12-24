@@ -10,6 +10,7 @@ whether GCP has its API key.
 
 from __future__ import annotations
 
+import functools
 import re
 from dataclasses import dataclass, field
 from typing import Final, Literal
@@ -19,12 +20,23 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight.estimate.model import Estimate, UnpricedReason
+from stackweight.load.services_schema import SERVICE_PREFIX
+from stackweight.providers import (
+    GLOBAL_REGION,
+    OUTSIDE,
+    PLATFORMS,
+    Platform,
+    provider_label,
+    provider_of_type,
+)
 from stackweight_server.db.models import PriceSnapshot
 from stackweight_server.db.models.enums import SnapshotStatus
+from stackweight_server.jobs.runtime import builtin_catalog
 from stackweight_server.settings import Settings
 
 type UnpricedCode = Literal[
     "prices_not_downloaded",
+    "price_not_published",
     "price_download_running",
     "region_not_downloaded",
     "no_price_in_region",
@@ -36,8 +48,6 @@ type UnpricedCode = Literal[
     "cannot_compute",
 ]
 
-PROVIDER_NAMES: Final = {"aws": "AWS", "azure": "Azure", "gcp": "Google Cloud"}
-_TYPE_PREFIXES: Final = (("aws_", "aws"), ("azurerm_", "azure"), ("google_", "gcp"))
 _USAGE: Final = re.compile(r"usage figure ([A-Za-z0-9_]+) is not set")
 _REGION: Final = re.compile(r" in ([A-Za-z0-9-]+)$")
 _PRICE_REASONS: Final = (
@@ -103,14 +113,30 @@ async def price_status(db: AsyncSession, settings: Settings) -> PriceStatus:
 
 
 def provider_of(address: str) -> str | None:
-    """Return the provider of a resource address from its type, or ``None``."""
+    """Return the provider of a resource address from its type, or ``None``.
+
+    Services that the load definitions name have addresses such as ``service.payments``;
+    without a type of their own they belong to ``outside``.
+    """
+    if address.startswith(SERVICE_PREFIX):
+        return OUTSIDE
     for part in address.split("."):
-        for prefix, provider in _TYPE_PREFIXES:
-            if part.startswith(prefix):
-                return provider
+        provider = provider_of_type(part)
+        if provider is not None:
+            return provider
     if address.startswith("adjustment."):
         return address.removeprefix("adjustment.") or None
     return None
+
+
+@functools.lru_cache(maxsize=1)
+def _priced_by() -> dict[str, str]:
+    """Return the provider whose prices each price list service belongs to."""
+    return {
+        component.price.service: model.provider
+        for model in builtin_catalog().cost_models()
+        for component in model.components
+    }
 
 
 def _words(key: str) -> str:
@@ -123,10 +149,25 @@ def _listing(items: list[str]) -> str:
     return ", ".join(items[:-1]) + " and " + items[-1]
 
 
+def _no_published_price(platform: Platform) -> str:
+    if platform.kind == "outside":
+        return (
+            "Nobody's price list covers this service. Give its monthly fee or its price per "
+            "call in the load definitions."
+        )
+    return (
+        f"{platform.label} publishes no price that can be read. Give what you pay in the load "
+        "definitions."
+    )
+
+
 def _price_gap(
     provider: str | None, region: str | None, status: PriceStatus
 ) -> tuple[UnpricedCode, str]:
-    name = PROVIDER_NAMES.get(provider or "", provider or "this provider")
+    name = provider_label(provider) if provider is not None else "this provider"
+    platform = PLATFORMS.get(provider or "")
+    if platform is not None and platform.prices == "none":
+        return "price_not_published", _no_published_price(platform)
     if provider is not None and provider not in status.active:
         if provider == "gcp" and not status.gcp_key:
             return (
@@ -140,6 +181,8 @@ def _price_gap(
                 f"{name} prices are still downloading. This updates by itself when they finish.",
             )
         return "prices_not_downloaded", f"{name} prices have not been downloaded yet."
+    if region == GLOBAL_REGION:
+        region = None
     if region is not None and status.regions is not None and region not in status.regions:
         return (
             "region_not_downloaded",
@@ -157,8 +200,25 @@ def explain_reason(reason: str, address: str, status: PriceStatus) -> UnpricedNo
     detail = detail.strip()
     if code in _PRICE_REASONS:
         found = _REGION.search(detail)
-        kind, message = _price_gap(provider_of(address), found.group(1) if found else None, status)
+        provider = provider_of(address)
+        if provider == OUTSIDE:
+            # A service in the definitions can stand for a platform's resource.
+            provider = _priced_by().get(detail.partition(" ")[0], provider)
+        kind, message = _price_gap(provider, found.group(1) if found else None, status)
         return UnpricedNote(address=address, component_id=None, code=kind, message=message)
+    if code == UnpricedReason.NOT_PUBLISHED.value:
+        platform = PLATFORMS.get(provider_of(address) or "")
+        return UnpricedNote(
+            address=address,
+            component_id=None,
+            code="price_not_published",
+            message=(
+                _no_published_price(platform)
+                if platform is not None and platform.prices == "none"
+                else "The provider gives this price only on request. Give what you pay in the "
+                "load definitions."
+            ),
+        )
     if code == UnpricedReason.UNKNOWN_INPUT.value:
         keys = sorted(set(_USAGE.findall(detail)))
         if keys:

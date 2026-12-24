@@ -1,6 +1,5 @@
-import type { Provider, ProviderStatus } from "./api/admin-source";
-
-const NAMES: Record<Provider, string> = { aws: "AWS", azure: "Azure", gcp: "Google Cloud" };
+import type { ProviderStatus } from "./api/admin-source";
+import { providerLabel } from "./providers";
 
 /**
  * A sentence when some provider has no prices yet because its first download is running,
@@ -10,7 +9,7 @@ const NAMES: Record<Provider, string> = { aws: "AWS", azure: "Azure", gcp: "Goog
 export function downloadingNote(status: ProviderStatus[] | undefined): string | null {
   const names = (status ?? [])
     .filter((s) => s.active === null && s.latest?.status === "building")
-    .map((s) => NAMES[s.provider]);
+    .map((s) => providerLabel(s.provider));
   if (!names.length) return null;
   const who =
     names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;

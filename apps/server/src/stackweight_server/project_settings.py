@@ -10,8 +10,10 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from stackweight.load.drivers import MAX_MONTH
 from stackweight.pricing.edge import check_viewers
+from stackweight.providers import ProviderName
 
-Provider = Literal["aws", "azure", "gcp"]
+Cloud = Literal["aws", "azure", "gcp"]
+"""The providers that sell savings plans and reserved capacity."""
 Percent = Annotated[Decimal, Field(ge=0, le=100)]
 Region = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{1,39}$")]
 """A provider region name as the provider writes it: ``ap-south-1``, ``asia-south1``."""
@@ -33,7 +35,7 @@ class Commitment(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    provider: Provider
+    provider: Cloud
     kind: Literal["savings_plan", "reserved"]
     coverage_percent: Percent
     term_years: Literal[1, 3]
@@ -64,10 +66,10 @@ class ProjectSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     retain_uploads: bool = False
-    discounts: dict[Provider, Percent] = Field(default_factory=dict)
+    discounts: dict[ProviderName, Percent] = Field(default_factory=dict)
     commitments: list[Commitment] = Field(default_factory=list, max_length=20)
     default_definition_set_id: uuid.UUID | None = None
-    default_regions: dict[Provider, Region] = Field(default_factory=dict)
+    default_regions: dict[ProviderName, Region] = Field(default_factory=dict)
     display_currency: DisplayCurrency = "USD"
     apply_free_allowances: bool = True
     estimate_month: int = Field(default=1, ge=1, le=MAX_MONTH)

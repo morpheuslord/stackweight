@@ -18,10 +18,13 @@ from typing import Any, Final, Literal
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from stackweight.access import AccessMap, access_map
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.model import Estimate, ResourceState
-from stackweight.graph.build import build_graph
+from stackweight.graph.build import StackGraph, build_graph
 from stackweight.graph.grouping import GroupNode, group_tree, security_group_hulls
+from stackweight.graph.services import with_services
+from stackweight.load.services_schema import ServiceDef
 from stackweight.load.upsize import ClassSuggestion
 from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import ParsedStack, StackWarning, UnknownRecord
@@ -29,9 +32,11 @@ from stackweight.models.resource import Resource
 from stackweight.scenario.apply import apply_scenario
 from stackweight.scenario.model import ScenarioError
 from stackweight_server.auth.principal import Principal
-from stackweight_server.db.models import EvaluationRecord, Scan, ScenarioRecord
+from stackweight_server.db.models import EvaluationRecord, Project, Scan, ScenarioRecord
 from stackweight_server.evaluation.cache import OutputCache
+from stackweight_server.evaluation.evaluator import compiled_definitions
 from stackweight_server.evaluation.explain import PriceStatus, UnpricedNote, explain, price_status
+from stackweight_server.evaluation.inputs import definition_version
 from stackweight_server.evaluation.progress import ProgressTarget
 from stackweight_server.evaluation.scenario import ScenarioSpec, to_core_scenario
 from stackweight_server.evaluation.store import (
@@ -61,6 +66,7 @@ from stackweight_server.services.scans import ScanService
 from stackweight_server.services.scenarios import ScenarioService, stored_spec
 
 EVALUATION_NOT_FOUND = "The evaluation does not exist or you cannot see it."
+VERSION_NOT_FOUND = "The definition set version does not exist or belongs to another project."
 WAITING = "Waiting for an evaluation worker"
 READY = "The estimate is ready."
 FAILED = "The estimate could not be computed."
@@ -216,18 +222,39 @@ def estimate_csv(
     return buffer.getvalue()
 
 
-def _types(stack: ParsedStack, spec: ScenarioSpec) -> dict[str, str]:
+def _types(stack: ParsedStack, spec: ScenarioSpec, definitions: str | None) -> dict[str, str]:
     core, _ = to_core_scenario(stack, spec, PricingAdjustments())
     try:
-        graph, _ = apply_scenario(stack, core, builtin_catalog())
+        graph, _ = apply_scenario(stack, core, builtin_catalog(), _services(definitions))
     except ScenarioError:
-        graph = build_graph(stack, builtin_catalog())
+        graph = drawn_graph(stack, definitions)
     return {address: r.type for address, r in graph.resources.items()}
 
 
-def graph_view(stack: ParsedStack, states: dict[str, ResourceState]) -> GraphView:
-    """Build the diagram view of a parsed stack."""
-    graph = build_graph(stack, builtin_catalog())
+def _services(definitions: str | None) -> dict[str, ServiceDef]:
+    """Return the services a definition set names; none when it no longer compiles."""
+    if definitions is None:
+        return {}
+    try:
+        return dict(compiled_definitions(definitions).doc.services)
+    except EvaluationInputError:
+        return {}
+
+
+def drawn_graph(stack: ParsedStack, definitions: str | None) -> StackGraph:
+    """Return the graph of a stack with the services its load definitions name.
+
+    Definitions that no longer compile add nothing: the evaluation reports them.
+    """
+    catalog = builtin_catalog()
+    return with_services(build_graph(stack, catalog), _services(definitions), catalog)
+
+
+def graph_view(
+    stack: ParsedStack, states: dict[str, ResourceState], definitions: str | None = None
+) -> GraphView:
+    """Build the diagram view of a parsed stack and the services its definitions name."""
+    graph = drawn_graph(stack, definitions)
     hulls = security_group_hulls(graph)
     groups_of: dict[str, list[str]] = {}
     for group, members in hulls.items():
@@ -420,7 +447,8 @@ class EvaluationService:
         if fmt == "json":
             return record, result, None
         _, stack = await self.runner.stack_of(scan)
-        types = await asyncio.to_thread(_types, stack, spec)
+        source = await self._definitions(scan, spec.definition_set_version_id)
+        types = await asyncio.to_thread(_types, stack, spec, source)
         notes = await self.unpriced_notes(result.output.estimate)
         return record, result, estimate_csv(result.output.estimate, types, notes)
 
@@ -431,12 +459,38 @@ class EvaluationService:
             raise ConflictProblem("The scan has no parsed stack yet.") from exc
         return stack
 
-    async def graph(self, scan_id: uuid.UUID) -> GraphView:
-        """Return the diagram view, with states from the baseline's stored evaluation."""
+    async def graph(self, scan_id: uuid.UUID, version_id: uuid.UUID | None = None) -> GraphView:
+        """Return the diagram view, with states from the baseline's stored evaluation.
+
+        ``version_id`` names the definition set version whose services are drawn; the
+        project's own definitions are used without it.
+        """
         scan = await self.scans.require_scan(scan_id, Permission.SCAN_READ)
         stack = await self._stack(scan)
         states = await self._baseline_states(scan)
-        return await asyncio.to_thread(graph_view, stack, states)
+        source = await self._definitions(scan, version_id)
+        return await asyncio.to_thread(graph_view, stack, states, source)
+
+    async def access(self, scan_id: uuid.UUID, version_id: uuid.UUID | None = None) -> AccessMap:
+        """Return who can reach each resource and what each role may do."""
+        scan = await self.scans.require_scan(scan_id, Permission.SCAN_READ)
+        stack = await self._stack(scan)
+        source = await self._definitions(scan, version_id)
+
+        def read() -> AccessMap:
+            return access_map(drawn_graph(stack, source))[0]
+
+        return await asyncio.to_thread(read)
+
+    async def _definitions(self, scan: Scan, version_id: uuid.UUID | None) -> str | None:
+        project = await self.ctx.db.get(Project, scan.project_id)
+        if project is None:  # pragma: no cover - the scan's project cascades on delete
+            return None
+        try:
+            version = await definition_version(self.ctx.db, project, version_id)
+        except EvaluationInputError as exc:
+            raise NotFoundProblem(VERSION_NOT_FOUND) from exc
+        return version.source_yaml if version is not None else None
 
     async def _baseline_states(self, scan: Scan) -> dict[str, ResourceState]:
         query = (
@@ -474,5 +528,6 @@ def evaluation_body(result: Evaluated, unpriced: list[UnpricedNote]) -> dict[str
         "estimate": output.estimate,
         "load": output.load,
         "sweep": output.sweep,
+        "access": output.access,
         "notes": output.notes,
     }

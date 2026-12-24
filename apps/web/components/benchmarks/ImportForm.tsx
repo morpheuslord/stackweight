@@ -9,6 +9,7 @@ import { usePreviewImport, useSaveImport } from "@/lib/api/hooks/benchmarks";
 import { capacityText } from "@/lib/benchmarks/format";
 import { TOOLS, type BenchmarkImportInput, type BenchmarkTool } from "@/lib/benchmarks/types";
 import { cn } from "@/lib/cn";
+import { PROVIDER_NAMES, providerLabel } from "@/lib/providers";
 import { now } from "@/lib/now";
 
 const MAX_FILE_BYTES = 1_000_000;
@@ -125,9 +126,11 @@ export function ImportForm({ projectId }: { projectId: string }) {
                   changed();
                 }}
               >
-                <option value="aws">aws</option>
-                <option value="azure">azure</option>
-                <option value="gcp">gcp</option>
+                {PROVIDER_NAMES.map((name) => (
+                  <option key={name} value={name}>
+                    {providerLabel(name)}
+                  </option>
+                ))}
               </Select>
             )}
           </Field>

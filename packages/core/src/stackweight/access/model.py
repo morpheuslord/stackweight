@@ -12,13 +12,13 @@ from pydantic import BaseModel, ConfigDict
 
 __all__ = [
     "AccessMap",
+    "AccessOrigin",
     "Finding",
-    "Origin",
     "OriginKind",
     "PathCheck",
-    "Permission",
     "Reach",
     "ReachLevel",
+    "RolePermission",
 ]
 
 type OriginKind = Literal[
@@ -33,7 +33,7 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
-class Origin(_Model):
+class AccessOrigin(_Model):
     """Who a rule lets in.
 
     Attributes:
@@ -67,11 +67,11 @@ class Reach(_Model):
     address: str
     level: ReachLevel
     public_address: bool | None = None
-    origins: list[Origin] = []
+    origins: list[AccessOrigin] = []
     front: list[str] = []
 
 
-class Permission(_Model):
+class RolePermission(_Model):
     """What a compute resource may do through its role.
 
     Attributes:
@@ -142,7 +142,7 @@ class AccessMap(_Model):
     """The access map of a stack: reach by address, permissions and findings."""
 
     reach: list[Reach] = []
-    permissions: list[Permission] = []
+    permissions: list[RolePermission] = []
     findings: list[Finding] = []
 
     def reach_of(self, address: str) -> Reach | None:

@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from typing import Final, Literal
 
 from stackweight.access.firewalls import Firewall, firewalls_of
-from stackweight.access.model import Origin, PathCheck, Permission, Reach
+from stackweight.access.model import AccessOrigin, PathCheck, Reach, RolePermission
 from stackweight.access.permissions import COMPUTE_TYPES
 from stackweight.access.policies import SERVICE_TYPES
 from stackweight.access.reader import GraphReader, blocks
@@ -30,7 +30,7 @@ def check_path(
     source: str,
     target: str,
     walls: Mapping[str, Firewall],
-    allowed: Sequence[Permission],
+    allowed: Sequence[RolePermission],
     reaches: Sequence[Reach],
 ) -> PathCheck:
     """Return whether ``source`` may connect to and use ``target``, and why not."""
@@ -64,7 +64,7 @@ def _root(reader: GraphReader, address: str) -> str:
 
 
 def _permission(
-    caller: Resource, called: Resource | None, allowed: Sequence[Permission]
+    caller: Resource, called: Resource | None, allowed: Sequence[RolePermission]
 ) -> tuple[Answer | None, str | None]:
     if called is None or called.type not in _API_SERVICES or caller.type not in COMPUTE_TYPES:
         return None, None
@@ -111,7 +111,7 @@ def _network(
 
 
 def _lets_in(
-    inbound: Sequence[Origin], groups: set[str], caller: Resource, reach: Reach | None
+    inbound: Sequence[AccessOrigin], groups: set[str], caller: Resource, reach: Reach | None
 ) -> Answer:
     public = reach is not None and reach.public_address is True
     for origin in inbound:

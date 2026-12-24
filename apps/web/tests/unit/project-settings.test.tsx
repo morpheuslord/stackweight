@@ -50,6 +50,20 @@ describe("project settings form", () => {
     });
   });
 
+  it("keeps discounts and default regions of platforms besides the clouds", () => {
+    const settings = toSettings(
+      false,
+      { vercel: " 10 ", aws: "" },
+      [],
+      { aws: "ap-south-1", azure: "", gcp: "" },
+      undefined,
+      true,
+      { aws: "us-east-1", azure: "eastus", vercel: "bom1" },
+    );
+    expect(settings.discounts).toEqual({ vercel: "10" });
+    expect(settings.default_regions).toEqual({ aws: "ap-south-1", vercel: "bom1" });
+  });
+
   it("maintainer turns the free allowances off", async () => {
     renderWithClient(<ProjectSettingsScreen org="atlas-team" slug="dating-app" />);
     const form = await screen.findByRole("form", { name: "Project settings" });

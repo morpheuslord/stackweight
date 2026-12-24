@@ -10,6 +10,7 @@ import typer
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from stackweight.pricing.snapshot_file import SnapshotCorrupt
+from stackweight.providers import PRICED_PROVIDERS
 from stackweight_server.auth.passwords import (
     MAX_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,
@@ -211,14 +212,15 @@ def pricing_import(
 
 @pricing_app.command("refresh")
 def pricing_refresh(
-    provider: Annotated[str, typer.Argument(help="aws, azure or gcp.")],
+    provider: Annotated[str, typer.Argument(help="Whose prices, such as aws, cloudflare or neon.")],
     force: Annotated[bool, typer.Option(help="Skip the row count check.")] = False,
 ) -> None:
     """Download a provider's prices now, in this process, and activate them."""
     from stackweight_server.jobs.pricing_job import PricingNotConfigured, refresh_provider
 
-    if provider not in ("aws", "azure", "gcp"):
-        raise typer.BadParameter("Use aws, azure or gcp.", param_hint="PROVIDER")
+    if provider not in PRICED_PROVIDERS:
+        names = ", ".join(PRICED_PROVIDERS)
+        raise typer.BadParameter(f"Use one of {names}.", param_hint="PROVIDER")
     try:
         _report(refresh_provider(_settings(), provider, force=force))
     except (SnapshotRejected, PricingNotConfigured) as exc:

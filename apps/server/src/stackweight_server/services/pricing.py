@@ -6,11 +6,11 @@ import asyncio
 import uuid
 from collections.abc import AsyncIterator
 from datetime import datetime
-from typing import Literal
 
 from pydantic import BaseModel
 from sqlalchemy import select
 
+from stackweight.providers import PRICED_PROVIDERS, PricedProvider
 from stackweight_server.db.models import PriceSnapshot
 from stackweight_server.db.models.enums import SnapshotStatus
 from stackweight_server.ingest.bodies import (
@@ -22,8 +22,6 @@ from stackweight_server.ingest.bodies import (
 from stackweight_server.rbac.permissions import Permission
 from stackweight_server.services.context import ServiceContext
 
-Provider = Literal["aws", "azure", "gcp"]
-PROVIDERS: tuple[Provider, ...] = ("aws", "azure", "gcp")
 GZIP_MAGIC = b"\x1f\x8b"
 
 
@@ -55,7 +53,7 @@ class SnapshotOut(BaseModel):
 class ProviderStatusOut(BaseModel):
     """The prices one provider is answered from, and the latest load attempt."""
 
-    provider: Provider
+    provider: PricedProvider
     active: SnapshotOut | None
     latest: SnapshotOut | None
 
@@ -98,7 +96,7 @@ class PricingService:
         """Return the active and latest snapshot of each provider."""
         self.ctx.require_user()
         out = []
-        for provider in PROVIDERS:
+        for provider in PRICED_PROVIDERS:
             rows = await self.ctx.db.execute(
                 select(PriceSnapshot)
                 .where(PriceSnapshot.provider == provider)
@@ -115,7 +113,7 @@ class PricingService:
             )
         return out
 
-    async def refresh(self, providers: list[Provider], *, force: bool) -> list[str]:
+    async def refresh(self, providers: list[PricedProvider], *, force: bool) -> list[str]:
         """Queue a refresh of each provider; return the message ids."""
         self.ctx.authorizer.require_instance(
             self.ctx.principal, Permission.INSTANCE_PRICING_REFRESH

@@ -25,6 +25,7 @@ from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from stackweight.catalog import Catalog
+from stackweight.providers import PRICED_PROVIDERS
 from stackweight_server.jobs.broker import JobQueue, create_broker
 from stackweight_server.logging import configure_logging
 from stackweight_server.pricing.catalog_services import catalog_services
@@ -42,10 +43,8 @@ type Connect = Callable[[], psycopg.Connection[Any]]
 
 def scheduled_providers(settings: Settings) -> list[str]:
     """Return the providers refreshed on schedule; GCP only with an API key."""
-    providers = ["aws", "azure"]
-    if settings.gcp_pricing_api_key is not None:
-        providers.append("gcp")
-    return providers
+    without_key = {"gcp"} if settings.gcp_pricing_api_key is None else set()
+    return [p for p in PRICED_PROVIDERS if p not in without_key]
 
 
 def enqueue_refreshes(settings: Settings, queue: JobQueue) -> list[str]:

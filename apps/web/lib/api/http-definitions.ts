@@ -6,6 +6,7 @@
  * the set evaluations use when the project has only one. A project without a set gets an
  * empty, unsaved set (`id` is empty), and its first save creates it.
  */
+import { providerOfType } from "../providers";
 import { unwrap, type ApiClient } from "./client";
 import type { ApiSource } from "./source";
 import type { DefinitionSet, Diagnostic, Schema } from "./types";
@@ -76,23 +77,12 @@ export function pickSet(sets: SetOut[], defaultId: string | null | undefined): S
   return [...sets].sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0] ?? null;
 }
 
-const PROVIDER_PREFIXES: [string, "aws" | "azure" | "gcp"][] = [
-  ["aws_", "aws"],
-  ["azurerm_", "azure"],
-  ["google_", "gcp"],
-];
-
-/** The provider a resource type belongs to, from its prefix. */
-export function providerOf(type: string): "aws" | "azure" | "gcp" | null {
-  return PROVIDER_PREFIXES.find(([prefix]) => type.startsWith(prefix))?.[1] ?? null;
-}
-
 export function createDefinitionsSource(
   client: ApiClient,
 ): Pick<ApiSource, "catalogOptions" | "definitionSet" | "validateDefinitions" | "saveDefinitions"> {
   return {
     catalogOptions: async (type, attribute) => {
-      const provider = providerOf(type);
+      const provider = providerOfType(type);
       if (!provider) return [];
       const out = await unwrap(
         client.GET("/api/v1/catalog/options", {

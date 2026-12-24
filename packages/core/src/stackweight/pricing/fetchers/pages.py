@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
 import httpx
@@ -19,7 +20,7 @@ from stackweight.pricing.errors import FetchError
 from stackweight.pricing.fetchers.base import PoliteHttp, PriceRow
 from stackweight.pricing.pages import PagePrice, PriceFound, PricePage, find_price
 
-__all__ = ["MAX_PAGE_TEXT_BYTES", "PageFetcher"]
+__all__ = ["MAX_PAGE_TEXT_BYTES", "PageFetcher", "UnreadPrice"]
 
 MAX_PAGE_TEXT_BYTES = 8 * 1024 * 1024
 """The largest pricing page read (8 MiB)."""
@@ -29,6 +30,23 @@ _SLUG = re.compile(r"[^a-z0-9.]+")
 
 def _today() -> date:
     return datetime.now(UTC).date()
+
+
+@dataclass(frozen=True, slots=True)
+class UnreadPrice:
+    """A price its published page did not give this time.
+
+    Attributes:
+        service: The service the price belongs to.
+        source: The page people read it on, as in the ``source`` attribute of its rows.
+        sku: The price's name, as in the ``price`` attribute of its rows.
+        region: The region it holds in.
+    """
+
+    service: str
+    source: str
+    sku: str
+    region: str
 
 
 class PageFetcher:
@@ -59,6 +77,7 @@ class PageFetcher:
         )
         self._today = today
         self.problems: list[str] = []
+        self.unread: list[UnreadPrice] = []
 
     @property
     def provider(self) -> str:
@@ -72,6 +91,7 @@ class PageFetcher:
             FetchError: When no page gave a price.
         """
         self.problems = []
+        self.unread = []
         texts: dict[str, str | None] = {}
         found_any = False
         for page in self._pages:
@@ -83,11 +103,13 @@ class PageFetcher:
                 if url not in texts:
                     texts[url] = self._read(url)
                 text = texts[url]
-                if text is None:
-                    continue
                 for recipe in page.prices:
+                    if text is None:
+                        self._missed(page, recipe, region)
+                        continue
                     found = find_price(text, recipe)
                     if isinstance(found, str):
+                        self._missed(page, recipe, region)
                         self.problems.append(f"{page.reference} {recipe.sku}: {found}")
                         continue
                     found_any = True
@@ -96,6 +118,9 @@ class PageFetcher:
         if not found_any and texts:
             msg = f"no {self._provider} price could be read: " + "; ".join(self.problems[:3])
             raise FetchError(msg)
+
+    def _missed(self, page: PricePage, recipe: PagePrice, region: str) -> None:
+        self.unread.append(UnreadPrice(page.service, str(page.reference), recipe.sku, region))
 
     def _read(self, url: str) -> str | None:
         try:

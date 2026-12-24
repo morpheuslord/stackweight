@@ -10,6 +10,7 @@ from fastapi import APIRouter, Header, Path, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from stackweight.access import PathCheck
 from stackweight.estimate.model import Estimate
 from stackweight.load.engine import LoadResult
 from stackweight.load.sweep import Sweep
@@ -99,6 +100,8 @@ class EvaluationOut(BaseModel):
     estimate: Estimate
     load: LoadResult | None
     sweep: Sweep | None
+    access: list[PathCheck] = []
+    """Whether the stack's rules allow each step the load takes, where a rule decides."""
     notes: list[str]
     sweep_status: SweepStatus = "not_requested"
     unpriced: list[UnpricedNote] = []
@@ -116,6 +119,8 @@ class StoredEvaluationOut(BaseModel):
     estimate: Estimate
     load: LoadResult | None
     sweep: Sweep | None
+    access: list[PathCheck] = []
+    """Whether the stack's rules allow each step the load takes, where a rule decides."""
     notes: list[str]
     unpriced: list[UnpricedNote] = []
     """Why each unpriced line item (or resource without items) has no price."""
@@ -133,6 +138,7 @@ class StoredEvaluationOut(BaseModel):
             estimate=output.estimate,
             load=output.load,
             sweep=output.sweep,
+            access=output.access,
             notes=output.notes,
         )
 
