@@ -106,7 +106,7 @@ def value_files(module_dir: Path, options: ParseOptions) -> list[Path]:
 def _read_tfvars(path: Path) -> dict[str, object]:
     try:
         return load_tfvars(path)
-    except (LarkError, ValueError, OSError):
+    except (LarkError, ValueError, RuntimeError, OSError):
         return {}
 
 

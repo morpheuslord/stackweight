@@ -6,3 +6,7 @@
 4f454f3d1c23f2dbb1d9c450e04c72a9ea14fd00:apps/server/tests/test_mailer.py:generic-api-key:26
 # A made-up OpenAI-style key in the AI settings tests (now built at run time).
 5cd2ba3b0c28875ef1924ae66f8a57ae911cd0f5:apps/server/tests/ai/test_store.py:generic-api-key:51
+# A Terraform type name read as a key, and a made-up password in a test stack.
+dc766d1cbba49e5a99636ab141cde231de42a017:packages/core/src/stackweight/providers.py:cloudflare-api-key:118
+dc766d1cbba49e5a99636ab141cde231de42a017:packages/core/tests/fixtures/stacks/terraform/platforms/main.tf:hashicorp-tf-password:53
+9a9e513a1a52a0878ea0438500fffee2e7b5fdc9:packages/core/tests/fixtures/stacks/terraform/edge_only/main.tf:hashicorp-tf-password:210

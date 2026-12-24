@@ -207,7 +207,7 @@ resource "aws_db_instance" "main" {
   vpc_security_group_ids = [aws_security_group.db.id]
   publicly_accessible    = false
   username               = "app"
-  password               = "not-a-real-password"
+  password               = "not-a-real-password" # gitleaks:allow
 }
 
 resource "aws_iam_role" "worker" {

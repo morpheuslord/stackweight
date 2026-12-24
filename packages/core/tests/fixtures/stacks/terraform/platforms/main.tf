@@ -50,7 +50,7 @@ resource "supabase_project" "main" {
   name              = "main"
   region            = "ap-south-1"
   instance_size     = "small"
-  database_password = "not-a-real-password"
+  database_password = "not-a-real-password" # gitleaks:allow
 }
 
 resource "neon_project" "analytics" {

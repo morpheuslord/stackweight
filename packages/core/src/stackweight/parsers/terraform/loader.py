@@ -155,7 +155,7 @@ def _load_file(file: Path, rel: str, config: ModuleConfig) -> list[RawBlock] | N
         if file.name.endswith(".json"):
             return _blocks_from_json(json.loads(text), rel)
         return _blocks_from_hcl(hcl2.loads(text, serialization_options=_HCL_OPTIONS), rel)
-    except (LarkError, ValueError, RecursionError) as exc:
+    except (LarkError, ValueError, RuntimeError) as exc:  # hcl2 raises RuntimeError on repeats
         line = exc.line if isinstance(exc, UnexpectedInput) else getattr(exc, "lineno", None)
         message = _syntax_message(exc)
         config.warnings.append(

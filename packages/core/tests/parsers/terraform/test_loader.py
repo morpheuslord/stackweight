@@ -116,6 +116,14 @@ def test_syntax_error_becomes_warning_not_crash(tmp_path):
     assert mod.skipped == ["broken.tf"]
 
 
+def test_an_attribute_set_twice_becomes_a_warning(tmp_path):
+    """Found by fuzzing: hcl2 raises a bare RuntimeError for it."""
+    _write(tmp_path, "twice.tf", "a = 1\na = 2\n")
+    mod = load_module(tmp_path, tmp_path)
+    assert [w.code for w in mod.warnings] == ["hcl_syntax"]
+    assert "already defined" in mod.warnings[0].message
+
+
 def test_invalid_json_becomes_warning(tmp_path):
     _write(tmp_path, "bad.tf.json", "{nope")
     mod = load_module(tmp_path, tmp_path)
