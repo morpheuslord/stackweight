@@ -6,26 +6,150 @@ cloud API. Each mapped module becomes the same canonical resource type the Terra
 uses (`amazon.aws.ec2_instance` becomes `aws_instance`), so an Ansible stack is priced, sized
 and drawn by the same catalog as a Terraform one.
 
-```sh
-stackweight parse ./playbooks --out parsed.json
-stackweight estimate ./playbooks --prices aws.jsonl.gz
+## Try it
+
+Save this as `shop-ansible/site.yml`: a network, servers in two zones and a database.
+
+```yaml
+- name: Shop
+  hosts: localhost
+  gather_facts: false
+  vars:
+    region: eu-west-1
+    db_class: db.t4g.medium
+  module_defaults:
+    group/aws:
+      region: "{{ region }}"
+  tasks:
+    - name: Network
+      amazon.aws.ec2_vpc_net:
+        name: shop
+        cidr_block: 10.0.0.0/16
+      register: vpc
+
+    - name: Subnets
+      amazon.aws.ec2_vpc_subnet:
+        vpc_id: "{{ vpc.vpc.id }}"
+        cidr: "10.0.{{ index }}.0/24"
+        az: "{{ region }}{{ item }}"
+      loop: [a, b]
+      loop_control:
+        index_var: index
+      register: subnets
+
+    - name: API servers
+      amazon.aws.ec2_instance:
+        name: "api-{{ item }}"
+        image_id: "{{ image_id }}"
+        instance_type: "{{ api_type }}"
+        vpc_subnet_id: "{{ subnets.results[item % 2].subnet.id }}"
+        volumes:
+          - device_name: /dev/sda1
+            ebs: {volume_size: 30, volume_type: gp3}
+        tags: {role: api}
+      loop: "{{ range(api_count | int) | list }}"
+
+    - name: Database subnets
+      amazon.aws.rds_subnet_group:
+        name: shop
+        description: Both zones
+        subnets: "{{ subnets.results | map(attribute='subnet.id') | list }}"
+
+    - name: Database
+      amazon.aws.rds_instance:
+        db_instance_identifier: shop
+        engine: postgres
+        engine_version: "16"
+        db_instance_class: "{{ db_class }}"
+        allocated_storage: 100
+        storage_type: gp3
+        db_subnet_group_name: shop
+
+    - name: Install the app
+      ansible.builtin.package:
+        name: nginx
 ```
 
-```python
-from pathlib import Path
+Parse it:
 
-from stackweight.parsers.ansible.parser import AnsibleParser
-from stackweight.parsers.base import ParseOptions
-
-stack = AnsibleParser().parse(Path("./playbooks"), ParseOptions(extra_vars={"env": "prod"}))
-for resource in stack.resources:
-    print(resource.address, resource.type)
+```console
+$ stackweight parse shop-ansible --out shop.json
+wrote shop.json: 6 resources, 8 unknowns, 0 warnings
 ```
+
+Three variables are not defined, so the servers are one placeholder, `aws_instance[*]`. The result is
+a [`ParsedStack`](../reference/parsed-stack.md) file. Read its `unknowns` to see what is missing, here
+with [jq](https://jqlang.org/):
+
+```console
+$ jq -r '.unknowns[] | select(.address == null) | .reason' shop.json
+undefined variable: api_count
+undefined variable: api_type
+undefined variable: image_id
+```
+
+Give the two that decide the price, and price the stack. The image id changes nothing in it, so it can
+stay unknown.
+
+```console
+$ stackweight prices fetch aws --region eu-west-1 --service AmazonEC2 --service AmazonRDS \
+    --service AmazonVPC --out aws.jsonl.gz
+$ stackweight estimate shop-ansible --prices aws.jsonl.gz \
+    --extra-var api_count=2 --extra-var api_type=t4g.small
+RESOURCE                                  COMPONENT            CATEGORY      QUANTITY  MONTHLY USD
+ansible.site.api_servers.aws_instance[0]  instance_hours       fixed         730 hour        13.43
+ansible.site.api_servers.aws_instance[0]  cpu_credits          usage      0 vCPU-hour         0.00
+ansible.site.api_servers.aws_instance[0]  root_volume_storage  hidden     30 GB-month         2.64
+ansible.site.api_servers.aws_instance[1]  instance_hours       fixed         730 hour        13.43
+ansible.site.api_servers.aws_instance[1]  cpu_credits          usage      0 vCPU-hour         0.00
+ansible.site.api_servers.aws_instance[1]  root_volume_storage  hidden     30 GB-month         2.64
+ansible.site.database.aws_db_instance     instance_hours       fixed         730 hour        50.37
+ansible.site.database.aws_db_instance     storage              fixed     100 GB-month        12.70
+ansible.site.database.aws_db_instance     backup_storage       usage       0 GB-month         0.00
+
+Total: 95.21 USD per month
+Range: 95.21 to 95.21 USD per month
+Coverage: 100% of resources (0 priced, 3 with assumptions, 6 free, 0 not priced, 0 excluded)
+Prices: aws aws-20261225T164830Z-a04da31d5370
+```
+
+These are the AWS list prices of 25 December 2026. The task that installs a package is counted as
+configuration and costs nothing. [Estimate monthly cost](estimate.md) explains the output, the prices
+and the usage figures that a bucket or a queue needs.
+
+`stackweight evaluate`, `load`, `compare` and `access` take the directory and the same options.
+
+## Give variables their values
+
+Values are found where Ansible looks for them, so most stacks need no option:
+
+- `group_vars` and `host_vars`, next to the playbook and next to the inventory;
+- the inventory that `ansible.cfg` names, or else a file or folder called `inventory`, `inventories` or
+  `hosts`;
+- the `vars` and `vars_files` of the play, role defaults, and the rest of the list below.
+
+`--extra-var key=value` wins over all of them, like `-e` of `ansible-playbook`. Repeat it for several.
+A list or a map is written as JSON: `--extra-var 'zones=["a","b"]'`. It takes no file (`@vars.yml`);
+put those values in `group_vars/all.yml`:
+
+```yaml
+api_count: 2
+api_type: t4g.small
+```
+
+`--var-file` and `--var` are for the other formats and change nothing here.
+
+A play is read for the first host of its `hosts` pattern, as cloud tasks normally run once, on
+`localhost`. When each environment has its own inventory, name the one to use in `ansible.cfg`.
+Without that, everything under `inventory`, `inventories` or `hosts` is read together.
+
+## Addresses
 
 Addresses read `ansible.<playbook>.<task name>.<type>`, with the loop index or count
-position in brackets: the task `API instances` in `site.yml` looping three times gives
-`ansible.site.api_instances.aws_instance[0]` to `[2]`. Playbooks pulled in with
-`import_playbook` keep the importing playbook's name.
+position in brackets: the task `API servers` in `site.yml` looping twice gives
+`ansible.site.api_servers.aws_instance[0]` and `[1]`. Playbooks pulled in with
+`import_playbook` keep the importing playbook's name. Use these addresses in a usage file, a
+scenario or a load definition.
 
 ## What the parser supports
 
@@ -36,13 +160,14 @@ position in brackets: the task `API instances` in `site.yml` looping three times
   `with_dict` and `with_together`, `when`, `register`, `module_defaults` (including
   `group/aws`), roles, `include_role` and `import_role`, and `import_tasks` and
   `include_tasks` with a plain file name.
+- Tasks with `state: absent` remove something, so they make no resource.
 - Files encrypted with Ansible Vault are not read; values that depend on them stay unknown.
 
 ## Modules covered
 
 Tasks of other modules are configuration tasks: they are counted, not priced. A module of a
 covered collection that has no mapping is reported with the warning
-`ansible_module_not_mapped`.
+`ansible_module_not_mapped`. Short names (`ec2_instance`) work too.
 
 | Module | Resource type |
 | --- | --- |
@@ -131,4 +256,54 @@ mapping, not by loosening the test.
 A value that depends on something the playbooks do not contain (an undefined variable, a
 vaulted file, a result only known after the run) is recorded as unknown with the reason. A
 loop or count that cannot be evaluated gives one placeholder resource such as
-`ansible.site.api.aws_instance[*]`. Pass missing values with `--extra-var key=value`.
+`ansible.site.api_servers.aws_instance[*]`. A task whose `when` cannot be evaluated is kept and
+priced, and its resource has `conditional: true`.
+
+| Reason | What to do |
+| --- | --- |
+| `undefined variable: X` | Give `--extra-var X=...`, or define it in `group_vars` |
+| `region not set in the task` | The region comes from your shell or your profile, which are not read. Set `region` in the task, or for all tasks in `module_defaults` under `group/aws`, as above |
+| `data source requires live lookup: aws_ami` | Nothing: an image id changes no price |
+
+## Warnings
+
+Problems with the files do not stop the parse. The rest is still read, and each problem is in
+`warnings`:
+
+```sh
+jq -r '.warnings[] | "\(.code): \(.message)"' shop.json
+```
+
+| Warning | Meaning |
+| --- | --- |
+| `ansible_vault_file` | The file is encrypted. Give the values that decide size or number with `--extra-var` |
+| `ansible_module_not_mapped` | A cloud module that this version cannot price |
+| `ansible_reference_not_found` | An argument names a resource that no task creates |
+| `ansible_role_missing`, `ansible_role_skipped` | A role is not in the directory, or its name is not known. Install it below the stack's `roles` folder |
+| `ansible_import_skipped`, `ansible_task_skipped` | A playbook or a task file with a templated name, one that is missing, or a task that could not be read |
+| `ansible_vars_file_missing` | A `vars_files` or `include_vars` file was not found, or its name is not known |
+| `ansible_yaml_error`, `ansible_file_unreadable`, `ansible_config_unreadable`, `ansible_inventory_line` | A file or a line could not be read. The message says where |
+| `ansible_outside_stack` | The inventory or a playbook is outside the directory. Give the directory above it |
+
+`parse` ends with exit code 1 and `no infrastructure code found` when the directory has no playbook. A
+playbook is a YAML list whose entries have `hosts` or `import_playbook`.
+
+## From Python
+
+```python
+from pathlib import Path
+
+from stackweight.parsers.ansible.parser import AnsibleParser
+from stackweight.parsers.base import ParseOptions
+
+options = ParseOptions(extra_vars={"api_count": 2, "api_type": "t4g.small"})
+stack = AnsibleParser().parse(Path("shop-ansible"), options)
+for resource in stack.resources:
+    print(resource.address, resource.type)
+```
+
+## Next
+
+- [Estimate monthly cost](estimate.md): prices, usage figures and how to read the result.
+- [Evaluate load and bottlenecks](load.md): what the stack holds, and what a spike does to it.
+- [Command-line reference](../reference/cli.md#stackweight-parse): every option and exit code.
