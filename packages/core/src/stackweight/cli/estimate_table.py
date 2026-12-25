@@ -9,7 +9,7 @@ from typing import Final
 from stackweight.cli.cluster_table import cluster_lines
 from stackweight.estimate.model import Estimate, LineItem, ResourceState
 
-__all__ = ["money", "render_table", "summary_lines"]
+__all__ = ["money", "not_priced_lines", "render_table", "summary_lines"]
 
 HEADERS: Final = ("RESOURCE", "COMPONENT", "CATEGORY", "QUANTITY", "MONTHLY USD")
 _RIGHT: Final = frozenset({3, 4})
@@ -73,6 +73,9 @@ def summary_lines(estimate: Estimate) -> list[str]:
     counts = estimate.coverage.counts
     parts = ", ".join(f"{counts.get(state, 0)} {word}" for state, word in _STATE_WORDS)
     lines.append(f"Coverage: {estimate.coverage.score:.0%} of resources ({parts})")
+    if missing := _parts_without_price(estimate):
+        what = "1 charge has" if len(missing) == 1 else f"{len(missing)} charges have"
+        lines.append(f"Not in the total: {what} no price, on resources that are priced otherwise")
     for offer in estimate.alternatives:
         lines.append(
             f"Could save {money(offer.saving_usd)} USD per month: {offer.title} for "
@@ -82,17 +85,26 @@ def summary_lines(estimate: Estimate) -> list[str]:
     return lines
 
 
-def _not_priced(estimate: Estimate) -> list[str]:
+def _parts_without_price(estimate: Estimate) -> list[LineItem]:
+    """Return the charges without a price of resources whose other charges have one."""
+    states = estimate.resource_states
+    return [
+        item
+        for item in estimate.line_items
+        if not item.priced and states.get(item.address) is not ResourceState.UNPRICED
+    ]
+
+
+def not_priced_lines(estimate: Estimate) -> list[str]:
+    """Return what the total leaves out and why, one line for each, or nothing."""
     lines = [
         f"  {address}: {estimate.resource_reasons.get(address, 'no reason recorded')}"
         for address, state in estimate.resource_states.items()
         if state is ResourceState.UNPRICED
     ]
-    unpriced = {a for a, s in estimate.resource_states.items() if s is ResourceState.UNPRICED}
     lines.extend(
         f"  {item.address} ({item.rule_id or item.component_id}): {item.reason}"
-        for item in estimate.line_items
-        if not item.priced and item.address not in unpriced
+        for item in _parts_without_price(estimate)
     )
     return ["Not priced:", *lines] if lines else []
 
@@ -111,7 +123,7 @@ def render_table(estimate: Estimate, system: Sequence[str] = ()) -> str:
     lines.append("")
     lines.extend(summary_lines(estimate))
     lines.extend(system)
-    lines.extend(_not_priced(estimate))
+    lines.extend(not_priced_lines(estimate))
     for cluster in estimate.clusters:
         lines.extend(["", *cluster_lines(cluster), ""])
     if estimate.snapshot_ids:

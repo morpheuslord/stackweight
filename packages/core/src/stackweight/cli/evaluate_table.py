@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from typing import Final
 
 from stackweight.cli.cluster_table import cluster_lines
-from stackweight.cli.estimate_table import money, summary_lines
+from stackweight.cli.estimate_table import money, not_priced_lines, summary_lines
 from stackweight.cli.load_table import timeline_lines
 from stackweight.cli.tables import columns, percent, scale
 from stackweight.load.bottlenecks import Bottleneck
@@ -97,6 +97,7 @@ def render_evaluation(
     """
     estimate = evaluation.estimate
     lines = [f"Scenario: {scenario}", *summary_lines(estimate), *system]
+    lines.extend(not_priced_lines(estimate))
     for cluster in estimate.clusters:
         lines.extend(["", *cluster_lines(cluster)])
     if (load := evaluation.load) is not None:

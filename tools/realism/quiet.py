@@ -18,8 +18,6 @@ STEALS: Final = 0.01
 """More than this share of a CPU taken away by the hypervisor disturbs a run."""
 OTHERS: Final = 0.15
 """The same for programs that are not part of the measurement, in CPUs."""
-SLOWER: Final = 1.08
-"""A fixed piece of work that takes this much longer than at its best shows a shared core."""
 _STAT: Final = Path("/proc/stat")
 _ROUNDS: Final = 60_000
 
@@ -46,7 +44,9 @@ class Noise:
     Attributes:
         others: CPUs that programs outside the measurement used.
         stolen: CPUs the hypervisor took away.
-        slower: Time of a fixed piece of work over its best.
+        slower: Time of a fixed piece of work over its best. Virtual machines change their speed
+            all the time. It does not spoil a run, because what a request costs is measured in
+            the same run.
         late_ms: How late the load generator started its requests.
     """
 
@@ -63,8 +63,6 @@ class Noise:
             found.append(f"other programs used {self.others:.2f} CPUs")
         if self.stolen > STEALS:
             found.append(f"the hypervisor took {self.stolen:.2f} CPUs away")
-        if self.slower > SLOWER:
-            found.append(f"a fixed piece of work took {self.slower:.0%} of its best time")
         if self.late_ms > 5:
             found.append(f"the load generator was {self.late_ms:.0f} ms late")
         return found

@@ -31,7 +31,7 @@ uv run python run.py --json results.json
 
 | Option | Meaning |
 | --- | --- |
-| `--seconds 30` | Length of one run, without its warm-up |
+| `--seconds 30` | Length of one run at half load, without its warm-up. Fuller systems are played for longer, up to five minutes, because their queues change more slowly |
 | `--warm 5` | Seconds at the start of each run that do not count |
 | `--repeats 5` | Runs per figure; the median counts, and how far they are apart is shown with it |
 | `--retries 3` | Disturbed runs that are thrown away and played again, for each figure |
@@ -53,9 +53,13 @@ uv run python run.py --anyway --seconds 5 --warm 1 --repeats 1 --retries 0 --sha
 ## A quiet machine
 
 Before anything else the tool watches the machine for three seconds, and it stops when other
-programs use more than 0.15 CPUs, the hypervisor takes CPU time away, or a fixed piece of work takes
-8% longer than at its best. The same is watched during every run, together with how late the load
-generator started its requests. A run that was disturbed does not count and is played again.
+programs use more than 0.15 CPUs or the hypervisor takes CPU time away. The same is watched during
+every run, together with how late the load generator started its requests. A run that was disturbed
+does not count and is played again.
+
+Virtual machines also change their speed from one minute to the next, by a third and more. So the
+CPU time that a request costs is measured in every run, from outside the containers, and each run
+is compared with a prediction for its own costs.
 
 ## How it compares
 

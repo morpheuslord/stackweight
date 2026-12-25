@@ -20,7 +20,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -77,6 +77,9 @@ JOBS_EACH = 5
 LOOKS_EVERY_S = 5.0
 """How often the queue is looked at for that."""
 
+LONGEST_S = 300.0
+"""The longest run."""
+
 IDLE_MS = 40.0
 """CPU time a second that the containers use at most with nothing to do."""
 
@@ -117,8 +120,9 @@ class Row:
 
     share: float
     asked_per_s: float
-    predicted: dict[str, float | None]
     measured: dict[str, float]
+    """Medians over the runs, the predictions (``predicted_``) and predicted over measured
+    (``ratio_``) included."""
     apart: dict[str, float]
     """Standard deviation between the runs over their average, for each figure."""
 
@@ -132,6 +136,9 @@ class Result:
     predicted_limit: str
     predicted_per_s: float
     measured_per_s: float
+    ratio: float = float("nan")
+    """Predicted over measured, each run with its own costs."""
+    ratio_apart: float = 0.0
     rows: list[Row] = field(default_factory=list)
     burst: dict[str, float] = field(default_factory=dict)
     disturbed: list[str] = field(default_factory=list)
@@ -146,6 +153,8 @@ class Runner:
         self.stack, self.case, self.watch = stack, case, watch
         self.warm, self.repeats, self.retries = options.warm, options.repeats, options.retries
         self.disturbed: list[str] = []
+        self.idle_ms = (0.0, 0.0)
+        """CPU time a second that the API and the database use with nothing to do."""
 
     def play(self, rate: float, seconds: float, seed: int) -> Sample:
         """Send a steady load and count what comes after the warm-up."""
@@ -165,12 +174,30 @@ class Runner:
 
     def steady(self, rate: float, seconds: float, seed: int) -> dict[str, float]:
         """Send a steady load and return its figures, and how disturbed the run was."""
-        waited, (asked, missed) = self.stack.waited_ms(), self.stack.missed()
-        sample = self.play(rate, seconds, seed)
+        waited = self.stack.waited_ms()
+        sample, spent = self.spent(lambda: self.play(rate, seconds, seed))
+        whole = seconds + self.warm
+        return figures(sample, (self.stack.waited_ms() - waited) / 1000 / whole) | spent
+
+    def spent(self, play: Callable[[], Sample]) -> tuple[Sample, dict[str, float]]:
+        """Play a load and return with it what one of its requests cost.
+
+        A virtual machine is faster at one moment than at another, by a third and more. What a
+        request costs is therefore measured in every run and not once.
+        """
+        (asked, missed), begun = self.stack.missed(), time.monotonic()
+        before = self.stack.cpu_ms("api"), self.stack.cpu_ms("db")
+        sample = play()
+        after = self.stack.cpu_ms("api"), self.stack.cpu_ms("db")
         asked_now, missed_now = self.stack.missed()
-        found = figures(sample, (self.stack.waited_ms() - waited) / 1000 / (seconds + self.warm))
-        found["missed"] = (missed_now - missed) / max(asked_now - asked, 1)
-        return found
+        lasted = time.monotonic() - begun
+        api, db = (
+            max(after[i] - before[i] - self.idle_ms[i] * lasted, 0.0) / max(sample.sent, 1)
+            for i in range(2)
+        )
+        cached = self.case.path == "/cached"
+        share = (missed_now - missed) / max(asked_now - asked, 1) if cached else 1.0
+        return sample, {"missed": share, "api_ms": api, "db_ms": db / max(share, 1e-3)}
 
     def repeated(
         self, what: str, once: Callable[[int], dict[str, float]]
@@ -199,6 +226,21 @@ class Runner:
         return middle, apart
 
 
+def lasting(seconds: float, share: float) -> float:
+    """Return how long to play a load, so that chance counts as much as at half load.
+
+    Queues take longer to change the fuller a system is: with one over the square of what is
+    left. A run of ten seconds at 90% sees a handful of queues and says little.
+    """
+    return min(LONGEST_S, seconds * max(1.0, 0.25 / (1 - share) ** 2))
+
+
+def costs_now(case: Case, cost: Cost, run: Mapping[str, float]) -> Cost:
+    """Return ``cost`` with the CPU times that a run saw."""
+    db = run["db_ms"] if case.path not in ("/cpu", "/job") else 0.0
+    return replace(cost, api_ms=run["api_ms"], db_ms=db, missed=run["missed"])
+
+
 def rest(stack: Stack) -> None:
     """Wait until the containers have nothing left to do, a minute at the most."""
     for _ in range(60):
@@ -218,25 +260,18 @@ def cost_of(runner: Runner, seconds: float) -> Cost:
         runner.play(case.low_rate, seconds * 6, 3)
     rest(stack)
 
-    def used() -> tuple[float, float]:
-        return stack.cpu_ms("api"), stack.cpu_ms("db")
-
-    begin = used()
-    time.sleep(3)  # what the containers use with nothing to do, the reading itself included
-    middle = used()
-    asked, missed = stack.missed()
-    sample = runner.play(case.low_rate, seconds, 2)
+    before = stack.cpu_ms("api"), stack.cpu_ms("db")
+    time.sleep(3)
+    runner.idle_ms = (
+        (stack.cpu_ms("api") - before[0]) / 3,
+        (stack.cpu_ms("db") - before[1]) / 3,
+    )
+    sample, spent = runner.spent(lambda: runner.play(case.low_rate, seconds, 2))
     if not sample.took:
         msg = f"no request to {case.path} was answered"
         raise RuntimeError(msg)
-    asked_now, missed_now = stack.missed()
-    end = used()
-    whole = seconds + runner.warm
-    # What was sent in the warm-up is not in the sample but used CPU time as well.
-    count = (len(sample.took) + sample.failed) * whole / seconds
-    api, db = ((end[i] - middle[i] - (middle[i] - begin[i]) * whole / 3) / count for i in range(2))
-    share = (missed_now - missed) / max(asked_now - asked, 1) if case.path == "/cached" else 1.0
-    db = max(db, 0.0) / max(share, 1e-3) if case.path not in ("/cpu", "/job") else 0.0
+    api, share = spent["api_ms"], spent["missed"]
+    db = spent["db_ms"] if case.path not in ("/cpu", "/job") else 0.0
     if db == 0.0 and case.path not in ("/cpu", "/job", "/slow"):
         raise RuntimeError(f"{case.path} uses the database, but no CPU time of it was measured")
     ready = 0.0
@@ -458,25 +493,43 @@ def _steps(
     limit, capacity = full_at(predictor.ask(definition(case, cost, 1.0)), 1.0)
     if capacity > MOST_PER_S:
         raise RuntimeError(f"{limit} would be full at {capacity:,.0f} requests a second")
-    flooded, _ = runner.repeated(
-        "overload", lambda n: runner.steady(capacity * 1.4, options.seconds * 0.7, 50 + n)
-    )
-    if case.path == "/cached":  # how many it can serve depends on how many it finds in the cache
-        text = definition(case, cost, 1.0, flooded["missed"])
-        limit, capacity = full_at(predictor.ask(text), 1.0)
-    result = Result(case.name, cost, limit, capacity, flooded["per_s"])
+
+    def flood(n: int) -> dict[str, float]:
+        found = runner.steady(capacity * 1.4, options.seconds * 0.7, 50 + n)
+        then = definition(case, costs_now(case, cost, found), 1.0)
+        found["full_at"] = full_at(predictor.ask(then), 1.0)[1]
+        found["ratio"] = found["full_at"] / found["per_s"]
+        return found
+
+    flooded, flooded_apart = runner.repeated("overload", flood)
+    result = Result(case.name, cost, limit, flooded["full_at"], flooded["per_s"])
+    result.ratio, result.ratio_apart = flooded["ratio"], flooded_apart["ratio"]
     for share in options.shares:
         rate = capacity * share
 
-        def steady(n: int, rate: float = rate) -> dict[str, float]:
-            return runner.steady(rate, options.seconds, 100 + n)
+        def steady(n: int, rate: float = rate, share: float = share) -> dict[str, float]:
+            found = runner.steady(rate, lasting(options.seconds, share), 100 + n)
+            # A short run gets a few percent more or less than it asked for, which matters near
+            # the limit, so the prediction is for what was sent, at the speed of that moment.
+            now = costs_now(case, cost, found)
+            asked = predictor.ask(definition(case, now, found["offered"]))
+            load = given(asked.load)
+            entry = load.latency[0]
+            found["share"] = found["offered"] / full_at(asked, found["offered"])[1]
+            for key, value in (
+                ("mean", entry.mean_ms),
+                ("p50", entry.p50_ms),
+                ("p95", entry.p95_ms),
+            ):
+                found[f"predicted_{key}"] = value or float("inf")
+                found[f"ratio_{key}"] = found[f"predicted_{key}"] / found[key]
+            low, high = entry.p95_low_ms, entry.p95_high_ms
+            if low is not None and high is not None:
+                found["in_range"] = float(low <= found["p95"] <= high)
+            return found
 
         measured, apart = runner.repeated(f"{share:.0%} load", steady)
-        # A short run gets a few percent more or less than it asked for, which matters near
-        # the limit, so the prediction is for what was sent.
-        text = definition(case, cost, measured["offered"], measured["missed"])
-        row = Row(measured["offered"] / capacity, rate, predictor.latency(text), measured, apart)
-        result.rows.append(row)
+        result.rows.append(Row(measured["share"], rate, measured, apart))
     return result
 
 
@@ -576,48 +629,52 @@ def burst(runner: Runner, cost: Cost, capacity: float, predictor: Predictor) -> 
     usual, top, begin, end, whole = capacity * 0.5, 1.5, 5.0, 15.0, 32.0
     points = [(0, 0.5), (begin, 0.5), (begin + 0.01, top), (end, top), (end + 0.01, 0.5),
               (whole, 0.5)]  # fmt: skip
-    profile = {"kind": "points", "points": [(t, v / 0.5) for t, v in points], "step": 0.5}
-    timeline = given(predictor.ask(definition(case, cost, usual), profile).timeline)
-    means = timeline.actions[0].mean_ms
-    late = 3 * (cost.api_ms + cost.db_ms + cost.wait_ms) + 200
+    profile: dict[str, object] = {
+        "kind": "points", "points": [(t, v / 0.5) for t, v in points], "step": 0.5
+    }  # fmt: skip
 
     def once(n: int) -> dict[str, float]:
         def rate(t: float) -> float:
             return capacity * (top if begin <= t < end else 0.5)
 
-        sample = runner.play_changing(rate, capacity * top, whole, 200 + n, 1.0)
+        sample, spent = runner.spent(
+            lambda: runner.play_changing(rate, capacity * top, whole, 200 + n, 1.0)
+        )
+        now = costs_now(case, cost, spent)
+        timeline = given(predictor.ask(definition(case, now, usual), profile).timeline)
+        means = timeline.actions[0].mean_ms
+        late = 3 * (now.api_ms + now.db_ms + now.wait_ms) + 200
         return {
+            "predicted_worst_ms": max(means),
+            "predicted_clear_s": _last(timeline.times_s, means, late),
             "measured_worst_ms": _worst(sample),
             "measured_clear_s": cleared(sample, usual * late / 1000),
         }
 
-    return {
-        "predicted_worst_ms": max(means),
-        "predicted_clear_s": _last(timeline.times_s, means, late),
-        **runner.repeated("burst", once)[0],
-    }
+    return runner.repeated("burst", once)[0]
 
 
 def markdown(results: list[Result]) -> str:
     """Return the tables of the documentation page."""
     lines = ["| System | First limit | Full at, predicted | Full at, measured | Off by |",
-             "|---|---|---|---|---|"]  # fmt: skip
+             "| --- | --- | --- | --- | --- |"]  # fmt: skip
     for r in results:
         if not r.rows:
             continue
-        ratio = round(r.predicted_per_s / r.measured_per_s - 1, 2)
-        off = f"{ratio:+.0%}" if ratio else "0%"
         lines.append(f"| {r.case} | {r.predicted_limit} | {r.predicted_per_s:.0f}/s "
-                     f"| {r.measured_per_s:.0f}/s | {off} |")  # fmt: skip
-    lines += ["", "| System | Load | Mean ms, predicted / measured (runs apart) | Median "
-              "| 95th percentile |", "|---|---|---|---|---|"]  # fmt: skip
+                     f"| {r.measured_per_s:.0f}/s | {r.ratio - 1:+.0%} ({r.ratio_apart:.0%}) |"
+                     )  # fmt: skip
+    lines += ["", "| System | Load | Mean ms, predicted / measured: off by (runs apart) | Median "
+              "| 95th percentile |", "| --- | --- | --- | --- | --- |"]  # fmt: skip
     for r in results:
         for row in r.rows:
-            cells = [f"{row.predicted[k] or 0:.1f} / {row.measured[k]:.1f} ({row.apart[k]:.0%})"
+            m = row.measured
+            cells = [f"{m[f'predicted_{k}']:.1f} / {m[k]:.1f}: {m[f'ratio_{k}'] - 1:+.0%} "
+                     f"({row.apart[f'ratio_{k}']:.0%})"
                      for k in ("mean", "p50", "p95")]  # fmt: skip
             lines.append(f"| {r.case} | {row.share:.0%} | {' | '.join(cells)} |")
     lines += ["", "| System | Worst average in the burst, predicted / measured | Back to normal |",
-              "|---|---|---|"]  # fmt: skip
+              "| --- | --- | --- |"]  # fmt: skip
     for r in results:
         b = r.burst
         lines.append(

@@ -28,6 +28,7 @@ class Sample:
         seconds: The length of the run.
         within: Requests that were answered while the run lasted; an overloaded server goes on
             answering after it.
+        sent: Every request, those of the warm-up included.
     """
 
     started: list[float] = field(default_factory=list)
@@ -36,6 +37,7 @@ class Sample:
     late_ms: float = 0.0
     seconds: float = 0.0
     within: int = 0
+    sent: int = 0
 
     def quantile(self, q: float) -> float:
         """Return a percentile of the response time in milliseconds."""
@@ -129,6 +131,7 @@ async def run(
         if wait > 0:
             await asyncio.sleep(wait)
         late.append((time.perf_counter() - begin - due) * 1000)
+        sample.sent += 1
         task = asyncio.create_task(one(due))
         tasks.add(task)
         task.add_done_callback(tasks.discard)

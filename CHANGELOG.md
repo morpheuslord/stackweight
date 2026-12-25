@@ -256,6 +256,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- Every table says how many charges have no price although the rest of their resource has one, and
+  `stackweight evaluate` lists them, as `estimate` does. It said that everything had a price.
 - AWS prices in every region. All 36 regions with a public price list were checked against
   `us-east-1`: load balancers had no price in 14 of the newer regions, Secrets Manager had none in
   Singapore and none for its calls in Ireland, and AppSync connections cost nothing in five
