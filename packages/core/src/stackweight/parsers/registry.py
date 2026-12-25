@@ -55,6 +55,7 @@ from stackweight.parsers.ansible.parser import AnsibleParser
 from stackweight.parsers.ansible.templating import AFTER_APPLY
 from stackweight.parsers.base import GroupParser, ParseOptions, RootParse, RootParser
 from stackweight.parsers.errors import StackNotFound
+from stackweight.parsers.secrets import without_secret_values
 from stackweight.parsers.terraform.parser import TerraformParser
 from stackweight.version import __version__
 
@@ -204,6 +205,7 @@ class StackParser:
         repeats = repeated_workloads(merged.resources)
         if repeats:
             merged = merged.model_copy(update={"warnings": [*merged.warnings, *repeats]})
+        merged = without_secret_values(merged)
         merged = with_roots(merged, inventory.roots, settings or SystemSettings())
         return with_cluster_choice(merged, _cluster_choices(inventory, options))
 

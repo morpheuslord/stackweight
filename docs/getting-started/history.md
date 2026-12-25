@@ -87,7 +87,8 @@ one.
   either the next version on that branch, or a new history of its own that is compared with
   nothing.
 - **From your terminal.** The commands to run in the repository. The scan then happens on your
-  machine and the code stays there. See [the agent](agent.md).
+  machine and the code stays there. See
+  [Scan from your terminal](agent.md).
 
 ![The agent page: every step in the terminal, what is sent and the ways to sign in.](../assets/screenshots/agent-light.png)
 

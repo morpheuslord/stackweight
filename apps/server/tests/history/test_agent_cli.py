@@ -330,6 +330,22 @@ async def test_a_fresh_checkout_knows_what_was_there(world: World) -> None:
     assert scans[0]["parents"] == [scans[1]["id"]]
 
 
+async def test_a_build_that_only_has_the_environment(world: World) -> None:
+    """The address, the key and the project's id are enough."""
+    ana, job = world.machine("ana"), world.machine("job")
+    ana.write("infra/main.tf", code(server()))
+    ana.write(".stackweight/load", LOAD)
+    await world.do(ana.run, "push", "-m", "Start")
+    job.write(".stackweight/project", "allow_http = true\n")  # only because this one has no TLS
+    job.env |= {"CI": "true", "STACKWEIGHT_AGENT_PROJECT": str(world.repo.project.id)}
+    job.write("infra/main.tf", code(server(size="t3.small")))
+    given = ("scan", "--fail-if", "cost>+10%", "--markdown", str(job.folder / "comment.md"))
+    out = await world.do(job.run, *given, ok=False)
+    assert out.exit_code == 5
+    assert "limit passed: cost>+10%: $7.30 to $15, +100.0%" in out.output
+    assert "$7.30 a month more" in (job.folder / "comment.md").read_text(encoding="utf-8")
+
+
 async def test_four_deployments_in_four_frameworks_on_three_clouds(world: World) -> None:
     ana = world.machine("ana")
     write_four(ana.folder)

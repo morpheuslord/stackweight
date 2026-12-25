@@ -153,6 +153,21 @@ Keys are hashed before they reach Redis, so emails and addresses are not stored 
 - A terminal's key can push scans, read results and change branches and tags. It cannot change a project's
   settings, members or keys.
 
+### What leaves your machine
+
+- `stackweight scan` in a connected project sends the parsed system and the load definition, and gets a price back. The
+  server works it out and stores nothing. `push` sends the same, with your message, and it is kept. `--offline` sends
+  nothing.
+- The parsed system has the resources, their settings, their links, and file names with line numbers. It has no code,
+  comments, variable files or state files.
+- Passwords, private keys, tokens and API keys are taken out while the code is read, before anything is stored or sent,
+  also on the machine itself. That goes by the name of a setting or of an environment variable, by Terraform's
+  `sensitive`, and by the form of an address with a password in it. A secret under an ordinary name can't be told from
+  other text. Keep secrets out of the code.
+- `--with-code` sends the code files as well, only when a maintainer allowed it. Value files, state files, `.env` files
+  and vaults stay.
+- `.stackweight/history` holds the same parsed systems and ignores itself in git. It never holds a key.
+
 ### Access control
 
 - Permissions, not role names, are checked in the service layer. The role table is tested

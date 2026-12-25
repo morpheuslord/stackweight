@@ -18,6 +18,7 @@ from stackweight.models.parsed_stack import StackWarning, StateStore, UnknownRec
 from stackweight.models.resource import Resource
 from stackweight.models.values import Source, Unknown
 from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.secrets import strings_in, without_values
 from stackweight.parsers.terraform.evaluator import Evaluation, TerraformEvaluator
 from stackweight.parsers.terraform.expand import ExpandedInstance, base_address, expand_resource
 from stackweight.parsers.terraform.hclvalues import (
@@ -40,6 +41,7 @@ from stackweight.parsers.terraform.remote_state import REMOTE_STATE, read_store
 from stackweight.parsers.terraform.scope import Provenance, Scope
 from stackweight.parsers.terraform.variables import (
     resolve_variables,
+    sensitive_variables,
     value_files,
     variable_unknown_records,
 )
@@ -66,6 +68,8 @@ class ParseState:
     modules: dict[Path, ModuleConfig] = field(default_factory=dict)
     unsupported: set[str] = field(default_factory=set)
     states: list[StateStore] = field(default_factory=list)
+    secrets: dict[str, set[str]] = field(default_factory=dict)
+    """The texts in each root variable marked ``sensitive``."""
 
     def load(self, path: Path) -> ModuleConfig:
         """Load a module directory once and record its files and warnings."""
@@ -155,6 +159,20 @@ class ModuleEvaluator:
                 self._add_edge(edge)
         return self._outputs()
 
+    def _kept(self, resource: Resource, value: object) -> Resource:
+        """Return a resource without what it got from variables marked ``sensitive``."""
+        if not self.state.secrets or not isinstance(value, ComputedObject):
+            return resource
+        attributes = dict(resource.attributes)
+        for name, held in resource.attributes.items():
+            read = value.provenance.get(name)
+            variables = read.variables if isinstance(read, Provenance) else frozenset()
+            hide = {s for v in variables for s in self.state.secrets.get(v, ())}
+            if hide:
+                kept = without_values(held.value, hide)
+                attributes[name] = held.model_copy(update={"value": kept})
+        return resource.model_copy(update={"attributes": attributes})
+
     def _add_edge(self, edge: Edge) -> None:
         self.state.edges[(edge.source, edge.target, edge.kind.value, edge.attribute)] = edge
 
@@ -168,6 +186,8 @@ class ModuleEvaluator:
                 if p.resolve().is_relative_to(state.root)
             )
             state.unknowns.extend(variable_unknown_records(values))
+            for name in sensitive_variables(config):
+                state.secrets[name] = strings_in(values[name].value)
             for name, attr in values.items():
                 self.var[name] = (
                     Unknown.of(attr.reason or name)
@@ -261,7 +281,7 @@ class ModuleEvaluator:
             for edge in result.edges:
                 self._add_edge(edge)
             if result.resource is not None:
-                self.state.resources[inst.address] = result.resource
+                self.state.resources[inst.address] = self._kept(result.resource, result.value)
             elif block.labels[0] == REMOTE_STATE:
                 values = result.value if isinstance(result.value, dict) else {}
                 folder = _rel(self.state.root_module, self.state.root)

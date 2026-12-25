@@ -465,6 +465,39 @@ writes a load file for the other commands.
 Exit code 0 when the file is complete; 1 when the stack or the file cannot be read or an answer does not
 fit; 2 when something is missing and there is no terminal to ask on.
 
+## `stackweight scan` and `push`
+
+```text
+stackweight scan [PATHS]... [--with NAME=PATH]... [--prices FILE]... [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--offline] [--ci] [--fail-if LIMIT]... [--markdown FILE] [--json] [--quiet] [-C DIR]
+stackweight push [-m MESSAGE] [--commit | --new-scan] [--branch NAME] [--keep NAME]... [--with-code] [the options of scan]
+```
+
+`scan` reads the base and every other deployment together and shows what differs from the last recorded scan. It
+records nothing. `push` reads them the same way and records them as one scan, here and on the project's server. See
+[Scan from your terminal](../getting-started/agent.md) for a walk-through.
+
+The project is the folder with `.stackweight` in it, here or above. The first `scan` or `push` makes one.
+
+| Argument or option | Meaning |
+| --- | --- |
+| `PATHS` | Folders the system is in, when it isn't the whole project. Remembered; `.` is everything again. A folder outside the project becomes a deployment, as with `--with` |
+| `--with NAME=PATH` | A deployment kept somewhere else. Remembered. Repeat for more |
+| `--prices FILE` | Price snapshot file, one per provider. Remembered. Without any, the server works out the costs |
+| `--var-file`, `--var`, `--extra-var`, `--cluster` | As for `stackweight parse`. Files and clusters are remembered |
+| `--workspace W` | Value of `terraform.workspace`. Remembered |
+| `--offline` | Don't ask the server for anything. A push is kept and sent with the next one |
+| `--json` | Print the answer as JSON |
+| `-m`, `--message TEXT` | What changed. Without it, a few words about what did |
+| `--commit` | Save it as the next commit of the branch and don't ask |
+| `--new-scan` | Save it as a scan with a history of its own. Off a terminal, name that history with `--branch` |
+| `--branch NAME` | The branch it goes on |
+| `--keep NAME` | Take a deployment from the last scan, when it can't be read. Repeat for more |
+| `--with-code` | Also send the code files. The project has to allow it. Files that hold values stay here |
+
+`push` is all or nothing. It records nothing when a deployment can't be read, when one changed its framework on the
+first branch, when the server's branch has a newer scan, or when a limit is passed. The question where a scan goes is
+only asked on a terminal, on the first branch.
+
 ## `stackweight scan` and `push` in a build
 
 | Option | Meaning |
@@ -488,6 +521,111 @@ command ends with an error instead of keeping the limit.
 | 2 | Usage error, or a limit that cannot be read |
 | 3 | The server could not be reached or refused |
 | 5 | A limit was passed |
+
+## `stackweight status`, `log`, `diff`, `show` and `blame`
+
+```text
+stackweight status [--json] [-C DIR]
+stackweight log [WHICH] [--graph] [--all] [-n N] [--json] [-C DIR]
+stackweight diff [FIRST] [SECOND] [--stat] [--markdown] [--prices FILE]... [--offline] [--json] [--quiet] [-C DIR]
+stackweight show [WHICH] [--prices FILE]... [--offline] [--json] [--quiet] [-C DIR]
+stackweight blame ADDRESS [WHICH] [--prices FILE]... [--offline] [--json] [--quiet] [-C DIR]
+```
+
+| Command | Does |
+| --- | --- |
+| `status` | Shows the branch, the files that changed since the last scan, and what isn't pushed or pulled yet. It reads no infrastructure code and asks no server |
+| `log` | Lists the scans, the newest first, with price and users. `--graph` draws branches and merges, `--all` shows every branch |
+| `diff` | Shows what differs and why the price moved. Without `SECOND` it compares with the files here; without both, the newest scan with the files |
+| `show` | Shows one scan: who, when, its deployments and what it changed |
+| `blame` | Shows who last changed each setting of a resource, in which scan, and what the resource cost then |
+
+`WHICH`, `FIRST` and `SECOND` name a scan:
+
+| Written | Means |
+| --- | --- |
+| `21` or `#21` | Scan number 21 |
+| `6f7f93e` | A scan by the start of its id |
+| `main`, `v1` | The newest scan of a branch, or a tag |
+| `server/main` | What the server's branch was at the last `fetch` |
+| `HEAD`, `HEAD~2` | The newest scan of this branch, and two before it |
+| `main..bicep` | Both sides of a `diff`; in `log`, what `bicep` has and `main` hasn't |
+| `load@3` | The third version of the load on this branch, only in `diff` and with another one |
+
+On a terminal, a long answer opens in the pager that `PAGER` names.
+
+## `stackweight branch`, `switch`, `merge` and `tag`
+
+```text
+stackweight branch [NAME [START]] [-d NAME | -D NAME] [-m NEW] [--json] [-C DIR]
+stackweight switch NAME [-c [START]] [-C DIR]
+stackweight merge [BRANCH] [-m MESSAGE] [--ours NAME]... [--theirs NAME]... [--continue | --abort] [--offline] [-C DIR]
+stackweight tag [NAME [WHICH]] [-d NAME] [--json] [-C DIR]
+```
+
+| Command | Does |
+| --- | --- |
+| `branch` | Lists the branches. With `NAME`, starts one from `START` and moves to it. `-d` deletes one whose scans another branch has, `-D` any. `-m` renames the present one, or `NAME` |
+| `switch` | Moves to a branch, or starts it with `-c`. Your files stay as they are |
+| `merge` | Joins a branch into the present one, deployment by deployment. On the branch itself, it is merged into the first branch. `--ours` and `--theirs` say which side counts for a deployment, for `load`, or for `all` |
+| `tag` | Lists the tags, gives a scan a name, or removes one with `-d` |
+
+A branch gets to the server with its first push.
+
+## `stackweight undo`, `restore` and `live`
+
+```text
+stackweight undo [WHICH] [-m MESSAGE] [--offline] [-C DIR]
+stackweight restore WHICH [-m MESSAGE] [--offline] [-C DIR]
+stackweight live [WHICH] [--clear] [-C DIR]
+```
+
+`undo` and `restore` make a new scan with the content of an earlier one. `undo` takes the one before the newest when
+none is named. Nothing is deleted, and your code is not touched.
+
+`live` shows or marks which scan is running for real. On a server a key may not change that; a maintainer does, in the
+web app.
+
+## `stackweight init`, `clone`, `fetch`, `pull`, `remote` and `config`
+
+```text
+stackweight init [DIRECTORY] [--name TEXT]
+stackweight clone PROJECT [DIRECTORY] [--server URL] [--depth N] [--ca-bundle FILE] [--allow-http] [--quiet]
+stackweight fetch [--depth N] [--quiet] [-C DIR]
+stackweight pull [--ours | --theirs] [--depth N] [--quiet] [-C DIR]
+stackweight remote [URL] [--project NAME] [--remove] [--ca-bundle FILE] [--allow-http] [--json] [-C DIR]
+stackweight config [SETTING [VALUE]] [--unset] [--json] [-C DIR]
+```
+
+| Command | Does |
+| --- | --- |
+| `init` | Starts a project: a `.stackweight` folder beside the code. `scan` does it too |
+| `clone` | Connects a folder to a project on a server and gets its scans. No code is downloaded |
+| `fetch` | Gets what others pushed, and leaves your branch as it is |
+| `pull` | Gets it and brings the branch up to date. Scans you didn't send yet go on top. `--ours` and `--theirs` decide where both changed the same deployment |
+| `remote` | Shows the server, connects the project to one, or disconnects it with `--remove`. The project there is made when there is none of that name and you may |
+| `config` | Shows or changes a setting: `name`, `author`, `load`, `workspace`, `prices`, `var_files`, `ignore`, `paths` or `elsewhere` |
+
+`--depth` is the most scans to get the first time (default 100).
+
+These commands, and those in the sections above from `scan` on, end with:
+
+| Exit code | When |
+| --- | --- |
+| 0 | Done |
+| 1 | It could not be done; the reason and what to do are printed |
+| 2 | Usage error, no project here, or a setting that is not valid |
+| 3 | The server could not be reached or refused |
+| 5 | `scan` and `push`: a `--fail-if` limit was passed |
+
+## `stackweight completion`
+
+```text
+stackweight completion bash|zsh|fish
+```
+
+Prints the script that completes commands, options, branches, tags, scans and resources at the press of Tab.
+[Tab completion](../getting-started/agent.md#tab-completion) says where to put it.
 
 ## `stackweight login`, `logout` and `whoami`
 
@@ -568,8 +706,9 @@ stackweight agent login [--url URL] [--project ID] [--ca-bundle FILE] [--allow-h
 Saves the server URL, the project id and the connection options in `agent.toml` in the
 per-user configuration directory, or in the file named by `STACKWEIGHT_AGENT_CONFIG`. The
 file is readable by the current user only and never holds the agent key. A value not given
-is kept from the existing file or taken from the environment. See [Scan with the
-agent](../getting-started/agent.md) for a walk-through.
+is kept from the existing file or taken from the environment. It sets up the
+`stackweight agent` commands only; for a project, use [`stackweight
+login`](#stackweight-login-logout-and-whoami).
 
 | Option | Meaning |
 |---|---|

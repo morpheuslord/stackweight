@@ -62,7 +62,7 @@ nav:
       - Follow a request: getting-started/request-flow.md
       - "A realistic example: a shop": getting-started/realistic-example.md
       - Map everything outside the stack: getting-started/outside-services.md
-      - Scan with the agent: getting-started/agent.md
+      - Scan from your terminal: getting-started/agent.md
       - Fill in what the code can't tell: getting-started/define.md
       - Sign in from a terminal: getting-started/sign-in.md
       - Use the web app: getting-started/web.md

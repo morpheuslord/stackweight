@@ -72,6 +72,15 @@ def resolve_variables(
     return out
 
 
+def sensitive_variables(module: ModuleConfig) -> list[str]:
+    """Return the variables whose values nobody should see."""
+    return [
+        b.labels[0]
+        for b in module.blocks
+        if b.kind is BlockKind.VARIABLE and str(b.body.get("sensitive", "false")).lower() != "false"
+    ]
+
+
 def _typed(
     name: str,
     value: HclValue,
