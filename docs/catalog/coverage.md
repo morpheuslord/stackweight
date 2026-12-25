@@ -7,7 +7,7 @@ Do not edit it by hand.
 
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
-| AWS | 49 | 83 | 15 | 3 |
+| AWS | 49 | 84 | 15 | 3 |
 | Azure | 27 | 38 | 5 | 6 |
 | Google Cloud | 22 | 26 | 4 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
@@ -128,6 +128,7 @@ Free types (no charge of their own):
 - `aws_lakeformation_resource`
 - `aws_lambda_event_source_mapping`
 - `aws_lambda_permission`
+- `aws_lambda_version`
 - `aws_lb_listener`
 - `aws_lb_listener_rule`
 - `aws_lb_target_group`

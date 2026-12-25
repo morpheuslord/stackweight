@@ -101,6 +101,33 @@ def test_an_upload_may_hold_several_frameworks(tmp_path: Path) -> None:
     ]
 
 
+def test_values_reach_the_framework_that_takes_them(tmp_path: Path) -> None:
+    write(
+        tmp_path,
+        {
+            "tf/main.tf": (
+                'variable "name" {}\nresource "aws_sqs_queue" "q" {\n  name = var.name\n}\n'
+            ),
+            "cfn/queue.yaml": (
+                "Parameters: {Label: {Type: String}, Days: {Type: Number}}\n"
+                "Resources:\n  Q:\n    Type: AWS::SQS::Queue\n"
+                "    Properties: {QueueName: !Ref Label, MessageRetentionPeriod: !Ref Days}\n"
+            ),
+            "cfn/live.yaml": "Days: 86400\n",
+        },
+    )
+    options = ParseOptions(
+        var_overrides={"name": "tf", "Label": "cfn", "AWS::Region": "eu-west-1"},
+        var_files=(Path("live.yaml"),),
+    )
+    stack = parse_stack(tmp_path, options)
+    assert stack.warnings == []
+    found = {r.address: r.attributes for r in stack.resources}
+    assert found["aws_sqs_queue.q"]["name"].value == "tf"
+    assert found["cloudformation.aws_sqs_queue.Q"]["name"].value == "cfn"
+    assert found["cloudformation.aws_sqs_queue.Q"]["message_retention_seconds"].value == 86400
+
+
 def test_a_zip_keeps_what_the_parsers_read(tmp_path: Path) -> None:
     import zipfile
 

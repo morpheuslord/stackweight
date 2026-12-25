@@ -219,6 +219,8 @@
   "AWS::Lambda::CodeSigningConfig",
   "AWS::Lambda::LayerVersionPermission",
   "AWS::Logs::AccountPolicy",
+  "AWS::Logs::DeliveryDestination",
+  "AWS::Logs::DeliverySource",
   "AWS::Logs::Destination",
   "AWS::Logs::QueryDefinition",
   "AWS::Logs::ResourcePolicy",

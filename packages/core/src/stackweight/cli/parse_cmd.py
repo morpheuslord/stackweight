@@ -62,13 +62,18 @@ VarFiles = Annotated[
     list[str] | None,
     typer.Option(
         "--var-file",
-        help="Terraform variable file. A path found from the current directory is used "
-        "as given; otherwise it is looked up from each Terraform root inside the stack.",
+        help="Terraform variable file, or CloudFormation parameter file (.json, .yaml). A "
+        "path found from the current directory is used as given; otherwise it is looked up "
+        "inside the stack.",
     ),
 ]
 Vars = Annotated[
     list[str] | None,
-    typer.Option("--var", help="Terraform variable as key=value; wins over every file."),
+    typer.Option(
+        "--var",
+        help="Terraform variable or CloudFormation parameter as key=value; wins over every "
+        "file. AWS::Region=eu-west-1 sets the region of a template.",
+    ),
 ]
 Workspace = Annotated[str, typer.Option("--workspace", help="Value of terraform.workspace.")]
 ExtraVars = Annotated[

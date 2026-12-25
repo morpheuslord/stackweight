@@ -95,3 +95,5 @@ types:
   - aws_redshift_subnet_group
   - aws_redshift_parameter_group
   - aws_lambda_event_source_mapping
+  # CloudFormation declares versions; Terraform publishes them from the function.
+  - aws_lambda_version

@@ -165,6 +165,8 @@ class StackParser:
             if framework not in ("terraform", "ansible"):
                 own = _framework_options(base, roots, options, allow_external_var_files, warnings)
                 parts.extend(self._framework_parts(framework, base, roots, own))
+        if len(inventory.roots) > 1:
+            parts = [_without_unused(part) for part in parts]
         return _merge(inventory, parts, warnings, created_at)
 
     def _ansible_parts(
@@ -267,6 +269,8 @@ def _terraform_options(
 ) -> ParseOptions:
     kept: list[Path] = []
     for given in options.var_files:
+        if given.suffix in (".yaml", ".yml"):  # a parameter file of another framework
+            continue
         candidate = given if given.is_absolute() else module_dir / given
         resolved = candidate.resolve()
         inside = resolved.is_relative_to(base)
@@ -287,6 +291,12 @@ def _terraform_options(
         else:
             kept.append(resolved)
     return options.model_copy(update={"var_files": kept})
+
+
+def _without_unused(part: RootParse) -> RootParse:
+    """Drop the warnings about unused values: another framework of the stack may use them."""
+    kept = [w for w in part.stack.warnings if w.code != "unknown_parameter"]
+    return RootParse(part.stack.model_copy(update={"warnings": kept}), part.files_parsed)
 
 
 def _framework_options(

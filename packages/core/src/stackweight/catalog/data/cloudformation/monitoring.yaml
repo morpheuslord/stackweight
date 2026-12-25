@@ -192,6 +192,8 @@ types:
       group_name: GroupName
 
 free:
+  - AWS::Logs::DeliveryDestination
+  - AWS::Logs::DeliverySource
   - AWS::ApplicationInsights::Application
   - AWS::CDK::Metadata
   - AWS::CloudFormation::CustomResource
