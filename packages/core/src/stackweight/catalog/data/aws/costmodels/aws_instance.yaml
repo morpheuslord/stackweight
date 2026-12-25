@@ -38,7 +38,7 @@ components:
     unit: vCPU-hour
     quantity: "usage.cpu_credit_vcpu_hours_per_month"
     usage_keys: [cpu_credit_vcpu_hours_per_month]
-    when: "attrs.instance_type.startsWith('t3') || attrs.instance_type.startsWith('t4g')"
+    when: "(attrs.instance_type.startsWith('t3') || attrs.instance_type.startsWith('t4g')) && !(has(attrs.credit_specification) && size(attrs.credit_specification) > 0 && has(attrs.credit_specification[0].cpu_credits) && attrs.credit_specification[0].cpu_credits == 'standard')"
     price:
       service: AmazonEC2
       filters:

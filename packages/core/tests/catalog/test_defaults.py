@@ -4,8 +4,9 @@ import pytest
 from support.resources import make_resource
 
 from stackweight.catalog import Catalog
+from stackweight.catalog.activation import plain_attributes
 from stackweight.catalog.defaults import apply_defaults
-from stackweight.models.values import AttrValue, Source
+from stackweight.models.values import AttrValue, Source, Unknown
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "catalog"
 
@@ -74,6 +75,19 @@ def test_conditional_defaults_pick_the_rule_that_applies(catalog: Catalog) -> No
     assert with_iops.attributes["storage_type"].value == "io1"
     assert without.attributes["storage_type"].value == "gp2"
     assert without.attributes["multi_az"].value is False
+
+
+def test_a_block_with_one_unknown_part_still_gets_its_defaults() -> None:
+    catalog = Catalog.load_builtin()
+    block = [{"volume_size": 50, "kms_key_id": "${aws_kms_key.main.arn}"}]
+    partly = AttrValue(
+        value=block, source=Source.UNKNOWN, reason="known after apply: aws_kms_key.main.arn"
+    )
+    out = apply_defaults(make_resource("aws_instance.api", {"root_block_device": partly}), catalog)
+    (root,) = plain_attributes(out.attributes)["root_block_device"]
+    assert root["volume_size"] == 50
+    assert root["volume_type"] == "gp3"
+    assert isinstance(root["kms_key_id"], Unknown)
 
 
 def test_condition_on_unknown_makes_the_default_unknown(catalog: Catalog) -> None:

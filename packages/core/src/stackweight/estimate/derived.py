@@ -37,6 +37,9 @@ except that stored data grows from the figure given.
 - **Machines behind a Cloud NAT.** The gateway's hourly price counts the virtual machines that
   use it. With no ``vm_count``, the stack's machines without an address of their own are
   counted, groups and node pools by their size.
+- **Burstable machines.** A T3 or T4g instance in unlimited mode pays for the vCPU hours above
+  its baseline. With no ``cpu_credit_vcpu_hours_per_month`` it is assumed to stay within it, so
+  the charge is nothing and marked as assumed: give the figure for a machine that runs hot.
 - **Viewer geography.** When the definitions or the scenario say where viewers are
   (:attr:`UsageContext.viewers`), each CDN distribution gets ``viewer_share_home`` (the share
   served by the edge geography near its region) and ``viewer_share_<geography>`` for each
@@ -118,6 +121,9 @@ FREE_LISTENER_RULES: Final = 10
 _GIB: Final = 1024**3
 _BYTES_KEY: Final = "bytes_processed_per_month"
 VM_COUNT_KEY: Final = "vm_count"
+CREDITS_KEY: Final = "cpu_credit_vcpu_hours_per_month"
+_BURSTABLE: Final = ("t3", "t4g")
+"""AWS instance families that can burst beyond their baseline for a charge."""
 _MACHINE_GROUPS: Final = frozenset(
     {
         "google_compute_instance_group_manager",
@@ -209,6 +215,7 @@ def derive_usage(graph: EstimateGraph, usage: UsageMap, context: UsageContext) -
     _serverless(graph, out, assumed)
     _capacity_units(graph, out, context, assumed)
     _nat_machines(graph, out, assumed)
+    _surplus_credits(graph, out, assumed)
     if context.viewers:
         _viewer_shares(graph, out, context.viewers)
     return DerivedUsage(usage=out, assumed=frozenset(assumed))
@@ -374,6 +381,17 @@ def _nat_machines(graph: EstimateGraph, usage: UsageMap, assumed: set[tuple[str,
     for address in gateways:
         usage.setdefault(address, {})[VM_COUNT_KEY] = max(1.0, machines / len(gateways))
         assumed.add((address, VM_COUNT_KEY))
+
+
+def _surplus_credits(graph: EstimateGraph, usage: UsageMap, assumed: set[tuple[str, str]]) -> None:
+    for address, resource in graph.resources.items():
+        if resource.type != "aws_instance" or resource.mode == "data":
+            continue
+        if CREDITS_KEY in usage.get(address, {}):
+            continue
+        if str(_attr(resource, "instance_type")).startswith(_BURSTABLE):
+            usage.setdefault(address, {})[CREDITS_KEY] = 0.0
+            assumed.add((address, CREDITS_KEY))
 
 
 def _private_machines(resource: Resource) -> float:

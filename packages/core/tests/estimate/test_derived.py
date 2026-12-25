@@ -313,3 +313,16 @@ def test_a_cloud_nat_serves_the_machines_without_an_address() -> None:
     assert (nat.address, "vm_count") in derived.assumed
     given = derive_usage(stack, {nat.address: {"vm_count": 3.0}}, UsageContext())
     assert given.usage[nat.address]["vm_count"] == 3
+
+
+def test_a_burstable_machine_is_assumed_to_stay_within_its_baseline() -> None:
+    key = "cpu_credit_vcpu_hours_per_month"
+    items = [
+        resource("aws_instance.a", attrs={"instance_type": "t3.medium"}),
+        resource("aws_instance.hot", attrs={"instance_type": "t4g.medium"}),
+        resource("aws_instance.steady", attrs={"instance_type": "m5.large"}),
+    ]
+    given = {"aws_instance.hot": {key: 90.0}}
+    derived = derive_usage(SimpleGraph(items), given, UsageContext())
+    assert derived.usage == {"aws_instance.a": {key: 0.0}, "aws_instance.hot": {key: 90.0}}
+    assert derived.assumed == {("aws_instance.a", key)}

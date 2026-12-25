@@ -20,7 +20,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Final
 
-from stackweight.catalog.activation import resource_activation
+from stackweight.catalog.activation import plain_value, resource_activation
 from stackweight.catalog.filters import cached_expression
 from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import DefaultRule
@@ -71,9 +71,9 @@ def _absent(name: str, attributes: Mapping[str, AttrValue]) -> bool:
     block = attributes.get(head)
     if block is None or _is_null(block):
         return True
-    if block.is_unknown:
-        return False
-    return _lookup(block.value, rest) is _ABSENT
+    # A block with one part that is not known (the id of a network, say) is marked unknown as a
+    # whole; the rest of it can still be read, and what it leaves out has its default.
+    return _lookup(plain_value(block), rest) is _ABSENT
 
 
 def _is_null(value: AttrValue) -> bool:
@@ -90,6 +90,8 @@ def _lookup(value: object, path: list[str]) -> object:
             if value.get(key) is None:
                 return _ABSENT
             value = value[key]
+        elif isinstance(value, Unknown):
+            return value
         else:
             return _ABSENT
     return value
