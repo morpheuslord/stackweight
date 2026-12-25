@@ -1,0 +1,33 @@
+name: Test matrices
+
+# Every named combination of formats and clouds, of things that go wrong and of versions: what each
+# costs, holds and answers is compared with a hand calculation. Most of them run with every build;
+# this runs all of them once a week. Start it by hand before a release.
+
+on:
+  schedule:
+    - cron: "17 3 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  matrices:
+    name: Run every combination
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      STACKWEIGHT_MATRIX: "1"
+      TESTCONTAINERS_RYUK_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv sync --frozen --all-packages --all-groups
+      - name: Pull database images
+        run: docker pull postgres:16-alpine && docker pull redis:8-alpine
+      - run: uv run --frozen pytest -q packages/core/tests/matrices apps/server/tests/history/test_matrix.py

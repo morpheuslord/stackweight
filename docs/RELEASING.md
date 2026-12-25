@@ -52,7 +52,8 @@ script's list and to the notices.
    - the commands in `docs/verifying-releases.md` and `docs/index.md`.
 
    Commit everything to `main`.
-2. Wait for CI on that commit to pass.
+2. Wait for CI on that commit to pass. Start the workflow **Test matrices** on it too, and wait
+   for it: it runs every named combination, most of which also run with each build.
 3. Create and push a signed tag that matches the version. The tag and the version are
    compared as PEP 440 versions, so `v1.0.0-dev-1` and `v1.0.0.dev1` both match
    `1.0.0.dev1`; using the version exactly as written in `version.py` keeps every name the
