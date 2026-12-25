@@ -13,7 +13,14 @@ from sqlalchemy.exc import IntegrityError
 
 from stackweight.history.model import Change
 from stackweight.models.parsed_stack import ParsedStack
-from stackweight_server.db.models import Branch, Project, Scan, ScanTag, ScenarioRecord
+from stackweight_server.db.models import (
+    Branch,
+    DefinitionSetVersion,
+    Project,
+    Scan,
+    ScanTag,
+    ScenarioRecord,
+)
 from stackweight_server.db.models.enums import BranchState, ScanSource
 from stackweight_server.db.models.history import LIVE_TAG
 from stackweight_server.evaluation.inputs import definition_version
@@ -29,7 +36,7 @@ from stackweight_server.jobs.runtime import upload_path
 from stackweight_server.problems import ConflictProblem, NotFoundProblem, UnprocessableProblem
 from stackweight_server.rbac.permissions import Permission
 from stackweight_server.repositories.load import DefinitionRepository
-from stackweight_server.repositories.scans import ScanRepository
+from stackweight_server.repositories.scans import EvaluationRepository, ScanRepository
 from stackweight_server.services.changes import limit_comparisons
 from stackweight_server.services.context import ServiceContext
 from stackweight_server.services.history import (
@@ -479,7 +486,7 @@ class BranchService:
     async def restore(
         self, project_id: uuid.UUID, ref: str, branch: str, *, message: str
     ) -> tuple[Scan, ScanExtras]:
-        """Make a branch's next scan with the content of an earlier one.
+        """Make a branch's next scan with the content of an earlier one, its load included.
 
         Raises:
             ConflictProblem: That one is the newest already, or was not read.
@@ -494,8 +501,9 @@ class BranchService:
             )
         await limit_submissions(self.ctx)
         said = message.strip() or f"Bring back #{old.number}"
+        load, moved = await self._load_back(project, old, line, said)
         scan = await self._new_scan(project_id, ScanSource.RESTORE, line, said)
-        baseline = await accept_stack(self.ctx.db, scan, await self._stack(old))
+        baseline = await accept_stack(self.ctx.db, scan, await self._stack(old), load_version=load)
         await self.ctx.audit(
             "scan.restored",
             "scan",
@@ -515,4 +523,26 @@ class BranchService:
             remove_quietly(target)
             raise
         await start_evaluation(self.ctx, scan, baseline)
+        if moved:
+            await asyncio.to_thread(self.ctx.services.jobs.refresh_project, project_id)
         return scan, (await scan_extras(self.ctx.db, [scan]))[scan.id]
+
+    async def _load_back(
+        self, project: Project, old: Scan, branch: Branch, message: str
+    ) -> tuple[DefinitionSetVersion | None, bool]:
+        """Return the load version an earlier scan was recorded with, as the branch's newest.
+
+        Returns:
+            The version, ``None`` when the scan had none, and whether the branch used another.
+        """
+        if old.recorded_evaluation_id is None:
+            return None, False
+        recorded = await EvaluationRepository(self.ctx.db).get(old.recorded_evaluation_id)
+        version_id = recorded.definition_set_version_id if recorded is not None else None
+        then = await self.ctx.db.get(DefinitionSetVersion, version_id) if version_id else None
+        if then is None:
+            return None, False
+        now = await load_on(self.ctx, project, branch)
+        if now is not None and now.source_yaml == then.source_yaml:
+            return now, False
+        return await pushed_load(self.ctx, project, branch, then.source_yaml, message), True

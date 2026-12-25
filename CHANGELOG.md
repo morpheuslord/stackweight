@@ -256,6 +256,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- Bringing back an earlier scan on the server brings its load back too, as `stackweight restore`
+  does. The old code was worked out with the present load.
 - A comparison knows a group of like servers under another name, or in another framework, as the
   same servers. It said that they were removed and added. With totals that are the same, reading a
   comparison backwards gives the same steps with the other sign.
