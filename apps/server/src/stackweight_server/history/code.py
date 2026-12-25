@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from decimal import Decimal
 from typing import Final, Literal
@@ -28,6 +29,8 @@ MOST_FILES: Final = 300
 MOST_VALUE: Final = 200
 _NO_FILE: Final = "(no file)"
 
+type _Texts = dict[Literal["+", "-"], list[str]]
+"""The lines of a file on each side."""
 type _Place = tuple[str, Literal["+", "-"], int]
 """A file, the side of the comparison and a line number on it."""
 
@@ -71,15 +74,18 @@ def lines_of_files(
 ) -> ChangeCode:
     """Return the difference between two sets of files."""
     files: list[CodeFile] = []
+    texts: dict[str, _Texts] = {}
     for path in sorted(before.keys() | after.keys()):
         old, new = before.get(path), after.get(path)
         if old == new:
             continue
-        hunks, cut = hunks_of((old or "").splitlines(), (new or "").splitlines())
+        lines = (old or "").splitlines(), (new or "").splitlines()
+        texts[path] = {"-": lines[0], "+": lines[1]}
+        hunks, cut = hunks_of(*lines)
         files.append(CodeFile(path=path, status=_status(old, new), hunks=hunks, truncated=cut))
         if len(files) == MOST_FILES:
             break
-    return ChangeCode(source="files", files=_with_costs(files, change))
+    return ChangeCode(source="files", files=_with_costs(files, texts, change))
 
 
 def _places(step: Step) -> list[_Place]:
@@ -91,25 +97,50 @@ def _places(step: Step) -> list[_Place]:
     ]
 
 
-def _nearest(file: CodeFile, side: Literal["+", "-"], line: int) -> CodeLine | None:
-    """Return the changed line at ``line`` on one side, or the first one after it nearby."""
+def _indent(text: str) -> int:
+    return len(text) - len(text.lstrip())
+
+
+def _end(lines: Sequence[str], start: int) -> int:
+    """Return the last line of the block that starts at ``start``, both counted from 1.
+
+    A block goes on as long as its lines are indented deeper, and has the bracket that closes
+    it. A YAML document whose keys start at the margin goes on to the next ``---``.
+    """
+    if not 1 <= start <= len(lines):
+        return start
+    first = lines[start - 1]
+    if not _indent(first) and re.fullmatch(r"\w+:\s*\S.*", first):
+        rest = (i for i in range(start, len(lines)) if lines[i].startswith("---"))
+        return next(rest, len(lines))
+    for i in range(start, len(lines)):
+        text = lines[i].strip()
+        if text and _indent(lines[i]) <= _indent(first):
+            return i + 1 if text[0] in "}])" else i
+    return len(lines)
+
+
+def _nearest(file: CodeFile, side: Literal["+", "-"], line: int, last: int) -> CodeLine | None:
+    """Return the first changed line on one side from ``line`` to ``last``."""
     best: tuple[int, CodeLine] | None = None
     for hunk in file.hunks:
         at = hunk.after_start if side == "+" else hunk.before_start
         for code in hunk.lines:
-            if code.op == side and at >= line and (best is None or at < best[0]):
+            if code.op == side and line <= at <= last and (best is None or at < best[0]):
                 best = at, code
             if code.op in (" ", side):
                 at += 1
-    return best[1] if best is not None and best[0] - line <= _BLOCK else None
+    return best[1] if best is not None else None
 
 
-_BLOCK: Final = 60
-"""Lines below a resource's first line in which an edit to it is looked for."""
+def _with_costs(
+    files: list[CodeFile], texts: Mapping[str, _Texts], change: Change | None
+) -> list[CodeFile]:
+    """Put each edit, and what followed from it, on the line that was edited.
 
-
-def _with_costs(files: list[CodeFile], change: Change | None) -> list[CodeFile]:
-    """Put each edit, and what followed from it, on the line that was edited."""
+    An edit is looked for within its own block only. One that was made elsewhere, such as in a
+    variable, has no line of its own here, and never takes that of its neighbour.
+    """
     if change is None:
         return files
     by_path = {f.path: f for f in files}
@@ -124,7 +155,11 @@ def _with_costs(files: list[CodeFile], change: Change | None) -> list[CodeFile]:
     for steps in effects.values():
         for path, side, line in _places(steps[0]):
             file = by_path.get(path)
-            found = _nearest(file, side, line) if file is not None else None
+            found = (
+                _nearest(file, side, line, _end(texts[path][side], line))
+                if file is not None
+                else None
+            )
             if file is None or found is None:
                 continue
             marks.setdefault(id(found), (found, []))[1].extend(steps)

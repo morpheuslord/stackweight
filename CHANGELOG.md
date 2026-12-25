@@ -341,6 +341,8 @@ came before it are summed up in its entry.
 - The history's tags for new deployments name them: `+ photos: Terraform on AWS`.
 - A comparison's "Still not priced" lists what has no price, and separately what has a part
   without one, the same way the command does.
+- The Code tab of a comparison no longer puts what an edit in a variable costs on the next
+  resource's line.
 
 ### Security
 
