@@ -431,3 +431,12 @@
   dimension: requests_per_s
   usage_key: requests_per_month
   factor: SECONDS_PER_MONTH
+# What the load asks of a machine's CPU: a burstable one pays for the part above its baseline.
+- type: aws_instance
+  dimension: cpu_ms_per_s
+  usage_key: cpu_ms_per_s
+  factor: 1
+- type: aws_autoscaling_group
+  dimension: cpu_ms_per_s
+  usage_key: cpu_ms_per_s
+  factor: 1

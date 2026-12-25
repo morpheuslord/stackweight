@@ -256,6 +256,9 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- T3 and T4g machines that run hot pay for it in the monthly estimate. The CPU time a load needs
+  gives the vCPU hours above the baseline, for servers and Auto Scaling groups. They cost nothing,
+  while the same load over time had the charge: a `t3.medium` at 50% is $21.90 a month more.
 - A region written by its name gets its prices. `location = "West Europe"` in Terraform or Ansible
   left every price of the resource unknown, and so did `US-CENTRAL1` for a Google Cloud bucket.
 - A load definition finds resources by tag wherever the tag is written: Google Cloud labels, the

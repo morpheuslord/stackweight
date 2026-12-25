@@ -323,15 +323,15 @@
         "input_sources": {
           "instance_type": "variable",
           "operating_system": "assumed",
-          "usage.cpu_credit_vcpu_hours_per_month": "assumed"
+          "usage.cpu_credit_vcpu_hours_per_month": "usage"
         },
         "label": null,
-        "monthly_usd": "0",
+        "monthly_usd": "58.4000",
         "price_skus": [
           "FIXTURE-EC2-CPUCREDITS-T3"
         ],
         "priced": true,
-        "quantity": "0",
+        "quantity": "1168",
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -478,15 +478,15 @@
         "input_sources": {
           "instance_type": "variable",
           "operating_system": "assumed",
-          "usage.cpu_credit_vcpu_hours_per_month": "assumed"
+          "usage.cpu_credit_vcpu_hours_per_month": "usage"
         },
         "label": null,
-        "monthly_usd": "0",
+        "monthly_usd": "58.4000",
         "price_skus": [
           "FIXTURE-EC2-CPUCREDITS-T3"
         ],
         "priced": true,
-        "quantity": "0",
+        "quantity": "1168",
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -660,15 +660,15 @@
         "input_sources": {
           "instance_type": "variable",
           "operating_system": "assumed",
-          "usage.cpu_credit_vcpu_hours_per_month": "assumed"
+          "usage.cpu_credit_vcpu_hours_per_month": "usage"
         },
         "label": null,
-        "monthly_usd": "0",
+        "monthly_usd": "58.4000",
         "price_skus": [
           "FIXTURE-EC2-CPUCREDITS-T3"
         ],
         "priced": true,
-        "quantity": "0",
+        "quantity": "1168",
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -1030,8 +1030,8 @@
     ],
     "month": 1,
     "range_usd": [
-      "33436.3251320800760250",
-      "70159.4509973144486250"
+      "33558.9651320800760250",
+      "70422.2509973144486250"
     ],
     "resource_reasons": {
       "aws_cloudfront_origin_access_control.media": "free: the catalog lists aws_cloudfront_origin_access_control as free",
@@ -1110,23 +1110,23 @@
       "by_category": {
         "fixed": "286.6100",
         "hidden": "15.2200",
-        "usage": "46905.667331542965750"
+        "usage": "47080.867331542965750"
       },
       "by_provider": {
-        "aws": "47207.497331542965750"
+        "aws": "47382.697331542965750"
       },
       "by_service": {
         "AmazonCloudFront": "40172.40155273437200",
-        "AmazonEC2": "159.7600",
+        "AmazonEC2": "334.9600",
         "AmazonRDS": "268.105778808593750",
         "AmazonS3": "6596.2800000",
         "AmazonVPC": "10.9500"
       },
-      "total_usd": "47207.497331542965750"
+      "total_usd": "47382.697331542965750"
     },
     "viewers": null
   },
-  "input_hash": "ce894ec4f43b74d16ba0ad7c186d445a2bf9543fca557d79dfe923b8c5df1c4d",
+  "input_hash": "ce601b8a1941669b95e26082de81df901646fab87f5a283e9369d7afac04b681",
   "load": {
     "bottlenecks": [
       {
@@ -1232,9 +1232,9 @@
           "0E-15",
           "214.4846230468750000",
           "0",
-          "23.65999999999999763400",
-          "23.65999999999999763400",
-          "23.65999999999999763400",
+          "62.59333333333332707400",
+          "62.59333333333332707400",
+          "62.59333333333332707400",
           "17.03333333333333163000",
           "0E-8"
         ],
@@ -1242,9 +1242,9 @@
           "0E-15",
           "53.6211557617187500",
           "0",
-          "11.82999999999999881700",
-          "11.82999999999999881700",
-          "11.82999999999999881700",
+          "31.29666666666666353700",
+          "31.29666666666666353700",
+          "31.29666666666666353700",
           "8.51666666666666581500",
           "6282.17142857142803744400000"
         ],
@@ -2793,6 +2793,15 @@
       },
       "aws_db_instance.main#standby": {
         "changed_bytes_per_month": 6727680000000.0
+      },
+      "aws_instance.api[0]": {
+        "cpu_ms_per_s": 6666.666666666666
+      },
+      "aws_instance.api[1]": {
+        "cpu_ms_per_s": 6666.666666666666
+      },
+      "aws_instance.api[2]": {
+        "cpu_ms_per_s": 6666.666666666666
       },
       "aws_lb.api": {
         "bytes_processed_per_month": 678150144000000.0,
