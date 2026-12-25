@@ -184,3 +184,56 @@ def test_unknown_policy_templates_and_events_do_not_stop_the_rest(tmp_path: Path
     """
     stack = parse(tmp_path, text)
     assert "aws_lambda_function.Odd" in by_address(stack)
+
+
+def test_queues_and_topics_sam_makes_for_failures(tmp_path: Path) -> None:
+    text = """
+        Transform: AWS::Serverless-2016-10-31
+        Resources:
+          Work:
+            Type: AWS::Serverless::Function
+            Properties:
+              Handler: a.b
+              Runtime: python3.13
+              InlineCode: "def b(event, context): pass"
+              EventInvokeConfig:
+                MaximumRetryAttempts: 1
+                DestinationConfig: {OnFailure: {Type: SQS}, OnSuccess: {Type: SNS}}
+              Events:
+                Daily:
+                  Type: Schedule
+                  Properties: {Schedule: rate(1 day), DeadLetterConfig: {Type: SQS}}
+    """
+    found = by_address(parse(tmp_path, text))
+    assert "aws_sqs_queue.WorkEventInvokeConfigOnFailureQueue" in found
+    assert "aws_sns_topic.WorkEventInvokeConfigOnSuccessTopic" in found
+    assert "aws_sqs_queue.WorkDailyQueue" in found
+
+
+def test_apis_on_one_domain_share_its_record(tmp_path: Path) -> None:
+    text = """
+        Transform: AWS::Serverless-2016-10-31
+        Globals:
+          WebSocketApi: &domain
+            Domain:
+              DomainName: api.example.com
+              CertificateArn: arn:aws:acm:ap-south-1:1:certificate/x
+              Route53: {HostedZoneId: Z1}
+          HttpApi: *domain
+        Resources:
+          Live: {Type: AWS::Serverless::WebSocketApi, Properties: {StageName: live}}
+          Calls: {Type: AWS::Serverless::HttpApi}
+          Data:
+            Type: AWS::Serverless::GraphQLApi
+            Properties:
+              SchemaInline: "type Query { a: String }"
+              Auth: {Type: AWS_IAM}
+              DataSources:
+                DynamoDb: {Rows: {TableName: !Ref Rows}}
+          Rows: {Type: AWS::Serverless::SimpleTable}
+    """
+    stack = parse(tmp_path, text)
+    assert types(stack).count("aws_route53_record") == 1
+    assert types(stack).count("aws_apigatewayv2_domain_name") == 1
+    links = {(e.source.partition(".")[2], e.target.partition(".")[2]) for e in stack.edges}
+    assert ("aws_appsync_datasource.DataRowsDynamoDBDataSource", "aws_dynamodb_table.Rows") in links

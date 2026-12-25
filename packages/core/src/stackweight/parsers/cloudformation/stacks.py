@@ -259,6 +259,7 @@ class Stack:
         self.keys: dict[str, str] | None = None
         """Names in addresses worked out once, for :attr:`Deployment.keys` to use."""
         self.children: dict[str, Stack] = {}
+        self._warned: set[tuple[str, str]] = set()
         self._reset(deployment.region)
         self.resources: dict[str, Mapping[str, Any]] = {}
         self.outputs: Mapping[str, Any] = {}
@@ -339,6 +340,11 @@ class Stack:
         sections = {n: self.template.section(n) for n in wanted}
         if dynamic or _mentions(sections["Resources"], "Fn::Transform", "Fn::ForEach"):
             sections = {n: self.evaluator.expanded(s) for n, s in sections.items()}
+            for code, message in self.evaluator.skipped:
+                warning = (code, f"{self.label}: {message}")
+                if warning not in self._warned:
+                    self._warned.add(warning)
+                    self.group.warn(*warning, Origin(file=self.template.file))
             self.evaluator = Evaluator(self, sections["Mappings"], sections["Conditions"])
         resources = sections["Resources"]
         if SAM_TRANSFORM in self.template.transforms() or _mentions_type(resources):

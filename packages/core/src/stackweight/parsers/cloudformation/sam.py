@@ -197,6 +197,7 @@ class _Expansion:
                 },
             }
         self.events.of_function(name, target, given.get("Events"))
+        self.events.outcomes(name, given.get("EventInvokeConfig"))
         return {"Type": "AWS::Lambda::Function", "Properties": made}
 
     def _alias(self, name: str, alias: Any, given: Raw) -> Any:  # noqa: ANN401
@@ -318,6 +319,7 @@ class _Expansion:
                     "Target": {"Fn::Sub": f"integrations/${{{label}Integration}}"},
                 },
             }
+        self.out.update(self.events.domain(name, given.get("Domain"), http=True))
         made = {"ProtocolType": "WEBSOCKET", **_pick(given, "Name", "Description", "Tags")}
         return {"Type": "AWS::ApiGatewayV2::Api", "Properties": made}
 
@@ -335,7 +337,29 @@ class _Expansion:
                 "Type": "AWS::AppSync::ApiCache",
                 "Properties": {"ApiId": {"Fn::GetAtt": [name, "ApiId"]}, **cache},
             }
+        self._data_sources(name, given.get("DataSources"))
         return {"Type": "AWS::AppSync::GraphQLApi", "Properties": made}
+
+    def _data_sources(self, name: str, sources: Any) -> None:  # noqa: ANN401
+        """Expand the tables and functions a GraphQL API reads from."""
+        for kind, items in sources.items() if isinstance(sources, Mapping) else ():
+            for label, given in items.items() if isinstance(items, Mapping) else ():
+                if not isinstance(given, Mapping):
+                    continue
+                made: Raw = {"ApiId": {"Fn::GetAtt": [name, "ApiId"]}, "Name": label}
+                store = "DynamoDB" if kind == "DynamoDb" else kind
+                if kind == "DynamoDb":
+                    made["Type"] = "AMAZON_DYNAMODB"
+                    made["DynamoDBConfig"] = _pick(given, "TableName")
+                elif kind == "Lambda":
+                    made["Type"] = "AWS_LAMBDA"
+                    made["LambdaConfig"] = {"LambdaFunctionArn": given.get("FunctionArn")}
+                else:
+                    continue
+                self.out[f"{name}{label}{store}DataSource"] = {
+                    "Type": "AWS::AppSync::DataSource",
+                    "Properties": made,
+                }
 
     # Everything else
 

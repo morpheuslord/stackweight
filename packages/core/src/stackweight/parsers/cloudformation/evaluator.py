@@ -37,6 +37,7 @@ MAX_LOOP_ITEMS: Final = 20_000
 """Most entries ``Fn::ForEach`` may make in one template."""
 
 _MAX_CIDRS: Final = 256
+_MAX_SKIPPED: Final = 20
 _MAX_SCAN: Final = 500
 _PLACEHOLDER: Final = re.compile(r"\$\{([^{}]*)\}")
 _DYNAMIC: Final = re.compile(r"\{\{resolve:([a-z-]+):([^{}]*)\}\}")
@@ -90,6 +91,8 @@ class Evaluator:
         self._deciding: set[str] = set()
         self._depth = 0
         self._loop_items = 0
+        self.skipped: list[tuple[str, str]] = []
+        """Code and message for each loop that was not, or not wholly, unrolled."""
         self._functions: dict[str, Callable[[Any], Any]] = {
             "Ref": self._ref,
             "Fn::GetAtt": self._get_att,
@@ -301,13 +304,11 @@ class Evaluator:
         if not 0 < count <= _MAX_CIDRS or not network.prefixlen <= prefix <= network.max_prefixlen:
             msg = f"{block} cannot be cut into {count} blocks of {bits} bits"
             raise _MisusedError(msg)
-        out: list[Any] = []
-        for subnet in network.subnets(new_prefix=prefix):
-            out.append(str(subnet))
-            if len(out) == count:
-                return out
-        msg = f"{block} has no room for {count} blocks of {bits} bits"
-        raise _MisusedError(msg)
+        if count > 1 << (prefix - network.prefixlen):
+            msg = f"{block} has no room for {count} blocks of {bits} bits"
+            raise _MisusedError(msg)
+        first = network.network_address
+        return [f"{first + (n << bits)}/{prefix}" for n in range(count)]
 
     def _zones(self, argument: Any) -> Any:  # noqa: ANN401
         region = self.text(argument) or self.names.region
@@ -399,7 +400,7 @@ class Evaluator:
         out: dict[str, Any] = {}
         for key, item in node.items():
             if key.startswith(_LOOP):
-                out.update(self._loop(item))
+                out.update(self._loop(key.removeprefix(_LOOP), item))
             elif key == "Fn::Transform" and _is_include(item):
                 given = item.get("Parameters")
                 location = given.get("Location") if isinstance(given, Mapping) else None
@@ -412,23 +413,36 @@ class Evaluator:
                 out[key] = self.expanded(item)
         return out
 
-    def _loop(self, argument: Any) -> dict[str, Any]:  # noqa: ANN401
+    def _loop(self, label: str, argument: Any) -> dict[str, Any]:  # noqa: ANN401
         if not isinstance(argument, list) or len(argument) != 3:
+            self._skip("loop_not_read", f"loop {label} is not a name, a list and a body")
             return {}
         name, collection, body = argument
         items = self.value(collection)
         if not isinstance(name, str) or not isinstance(items, list) or not isinstance(body, dict):
+            why = (
+                items.reason_text() if isinstance(items, Unknown) else "its parts have other types"
+            )
+            self._skip("loop_not_read", f"loop {label} was not unrolled: {why}")
             return {}
         out: dict[str, Any] = {}
         for item in items:
             text = text_of(item)
             if isinstance(text, Unknown):
+                why = text.reason_text()
+                self._skip("loop_not_read", f"loop {label} leaves out an item: {why}")
                 continue
             self._loop_items += len(body)
             if self._loop_items > MAX_LOOP_ITEMS:
+                most = f"loops make more than {MAX_LOOP_ITEMS} entries; the rest is left out"
+                self._skip("too_many_loop_items", most)
                 return out
             out.update(self.expanded(_with_item(body, name, text)))
         return out
+
+    def _skip(self, code: str, message: str) -> None:
+        if (code, message) not in self.skipped and len(self.skipped) < _MAX_SKIPPED:
+            self.skipped.append((code, message))
 
 
 class _MisusedError(Exception):

@@ -61,6 +61,7 @@ class Events:
         self._apis: dict[str, _Api] = {}
         self._waiting: list[tuple[str, bool, str, str, Any, Any]] = []
         self._notifications: dict[str, list[Raw]] = {}
+        self._domains: dict[str, str] = {}
 
     # APIs
 
@@ -157,7 +158,7 @@ class Events:
                 },
             },
         }
-        out.update(self._domain(name, given.get("Domain"), stage, http=False))
+        out.update(self.domain(name, given.get("Domain"), http=False))
         return out
 
     def _http(self, name: str, api: _Api) -> Raw:
@@ -184,13 +185,16 @@ class Events:
                 },
             },
         }
-        out.update(self._domain(name, given.get("Domain"), stage, http=True))
+        out.update(self.domain(name, given.get("Domain"), http=True))
         return out
 
-    def _domain(self, name: str, domain: Any, stage: Any, *, http: bool) -> Raw:  # noqa: ANN401
+    def domain(self, name: str, domain: Any, *, http: bool) -> Raw:  # noqa: ANN401
+        """Return the custom domain of an API and its DNS record, once for each domain."""
         if not isinstance(domain, Mapping) or "DomainName" not in domain:
             return {}
         label = f"{name}DomainName"
+        if self._domains.setdefault(str(domain["DomainName"]), label) != label:
+            return {}  # another API answers on the same domain, under another path
         family = "ApiGatewayV2" if http else "ApiGateway"
         out: Raw = {
             label: {
@@ -258,6 +262,34 @@ class Events:
             else:
                 self._scheduled(f"{name}{label}", kind, given, {"Ref": name})
 
+    def outcomes(self, name: str, settings: Any) -> None:  # noqa: ANN401
+        """Expand where a function's asynchronous results go; SAM makes what is not named."""
+        if not isinstance(settings, Mapping):
+            return
+        ends = settings.get("DestinationConfig")
+        made: Raw = {}
+        for side in ("OnSuccess", "OnFailure"):
+            end = ends.get(side) if isinstance(ends, Mapping) else None
+            if not isinstance(end, Mapping):
+                continue
+            target, kind = end.get("Destination"), end.get("Type")
+            if target is None and kind in ("SQS", "SNS"):
+                label = f"{name}EventInvokeConfig{side}{'Queue' if kind == 'SQS' else 'Topic'}"
+                type_ = "AWS::SQS::Queue" if kind == "SQS" else "AWS::SNS::Topic"
+                self.out[label] = {"Type": type_, "Properties": {}}
+                target = {"Fn::GetAtt": [label, "Arn"]} if kind == "SQS" else {"Ref": label}
+            made[side] = {"Destination": target}
+        same = ("MaximumEventAgeInSeconds", "MaximumRetryAttempts")
+        self.out[f"{name}EventInvokeConfig"] = {
+            "Type": "AWS::Lambda::EventInvokeConfig",
+            "Properties": {
+                "FunctionName": {"Ref": name},
+                "Qualifier": "$LATEST",
+                "DestinationConfig": made,
+                **{k: settings[k] for k in same if k in settings},
+            },
+        }
+
     def _mapping(self, key: str, source: str | None, given: Raw, target: Any) -> None:  # noqa: ANN401
         made = {k: v for k, v in given.items() if k not in _NOT_SOURCE}
         if source is not None and source in given:
@@ -314,7 +346,15 @@ class Events:
                 },
             }
             return
-        made: Raw = {"Targets": [{"Arn": target, "Id": f"{key}Target"}]}
+        entry: Raw = {"Arn": target, "Id": f"{key}Target"}
+        dead = given.get("DeadLetterConfig")
+        if isinstance(dead, Mapping):
+            label = dead.get("QueueLogicalId", f"{key}Queue")
+            if "Arn" not in dead and isinstance(label, str):
+                self.out[label] = {"Type": "AWS::SQS::Queue", "Properties": {}}
+                dead = {"Arn": {"Fn::GetAtt": [label, "Arn"]}}
+            entry["DeadLetterConfig"] = {"Arn": dead.get("Arn")}
+        made: Raw = {"Targets": [entry]}
         if kind == "Schedule":
             made["ScheduleExpression"] = given.get("Schedule")
             made.update({k: given[k] for k in ("Name", "State") if k in given})

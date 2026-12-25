@@ -132,6 +132,7 @@ aws_kinesisanalyticsv2_application
 aws_kms_replica_key
 aws_lambda_alias
 aws_lambda_capacity_provider
+aws_lambda_function_event_invoke_config
 aws_lambda_function_url
 aws_lambda_layer_version
 aws_lambda_provisioned_concurrency_config

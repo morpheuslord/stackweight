@@ -96,12 +96,15 @@ def is_template(text: str | None) -> bool:
         return False
     resources = data.get("Resources")
     return _VERSION in data or (
-        isinstance(resources, dict)
-        and any(
-            isinstance(r, dict) and str(r.get("Type")).startswith(("AWS::", "Alexa::", "Custom::"))
-            for r in resources.values()
-        )
+        isinstance(resources, dict) and any(_is_resource(n, r) for n, r in resources.items())
     )
+
+
+def _is_resource(name: str, body: object) -> bool:
+    if name.startswith("Fn::"):  # a loop, or an included file
+        return True
+    kind = str(body.get("Type")) if isinstance(body, dict) else ""
+    return kind.startswith(("AWS::", "Alexa::", "Custom::"))
 
 
 def _nested(tree: Tree, templates: Iterable[Path]) -> set[Path]:

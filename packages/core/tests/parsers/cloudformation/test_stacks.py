@@ -340,3 +340,21 @@ def test_an_import_says_which_region_the_stack_is_in(tmp_path: Path) -> None:
     found = by_address(parse(tmp_path, files, variables={}))
     regions = {a.partition(":")[0]: r.placement.region.value for a, r in found.items()}
     assert regions == {"a-app.yaml": "sa-east-1", "net.yaml": "sa-east-1", "other.yaml": None}
+
+
+def test_a_loop_over_an_unknown_list_is_not_left_out_quietly(tmp_path: Path) -> None:
+    text = """
+        Transform: AWS::LanguageExtensions
+        Parameters: {Names: {Type: CommaDelimitedList}}
+        Resources:
+          Fn::ForEach::Queues: [Name, !Ref Names, {"Queue${Name}": {Type: AWS::SQS::Queue}}]
+          Topic: {Type: AWS::SNS::Topic}
+    """
+    stack = parse(tmp_path, text)
+    assert list(by_address(stack)) == ["aws_sns_topic.Topic"]
+    (warning,) = stack.warnings
+    assert warning.message == (
+        "template.yaml: loop Queues was not unrolled: parameter Names has no value"
+    )
+    given = {"AWS::Region": "eu-west-1", "Names": "a,b"}
+    assert len(parse(tmp_path, text, variables=given).resources) == 3
