@@ -338,6 +338,7 @@ came before it are summed up in its entry.
 - After editing a scan's files, Compare opens the new scan against the one that was edited.
 - `holds` turns red only when a scan held fewer users than its own load asked for, not than
   today's.
+- The history's tags for new deployments name them: `+ photos: Terraform on AWS`.
 
 ### Security
 
