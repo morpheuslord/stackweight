@@ -339,6 +339,8 @@ came before it are summed up in its entry.
 - `holds` turns red only when a scan held fewer users than its own load asked for, not than
   today's.
 - The history's tags for new deployments name them: `+ photos: Terraform on AWS`.
+- A comparison's "Still not priced" lists what has no price, and separately what has a part
+  without one, the same way the command does.
 
 ### Security
 
