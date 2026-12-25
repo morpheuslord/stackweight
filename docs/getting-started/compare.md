@@ -162,3 +162,31 @@ The exit code is then 5, and the comment is still written. This is how a limit i
 
 A sign makes it a change; without one it is the figure itself. A figure that can't be worked out fails its
 limit, so a build never passes because the prices or the load are missing. All options are in the [command-line reference](../reference/cli.md#stackweight-compare).
+
+## In a build, with a project
+
+When the folder is a [project](agent.md), you don't need two copies of the code. `scan` compares the files of
+the pull request with the newest scan. `--ci` never asks anything and prints JSON:
+
+```console
+$ stackweight scan --ci --markdown change.md --fail-if "cost>+1%" > scan.json
+note: the cost leaves out what has no price: photos, api-1, api-2, api-3, resize ...
+limit passed: cost>+1%: $4,633 to $4,709, +1.6%
+$ echo $?
+5
+$ jq .limits_passed scan.json
+[
+  "cost>+1%: $4,633 to $4,709, +1.6%"
+]
+```
+
+`change.md` is the same comment as above, ready to post on the pull request. It is written in any case, also when a
+limit is passed or a file can't be read.
+
+On the main branch, `stackweight push --ci` records the scan. It takes the same options. When a limit is
+passed, nothing is recorded.
+
+Give the job `STACKWEIGHT_AGENT_URL` and `STACKWEIGHT_AGENT_KEY`, as [Sign in from a
+terminal](sign-in.md#in-ci) explains. The key needs **Read results**: without it there is nothing to compare
+with, and a limit fails instead of passing by mistake. A job starts without the history, so the command gets the
+newest scan by itself.

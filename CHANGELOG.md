@@ -181,7 +181,8 @@ came before it are summed up in its entry.
   See [Sign in from a terminal](https://morpheuslord.github.io/stackweight/getting-started/sign-in/).
 - `stackweight project` shows and changes a project's name, deployments and load versions from the terminal.
 - `--fail-if` ends a build with exit code 5 when a change passes a limit, such as `cost>+10%`, `cost>2500` or
-  `users<1000`.
+  `users<1000`. `stackweight compare`, `scan` and `push` have it. `scan --ci` and `push --ci` never ask and
+  print JSON, and `--markdown FILE` writes a comment for the pull request.
 
 ### Changed
 

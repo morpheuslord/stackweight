@@ -25,7 +25,7 @@ export const LESSONS: Lesson[] = [
     body: (origin, project) => (
       <>
         <C>stackweight login {origin}</C>
-        <L>Signed in.</L>
+        <L>Signed in as Ana.</L>
         <C>stackweight clone {project}</C>
         <L>This folder is {project} now, on main at #20.</L>
         <C>stackweight scan</C>
