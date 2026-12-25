@@ -14,7 +14,7 @@ import uuid
 from collections.abc import Callable
 from concurrent.futures import Executor, ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -35,6 +35,7 @@ from stackweight_server.db.models import (
     Scan,
     ScenarioRecord,
 )
+from stackweight_server.evaluation.around import Around, around_now, inputs_of
 from stackweight_server.evaluation.cache import OutputCache
 from stackweight_server.evaluation.evaluator import (
     EvaluationInputError,
@@ -369,17 +370,23 @@ class Evaluations:
             )
         )
 
-    async def with_project_defaults(self, scan: Scan, spec: ScenarioSpec) -> ScenarioSpec:
+    async def with_project_defaults(
+        self, scan: Scan, spec: ScenarioSpec, around: Around | None = None
+    ) -> ScenarioSpec:
         """Return ``spec`` with the project's month and viewers where the scenario sets none.
 
         The scenario's own values win; a project's viewers also come before the definition
-        set's, as the project's view of where its users are.
+        set's, as the project's view of where its users are. The project's settings are those of
+        ``around`` when given, else the present ones.
         """
         inputs = spec.load_inputs
         if inputs.month is not None and inputs.viewers is not None:
             return spec
-        project = await self.db.get(Project, scan.project_id)
-        settings = ProjectSettings.of(project.settings if project else None)
+        if around is not None:
+            settings = around.project
+        else:
+            project = await self.db.get(Project, scan.project_id)
+            settings = ProjectSettings.of(project.settings if project else None)
         update: dict[str, object] = {}
         if inputs.month is None and settings.estimate_month != 1:
             update["month"] = settings.estimate_month
@@ -389,10 +396,14 @@ class Evaluations:
             return spec
         return spec.model_copy(update={"load_inputs": inputs.model_copy(update=update)})
 
-    async def adjustments_for(self, scan: Scan, spec: ScenarioSpec) -> PricingAdjustments:
+    async def adjustments_for(
+        self, scan: Scan, spec: ScenarioSpec, around: Around | None = None
+    ) -> PricingAdjustments:
         """Return the scenario's pricing adjustments, or the project's defaults."""
         if spec.pricing is not None:
             return spec.pricing
+        if around is not None:
+            return default_adjustments(around.project, around.org)
         project = await self.db.get(Project, scan.project_id)
         org = await self.db.get(Organisation, project.org_id) if project else None
         return default_adjustments(
@@ -408,8 +419,12 @@ class Evaluations:
         scenario_id: uuid.UUID | None,
         with_sweep: bool = False,
         progress: ProgressTarget | None = None,
+        around: Around | None = None,
     ) -> Evaluated:
         """Evaluate ``spec`` on ``scan``; store it when ``scenario_id`` is given.
+
+        The load, prices and settings are those of ``around`` when given (what the scan was
+        made with), else the present ones.
 
         A stored evaluation with the same input hash is returned instead of computing again,
         unless a sweep is asked for, the engine can compute one and the stored one has none.
@@ -418,14 +433,19 @@ class Evaluations:
         progress goes to ``progress`` when given; the caller publishes the final event.
         """
         stack_id, stack = await self.stack_of(scan)
-        spec = await self.with_project_defaults(scan, spec)
-        adjustments = await self.adjustments_for(scan, spec)
+        spec = await self.with_project_defaults(scan, spec, around)
+        adjustments = await self.adjustments_for(scan, spec, around)
         providers = {r.provider for r in stack.resources} | {
             r.provider for r in spec.added_resources
         }
-        inputs = await evaluation_inputs(self.db, scan, spec)
+        inputs = (
+            await inputs_of(self.db, around)
+            if around is not None
+            else await evaluation_inputs(self.db, scan, spec)
+        )
         stack = await self.arranged(stack, inputs)
         snapshots = await asyncio.to_thread(self.evaluator.snapshot_ids, providers)
+        snapshots |= {p: s for p, s in inputs.snapshots if p in providers}
         digest = input_hash(
             stack_id=stack_id,
             scenario=spec,
@@ -460,7 +480,16 @@ class Evaluations:
         record = await self._store(
             existing, scenario_id, digest, output, snapshots, duration_ms, inputs
         )
+        if around is None:
+            around = await self._around(scan, inputs)
+        record.made_with = around.model_copy(update={"snapshots": snapshots}).document()
         return Evaluated(output, digest, duration_ms, record, False, sweepable, load)
+
+    async def _around(self, scan: Scan, inputs: EvaluationInputs) -> Around:
+        project = await self.db.get(Project, scan.project_id)
+        if project is None:  # pragma: no cover - the scan's project cascades on delete
+            raise EvaluationInputError("the scan's project does not exist")
+        return await around_now(self.db, project, inputs.definition_set_version_id)
 
     async def _now_latest(self, record: EvaluationRecord) -> None:
         """Make a stored evaluation its scenario's newest one again.
@@ -505,10 +534,11 @@ class Evaluations:
         out: dict[str, tuple[ParsedStack, EvaluationOutput]] = {}
         for name in names:
             system = await asyncio.to_thread(engine.copy_stack, stack, name)
-            key = hashlib.sha256(f"{digest}|copy|{name}".encode()).hexdigest()
+            key = hashlib.sha256(f"{digest}|copy/2|{name}".encode()).hexdigest()
             output = await self.cache.get(key) if self.cache is not None else None
             if output is None:
-                output = await self._engine(system, spec, adjustments, inputs, False, None)
+                asked = replace(inputs, copy_name=name)
+                output = await self._engine(stack, spec, adjustments, asked, False, None)
                 if self.cache is not None:
                     await self.cache.put(key, output)
             out[name] = system, output

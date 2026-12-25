@@ -41,6 +41,7 @@ from stackweight_server.db.models import (
     Scan,
 )
 from stackweight_server.db.models.enums import ChangeStatus
+from stackweight_server.evaluation.around import Around, inputs_of
 from stackweight_server.evaluation.evaluator import (
     EvaluationInputError,
     EvaluationInputs,
@@ -129,7 +130,9 @@ def headline(change: Change, since_usd: Decimal | None = None) -> str:
             sums[name] = (usd + step.usd, first)
     ranked = sorted(sums.values(), key=lambda s: -abs(s[0]))
     words = {"add": " added", "remove": " removed"}
-    out = [
+    lost = [f"{s.label} has no known price now" for s in change.steps if s.lost_price]
+    ranked = [(usd, s) for usd, s in ranked if not s.lost_price]
+    out = lost + [
         f"{s.label}{words.get(s.kind, '')} {engine.money(usd, signed=True)}"
         for usd, s in ranked
         if abs(usd) >= _HALF_A_CENT
@@ -166,11 +169,29 @@ class Comparisons:
         self.db = db
         self.runner = runner
 
+    async def _spec(self, scan: Scan) -> ScenarioSpec:
+        record = await ScenarioRepository(self.db).baseline_for_scan(scan.id)
+        return spec_of(record) if record is not None else ScenarioSpec()
+
+    async def _setup_then(self, scan: Scan, evaluation: EvaluationRecord) -> _Setup:
+        """Return the load, prices and settings an evaluation was made with."""
+        kept = await self.db.scalar(
+            select(EvaluationRecord.made_with).where(EvaluationRecord.id == evaluation.id)
+        )
+        if kept is None:  # of an older release: the load version is known, the settings are not
+            load = evaluation.definition_set_version_id
+            return await self._setup(scan, load, no_load=load is None)
+        around = Around.model_validate(kept)
+        spec = await self._spec(scan)
+        update = {"definition_set_version_id": around.load_version}
+        spec = await self.runner.with_project_defaults(scan, spec.model_copy(update=update), around)
+        adjustments = await self.runner.adjustments_for(scan, spec, around)
+        return _Setup(spec, adjustments, await inputs_of(self.db, around))
+
     async def _setup(
         self, scan: Scan, load_version: uuid.UUID | None, *, no_load: bool = False
     ) -> _Setup:
-        record = await ScenarioRepository(self.db).baseline_for_scan(scan.id)
-        spec = spec_of(record) if record is not None else ScenarioSpec()
+        spec = await self._spec(scan)
         if load_version is not None:
             spec = spec.model_copy(update={"definition_set_version_id": load_version})
         spec = await self.runner.with_project_defaults(scan, spec)
@@ -267,9 +288,8 @@ class Comparisons:
     async def _recorded(self, scan: Scan) -> RecordedVersion:
         """Return a scan as it was worked out for the history."""
         record = await self._record(scan)
-        load = record.definition_set_version_id
-        # The load version it was worked out with, not the one the project has now.
-        setup = await self._setup(scan, load, no_load=load is None)
+        # What it was worked out with, not what the project has now.
+        setup = await self._setup_then(scan, record)
         version = await self._loaded(scan, setup)
         await self.db.refresh(record, ["estimate", "load", "sweep"])
         return replace(

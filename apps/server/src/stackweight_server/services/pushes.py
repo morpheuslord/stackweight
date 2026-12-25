@@ -19,7 +19,6 @@ from stackweight_server.db.models import (
     ScenarioRecord,
 )
 from stackweight_server.db.models.enums import BranchState
-from stackweight_server.evaluation.inputs import definition_version
 from stackweight_server.history.refs import check_name, resolve
 from stackweight_server.jobs.events import ScanEvent
 from stackweight_server.problems import (
@@ -33,6 +32,7 @@ from stackweight_server.project_settings import ProjectSettings
 from stackweight_server.repositories.history import HistoryRepository
 from stackweight_server.repositories.load import DefinitionRepository
 from stackweight_server.services.context import ServiceContext
+from stackweight_server.services.ingest import load_in_use
 
 _HOUR: Final = 3600
 DEFAULT_SET_NAME = "Load"
@@ -185,11 +185,7 @@ async def load_on(
     ctx: ServiceContext, project: Project, branch: Branch
 ) -> DefinitionSetVersion | None:
     """Return the load version a branch uses: its own newest one, or else the project's."""
-    if not branch.protected:
-        own = await DefinitionRepository(ctx.db).latest_on_branch(project.id, branch.id)
-        if own is not None:
-            return own
-    return await definition_version(ctx.db, project, None)
+    return await load_in_use(ctx.db, project, branch)
 
 
 async def start_evaluation(ctx: ServiceContext, scan: Scan, baseline: ScenarioRecord) -> None:

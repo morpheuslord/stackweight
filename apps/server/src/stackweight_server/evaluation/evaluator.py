@@ -29,7 +29,9 @@ from stackweight.benchmarks.source import BenchmarkSource, LayeredBenchmarks, Li
 from stackweight.catalog import Catalog
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.model import Estimate, ResourceState
+from stackweight.history.copies import copy_definitions
 from stackweight.history.model import Change
+from stackweight.history.system import copy_stack
 from stackweight.kubernetes.describe import OBJECT_TYPES
 from stackweight.kubernetes.states import CHOICE_TYPE
 from stackweight.load.definitions import CompiledDefinitions, DefinitionError, compile_definitions
@@ -41,7 +43,7 @@ from stackweight.models.values import AttrValue, Source
 from stackweight.pricing.source import PriceSource
 from stackweight.progress import ProgressCallback
 from stackweight.scenario.evaluator import Evaluator
-from stackweight.scenario.model import ScenarioError
+from stackweight.scenario.model import Scenario, ScenarioError
 from stackweight.timeline.result import Timeline
 from stackweight.version import __version__
 from stackweight_server.evaluation.progress import SweepSink
@@ -78,6 +80,10 @@ class EvaluationInputs:
             a resource of that provider is priced in when the stack does not say.
         system: The project's decisions about its deployments, as canonical JSON; empty when
             it made none.
+        snapshots: ``(provider, snapshot)`` pairs of the price lists to read; the active one
+            answers for a provider that is not named.
+        copy_name: The test or staging copy to evaluate instead of the live system, under the
+            live system's load; empty for the live system.
     """
 
     definitions_source: str | None = None
@@ -85,6 +91,8 @@ class EvaluationInputs:
     benchmarks: tuple[BenchmarkEntry, ...] = ()
     default_regions: tuple[tuple[str, str], ...] = ()
     system: str = ""
+    snapshots: tuple[tuple[str, str], ...] = ()
+    copy_name: str = ""
 
 
 DEFAULT_REGION_REASON = "project default region"
@@ -292,10 +300,20 @@ class CoreScenarioEvaluator:
             if inputs.definitions_source is not None
             else None
         )
+        if inputs.copy_name:
+            if definitions is not None:
+                definitions = copy_definitions(stack, inputs.copy_name, definitions)
+            stack = copy_stack(stack, inputs.copy_name)
+            # What the scenario changes on single resources is about the live system.
+            core = Scenario(name=core.name, load_inputs=core.load_inputs, pricing=core.pricing)
+            ignored = []
+        prices = self._prices
+        if inputs.snapshots and isinstance(prices, DatedPrices):
+            prices = prices.at(dict(inputs.snapshots))
         evaluator = self._base
-        if inputs.benchmarks:
+        if inputs.benchmarks or prices is not self._prices:
             layered = LayeredBenchmarks(inputs.benchmarks, self._library)
-            evaluator = Evaluator(self._catalog, self._prices, layered)
+            evaluator = Evaluator(self._catalog, prices, layered)
         sink = progress.partial if isinstance(progress, SweepSink) else None
         try:
             result = evaluator.evaluate(
@@ -308,6 +326,9 @@ class CoreScenarioEvaluator:
             )
         except ScenarioError as exc:
             raise EvaluationInputError(str(exc)) from exc
+        finally:
+            if prices is not self._prices and isinstance(prices, DatedPrices):
+                prices.close()
         notes = _ignored_note(ignored)
         if definitions is None:
             notes.append(NO_DEFINITIONS)

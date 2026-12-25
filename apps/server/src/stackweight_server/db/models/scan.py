@@ -80,6 +80,10 @@ class Scan(Keyed, Base):
         JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
     )
     """The stack's deployments, kept here so a list needs no stack document."""
+    made_with: Mapped[dict[str, Any] | None] = mapped_column(JSONB, deferred=True)
+    """The load version, price lists and settings in force when it was made
+    (:class:`~stackweight_server.evaluation.around.Around`), for its first evaluation; ``None``
+    for scans older than 1.0.2."""
     recorded_evaluation_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("evaluations.id", ondelete="SET NULL", use_alter=True), index=True
     )
@@ -164,6 +168,11 @@ class EvaluationRecord(Keyed, Base):
     """The price snapshot each provider's prices came from (``none`` when it had none)."""
     engine_id: Mapped[str | None] = mapped_column(String(64))
     """The engine and version that computed it; ``None`` for results older than 1.0.2."""
+
+    made_with: Mapped[dict[str, Any] | None] = mapped_column(JSONB, deferred=True)
+    """The load version, price lists and settings it used
+    (:class:`~stackweight_server.evaluation.around.Around`); ``None`` for results older than
+    1.0.2."""
 
     # What lists show of an evaluation, copied out of its documents by the database, so a list
     # never opens a whole estimate per row. Read them with ``SummaryRepository``.

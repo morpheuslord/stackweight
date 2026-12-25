@@ -8,13 +8,15 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight.catalog import Catalog
 from stackweight.hiding.stack import without_secrets
 from stackweight.models.parsed_stack import ParsedStack, StackWarning
-from stackweight_server.db.models import DefinitionSetVersion, Project, Scan, ScenarioRecord
+from stackweight_server.db.models import Branch, DefinitionSetVersion, Project, Scan, ScenarioRecord
 from stackweight_server.db.models.enums import BranchState, ScanStatus
+from stackweight_server.evaluation.around import Around, around_now
 from stackweight_server.evaluation.evaluator import UNKNOWN_TYPE, known_types
 from stackweight_server.evaluation.inputs import definition_version
 from stackweight_server.history import engine
@@ -73,6 +75,29 @@ def stack_stats(stack: ParsedStack, size_bytes: int) -> dict[str, int]:
     }
 
 
+async def load_in_use(
+    db: AsyncSession, project: Project, branch: Branch | None
+) -> DefinitionSetVersion | None:
+    """Return the load version a branch uses: its own newest one, or else the project's."""
+    if branch is not None and not branch.protected:
+        own = await DefinitionRepository(db).latest_on_branch(project.id, branch.id)
+        if own is not None:
+            return own
+    return await definition_version(db, project, None)
+
+
+async def keep_made_with(db: AsyncSession, scan: Scan) -> None:
+    """Keep the load, prices and settings of this moment with a scan that is still to be read."""
+    project = await db.get(Project, scan.project_id)
+    if project is None:
+        msg = f"project {scan.project_id} does not exist"
+        raise LookupError(msg)
+    branch = await db.get(Branch, scan.branch_id) if scan.branch_id is not None else None
+    version = await load_in_use(db, project, branch)
+    around = await around_now(db, project, version.id if version is not None else None)
+    scan.made_with = around.document()
+
+
 async def accept_stack(
     db: AsyncSession,
     scan: Scan,
@@ -93,7 +118,7 @@ async def accept_stack(
         stack: The validated stack. Secrets in it are hidden before it is stored.
         parents: What it follows; the newest scan of its branch when not given.
         load_version: The load version it was pushed with. When not given, the newest of its
-            branch, or else the project's.
+            branch, or else the project's, at the time the scan was made.
         at: The time that goes into its content id; when the scan was made when not given.
 
     Returns:
@@ -117,9 +142,14 @@ async def accept_stack(
     if settings is not None:
         body = SystemSettingsBody.model_validate(settings.document)
         stack = await asyncio.to_thread(engine.arrange, stack, body)
-    if load_version is None and branch is not None and not branch.protected:
-        load_version = await DefinitionRepository(db).latest_on_branch(project.id, branch.id)
-    definitions = load_version or await definition_version(db, project, None)
+    known = await db.scalar(select(Scan.made_with).where(Scan.id == scan.id))
+    if known is None:
+        definitions = load_version or await load_in_use(db, project, branch)
+        around = await around_now(db, project, definitions.id if definitions else None)
+        scan.made_with = around.document()
+    else:  # an upload has it since the file arrived; several can wait to be read
+        kept = Around.model_validate(known).load_version
+        definitions = await db.get(DefinitionSetVersion, kept) if kept is not None else None
     before = await history.scans(parents)
     scan.content_id = await asyncio.to_thread(
         engine.content_id,
@@ -150,8 +180,8 @@ async def accept_stack(
     scan.status = ScanStatus.EVALUATING
     scan.error = None
     baseline = await ScenarioRepository(db).add(scan.id, BASELINE_NAME, is_baseline=True)
-    if load_version is not None and not load_version.shared:
-        baseline.definition_set_version_id = load_version.id
+    if definitions is not None and not definitions.shared:
+        baseline.definition_set_version_id = definitions.id
     await db.flush()
     return baseline
 
