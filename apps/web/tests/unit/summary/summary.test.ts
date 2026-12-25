@@ -197,7 +197,9 @@ describe("costSummary", () => {
       },
     };
     const t = costSummary(graph, later);
-    expect(section(t, /assumes/)[0]).toMatch(/^Month 12 of the stack: .* up to the middle of the month/);
+    expect(section(t, /assumes/)[0]).toMatch(
+      /^Month 12 of the stack: .* up to the middle of the month/,
+    );
     expect(section(t, /assumes/)[1]).toMatch(/near the stack's region/);
     expect(t.sections.find((x) => /Cheaper/.test(x.title))?.title).toBe(
       "Cheaper ways to pay, up to $125 a month less",

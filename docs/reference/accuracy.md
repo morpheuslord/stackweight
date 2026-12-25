@@ -12,9 +12,13 @@ one did not, the engine or a cost model was fixed, not the example.
 
 | Checked against | Number | Result |
 | --- | ---: | --- |
-| Worked examples and price tables on the providers' pages | 124 | All within 1%. 113 agree to half a cent or to 0.01% |
+| Worked examples and price tables on the providers' pages | 132 | All within 1% |
 | Whole stacks with a month of changing load, worked out by hand line by line | 10 | Every line within half a cent |
-| The realistic shop stack in `ap-south-1`, checked by hand | 1 | 0.3% above the hand calculation ([why](pricing-gaps.md#worked-check-the-realistic-shop-stack)) |
+| Months of a year, a launch, weekends, tiers crossed and data that grows, by hand | 29 | Every line within half a cent |
+| Regions, against a calculation from the providers' own price files | 14 AWS, 10 Azure | Every line within half a cent |
+| Reservations and savings plans at list rates | 18 | None |
+| Amounts of published bills | 17 | 14 within 1% ([the other three](pricing-gaps.md#published-bills)) |
+| The realistic shop stack in `ap-south-1`, checked by hand | 1 | less than 0.1% above the hand calculation ([why](pricing-gaps.md#worked-check-the-realistic-shop-stack)) |
 
 The cases are in `packages/core/tests/realism/`. Each one names its page and the day it was read
 (24 or 25 December 2026). They run with every build:
@@ -24,7 +28,7 @@ uv run pytest packages/core/tests/realism
 ```
 
 ```text
-314 passed in 6.35s
+425 passed in 19.75s
 ```
 
 ### AWS
@@ -64,6 +68,7 @@ uv run pytest packages/core/tests/realism
 | [SQL Database serverless](https://learn.microsoft.com/en-us/azure/azure-sql/database/serverless-tier-billing) | 1 | none |
 | [Front Door](https://learn.microsoft.com/en-us/azure/frontdoor/understanding-pricing) | 2 | 0.88% |
 | [Managed disks](https://learn.microsoft.com/en-us/azure/virtual-machines/disks-understand-billing) | 5 | 0.02% |
+| [Azure Cache for Redis](https://azure.microsoft.com/en-us/pricing/details/cache/) | 3 | none, by hand |
 
 ### Google Cloud
 
@@ -81,6 +86,42 @@ uv run pytest packages/core/tests/realism
 | [Cloud SQL](https://cloud.google.com/sql/pricing) | 4 | none |
 | [Bigtable](https://cloud.google.com/bigtable/pricing) | 1 | none |
 | [Memorystore for Redis](https://cloud.google.com/memorystore/docs/redis/pricing) | 1 | none |
+| [Datastream](https://cloud.google.com/datastream/pricing) | 1 | none |
+| [Pub/Sub](https://cloud.google.com/pubsub/pricing) | 1 | none |
+| [Firestore](https://docs.cloud.google.com/firestore/native/docs/billing-example) | 2 | none |
+| [AlloyDB](https://cloud.google.com/alloydb/pricing) | 1 | none, by hand |
+
+### Regions
+
+One stack with 50 charges, before free allowances. The second figure is what the estimate gave
+before the corrections of 1.0.2 where it was different.
+
+| AWS region | A month | Before |
+| --- | ---: | --- |
+| `us-east-1` | $924.38 | the same |
+| `eu-west-1` | $976.64 | secrets API calls had no price |
+| `eu-central-1` | $1,039.20 | the same |
+| `ap-south-1` | $1,091.46 | the same |
+| `ap-southeast-1` | $1,159.42 | the secret had no price |
+| `ap-northeast-1` | $1,168.18 | the same |
+| `me-central-1` | $1,081.79 | load balancers had no price |
+| `sa-east-1` | $1,529.66 | the same |
+| `us-gov-west-1` | $1,126.47 | free allowances it does not have |
+
+All 36 public regions besides `us-east-1` were compared this way once. 13 more regions had no price
+for load balancers. The price list of `sa-west-1` lacks 8 of the charges and that of
+`ap-southeast-6` one cache size, so these show as not priced.
+
+In Azure a stack with 33 charges was compared in 10 regions: `eastus` $1,685.81, `westeurope`
+$1,857.56, `centralindia` $1,865.26, `brazilsouth` $2,436.06 and six more. Every charge agrees.
+Before, Azure Cache for Redis Standard and Premium came out at half their price in every region.
+
+### The same system, written differently
+
+At the prices of December 2026, with its load, the realistic shop costs $2,637.15 a month in
+Terraform, Ansible, CloudFormation and CDK, and a site on Azure $277.62 in Terraform, ARM and Bicep.
+A store costs $338.39 as Kubernetes manifests on EKS and as plain Terraform. Five systems on two
+clouds cost the same in one folder, as five deployments, and after a branch is merged.
 
 ### Where the differences come from
 
@@ -133,14 +174,17 @@ gateway slightly cheaper.
 
 ### What the checks do not cover
 
-- **AWS** prices come from AWS's own price list, for `us-east-1` in most cases. Other regions use
-  the same rules with their own rows.
+- **AWS** prices come from AWS's own price list. China has none that is public.
 - **Azure** meters were compared with the 22 services in the project's price snapshot (virtual
-  machines, disks, databases, networks, Front Door, storage, functions and others). For the other Azure services the
+  machines, disks, databases, networks, Front Door, storage, functions and others). For the other 32 services, 96 charges in all, the
   meter names follow the pricing pages and have not been compared with the price list. When a name
   is wrong the resource shows as not priced, never with a wrong price.
 - **Google Cloud** needs an API key for its price list. The tests use the names of the price list
-  with the prices of the pages, for `us-central1`. The vCPU and memory prices of the machine types
+  with the prices of the pages, for `us-central1`. The names of 23 services were
+  compared with Google's SKU pages in Iowa, Belgium, Mumbai, Singapore and São Paulo; the prices of
+  the four other places were not, because the pages load them by script. Cloud Storage, VPN, the GKE
+  fee, Secret Manager, Artifact Registry, Cloud Build, KMS, Scheduler, Tasks and Vertex AI could not
+  be compared. The vCPU and memory prices of the machine types
   were derived from the machine prices on the page, so those 11 cases check how a machine is put
   together, not an independent price.
 - A page's example shows the charges of one service. What a real bill adds is taxes, support plans,

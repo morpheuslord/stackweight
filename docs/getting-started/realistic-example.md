@@ -65,9 +65,9 @@ on the definitions screen and open the Load flow view.
 ## What to expect
 
 With the made-up fixture prices in the repository and the definition, every version costs
-2,652.83 USD per month (1,255.47 without the definition, when the usage-priced parts stay
+2,645.76 USD per month (1,255.47 without the definition, when the usage-priced parts stay
 unpriced). With the AWS list prices of December 2026 for ap-south-1 the figure is about
-2,630 USD per month, most of it CloudFront data out (about 8.7 TB), the database pair and
+2,637 USD per month, most of it CloudFront data out (about 8.7 TB), the database pair and
 the API servers. Every line item is priced; only the load balancer's connection figures and
 stored bytes come from the `usage` section rather than the load.
 

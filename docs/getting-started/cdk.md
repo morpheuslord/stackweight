@@ -87,7 +87,7 @@ Prices: aws aws-20261225T081215Z-005fb3e524e1
 ```
 
 The rows of the other servers, the CDN, the logs, the bucket and the queues are left out here. What
-is not priced waits for the traffic. A load definition gives it, and the total becomes 2,652.83 USD
+is not priced waits for the traffic. A load definition gives it, and the total becomes 2,645.76 USD
 per month:
 
 ```console
