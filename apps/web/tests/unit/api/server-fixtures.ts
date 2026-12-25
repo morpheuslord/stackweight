@@ -41,6 +41,7 @@ export function scanOut(
     deployments: [],
     base_framework: "terraform" as const,
     total_usd: null,
+    unpriced: 0,
     holds_users: null,
     counts: { added: null, changed: null, removed: null, resources: 3 },
   };

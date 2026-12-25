@@ -15,7 +15,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight.models.parsed_stack import Deployment
-from stackweight_server.db.models import AgentKey, Branch, Scan, ScanParent, ScanTag, User
+from stackweight_server.db.models import (
+    AgentKey,
+    Branch,
+    EvaluationRecord,
+    Scan,
+    ScanParent,
+    ScanTag,
+    User,
+)
 from stackweight_server.db.models.history import LIVE_TAG
 from stackweight_server.history.views import AuthorOut, ScanCounts
 
@@ -30,6 +38,7 @@ class ScanExtras:
         tags: Its tags without the live mark, sorted.
         live: Whether it has the live mark.
         author: Who made it.
+        unpriced: Its resources that have no price in the total the history keeps.
     """
 
     branch: str | None = None
@@ -37,6 +46,7 @@ class ScanExtras:
     tags: list[str] = field(default_factory=list)
     live: bool = False
     author: AuthorOut | None = None
+    unpriced: int = 0
 
     @staticmethod
     def deployments(scan: Scan) -> list[Deployment]:
@@ -97,7 +107,7 @@ async def authors(
 
 
 async def scan_extras(db: AsyncSession, scans: Sequence[Scan]) -> dict[uuid.UUID, ScanExtras]:
-    """Return what the other tables say about ``scans``, in at most five queries."""
+    """Return what the other tables say about ``scans``, in at most six queries."""
     if not scans:
         return {}
     ids = [s.id for s in scans]
@@ -126,4 +136,13 @@ async def scan_extras(db: AsyncSession, scans: Sequence[Scan]) -> dict[uuid.UUID
     found = await authors(db, ((s.created_by_user_id, s.created_by_agent_key_id) for s in scans))
     for scan in scans:
         out[scan.id].author = found.get((scan.created_by_user_id, scan.created_by_agent_key_id))
+    recorded = {s.recorded_evaluation_id for s in scans if s.recorded_evaluation_id is not None}
+    if recorded:
+        counted = EvaluationRecord.coverage[("counts", "unpriced")].astext
+        rows = await db.execute(
+            select(EvaluationRecord.id, counted).where(EvaluationRecord.id.in_(recorded))
+        )
+        missing = {i: int(count or 0) for i, count in rows.all()}
+        for scan in scans:
+            out[scan.id].unpriced = missing.get(scan.recorded_evaluation_id, 0)
     return out

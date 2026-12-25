@@ -7910,6 +7910,11 @@ export interface components {
             base_framework: components["schemas"]["Framework"] | null;
             /** Total Usd */
             total_usd: string | null;
+            /**
+             * Unpriced
+             * @default 0
+             */
+            unpriced: number;
             /** Holds Users */
             holds_users: number | null;
             counts: components["schemas"]["ScanCounts"];

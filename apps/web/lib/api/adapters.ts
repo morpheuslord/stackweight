@@ -171,7 +171,7 @@ export function toScan(s: ScanOut, number: number = s.number): ScanSummary {
     resource_count: s.stats.resources ?? null,
     // Where no estimate comes along, such as for a branch: as it was worked out for the scan.
     monthly: num(summary ? summary.monthly_usd : (s.total_usd ?? null)),
-    unpriced: summary?.unpriced ?? 0,
+    unpriced: summary ? (summary.unpriced ?? 0) : (s.unpriced ?? 0),
     coverage: summary?.coverage_score ?? null,
     first_bottleneck: top
       ? { label: top.address, at: saturationText(top), util: top.util_peak }
@@ -302,6 +302,13 @@ export function toGraph(
   };
 }
 
+/** What a value has to be for the engine to use it: a number is no text to it. */
+function fillKind(attribute: string | null): "text" | "number" | "count" {
+  if (!attribute) return "text";
+  if (/(^|_)(count|nodes|control_planes)$/.test(attribute)) return "count";
+  return /_(cpu|gib|gb|usd)$/.test(attribute) ? "number" : "text";
+}
+
 export function toUnknowns(scanId: string, u: ServerUnknowns): UnknownsView {
   const items: UnknownItem[] = u.unknowns.map((r, i) => {
     const target = r.variable
@@ -317,7 +324,7 @@ export function toUnknowns(scanId: string, u: ServerUnknowns): UnknownsView {
       title: target || "Unresolved value",
       detail: r.reason,
       fill: r.fillable
-        ? { label: r.variable ?? r.attribute ?? "Value", unit: null, kind: "text" }
+        ? { label: r.variable ?? r.attribute ?? "Value", unit: null, kind: fillKind(r.attribute) }
         : null,
       rescan_hint: r.fillable ? null : "Set this value in the stack and scan again.",
     };

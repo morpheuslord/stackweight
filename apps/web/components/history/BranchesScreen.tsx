@@ -260,6 +260,8 @@ function BranchRow({
   const head = b.head;
   const live = (head?.deployments ?? []).filter((d) => d.role === "live");
   const total = head?.monthly ?? null;
+  // A total without some of its parts is never shown as if it were whole.
+  const missing = total === null ? 0 : (head?.unpriced ?? 0);
   const short = needs !== null && b.holds_users !== null && b.holds_users < needs;
   const setState = (state: "open" | "closed") => {
     update.mutate(
@@ -329,6 +331,9 @@ function BranchRow({
             </>
           )}
         </span>
+        {missing ? (
+          <span className="text-caption text-ink-3">{plural(missing, "item")} not priced</span>
+        ) : null}
       </div>
       <div className="hx-figure">
         <b className={short ? "text-band-high" : ""}>{users(b.holds_users)}</b>

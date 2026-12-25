@@ -318,6 +318,8 @@ came before it are summed up in its entry.
   35% to 60% off, are found as well.
 - Detailed monitoring of the machines of an Auto Scaling group, from its launch template or launch
   configuration: seven metrics for each machine.
+- The history and the branches count what their totals leave out, on a real server too. They only
+  did so in the demo.
 
 ### Security
 

@@ -23770,6 +23770,11 @@
             ],
             "title": "Total Usd"
           },
+          "unpriced": {
+            "type": "integer",
+            "title": "Unpriced",
+            "default": 0
+          },
           "holds_users": {
             "anyOf": [
               {

@@ -314,6 +314,7 @@ describe("server answers", () => {
       deployments: [],
       base_framework: "terraform" as const,
       total_usd: null,
+      unpriced: 0,
       holds_users: null,
       counts: { added: null, changed: null, removed: null, resources: 3 },
     };
@@ -338,6 +339,11 @@ describe("server answers", () => {
     expect(scan).toMatchObject({ monthly: 897.4, coverage: 0.94, unpriced: 3 });
     expect(scan.first_bottleneck).toEqual({ label: DB, at: "0.48× load", util: 2.08 });
     expect(toScan(base, 1)).toMatchObject({ monthly: null, unpriced: 0, first_bottleneck: null });
+    // A branch or the history sends no summary, and still says what its total leaves out.
+    expect(toScan({ ...base, total_usd: "12.5", unpriced: 3 }, 1)).toMatchObject({
+      monthly: 12.5,
+      unpriced: 3,
+    });
     expect(
       saturationText({
         address: "a",
