@@ -336,6 +336,8 @@ came before it are summed up in its entry.
 - History rows for changed settings name who changed them, a load pushed in a build names its key,
   and discounts and credits are called that instead of `adjustment.aws`.
 - After editing a scan's files, Compare opens the new scan against the one that was edited.
+- `holds` turns red only when a scan held fewer users than its own load asked for, not than
+  today's.
 
 ### Security
 

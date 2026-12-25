@@ -63,7 +63,6 @@ interface ScanLineProps {
   rail: RailRow;
   parent: ScanSummary | undefined;
   isHead: boolean;
-  needs: number | null;
   base: string;
   project: Project;
   scans: ScanSummary[];
@@ -77,7 +76,6 @@ const ScanLine = memo(function ScanLine({
   rail,
   parent,
   isHead,
-  needs,
   base,
   project,
   scans,
@@ -97,7 +95,8 @@ const ScanLine = memo(function ScanLine({
     : first
       ? `${base}/compare?from=${encodeURIComponent(parent ? String(parent.number) : first)}&to=${String(s.number)}`
       : `${base}/scans/${s.id}`;
-  const short = s.holds_users !== null && needs !== null && s.holds_users < needs;
+  // Against the load of its time: a scan of last month did not fail what is asked today.
+  const short = s.holds_users !== null && s.needs_users !== null && s.holds_users < s.needs_users;
   return (
     <li className={cn("hx-row", picked && "picked")} id={`scan-${String(s.number)}`}>
       <RowRail row={rail} live={s.live} />
@@ -223,7 +222,6 @@ export function HistoryList({
   rows,
   branches,
   scans,
-  needs,
   picked = [],
   onPick,
 }: {
@@ -233,7 +231,6 @@ export function HistoryList({
   branches: Branch[];
   /** Every scan of the project, for parents that aren't on the page. */
   scans: ScanSummary[];
-  needs: number | null;
   picked?: number[];
   onPick?: (number: number) => void;
 }) {
@@ -270,7 +267,6 @@ export function HistoryList({
             rail={line}
             parent={byId.get(r.scan.parents[0] ?? "")}
             isHead={heads.has(r.scan.id)}
-            needs={needs}
             base={base}
             project={project}
             scans={scans}

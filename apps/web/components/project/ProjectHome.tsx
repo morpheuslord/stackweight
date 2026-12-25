@@ -11,7 +11,7 @@ import { QueryState } from "@/components/ui/QueryState";
 import { SheetFoot } from "@/components/ui/TitleBlock";
 import { UploadDropzone } from "@/components/upload/UploadDropzone";
 import { usePricingStatus } from "@/lib/api/hooks/admin";
-import { useBranches, useHistory, useHistoryChart } from "@/lib/api/hooks/history";
+import { useBranches, useHistory } from "@/lib/api/hooks/history";
 import { useProject, useScans, useUploadProgress } from "@/lib/api/hooks/projects";
 import { ago } from "@/lib/format";
 import { useSettle } from "@/lib/motion";
@@ -27,7 +27,6 @@ export function ProjectHome({ org, slug }: { org: string; slug: string }) {
   const scans = useScans(project.data?.id);
   const history = useHistory(project.data?.id, "", false);
   const branches = useBranches(project.data?.id);
-  const load = useHistoryChart(project.data?.id, "load");
   const recent = (history.data?.pages[0]?.rows ?? []).slice(0, RECENT);
   const upload = useUploadProgress(project.data?.id);
   const p = project.data;
@@ -108,7 +107,6 @@ export function ProjectHome({ org, slug }: { org: string; slug: string }) {
                     rows={recent}
                     branches={branches.data ?? []}
                     scans={scans.data ?? []}
-                    needs={load.data?.needs ?? null}
                   />
                 </section>
               </QueryState>

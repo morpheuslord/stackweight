@@ -123,7 +123,6 @@ describe("scan history totals", () => {
         rows={[row("a", 3, 0, 10), row("b", 2, 883, 7), row("c", 1, 400, 0)]}
         branches={[]}
         scans={[]}
-        needs={null}
       />,
     );
     expect(screen.getByText("Unknown")).toBeInTheDocument();

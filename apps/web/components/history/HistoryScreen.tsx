@@ -41,7 +41,6 @@ export function HistoryScreen({
   const [adding, setAdding] = useState(openNew);
   const list = useHistory(p?.id, branch, events);
   const chart = useHistoryChart(p?.id, metric);
-  const load = useHistoryChart(p?.id, "load");
   const scans = useScans(p?.id);
   const branches = useBranches(p?.id);
   const rows = list.data?.pages.flatMap((x) => x.rows) ?? [];
@@ -184,7 +183,6 @@ export function HistoryScreen({
                   rows={rows}
                   branches={known}
                   scans={scans.data ?? []}
-                  needs={load.data?.needs ?? null}
                   picked={picked}
                   onPick={pick}
                 />
