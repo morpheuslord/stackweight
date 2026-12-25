@@ -324,9 +324,19 @@ def _flow_facts(flow: Flow, graph: EstimateGraph, catalog: Catalog, memo: Pricin
         if end is not None:
             by_provider.setdefault(end.provider, end)
     rules: list[FlowRule] = []
+    alike = tuple(value for name, value in values.items() if name != "source_attrs")
     for provider, end in by_provider.items():
-        for rule in catalog.hidden_rules_for(provider, "flow", source.type if source else None):
-            decision = _decide(rule, {"flow": values}) if _bytes_blind(rule) else None
+        decided = memo.decisions.get((provider, alike))
+        if decided is None:
+            found = catalog.hidden_rules_for(provider, "flow", source.type if source else None)
+            decided = memo.decisions[provider, alike] = [
+                (rule, _decide(rule, {"flow": values}) if _names_only(rule) else None)
+                for rule in found
+            ]
+        for rule, kept in decided:
+            decision = kept
+            if decision is None and _bytes_blind(rule):
+                decision = _decide(rule, {"flow": values})
             if decision != (False, None):
                 rules.append(FlowRule(rule, end, _region(graph, end), decision))
     return FlowFacts(values, share_assumed, rules)
@@ -426,15 +436,26 @@ def _decide(rule: HiddenRule, activation: Mapping[str, Any]) -> tuple[bool, str 
     return fires is True, None
 
 
-def _bytes_blind(rule: HiddenRule) -> bool:
-    """Whether the rule's conditions ignore the flow's bytes, so a decision can be kept."""
+def _reads(rule: HiddenRule) -> frozenset[str]:
+    """Return the names of the flow the rule's conditions read; ``*`` when that is not known."""
     try:
         refs = cached_expression(rule.when).references
         if rule.unless is not None:
             refs = refs | cached_expression(rule.unless).references
     except ExpressionError:
-        return False
-    return "flow.bytes_per_month" not in refs and "flow" not in refs
+        return frozenset("*")
+    names = {ref.split(".")[1] if "." in ref else "*" for ref in refs if ref != "unit_bytes"}
+    return frozenset(names)
+
+
+def _bytes_blind(rule: HiddenRule) -> bool:
+    """Whether the rule's conditions ignore the flow's bytes, so a decision can be kept."""
+    return _reads(rule).isdisjoint({"*", "bytes_per_month"})
+
+
+def _names_only(rule: HiddenRule) -> bool:
+    """Whether they also ignore the source's attributes, so like flows share the decision."""
+    return _reads(rule).isdisjoint({"*", "bytes_per_month", "source_attrs"})
 
 
 def _flow_sources(

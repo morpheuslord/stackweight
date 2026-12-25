@@ -27,6 +27,8 @@ type UsageKey = tuple[str, tuple[tuple[str, str], ...]]
 type PricedResource = tuple[ResourceState, str | None, list[PricedComponent]]
 type FlowKey = tuple[str, str, str | None, bool]
 """A flow without its bytes: source, target, via, assumed."""
+type Decision = tuple[bool, str | None]
+"""Whether a flow-scope rule fires, or why that cannot be told."""
 
 
 def usage_key(
@@ -54,7 +56,7 @@ class FlowRule:
     rule: HiddenRule
     end: Resource
     region: str | Unknown
-    decision: tuple[bool, str | None] | None
+    decision: Decision | None
 
 
 @dataclass(slots=True)
@@ -80,7 +82,9 @@ class PricingMemo:
     plan credits. ``targets`` are the resources whose usage may be derived.
     ``facts`` keeps what expressions read of each resource, ``region_zones`` the zones the
     graph uses per region, read by cross-zone rules, and ``flows`` what flow-scope rules read
-    of each flow (a sweep point changes only its bytes). ``outcomes`` depends on no graph, so
+    of each flow (a sweep point changes only its bytes). ``decisions`` keeps, by provider and
+    those values without the source's attributes, the provider's flow-scope rules and which of
+    them fire; ``None`` marks a rule that reads more than that. ``outcomes`` depends on no graph, so
     :meth:`for_another_graph` keeps it.
 
     Use one memo only for estimates of the same graph, catalog, prices, excluded
@@ -95,6 +99,9 @@ class PricingMemo:
     targets: UsageTargets | None = None
     region_zones: dict[str, frozenset[str]] | None = None
     flows: dict[FlowKey, FlowFacts] = field(default_factory=dict)
+    decisions: dict[tuple[str, tuple[object, ...]], list[tuple[HiddenRule, Decision | None]]] = (
+        field(default_factory=dict)
+    )
 
     def for_another_graph(self) -> PricingMemo:
         """Return a memo for another graph priced with the same catalog, prices and month."""
