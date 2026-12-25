@@ -43,7 +43,7 @@ MACHINES: Final[dict[str, dict[str, Any]]] = {
         "storage_type": "gp3",
         "multi_az": True,
     },
-    "azurerm_linux_virtual_machine.a": {
+    "azurerm_linux_virtual_machine.vm": {
         "size": "Standard_D2s_v5",
         "os_disk": [{"storage_account_type": "Premium_LRS", "disk_size_gb": 128}],
     },
@@ -94,9 +94,18 @@ RATES: Final = [
     ("aws_db_instance.main", "reserved", 1, "no_upfront", "0.356", "0.228", 0, 1),
     ("aws_db_instance.main", "reserved", 1, "all_upfront", "0.356", "0", 1864, 1),
     # An Azure reservation is priced for its whole term, however it is paid.
-    ("azurerm_linux_virtual_machine.a", "reserved", 1, "no_upfront", "0.096", "0", 519, 1),
-    ("azurerm_linux_virtual_machine.a", "reserved", 3, "no_upfront", "0.096", "0", 997, 1),
-    ("azurerm_linux_virtual_machine.a", "savings_plan", 3, "no_upfront", "0.096", "0.0441792", 0, 1),
+    ("azurerm_linux_virtual_machine.vm", "reserved", 1, "no_upfront", "0.096", "0", 519, 1),
+    ("azurerm_linux_virtual_machine.vm", "reserved", 3, "no_upfront", "0.096", "0", 997, 1),
+    (
+        "azurerm_linux_virtual_machine.vm",
+        "savings_plan",
+        3,
+        "no_upfront",
+        "0.096",
+        "0.0441792",
+        0,
+        1,
+    ),
     ("azurerm_postgresql_flexible_server.db", "reserved", 1, "no_upfront", "0.0855", "0", 449, 2),
     ("azurerm_postgresql_flexible_server.db", "reserved", 3, "no_upfront", "0.0855", "0", 899, 2),
     ("azurerm_mssql_database.db", "reserved", 1, "no_upfront", "0.152217", "0", 867, 4),
