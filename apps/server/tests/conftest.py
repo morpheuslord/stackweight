@@ -124,6 +124,7 @@ def settings(
         "secret_key_encryption": fernet_key,
         "public_base_url": BASE_URL,
         "migrate_on_start": False,
+        "alerts_poll_seconds": 0,
         "log_level": "WARNING",
         "upload_dir": tmp_path / "uploads",
     }

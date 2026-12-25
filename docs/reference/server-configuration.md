@@ -106,7 +106,7 @@ steps, the redirect URI to register, and who gets an account.
 
 ## Outgoing mail
 
-Mail carries invitations, password reset links and test messages. `MAIL_PROVIDER` picks the
+Mail carries invitations, password reset links, alerts and test messages. `MAIL_PROVIDER` picks the
 service; [Email](../deploy/email.md) has setup steps for each one. Without mail, invitation
 links are returned to the administrator who created the invitation, and people who forget
 their password ask an administrator to run `stackweight-server reset-password`.
@@ -131,6 +131,15 @@ refuses to start when the chosen provider is missing a setting it needs, and say
 Each delivery gives up after 15 seconds. Logs record the provider, the recipient's domain
 and the outcome, never the address, the message or a credential. Superadmins can send a test
 message from `POST /api/v1/admin/mail/test` or with `stackweight-server mail test`.
+
+## Alerts
+
+[Alerts](../getting-started/alerts.md) are set up in each project. The API process sends them, so it needs a way to the
+internet; the workers need none.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ALERTS_POLL_SECONDS` | `10` | How often the API looks for messages to send. `0` sends none from this process: use it when only some of several API servers may reach the internet. |
 
 ## AI explanations
 

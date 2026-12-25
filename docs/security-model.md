@@ -234,6 +234,19 @@ token for your repository.
 - A price refresh that loses more than 20 percent of a service's rows is refused unless
   forced, and the active prices stay in place.
 
+### Alerts
+
+- Only maintainers set alerts up. Others who can read the project see the rules and what was raised, not who hears of it.
+- The address of a webhook or Slack channel and the signing key are encrypted like every other stored secret. The API
+  shows only the host of the address, and a signing key once. Neither is in a log, an audit event or an error.
+- An address has to be HTTPS on a host whose every IP address is public. That is checked when it is saved and again for
+  each message, on the address the connection then uses, so a name that changes its mind reaches nothing. Redirects and
+  proxies are not used. A message gets 10 seconds, and of the answer only the status is read.
+- A webhook's body is signed with HMAC-SHA256 together with the time.
+- Mail goes to members of the organisation who may read the project at that moment, as plain text. Slack messages are
+  escaped, so a name in the code can't mention anybody or add a link.
+- A message holds the project's name, the figures, the reason and links to this server. No resource list, no code.
+
 ### Docker Compose deployment
 
 - The API, the workers, the scheduler and the web app run as a non-root user with a read-only root
@@ -258,6 +271,7 @@ update check. Everything else is off until you set it up:
 | Pricing worker | The providers' price lists; the [hosts](deploy/homelab.md#prices) | Every night, and when somebody pulls prices |
 | API | Your identity provider | Single sign-on is set up |
 | API | Your mail server or Resend | Mail is set up |
+| API | Your mail server, Slack or a webhook: what an [alert](#alerts) says | A maintainer set up alerts in a project |
 | API | The AI provider: computed results only, never files | An administrator and the organisation turned it on. See [what is sent](deploy/ai-explanations.md#what-is-sent) |
 
 ### Web app

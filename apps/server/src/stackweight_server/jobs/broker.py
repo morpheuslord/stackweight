@@ -3,8 +3,8 @@
 Queues:
 
 - ``default``: ``parse_upload``, ``evaluate_scenario``, ``reprice_baselines``,
-  ``compare_scan``, ``compute_change``, ``refresh_project``, ``refresh_history``. Served by the
-  parse and evaluation workers, which have no internet access.
+  ``compare_scan``, ``compute_change``, ``refresh_project``, ``refresh_history``,
+  ``check_alerts``. Served by the parse and evaluation workers, which have no internet access.
 - ``pricing``: ``refresh_prices``, ``import_prices``. Served only by the pricing worker.
 
 The API and the scheduler send messages by actor name through :class:`JobQueue`, so neither
@@ -128,6 +128,10 @@ class JobQueue:
     def refresh_history(self, *, delay_ms: int | None = None) -> str:
         """Queue what an upgrade leaves to do: see :mod:`stackweight_server.jobs.history_job`."""
         return self._send(DEFAULT_QUEUE, "refresh_history", delay_ms=delay_ms)
+
+    def check_alerts(self) -> str:
+        """Queue a look at every project's alerts."""
+        return self._send(DEFAULT_QUEUE, "check_alerts")
 
     def refresh_prices(self, provider: str, *, force: bool = False) -> str:
         """Queue a price refresh for one provider; return the message id."""

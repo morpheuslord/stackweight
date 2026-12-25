@@ -27,6 +27,7 @@ from sqlalchemy import Select, and_, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from stackweight_server.alerts.watch import look_at_all
 from stackweight_server.db.models import (
     Branch,
     EvaluationRecord,
@@ -120,6 +121,8 @@ async def run_reprice(rt: JobRuntime, provider: str) -> list[uuid.UUID]:
             await db.commit()
     for scenario_id in scenario_ids:
         rt.queue.evaluate_scenario(scenario_id, with_sweep=True)
+    # New prices end what is said about old ones, also where no total moves.
+    await look_at_all(rt.sessionmaker)
     _log.info("reprice_queued", provider=provider, baselines=len(scenario_ids))
     return scenario_ids
 

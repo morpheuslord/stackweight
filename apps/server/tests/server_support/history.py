@@ -26,6 +26,7 @@ from stackweight.models.parsed_stack import ParsedStack
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.registry import parse_stack
 from stackweight.pricing.fetchers.base import PriceRow
+from stackweight_server.alerts.watch import look_at_all
 from stackweight_server.db.models import Project
 from stackweight_server.jobs.change_job import run_change, run_compare_scan
 from stackweight_server.jobs.evaluate_job import run_evaluate
@@ -148,6 +149,8 @@ async def run_jobs(app: FastAPI) -> list[str]:
             await run_refresh_project(rt, uuid.UUID(args[0]))
         elif name == "refresh_history":
             await run_refresh_history(rt)
+        elif name == "check_alerts":
+            await look_at_all(rt.sessionmaker)
         elif name == "reprice_baselines":
             await run_reprice(rt, str(args[0]))
         else:

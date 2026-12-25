@@ -33,7 +33,7 @@ The images are the signed ones published for each release
 | `server` | `stackweight-server` | HTTP API on port 8000. Applies database migrations when it starts. |
 | `worker` | `stackweight-server` | Background jobs (parsing and evaluation). Has no internet access. |
 | `pricing-worker` | `stackweight-server` | Downloads provider price lists and imports uploaded price snapshots. |
-| `scheduler` | `stackweight-server` | Queues the price refreshes on the `PRICING_REFRESH_CRON` schedule. Talks only to Redis and PostgreSQL. |
+| `scheduler` | `stackweight-server` | Queues the price refreshes on the `PRICING_REFRESH_CRON` schedule, and a look at the alerts every hour. Talks only to Redis and PostgreSQL. |
 | `web` | `stackweight-web` | The web app on port 3000 (Next.js). |
 | `postgres` | `postgres:16-alpine` | Database. |
 | `redis` | `redis:8-alpine` | Sessions, rate limits and the job queue. |

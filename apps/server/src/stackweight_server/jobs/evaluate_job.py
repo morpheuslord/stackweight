@@ -17,6 +17,7 @@ import uuid
 
 import structlog
 
+from stackweight_server.alerts.watch import look_quietly
 from stackweight_server.db.models import Scan
 from stackweight_server.db.models.enums import ScanStatus
 from stackweight_server.evaluation.progress import ProgressTarget
@@ -114,5 +115,7 @@ async def run_evaluate(rt: JobRuntime, scenario_id: uuid.UUID, *, with_sweep: bo
                 rt.metrics.job_seconds.labels("evaluate_scenario", outcome).observe(
                     time.perf_counter() - started
                 )
+    if scenario.is_baseline:
+        await look_quietly(rt.sessionmaker, scan.project_id)
     if finishes_scan:
         await rt.events.publish(scan.id, ScanEvent(stage="done", message=DONE, progress=1.0))

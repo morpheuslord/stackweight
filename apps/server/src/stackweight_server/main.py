@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 from collections.abc import AsyncIterator
 from concurrent.futures import Executor, ProcessPoolExecutor, ThreadPoolExecutor
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 import dramatiq
 import httpx
@@ -13,11 +14,14 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 
 from stackweight_server import __version__
+from stackweight_server.alerts.outbound import Outbound
+from stackweight_server.alerts.send import run_sender
 from stackweight_server.api.v1 import (
     admin,
     agent_keys,
     agent_scans,
     ai,
+    alerts,
     auth,
     benchmarks,
     branches,
@@ -119,14 +123,21 @@ def create_app(
             http=http,
             oidc=OidcService(settings, redis, http) if settings.oidc_enabled else None,
             mailer=create_mailer(settings, http),
+            outbound=Outbound(http_transport),
             jobs=JobQueue(broker or create_broker(settings)),
             events=JobEvents(redis, settings.events_retention_hours * 3600),
             evaluator=evaluator or default_evaluator(settings),
             eval_executor=executor,
         )
+        every = settings.alerts_poll_seconds
+        sender = asyncio.create_task(run_sender(app.state.services, every)) if every else None
         try:
             yield
         finally:
+            if sender is not None:
+                sender.cancel()
+                with suppress(asyncio.CancelledError):
+                    await sender
             executor.shutdown(
                 wait=isinstance(executor, ProcessPoolExecutor | EvaluationPool), cancel_futures=True
             )
@@ -160,6 +171,7 @@ def create_app(
     app.include_router(branches.router, prefix=API_PREFIX)
     app.include_router(deployments.router, prefix=API_PREFIX)
     app.include_router(load_versions.router, prefix=API_PREFIX)
+    app.include_router(alerts.router, prefix=API_PREFIX)
     app.include_router(scenarios.router, prefix=API_PREFIX)
     app.include_router(definitions.router, prefix=API_PREFIX)
     app.include_router(benchmarks.router, prefix=API_PREFIX)

@@ -65,6 +65,7 @@ nav:
       - Scan from your terminal: getting-started/agent.md
       - Fill in what the code can't tell: getting-started/define.md
       - Comment on pull requests: getting-started/pull-requests.md
+      - Alerts: getting-started/alerts.md
       - Sign in from a terminal: getting-started/sign-in.md
       - Use the web app: getting-started/web.md
       - See what changed between scans: getting-started/history.md

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from stackweight.catalog import Catalog
 from stackweight.hiding.stack import without_secrets
 from stackweight.models.parsed_stack import ParsedStack, StackWarning
+from stackweight_server.alerts.watch import look_quietly
 from stackweight_server.db.models import DefinitionSetVersion, Project, Scan, ScenarioRecord
 from stackweight_server.db.models.enums import BranchState, ScanStatus
 from stackweight_server.evaluation.evaluator import UNKNOWN_TYPE, known_types
@@ -164,4 +165,6 @@ async def fail_scan(rt: JobRuntime, scan_id: uuid.UUID, message: str) -> None:
         if scan is not None and scan.branch_id is not None:
             await HistoryRepository(db).drop_unused_branch(scan.branch_id)
         await db.commit()
+    if scan is not None:
+        await look_quietly(rt.sessionmaker, scan.project_id)
     await rt.events.publish(scan_id, ScanEvent(stage="failed", message=message))

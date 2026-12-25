@@ -92,6 +92,43 @@ class ChangeStatus(StrEnum):
     FAILED = "failed"
 
 
+class AlertKind(StrEnum):
+    """What an alert rule watches."""
+
+    COST_RISE = "cost_rise"
+    BUDGET = "budget"
+    USERS = "users"
+    FIRST_LIMIT = "first_limit"
+    OLD_PRICES = "old_prices"
+    SCAN_FAILED = "scan_failed"
+
+
+class AlertChannelKind(StrEnum):
+    """How an alert is sent."""
+
+    EMAIL = "email"
+    SLACK = "slack"
+    WEBHOOK = "webhook"
+
+
+class AlertMoment(StrEnum):
+    """What a message is about."""
+
+    OPENED = "opened"
+    CLOSED = "closed"
+    TEST = "test"
+
+
+class AlertDeliveryStatus(StrEnum):
+    """Where a message is."""
+
+    PENDING = "pending"
+    SENT = "sent"
+    FAILED = "failed"
+    DROPPED = "dropped"
+    """Not sent on purpose: it was over, or its receiver was gone, before it could be."""
+
+
 def text_enum(enum_cls: type[StrEnum], name: str) -> Enum:
     """Return a column type that stores ``enum_cls`` values as text with a CHECK constraint."""
     return Enum(

@@ -40,6 +40,10 @@ EXPECTED_TABLES = {
     "scan_changes",
     "deployment_settings",
     "device_sign_ins",
+    "alert_rules",
+    "alert_channels",
+    "alerts",
+    "alert_deliveries",
 }
 
 

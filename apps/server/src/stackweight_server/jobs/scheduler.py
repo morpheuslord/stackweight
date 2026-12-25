@@ -1,5 +1,7 @@
 """The scheduler process: enqueues price refreshes on the ``PRICING_REFRESH_CRON`` schedule.
 
+Once an hour it also queues ``check_alerts``.
+
 It only sends messages. It never imports the price fetchers or the job code, so it needs no
 internet access and holds no provider credentials beyond knowing whether GCP is configured.
 
@@ -33,6 +35,7 @@ from stackweight_server.pricing.catalog_services import catalog_services
 from stackweight_server.settings import Settings
 
 REFRESH_JOB_ID = "refresh-prices"
+ALERTS_JOB_ID = "check-alerts"
 
 # A snapshot still building after this long is taken to have died with its worker.
 BUILDING_GRACE = timedelta(hours=6)
@@ -143,13 +146,23 @@ def enqueue_missing_prices(
 
 
 def build_scheduler(settings: Settings, queue: JobQueue) -> BlockingScheduler:
-    """Return a scheduler with the price refresh job on ``pricing_refresh_cron`` (UTC)."""
+    """Return a scheduler with the price refresh on ``pricing_refresh_cron`` and the alerts."""
     scheduler = BlockingScheduler(timezone="UTC")
     scheduler.add_job(
         enqueue_refreshes,
         CronTrigger.from_crontab(settings.pricing_refresh_cron, timezone="UTC"),
         args=[settings, queue],
         id=REFRESH_JOB_ID,
+        coalesce=True,
+        max_instances=1,
+        misfire_grace_time=3600,
+    )
+    # Scans and price pulls look at the alerts themselves. This finds what only time brings,
+    # such as prices that nobody could read for a week.
+    scheduler.add_job(
+        queue.check_alerts,
+        CronTrigger(minute=17, timezone="UTC"),
+        id=ALERTS_JOB_ID,
         coalesce=True,
         max_instances=1,
         misfire_grace_time=3600,

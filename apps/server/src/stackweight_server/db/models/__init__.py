@@ -1,6 +1,7 @@
 """All table models. Importing this package registers every table on ``Base.metadata``."""
 
 from stackweight_server.db.models.ai import AiSettingsRecord
+from stackweight_server.db.models.alerts import Alert, AlertChannel, AlertDelivery, AlertRule
 from stackweight_server.db.models.audit import AuditEvent
 from stackweight_server.db.models.history import (
     Branch,
@@ -31,6 +32,10 @@ from stackweight_server.db.models.scan import (
 __all__ = [
     "AgentKey",
     "AiSettingsRecord",
+    "Alert",
+    "AlertChannel",
+    "AlertDelivery",
+    "AlertRule",
     "AuditEvent",
     "BenchmarkEntry",
     "Branch",
