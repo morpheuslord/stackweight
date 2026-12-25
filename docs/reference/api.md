@@ -99,10 +99,13 @@ all projects with a fixed number of queries, so a client needs no request per pr
 `retain_uploads` (keep uploaded archives after parsing), `apply_free_allowances` (take the
 providers' always-free monthly allowances off estimates, on by default), `discounts`
 (percent per provider, for example `{"aws": "8"}`; the map is replaced whole, so `{}`
-clears it) and `commitments`
-(up to 20 of `{provider, kind, coverage_percent, term_years}`, with `kind` `savings_plan`
-or `reserved` and `term_years` 1 or 3). Percentages run from 0 to 100; anything else, or an
-unknown key, answers 422.
+clears it), `credits` (dollars a month per provider, for example `{"aws": "100"}`, replaced
+whole too), `month_hours` (1 to 744, 730 by default) and `commitments`
+(up to 20 of `{provider, kind, coverage_percent, term_years, payment, discount_percent}`, with
+`kind` `savings_plan` or `reserved`, `term_years` 1 or 3 and `payment` `no_upfront`,
+`partial_upfront` or `all_upfront`; `discount_percent` is optional and says what the
+commitment saves when the price list does not hold its rate). Percentages run from 0 to 100;
+anything else, or an unknown key, answers 422.
 
 A project's `baseline` comes from the newest scan with a stored baseline evaluation, and that
 scenario's most recent evaluation: `scan_id`, `evaluated_at`, `monthly_usd`,

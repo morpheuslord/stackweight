@@ -9,10 +9,57 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+### Added
+
+- Prices for the resource types people really use. In 97 public repositories, 99% of the AWS
+  resources, 97% of the Azure and 98% of the Google Cloud ones now have a price or are known to be
+  free, against 74%, 61% and 51% in 1.0.1. What has no public price says so and says what to add.
+  See [Catalog coverage](https://morpheuslord.github.io/stackweight/catalog/coverage/).
+- Estimates checked against the providers' own arithmetic: 124 worked examples from the AWS, Azure
+  and Google Cloud pricing pages within 1%, and ten whole stacks worked out by hand to the cent.
+  See [Accuracy](https://morpheuslord.github.io/stackweight/reference/accuracy/).
+- Hours in the month, monthly credits, and a saving percentage for commitments the price lists do
+  not hold (AWS Savings Plans, Google Cloud flexible commitments): in the project settings, in the
+  API and in `--adjustments` (`month_hours`, `credits_usd`, `discount_pct`).
+- Extended support for old versions of EKS, RDS, Aurora, DocumentDB, ElastiCache, OpenSearch, Azure
+  Database for PostgreSQL and Cloud SQL, charged from the day it starts.
+- Google Cloud's sustained use discount, committed use rates, GPUs, local SSDs and paid images.
+- "Could save" also offers Valkey instead of Redis OSS, gp3 instead of gp2 volumes, and an upgrade
+  to a version in standard support, each priced from the same snapshot.
+- More always-free allowances: Step Functions, CloudWatch alarms and dashboards, Synthetics, X-Ray,
+  Cognito, CodeArtifact, CodePipeline, Cosmos DB's free tier, and for Google Cloud BigQuery,
+  Firestore, GKE, Artifact Registry, Cloud Scheduler, Cloud Tasks and Workflows.
+- Load balancer rule evaluations are counted from the stack's listener rules.
+- A Terraform `google_compute_image` data source gives its family's operating system and licence,
+  and the functions `basename` and `dirname` are read.
+
 ### Changed
 
+- **Estimates can change for the same stack.** Checking against the providers' pages found wrong
+  prices, listed under Fixed. T3 and T4g instances without a CPU figure are now priced with no
+  surplus CPU credits, shown as an assumption, instead of staying unpriced.
+- Catalog files write hourly quantities with `month_hours`, can compare dates with `priced_on`, share
+  lookup tables (`tables.yaml`), copy attributes between resources (`links.yaml`) and match an AWS
+  usage type by its exact name (`_name`). See
+  [Catalog format](https://morpheuslord.github.io/stackweight/reference/catalog/).
 - The parsed stack format is 1.1: it names every format found in a stack in `frameworks`, and
   `stack_kind` can be any format Stackweight reads. Documents in format 1.0 are still accepted.
+
+### Fixed
+
+- Azure managed disks were priced as one disk operation (a P10 at 0.91 dollars a month instead of
+  19.71), Azure SQL Database general purpose about six times too high, and load balancers, NAT
+  gateways, Front Door, DNS, Application Gateway, Cosmos DB, Synapse and PostgreSQL storage with the
+  wrong meter or minimum. A meter listed under two names is counted once.
+- Google Cloud machines, disks, databases, Bigtable, Cloud NAT and load balancers were looked up under
+  names the price list does not have. Instance groups and node pools count every machine.
+- WAF web ACLs were free, Valkey caches five times too cheap, EKS extended support 0.50 instead of
+  0.60 dollars an hour, and RDS extended support was never charged. Route 53 zones, Aurora I/O, io2
+  volumes, SQL Server and Oracle databases, DynamoDB Infrequent Access, Gateway Load Balancers,
+  Secrets Manager calls and KMS requests with elliptic curve or large RSA keys used the wrong price.
+- MSK Express brokers, provisioned throughput and tiered storage are priced.
+- Attributes set to `null`, numbers and flags written as text, and blocks with one unknown argument
+  no longer leave a resource without a price.
 
 ## [1.0.1] - 2026-12-24
 

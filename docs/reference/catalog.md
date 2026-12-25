@@ -22,8 +22,14 @@ manual_usage_keys.yaml        usage figures entered by hand
     free.yaml                 types with no charge of their own
     edges.yaml                network relationships declared through attributes
     usage_map.yaml            load dimensions turned into usage figures
+    links.yaml                attributes a resource takes from another one (optional)
+    tables.yaml               lookup tables shared by the provider's rules (optional)
     assumptions.yaml          assumed values for data sources (optional)
     free_allowances.yaml      always-free monthly allowances (optional)
+    automatic_discounts.yaml  discounts the provider applies by itself (optional)
+    commitments.yaml          names of committed rates in the price list (optional)
+    plans.yaml                flat-rate plans offered as an alternative (optional)
+    swaps.yaml                settings that cost less for the same work (optional)
 ```
 
 Types use Terraform resource type names for all three providers (`aws_instance`,
@@ -32,8 +38,8 @@ its provider: `aws_` types under `aws/`, `azurerm_` and `azapi_` types under `az
 `google_` types under `gcp/`.
 
 Every file says where its content comes from: cost models list provider pricing pages in
-`references`, and every rule has a `reference`. A file written from an Infracost cost model
-says so in its header comment and sets `derived_from_infracost: true`.
+`references`, and every rule has a `reference`. A file that follows a cost model of another
+open source project says so in its header comment and in its `derived_from_` field.
 
 ## Expressions
 
@@ -46,15 +52,36 @@ Read optional attributes with `has()`: `has(attrs.multi_az) && attrs.multi_az`. 
 missing key is an error. Nested blocks are lists, so their arguments are read through the
 first block: `attrs.root_block_device[0].volume_size`.
 
+Values are tidied before an expression sees them, because modules pass them on in many forms:
+
+- An attribute set to `null` counts as not set.
+- `"true"` and `"false"` written as text become booleans.
+- A number written as text (`"100"`) is read as a number when the expression needs one.
+
+Three functions cut names apart, next to CEL's own `contains`, `startsWith`, `endsWith` and
+`matches`:
+
+| Function | Result |
+|---|---|
+| `text.replace('a', 'b')` | The text with every `a` replaced |
+| `text.part('.', 1)` | One piece of the text cut at the separator, counted from 0, or from the end with a negative number |
+| `text.capture('rhel-?([0-9]+)')` | The first group of a regular expression, or empty text without a match |
+
 What an expression may read depends on where it is:
 
 | Where | Names |
 |---|---|
-| Cost model component | `attrs`, `usage`, `unit_bytes`, `region`, `zone`, `spec` |
-| Hidden rule, `scope: resource` | `resource` (`type`, `attrs`, `zone`, `region`), `usage`, `unit_bytes`, `spec` |
+| Cost model component | `attrs`, `usage`, `tables`, `month_hours`, `priced_on`, `unit_bytes`, `region`, `zone`, `spec` |
+| Cost model gap `when` | `attrs`, `tables`, `priced_on`, `region` |
+| Hidden rule, `scope: resource` | `resource` (`type`, `attrs`, `zone`, `region`), `usage`, `tables`, `month_hours`, `priced_on`, `unit_bytes`, `spec` |
 | Hidden rule, `scope: flow` | `flow` (`bytes_per_month`, `source_zone`, `target_zone`, `source_type`, `target_type`, `via_type`, `crosses_zone`, `leaves_provider`), `unit_bytes` |
 | Default rule `when` | `attrs`, `region` |
 | Expansion rule `when` | `attrs`, `region`, `zone` |
+
+`month_hours` is the hours of the month: 730 unless the project or the adjustments file sets it.
+Write every hourly quantity with it, never with 730. `priced_on` is the day of the price
+snapshot as text (`2026-12-25`), so a charge that starts on a date is compared with it:
+`tables.eks_extended_support[string(attrs.version)] <= priced_on`.
 
 `spec` is the published size of the resource's machine type (`vcpu`, `memory_gib`), taken
 from the price source. For AWS the size comes from the price rows. Azure and GCP price lists
@@ -73,7 +100,7 @@ references:
 components:
   - id: hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     price:
       service: AmazonEC2
       filters: {productFamily: NAT Gateway, usagetype_suffix: NatGateway-Hours}
@@ -84,11 +111,37 @@ components:
 | `id` | Unique within the model |
 | `unit` | The unit of the quantity as shown to users |
 | `unit_bytes` | Bytes in one unit, for byte quantities; readable as `unit_bytes` |
-| `quantity` | CEL giving the monthly quantity. The month is 730 hours |
+| `quantity` | CEL giving the monthly quantity |
 | `usage_keys` | Usage figures the quantity reads. A component with any is a usage cost, otherwise a fixed cost |
+| `optional_usage_keys` | Usage figures the expressions may read with `has()`; a missing one does not leave the component unpriced |
+| `skip_without_usage` | Leave the component out when one of its `usage_keys` has no figure. For a feature most people do not use; the default shows the missing figure |
 | `when` | CEL; the component is skipped when it is false |
+| `bundle` | For a price that covers several units of an account, such as Google Cloud's first five forwarding rules: `charged`, `covers` and the `beyond` filters of each unit after them |
 | `price` | How to find the unit price, see below |
 | `filters_checked` | The day the filters were checked against a live price list |
+
+### Shapes without a price
+
+`gaps` name a shape of the type that has no public price, and say what the person can do. A gap
+whose `when` is true shows as an unpriced line with that text, so nothing is left out silently:
+
+```yaml
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      Looker is sold on a contract; add your monthly fee under services in the load
+      definitions
+```
+
+### Lookup tables
+
+`tables` in a cost model (or hidden rule) map a value of the code to the name the price list uses
+for it, or to a published size. Read them as `tables.<name>[key]`, and test for a key with
+`in`. Tables that several files need live in the provider's `tables.yaml`, with the
+`references` they were written from. The dates on which extended support starts are kept there.
+
+### Price selectors
 
 A catalog file never holds a price. `price` is a selector into a price snapshot:
 
@@ -99,8 +152,9 @@ A catalog file never holds a price. `price` is a selector into a price snapshot:
 | `unit` | The provider's unit the price must be in; any when unset |
 | `term` | `on_demand` (default), `reserved` or `savings_plan` |
 | `tie_break` | Attribute names used in order when several prices match; the lowest value wins |
+| `region` | Where the provider files the price when it belongs to no region: `global`, `aws-other` (AWS prices outside its regions, such as hosted zones), `Global` or `Zone 1` (Azure) |
 
-The region always comes from the resource. A price from another region is never used.
+Without `region`, the region comes from the resource. A price from another region is never used.
 
 ### Filters
 
@@ -113,12 +167,15 @@ rest of the key:
 | `_prefix` | starts with the value |
 | `_suffix` | ends with the value (AWS usage types carry a region prefix such as `EU-`) |
 | `_isuffix` | ends with the value, ignoring letter case (`-kafka.m5.large` matches `APS3-Kafka.m5.large`) |
+| `_name` | is the value once the region code is taken off: `Endpoint-Hour` matches `EU-Endpoint-Hour`, not `EU-Secondary-Endpoint-Hour`. The safest choice for an AWS usage type |
 | `_contains` | holds the value |
 | `_not_contains` | does not hold the value, used to leave out variants such as spot prices |
 
 When the filters still match several prices, the `tie_break` attributes decide first; then a
 standard AWS row is preferred to a variant whose usage type names extended support, a
-regional NAT gateway or annotation requests; then the lowest price wins.
+regional NAT gateway or annotation requests; then the lowest price above zero wins, so a free
+row never hides a paid one. A meter that a price list holds twice under two names is read once.
+Do not count on the last rule: write filters that match one price.
 
 A value may hold `${...}` templates, which are CEL filled from the component's names:
 `instanceType: "${attrs.instance_type}"`. A template must give text or a whole number.
@@ -192,9 +249,26 @@ A default fills an attribute only when the code leaves it out. It never replaces
 from code, a variable or an override, and an attribute that is present but unknown stays
 unknown. `source: default` is a documented provider default; `source: assumed` is a value the
 code cannot show and needs a `reason`. A dotted `attribute` names an argument inside the
-first nested block. With `when`, the first rule for an attribute whose condition is true
+first nested block; it also fills a block in which another argument is unknown. With `when`, the first rule for an attribute whose condition is true
 applies; when the condition depends on an unknown value, the attribute becomes unknown with
 that reason.
+
+## Links
+
+Some figures are set on another resource: the instance type of an autoscaling group is in its
+launch template. `links.yaml` copies such a value along the reference:
+
+```yaml
+- type: aws_autoscaling_group
+  attribute: instance_type
+  via: [launch_template, mixed_instances_policy]
+  target: aws_launch_template
+  value: attrs.instance_type
+```
+
+`via` names the attributes whose reference is followed, tried in order, and `value` is CEL over
+the target's attributes. A value the code sets on the resource itself is never replaced. When
+the target sets a block with one unknown argument, the known ones are still copied.
 
 ## Expansion rules
 
@@ -299,6 +373,24 @@ and every attribute computed from one, is marked `assumed` with the reason
 | `reason` | Shown with every use. |
 | `reference` | The provider page the values come from. |
 
+An entry needs `attributes` or `regions`. A string value may hold `{region}`, which becomes the
+data source's region (its own `region` argument, else its provider configuration's region), and
+the name of any argument the data source sets, such as `{family}`. Values set in the
+configuration are kept.
+
+When nothing can be assumed, the data source stays unknown and the reason says why:
+`data source requires live lookup: <type> (no assumed values for region eu-west-1)`,
+`(region not known)`, `(family not known)` or `(configuration sets exclude_names)`.
+
+Only list values a provider page states. Zone names in particular differ by region and, in
+some older AWS regions, by account, so a region goes into `regions` only when a provider
+page lists its zone names in full; cite the page and the day you read it in the file's
+header comment. Values that belong to the caller's account, such as `aws_caller_identity`,
+`azurerm_client_config` or `google_client_config`, are never assumed.
+
+The built-in catalog lists `aws_availability_zones` (us-east-2), `aws_region`,
+`google_compute_zones` (africa-south1) and `google_compute_image` (by its family).
+
 ## Free allowances
 
 `free_allowances.yaml` lists what a provider gives every account free each month. After
@@ -330,6 +422,8 @@ it matches, and shows the saving as its own negative line on `adjustment.<provid
 | `unit` | The line item unit `amount` is in; only line items in that unit match. |
 | `amount` | Units free each month. |
 | `scope` | `account` (once for the stack), `region` (once per region) or `resource` (once per resource). |
+| `per_hour` | `amount` is given in every hour (Cosmos DB's free 1,000 RU/s), so it follows the hours of the month. |
+| `enabled_by` | A resource `type` and the `attributes` that turn the allowance on, for one an account has to choose. Without it everybody gets it. |
 | `source` | The provider page that states it. |
 | `checked` | The day the source was read. |
 
@@ -346,19 +440,48 @@ How the allowance meets the price tiers:
 - An allowance that matches several prices (internet egress from two regions) is shared
   across them in proportion to their quantity.
 
-An entry needs `attributes` or `regions`. A string value may hold `{region}`, which becomes the
-data source's region (its own `region` argument, else its provider configuration's region).
-Values set in the configuration are kept.
+## Automatic discounts and committed rates
 
-When nothing can be assumed, the data source stays unknown and the reason says why:
-`data source requires live lookup: <type> (no assumed values for region eu-west-1)`,
-`(region not known)` or `(configuration sets exclude_names)`.
+`automatic_discounts.yaml` lists discounts a provider applies by itself. Google Cloud's sustained
+use discount charges each quarter of the month less than the one before:
 
-Only list values a provider page states. Zone names in particular differ by region and, in
-some older AWS regions, by account, so a region goes into `regions` only when a provider
-page lists its zone names in full; cite the page and the day you read it in the file's
-header comment. Values that belong to the caller's account, such as `aws_caller_identity`,
-`azurerm_client_config` or `google_client_config`, are never assumed.
+```yaml
+- id: sustained_use_n1
+  label: sustained use discount on N1, M1 and M2 machines and their GPUs
+  levels: [100, 80, 60, 40]
+  prices:
+    - {service: Compute Engine, filters: {description_prefix: "N1 Predefined Instance"}}
+  source: https://docs.cloud.google.com/compute/docs/sustained-use-discounts
+  checked: 2026-12-25
+```
 
-The built-in catalog lists `aws_availability_zones` (us-east-2), `aws_region` and
-`google_compute_zones` (africa-south1).
+The discount is a line of its own (`adjustment:automatic_discount`). Hours a commitment covers get
+none.
+
+`commitments.yaml` says under which name a price list files the committed rate of an on-demand
+price, for a provider that names the two apart (Google Cloud). AWS and Azure keep both under the
+same attributes, so they need no entry.
+
+## Plans and swaps
+
+Both offer something cheaper next to the estimate; neither changes a total.
+
+`plans.yaml` holds flat-rate plans that replace a resource's usage charges, with the `limits` the
+use must fit and the components the plan `replaces`. `swaps.yaml` holds settings that do the same
+work for less:
+
+```yaml
+- id: aws.gp3_volume
+  applies_to: [aws_ebs_volume]
+  when: "attrs.type == 'gp2' && attrs.size <= 1000"
+  set: {type: gp3}
+  title: gp3 volume instead of gp2
+  explanation: >-
+    A gp3 volume costs a fifth less for each GB and gives 3,000 IOPS and 125 MB/s at any size,
+    which is as much as a gp2 volume up to 1,000 GB. The type can be changed while in use.
+  reference: https://aws.amazon.com/ebs/pricing/
+```
+
+The estimate prices the resource again with the attributes in `set` (`null` takes one out) and
+offers the swap when it saves money. Add one only for a change that keeps what the resource
+does.

@@ -16,6 +16,7 @@ components:
     quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
     usage_keys: [log_bytes_ingested_per_month]
     when: "!has(attrs.log_group_class) || attrs.log_group_class != 'INFREQUENT_ACCESS'"
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudWatch
       filters:
@@ -29,6 +30,7 @@ components:
     quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
     usage_keys: [log_bytes_ingested_per_month]
     when: "has(attrs.log_group_class) && attrs.log_group_class == 'INFREQUENT_ACCESS'"
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudWatch
       filters:
@@ -39,6 +41,7 @@ components:
     unit_bytes: 1073741824
     quantity: "usage.log_stored_bytes / unit_bytes"
     usage_keys: [log_stored_bytes]
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudWatch
       filters:

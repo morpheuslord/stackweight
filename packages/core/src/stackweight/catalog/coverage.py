@@ -182,7 +182,9 @@ def _verify_section(catalog: Catalog) -> list[str]:
         "|---|---|---|---|",
     ]
     for where, component in rows:
-        filters = "; ".join(f"{k} = {_cell(v)}" for k, v in sorted(component.price.filters.items()))
+        filters = "; ".join(
+            f"`{k}: {_cell(v)}`" for k, v in sorted(component.price.filters.items())
+        )
         out.append(f"| {where} | `{component.id}` | {component.price.service} | {filters} |")
     if not rows:
         out.append("| none | | | |")

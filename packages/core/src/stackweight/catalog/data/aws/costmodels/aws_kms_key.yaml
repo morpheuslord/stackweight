@@ -11,6 +11,7 @@ components:
   - id: key_months
     unit: key-month
     quantity: "1"
+    filters_checked: 2026-12-25
     price:
       service: awskms
       filters:

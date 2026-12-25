@@ -73,6 +73,7 @@ nav:
       - ParsedStack format: reference/parsed-stack.md
       - Catalog format: reference/catalog.md
       - How cloud prices are built: reference/pricing-model.md
+      - Accuracy: reference/accuracy.md
       - Pricing gaps: reference/pricing-gaps.md
   - Catalog:
       - Contributing to the catalog: catalog/CONTRIBUTING-CATALOG.md

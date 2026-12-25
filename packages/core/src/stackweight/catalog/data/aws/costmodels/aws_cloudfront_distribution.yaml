@@ -21,6 +21,7 @@ components:
     quantity: "usage.bytes_out_per_month * (has(usage.viewer_share_home) ? usage.viewer_share_home : 1.0) / unit_bytes"
     usage_keys: [bytes_out_per_month]
     optional_usage_keys: [viewer_share_home]
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -32,6 +33,7 @@ components:
     quantity: "usage.requests_per_month * (has(usage.viewer_share_home) ? usage.viewer_share_home : 1.0)"
     usage_keys: [requests_per_month]
     optional_usage_keys: [viewer_share_home]
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -47,6 +49,7 @@ components:
     usage_keys: [bytes_to_origin_per_month]
     optional_usage_keys: [viewer_share_home]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -60,6 +63,7 @@ components:
     quantity: "usage.bytes_out_per_month * usage.viewer_share_united_states / unit_bytes"
     usage_keys: [bytes_out_per_month, viewer_share_united_states]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -71,6 +75,7 @@ components:
     quantity: "usage.requests_per_month * usage.viewer_share_united_states"
     usage_keys: [requests_per_month, viewer_share_united_states]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -83,6 +88,7 @@ components:
     quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_united_states / unit_bytes"
     usage_keys: [bytes_to_origin_per_month, viewer_share_united_states]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -96,6 +102,7 @@ components:
     quantity: "usage.bytes_out_per_month * usage.viewer_share_canada / unit_bytes"
     usage_keys: [bytes_out_per_month, viewer_share_canada]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -107,6 +114,7 @@ components:
     quantity: "usage.requests_per_month * usage.viewer_share_canada"
     usage_keys: [requests_per_month, viewer_share_canada]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -119,6 +127,7 @@ components:
     quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_canada / unit_bytes"
     usage_keys: [bytes_to_origin_per_month, viewer_share_canada]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -132,6 +141,7 @@ components:
     quantity: "usage.bytes_out_per_month * usage.viewer_share_europe / unit_bytes"
     usage_keys: [bytes_out_per_month, viewer_share_europe]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -143,6 +153,7 @@ components:
     quantity: "usage.requests_per_month * usage.viewer_share_europe"
     usage_keys: [requests_per_month, viewer_share_europe]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -155,6 +166,7 @@ components:
     quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_europe / unit_bytes"
     usage_keys: [bytes_to_origin_per_month, viewer_share_europe]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -168,6 +180,7 @@ components:
     quantity: "usage.bytes_out_per_month * usage.viewer_share_india / unit_bytes"
     usage_keys: [bytes_out_per_month, viewer_share_india]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -179,6 +192,7 @@ components:
     quantity: "usage.requests_per_month * usage.viewer_share_india"
     usage_keys: [requests_per_month, viewer_share_india]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -191,6 +205,7 @@ components:
     quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_india / unit_bytes"
     usage_keys: [bytes_to_origin_per_month, viewer_share_india]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -204,6 +219,7 @@ components:
     quantity: "usage.bytes_out_per_month * usage.viewer_share_japan / unit_bytes"
     usage_keys: [bytes_out_per_month, viewer_share_japan]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -215,6 +231,7 @@ components:
     quantity: "usage.requests_per_month * usage.viewer_share_japan"
     usage_keys: [requests_per_month, viewer_share_japan]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -227,6 +244,7 @@ components:
     quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_japan / unit_bytes"
     usage_keys: [bytes_to_origin_per_month, viewer_share_japan]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -240,6 +258,7 @@ components:
     quantity: "usage.bytes_out_per_month * usage.viewer_share_australia / unit_bytes"
     usage_keys: [bytes_out_per_month, viewer_share_australia]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -251,6 +270,7 @@ components:
     quantity: "usage.requests_per_month * usage.viewer_share_australia"
     usage_keys: [requests_per_month, viewer_share_australia]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -263,6 +283,7 @@ components:
     quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_australia / unit_bytes"
     usage_keys: [bytes_to_origin_per_month, viewer_share_australia]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -276,6 +297,7 @@ components:
     quantity: "usage.bytes_out_per_month * usage.viewer_share_asia_pacific / unit_bytes"
     usage_keys: [bytes_out_per_month, viewer_share_asia_pacific]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -287,6 +309,7 @@ components:
     quantity: "usage.requests_per_month * usage.viewer_share_asia_pacific"
     usage_keys: [requests_per_month, viewer_share_asia_pacific]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -299,6 +322,7 @@ components:
     quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_asia_pacific / unit_bytes"
     usage_keys: [bytes_to_origin_per_month, viewer_share_asia_pacific]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -312,6 +336,7 @@ components:
     quantity: "usage.bytes_out_per_month * usage.viewer_share_middle_east / unit_bytes"
     usage_keys: [bytes_out_per_month, viewer_share_middle_east]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -323,6 +348,7 @@ components:
     quantity: "usage.requests_per_month * usage.viewer_share_middle_east"
     usage_keys: [requests_per_month, viewer_share_middle_east]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -335,6 +361,7 @@ components:
     quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_middle_east / unit_bytes"
     usage_keys: [bytes_to_origin_per_month, viewer_share_middle_east]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -348,6 +375,7 @@ components:
     quantity: "usage.bytes_out_per_month * usage.viewer_share_south_africa / unit_bytes"
     usage_keys: [bytes_out_per_month, viewer_share_south_africa]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -359,6 +387,7 @@ components:
     quantity: "usage.requests_per_month * usage.viewer_share_south_africa"
     usage_keys: [requests_per_month, viewer_share_south_africa]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -371,6 +400,7 @@ components:
     quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_south_africa / unit_bytes"
     usage_keys: [bytes_to_origin_per_month, viewer_share_south_africa]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -384,6 +414,7 @@ components:
     quantity: "usage.bytes_out_per_month * usage.viewer_share_south_america / unit_bytes"
     usage_keys: [bytes_out_per_month, viewer_share_south_america]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -395,6 +426,7 @@ components:
     quantity: "usage.requests_per_month * usage.viewer_share_south_america"
     usage_keys: [requests_per_month, viewer_share_south_america]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:
@@ -407,6 +439,7 @@ components:
     quantity: "usage.bytes_to_origin_per_month * usage.viewer_share_south_america / unit_bytes"
     usage_keys: [bytes_to_origin_per_month, viewer_share_south_america]
     skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudFront
       filters:

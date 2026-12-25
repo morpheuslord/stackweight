@@ -72,7 +72,7 @@ def test_report_lists_coverage_backlog_and_filters(
     assert "### AWS (6.0.0): 1 types not covered" in report
     assert "- `aws_mq_broker`" in report
     assert "### Azure (version not recorded): 0 types not covered" in report
-    assert "| `aws_nat_gateway` | `hours` | AmazonEC2 | usageType = *NatGateway-Hours |" in report
+    assert "| `aws_nat_gateway` | `hours` | AmazonEC2 | `usageType: *NatGateway-Hours` |" in report
     assert "| `aws_eip` | `hours` | AmazonEC2" not in report
     assert "| rule `aws.public_ipv4` | `address_hours` |" in report
 
