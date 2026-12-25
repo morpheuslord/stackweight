@@ -407,7 +407,7 @@ is `dumb`) and is cleared before the result is printed, so standard output stays
 ## `stackweight compare`
 
 ```text
-stackweight compare BEFORE AFTER --prices FILE... [--prices-after FILE]... [--load FILE] [--load-after FILE] [--scenario FILE] [--benchmarks DIR] [--copy NAME]... [--format table|json|markdown] [--title TEXT] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--quiet]
+stackweight compare BEFORE AFTER --prices FILE... [--prices-after FILE]... [--load FILE] [--load-after FILE] [--scenario FILE] [--benchmarks DIR] [--copy NAME]... [--format table|json|markdown] [--title TEXT] [--out FILE] [--fail-if LIMIT]... [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--quiet]
 ```
 
 Shows what changed between two versions of a system and why its cost and load moved. See
@@ -425,13 +425,94 @@ Shows what changed between two versions of a system and why its cost and load mo
 | `--copy NAME` | no | A deployment that is a copy, left out on both sides. Repeat for more |
 | `--format` | no | `table` (default), `json` ([the fields](comparison.md)) or `markdown`, a comment for a pull request |
 | `--title TEXT` | no | Heading of the Markdown (default `Cost and load`) |
+| `--fail-if LIMIT` | no | End with exit code 5 when a limit is passed: `cost` or `users`, then `>`, `>=`, `<` or `<=`, then an amount. With a sign it is a change against the version before (`cost>+10%`, `cost>+50`, `users<-5%`), without one the figure itself (`cost>2500`, `users<1000`). A figure that is not known fails its limit. Repeat for more |
 | `--out`, `--catalog`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--quiet` | no | As for `evaluate`; the variables are used for both versions |
 
 | Exit code | When |
 |---|---|
 | 0 | The comparison was written, whatever it says |
 | 1 | A version, a price file, a definition or the scenario cannot be used, or the output cannot be written |
-| 2 | Usage error |
+| 2 | Usage error, or a limit that cannot be read |
+| 5 | A `--fail-if` limit was passed. The comparison was written |
+
+## `stackweight define`
+
+```text
+stackweight define [PATH] [--load FILE] [--set KEY=VALUE]... [--yes] [--edit] [--list] [--copy NAME]... [--live NAME]... [--owner ADDRESS=DEPLOYMENT]... [--with [NAME=]PATH]... [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [-C DIR]
+```
+
+Compares the code with the load file, asks about what neither of them says, and adds the answers to the
+file. What is there already is not touched. See [Fill in what the code can't
+tell](../getting-started/define.md) for a walk-through.
+
+In a project the answers are kept in `.stackweight`. With `PATH` or `--load` it works on any stack and
+writes a load file for the other commands.
+
+| Argument or option | Meaning |
+| --- | --- |
+| `PATH` | Directory, `.zip` archive or `ParsedStack` JSON file to ask about |
+| `--load FILE` | The load file to read and write (default `load.yaml`) |
+| `--set KEY=VALUE` | An answer. `--list` shows the keys. Repeat for more |
+| `--yes`, `-y` | Take the suggestion for everything not given |
+| `--edit` | Ask for the numbers in the load file again as well |
+| `--list` | Print the questions as JSON and stop: `key`, `ask`, `why`, `kind`, `suggestion`, `choices`, `answered_by_the_code`, `optional` |
+| `--copy NAME` | This deployment is a test or staging copy. Repeat for more |
+| `--live NAME` | This deployment is part of the live system. Repeat for more |
+| `--owner ADDRESS=DEPLOYMENT` | Which deployment counts a thing that two of them declare, or `both`. Only in a project. Repeat for more |
+| `--with`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | As for `stackweight evaluate` |
+| `-C DIR` | Work as if started in this folder |
+
+Exit code 0 when the file is complete; 1 when the stack or the file cannot be read or an answer does not
+fit; 2 when something is missing and there is no terminal to ask on.
+
+## `stackweight login`, `logout` and `whoami`
+
+```text
+stackweight login [URL] [--code] [--key] [--key-file FILE] [--name TEXT] [--ca-bundle FILE] [--allow-http] [-C DIR]
+stackweight logout [URL] [--all] [-C DIR]
+stackweight whoami [URL] [--all] [--json] [-C DIR]
+```
+
+Sign in to a server, sign out, and show whose key this machine has. Without a `URL` it is the
+project's server, or the one signed in to last. See [Sign in from a
+terminal](../getting-started/sign-in.md).
+
+| Option | Meaning |
+| --- | --- |
+| `--code` | Don't open a browser here |
+| `--key` | Sign in with a key made in the web app, asked for without showing it or read from standard input |
+| `--key-file FILE` | Keep the key in a file that only you can read, instead of the keyring |
+| `--name TEXT` | What the web app calls this machine (default: its host name) |
+| `--ca-bundle FILE` | Certificate authorities to trust for this server. Remembered |
+| `--allow-http` | Allow `http://` for a server on `localhost`, `127.0.0.0/8` or `::1` |
+| `--all` | Every server |
+| `--json` | Print the answer as JSON. The key is never in it |
+
+A key is looked for in `STACKWEIGHT_AGENT_KEY`, in the file named by `STACKWEIGHT_AGENT_KEY_FILE`, and then
+where `login` put it. A key from the environment is used only for the server in `STACKWEIGHT_AGENT_URL`, or for
+one this machine is signed in to.
+
+| Exit code | When |
+| --- | --- |
+| 0 | Done |
+| 2 | You are not signed in (`whoami`), or the address, the key's form or the place to keep it is not usable |
+| 3 | The server could not be reached, refused, or the code ran out |
+
+## `stackweight project`
+
+```text
+stackweight project show [--json] [-C DIR]
+stackweight project rename NAME [-C DIR]
+stackweight project deployment NAME [--rename NEW] [--copy] [--copy-of NAME] [--live] [--cluster CLUSTER] [--first] [-C DIR]
+stackweight project load [--restore N] [--json] [-C DIR]
+```
+
+| Command | Does |
+| --- | --- |
+| `show` | Shows the name, the server, the branch and the deployments |
+| `rename` | Gives the project another name, here and on its server. A terminal's key may not do this on a server |
+| `deployment` | Changes a deployment: its name, whether it is a copy, the cluster it runs on, or its place. `--first` makes it the base. Kept in `.stackweight`, and told to the server when the key may change its settings |
+| `load` | Lists the versions of the load on the server. `--restore N` brings one back into your load file |
 
 ## `stackweight benchmarks validate`
 

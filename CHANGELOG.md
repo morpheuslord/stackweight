@@ -173,6 +173,15 @@ came before it are summed up in its entry.
   [Follow a request](https://morpheuslord.github.io/stackweight/getting-started/request-flow/).
 - Calls between regions and between clouds take the way there and back into account, from Microsoft's
   published round trips or, marked as assumed, from the distance.
+- `stackweight define` asks what the code can't tell, such as how many users there are or what a cluster is
+  made of, and writes the load file. It asks only about what is new and leaves the rest of the file as it is.
+  See [Fill in what the code can't tell](https://morpheuslord.github.io/stackweight/getting-started/define/).
+- `stackweight login`, `logout` and `whoami`: sign in to one or more servers in the browser, with a short
+  code from a machine without one, or with a key. Keys stay in the operating system's keyring.
+  See [Sign in from a terminal](https://morpheuslord.github.io/stackweight/getting-started/sign-in/).
+- `stackweight project` shows and changes a project's name, deployments and load versions from the terminal.
+- `--fail-if` ends a build with exit code 5 when a change passes a limit, such as `cost>+10%`, `cost>2500` or
+  `users<1000`.
 
 ### Changed
 
@@ -229,6 +238,8 @@ came before it are summed up in its entry.
 - An action whose `runs_on` matches nothing puts no load on anything else. Its reads and writes were
   counted as if they came from outside.
 - Functions are recognised in a stack with several roots, so requests to them count as invocations.
+- A container that names a queue by its full SQS address is linked to that queue.
+- `--cluster ROOT:...` works when there is only one Kubernetes folder.
 
 ## [1.0.1] - 2026-12-24
 

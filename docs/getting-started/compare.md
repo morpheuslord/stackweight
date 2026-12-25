@@ -139,4 +139,26 @@ uv run stackweight compare before after --prices aws.jsonl.gz --format json | jq
 ```
 
 The exit code is 0 when the comparison worked, whatever it says, and 1 when something could not be
-read. All options are in the [command-line reference](../reference/cli.md#stackweight-compare).
+read. To stop a build, give limits:
+
+```console
+$ uv run stackweight compare $SHOP after --prices aws.jsonl.gz --prices azure.jsonl.gz \
+    --load $SHOP/load.yaml --copy staging --format markdown --out change.md --quiet \
+    --fail-if "cost>+3%" --fail-if "users<1000"
+wrote change.md: $211 a month more ($4,633 to $4,844, 5%)
+note: the cost leaves out what has no price: photos, shop-primary, api-1, api-2, api-3 ...
+limit passed: cost>+3%: $4,633 to $4,844, +4.6%
+```
+
+The exit code is then 5, and the comment is still written. This is how a limit is put:
+
+| Limit | The build fails when |
+| --- | --- |
+| `cost>+10%` | The month costs over 10% more than before |
+| `cost>+50` | It costs over $50 more than before |
+| `cost>2500` | It costs over $2,500 in all |
+| `users<1000` | It holds fewer than 1,000 users |
+| `users<-5%` | It holds over 5% fewer users than before |
+
+A sign makes it a change; without one it is the figure itself. A figure that can't be worked out fails its
+limit, so a build never passes because the prices or the load are missing. All options are in the [command-line reference](../reference/cli.md#stackweight-compare).

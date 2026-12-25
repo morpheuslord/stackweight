@@ -139,6 +139,20 @@ Keys are hashed before they reach Redis, so emails and addresses are not stored 
   moment. A disabled account's keys stop at their next request. Changing a password does not revoke
   them; revoke the key of a machine you lost.
 
+### Keys on your machine
+
+- `stackweight login` keeps the key in the operating system's keyring. Without a keyring it uses a file
+  only when you say so. That file is made with mode 0600, and refused when others can read it.
+- A key is never printed or logged, and never written to `.stackweight` or to `servers.json`, which holds
+  whose key it is, when it ends and how to reach the server.
+- A project's files name its server, and a pull request can change them. So a key from the environment goes
+  only to the server in `STACKWEIGHT_AGENT_URL` or to one this machine signed in to, and a key of the
+  keyring only to the server it was made for. Redirects are not followed.
+- The server is reached over HTTPS. Plain HTTP is allowed only to this machine itself.
+- A sign-in sends the machine's host name, or what `--name` says, so that you can tell your terminals apart.
+- A terminal's key can push scans, read results and change branches and tags. It cannot change a project's
+  settings, members or keys.
+
 ### Access control
 
 - Permissions, not role names, are checked in the service layer. The role table is tested

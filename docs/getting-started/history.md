@@ -285,7 +285,7 @@ Choose **Save as scenario** to keep the shape with the scan. More about the mode
 `stackweight login` on a machine without a browser shows a short code. Open `/activate` on your
 Stackweight site, on any device, and type the code. The page shows what the terminal calls itself, where
 it asks from and when. Choose **Allow** only if you started it yourself. If you use two-step sign-in, it
-asks for that code too.
+asks for that code too. [Sign in from a terminal](sign-in.md) has the whole story.
 
 The page never fills the code in from a link. If somebody sends you a link that seems to do that, don't
 use it.
