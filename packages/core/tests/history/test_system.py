@@ -341,20 +341,16 @@ def test_the_same_name_in_two_regions_or_accounts_is_two_things(tmp_path: Path) 
     far = REPORTS.replace("ap-south-1", "eu-west-1")
     stack = parse(tmp_path, {"infra/main.tf": BASE, "reports/main.tf": far})
     assert [o.address for o in stack.overlaps] == ["infra:aws_s3_bucket.media"]
-    other = (
-        '\nresource "aws_iam_role_policy_attachment" "x" {{\n  role = "r"\n  policy_arn = "p"\n}}'
-    )
     role = (
         '\nresource "aws_lambda_function" "f" {{\n  function_name = "f{0}"\n'
         '  role = "arn:aws:iam::{0}:role/x"\n}}\n'
     )
-    del other
     a, b = "111111111111", "222222222222"
     apart = parse(
         tmp_path / "two",
         {
-            "infra/main.tf": BASE + role.replace("role =", "role_arn =").format(a),
-            "reports/main.tf": REPORTS + role.replace("role =", "role_arn =").format(b),
+            "infra/main.tf": BASE + role.format(a),
+            "reports/main.tf": REPORTS + role.format(b),
         },
     )
     assert [o.address for o in apart.overlaps] == ["infra:aws_s3_bucket.media"]
