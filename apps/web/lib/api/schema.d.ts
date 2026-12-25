@@ -5039,7 +5039,7 @@ export interface components {
             distance_ms: number;
             /**
              * Distance Reason
-             * @default 
+             * @default
              */
             distance_reason: string;
             /**
@@ -5049,7 +5049,7 @@ export interface components {
             written: boolean;
             /**
              * Reason
-             * @default 
+             * @default
              */
             reason: string;
         };
@@ -5392,7 +5392,7 @@ export interface components {
             capacity?: number | null;
             /**
              * Unit
-             * @default 
+             * @default
              */
             unit: string;
         };
@@ -6126,7 +6126,7 @@ export interface components {
             into: string;
             /**
              * Message
-             * @default 
+             * @default
              */
             message: string;
             /** Choices */
@@ -7347,7 +7347,7 @@ export interface components {
             scan: string;
             /**
              * Message
-             * @default 
+             * @default
              */
             message: string;
             /**
