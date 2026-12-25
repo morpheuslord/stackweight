@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from stackweight.load.services_schema import Bytes, Milliseconds
 from stackweight.load.targets_schema import Target
 
-__all__ = ["RequestDef", "StepDef", "StepKind"]
+__all__ = ["RequestDef", "StepDef", "StepKind", "ThenDef"]
 
 type StepKind = Literal[
     "compute",
@@ -34,6 +34,30 @@ type StepKind = Literal[
 
 class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class ThenDef(_Model):
+    """Another action this one sets off.
+
+    Attributes:
+        action: Its name. It runs as often as it is handed work, on top of its own ``rate``.
+        times: Pieces of work for each event: 3 sizes of a photo, 25 followers.
+        share: The part of events that hand any over.
+        batch: Pieces of work done in one run, such as a function that takes 10 messages.
+        through: What carries the work: a queue, a topic, a bucket whose events start it. On a
+            step it is what the step uses.
+        message: Bytes of one message.
+        wait: Whether the request waits until the work is done. It does not when this is not
+            given: the work goes on by itself.
+    """
+
+    action: str = Field(min_length=1)
+    times: Annotated[float, Field(ge=0, le=1_000_000)] = 1.0
+    share: Annotated[float, Field(ge=0, le=1)] = 1.0
+    batch: Annotated[float, Field(ge=1, le=100_000)] = 1.0
+    through: Target | None = None
+    message: Bytes | None = None
+    wait: bool = False
 
 
 class StepDef(_Model):
@@ -58,6 +82,7 @@ class StepDef(_Model):
         on_miss: The step only runs when a cache misses, so ``share`` is the usual miss
             ratio; while a simulated cache is cold it runs for every request.
         label: The name shown.
+        then: Actions the step sets off, such as the workers of the queue it writes to.
     """
 
     do: StepKind
@@ -73,6 +98,7 @@ class StepDef(_Model):
     via: Target | None = None
     on_miss: bool = False
     label: str | None = Field(default=None, max_length=100)
+    then: list[ThenDef] = Field(default_factory=list, max_length=50)
 
     @model_validator(mode="after")
     def _fits(self) -> Self:
