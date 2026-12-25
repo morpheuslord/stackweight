@@ -1,39 +1,150 @@
-"""Root Typer application for the ``stackweight`` command."""
+"""Root Typer application for the ``stackweight`` command.
+
+Each command is imported when it is asked for: the parsers, the catalog and the engines take
+most of a second to import, and ``--help`` needs none of them. The list of commands and their
+first lines stand here; a test compares the lines with the commands' own.
+"""
 
 from __future__ import annotations
 
-from typing import Annotated
+from collections.abc import Callable
+from typing import Annotated, Any, Final, cast
 
 import typer
+from typer.core import TyperCommand, TyperGroup
 
-from stackweight.cli.access_cmd import access_cmd
-from stackweight.cli.agent_cmd import agent_app
-from stackweight.cli.benchmarks_cmd import benchmarks_app
-from stackweight.cli.catalog_cmd import catalog_app, schema_app
-from stackweight.cli.estimate_cmd import estimate_cmd
-from stackweight.cli.evaluate_cmd import evaluate_cmd
-from stackweight.cli.load_cmd import load_cmd
-from stackweight.cli.parse_cmd import parse_cmd
-from stackweight.cli.prices_cmd import prices_app
 from stackweight.collector import collect_rarely
 from stackweight.version import __version__
 
+type Target = Callable[..., None] | typer.Typer
+
+
+def _parse() -> Target:
+    from stackweight.cli.parse_cmd import parse_cmd
+
+    return parse_cmd
+
+
+def _estimate() -> Target:
+    from stackweight.cli.estimate_cmd import estimate_cmd
+
+    return estimate_cmd
+
+
+def _evaluate() -> Target:
+    from stackweight.cli.evaluate_cmd import evaluate_cmd
+
+    return evaluate_cmd
+
+
+def _load() -> Target:
+    from stackweight.cli.load_cmd import load_cmd
+
+    return load_cmd
+
+
+def _access() -> Target:
+    from stackweight.cli.access_cmd import access_cmd
+
+    return access_cmd
+
+
+def _schema() -> Target:
+    from stackweight.cli.catalog_cmd import schema_app
+
+    return schema_app
+
+
+def _catalog() -> Target:
+    from stackweight.cli.catalog_cmd import catalog_app
+
+    return catalog_app
+
+
+def _benchmarks() -> Target:
+    from stackweight.cli.benchmarks_cmd import benchmarks_app
+
+    return benchmarks_app
+
+
+def _prices() -> Target:
+    from stackweight.cli.prices_cmd import prices_app
+
+    return prices_app
+
+
+def _agent() -> Target:
+    from stackweight.cli.agent_cmd import agent_app
+
+    return agent_app
+
+
+COMMANDS: Final[dict[str, tuple[Callable[[], Target], str]]] = {
+    "parse": (_parse, "Parse a Terraform or Ansible stack into a ParsedStack JSON file."),
+    "estimate": (_estimate, "Estimate the monthly cost of a stack from price snapshot files."),
+    "evaluate": (
+        _evaluate,
+        "Evaluate cost, load and bottlenecks of a stack under one scenario.",
+    ),
+    "load": (
+        _load,
+        "Show response times, limits and what a load over time does to a stack.",
+    ),
+    "access": (
+        _access,
+        "Show who can reach each resource and what each role may do, from the stack's own rules.",
+    ),
+    "schema": (_schema, "Work with the published ParsedStack and definition file schemas."),
+    "catalog": (_catalog, "Check and report on the cost catalog."),
+    "benchmarks": (_benchmarks, "Check the benchmark library."),
+    "prices": (_prices, "Fetch, import and check price snapshot files."),
+    "agent": (
+        _agent,
+        "Parse stacks here and send only the parsed result to a Stackweight server.",
+    ),
+}
+"""Name, what imports it and its line in ``stackweight --help``, in the order shown there."""
+
+
+def load_command(name: str) -> TyperCommand | TyperGroup:
+    """Import one command and return it as it would be without the list above."""
+    target = COMMANDS[name][0]()
+    root = typer.Typer(add_completion=False)
+    root.callback()(lambda: None)
+    if isinstance(target, typer.Typer):
+        root.add_typer(target, name=name)
+    else:
+        root.command(name)(target)
+    group = typer.main.get_group(root)
+    return cast(TyperCommand | TyperGroup, group.commands[name])
+
+
+class _Commands(TyperGroup):
+    """Lists the commands without importing them, and imports the one that is run."""
+
+    def list_commands(self, ctx: Any) -> list[str]:  # noqa: ANN401
+        """Return the names in the order help shows them."""
+        return list(COMMANDS)
+
+    def get_command(self, ctx: Any, cmd_name: str) -> TyperCommand | None:  # noqa: ANN401
+        """Return a stand-in with the command's name and line, for lists and for matching."""
+        if cmd_name not in COMMANDS:
+            return None
+        return TyperCommand(cmd_name, help=COMMANDS[cmd_name][1])
+
+    def resolve_command(self, ctx: Any, args: list[str]) -> Any:  # noqa: ANN401
+        """Return the command to run, imported."""
+        name, command, rest = super().resolve_command(ctx, args)
+        return (name, load_command(name), rest) if name in COMMANDS else (name, command, rest)
+
+
 app = typer.Typer(
     name="stackweight",
+    cls=_Commands,
     help="Estimate cost, load and bottlenecks for Terraform and Ansible stacks.",
     no_args_is_help=True,
     add_completion=False,
 )
-app.add_typer(schema_app, name="schema")
-app.add_typer(catalog_app, name="catalog")
-app.add_typer(benchmarks_app, name="benchmarks")
-app.command("parse")(parse_cmd)
-app.add_typer(prices_app, name="prices")
-app.command("estimate")(estimate_cmd)
-app.command("evaluate")(evaluate_cmd)
-app.command("load")(load_cmd)
-app.command("access")(access_cmd)
-app.add_typer(agent_app, name="agent")
 
 
 def _version_callback(value: bool) -> None:
