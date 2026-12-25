@@ -59,6 +59,7 @@ nav:
       - Map everything outside the stack: getting-started/outside-services.md
       - Scan with the agent: getting-started/agent.md
       - Use the web app: getting-started/web.md
+      - See what changed between scans: getting-started/history.md
       - Explain results with AI: getting-started/ai-explanations.md
   - Deploy:
       - Docker Compose: deploy/homelab.md

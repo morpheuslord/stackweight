@@ -11,6 +11,21 @@ came before it are summed up in its entry.
 
 ### Added
 
+- The history of a project in the web app. Scans sit on branches, like commits: a line of prices
+  over all of them, what moved the price on every row, tags, a mark for what is live, and an
+  earlier scan brought back as a new one. Compare any two scans, branches or tags by price,
+  resources, diagram, code and load, start and merge branches, and look at one resource through all
+  scans. See [See what changed between scans](https://morpheuslord.github.io/stackweight/getting-started/history/).
+- Deployments in the web app: every part of a system with its framework, cloud and price, test and
+  staging copies with a total of their own, and what two of them share, counted once.
+- Request flow in the web app: one action followed through every deployment and cloud, with sliders
+  that try other numbers.
+- Load versions in the web app, with what each one did to the price, and an answer to "was it the
+  code or the load?".
+- Over time, a new view of a scan: choose a day, a week, a spike, a ramp or a launch and see what
+  breaks, when, why, what helps and what it costs.
+- A page to let a terminal in with a short code (`/activate`), and a list of the terminals that can
+  get in as you on the account page.
 - Scans are versions of a project, as in git. Each has a message, a short id, an author and the scan
   it follows. The API has the history with what moved the price in between (a price pull, a load
   definition, an upgrade), branches, merges with conflicts settled per deployment, tags with a `live`
@@ -92,6 +107,8 @@ came before it are summed up in its entry.
 
 ### Changed
 
+- The project's Scans tab is called History, and comparing two scans has a page of its own. Old
+  links still work. On a phone every project page now fits the screen.
 - **Bottleneck lists can change for the same stack.** The new benchmarks give a capacity to
   resources that were listed as not assessable before, so a database's or a virtual machine's CPU
   can now be the first bottleneck. Costs don't change.
