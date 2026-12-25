@@ -18,7 +18,7 @@ from stackweight.timeline.result import series_of as lay_out
 from stackweight.timeline.schema import LoadProfileDef
 from stackweight.timeline.simulate import Happening, Run, simulate
 
-__all__ = ["CapacityCost", "Costing", "hourly_shape", "play_profile"]
+__all__ = ["CapacityCost", "Costing", "busiest", "hourly_shape", "play_profile"]
 
 _DAY_HOURS: Final = 24
 _CENT: Final = Decimal("0.01")
@@ -91,6 +91,21 @@ def _curves(
         )
         own[i] = _relative(curve, action.rate, f"{action.name} has")
     return main, own
+
+
+def busiest(
+    profile: LoadProfileDef,
+    model: LoadModel,
+    hours: Sequence[float] | None = None,
+    peak_factor: float | None = None,
+) -> float:
+    """Return the highest load of a profile as a multiple of the average load.
+
+    Raises:
+        ProfileError: When the profile gives requests per second and there are none.
+    """
+    main, own = _curves(profile, model, hours, peak_factor)
+    return max([main.peak, *(c.peak for c in own.values())])
 
 
 def _happenings(

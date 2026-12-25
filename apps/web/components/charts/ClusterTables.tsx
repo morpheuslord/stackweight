@@ -14,6 +14,17 @@ export function workloadName(address: string): { name: string; kind: string } {
     : { name: address, kind: "" };
 }
 
+const SERVICES = { eks: "Amazon EKS", aks: "Azure AKS", gke: "Google GKE" } as const;
+const CLOUDS: Record<string, string> = { aws: "AWS", azure: "Azure", gcp: "Google Cloud" };
+
+/** What a cluster runs on: its service, or where a self-managed one has its machines. */
+export function serviceName({ service, cloud }: Pick<ClusterFit, "service" | "cloud">): string {
+  if (service !== "self-managed") return SERVICES[service];
+  return cloud === "own"
+    ? "Self-managed, own hardware"
+    : `Self-managed, on ${CLOUDS[cloud] ?? cloud}`;
+}
+
 function nodes(pool: NodePoolFit): string {
   if (pool.nodes === null) return "not known";
   const range =
@@ -37,7 +48,10 @@ export function ClusterTables({ clusters }: { clusters: ClusterFit[] }) {
     <div className="max-h-[360px] space-y-6 overflow-auto">
       {clusters.map((cluster) => (
         <section key={cluster.address} aria-label={`Cluster ${cluster.address}`}>
-          <h3 className="mb-2 font-mono text-[12.5px] text-ink">{cluster.address}</h3>
+          <h3 className="mb-2 font-mono text-[12.5px] text-ink">
+            {cluster.address}{" "}
+            <span className="font-sans text-caption text-ink-3">{serviceName(cluster)}</span>
+          </h3>
           <table className="w-full text-control">
             <caption className="sr-only">Node pools of {cluster.address}</caption>
             <thead>

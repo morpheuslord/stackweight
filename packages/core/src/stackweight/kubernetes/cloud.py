@@ -15,6 +15,7 @@ from typing import Any, Final
 
 from stackweight.catalog.activation import plain_value
 from stackweight.kubernetes.pods import mapping, mappings
+from stackweight.kubernetes.services import OWN_HARDWARE, SELF_MANAGED
 from stackweight.kubernetes.states import carried, not_known
 from stackweight.models.resource import Placement, Resource
 from stackweight.models.values import AttrValue, JSONValue, Source, Unknown
@@ -47,6 +48,8 @@ _NODE_DISKS: Final = (
     "openebs.io/local",
     "microk8s.io/hostpath",
 )
+_POOLED_DISKS: Final = ("driver.longhorn.io", ".csi.ceph.com", "openebs.io/provisioner-iscsi")
+"""Storage that a cluster builds from its own nodes' disks: Longhorn, Rook and OpenEBS."""
 _AWS_LB_DOCS: Final = "EKS makes a Classic Load Balancer unless the Service asks for another"
 
 
@@ -62,6 +65,10 @@ class CloudFacts:
         balancer_controller: Whether the AWS Load Balancer Controller or Auto Mode runs.
         controllers: Ingress classes that a controller in the stack serves, with the address
             of the Service that fronts it.
+        service: Who runs the cluster: ``eks``, ``aks``, ``gke`` or ``self-managed``.
+        distribution: How a self-managed cluster was installed, when that is known.
+        own_balancer: Whether MetalLB or the like answers load balancer Services.
+        cloud_controller: Whether the cloud's controller makes them in a self-managed cluster.
     """
 
     cloud: str | Unknown
@@ -70,6 +77,15 @@ class CloudFacts:
     subnets: AttrValue = field(default_factory=lambda: AttrValue.unknown("subnets not known"))
     balancer_controller: bool = False
     controllers: Mapping[str, str] = field(default_factory=dict)
+    service: str = ""
+    distribution: str | None = None
+    own_balancer: bool = False
+    cloud_controller: bool = False
+
+    @property
+    def is_self_managed(self) -> bool:
+        """Whether nobody but the person runs the cluster."""
+        return self.service == SELF_MANAGED
 
 
 @dataclass(slots=True)
@@ -178,6 +194,26 @@ def _google_rule(parent: Resource, suffix: str, facts: CloudFacts, *, public: bo
     return _derived(parent, suffix, "gcp", "google_compute_forwarding_rule", attributes, facts)
 
 
+def _self_managed_service(facts: CloudFacts) -> AttrValue | None:
+    """Return what a load balancer Service costs without a cloud's own cluster service.
+
+    ``None`` when the cloud's controller runs in the cluster and makes the balancer, as the
+    managed services do.
+    """
+    if facts.own_balancer:
+        return carried("answered by the cluster's own nodes, through the balancer in the stack")
+    if facts.distribution == "k3s" and not facts.cloud_controller:
+        return carried("answered by the nodes, through the service balancer of k3s")
+    if facts.cloud == OWN_HARDWARE:
+        return carried("on hardware of your own; no provider bills an address or a balancer")
+    if facts.cloud_controller:
+        return None
+    return not_known(
+        "a self-managed cluster has no load balancer of its own; run the cloud's controller "
+        "manager or MetalLB, and add it to the stack"
+    )
+
+
 def service_front(service: Resource, facts: CloudFacts) -> Made | None:
     """Return what a Service of type LoadBalancer makes; ``None`` for the other types."""
     kind = _attr(service, "service_type")
@@ -187,6 +223,8 @@ def service_front(service: Resource, facts: CloudFacts) -> Made | None:
         return None
     if isinstance(facts.cloud, Unknown):
         return Made(not_known(facts.cloud.reason_text()))
+    if facts.is_self_managed and (state := _self_managed_service(facts)) is not None:
+        return Made(state)
     if facts.cloud == "aws":
         return _aws_service(service, facts)
     if facts.cloud == "azure":
@@ -248,10 +286,14 @@ def front_for(
         return Made(carried(f"served through {front}"), through=front)
     if isinstance(facts.cloud, Unknown):
         return Made(not_known(facts.cloud.reason_text()))
+    if facts.distribution == "k3s" and known <= {"", "traefik"}:
+        return Made(carried("served by the Traefik that k3s runs on its nodes"))
     gateway = entry.type == "kubernetes_gateway"
     if facts.cloud == "aws" and (known & _ALB or name.startswith("amazon-alb")):
         return _aws_front(entry, facts, groups)
-    if facts.cloud == "gcp" and (known & _GCE or name.startswith("gke-l7") or not name):
+    if facts.cloud == "gcp" and (
+        known & _GCE or name.startswith("gke-l7") or (not name and not facts.is_self_managed)
+    ):
         listeners = len(mappings(_attr(entry, "listeners"))) if gateway else 0
         ports = min(2, listeners) if gateway else (2 if _attr(entry, "tls") else 1)
         return _google_front(entry, facts, inside="internal" in name or "rilb" in name, ports=ports)
@@ -364,10 +406,20 @@ def disk_for(
             stack does not declare it.
         facts: The cluster's cloud.
     """
-    if storage.get("provisioner") in _NODE_DISKS:
+    provisioner = str(storage.get("provisioner") or "")
+    if provisioner in _NODE_DISKS:
         return carried("kept on the node's own disk")
+    if provisioner.endswith(_POOLED_DISKS):
+        return carried("kept on the disks of the nodes, which are priced with them")
     if isinstance(facts.cloud, Unknown):
         return not_known(facts.cloud.reason_text())
+    if facts.cloud == OWN_HARDWARE:
+        return carried("kept on hardware of your own")
+    if facts.is_self_managed and not storage:
+        if facts.distribution == "k3s" and name in (None, "local-path"):
+            return carried("kept on the node's own disk, by the storage class of k3s")
+        what = f"storage class {name}" if name else "a default storage class"
+        return not_known(f"a self-managed cluster brings no disks; {what} is not in the stack")
     if facts.cloud == "aws":
         found = _aws_disk(size, name, storage)
     elif facts.cloud == "azure":

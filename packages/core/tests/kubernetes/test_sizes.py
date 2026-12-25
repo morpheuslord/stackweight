@@ -127,3 +127,11 @@ def test_autopilot_raises_requests_to_its_ratio() -> None:
     assert size == pytest.approx((1.0, 4.0))
     size = autopilot_size(0.01, 0.01, 1, asks_cpu=True, asks_memory=True)
     assert size == pytest.approx((0.05, 52 / 1024))
+
+
+@pytest.mark.parametrize(("cloud", "overhead"), [("aws", 0.075), ("gcp", 0.0), ("own", 0.0)])
+def test_a_kubelet_by_itself_keeps_only_its_eviction_line(cloud: str, overhead: float) -> None:
+    """kubeadm reserves nothing, so only the eviction threshold is lost, and EC2's own share."""
+    shape = node_shape(cloud, "machine", spec(4, 16), 110, self_managed=True)
+    assert shape.cpu == 4
+    assert shape.memory_gib == pytest.approx(16 * (1 - overhead) - 100 / 1024)

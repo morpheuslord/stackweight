@@ -16,6 +16,11 @@
 - **AKS** (https://learn.microsoft.com/en-us/azure/aks/node-resource-reservations): CPU by a
   table of cores; memory the lesser of 20 MB per pod plus 50 MB and 25%, and 100 MiB for
   eviction. Before 1.29 it is GKE's steps and 750 MiB for eviction.
+- **Self-managed**: the kubelet keeps nothing for itself unless it is told to
+  (https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/), only 100 MiB
+  for eviction (https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/),
+  and takes 110 pods (https://kubernetes.io/docs/setup/best-practices/cluster-large/). On EC2 the
+  operating system still sees 7.5% less memory than the type states.
 """
 
 from __future__ import annotations
@@ -64,6 +69,7 @@ type Version = tuple[int, int, int]
 
 _VERSION: Final = re.compile(r"v?([0-9]{1,3})\.([0-9]{1,4})(?:\.([0-9]{1,5}))?")
 _GKE_MAX_PODS: Final = 110
+_KUBELET_MAX_PODS: Final = 110
 _AKS_MAX_PODS: Final = {"overlay": 250, "azure": 30, "none": 250, "kubenet": 110}
 
 
@@ -108,7 +114,10 @@ def _eks_table() -> Mapping[str, int]:
 
 @cache
 def system_pods(cloud: str) -> SystemPods:
-    """Return what ``cloud``'s own pods ask for; ``aws_auto`` is a cluster in EKS Auto Mode."""
+    """Return what ``cloud``'s own pods ask for.
+
+    ``aws_auto`` is a cluster in EKS Auto Mode, ``self_managed`` one that people run themselves.
+    """
     row: Mapping[str, Any] = load_yaml((_DATA / "system_pods.yaml").read_text("utf-8"))[cloud]
     node, cluster = row["per_node"], row["per_cluster"]
     return SystemPods(
@@ -130,7 +139,12 @@ def eks_max_pods(instance_type: str, vcpu: int) -> int:
 
 
 def default_max_pods(
-    cloud: str, machine: str, vcpu: int, attributes: Mapping[str, Any] | None = None
+    cloud: str,
+    machine: str,
+    vcpu: int,
+    attributes: Mapping[str, Any] | None = None,
+    *,
+    self_managed: bool = False,
 ) -> int:
     """Return the pods a node takes when the code sets no figure.
 
@@ -139,7 +153,10 @@ def default_max_pods(
         machine: The machine type.
         vcpu: Its vCPUs.
         attributes: For AKS, the cluster's attributes, whose network plugin decides.
+        self_managed: Whether the kubelet runs with its own defaults, not a service's.
     """
+    if self_managed:
+        return _KUBELET_MAX_PODS
     if cloud == "aws":
         return eks_max_pods(machine, vcpu)
     if cloud == "gcp":
@@ -183,9 +200,14 @@ def _reserved(
     spec: InstanceSpec,
     max_pods: int,
     version: tuple[int, int, int] | None,
+    *,
+    self_managed: bool,
 ) -> tuple[float, float]:
     """Return the cores and GiB a node keeps from pods."""
     cpu, memory = float(spec.vcpu), spec.memory_gib
+    if self_managed:
+        lost = memory * AWS_MEMORY_OVERHEAD if cloud == "aws" else 0.0
+        return 0.0, lost + _EVICTION_GIB
     if cloud == "aws":
         lost = memory * AWS_MEMORY_OVERHEAD + (255 + 11 * max_pods) * _MIB
         return _stepped(cpu, _CPU_STEPS), lost + _EVICTION_GIB
@@ -205,7 +227,13 @@ def _reserved(
 
 
 def node_shape(
-    cloud: str, machine: str, spec: InstanceSpec, max_pods: int, version: str | None = None
+    cloud: str,
+    machine: str,
+    spec: InstanceSpec,
+    max_pods: int,
+    version: str | None = None,
+    *,
+    self_managed: bool = False,
 ) -> NodeShape:
     """Return what a node of ``machine`` leaves for pods.
 
@@ -215,8 +243,11 @@ def node_shape(
         spec: Its published size.
         max_pods: The most pods it takes.
         version: The cluster's Kubernetes version, when the code gives one.
+        self_managed: Whether the kubelet runs with its own defaults, not a service's.
     """
-    cpu, memory = _reserved(cloud, machine, spec, max_pods, _version(version))
+    cpu, memory = _reserved(
+        cloud, machine, spec, max_pods, _version(version), self_managed=self_managed
+    )
     return NodeShape(
         cpu=round(max(0.0, spec.vcpu - cpu), 6),
         memory_gib=round(max(0.0, spec.memory_gib - memory), 6),

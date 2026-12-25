@@ -6,6 +6,10 @@
 - **GKE Autopilot** (https://docs.cloud.google.com/kubernetes-engine/docs/concepts/autopilot-resource-requests)
   bills the requests, after raising them to 50m and 52 MiB and to at least 1 GiB and at most
   6.5 GiB per vCPU. A pod that asks for nothing gets half a vCPU and 2 GiB per container.
+- **AKS virtual nodes** (https://learn.microsoft.com/en-us/azure/aks/virtual-nodes) run a pod as an
+  Azure container instance, billed for the CPU and memory it asks for. A container that asks for
+  nothing gets one vCPU and 1.5 GB, the defaults of container instances
+  (https://learn.microsoft.com/en-us/azure/container-instances/container-instances-quickstart).
 """
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ __all__ = ["POD_BILL_TYPES", "autopilot_size", "fargate_size", "pod_bill"]
 
 POD_BILL_TYPES: Final = {
     "aws": "aws_eks_fargate_pod",
+    "azure": "azurerm_kubernetes_virtual_pod",
     "gcp": "google_container_autopilot_pod",
 }
 """The type a workload's pods are priced as where a cloud bills pods."""
@@ -83,6 +88,9 @@ def _billed(attributes: Mapping[str, Any], cloud: str) -> tuple[float, float] | 
     if cloud == "aws":
         return fargate_size(*asked) or "one pod asks for more than the largest Fargate size"
     containers = attributes.get("containers")
+    if cloud == "azure":
+        each = len(containers) if isinstance(containers, list) and containers else 1
+        return asked[0] or 1.0 * each, asked[1] or 1.5 * each
     return autopilot_size(
         *asked,
         len(containers) if isinstance(containers, list) and containers else 1,
@@ -109,7 +117,7 @@ def pod_bill(resource: Resource, attributes: Mapping[str, Any], cloud: str) -> R
         pairs["pods"] = 1
     return Resource(
         address=f"{resource.address}#pods",
-        provider="aws" if cloud == "aws" else "gcp",
+        provider=cloud,  # type: ignore[arg-type]
         type=POD_BILL_TYPES[cloud],
         name=f"{resource.name}#pods",
         attributes={

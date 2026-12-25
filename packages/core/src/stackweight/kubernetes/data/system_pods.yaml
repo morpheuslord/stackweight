@@ -42,3 +42,12 @@ gcp:
     - https://github.com/kubernetes/kubernetes/blob/master/cluster/addons/metrics-server/metrics-server-deployment.yaml
   what: kube-proxy (100m), two kube-dns pods (260m, 110Mi each) and the metrics server (5m, 50Mi)
   pods_per_node: 1
+self_managed:
+  per_node: {cpu: 0.1, memory_mib: 50}
+  per_cluster: {cpu: 0.2, memory_mib: 140, pods: 2}
+  sources:
+    - https://github.com/flannel-io/flannel/blob/master/Documentation/kube-flannel.yml
+    - https://github.com/kubernetes/kubernetes/blob/master/cmd/kubeadm/app/phases/addons/dns/manifests.go
+    - https://github.com/k3s-io/k3s/blob/main/manifests/coredns.yaml
+  what: the network agent (100m, 50Mi, as Flannel asks) and two CoreDNS pods (100m, 70Mi each)
+  pods_per_node: 2

@@ -17,13 +17,18 @@ from typing import Any, Final
 
 from stackweight.catalog.activation import plain_attributes
 from stackweight.kubernetes.pods import mapping, mappings, text_map
+from stackweight.kubernetes.services import OWN_HARDWARE, ServiceName, managed_service
 from stackweight.models.graph import Edge
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, JSONValue, Source, Unknown
+from stackweight.pricing.source import InstanceSpec
 
 __all__ = [
     "CLUSTER_TYPES",
+    "CONTROL_PLANE_TAINT",
     "MACHINE_RULES",
+    "NODE_ROLE",
+    "OWN_NODES",
     "PICKED",
     "Cluster",
     "FargateRule",
@@ -31,32 +36,45 @@ __all__ = [
     "find_clusters",
     "is_arm",
     "known_list",
+    "own_pool",
     "read_node_group",
+    "read_pool",
     "with_nodes",
 ]
 
 CLUSTER_TYPES: Final = {
     "aws_eks_cluster": "aws",
+    "azurerm_kubernetes_automatic_cluster": "azure",
     "azurerm_kubernetes_cluster": "azure",
     "google_container_cluster": "gcp",
 }
 """Types that are a cluster, and their cloud."""
 
 _POOL_TYPES: Final = {
-    "aws_eks_node_group": ("aws_eks_cluster", "cluster_name"),
-    "aws_eks_fargate_profile": ("aws_eks_cluster", "cluster_name"),
-    "azurerm_kubernetes_cluster_node_pool": (
-        "azurerm_kubernetes_cluster",
-        "kubernetes_cluster_id",
-    ),
-    "google_container_node_pool": ("google_container_cluster", "cluster"),
+    "aws_eks_node_group": "cluster_name",
+    "aws_eks_fargate_profile": "cluster_name",
+    "azurerm_kubernetes_cluster_node_pool": "kubernetes_cluster_id",
+    "google_container_node_pool": "cluster",
 }
-"""Each pool type's cluster type and the attribute that names the cluster."""
+"""Each pool type and its attribute that names the cluster."""
 
+CONTROL_PLANE_TAINT: Final = ("node-role.kubernetes.io/control-plane", "", "NoSchedule")
+"""Keeps pods off the control plane machines that kubeadm sets up."""
 MACHINE_RULES: Final = "machine_rules"
 """Attribute of a node group that Karpenter runs: what its machines must be like."""
+NODE_ROLE: Final = "node_role"
+"""Attribute of machines that a person described as nodes: ``control-plane`` or ``worker``."""
+OWN_NODES: Final = "kubernetes_own_node_pool"
+"""Machines of the person's own that no provider bills."""
 PICKED: Final = "the type that carries these pods for the least, as Karpenter picks"
 """Why a machine type is an assumption."""
+_GROUP_COUNTS: Final = {
+    "aws_autoscaling_group": "desired_capacity",
+    "azurerm_linux_virtual_machine_scale_set": "instances",
+    "google_compute_instance_group_manager": "target_size",
+    "google_compute_region_instance_group_manager": "target_size",
+}
+"""How many machines a group has, by type."""
 _REGION: Final = re.compile(r"^[a-z]+-[a-z]+[0-9]+$")
 _GKE_ZONES: Final = 3
 _EFFECTS: Final = {
@@ -113,6 +131,9 @@ class NodePool:
         cpu_limit: Most cores the pool may run, with ``rules``.
         memory_limit_gib: Most memory it may run, with ``rules``.
         weight: Pools with a higher weight are used first, with ``rules``.
+        self_managed: Whether the machines are the person's own to run, not a managed service's.
+        size: The size of one node, for machines that no price list names.
+        steady: Whether the nodes the busiest hour needs run all day, as nothing sizes them.
     """
 
     address: str
@@ -134,6 +155,9 @@ class NodePool:
     cpu_limit: float | None = None
     memory_limit_gib: float | None = None
     weight: float = 0.0
+    self_managed: bool = False
+    size: InstanceSpec | None = None
+    steady: bool = False
 
 
 @dataclass(slots=True)
@@ -149,6 +173,10 @@ class Cluster:
         fargate: The pods its Fargate profiles take.
         pods_only: Whether pods are billed and there are no nodes to size (GKE Autopilot).
         auto_mode: Whether EKS Auto Mode picks the nodes.
+        service: Who runs the control plane: ``eks``, ``aks``, ``gke`` or ``self-managed``.
+        distribution: How a self-managed cluster was installed, when that is known.
+        virtual_nodes: Whether AKS virtual nodes may run pods, as container instances.
+        automatic: Whether it is AKS Automatic, which adds a fee for each vCPU of its nodes.
     """
 
     address: str
@@ -159,6 +187,10 @@ class Cluster:
     fargate: list[FargateRule] = field(default_factory=list)
     pods_only: bool = False
     auto_mode: bool = False
+    service: ServiceName = "self-managed"
+    distribution: str | None = None
+    virtual_nodes: bool = False
+    automatic: bool = False
 
     @property
     def version(self) -> str | None:
@@ -272,6 +304,32 @@ def read_node_group(resource: Resource) -> NodePool:
     )
 
 
+def own_pool(resource: Resource, *, control_plane: bool = False, tainted: bool = False) -> NodePool:
+    """Return the pool of a person's own hardware, whose size they gave.
+
+    Hardware does not come and go with the hour: when nobody says how many machines there are,
+    the busiest hour decides.
+    """
+    attributes = plain_attributes(resource.attributes)
+    cpu, memory = _known(attributes.get("node_cpu")), _known(attributes.get("node_memory_gib"))
+    size = InstanceSpec(
+        vcpu=max(1, round(cpu or 1)), memory_gib=memory or 0.0, network_gbps=None, ebs_mbps=None
+    )
+    sized = attributes.get("sized_by_pods") is True
+    return NodePool(
+        address=resource.address,
+        cloud=OWN_HARDWARE,
+        machine=f"{cpu or 0:g} cores, {memory or 0:g} GiB",
+        count=_number(attributes.get("node_count"), "node_count"),
+        autoscaled=sized,
+        labels={CONTROL_PLANE_TAINT[0]: ""} if control_plane else {},
+        taints=(CONTROL_PLANE_TAINT,) if tainted else (),
+        self_managed=True,
+        size=size,
+        steady=sized,
+    )
+
+
 def _azure(address: str, block: Mapping[str, Any]) -> NodePool:
     on = block.get("auto_scaling_enabled", block.get("enable_auto_scaling")) is True
     zones = block.get("zones")
@@ -353,7 +411,15 @@ def _cluster(resource: Resource) -> Cluster:
     attributes = plain_attributes(resource.attributes)
     cloud = CLUSTER_TYPES[resource.type]
     name = attributes.get("name")
-    made = Cluster(resource.address, cloud, name if isinstance(name, str) else None, attributes)
+    made = Cluster(
+        resource.address,
+        cloud,
+        name if isinstance(name, str) else None,
+        attributes,
+        service=managed_service(cloud),
+        virtual_nodes=bool(_first(attributes.get("aci_connector_linux"))),
+        automatic=resource.type == "azurerm_kubernetes_automatic_cluster",
+    )
     if cloud == "azure" and _first(attributes.get("default_node_pool")):
         made.pools.append(_azure(resource.address, _first(attributes["default_node_pool"])))
     elif cloud == "gcp":
@@ -366,6 +432,19 @@ def _cluster(resource: Resource) -> Cluster:
     return made
 
 
+def read_pool(resource: Resource, cluster: Cluster) -> NodePool:
+    """Return the nodes that a node pool resource of any cloud adds to ``cluster``."""
+    attributes = plain_attributes(resource.attributes)
+    if resource.type == "aws_eks_node_group":
+        return read_node_group(resource)
+    if resource.type == "azurerm_kubernetes_cluster_node_pool":
+        return _azure(resource.address, attributes)
+    parent = {k: cluster.attributes.get(k) for k in ("location", "node_locations")}
+    merged = {k: v for k, v in parent.items() if v is not None} | dict(attributes)
+    count = attributes.get("node_count", attributes.get("initial_node_count"))
+    return _google(resource.address, merged, count, name=attributes.get("name"))
+
+
 def _add_pool(cluster: Cluster, resource: Resource) -> None:
     attributes = plain_attributes(resource.attributes)
     if resource.type == "aws_eks_fargate_profile":
@@ -373,15 +452,8 @@ def _add_pool(cluster: Cluster, resource: Resource) -> None:
             if isinstance(rule.get("namespace"), str):
                 labels = _labels(rule.get("labels"))
                 cluster.fargate.append(FargateRule(rule["namespace"], labels, resource.address))
-    elif resource.type == "aws_eks_node_group":
-        cluster.pools.append(read_node_group(resource))
-    elif resource.type == "azurerm_kubernetes_cluster_node_pool":
-        cluster.pools.append(_azure(resource.address, attributes))
     else:
-        parent = {k: cluster.attributes.get(k) for k in ("location", "node_locations")}
-        merged = {k: v for k, v in parent.items() if v is not None} | dict(attributes)
-        count = attributes.get("node_count", attributes.get("initial_node_count"))
-        cluster.pools.append(_google(resource.address, merged, count, name=attributes.get("name")))
+        cluster.pools.append(read_pool(resource, cluster))
 
 
 def find_clusters(resources: Mapping[str, Resource], edges: Iterable[Edge]) -> list[Cluster]:
@@ -404,8 +476,8 @@ def find_clusters(resources: Mapping[str, Resource], edges: Iterable[Edge]) -> l
     for address, resource in sorted(resources.items()):
         if resource.type not in _POOL_TYPES or resource.mode != "managed":
             continue
-        type_, attribute = _POOL_TYPES[resource.type]
-        same = [c for a, c in clusters.items() if resources[a].type == type_]
+        attribute = _POOL_TYPES[resource.type]
+        same = [c for c in clusters.values() if c.cloud == resource.provider]
         found = clusters.get(refers.get((address, attribute), ""))
         if found is None and (given := resource.attributes.get(attribute)) is not None:
             named = [c for c in same if c.name is not None and c.name == given.value]
@@ -454,12 +526,16 @@ def with_nodes(
         name, value = "initial_node_count", nodes / pool.zones
     elif resource.type == "google_container_node_pool":
         name, value = "node_count", nodes / pool.zones
+    elif resource.type in _GROUP_COUNTS:
+        name, value = _GROUP_COUNTS[resource.type], nodes
     else:
         name, value = "node_count", nodes
     old = resource.attributes.get(name)
     if old is not None and old.is_unknown and isinstance(value, list) and _holes(old):
         return resource  # a block with other parts that are not known stays as it is
     attributes = {**resource.attributes, name: _derived(value, reason)}
+    if resource.type == "google_container_node_pool":
+        attributes.pop("autoscaling", None)  # its smallest size would be priced, not the count
     if pool.rules is not None and isinstance(pool.machine, str):
         attributes["instance_types"] = _derived([pool.machine], PICKED)
     return resource.model_copy(update={"attributes": attributes})

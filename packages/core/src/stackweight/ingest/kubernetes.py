@@ -55,7 +55,6 @@ _TOOL_GROUPS: Final = (
     "k3d.io/",
     "eksctl.io/",
     "ctlptl.dev/",
-    "kubeadm.k8s.io/",
     "kubelet.config.k8s.io/",
     "kubeproxy.config.k8s.io/",
     "kubescheduler.config.k8s.io/",

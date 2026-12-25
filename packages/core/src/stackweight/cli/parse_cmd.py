@@ -90,9 +90,10 @@ ClusterSettings = Annotated[
         "--cluster",
         metavar="[ROOT:]KEY=VALUE,...",
         help="What Kubernetes objects run on when the stack declares no cluster: "
-        "cloud=aws,region=eu-west-1,node_type=m7i.large and optionally nodes, min_nodes and "
-        "max_nodes; or cluster=ADDRESS when it declares several. Repeat it with ROOT: in front, "
-        "such as overlays/prod:cloud=gcp,..., to give one directory a cluster of its own.",
+        "service=eks,region=eu-west-1,node_type=m7i.large and optionally nodes, min_nodes and "
+        "max_nodes. The service is eks, aks, gke or self-managed, with cloud=aws, azure, gcp or "
+        "own for the last one; or cluster=ADDRESS when it declares several. Repeat it with ROOT: "
+        "in front, such as overlays/prod:cloud=gcp,..., to give one directory its own cluster.",
     ),
 ]
 
@@ -130,7 +131,8 @@ def parse_cluster(text: str) -> ClusterChoice:
             known = ", ".join(ClusterChoice.model_fields)
             msg = f"--cluster has no setting {name}; it takes {known}"
         else:
-            msg = f"--cluster {name}: {first['msg']}"
+            said = first["msg"].removeprefix("Value error, ")
+            msg = f"--cluster {name}: {said}" if name else f"--cluster: {said}"
         raise typer.BadParameter(msg) from None
 
 

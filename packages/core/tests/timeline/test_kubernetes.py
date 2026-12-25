@@ -22,6 +22,7 @@ from support.kubernetes import STACKS, prices
 
 from stackweight.benchmarks.source import LibraryBenchmarks
 from stackweight.catalog import Catalog
+from stackweight.kubernetes.choice import ClusterChoice
 from stackweight.load.definitions import compile_definitions
 from stackweight.load.drivers import LoadInputs
 from stackweight.parsers.base import ParseOptions
@@ -72,6 +73,27 @@ def play(
         compile_definitions(VISITS.format(rate=rate, at=FRONTEND)),
         with_sweep=False,
     )
+
+
+def test_hardware_of_ones_own_is_there_all_day(tmp_path: Path) -> None:
+    """Machines that stand in a rack are not started for the evening and returned at night."""
+    root = tmp_path / "own"
+    shutil.copytree(STACKS / "clouds" / "base", root)
+    choice = ClusterChoice.model_validate(
+        {"cloud": "own", "node_cpu": 4, "node_memory_gib": 16, "node_monthly_usd": 30}
+    )
+    catalog, source = Catalog.load_builtin(), prices(tmp_path)
+    found = Evaluator(catalog, source, LibraryBenchmarks.load_builtin()).evaluate(
+        parse_stack(root, ParseOptions(clusters={"": choice})),
+        Scenario(name="day", load_inputs=LoadInputs(load_profile=DAY)),
+        compile_definitions(VISITS.format(rate=20, at=FRONTEND)),
+        with_sweep=False,
+    )
+    nodes = pool(found.timeline, "kubernetes.kubernetes_cluster.cluster#nodes")
+    # 30 front ends at the peak ask for 7.5 of the 10.95 cores, on machines of 3.9.
+    assert set(nodes.serving) == {3}
+    assert found.timeline is not None and found.timeline.cost is not None
+    assert found.timeline.cost.usd_per_month == 4 * 30
 
 
 def pool(timeline: Timeline | None, address: str) -> PoolSeries:

@@ -116,6 +116,8 @@ def as_object(data: Mapping[str, Any], origin: Origin) -> KubeObject | str:
     name = meta.get("name")
     if isinstance(name, int | float) and not isinstance(name, bool):
         name = str(name)
+    if api.startswith("kubeadm.k8s.io/"):
+        name = kind.lower()  # the installer's own files have no metadata
     if not isinstance(name, str) or not name:
         generated = meta.get("generateName")
         if not isinstance(generated, str) or not generated:
@@ -123,7 +125,7 @@ def as_object(data: Mapping[str, Any], origin: Origin) -> KubeObject | str:
         name = generated.rstrip("-")
     group, _, version = api.rpartition("/")
     namespace = meta.get("namespace")
-    if kind in CLUSTER_KINDS:
+    if kind in CLUSTER_KINDS or group == "kubeadm.k8s.io":
         namespace = ""
     elif not isinstance(namespace, str) or not namespace:
         namespace = "default"

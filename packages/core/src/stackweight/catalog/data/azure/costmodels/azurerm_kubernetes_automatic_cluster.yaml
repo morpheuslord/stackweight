@@ -16,7 +16,7 @@ components:
         meterName: Automatic Hosted Control Plane
 gaps:
   - id: nodes
-    when: "true"
+    when: "!has(attrs.nodes_in_stack)"
     reason: >-
-      the cluster picks its own nodes; describe the usual ones as
-      azurerm_linux_virtual_machine
+      the cluster picks its own nodes; say what they usually are with
+      --cluster node_type=, or describe them as azurerm_linux_virtual_machine

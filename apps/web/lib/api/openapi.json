@@ -10182,6 +10182,13 @@
             "type": "string",
             "title": "Address"
           },
+          "service": {
+            "$ref": "#/components/schemas/ServiceName"
+          },
+          "cloud": {
+            "type": "string",
+            "title": "Cloud"
+          },
           "pools": {
             "items": {
               "$ref": "#/components/schemas/PoolFit"
@@ -10229,10 +10236,12 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "address"
+          "address",
+          "service",
+          "cloud"
         ],
         "title": "ClusterFit",
-        "description": "The pods of one cluster on its nodes.\n\nAttributes:\n    address: The cluster.\n    pools: Its node pools.\n    workloads: Its workloads, dearest first.\n    unused_usd: The nodes' cost that no workload asks for: room left over, what the\n        system keeps and the cloud's own pods.\n    waiting: Pods without a node.\n    notes: Assumptions behind the figures."
+        "description": "The pods of one cluster on its nodes.\n\nAttributes:\n    address: The cluster.\n    service: Who runs it: ``eks``, ``aks``, ``gke`` or ``self-managed``.\n    cloud: The cloud its nodes are on, or ``own`` for hardware of the person's own.\n    pools: Its node pools.\n    workloads: Its workloads, dearest first.\n    unused_usd: The nodes' cost that no workload asks for: room left over, what the\n        system keeps and the cloud's own pods.\n    waiting: Pods without a node.\n    notes: Assumptions behind the figures."
       },
       "ColdCacheDef-Input": {
         "properties": {
@@ -16520,6 +16529,15 @@
         ],
         "title": "SelectorDef",
         "description": "A target chosen by resource type and tag values.\n\nA selector matches the resources the stack declares, never the nodes Stackweight derives\nfrom them, so the same selector fits a Terraform and an Ansible version of a stack.\n``derived`` names a kind of derived node instead (``standby`` for a Multi-AZ standby,\n``node`` for a load balancer's zone nodes): the selector then matches those nodes of the\nresources it would match."
+      },
+      "ServiceName": {
+        "type": "string",
+        "enum": [
+          "eks",
+          "aks",
+          "gke",
+          "self-managed"
+        ]
       },
       "SessionOut": {
         "properties": {

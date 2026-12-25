@@ -89,9 +89,10 @@ stackweight estimate ./my-terraform --prices aws.jsonl.gz
   resource types as Terraform. The Bicep and Azure tools are not needed and nothing is
   downloaded.
 - **Kubernetes.** Manifests, Kustomize overlays and Helm charts, read without `kubectl`,
-  `kustomize` or `helm`. Pods are packed onto the nodes of an EKS, AKS or GKE cluster by what
-  they ask for, with autoscalers, Karpenter, EKS Auto Mode, Fargate and Autopilot, and each
-  workload gets its share of the cost. Under load, the report names what is met first: the
+  `kustomize` or `helm`. Pods are packed onto the nodes of their cluster by what they ask
+  for: Amazon EKS, Azure AKS, Google GKE, or one you run yourself on cloud machines or your own
+  hardware, each priced by its own rules. Autoscalers, Karpenter, EKS Auto Mode, Fargate and
+  Autopilot are followed, and each workload gets its share of the cost. Under load, the report names what is met first: the
   pods' limits, the autoscaler's maximum, the node pool or the database behind them. See
   [Estimate Kubernetes](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/kubernetes.md).
 - **`stackweight parse`.** Parses a directory or a zip holding any of these formats, or

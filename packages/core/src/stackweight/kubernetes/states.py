@@ -21,9 +21,11 @@ __all__ = [
     "CLUSTER",
     "COST_STATE",
     "ENTRY_TYPES",
+    "NODES_IN_STACK",
     "PLACED_TYPES",
     "PODS_IN_STACK",
     "SERVES",
+    "SERVICE",
     "carried",
     "not_known",
     "stand_ins",
@@ -38,8 +40,14 @@ COST_STATE: Final = "cost_state"
 """Where the resource's cost is, or why it is not known."""
 CLUSTER: Final = "cluster"
 """The address of the cluster a workload runs on."""
+SERVICE: Final = "cluster_service"
+"""The service a workload runs on: ``eks``, ``aks``, ``gke`` or ``self-managed``."""
 SERVES: Final = "serves"
 """What answers for an Ingress, a Gateway or a Service: its load balancer, or its workloads."""
+AUTOMATIC: Final = "automatic"
+"""Set on the node pools of an AKS Automatic cluster, whose vCPUs each add a fee."""
+NODES_IN_STACK: Final = "nodes_in_stack"
+"""Set on a cluster that picks its own nodes when it is known what they are."""
 PODS_IN_STACK: Final = "pods_in_stack"
 """Set on a cluster that bills pods when the pods are priced one workload at a time."""
 ENTRY_TYPES: Final = frozenset({"kubernetes_gateway", "kubernetes_ingress", "kubernetes_service"})

@@ -14,7 +14,7 @@ from stackweight.kubernetes.pods import mappings
 from stackweight.kubernetes.pools import FargateRule, NodePool, is_arm
 from stackweight.models.values import Unknown
 
-__all__ = ["allowed_pools", "fargate_profile", "node_labels", "tolerated"]
+__all__ = ["allowed_pools", "asks_virtual_node", "fargate_profile", "node_labels", "tolerated"]
 
 _CLOUD_LABELS: Final = (
     "node.kubernetes.io/",
@@ -120,6 +120,12 @@ def allowed_pools(
         if tolerated(pool.taints, tolerations):
             out.append(index)
     return tuple(out)
+
+
+def asks_virtual_node(attributes: Mapping[str, Any]) -> bool:
+    """Whether a workload's pods go to AKS virtual nodes: they select that kind of node."""
+    selector = attributes.get("node_selector") or {}
+    return selector.get("type") == "virtual-kubelet"
 
 
 def fargate_profile(

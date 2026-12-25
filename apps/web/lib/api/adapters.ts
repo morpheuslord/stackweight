@@ -380,6 +380,8 @@ const noteKey = (address: string, component: string | null) => `${address}\u0000
 function toCluster(c: Schema<"ClusterFit">): ClusterFit {
   return {
     address: c.address,
+    service: c.service,
+    cloud: c.cloud,
     pools: c.pools.map((p) => ({
       address: p.address,
       machine: p.machine ?? null,

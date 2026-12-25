@@ -260,6 +260,10 @@ export interface WorkloadShare {
 
 export interface ClusterFit {
   address: string;
+  /** Who runs it: nobody but the person for "self-managed". */
+  service: "eks" | "aks" | "gke" | "self-managed";
+  /** The cloud its nodes are on, or "own" for hardware of the person's own. */
+  cloud: string;
   pools: NodePoolFit[];
   workloads: WorkloadShare[];
   /** What the nodes cost that no workload asks for. */

@@ -2576,6 +2576,8 @@ export interface components {
          *
          *     Attributes:
          *         address: The cluster.
+         *         service: Who runs it: ``eks``, ``aks``, ``gke`` or ``self-managed``.
+         *         cloud: The cloud its nodes are on, or ``own`` for hardware of the person's own.
          *         pools: Its node pools.
          *         workloads: Its workloads, dearest first.
          *         unused_usd: The nodes' cost that no workload asks for: room left over, what the
@@ -2586,6 +2588,9 @@ export interface components {
         ClusterFit: {
             /** Address */
             address: string;
+            service: components["schemas"]["ServiceName"];
+            /** Cloud */
+            cloud: string;
             /**
              * Pools
              * @default []
@@ -5543,6 +5548,8 @@ export interface components {
             /** Derived */
             derived?: string | null;
         };
+        /** @enum {string} */
+        ServiceName: "eks" | "aks" | "gke" | "self-managed";
         /**
          * SessionOut
          * @description A started session: the user and the CSRF token to send with unsafe requests.

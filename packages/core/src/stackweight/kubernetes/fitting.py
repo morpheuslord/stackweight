@@ -23,6 +23,7 @@ from typing import Any, Final, Protocol, runtime_checkable
 
 from stackweight.catalog.activation import plain_attributes
 from stackweight.kubernetes.describe import WORKLOAD_TYPES
+from stackweight.kubernetes.machine_groups import clusters_in
 from stackweight.kubernetes.machines import Everywhere, Machine, cheapest, machines, permitted
 from stackweight.kubernetes.model import ClusterFit, PoolFit, WaitingPods, WorkloadFit
 from stackweight.kubernetes.nodes import (
@@ -38,11 +39,11 @@ from stackweight.kubernetes.pools import (
     PICKED,
     Cluster,
     NodePool,
-    find_clusters,
     with_nodes,
 )
 from stackweight.kubernetes.replicas import RUN_KEY, Pods, Use, job_pods, pods_at
 from stackweight.kubernetes.scheduling import allowed_pools
+from stackweight.kubernetes.services import SELF_MANAGED
 from stackweight.kubernetes.states import AVERAGE_NODES, AVERAGE_PODS, CLUSTER
 from stackweight.models.graph import Edge
 from stackweight.models.resource import Resource
@@ -80,7 +81,7 @@ CLUSTER_FEES: Final = frozenset(
     }
 )
 """Cost components of a cluster that are not its nodes."""
-NODE_FEES: Final = frozenset({"auto_mode_hours"})
+NODE_FEES: Final = frozenset({"auto_mode_hours", "automatic_vcpu_hours", "os_disk_months"})
 """Hidden costs that are part of what a node costs."""
 _ASSUMED_SCALER: Final = (
     "the pods need more nodes than the code asks for; an autoscaler between min_size and "
@@ -194,7 +195,7 @@ class Fitter:
                 running.setdefault(str(home.value), []).append(resource)
         self.clusters = [
             self._prepare(cluster, running[cluster.address])
-            for cluster in (find_clusters(graph.resources, graph.edges) if running else ())
+            for cluster in (clusters_in(graph.resources, graph.edges) if running else ())
             if cluster.address in running and cluster.address not in excluded
         ]
 
@@ -206,7 +207,9 @@ class Fitter:
         pools = [p for p in cluster.pools if p.address not in self._excluded]
         if any(_has_autoscaler(r) for r in listed):
             pools = [
-                replace(p, autoscaled=True) if p.cloud == "aws" and p.high is not None else p
+                replace(p, autoscaled=True)
+                if (p.cloud == "aws" or p.self_managed) and p.high is not None
+                else p
                 for p in pools
             ]
         out = Prepared(
@@ -261,14 +264,18 @@ class Fitter:
             return None, pool.machine.reason_text()
         if region is None:
             return None, "the cluster's region is not known"
-        spec = self._prices.instance_spec(pool.cloud, pool.machine, region)
+        spec = pool.size or self._prices.instance_spec(pool.cloud, pool.machine, region)
         if spec is None:
             return None, f"no published size for {pool.machine} in {region}"
-        usual = default_max_pods(pool.cloud, pool.machine, spec.vcpu, cluster.attributes)
+        own = pool.self_managed
+        usual = default_max_pods(
+            pool.cloud, pool.machine, spec.vcpu, cluster.attributes, self_managed=own
+        )
         most = pool.max_pods or usual
         if pool.rules is not None:
             most = min(most, usual)  # Karpenter keeps to the addresses the machine has
-        return node_shape(pool.cloud, pool.machine, spec, most, cluster.version), None
+        shape = node_shape(pool.cloud, pool.machine, spec, most, cluster.version, self_managed=own)
+        return shape, None
 
     def _picked(self, out: Prepared, index: int, pool: NodePool) -> NodePool:
         """Return a pool of Karpenter's with the machine it would start for its pods.
@@ -587,6 +594,8 @@ class Fitter:
         result.clusters.append(
             ClusterFit(
                 address=prepared.cluster.address,
+                service=prepared.cluster.service,
+                cloud=prepared.cluster.cloud,
                 pools=pools,
                 workloads=workloads,
                 waiting=sorted(gone, key=lambda w: (w.address, w.reason)),
@@ -633,11 +642,15 @@ class Fitter:
                 pool, unknown
             )
         nodes = average if sized else float(declared or 0.0)
+        if pool.steady:
+            nodes = float(max(counts))
         simulated = _simulated(self._graph.resources[pool.address], AVERAGE_NODES)
         if simulated is not None:
             nodes, sized = simulated, True
         asked = self._asked(prepared, index, hours, counts)
         reason: str | None = None if pool.autoscaled else (_ASSUMED_SCALER if sized else None)
+        if pool.steady:
+            reason = "as many machines as the busiest hour needs; give nodes for the real number"
         if pool.rules is not None:
             reason = "no pod of the stack needs its nodes"
             if nodes > 0:
@@ -777,6 +790,8 @@ def _pods_and_nodes(moment: Moment) -> int:
 
 
 def _system(cluster: Cluster) -> SystemPods:
+    if cluster.service == SELF_MANAGED:
+        return system_pods("self_managed")
     return system_pods("aws_auto" if cluster.auto_mode else cluster.cloud)
 
 
@@ -806,7 +821,9 @@ def _range(pool: NodePool) -> tuple[int, int]:
     high = pool.high if pool.high is not None else MANY_NODES
     if pool.autoscaled:
         return pool.low or 0, max(high, pool.low or 0)
-    grows = pool.cloud == "aws" and pool.low is not None and pool.low < high < MANY_NODES
+    # Only a node group of EKS is taken to have an autoscaler that the code does not show.
+    managed = pool.cloud == "aws" and not pool.self_managed
+    grows = managed and pool.low is not None and pool.low < high < MANY_NODES
     return count, max(count, high) if grows else count
 
 

@@ -60,7 +60,7 @@ from stackweight.scenario.apply import apply_scenario
 from stackweight.scenario.costing import RunCosting
 from stackweight.scenario.model import Scenario, ScenarioError
 from stackweight.timeline.nodes import with_nodes
-from stackweight.timeline.play import play_profile
+from stackweight.timeline.play import busiest, play_profile
 from stackweight.timeline.profiles import ProfileError
 from stackweight.timeline.result import Timeline
 
@@ -460,8 +460,6 @@ class Evaluator:
         )
         base = derive_usage(graph, merge_usage(load.usage_map(), by_hand), context).usage
         fitter = Fitter(graph, self._prices, excluded) if model.actions else None
-        if fitter is not None and fitter.clusters:
-            model = with_nodes(model, fitter, base)
         costing = RunCosting(
             self._catalog,
             self._estimate,
@@ -475,13 +473,18 @@ class Evaluator:
             load.utilisation,
             lambda address, utils, target: self._suggest(graph, base, address, utils, target),
         )
+        hours = inputs.time_profile or doc.time_profile
+        peak_factor = resolve_peak_factor(definitions, inputs)
         try:
+            if fitter is not None and fitter.clusters:
+                highest = busiest(profile, model, hours, peak_factor)
+                model = with_nodes(model, fitter, base, highest)
             return play_profile(
                 profile,
                 model,
                 graph.resources,
-                hours=inputs.time_profile or doc.time_profile,
-                peak_factor=resolve_peak_factor(definitions, inputs),
+                hours=hours,
+                peak_factor=peak_factor,
                 costing=costing,
             )
         except ProfileError as exc:

@@ -12,6 +12,7 @@ code that reads untrusted input:
 | `fuzz_ansible.py` | The Ansible parser never raises on hostile playbook and variable text |
 | `fuzz_cloudformation.py` | The CloudFormation, SAM and CDK parsers never raise on hostile templates, and what they return can be written as JSON |
 | `fuzz_azure.py` | The ARM and Bicep parsers never raise on hostile templates and parameter files |
+| `fuzz_kubernetes.py` | Manifests, Kustomize overlays, Helm charts and machines that install a cluster are read and joined without raising |
 
 `.github/workflows/fuzz.yml` runs every target for one minute on pull requests that touch the
 core package and for ten minutes each week. Crashes are uploaded as workflow artifacts.

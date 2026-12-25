@@ -38,8 +38,8 @@ runs on your own hardware.
   that need no Azure tools and give the same figures as the same stack in Terraform.
 - Values that no parser can know become explicit unknowns with a reason.
 - Kubernetes manifests, Kustomize overlays and Helm charts, read without running any tool. Pods
-  are packed onto the nodes of EKS, AKS or GKE, and each workload gets its share of what they
-  cost: [Estimate Kubernetes](getting-started/kubernetes.md).
+  are packed onto the nodes of EKS, AKS, GKE or a cluster you run yourself, each priced by its
+  own rules, and each workload gets its share of the cost: [Estimate Kubernetes](getting-started/kubernetes.md).
 - A `ParsedStack` resource graph with a published JSON Schema.
 - A catalog of cost models, defaults, derived resources and hidden-cost rules for AWS, Azure
   and Google Cloud, price snapshots fetched from the providers' public price lists, and

@@ -105,6 +105,7 @@ from stackweight.parsers.azure.parser import ArmParser, BicepParser
 
 `ArmParser(clock=...)` and `BicepParser(clock=...)` take a function that returns the time
 `utcNow()` gives.
+
 ## Kubernetes
 
 ```python
@@ -117,9 +118,12 @@ Helm charts included, into one [`ParsedStack`](parsed-stack.md). `var_files` wit
 `.yml` name are Helm values files, and `var_overrides` are Helm values too
 (`{"image.tag": "1.2"}`).
 
-`ClusterChoice` says what the objects run on when the stack does not: `cloud`, `region`,
-`node_type`, `nodes`, `min_nodes`, `max_nodes`, or `cluster` for the address of one of several.
-Every field may be left out; what is missing becomes an unknown to fill in on the resource
+`ClusterChoice` says what the objects run on when the stack does not: `service` (`eks`, `aks`,
+`gke` or `self-managed`), `cloud` (`aws`, `azure`, `gcp` or `own`), `region`, `node_type`,
+`nodes`, `min_nodes`, `max_nodes`, or `cluster` for the address of one of several. For a
+self-managed cluster there are `control_planes`, and for hardware of your own `node_cpu`,
+`node_memory_gib` and `node_monthly_usd`. A service on another provider's cloud is refused with a
+`ValidationError`. Every field may be left out; what is missing becomes an unknown to fill in on the resource
 `kubernetes.kubernetes_cluster.cluster`.
 
 `Estimate.clusters` is a list of `ClusterFit`, one per cluster that runs something:
@@ -127,6 +131,8 @@ Every field may be left out; what is missing becomes an unknown to fill in on th
 | Field | Meaning |
 |---|---|
 | `address` | The cluster |
+| `service` | Who runs it: `eks`, `aks`, `gke` or `self-managed` |
+| `cloud` | The cloud its nodes are on: `aws`, `azure`, `gcp`, or `own` for hardware of your own |
 | `pools` | Per node pool: `address`, `machine`, `nodes` (the average over the day) with `nodes_lowest` and `nodes_highest`, `limit`, `sized_by_pods`, what one node leaves for pods (`node_cpu`, `node_memory_gib`, `node_pods`), `cpu_share` and `memory_share` asked for, `monthly_usd` and `reason` |
 | `workloads` | Per workload: `address`, `pods` that run, the `cpu` and `memory_gib` they ask for, `runs_on`, `monthly_usd` and `note`. The amounts are shares of the pools' cost, not on top of it |
 | `unused_usd` | What the nodes cost that no workload asks for |

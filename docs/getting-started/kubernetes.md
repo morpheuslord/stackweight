@@ -2,8 +2,12 @@
 
 A manifest costs nothing by itself. The money is in the nodes its pods need, the load balancers
 and disks the cloud makes for it, or the pods where the cloud bills pods. Stackweight reads the
-manifests, packs the pods onto nodes the way the cluster would, and prices what that takes. It
-works for Amazon EKS, Azure AKS and Google GKE, and for the same manifests on any of them.
+manifests, packs the pods onto nodes the way the cluster would, and prices what that takes.
+
+Every large provider sells Kubernetes under a name of its own: Amazon EKS, Azure AKS and Google
+GKE. You can also run it yourself, on cloud machines or on your own hardware. The manifests stay
+the same and the bill does not, so each of the four is
+[priced by its own rules](#the-four-services).
 
 It reads:
 
@@ -17,7 +21,9 @@ Nothing is run. No `kubectl`, `kustomize` or `helm` is needed, no cluster is con
 nothing is downloaded. The values of Secrets are never kept.
 
 - [Try it](#try-it)
+- [The four services](#the-four-services)
 - [Say what the pods run on](#say-what-the-pods-run-on)
+- [Run it yourself](#run-it-yourself)
 - [Node pools](#node-pools)
 - [Kustomize](#kustomize)
 - [Helm](#helm)
@@ -47,7 +53,7 @@ stackweight estimate packages/core/tests/fixtures/stacks/kubernetes/shop --price
 After the line items and the total comes the cluster:
 
 ```text
-Cluster aws_eks_cluster.shop
+Cluster aws_eks_cluster.shop (Amazon EKS)
   NODE POOL                   MACHINE    NODES  CPU ASKED  MEMORY ASKED  MONTHLY USD
   aws_eks_node_group.general  m7i.large      3        81%           46%       245.93
   WORKLOAD                                            PODS   CPU  MEMORY GIB  MONTHLY USD  NOTE
@@ -64,6 +70,7 @@ Cluster aws_eks_cluster.shop
 
 How to read it:
 
+- **The service** that runs the cluster is named beside its address.
 - **Nodes** are priced once, as the lines of the node pool. The workloads' amounts are shares of
   that cost, not on top of it.
 - **CPU and memory asked** is what the pods' requests take of the room the nodes have for pods.
@@ -78,6 +85,41 @@ The load balancer that the Ingress makes and the disks behind the volume claims 
 items under the object that makes them, such as
 `kubernetes.kubernetes_ingress.shop/web#load_balancer`.
 
+## The four services
+
+| | Amazon EKS | Azure AKS | Google GKE | Self-managed |
+|---|---|---|---|---|
+| Name in `--cluster` | `service=eks` | `service=aks` | `service=gke` | `service=self-managed` |
+| Control plane | A fee an hour, higher for a version in extended support | Free tier: nothing. Standard and Premium: a fee an hour. Automatic: a higher one | A fee an hour | No fee: one more machine to pay for, or three to survive the loss of one |
+| Nodes | EC2 instances and their disks. Auto Mode adds a fee for each | Virtual machines and their disks. Automatic adds a fee for each vCPU | Compute Engine machines and their disks | The machines you name, or what your hardware costs you a month |
+| Pods billed without nodes | Fargate | Virtual nodes, as container instances | Autopilot | None |
+| Kept from pods on a node | A share of the CPU, memory by the number of pods, and 7.5% for the operating system | A share of the CPU, and memory by the number of pods | A share of the CPU and of the memory | 100 MiB of memory. On EC2 also 7.5% for the operating system |
+| Most pods on a node | What its network addresses allow: 29 on an `m7i.large` | 250; 110 with kubenet, 30 with an address from the network for each pod | 110 | 110 |
+| A Service of type `LoadBalancer` | A load balancer of its own | An address on the cluster's one load balancer | A forwarding rule of its own | Nothing, unless the stack has MetalLB, kube-vip or the cloud's controller. k3s brings its own |
+| A volume claim | An EBS volume | A managed disk | A persistent disk | What the stack's storage class makes. k3s uses the node's own disk |
+
+A price for each comes from your snapshot. A setting in the code, such as `max_pods` or a
+storage class, wins over the defaults above.
+
+**How the service is known.** Stackweight looks in this order, and the estimate names it beside
+the cluster:
+
+1. What you say with `--cluster`.
+2. A cluster that the same stack declares, in any format: Terraform, CloudFormation, CDK, ARM or
+   Bicep. Virtual machines whose start script runs kubeadm, k3s, RKE2 or MicroK8s count as a
+   self-managed cluster.
+3. What the manifests give away, shown as an assumption with the clue it rests on:
+
+| Clue | Points to |
+|---|---|
+| Node selector `eks.amazonaws.com/...`, annotation `eks.amazonaws.com/role-arn`, storage class of `ebs.csi.eks.amazonaws.com` | EKS |
+| Node selector `kubernetes.azure.com/...`, ingress class `webapprouting.kubernetes.azure.com` | AKS |
+| Node selector `cloud.google.com/gke-...`, annotation `networking.gke.io/...`, ingress class `gce` | GKE |
+| Objects of MetalLB, k3s or RKE2, a kubeadm file, storage class of `rancher.io/local-path` | Self-managed; the cloud stays unknown |
+| Ingress class `alb`, storage class of `ebs.csi.aws.com`, `disk.csi.azure.com` or `pd.csi.storage.gke.io` | The cloud. Its own service is assumed, because these also run on clusters you manage |
+
+When the clues disagree, or there are none, the service stays unknown and so does the price.
+
 ## Say what the pods run on
 
 When the stack has one cluster, the manifests run on it. When it has none, Stackweight does not
@@ -85,20 +127,20 @@ guess: the workloads show as not priced, with one setting to fill in. Give it wi
 
 ```sh
 stackweight estimate ./manifests --prices aws.jsonl.gz \
-  --cluster cloud=aws,region=ap-south-1,node_type=m7i.large
+  --cluster service=eks,region=ap-south-1,node_type=m7i.large
 ```
 
 | Key | Meaning |
 |---|---|
-| `cloud` | `aws`, `azure` or `gcp` |
+| `service` | `eks`, `aks`, `gke` or `self-managed`. The first three need no `cloud` |
+| `cloud` | `aws`, `azure` or `gcp`, or `own` for hardware of your own. Without `service` it means that cloud's own service |
 | `region` | The cloud's region code |
-| `node_type` | The nodes' machine type, such as `m7i.large`, `Standard_D4s_v5` or `e2-standard-4`. `fargate` (EKS) and `autopilot` (GKE) bill each pod instead of nodes |
+| `node_type` | The nodes' machine type, such as `m7i.large`, `Standard_D4s_v5` or `e2-standard-4`. `fargate` (EKS) and `autopilot` (GKE) bill each pod instead of nodes. For a cluster of the stack that declares no nodes, this alone is enough |
 | `nodes` | A fixed number of nodes. Without it there are as many as the pods need |
 | `min_nodes`, `max_nodes` | The fewest and the most nodes an autoscaler keeps |
+| `control_planes` | Self-managed only: machines that run the control plane. One without it |
+| `node_cpu`, `node_memory_gib`, `node_monthly_usd` | `cloud=own` only: the cores and memory of one of your machines, and what it costs a month |
 | `cluster` | With several clusters in the stack, the address of the one to use |
-
-The cloud is worked out when the manifests give it away, for example an Ingress of class `alb` or
-a disk of `pd.csi.storage.gke.io`. It is shown as an assumption.
 
 **Several directories, several clouds.** A stack can hold a production overlay for one cloud and
 a staging overlay for another. Each overlay, chart or set of manifests is a deployment of its
@@ -127,12 +169,84 @@ attribute_fills:
     nodes: 3
 ```
 
-So one set of manifests can be compared across machine types and clouds, scenario by scenario.
+So one set of manifests can be compared across machine types, services and clouds, scenario by
+scenario. Add `service: self-managed` to see what running it yourself would cost.
 Pods that find no room are listed instead of priced:
 
 ```text
   kubernetes.kubernetes_deployment.shop/web: 5 pods wait for a node: the node pools are at their maximum size
 ```
+
+## Run it yourself
+
+**On cloud machines that the stack declares**, there is nothing to say. Machines whose start
+script (`user_data`, `custom_data`, `startup-script`) runs an installer are the cluster, and the
+script shows which of them lead:
+
+| Installer | Control plane | Runs your pods |
+|---|---|---|
+| kubeadm | `kubeadm init`, or `kubeadm join --control-plane` | The other machines |
+| k3s | A server | Every machine |
+| RKE2 | `rke2-server` | Every machine |
+| MicroK8s | Every machine | Every machine |
+
+The script is read as text and never run. Machines of one cloud and region are taken as one
+cluster. Auto Scaling groups with a launch template, scale sets and managed instance groups work
+too.
+
+**On cloud machines that the stack does not declare**, name the service, the cloud and the
+machine. Three machines lead this one:
+
+```sh
+stackweight estimate ./manifests --prices aws.jsonl.gz \
+  --cluster service=self-managed,cloud=aws,region=ap-south-1,node_type=m7i.large,control_planes=3
+```
+
+A node's disk is assumed to be 20 GB of SSD.
+
+**On your own hardware**, no price list knows your machines, so say what one has and what it
+costs you a month: its price spread over the years you keep it, with power, space and
+connection. This is a small store from the repository on machines of 4 cores and 16 GiB:
+
+```sh
+stackweight estimate packages/core/tests/fixtures/stacks/kubernetes/clouds/base \
+  --prices aws.jsonl.gz \
+  --cluster cloud=own,node_cpu=4,node_memory_gib=16,node_monthly_usd=30
+```
+
+```text
+RESOURCE                                             COMPONENT  CATEGORY      QUANTITY  MONTHLY USD
+kubernetes.kubernetes_cluster.cluster#control_plane  nodes      fixed     1 node-month        30.00
+kubernetes.kubernetes_cluster.cluster#nodes          nodes      fixed     2 node-month        60.00
+
+Total: 90.00 USD per month
+...
+
+Cluster kubernetes.kubernetes_cluster.cluster#control_plane (self-managed, own hardware)
+  NODE POOL                                            MACHINE          NODES  CPU ASKED  MEMORY ASKED  MONTHLY USD
+  kubernetes.kubernetes_cluster.cluster#control_plane  4 cores, 16 GiB      1         2%            0%        30.00
+  kubernetes.kubernetes_cluster.cluster#nodes          4 cores, 16 GiB      2        52%           18%        60.00
+    kubernetes.kubernetes_cluster.cluster#nodes: as many machines as the busiest hour needs; give nodes for the real number
+  WORKLOAD                                               PODS   CPU  MEMORY GIB  MONTHLY USD  NOTE
+  kubernetes.kubernetes_deployment.store/frontend           3  0.75        0.75         4.15
+  kubernetes.kubernetes_deployment.store/checkout           2   0.6         0.5         3.26
+  ...
+  Not asked for by any workload: 66.82 USD per month
+  Note: each node also runs the network agent (100m, 50Mi, as Flannel asks) and two CoreDNS pods (100m, 70Mi each) (assumed)
+```
+
+Hardware does not come and go with the hour. Without `nodes`, there are as many machines as the
+busiest hour needs, all day. Leave `node_monthly_usd` out and the nodes are still counted, with
+their cost unknown.
+
+**What a cluster of your own does not bring.** Its Services of type `LoadBalancer` and its
+volume claims stay unknown until the stack shows what answers them:
+
+- MetalLB, kube-vip or the service balancer of k3s answer on the nodes, which costs nothing more.
+- The cloud's controller manager, or the AWS Load Balancer Controller, makes the same load
+  balancers as the managed service, at the same price.
+- A storage class of the cloud's disk driver makes the cloud's disks. Longhorn, Rook and
+  OpenEBS keep volumes on the nodes' own disks.
 
 ## Node pools
 
@@ -143,7 +257,11 @@ Pods that find no room are listed instead of priced:
 | An EKS node group with `min_size` and `max_size` but no autoscaler in the stack | The count in the code while it is enough. When it is not, an autoscaler is assumed, and said |
 | A Karpenter `NodePool` | As many as the pods need, of the type that carries them for the least money among those its `requirements` allow, up to its `limits` |
 | EKS Auto Mode (`compute_config`) | The same, with the built-in pools, plus AWS's fee for each node |
+| AKS Automatic | It picks its own. Say what they usually are with `--cluster node_type=Standard_D4s_v5`; Azure's fee for each vCPU is added |
 | EKS Fargate profiles, GKE Autopilot | None. Each pod is billed for the size the cloud rounds it up to |
+| AKS virtual nodes (`aci_connector_linux`) | None for pods that select `type: virtual-kubelet`. Each is billed as a container instance for what it asks for |
+| Machines that run kubeadm, k3s, RKE2 or MicroK8s | The machines in the code. A group grows when the cluster autoscaler or Karpenter is in the stack |
+| Your own hardware | `nodes`, or as many as the busiest hour needs |
 
 Pods are placed first fit, largest first, as the cluster autoscaler counts. Node selectors,
 required affinity, taints and tolerations, topology spread over zones, anti-affinity, pod limits
@@ -319,6 +437,9 @@ Nothing that could not be read is shown as $0. It is listed with what to do abou
 - Charts and bases that are not in the stack.
 - An Ingress whose controller is not in the stack: what the controller and its load balancer cost
   is not counted.
+- On a self-managed cluster, a Service of type `LoadBalancer` with nothing in the stack to answer
+  it, and a volume claim without a storage class in the stack.
+- What your own hardware costs, until you give `node_monthly_usd`.
 - Storage classes that the stack does not declare and the cloud does not provide, Azure Files, and
   Google's Hyperdisk.
 - Spot nodes, when a pool runs nothing else. Their price changes all day.
@@ -333,7 +454,11 @@ clouds do not list them in one place.
 | Figure | Source |
 |---|---|
 | CPU and memory a node keeps from pods | EKS: the node image's own [bootstrap code](https://github.com/awslabs/amazon-eks-ami), and the 7.5% of memory [Karpenter](https://karpenter.sh/docs/reference/settings/) allows for the operating system. AKS: [node resource reservations](https://learn.microsoft.com/azure/aks/node-resource-reservations). GKE: [node allocatable resources](https://cloud.google.com/kubernetes-engine/docs/concepts/plan-node-sizes) |
-| Pods per node | EKS: the image's list of [addresses per type](https://github.com/awslabs/amazon-eks-ami). AKS and GKE: their documented defaults |
+| The same on a self-managed node | Kubernetes [reserves nothing](https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/) unless told to, and evicts pods below [100 MiB](https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/) |
+| Pods per node | EKS: the image's list of [addresses per type](https://github.com/awslabs/amazon-eks-ami). AKS and GKE: their documented defaults. Self-managed: the [110 of Kubernetes](https://kubernetes.io/docs/setup/best-practices/cluster-large/) |
+| Machines of a self-managed cluster | [kubeadm](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/), [k3s](https://docs.k3s.io/quick-start), [RKE2](https://docs.rke2.io/install/quickstart) and [MicroK8s](https://microk8s.io/docs/clustering) |
+| Pods on AKS virtual nodes | [Virtual nodes](https://learn.microsoft.com/azure/aks/virtual-nodes) |
+| Fees of the services | [EKS](https://aws.amazon.com/eks/pricing/), [AKS](https://azure.microsoft.com/pricing/details/kubernetes-service/), [GKE](https://cloud.google.com/kubernetes-engine/pricing) |
 | Scaling rule | [Horizontal pod autoscaling](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/#algorithm-details) |
 | Placing pods | [Cluster autoscaler](https://github.com/kubernetes/autoscaler/blob/master/cluster-autoscaler/FAQ.md) and [Karpenter](https://karpenter.sh/docs/faq/) |
 | EKS Auto Mode pools | [Built-in node pools](https://docs.aws.amazon.com/eks/latest/userguide/set-builtin-node-pools.html) |
@@ -349,7 +474,7 @@ from stackweight.kubernetes.choice import ClusterChoice
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.registry import parse_stack
 
-place = ClusterChoice(cloud="aws", region="ap-south-1", node_type="m7i.large")
+place = ClusterChoice(service="eks", region="ap-south-1", node_type="m7i.large")
 stack = parse_stack(Path("./manifests"), ParseOptions(clusters={"": place}))
 for resource in stack.resources:
     print(resource.address, resource.type)

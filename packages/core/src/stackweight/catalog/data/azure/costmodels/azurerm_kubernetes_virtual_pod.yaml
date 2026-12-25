@@ -1,0 +1,25 @@
+# azurerm_kubernetes_virtual_pod: the pods of one Kubernetes workload on AKS virtual nodes.
+# Stackweight adds it to the workload; no provider declares it. Each pod is an Azure container
+# instance, billed by the second for the vCPU and memory it asks for.
+type: azurerm_kubernetes_virtual_pod
+provider: azure
+references:
+  - https://learn.microsoft.com/en-us/azure/aks/virtual-nodes
+  - https://azure.microsoft.com/en-us/pricing/details/container-instances/
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "month_hours * attrs.pods * attrs.vcpu"
+    price:
+      service: Container Instances
+      filters:
+        productName: Container Instances
+        meterName: Standard vCPU Duration
+  - id: memory_hours
+    unit: GB-hour
+    quantity: "month_hours * attrs.pods * attrs.memory_gb"
+    price:
+      service: Container Instances
+      filters:
+        productName: Container Instances
+        meterName: Standard Memory Duration

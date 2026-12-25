@@ -1,10 +1,12 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ClusterTables, workloadName } from "@/components/charts/ClusterTables";
+import { ClusterTables, serviceName, workloadName } from "@/components/charts/ClusterTables";
 import type { ClusterFit } from "@/lib/api/types";
 
 const cluster: ClusterFit = {
   address: "aws_eks_cluster.shop",
+  service: "eks",
+  cloud: "aws",
   pools: [
     {
       address: "aws_eks_node_group.general",
@@ -62,6 +64,19 @@ describe("the nodes and pods of a cluster", () => {
     expect(within(workloads).getByText("shop/checkout")).toBeInTheDocument();
     expect(within(workloads).getByText("$57")).toBeInTheDocument();
     expect(within(workloads).getByText("Room that no workload asks for")).toBeInTheDocument();
+  });
+
+  it("says which service runs the cluster", () => {
+    render(<ClusterTables clusters={[cluster]} />);
+    expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent("Amazon EKS");
+    expect(serviceName({ service: "aks", cloud: "azure" })).toBe("Azure AKS");
+    expect(serviceName({ service: "gke", cloud: "gcp" })).toBe("Google GKE");
+    expect(serviceName({ service: "self-managed", cloud: "gcp" })).toBe(
+      "Self-managed, on Google Cloud",
+    );
+    expect(serviceName({ service: "self-managed", cloud: "own" })).toBe(
+      "Self-managed, own hardware",
+    );
   });
 
   it("never shows a cost that is not known as nothing", () => {

@@ -40,6 +40,12 @@ CHART_TYPES: Final = frozenset({"helm_chart", "helm_release"})
 """The type of an object whose meaning only its operator knows."""
 
 _TYPES: Final[Mapping[tuple[str, str], str]] = {
+    ("kubeadm.k8s.io", "ClusterConfiguration"): "kubernetes_kubeadm_configuration",
+    ("kubeadm.k8s.io", "InitConfiguration"): "kubernetes_kubeadm_configuration",
+    ("kubeadm.k8s.io", "JoinConfiguration"): "kubernetes_kubeadm_configuration",
+    ("metallb.io", "IPAddressPool"): "kubernetes_address_pool",
+    ("metallb.io", "L2Advertisement"): "kubernetes_address_pool",
+    ("metallb.io", "BGPAdvertisement"): "kubernetes_address_pool",
     ("apps", "Deployment"): "kubernetes_deployment",
     ("apps", "StatefulSet"): "kubernetes_stateful_set",
     ("apps", "DaemonSet"): "kubernetes_daemonset",
@@ -182,13 +188,18 @@ _KEPT_ANNOTATIONS: Final = (
     "networking.gke.io/",
     "cloud.google.com/",
     "eks.amazonaws.com/",
+    "azure.workload.identity/",
+    "iam.gke.io/",
+    "metallb.io/",
+    "metallb.universe.tf/",
+    "kube-vip.io/",
     "kubernetes.io/ingress.",
     "gateway.networking.k8s.io/",
     "storageclass.kubernetes.io/",
     "ingressclass.kubernetes.io/",
     "volume.beta.kubernetes.io/storage-class",
 )
-"""Annotations that decide what a cloud creates; the others are not kept."""
+"""Annotations that decide or show what a cloud creates; the others are not kept."""
 
 _POD_PATHS: Final[Mapping[str, tuple[str, ...]]] = {
     "kubernetes_deployment": ("spec", "template"),
@@ -203,6 +214,9 @@ _POD_PATHS: Final[Mapping[str, tuple[str, ...]]] = {
 }
 WORKLOAD_TYPES: Final = frozenset(_POD_PATHS)
 """Types that run pods."""
+
+_SHOWS_CLUSTER: Final = frozenset({"kubernetes_address_pool", "kubernetes_kubeadm_configuration"})
+"""Objects that only a cluster of one's own has; they carry no cost."""
 
 _REPLICATED: Final = frozenset(
     {
@@ -274,6 +288,8 @@ def describe_object(
         labels = {**(pod_labels if isinstance(pod_labels, dict) else {}), **labels}
     elif (describe := _DESCRIBE.get(type_)) is not None:
         out.update(describe(data))
+    elif type_ in _SHOWS_CLUSTER:
+        out["api_group"] = str(data.get("apiVersion") or "").partition("/")[0]
     if labels:
         out["tags"] = labels
     kept: dict[str, JSONValue] = {

@@ -8,7 +8,7 @@ Do not edit it by hand.
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
 | AWS | 255 | 1250 | 19 | 3 |
-| Azure | 154 | 833 | 6 | 6 |
+| Azure | 155 | 833 | 7 | 6 |
 | Google Cloud | 91 | 937 | 5 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
 | Vercel | 2 | 27 | 0 | 0 |
@@ -20,7 +20,7 @@ Do not edit it by hand.
 | Redis Cloud | 3 | 13 | 0 | 0 |
 | Snowflake | 2 | 33 | 0 | 0 |
 | Databricks | 3 | 34 | 0 | 0 |
-| Kubernetes | 0 | 37 | 0 | 0 |
+| Kubernetes | 1 | 39 | 0 | 0 |
 | Outside services | 1 | 0 | 0 | 0 |
 
 ## AWS
@@ -1610,6 +1610,7 @@ Free types (no charge of their own):
 | `azurerm_kubernetes_automatic_cluster` | `control_plane_hours` (fixed) | no |
 | `azurerm_kubernetes_cluster` | `standard_tier_hours` (fixed), `long_term_support_hours` (fixed), `default_pool_vm_hours` (fixed), `node_os_disk_months` (fixed) | yes |
 | `azurerm_kubernetes_cluster_node_pool` | `linux_vm_hours` (fixed), `windows_vm_hours` (fixed), `spot_vm_hours` (fixed), `node_os_disk_months` (fixed) | yes |
+| `azurerm_kubernetes_virtual_pod` | `vcpu_hours` (fixed), `memory_hours` (fixed) | no |
 | `azurerm_kusto_cluster` | `engine_vm_hours` (fixed), `engine_fee` (fixed) | no |
 | `azurerm_lb` | `included_rules_hours` (fixed), `data_processed` (usage), `gateway_hours` (fixed), `gateway_data` (usage) | yes |
 | `azurerm_linux_function_app` | `executions` (usage), `execution_time` (usage) | yes |
@@ -3926,9 +3927,11 @@ Free types (no charge of their own):
 
 | Type | Priced parts | Based on Infracost |
 |---|---|---|
+| `kubernetes_own_node_pool` | `nodes` (fixed) | no |
 
 Free types (no charge of their own):
 
+- `kubernetes_address_pool`
 - `kubernetes_annotations`
 - `kubernetes_api_service`
 - `kubernetes_certificate_signing_request`
@@ -3945,6 +3948,7 @@ Free types (no charge of their own):
 - `kubernetes_horizontal_pod_autoscaler`
 - `kubernetes_http_route`
 - `kubernetes_ingress_class`
+- `kubernetes_kubeadm_configuration`
 - `kubernetes_labels`
 - `kubernetes_limit_range`
 - `kubernetes_mutating_webhook_configuration`
@@ -3996,6 +4000,7 @@ Free types (no charge of their own):
 | `aws.rds_managed_secret` | resource | `aws_db_instance`, `aws_rds_cluster` | With manage_master_user_password, RDS keeps the master password in a Secrets Manager secret that it creates and rotates. The secret is charged by the month like any other. |
 | `aws.regional_public_transfer` | flow | `*` | The service at the other end runs in AWS in the same region, so data over public addresses is charged at the regional rate in each direction instead of as internet egress. A private endpoint or peering, where the service offers one, changes this charge. |
 | `aws.secrets_manager` | resource | `aws_secretsmanager_secret` | Secrets Manager charges for API calls in addition to the monthly fee per secret. Applications that read a secret on every request can make this the larger charge. |
+| `azure.aks_automatic_fee` | resource | `azurerm_kubernetes_cluster_node_pool` | AKS Automatic starts and patches the nodes for you, and charges a fee an hour for each of their vCPUs on top of the price of the virtual machine. |
 | `azure.bandwidth_egress` | flow | `*` | Data sent from Azure to the internet is charged per GB in tiers after the first 100 GB each month. The bandwidth pricing page lists no charge for transfer between availability zones in one region, so inter-zone flows add nothing here. |
 | `azure.inter_region_transfer` | flow | `*` | Data sent to another Azure region, to a resource of this stack or to a hosted service that runs there, is charged per GB by the sending region. Data coming in is free. |
 | `azure.lb_overage_rules` | resource | `azurerm_lb_rule`, `azurerm_lb_outbound_rule` | A Standard load balancer includes five load balancing and outbound rules in its hourly price. Each further rule is charged by the hour. |
@@ -4081,6 +4086,8 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `azurerm_image` | `storage` | Storage | `meterName: ${has(attrs.zone_resilient) && attrs.zone_resilient ? 'ZRS' : 'LRS'} Snapshots`; `productName: Standard HDD Managed Disks` |
 | `azurerm_iothub` | `units` | IoT Hub | `meterName_suffix: Unit`; `skuName: ${attrs.sku[0].name}` |
 | `azurerm_iothub_dps` | `operations` | IoT Hub | `meterName_suffix: Operations`; `skuName: S1` |
+| `azurerm_kubernetes_virtual_pod` | `vcpu_hours` | Container Instances | `meterName: Standard vCPU Duration`; `productName: Container Instances` |
+| `azurerm_kubernetes_virtual_pod` | `memory_hours` | Container Instances | `meterName: Standard Memory Duration`; `productName: Container Instances` |
 | `azurerm_linux_virtual_machine` | `vm_hours` | Virtual Machines | `armSkuName: ${attrs.size}`; `meterName_not_contains: Low Priority`; `productName_not_contains: Windows`; `skuName_not_contains: Spot` |
 | `azurerm_linux_virtual_machine` | `spot_vm_hours` | Virtual Machines | `armSkuName: ${attrs.size}`; `productName_not_contains: Windows`; `skuName_contains: Spot` |
 | `azurerm_linux_virtual_machine_scale_set` | `vm_hours` | Virtual Machines | `armSkuName: ${attrs.sku}`; `meterName_not_contains: Low Priority`; `productName_not_contains: Windows`; `skuName_not_contains: Spot` |
@@ -4449,6 +4456,7 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `google_workbench_instance` | `data_disk` | Compute Engine | `description_prefix: Balanced PD Capacity` |
 | `google_workflows_workflow` | `internal_steps` | Workflows | `description: Internal Steps` |
 | `google_workflows_workflow` | `external_steps` | Workflows | `description: External Steps` |
+| `kubernetes_own_node_pool` | `nodes` | Declared | `usd: ${attrs.node_monthly_usd}` |
 | `mongodbatlas_advanced_cluster` | `nodes_aws` | Atlas on AWS | `price: dedicated`; `tier: ${attrs.instance_size}` |
 | `mongodbatlas_advanced_cluster` | `nodes_azure` | Atlas on Azure | `price: dedicated`; `tier: ${attrs.instance_size}` |
 | `mongodbatlas_advanced_cluster` | `nodes_gcp` | Atlas on Google Cloud | `price: dedicated`; `tier: ${attrs.instance_size}` |

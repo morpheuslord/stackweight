@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import Final
 
 from stackweight.kubernetes.model import ClusterFit, PoolFit, WorkloadFit
+from stackweight.kubernetes.services import service_label
 
 __all__ = ["cluster_lines"]
 
@@ -70,7 +71,7 @@ def cluster_lines(cluster: ClusterFit) -> list[str]:
     Args:
         cluster: The fit, with its costs.
     """
-    lines = [f"Cluster {cluster.address}"]
+    lines = [f"Cluster {cluster.address} ({service_label(cluster.service, cluster.cloud)})"]
     if cluster.pools:
         lines += _grid([_POOLS, *(_pool(p) for p in cluster.pools)], frozenset({0, 1}))
         lines += [f"    {p.address}: {p.reason}" for p in cluster.pools if p.reason]

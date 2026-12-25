@@ -1,0 +1,14 @@
+# kubernetes_own_node_pool: machines of your own that run a cluster. No provider bills them, so
+# what one costs a month (its price spread over its life, power, space) is yours to give.
+type: kubernetes_own_node_pool
+provider: kubernetes
+references:
+  - https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/kubernetes.md
+components:
+  - id: nodes
+    unit: node-month
+    quantity: "attrs.node_count"
+    price:
+      service: Declared
+      region: global
+      filters: {usd: "${attrs.node_monthly_usd}"}

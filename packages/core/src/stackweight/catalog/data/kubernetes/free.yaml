@@ -9,6 +9,8 @@ references:
 types:
   - kubernetes_service
   - kubernetes_ingress_class
+  - kubernetes_address_pool
+  - kubernetes_kubeadm_configuration
   - kubernetes_gateway_class
   - kubernetes_http_route
   - kubernetes_config_map

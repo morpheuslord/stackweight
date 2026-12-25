@@ -124,6 +124,8 @@ def test_every_canonical_type_is_an_azurerm_type() -> None:
 
 
 OTHER_NAME: Final = {
+    # What the pods of a Kubernetes workload on AKS virtual nodes are billed as.
+    "azurerm_kubernetes_virtual_pod",
     # Older Terraform names of an Azure type that is mapped to the newer one.
     *("azurerm_app_service_plan", "azurerm_function_app", "azurerm_static_site"),
     *("azurerm_sql_database", "azurerm_sql_managed_instance"),

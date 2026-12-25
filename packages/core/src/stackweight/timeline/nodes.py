@@ -37,7 +37,10 @@ _READY: Final = {
 
 
 def with_nodes(
-    model: LoadModel, fitter: Fitter, usage: Mapping[str, Mapping[str, object]]
+    model: LoadModel,
+    fitter: Fitter,
+    usage: Mapping[str, Mapping[str, object]],
+    peak: float = 1.0,
 ) -> LoadModel:
     """Add the node pools of every cluster whose pods can be counted.
 
@@ -46,6 +49,8 @@ def with_nodes(
         fitter: The clusters of the graph.
         usage: Usage figures at average load, which decide the pods of the workloads that the
             simulation does not follow.
+        peak: The highest load as a multiple of the average. Hardware of one's own is there all
+            day, so where nobody says how many machines there are, this load decides.
     """
     where = {address: p for p, pool in enumerate(model.pools) for address in pool.members}
     for number, prepared in enumerate(fitter.clusters):
@@ -61,14 +66,16 @@ def with_nodes(
             model.gaps.append((prepared.cluster.address, "nodes", gap))
             continue
         first = len(model.pools)
-        for pool, room, count in zip(
-            prepared.pools, prepared.rooms, moment.packed.nodes, strict=True
+        most_needed = fitter.moment(number, usage, max(1.0, peak)).packed.nodes
+        for pool, room, now, most_now in zip(
+            prepared.pools, prepared.rooms, moment.packed.nodes, most_needed, strict=True
         ):
+            count = most_now if pool.steady else now
             limit = room.limit if room is not None else count
             ready = _READY.get(pool.cloud, "mig.instance_ready_s")
             group = Group(pool.address, NODE_POOL, pool.cloud)
             group.instances, group.ready_after = float(count), value_of(ready)
-            if limit > (room.start if room is not None else count):
+            if not pool.steady and limit > (room.start if room is not None else count):
                 name = "Karpenter" if pool.rules is not None else "cluster autoscaler"
                 most = float(limit) if limit < MANY_NODES else float("inf")
                 low = float(room.start) if room is not None else float(count)

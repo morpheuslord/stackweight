@@ -34,8 +34,8 @@ treats every input as hostile. This page describes the controls on `main` today.
 - **Sandboxed expressions.** CEL expressions have limits on source length, nesting and
   evaluation cost, and only an allow-listed set of functions with no I/O.
 - **Fuzzing.** Atheris fuzz targets exercise the extractor, YAML loader, expression engine,
-  Terraform parser, Ansible parser, CloudFormation, SAM and CDK parsers, and ARM and Bicep
-  parsers on every core change and weekly.
+  Terraform parser, Ansible parser, CloudFormation, SAM and CDK parsers, ARM and Bicep
+  parsers, and the readers of manifests, overlays and charts on every core change and weekly.
 - **Supply chain.** CI pins every action by commit SHA and runs Gitleaks, Semgrep,
   pip-audit, `pnpm audit`, CodeQL and OpenSSF Scorecard. New dependency versions wait 7 days before they
   are used. Commits are signed.

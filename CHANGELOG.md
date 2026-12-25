@@ -79,10 +79,18 @@ came before it are summed up in its entry.
   objects, fill in LimitRange defaults, and link Services to pods, Ingresses to Services and
   applications to the Services and databases their settings name. Values of Secrets are never
   kept.
-- Pods are packed onto the nodes of an EKS, AKS or GKE cluster by what they ask for, with each
-  cloud's published reservations and limits, DaemonSets, node selectors, taints, spread rules
+- Pods are packed onto the nodes of their cluster by what they ask for, with each service's
+  published reservations and limits, DaemonSets, node selectors, taints, spread rules
   and autoscalers. The estimate shows how full each node pool is and each workload's share of
   its cost. Nodes are counted once.
+- Each cluster is shown with the service that runs it: Amazon EKS, Azure AKS, Google GKE, or
+  self-managed. Every one has its own control plane fee, node reservations, pod limits, load
+  balancers and disks. The service comes from the cluster in the stack, from `--cluster
+  service=`, or from what the manifests give away, with the clue shown as an assumption.
+- Self-managed clusters: virtual machines whose start script runs kubeadm, k3s, RKE2 or MicroK8s
+  are read as a cluster, and `--cluster` describes one on any cloud or on your own hardware
+  (`cloud=own` with the size and monthly cost of a machine).
+- AKS virtual nodes are priced one pod at a time, and AKS Automatic adds its fee for each vCPU.
 - Load balancers and disks that a cluster creates for Services, Ingresses, Gateways and volume
   claims are priced. Pods on EKS Fargate and GKE Autopilot are priced one by one.
 - Kustomize overlays: bases, components, patches, names, labels, images, replicas, generators

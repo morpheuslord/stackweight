@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from stackweight.kubernetes.services import ServiceName
 from stackweight.pricing.money import Amount
 
 __all__ = ["ClusterFit", "PoolFit", "WaitingPods", "WorkloadFit"]
@@ -85,6 +86,8 @@ class ClusterFit(_Model):
 
     Attributes:
         address: The cluster.
+        service: Who runs it: ``eks``, ``aks``, ``gke`` or ``self-managed``.
+        cloud: The cloud its nodes are on, or ``own`` for hardware of the person's own.
         pools: Its node pools.
         workloads: Its workloads, dearest first.
         unused_usd: The nodes' cost that no workload asks for: room left over, what the
@@ -94,6 +97,8 @@ class ClusterFit(_Model):
     """
 
     address: str
+    service: ServiceName
+    cloud: str
     pools: list[PoolFit] = []
     workloads: list[WorkloadFit] = []
     unused_usd: Amount | None = None

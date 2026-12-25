@@ -114,6 +114,27 @@
     tier that holds it, even when the code declares no azurerm_managed_disk. A disk kept on
     the host itself (diff_disk_settings) is free.
   reference: https://azure.microsoft.com/en-us/pricing/details/managed-disks/
+- id: azure.aks_automatic_fee
+  title: AKS Automatic fee for the nodes
+  provider: azure
+  scope: resource
+  applies_to: [azurerm_kubernetes_cluster_node_pool]
+  when: "has(resource.attrs.automatic) && resource.attrs.automatic == true"
+  components:
+    - id: automatic_vcpu_hours
+      unit: vCPU-hour
+      quantity: "month_hours * double(spec.vcpu) * (has(resource.attrs.node_count) ? double(resource.attrs.node_count) : 1.0)"
+      filters_checked: 2026-12-25
+      price:
+        service: Azure Kubernetes Service
+        filters:
+          productName: Azure Kubernetes Service - Automatic
+          # The families of https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/overview
+          meterName: "Automatic ${resource.attrs.vm_size.matches('^[Ss]tandard_[DE]C') ? 'Confidential Compute' : resource.attrs.vm_size.matches('^[Ss]tandard_F') ? 'Compute Optimized' : resource.attrs.vm_size.matches('^[Ss]tandard_[EM]') ? 'Memory Optimized' : resource.attrs.vm_size.matches('^[Ss]tandard_L') ? 'Storage Optimized' : resource.attrs.vm_size.matches('^[Ss]tandard_N') ? 'GPU Accelerated' : resource.attrs.vm_size.matches('^[Ss]tandard_H') ? 'High Performance Compute' : 'General Purpose'}"
+  explanation: >-
+    AKS Automatic starts and patches the nodes for you, and charges a fee an hour for each of
+    their vCPUs on top of the price of the virtual machine.
+  reference: https://azure.microsoft.com/en-us/pricing/details/kubernetes-service/
 - id: azure.lb_overage_rules
   title: Load balancer rules beyond the first five
   provider: azure

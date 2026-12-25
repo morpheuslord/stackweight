@@ -205,8 +205,8 @@ def test_no_price_values_in_catalog_files() -> None:
         if path.name == "plans.yaml":
             continue
         text = path.read_text(encoding="utf-8")
-        # ``usd: "${attrs...}"`` passes on a price from the definitions; it holds none.
-        text = re.sub(r'\{usd: "\$\{attrs\.declared_price\.\w+\}"\}', "", text)
+        # ``usd: "${attrs...}"`` passes on a price that a person gave; it holds none.
+        text = re.sub(r'\{usd: "\$\{attrs\.(?:declared_price\.\w+|node_monthly_usd)\}"\}', "", text)
         assert not re.search(r"\$\s*\d|usd\w*[\"']?\s*:|\d\s*usd", text, re.IGNORECASE), path
 
 
