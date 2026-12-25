@@ -6,8 +6,9 @@ Addressing rule for stacks with more than one root:
   With several Terraform roots, every address gets the root's path relative to the stack
   and a colon in front (``envs/prod:aws_instance.api[0]``); a root at the top of the stack
   is written ``.``.
-- Ansible addresses always start with ``ansible.``. With several Ansible roots, the root's
-  path and a colon follow that prefix (``ansible.deploy/aws:site.create_vpc.aws_vpc``).
+- Addresses of every other framework start with its name (``ansible.``,
+  ``cloudformation.``). With several roots of one framework, the root's path and a colon
+  follow that prefix (``ansible.deploy/aws:site.create_vpc.aws_vpc``).
 
 So addresses never collide, whatever mix of roots a stack holds. Edges and unknown records
 are renamed the same way.
@@ -21,10 +22,12 @@ is skipped with a warning.
 from __future__ import annotations
 
 import functools
+import importlib
 from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from types import MappingProxyType
+from typing import Final
 
 from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import DataSourceAssumption
@@ -33,6 +36,7 @@ from stackweight.ingest.inventory import StackInventory, detect_stack
 from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import (
     SCHEMA_VERSION,
+    Framework,
     InventoryStats,
     ParsedStack,
     StackWarning,
@@ -47,6 +51,21 @@ from stackweight.version import __version__
 
 ANSIBLE_PREFIX = "ansible."
 """Every Ansible address starts with this."""
+
+FRAMEWORK_PARSERS: Final[Mapping[Framework, str]] = {}
+"""Where the parser class of each framework besides Terraform and Ansible is, as
+``module:Class``. A module is imported when a stack first needs it."""
+
+FRAMEWORK_LABELS: Final[Mapping[Framework, str]] = {
+    "terraform": "Terraform",
+    "ansible": "Ansible",
+    "cloudformation": "CloudFormation",
+    "cdk": "CDK",
+    "arm": "Azure ARM",
+    "bicep": "Bicep",
+    "kubernetes": "Kubernetes",
+}
+"""The name people see for each framework."""
 
 _SKIP_MESSAGES = {
     "symlink": "link not extracted",
@@ -71,6 +90,7 @@ class StackParser:
         parse_ansible: bool = True,
         clock: Callable[[], datetime] = _utc_now,
         catalog_assumptions: Mapping[str, DataSourceAssumption] | None = None,
+        parsers: Mapping[Framework, RootParser] | None = None,
     ) -> None:
         """Create a registry.
 
@@ -84,6 +104,7 @@ class StackParser:
             clock: Returns the scan time used for ``created_at``.
             catalog_assumptions: Data source assumptions for the default Terraform parser;
                 the built-in catalog's when not given.
+            parsers: Parsers for the other frameworks, in place of the built-in ones.
         """
         self.clock = clock
         if terraform is None:
@@ -93,11 +114,12 @@ class StackParser:
             terraform = TerraformParser(clock=clock, catalog_assumptions=assumptions)
         self.terraform = terraform
         self.ansible = (ansible or AnsibleParser(clock=clock)) if parse_ansible else None
+        self._parsers: dict[Framework, RootParser] = dict(parsers or {})
 
     def parse(
         self, root: Path, options: ParseOptions, *, allow_external_var_files: bool = False
     ) -> ParsedStack:
-        """Parse every Terraform and Ansible root under ``root`` into one ``ParsedStack``.
+        """Parse every root of every framework under ``root`` into one ``ParsedStack``.
 
         Args:
             root: The stack directory, such as an extraction root.
@@ -110,14 +132,14 @@ class StackParser:
             The merged stack.
 
         Raises:
-            StackNotFound: ``root`` holds neither Terraform nor Ansible files.
+            StackNotFound: ``root`` holds no file of a framework this version reads.
             NotADirectoryError: ``root`` is not a directory.
         """
         created_at = self.clock()
         base = root.resolve()
         inventory = detect_stack(base)
         if inventory.kind == "empty":
-            msg = f"no Terraform or Ansible files found in {root}"
+            msg = f"no infrastructure code found in {root}: looked for {_known_frameworks()}"
             raise StackNotFound(msg)
         warnings: list[StackWarning] = []
         parts: list[RootParse] = []
@@ -133,6 +155,9 @@ class StackParser:
                 )
             parts.append(part)
         parts.extend(self._ansible_parts(base, inventory, options, warnings))
+        for framework, roots in inventory.roots.items():
+            if framework not in ("terraform", "ansible"):
+                parts.extend(self._framework_parts(framework, base, roots, options))
         return _merge(inventory, parts, warnings, created_at)
 
     def _ansible_parts(
@@ -158,6 +183,24 @@ class StackParser:
                 infix = f"{ANSIBLE_PREFIX}{an_root.as_posix()}:"
                 part = RootParse(_rename(part.stack, _infixer(infix)), part.files_parsed)
             yield part
+
+    def _framework_parts(
+        self, framework: Framework, base: Path, roots: list[Path], options: ParseOptions
+    ) -> Iterable[RootParse]:
+        parser = self._parsers.get(framework)
+        if parser is None:
+            module, _, name = FRAMEWORK_PARSERS[framework].partition(":")
+            parser = getattr(importlib.import_module(module), name)(clock=self.clock)
+            self._parsers[framework] = parser
+        for root in roots:
+            part = parser.parse_root_with_files(base / root, base, options)
+            infix = f"{framework}." if len(roots) == 1 else f"{framework}.{root.as_posix()}:"
+            yield RootParse(_rename(part.stack, _prefixer(infix)), part.files_parsed)
+
+
+def _known_frameworks() -> str:
+    names = [FRAMEWORK_LABELS[f] for f in ("terraform", "ansible", *FRAMEWORK_PARSERS)]
+    return ", ".join(names)
 
 
 @functools.cache
@@ -295,6 +338,7 @@ def _merge(
         schema_version=SCHEMA_VERSION,
         tool_version=__version__,
         stack_kind=kind,
+        frameworks=list(inventory.roots),
         created_at=created_at,
         resources=sorted(resources, key=lambda r: r.address),
         edges=[edges[k] for k in sorted(edges)],

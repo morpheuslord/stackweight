@@ -39,6 +39,7 @@ import { useProject, useScans } from "@/lib/api/hooks/projects";
 import { useUnknowns } from "@/lib/api/hooks/scans";
 import { useCommands, useRegisterCommands, type Command } from "@/lib/commands";
 import { cn } from "@/lib/cn";
+import { STACK_KIND_LABELS } from "@/lib/stack-kinds";
 import { CommandPalette } from "./CommandPalette";
 import { SessionGate } from "./SessionGate";
 import { UserMenu } from "./UserMenu";
@@ -292,7 +293,7 @@ function ScanCrumb({ org, project, scan }: { org: string; project: string; scan:
       </span>
       {s ? (
         <span className="crumb-pill">
-          {s.stack_kind}
+          {STACK_KIND_LABELS[s.stack_kind]}
           {s.resource_count !== null ? ` · ${String(s.resource_count)} resources` : ""}
         </span>
       ) : null}

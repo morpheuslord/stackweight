@@ -1,4 +1,4 @@
-"""Stack kind detection: find the Terraform and Ansible roots in a directory tree.
+"""Stack kind detection: find the roots of every framework in a directory tree.
 
 Detection reads files but never runs anything. Terraform module calls are found with a light
 scan for local ``source`` paths; full parsing happens in the Terraform parser. Symbolic links
@@ -16,6 +16,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from stackweight.ingest.finders import FINDERS, Tree
+from stackweight.models.parsed_stack import Framework
 from stackweight.yamlsafe import MAX_YAML_BYTES, YamlLoadError, load_yaml
 
 _SKIPPED_DIRS = frozenset({".git", ".hg", ".svn"})
@@ -27,14 +29,17 @@ _VAULT_HEADER = "$ANSIBLE_VAULT"
 # `source = "./x"` in HCL or `"source": "./x"` in JSON, for local paths only.
 _LOCAL_SOURCE = re.compile(r'(?:\bsource\s*=|"source"\s*:)\s*"(\.{1,2}(?:[/\\][^"\n]*)?)"')
 
-type StackKind = Literal["terraform", "ansible", "mixed", "empty"]
+type StackKind = Framework | Literal["mixed", "empty"]
 
 
 class StackInventory(BaseModel):
     """What a directory tree holds.
 
     Attributes:
-        kind: ``terraform``, ``ansible``, ``mixed`` (both) or ``empty`` (neither).
+        kind: The framework, ``mixed`` for more than one or ``empty`` for none.
+        roots: Where each framework found has its roots, relative to the scanned root and
+            sorted. A root is a directory, or a file for frameworks whose unit is a template
+            (CloudFormation, ARM, Bicep).
         terraform_roots: Directories with Terraform files that no other Terraform directory
             calls as a local module, relative to the scanned root and sorted. Directories
             under ``.terraform`` (downloaded modules) are never roots.
@@ -46,9 +51,18 @@ class StackInventory(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     kind: StackKind
-    terraform_roots: list[Path]
-    ansible_roots: list[Path]
+    roots: dict[Framework, list[Path]]
     files_total: int
+
+    @property
+    def terraform_roots(self) -> list[Path]:
+        """The Terraform root modules."""
+        return self.roots.get("terraform", [])
+
+    @property
+    def ansible_roots(self) -> list[Path]:
+        """The Ansible roots."""
+        return self.roots.get("ansible", [])
 
 
 def detect_stack(root: Path) -> StackInventory:
@@ -58,7 +72,7 @@ def detect_stack(root: Path) -> StackInventory:
         root: The directory to scan, such as an extraction root or a local checkout.
 
     Returns:
-        The stack kind, its Terraform and Ansible roots, and the file count.
+        The stack kind, the roots of each framework, and the file count.
 
     Raises:
         NotADirectoryError: ``root`` is not a directory.
@@ -70,8 +84,10 @@ def detect_stack(root: Path) -> StackInventory:
     terraform: dict[Path, list[Path]] = {}
     ansible: set[Path] = set()
     files_total = 0
+    tree = Tree(base)
     for directory, files in _walk(base):
         files_total += len(files)
+        tree.add(directory, files)
         rel = directory.relative_to(base)
         downloaded = _DOWNLOADED_MODULES in rel.parts
         for path in files:
@@ -80,14 +96,14 @@ def detect_stack(root: Path) -> StackInventory:
                 terraform.setdefault(rel, []).append(path)
             elif name == "ansible.cfg" or (name.endswith(_YAML_SUFFIXES) and _is_playbook(path)):
                 ansible.add(rel)
-    terraform_roots = _terraform_roots(base, terraform)
-    ansible_roots = _outermost(ansible)
-    return StackInventory(
-        kind=_kind(bool(terraform_roots), bool(ansible_roots)),
-        terraform_roots=terraform_roots,
-        ansible_roots=ansible_roots,
-        files_total=files_total,
-    )
+    roots: dict[Framework, list[Path]] = {
+        "terraform": _terraform_roots(base, terraform),
+        "ansible": _outermost(ansible),
+    }
+    for framework, finder in FINDERS:
+        roots[framework] = sorted(finder(tree), key=Path.as_posix)
+    roots = {name: found for name, found in roots.items() if found}
+    return StackInventory(kind=_kind(list(roots)), roots=roots, files_total=files_total)
 
 
 def _walk(base: Path) -> Iterable[tuple[Path, list[Path]]]:
@@ -161,11 +177,7 @@ def _outermost(dirs: set[Path]) -> list[Path]:
     return sorted(kept, key=Path.as_posix)
 
 
-def _kind(has_terraform: bool, has_ansible: bool) -> StackKind:
-    if has_terraform and has_ansible:
-        return "mixed"
-    if has_terraform:
-        return "terraform"
-    if has_ansible:
-        return "ansible"
-    return "empty"
+def _kind(frameworks: list[Framework]) -> StackKind:
+    if not frameworks:
+        return "empty"
+    return frameworks[0] if len(frameworks) == 1 else "mixed"

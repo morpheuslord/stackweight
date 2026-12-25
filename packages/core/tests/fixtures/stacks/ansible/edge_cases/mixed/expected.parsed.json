@@ -1,6 +1,10 @@
 {
   "created_at": "2026-12-01T00:00:00Z",
   "edges": [],
+  "frameworks": [
+    "terraform",
+    "ansible"
+  ],
   "inventory": {
     "config_tasks": 0,
     "files_parsed": 2,
@@ -250,7 +254,7 @@
       "type": "aws_sqs_queue"
     }
   ],
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "stack_kind": "mixed",
   "tool_version": "test",
   "unknowns": [],

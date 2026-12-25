@@ -35,7 +35,21 @@ from stackweight.errors import StackweightError
 from stackweight.ingest.limits import DEFAULT_ARCHIVE_LIMITS, ArchiveLimits
 
 ALLOWED_SUFFIXES: frozenset[str] = frozenset(
-    {".tf", ".tf.json", ".tfvars", ".tfvars.json", ".yml", ".yaml", ".json", ".ini", ".cfg"}
+    {
+        ".tf",
+        ".tf.json",
+        ".tfvars",
+        ".tfvars.json",
+        ".yml",
+        ".yaml",
+        ".json",
+        ".ini",
+        ".cfg",
+        ".template",
+        ".bicep",
+        ".bicepparam",
+        ".tpl",
+    }
 )
 """File name endings the parsers read. Matched case-insensitively."""
 

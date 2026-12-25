@@ -8,9 +8,10 @@ never contains file contents.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `schema_version` | `"1.0"` | Format version |
+| `schema_version` | `"1.1"` | Format version. `"1.0"` is still read: it has no `frameworks` |
 | `tool_version` | string | Stackweight version that produced it |
-| `stack_kind` | `terraform`, `ansible` or `mixed` | What was parsed |
+| `stack_kind` | `terraform`, `ansible`, `cloudformation`, `cdk`, `arm`, `bicep`, `kubernetes` or `mixed` | What was parsed; `mixed` is more than one format |
+| `frameworks` | list of the formats above | Every format found in the stack |
 | `created_at` | UTC timestamp | When it was produced |
 | `resources` | list of Resource | Every resource instance |
 | `edges` | list of Edge | Relationships between resources |

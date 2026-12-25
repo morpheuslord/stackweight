@@ -323,6 +323,7 @@ class _Run:
             schema_version=SCHEMA_VERSION,
             tool_version=__version__,
             stack_kind="ansible",
+            frameworks=["ansible"],
             created_at=created_at,
             resources=resources,
             edges=edges,

@@ -25,9 +25,7 @@ def paths(*items: str) -> list[Path]:
 
 def test_detects_terraform_root(tmp_path: Path) -> None:
     inv = detect_stack(tree(tmp_path, {"main.tf": 'resource "aws_instance" "a" {}\n'}))
-    assert inv == StackInventory(
-        kind="terraform", terraform_roots=paths("."), ansible_roots=[], files_total=1
-    )
+    assert inv == StackInventory(kind="terraform", roots={"terraform": paths(".")}, files_total=1)
 
 
 def test_tf_json_root(tmp_path: Path) -> None:
@@ -136,9 +134,7 @@ def test_detects_ansible_playbook(tmp_path: Path) -> None:
         },
     )
     inv = detect_stack(tmp_path)
-    assert inv == StackInventory(
-        kind="ansible", terraform_roots=[], ansible_roots=paths("deploy"), files_total=3
-    )
+    assert inv == StackInventory(kind="ansible", roots={"ansible": paths("deploy")}, files_total=3)
 
 
 def test_ansible_cfg_marks_root(tmp_path: Path) -> None:
@@ -191,8 +187,7 @@ def test_detects_mixed(tmp_path: Path) -> None:
     tree(tmp_path, {"terraform/main.tf": "", "ansible/site.yml": PLAYBOOK, "README.md": "x"})
     assert detect_stack(tmp_path) == StackInventory(
         kind="mixed",
-        terraform_roots=paths("terraform"),
-        ansible_roots=paths("ansible"),
+        roots={"terraform": paths("terraform"), "ansible": paths("ansible")},
         files_total=3,
     )
 
@@ -203,9 +198,7 @@ def test_same_directory_can_be_both(tmp_path: Path) -> None:
 
 
 def test_empty_archive_is_empty_kind(tmp_path: Path) -> None:
-    assert detect_stack(tmp_path) == StackInventory(
-        kind="empty", terraform_roots=[], ansible_roots=[], files_total=0
-    )
+    assert detect_stack(tmp_path) == StackInventory(kind="empty", roots={}, files_total=0)
 
 
 def test_unrelated_files_are_counted_only(tmp_path: Path) -> None:
@@ -227,7 +220,7 @@ def test_symlinks_are_not_followed(tmp_path: Path) -> None:
     (root / "site.yml").symlink_to(outside / "site.yml")
     inv = detect_stack(root)
     assert inv == StackInventory(
-        kind="terraform", terraform_roots=paths("real"), ansible_roots=[], files_total=1
+        kind="terraform", roots={"terraform": paths("real")}, files_total=1
     )
 
 
@@ -251,8 +244,7 @@ def test_detects_stack_in_extracted_upload(tmp_path: Path) -> None:
     inv = detect_stack(result.root)
     assert inv == StackInventory(
         kind="mixed",
-        terraform_roots=paths("repo/infra"),
-        ansible_roots=paths("repo/ops"),
+        roots={"terraform": paths("repo/infra"), "ansible": paths("repo/ops")},
         files_total=4,
     )
     assert result.files_total == 5

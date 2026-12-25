@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from typing import Literal
+from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -12,7 +12,19 @@ from stackweight.models.graph import Edge
 from stackweight.models.resource import Resource
 from stackweight.models.values import Origin
 
-SCHEMA_VERSION: Literal["1.0"] = "1.0"
+SCHEMA_VERSION: Final = "1.1"
+"""The version this release writes. 1.1 added ``frameworks`` and the newer stack kinds."""
+
+type SchemaVersion = Literal["1.0", "1.1"]
+"""Every version this release reads."""
+
+SCHEMA_VERSIONS: Final = ("1.0", "1.1")
+"""The versions of :data:`SchemaVersion`."""
+
+type Framework = Literal[
+    "terraform", "ansible", "cloudformation", "cdk", "arm", "bicep", "kubernetes"
+]
+"""An infrastructure format the parsers read."""
 
 
 class UnknownRecord(BaseModel):
@@ -55,13 +67,18 @@ class StackWarning(BaseModel):
 
 
 class ParsedStack(BaseModel):
-    """The canonical graph of one stack: resources, edges, unknowns and warnings."""
+    """The canonical graph of one stack: resources, edges, unknowns and warnings.
+
+    ``stack_kind`` is the framework, or ``mixed`` for more than one; ``frameworks`` names them
+    all. A document of schema version 1.0 has no ``frameworks``.
+    """
 
     model_config = ConfigDict(extra="forbid", serialize_by_alias=True)
 
-    schema_version: Literal["1.0"]
+    schema_version: SchemaVersion
     tool_version: str
-    stack_kind: Literal["terraform", "ansible", "mixed"]
+    stack_kind: Framework | Literal["mixed"]
+    frameworks: list[Framework] = Field(default_factory=list)
     created_at: datetime
     resources: list[Resource]
     edges: list[Edge]

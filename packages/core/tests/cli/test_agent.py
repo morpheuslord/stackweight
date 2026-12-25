@@ -271,7 +271,7 @@ def test_submit_sends_gzip_with_plain_headers(tmp_path: Path) -> None:
     assert request.headers["Authorization"] == f"Bearer {KEY}"
     assert request.headers["Content-Type"] == "application/gzip"
     body = json.loads(gzip.decompress(request.content))
-    assert ParsedStack.model_validate(body).schema_version == "1.0"
+    assert ParsedStack.model_validate(body).schema_version == "1.1"
     assert result.scan_id == SCAN
     assert result.scan_url == f"{URL}/api/v1/scans/{SCAN}"
     assert result.web_url == WEB

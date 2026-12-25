@@ -90,6 +90,18 @@
       "title": "EdgeKind",
       "type": "string"
     },
+    "Framework": {
+      "enum": [
+        "terraform",
+        "ansible",
+        "cloudformation",
+        "cdk",
+        "arm",
+        "bicep",
+        "kubernetes"
+      ],
+      "type": "string"
+    },
     "InventoryStats": {
       "additionalProperties": false,
       "description": "File counts for the scanned stack.",
@@ -294,6 +306,13 @@
       "title": "Resource",
       "type": "object"
     },
+    "SchemaVersion": {
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
+      "type": "string"
+    },
     "Source": {
       "description": "Where an attribute's value came from.",
       "enum": [
@@ -408,7 +427,7 @@
   "$id": "https://github.com/morpheuslord/stackweight/schemas/parsed_stack.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Stackweight ParsedStack, schema version 1.0.",
+  "description": "Stackweight ParsedStack, schema version 1.1.",
   "properties": {
     "created_at": {
       "format": "date-time",
@@ -422,6 +441,13 @@
       "title": "Edges",
       "type": "array"
     },
+    "frameworks": {
+      "items": {
+        "$ref": "#/$defs/Framework"
+      },
+      "title": "Frameworks",
+      "type": "array"
+    },
     "inventory": {
       "$ref": "#/$defs/InventoryStats"
     },
@@ -433,18 +459,19 @@
       "type": "array"
     },
     "schema_version": {
-      "const": "1.0",
-      "title": "Schema Version",
-      "type": "string"
+      "$ref": "#/$defs/SchemaVersion"
     },
     "stack_kind": {
-      "enum": [
-        "terraform",
-        "ansible",
-        "mixed"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Framework"
+        },
+        {
+          "const": "mixed",
+          "type": "string"
+        }
       ],
-      "title": "Stack Kind",
-      "type": "string"
+      "title": "Stack Kind"
     },
     "tool_version": {
       "title": "Tool Version",

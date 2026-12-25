@@ -410,6 +410,9 @@
       "to": "aws_vpc.main"
     }
   ],
+  "frameworks": [
+    "terraform"
+  ],
   "inventory": {
     "config_tasks": 0,
     "files_parsed": 7,
@@ -4313,7 +4316,7 @@
       "type": "aws_vpc"
     }
   ],
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "stack_kind": "terraform",
   "tool_version": "test",
   "unknowns": [],

@@ -14,6 +14,9 @@
       "to": "data.aws_availability_zones.available"
     }
   ],
+  "frameworks": [
+    "terraform"
+  ],
   "inventory": {
     "config_tasks": 0,
     "files_parsed": 1,
@@ -261,7 +264,7 @@
       "type": "aws_caller_identity"
     }
   ],
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "stack_kind": "terraform",
   "tool_version": "test",
   "unknowns": [

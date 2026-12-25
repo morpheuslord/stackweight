@@ -35,6 +35,7 @@ import type {
   UnpricedNote,
 } from "./types";
 import { toLoad } from "./load-adapter";
+import { STACK_KIND_LABELS } from "@/lib/stack-kinds";
 
 export { emptyLoad, toLoad, toSweep } from "./load-adapter";
 
@@ -82,7 +83,7 @@ function placement(p: ServerResource["placement"]): Placement {
 }
 
 function stackKind(value: string | null | undefined): StackKind {
-  return value === "ansible" || value === "mixed" ? value : "terraform";
+  return value && value in STACK_KIND_LABELS ? (value as StackKind) : "terraform";
 }
 
 /**

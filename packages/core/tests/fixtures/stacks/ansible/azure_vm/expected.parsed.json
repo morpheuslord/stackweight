@@ -92,6 +92,9 @@
       "to": "ansible.site.web_security_group.azurerm_network_security_group"
     }
   ],
+  "frameworks": [
+    "ansible"
+  ],
   "inventory": {
     "config_tasks": 0,
     "files_parsed": 3,
@@ -1027,7 +1030,7 @@
       "type": "azurerm_subnet"
     }
   ],
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "stack_kind": "ansible",
   "tool_version": "test",
   "unknowns": [],

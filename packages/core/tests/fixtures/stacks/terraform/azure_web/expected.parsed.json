@@ -170,6 +170,9 @@
       "to": "azurerm_resource_group.main"
     }
   ],
+  "frameworks": [
+    "terraform"
+  ],
   "inventory": {
     "config_tasks": 0,
     "files_parsed": 4,
@@ -1452,7 +1455,7 @@
       "type": "azurerm_virtual_network"
     }
   ],
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "stack_kind": "terraform",
   "tool_version": "test",
   "unknowns": [

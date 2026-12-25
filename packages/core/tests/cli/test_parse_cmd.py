@@ -47,7 +47,7 @@ def test_cli_writes_parsed_stack(tmp_path: Path) -> None:
     assert stack.stack_kind == "terraform"
     assert "aws_instance.api[0]" in {res.address for res in stack.resources}
     assert f"wrote {out}" in r.stdout
-    assert json.loads(out.read_text())["schema_version"] == "1.0"
+    assert json.loads(out.read_text())["schema_version"] == "1.1"
 
 
 def test_cli_accepts_zip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -79,7 +79,7 @@ def test_cli_cleans_up_when_parsing_fails(tmp_path: Path, monkeypatch: pytest.Mo
     monkeypatch.setattr(tempfile, "tempdir", str(scratch))
     r = run(str(archive), "--out", str(tmp_path / "out.json"))
     assert r.exit_code == 1
-    assert "no Terraform or Ansible files found" in r.stderr
+    assert "no infrastructure code found" in r.stderr
     assert list(scratch.iterdir()) == []
     assert not (tmp_path / "out.json").exists()
 

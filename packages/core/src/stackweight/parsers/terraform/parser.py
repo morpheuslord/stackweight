@@ -126,6 +126,7 @@ class TerraformParser:
             schema_version=SCHEMA_VERSION,
             tool_version=__version__,
             stack_kind="terraform",
+            frameworks=["terraform"],
             created_at=scan_time,
             resources=resources,
             edges=edges,

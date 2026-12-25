@@ -248,6 +248,9 @@
       "to": "ansible.site.private_route_table.aws_route_table"
     }
   ],
+  "frameworks": [
+    "ansible"
+  ],
   "inventory": {
     "config_tasks": 3,
     "files_parsed": 11,
@@ -2881,7 +2884,7 @@
       "type": "aws_route_table_association"
     }
   ],
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "stack_kind": "ansible",
   "tool_version": "test",
   "unknowns": [

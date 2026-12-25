@@ -104,7 +104,8 @@ environment with no lookups.
 | `--extra-var KEY=VALUE` | no | Ansible extra var that wins over every other Ansible variable. Values are read the same way as `--var` |
 
 Every Terraform root and every Ansible root in the stack is parsed and merged into one
-graph. `stack_kind` is `terraform`, `ansible` or `mixed`. Addresses never collide:
+graph. `stack_kind` is the format that was read (`terraform`, `ansible` and so on), or `mixed` for
+more than one, and `frameworks` lists them all. Addresses never collide:
 
 - a stack with one Terraform root keeps Terraform's addresses (`aws_instance.api[0]`);
   with several roots each address starts with the root's path and a colon

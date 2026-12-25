@@ -1,6 +1,9 @@
 {
   "created_at": "2026-12-01T00:00:00Z",
   "edges": [],
+  "frameworks": [
+    "terraform"
+  ],
   "inventory": {
     "config_tasks": 0,
     "files_parsed": 1,
@@ -62,7 +65,7 @@
       "type": "aws_s3_bucket"
     }
   ],
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "stack_kind": "terraform",
   "tool_version": "test",
   "unknowns": [

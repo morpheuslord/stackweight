@@ -12,7 +12,7 @@ from typing import Literal
 from pydantic import ValidationError
 
 from stackweight.ingest.archive import ArchiveRejected
-from stackweight.models.parsed_stack import SCHEMA_VERSION, ParsedStack
+from stackweight.models.parsed_stack import SCHEMA_VERSIONS, ParsedStack
 from stackweight_server.db.models import Organisation, Project, Scan
 from stackweight_server.db.models.enums import ScanSource, ScanStatus
 from stackweight_server.ingest.bodies import (
@@ -115,8 +115,8 @@ def parse_agent_payload(raw: bytes) -> ParsedStack:
             ) from exc
         if any(tuple(e["loc"]) == ("schema_version",) for e in errors):
             raise UnprocessableProblem(
-                f"The schema version is missing or not supported; send {SCHEMA_VERSION}.",
-                extra={"code": "unsupported_schema_version", "supported": [SCHEMA_VERSION]},
+                "The schema version is missing or not supported; send 1.0 or 1.1.",
+                extra={"code": "unsupported_schema_version", "supported": list(SCHEMA_VERSIONS)},
             ) from exc
         raise _schema_errors(exc) from exc
 

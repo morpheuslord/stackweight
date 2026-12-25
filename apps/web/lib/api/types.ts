@@ -92,7 +92,10 @@ export interface ParsedStack {
   unknowns: UnknownRecord[];
 }
 
-export type StackKind = "terraform" | "ansible" | "mixed";
+export type Framework =
+  "terraform" | "ansible" | "cloudformation" | "cdk" | "arm" | "bicep" | "kubernetes";
+
+export type StackKind = Framework | "mixed";
 
 /* ---------- Graph view (GET /scans/{scan_id}/graph) ---------- */
 

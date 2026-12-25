@@ -107,7 +107,7 @@ def test_shared_module_file_counts_once(tmp_path: Path) -> None:
 
 def test_empty_stack_raises(tmp_path: Path) -> None:
     write(tmp_path / "README.md", "nothing")
-    with pytest.raises(StackNotFound, match="no Terraform or Ansible"):
+    with pytest.raises(StackNotFound, match="no infrastructure code found"):
         parse_stack(tmp_path, ParseOptions())
 
 

@@ -141,7 +141,7 @@ and deletes the archive afterwards unless the project keeps uploads.
 **Agent submissions.** The body is a `ParsedStack` document compressed with gzip. Both the
 compressed size and the decompressed size are limited while reading. The document must
 match the published schema exactly (unknown fields give 422) and have `schema_version`
-`1.0`. Resource types the catalog does not know are kept for the diagram, listed as
+`1.0` or `1.1`. Resource types the catalog does not know are kept for the diagram, listed as
 `unknown_type` warnings and never priced. Each key may submit
 `AGENT_SUBMISSIONS_PER_HOUR` scans per hour.
 

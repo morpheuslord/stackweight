@@ -176,6 +176,9 @@
       "to": "ansible.site.api_target_group.aws_lb_target_group"
     }
   ],
+  "frameworks": [
+    "ansible"
+  ],
   "inventory": {
     "config_tasks": 0,
     "files_parsed": 7,
@@ -2090,7 +2093,7 @@
       "type": "aws_vpc"
     }
   ],
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "stack_kind": "ansible",
   "tool_version": "test",
   "unknowns": [],

@@ -56,6 +56,9 @@
       "to": "google_service_networking_connection.sql"
     }
   ],
+  "frameworks": [
+    "terraform"
+  ],
   "inventory": {
     "config_tasks": 0,
     "files_parsed": 4,
@@ -884,7 +887,7 @@
       "type": "google_storage_bucket"
     }
   ],
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "stack_kind": "terraform",
   "tool_version": "test",
   "unknowns": [],

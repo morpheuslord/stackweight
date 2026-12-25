@@ -13,6 +13,10 @@ const SUFFIXES = [
   ".json",
   ".ini",
   ".cfg",
+  ".template",
+  ".bicep",
+  ".bicepparam",
+  ".tpl",
 ];
 const EXTENSIONLESS_DIRS = new Set(["inventory", "group_vars", "host_vars"]);
 const MAX_PATH = 400;
@@ -35,7 +39,7 @@ export function sourcePathProblem(path: string): string | null {
   const inVarsDir =
     !name.includes(".") && parts.slice(0, -1).some((p) => EXTENSIONLESS_DIRS.has(p));
   if (!known && !inVarsDir)
-    return "The parsers read .tf, .tfvars, .yml, .yaml, .json, .ini and .cfg files, and files under inventory, group_vars or host_vars.";
+    return "The parsers read .tf, .tfvars, .yml, .yaml, .json, .template, .bicep, .bicepparam, .tpl, .ini and .cfg files, and files under inventory, group_vars or host_vars.";
   return null;
 }
 

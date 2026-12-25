@@ -9,6 +9,11 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+### Changed
+
+- The parsed stack format is 1.1: it names every format found in a stack in `frameworks`, and
+  `stack_kind` can be any format Stackweight reads. Documents in format 1.0 are still accepted.
+
 ## [1.0.1] - 2026-12-24
 
 Maps the app from the client to the last service it calls: Cloudflare, Vercel, hosted databases,

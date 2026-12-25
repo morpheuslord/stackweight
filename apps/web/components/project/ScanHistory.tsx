@@ -7,6 +7,7 @@ import { bottleneckBand } from "@/components/projects/ProjectTable";
 import { BandSwatch } from "@/components/ui/BandSwatch";
 import type { Project, ScanSummary } from "@/lib/api/types";
 import { costTotal, money, percent } from "@/lib/format";
+import { STACK_KIND_LABELS } from "@/lib/stack-kinds";
 import { ScanMenu } from "./ScanActions";
 import { CompareScansDialog } from "./CompareScans";
 
@@ -163,7 +164,7 @@ export function ScanHistory({
                     )}
                     <span className="mono block text-[11.5px] text-ink-3">
                       {s.name ? `#${String(s.number)} · ` : ""}
-                      {s.stack_kind}
+                      {STACK_KIND_LABELS[s.stack_kind]}
                       {s.id === baselineId ? (
                         <>
                           {" · "}
