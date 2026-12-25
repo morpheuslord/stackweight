@@ -1,7 +1,22 @@
 # Command-line reference
 
-The `stackweight` command is installed with the `stackweight` Python package. This page
-lists every command available in the current version.
+The `stackweight` command is installed with the `stackweight` Python package
+([install it](../getting-started/install.md)). This page lists every command available in the
+current version, with its options and exit codes. The guides show how to use them:
+
+| To | Command | Guide |
+| --- | --- | --- |
+| Check that a stack can be read | [`parse`](#stackweight-parse) | The guide of its format, such as [Terraform](../getting-started/terraform.md) |
+| Get prices | [`prices fetch`](#stackweight-prices-fetch), [`import`](#stackweight-prices-import), [`verify`](#stackweight-prices-verify), [`check-pages`](#stackweight-prices-check-pages) | [Price snapshots](../getting-started/estimate.md#price-snapshots) |
+| Know what a stack costs | [`estimate`](#stackweight-estimate) | [Estimate monthly cost](../getting-started/estimate.md) |
+| Know what it costs and holds under a load | [`evaluate`](#stackweight-evaluate) | [Evaluate load and bottlenecks](../getting-started/load.md) |
+| See response times, limits and what a spike does | [`load`](#stackweight-load) | [Load over time](../getting-started/load.md#load-over-time) |
+| See what a change does | [`compare`](#stackweight-compare) | [Compare two versions](../getting-started/compare.md) |
+| See who can reach what | [`access`](#stackweight-access) | [Map everything outside the stack](../getting-started/outside-services.md#see-who-can-reach-what) |
+| Send a stack to a server without its files | [`agent`](#stackweight-agent-login) | [Scan with the agent](../getting-started/agent.md) |
+| Work on Stackweight itself | [`schema`](#stackweight-schema-export-path), [`catalog`](#stackweight-catalog-validate), [`benchmarks`](#stackweight-benchmarks-validate) | [Contributing to the catalog](../catalog/CONTRIBUTING-CATALOG.md) |
+
+Each command also prints its options with `--help`.
 
 ## `stackweight`
 
@@ -14,7 +29,7 @@ stackweight [--version] [--help] COMMAND [ARGS]...
 | `--version` | Prints `stackweight <version>` and exits with code 0 |
 | `--help` | Prints usage and exits with code 0 |
 
-Running `stackweight` with no command prints usage.
+Running `stackweight` with no command prints usage and exits with code 2.
 
 ## `stackweight schema export PATH`
 
@@ -23,7 +38,7 @@ Writes the `ParsedStack` JSON Schema (draft 2020-12, generated from the Pydantic
 
 | Argument | Required | Meaning |
 |---|---|---|
-| `PATH` | yes | File to write. Parent directories must exist; an existing file is replaced. |
+| `PATH` | yes | File to write. Parent directories are created; an existing file is replaced |
 
 Output: the schema as JSON, and the line `wrote PATH` on standard output. Exit code 0 on
 success.
@@ -60,9 +75,9 @@ mapping or is listed in `manual_usage_keys.yaml`.
 |---|---|
 | `--dir DIRECTORY` | Check this catalog directory instead of the one shipped with the package |
 
-Output: `catalog is valid: ...` with counts, and exit code 0. Otherwise one line per problem
-on standard error, as `PATH: MESSAGE` with `PATH` relative to the catalog directory, and
-exit code 1.
+Output: `catalog is valid:` with the number of cost models, free types and rules, and exit code 0.
+Otherwise one line per problem on standard error, as `PATH: MESSAGE` with `PATH` relative to the
+catalog directory, and exit code 1.
 
 ## `stackweight catalog coverage`
 
@@ -149,7 +164,13 @@ vault-encrypted files, unmapped cloud modules and types, and skipped archive ent
 var can fill are marked `fillable`.
 
 Output: the JSON file, and a line such as
-`wrote out.json: 31 resources, 5 unknowns, 1 warnings` on standard output.
+`wrote out.json: 31 resources, 5 unknowns, 1 warnings` on standard output. The unknowns and warnings
+themselves are in the file. With [jq](https://jqlang.org/):
+
+```sh
+jq -r '.unknowns[] | "\(.address // "the stack"): \(.reason)"' out.json
+jq -r '.warnings[] | "\(.code): \(.message)"' out.json
+```
 
 | Exit code | When |
 |---|---|
@@ -160,7 +181,7 @@ Output: the JSON file, and a line such as
 ## `stackweight access`
 
 ```text
-stackweight access PATH [--format table|json] [--out FILE] [--fail-on-findings]
+stackweight access PATH [--format table|json] [--out FILE] [--fail-on-findings] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]...
 ```
 
 Shows who can reach each resource and what each role may do, from the security groups,
@@ -173,10 +194,14 @@ account. A rule that cannot be read is shown as not known, never as open or clos
 | `--format FORMAT` | no | `table` (the default) or `json` |
 | `--out FILE` | no | Write to this file instead of standard output |
 | `--fail-on-findings` | no | Exit with 1 when a warning was found, for use in CI |
-| `--catalog DIR` | no | Catalog directory to use instead of the one shipped with the package |
+| `--catalog DIRECTORY` | no | Catalog directory to use instead of the one shipped with the package |
+| `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
 
-It takes the same `--var-file`, `--var`, `--workspace`, `--extra-var` and `--cluster` options as
-`stackweight parse`.
+The table has three parts: who can reach each resource (anyone on the internet, only Cloudflare or
+CloudFront, named addresses, only its own network, nobody, or not known) and where that is allowed;
+what each role may do and on what; and the findings.
+[Map everything outside the stack](../getting-started/outside-services.md#see-who-can-reach-what)
+shows an example.
 
 Warnings are given for a resource behind Cloudflare or CloudFront that also accepts traffic
 from anyone, SSH or remote desktop open to the internet, a database that accepts connections
@@ -306,7 +331,7 @@ out (a base or chart that is not there, a file with an error), at most five of t
 ## `stackweight evaluate`
 
 ```text
-stackweight evaluate PATH --prices FILE... --definitions FILE [--scenario FILE] [--usage FILE] [--adjustments FILE] [--benchmarks DIR] [--profile SPEC | --csv FILE] [--sweep] [--top N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
+stackweight evaluate PATH --prices FILE... --definitions FILE [--scenario FILE] [--usage FILE] [--adjustments FILE] [--benchmarks DIR] [--month N] [--profile SPEC | --csv FILE] [--sweep] [--top N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
 ```
 
 Evaluates cost, load and bottlenecks of a stack under one scenario. The stack is read as
@@ -324,6 +349,7 @@ library's capacities, then the stack is priced with the usage the load produced.
 | `--usage FILE` | no | Usage figures as for `estimate`. Each figure replaces the load's figure for the same address and key, at every sweep scale |
 | `--adjustments FILE` | no | Pricing adjustments as for `estimate`. Replaces the scenario's `pricing` |
 | `--benchmarks DIR` | no | Load every `*.yaml` benchmark file under `DIR` instead of the shipped library |
+| `--month N` | no | Month of the stack's life to price, 1 to 120: stored data is the starting figure plus this many months of growth. Replaces the scenario's `load_inputs.month`; 1 when neither says. See [Stored data over time](../definitions.md#stored-data-over-time) |
 | `--profile SPEC`, `--csv FILE` | no | Simulate a load over time, as for [`stackweight load`](#stackweight-load) |
 | `--sweep` | no | Also evaluate cost and peak use at 20 driver scales from 0.1x to 5x |
 | `--top N` | no | Bottlenecks listed in the table (default 10). JSON lists all of them |
@@ -339,7 +365,9 @@ The table shows the scenario name, the total, range, display currency and covera
 `estimate` prints them, then the bottlenecks (rank, resource, dimension, peak use, and the
 saturation scale: the multiple of today's drivers at which peak use reaches 100%), the
 unserved demand with its reason, the not-assessable resource dimensions counted by reason,
-load warnings, the sweep when asked for, and the snapshot id per provider.
+load warnings, steps that the stack's own network rules and roles do not allow, the simulation and the
+sweep when asked for, and the snapshot id per provider. It does not say why a resource has no price:
+run `estimate` with the same prices, or read `estimate.line_items` in the JSON.
 
 Warnings on standard error: definition warnings as `warning: definitions PATH: MESSAGE`, a
 provider with no snapshot, and a usage entry whose address is not in the stack.
@@ -353,7 +381,7 @@ provider with no snapshot, and a usage entry whose address is not in the stack.
 ## `stackweight load`
 
 ```text
-stackweight load PATH --definitions FILE [--prices FILE]... [--profile SPEC | --csv FILE] [--scenario FILE] [--benchmarks DIR] [--top N] [--assumptions] [--check] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
+stackweight load PATH --definitions FILE [--prices FILE]... [--profile SPEC | --csv FILE] [--scenario FILE] [--benchmarks DIR] [--top N] [--assumptions] [--check] [--follow ACTION] [--times N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
 ```
 
 Shows the response time of each action, how far each limit goes, and, with a load profile, what
@@ -366,7 +394,7 @@ walk-through and [the load model](load-model.md) for how it works.
 | `PATH` | yes | As for `evaluate` |
 | `--definitions FILE` | yes | Load definition file. Its `load_profile` is used unless an option or the scenario gives another |
 | `--prices FILE` | no | Price snapshot file, one per provider. Without one there are no costs, and AWS machine sizes, which are read from it, are not known |
-| `--profile SPEC` | no | The profile on one line: a kind, then settings after a colon, such as `day:peak=3`, `spike:to=5,rise=2m,hold=30m` or `launch:to=10,half_life=4h`. Lists (`hours`, `points`, `events`) go in a file |
+| `--profile SPEC` | no | The profile on one line: a kind (`steady`, `day`, `week`, `spike`, `ramp` or `launch`), then settings after a colon, such as `day:peak=3`, `spike:to=5,rise=2m,hold=30m` or `launch:to=10,half_life=4h`. Lists (`hours`, `points`, `events`) go in a file |
 | `--csv FILE` | no | A profile from a CSV file: a time and the requests per minute on each line. Times are dates (`2026-12-01T18:00:00Z`), Unix seconds or minutes from 0. With a header the columns `time` and `requests` are found by name |
 | `--scenario FILE` | no | As for `evaluate`; `load_inputs.load_profile` holds a profile |
 | `--benchmarks DIR` | no | As for `evaluate` |
@@ -558,8 +586,12 @@ gets exit code 3 and a message naming the scope. Exit codes as for `agent scan`.
 
 ## Exit codes
 
+The message is on standard error. Each command's section says exactly when.
+
 | Code | Meaning |
 |---|---|
 | 0 | Success |
-| Other non-zero | An error occurred; the message is on standard error |
-| 2 | Usage error |
+| 1 | An input could not be used or an output could not be written. Also `access --fail-on-findings` with a warning, and a check that found something (`catalog validate`, `benchmarks validate`, `prices verify`, `prices check-pages`) |
+| 2 | Usage error: an unknown option, a missing one, or a file that does not exist |
+| 3 | `load --check`: something breaks. `agent`: the server could not be reached or refused the request |
+| 4 | `agent scan --wait`: the scan failed on the server |

@@ -1,8 +1,97 @@
 # Contributing to the catalog
 
+The catalog says what each resource type costs: which parts are billed, how much of each, and which
+row of the provider's price list holds the price. When an estimate says `no_cost_model`, the type is
+missing here, and you can add it without writing Python.
+
 The catalog is YAML under `packages/core/src/stackweight/catalog/data/`. The
-[catalog format](../reference/catalog.md) page describes every file. This page is the
-checklist for a change.
+[catalog format](../reference/catalog.md) page describes every file. This page shows one change from
+start to end, and then the checklist for all of them. Set up the repository first, as
+[Contributing](../project/contributing.md) says.
+
+## A first change, from start to end
+
+This follows a small type that is already there, the CloudWatch dashboard, so that you can compare
+your steps with the result.
+
+1. Read the provider's pricing page: a dashboard costs 3 dollars a month, and the first three of an
+   account are free.
+
+2. Find the price in the price list. Fetch the service and search the file for a word of the usage
+   type. A snapshot is a header line and then one price row on each line, so
+   [jq](https://jqlang.org/) can read it:
+
+    ```console
+    $ uv run stackweight prices fetch aws --region eu-west-1 --service AmazonCloudWatch --out cw.jsonl.gz
+    wrote cw.jsonl.gz: 177 aws price rows
+    $ zcat cw.jsonl.gz | jq -c 'select(.attributes.usagetype // "" | contains("Dashboards"))
+        | [.region, .unit, .usd_per_unit, .attributes.usagetype]'
+    ["aws-other","Dashboards","3.0000000000","DashboardsUsageHour-Basic"]
+    ["aws-other","Dashboards","3.0000000000","DashboardsUsageHour"]
+    ["aws-other","Dashboards","0E-10","Global-DashboardsUsageHour-Basic"]
+    ```
+
+    The price is in no region (`aws-other`), and the usage type `DashboardsUsageHour` picks one row.
+
+3. Write the cost model, `aws/costmodels/aws_cloudwatch_dashboard.yaml`:
+
+    ```yaml
+    type: aws_cloudwatch_dashboard
+    provider: aws
+    references:
+      - https://aws.amazon.com/cloudwatch/pricing/
+    components:
+      - id: dashboard
+        unit: dashboard-month
+        quantity: "1"
+        filters_checked: 2026-12-25
+        price:
+          service: AmazonCloudWatch
+          region: aws-other
+          filters:
+            usagetype_name: DashboardsUsageHour
+    ```
+
+4. Check it. A mistake is named with its file and field:
+
+    ```console
+    $ uv run stackweight catalog validate
+    aws/costmodels/aws_cloudwatch_dashboard.yaml: components.0.id: Field required
+    aws/costmodels/aws_cloudwatch_dashboard.yaml: components.0.idd: Extra inputs are not permitted
+    2 problem(s) found
+    ```
+
+5. Price a stack that has the resource. With this in `dashboard/main.tf`:
+
+    ```hcl
+    provider "aws" {
+      region = "eu-west-1"
+    }
+
+    resource "aws_cloudwatch_dashboard" "ops" {
+      dashboard_name = "ops"
+      dashboard_body = "{}"
+    }
+    ```
+
+    ```console
+    $ uv run stackweight estimate dashboard --prices cw.jsonl.gz
+    RESOURCE                      COMPONENT                                    CATEGORY           QUANTITY  MONTHLY USD
+    adjustment.aws                AWS free allowance: CloudWatch 3 dashboards  usage     1 dashboard-month        -3.00
+    aws_cloudwatch_dashboard.ops  dashboard                                    fixed     1 dashboard-month         3.00
+
+    Total: 0.00 USD per month
+    ...
+    ```
+
+    The first line is the free part, from `aws/free_allowances.yaml`. A wrong filter would give
+    `price_not_found` with the filters it used.
+
+6. Go through the lists below, for what this small type did not need.
+
+To try a change without touching the shipped files, copy the `data` directory and give the copy with
+`--catalog DIRECTORY` to `estimate`, `evaluate`, `load`, `compare` or `access`, and with `--dir` to
+`catalog validate`.
 
 ## Rules
 
@@ -37,10 +126,12 @@ checklist for a change.
 5. When a shape of the type has no public price, add a `gaps` entry that says what the person can
    do, instead of leaving it out.
 6. Add a worked example, see below.
-7. Map the type of each template format to it, with the address of its page: CloudFormation in
+7. Map the type of each other format to it, with the address of its page: CloudFormation in
    `data/cloudformation/`, ARM and Bicep in `data/arm/`
-   ([format](../reference/catalog.md#mapping-files)). Tests compare every property name with the
-   published schemas; see [Check a mapping](../reference/catalog.md#check-a-mapping).
+   ([format](../reference/catalog.md#mapping-files)). When an Ansible module creates it, add the
+   module to the file of its collection in `data/ansible/`, like the entries there. Tests compare
+   every property name with the published schemas; see
+   [Check a mapping](../reference/catalog.md#check-a-mapping).
 8. Run the checks below.
 
 ## Adding a worked example
@@ -85,3 +176,13 @@ uv run stackweight catalog coverage --out docs/catalog/coverage.md
 
 `validate` must print `catalog is valid`. Commit the regenerated coverage page with the
 change.
+
+| When this fails | Do this |
+| --- | --- |
+| `usage key K has no usage mapping for T and is not in manual_usage_keys.yaml` | Step 4 above |
+| A realism case is off | Compare the quantity, then the unit price, with the page. The message lists both |
+| The coverage page differs in CI | Run the last command and commit the file |
+
+A price that comes from a page and not from a price list, as for Cloudflare or Supabase, is found by
+rules in the platform's `prices.yaml`. `uv run stackweight prices check-pages cloudflare` reads the
+pages and lists what those rules no longer find.

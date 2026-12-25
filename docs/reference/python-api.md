@@ -1,7 +1,53 @@
 # Python API reference
 
-The stable entry points in the current version. Everything else under `stackweight` may
-change between alpha releases.
+The command line is made of these functions. Use them to put an estimate or a load check in a program
+of your own: a report, a test, a notebook. For everything else, the
+[command line](cli.md) with `--format json` is simpler and changes less.
+
+This page lists the stable entry points in the current version. Everything else under `stackweight`
+may change between releases.
+
+## From a stack to a price
+
+This is what `stackweight evaluate` does. It reads a stack, puts a load on it and prints what it
+costs, what is not priced and what is full first. `aws.jsonl.gz` is a file from
+[`stackweight prices fetch`](../getting-started/estimate.md#fetch-public-list-prices).
+
+```python
+from pathlib import Path
+
+from stackweight.benchmarks.source import LibraryBenchmarks
+from stackweight.catalog import Catalog
+from stackweight.load.definitions import compile_definitions
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.registry import parse_stack
+from stackweight.pricing.snapshot_source import SnapshotPriceSource
+from stackweight.scenario.evaluator import Evaluator
+from stackweight.scenario.model import Scenario
+
+fixtures = Path("packages/core/tests/fixtures")
+stack = parse_stack(fixtures / "stacks/terraform/aws_realistic", ParseOptions())
+load = compile_definitions((fixtures / "definitions/aws_realistic.yaml").read_text())
+prices = SnapshotPriceSource.load([Path("aws.jsonl.gz")])
+
+evaluator = Evaluator(Catalog.load_builtin(), prices, LibraryBenchmarks.load_builtin())
+result = evaluator.evaluate(stack, Scenario(name="now"), load, with_sweep=False)
+
+print(round(result.estimate.totals.total_usd, 2), "USD per month")
+for item in result.estimate.line_items:
+    if not item.priced:
+        print(item.address, item.component_id, item.reason)
+first = result.load.bottlenecks[0]
+print(first.address, first.dimension, f"{first.util_peak:.1%}")
+```
+
+```text
+2644.22 USD per month
+aws_instance.api[0] cpu_ms_per_s 29.5%
+```
+
+Pass `None` in place of `load` to price the stack without a load, as `stackweight estimate` does.
+`usage={"aws_s3_bucket.media": {"stored_bytes": 536870912000}}` gives usage figures by hand.
 
 ## Parsing a stack
 
@@ -15,10 +61,14 @@ stack = parse_stack(Path("shop"), ParseOptions(var_overrides={"AWS::Region": "eu
 print(stack.stack_kind, len(stack.resources), len(stack.unknowns))
 ```
 
-`parse_stack(root, options)` finds every format under the directory `root` and returns one
-[`ParsedStack`](parsed-stack.md), as `stackweight parse` does. It raises `StackNotFound`
-(`stackweight.parsers.errors`) when there is no infrastructure code. The parsers below read one
-format each.
+`parse_stack(root, options)` finds every root of every format under the directory `root`, parses each
+one and merges them into one [`ParsedStack`](parsed-stack.md), as `stackweight parse` does. It raises
+`StackNotFound` (`stackweight.parsers.errors`) when there is no infrastructure code. Variable files
+outside `root` are refused unless `allow_external_var_files=True`. For a zip, use
+[`extract_archive`](#safe-ingestion) first. The parsers below read one format each.
+
+`stack.to_canonical_json()` returns the stack as sorted JSON, and
+`ParsedStack.model_validate_json(data)` (`stackweight.models.parsed_stack`) reads it again.
 
 ## Parsing a Terraform stack
 
@@ -48,16 +98,16 @@ Unknown fields are rejected.
   unreadable files, module cycles and reference cycles become `warnings`; values it cannot
   evaluate become `unknowns`.
 
-## Parsing any stack
+## Parsing an Ansible stack
 
 ```python
-from stackweight.parsers.registry import parse_stack
+from stackweight.parsers.ansible.parser import AnsibleParser
 ```
 
-`parse_stack(root, options)` finds every root of every format under the directory `root`, parses
-each one and merges them into one `ParsedStack`, as `stackweight parse` does. It raises
-`StackNotFound` when there is no infrastructure code. Variable files outside `root` are refused
-unless `allow_external_var_files=True`.
+`AnsibleParser().parse(root, options)` takes the directory with the playbooks. `extra_vars` in the
+options are the extra vars; the other fields have no meaning here. Problems inside the stack become
+`warnings` and `unknowns`, as for Terraform. See [Parse an Ansible
+stack](../getting-started/ansible.md).
 
 ## Parsing CloudFormation, SAM and CDK
 
@@ -223,7 +273,10 @@ from stackweight.pricing.errors import FetchError, SnapshotCorrupt
   has connect and read timeouts, does not follow redirects and refuses plain HTTP.
 - `AwsBulkFetcher(client)`, `AzureRetailFetcher(client, rate_limit_per_s=5)` and
   `GcpCatalogFetcher(client, api_key)` each have `fetch(services, regions)`, which yields
-  `PriceRow` values one at a time. `regions=None` means every region.
+  `PriceRow` values one at a time. `services` and `regions` are sets of names; `regions=None` means
+  every region.
+- `PageFetcher(provider, catalog.price_pages(provider), client)` does the same for the platforms whose
+  prices are on pages, such as `cloudflare`. Its `problems` lists what could not be read.
 - AWS offer files are streamed as CSV row by row, so memory stays flat however large the file
   is. Azure and GCP pages are read with a request rate limit, retries with backoff for 429
   and 5xx answers, and a 64 MiB cap per page.
@@ -235,6 +288,23 @@ from stackweight.pricing.errors import FetchError, SnapshotCorrupt
 - `read_snapshot(path)` returns the header and a row iterator. The iterator checks every
   row, then the row count and the SHA-256 once the last row is read, and raises
   `SnapshotCorrupt` on any mismatch. Treat rows as provisional until it finishes.
+
+To fetch one service and write it to a file:
+
+```python
+from pathlib import Path
+
+from stackweight.pricing.fetchers import AwsBulkFetcher, build_client
+from stackweight.pricing.snapshot_file import write_snapshot
+
+with build_client() as client:
+    rows = AwsBulkFetcher(client).fetch({"AWSQueueService"}, {"eu-west-1"})
+    header = write_snapshot(rows, Path("sqs.jsonl.gz"), provider="aws", source="aws-bulk-api")
+print(header.row_count)
+```
+
+`SnapshotPriceSource.load(paths)` (`stackweight.pricing.snapshot_source`) reads one file per provider
+into the price source that the engines below take.
 
 ## Estimating cost
 
@@ -251,7 +321,9 @@ returns an `Estimate`. `usage` maps a resource address to monthly usage figures 
   price SKU and snapshot id, and the source of every input it read. An item without a price
   has `priced=False` and a `reason` that starts with a code: `no_cost_model`,
   `unknown_input`, `region_unknown`, `price_not_found`, `invalid_quantity`,
-  `expression_failed`, `price_tiers` or `commitment_price_not_found`.
+  `expression_failed`, `price_tiers`, `not_published` or `commitment_price_not_found`. See
+  [What the reasons mean](../getting-started/estimate.md#what-the-reasons-mean).
+- `totals` has `total_usd` and the sums `by_category`, `by_provider` and `by_service`.
 - `resource_states` gives each managed resource one of `priced`, `priced_with_assumptions`
   (an assumed input was read), `free`, `excluded` or `unpriced`; `resource_reasons` says why
   for unpriced, excluded and derived resources.
@@ -310,7 +382,14 @@ with_saturation=True)` returns a `LoadResult` for a graph built with `build_grap
   average 1.0.
 - `latency` holds each action's response time at average and peak load, and `limits` every known
   limit with the multiple of the load it holds until (see [the load model](load-model.md)).
+- `requests` holds each action that has a `request`, with its steps, time, bytes and cost, and
+  `platforms` what moves from one platform to another.
+- `diagnostics` lists problems in the definitions, with a `level`, a `path` and a `message`.
 - `trace` holds every derivation node by id, down to driver values and benchmark entries.
+
+`LoadInputs` changes the load without editing the definitions: `driver_values`, `peak_factor`,
+`scale`, `time_profile`, `viewers`, `month` (of the stack's life, for stored data) and
+`load_profile`.
 
 `LibraryBenchmarks.load_builtin()` loads the shipped library (see the
 [benchmark sources page](../benchmarks/SOURCES.md)); `LayeredBenchmarks(project_entries,
@@ -342,7 +421,7 @@ every sweep scale), fills the division matrix's
 monthly cost, and computes the sweep (20 driver scales from 0.1 to 5, each with its total
 cost and peak utilisation). With a load profile in the scenario or the definitions it also
 simulates the load over time; `with_timeline=False` leaves that out. The `Evaluation` holds
-`estimate`, `load`, `sweep`, `timeline`,
+`estimate`, `load`, `sweep`, `timeline`, `access` (whether the stack's own rules allow each step),
 `input_hash` (SHA-256 of the stack, scenario, definitions text and price snapshot ids, and
 the hand-entered usage when there is some) and `duration_ms`. `evaluation_json(evaluation)`
 is its canonical JSON without `duration_ms`. `load_scenario(text)` reads a scenario from
@@ -367,6 +446,34 @@ The fields of `timeline` are listed under [the result](load-model.md#the-result)
 
 `compare(base, other)` returns the total cost delta, per-resource cost and peak utilisation
 deltas, and the line items that changed, appeared or went away.
+
+## Who can reach what
+
+```python
+from pathlib import Path
+
+from stackweight.access import access_map
+from stackweight.catalog import Catalog
+from stackweight.graph import build_graph
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.registry import parse_stack
+
+stack = parse_stack(
+    Path("packages/core/tests/fixtures/stacks/terraform/outside_app"), ParseOptions()
+)
+found, _ = access_map(build_graph(stack, Catalog.load_builtin()))
+for reach in found.reach:
+    print(reach.address, reach.level)
+for finding in found.findings:
+    print(finding.severity, finding.message)
+```
+
+`access_map(graph, paths=())` returns an `AccessMap` and a list of `PathCheck`, as `stackweight access`
+shows it. `reach` says who can reach each resource: `internet`, `cloudflare`, `cloudfront`,
+`addresses`, `network`, `closed` or `unknown`. `permissions` says what each role may do. `findings` are
+warnings and notes. `paths` are pairs of addresses, and for each one the `PathCheck` says whether the
+network and the roles allow it.
+
 ## Several deployments, and what changed
 
 ```python
