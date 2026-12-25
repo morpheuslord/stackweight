@@ -298,3 +298,14 @@ async def test_a_discount_is_an_event(repo: Repo) -> None:
     row = (await repo.get("history"))["rows"][0]
     assert (row["kind"], row["title"]) == ("settings", "Project settings changed")
     assert Decimal(row["delta_usd"]) == Decimal("-3.65")
+    assert row["detail"] == "AWS discounts and credits -$3.65"
+    assert row["by"] == "maintainer"
+
+
+async def test_a_load_pushed_in_a_build_names_its_key(repo: Repo) -> None:
+    await repo.commit(code(server()), load_yaml=LOAD)
+    await repo.commit(code(server()), load_yaml=BUSIER)
+    async with repo.agent() as http:
+        assert (await http.get(repo.url("history"))).status_code == 200
+    rows = (await repo.get("history"))["rows"]
+    assert {r["by"] for r in rows if r["kind"] == "load"} <= {"ci"}

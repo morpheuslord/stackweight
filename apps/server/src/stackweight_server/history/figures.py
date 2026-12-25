@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Final
 
 from stackweight.estimate.model import Estimate
 from stackweight_server.db.models import EvaluationRecord, Scan
@@ -16,6 +17,7 @@ from stackweight_server.evaluation.evaluator import (
 from stackweight_server.evaluation.scenario import ScenarioSpec
 from stackweight_server.history import engine
 
+PROVIDER_NAMES: Final[Mapping[str, str]] = {"aws": "AWS", "azure": "Azure", "gcp": "Google Cloud"}
 NO_PRICES = "none"
 """Snapshot id of a provider without a price list."""
 
@@ -89,5 +91,19 @@ def largest_moves(
     moves = {k: b.get(k, Decimal(0)) - a.get(k, Decimal(0)) for k in a.keys() | b.keys()}
     ranked = sorted((-abs(v), k) for k, v in moves.items() if v)
     return ", ".join(
-        f"{labels.get(k, k)} {engine.money(moves[k], signed=True)}" for _, k in ranked[:most]
+        f"{_called(k, labels)} {engine.money(moves[k], signed=True)}" for _, k in ranked[:most]
     )
+
+
+def _called(address: str, labels: Mapping[str, str]) -> str:
+    """Return a short name for what a line of an estimate is about.
+
+    A part the engine adds is named after its resource, and what belongs to a whole account,
+    such as a discount, after its provider.
+    """
+    if address in labels:
+        return labels[address]
+    kind, _, provider = address.partition(".")
+    if kind == "adjustment":
+        return f"{PROVIDER_NAMES.get(provider, provider)} discounts and credits"
+    return labels.get(address.partition("#")[0], address)

@@ -243,12 +243,13 @@ class HistoryService:
         before = {i: (total, recorded) for i, total, recorded in totals.all()}
         moved = await self.repo.events_on(firsts, branch.id) if told else {}
         found = [r for r in rows if isinstance(r, HistoryEvent)]
-        who = await authors(self.ctx.db, ((e.by_user_id, None) for e in found))
+        keys = await self.repo.load_keys(e for e in found if e.by_user_id is None)
+        who = await authors(self.ctx.db, ((e.by_user_id, keys.get(e.id)) for e in found))
         out: list[ScanEntry | EventEntry] = []
         late: list[Scan] = []
         for row in rows:
             if isinstance(row, HistoryEvent):
-                author = who.get((row.by_user_id, None))
+                author = who.get((row.by_user_id, keys.get(row.id)))
                 name = author.name if author is not None else _WHO[row.kind]
                 out.append(EventEntry(row, name, branch.name))
                 continue

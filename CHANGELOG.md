@@ -331,6 +331,8 @@ came before it are summed up in its entry.
   instead of answering 500. The metric `stackweight_price_snapshot_age_seconds` has values now.
 - The audit logs' filters for sign-in, mail and organisation events find them, older pages of the
   instance log open, and what a signed-in terminal did carries its person's name.
+- History rows for changed settings name who changed them, a load pushed in a build names its key,
+  and discounts and credits are called that instead of `adjustment.aws`.
 
 ### Security
 

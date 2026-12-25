@@ -144,5 +144,6 @@ async def scan_extras(db: AsyncSession, scans: Sequence[Scan]) -> dict[uuid.UUID
         )
         missing = {i: int(count or 0) for i, count in rows.all()}
         for scan in scans:
-            out[scan.id].unpriced = missing.get(scan.recorded_evaluation_id, 0)
+            if scan.recorded_evaluation_id is not None:
+                out[scan.id].unpriced = missing.get(scan.recorded_evaluation_id, 0)
     return out
