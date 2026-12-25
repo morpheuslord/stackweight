@@ -169,8 +169,9 @@ def clone_cmd(
         session = Session(repo, settings, repo.store.refs())
         got = _get(session, {}, quiet=quiet, depth=depth)
         _elsewhere(session)
-    count = count_word(len(got.fetched.scans), "scan")
-    say(f"Connected to {found.org.name}/{found.name}, {count} here.")
+    refs = session.refs
+    at = f"at {title(refs, refs.tip)}" if refs.tip is not None else "with no scan yet"
+    say(f"This folder is {found.slug} now, on {refs.head} {at}.")
     if got.fetched.left:
         say(f"{got.fetched.left} older ones stay on the server. Get more with --depth.")
     others = session.repo.project().elsewhere

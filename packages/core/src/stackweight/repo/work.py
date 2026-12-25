@@ -17,7 +17,9 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from stackweight.history.edits import Both
+from stackweight.kubernetes.states import CHOICE_TYPE
 from stackweight.models.parsed_stack import ParsedStack
+from stackweight.models.resource import Resource
 from stackweight.repo.errors import Damaged
 from stackweight.repo.pricing import Pricer, Side, catalog
 from stackweight.repo.project import Project, Repository
@@ -27,6 +29,7 @@ __all__ = [
     "Delta",
     "Session",
     "author_name",
+    "counts",
     "deltas",
     "index_path",
     "load_of",
@@ -77,16 +80,21 @@ def side_of(store: Store, commit: Commit) -> Side:
     return Side(stack_of(store, commit), load_of(store, commit))
 
 
+def counts(resource: Resource) -> bool:
+    """Whether a resource is one of the system's own: not looked up, and not a cluster assumed."""
+    return resource.mode == "managed" and resource.type != CHOICE_TYPE
+
+
 def parts_of(stack: ParsedStack) -> list[Part]:
     """Return a system's deployments as lists show them."""
     several = len(stack.deployments) > 1
-    counts = Counter(r.deployment for r in stack.resources if r.mode == "managed")
+    sizes = Counter(r.deployment for r in stack.resources if counts(r))
     return [
         Part(
             name=d.name,
             framework=d.framework,
             root=d.root,
-            resources=counts[d.name] if several else sum(counts.values()),
+            resources=sizes[d.name] if several else sum(sizes.values()),
             providers=tuple(d.providers),
             role=d.role,
             kept_from=d.kept_from,
@@ -139,8 +147,8 @@ class Delta:
         """The change in a few words."""
         if self.new:
             return "new"
-        counts = ((self.added, "added"), (self.changed, "changed"), (self.removed, "removed"))
-        return ", ".join(f"{n} {word}" for n, word in counts if n) or "no change"
+        parts = ((self.added, "added"), (self.changed, "changed"), (self.removed, "removed"))
+        return ", ".join(f"{n} {word}" for n, word in parts if n) or "no change"
 
 
 def deltas(before: ParsedStack | None, after: ParsedStack) -> dict[str, Delta]:

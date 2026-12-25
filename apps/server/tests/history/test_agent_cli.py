@@ -375,7 +375,7 @@ async def test_a_deployment_kept_in_another_repository(world: World) -> None:
     ben.write("deploy/main.tf", code(server("feed", "t3.small")))
     slug = world.repo.project.slug
     got = await world.do(ben.run_in, "clone", slug, "--server", world.url, "--allow-http")
-    assert "1 scan here." in got.output
+    assert f"This folder is {slug} now, on main at #1." in got.output
     assert "base and photos: the code isn't in this folder." in got.output
     scan = await world.do(ben.run, "scan")
     assert "in another folder" in scan.output

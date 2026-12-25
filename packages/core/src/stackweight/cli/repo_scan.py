@@ -56,7 +56,7 @@ from stackweight.repo.saving import (
 )
 from stackweight.repo.store import Refs
 from stackweight.repo.sync import DEPTH, fetch, pull, send_waiting
-from stackweight.repo.work import Session
+from stackweight.repo.work import Session, parts_of
 
 __all__ = ["push_cmd", "scan_cmd"]
 
@@ -193,11 +193,7 @@ def _status(look: Look, name: str) -> str:
 def _system(look: Look) -> list[str]:
     """Return the deployments and how they fit together."""
     stack = look.stack
-    counts: dict[str, int] = {}
-    only = stack.deployments[0].name if len(stack.deployments) == 1 else ""
-    for r in stack.resources:
-        if r.mode == "managed":
-            counts[r.deployment or only] = counts.get(r.deployment or only, 0) + 1
+    sizes = {p.name: p.resources for p in parts_of(stack)}
     count = len(stack.deployments)
     head = f"{look.session.project.name}, {deployments(count)} read"
     rows = [
@@ -205,8 +201,8 @@ def _system(look: Look) -> list[str]:
             d.name,
             framework(d.framework),
             cloud_of(d),
-            place(d.root),
-            str(counts.get(d.name, 0)),
+            place(d.root, [o.root for o in stack.deployments]),
+            str(sizes[d.name]),
             _status(look, d.name),
         )
         for d in stack.deployments

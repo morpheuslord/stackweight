@@ -34,14 +34,14 @@ export const LESSONS: Lesson[] = [
         <L>{"  photos    Bicep            Azure          ./azure/photos     9   no change"}</L>
         <L>{"  reports   CloudFormation   AWS            ./aws/reports      3   no change"}</L>
         <L>
-          <b>{"  feed      Kubernetes       GKE            ./k8s/feed         6   new"}</b>
+          <b>{"  feed      Kubernetes       Google Cloud   ./k8s/feed         6   new"}</b>
         </L>
         <L />
-        <L>{"  Linked    feed reads events and writes to db primary, both in base"}</L>
-        <L>{"  Clouds    base to feed crosses from AWS to Google Cloud, +3 ms, $1 a month"}</L>
+        <L>{"  Linked   feed uses db primary and events, both in base"}</L>
+        <L>{"  Clouds   base to feed crosses from AWS to Google Cloud, +3 ms, $1 a month"}</L>
         <L>
-          {"  Overlap   "}
-          <W>media is declared by base and reports.</W> Counted once, in base.
+          {"  Overlap  "}
+          <W>media is created by base and reports.</W> Counted once, in base.
         </L>
         <L />
         <L>
@@ -113,7 +113,7 @@ export const LESSONS: Lesson[] = [
         </L>
         <L>Sent as #21 on main.</L>
         <div className="dim">
-          Say --yes for the next commit or --new for a new history, and it doesn&apos;t ask.
+          Skip the question with --commit or --new-scan.
         </div>
       </>
     ),
@@ -147,7 +147,7 @@ export const LESSONS: Lesson[] = [
     id: "branch",
     title: "Branch",
     say: "Adding a deployment is fine on main. Changing the framework of one needs a branch.",
-    commands: 'stackweight switch -c cdk\nstackweight push -m "Move base to CDK"',
+    commands: 'stackweight branch cdk\nstackweight push -m "Move base to CDK"',
     body: () => (
       <>
         <C>stackweight scan</C>
@@ -156,17 +156,16 @@ export const LESSONS: Lesson[] = [
         </L>
         <L>
           {"Put it on a branch:   "}
-          <b>stackweight switch -c cdk</b>
+          <b>stackweight branch cdk</b>
         </L>
-        <C>stackweight switch -c cdk</C>
-        <L>On branch cdk, from #21. The other 3 deployments come along unchanged.</L>
+        <C>stackweight branch cdk</C>
+        <L>On branch cdk, from scan #21. The other 3 deployments come along unchanged.</L>
         <C>stackweight push -m &quot;Move base to CDK&quot;</C>
         <L>
           {"  Price   $1,203 to $1,238    "}
           <Up>+$35</Up>
         </L>
-        <L>Sent as #22 on cdk.</L>
-        <C>stackweight switch main</C>
+        <L>Sent as scan #22 on cdk.</L>
         <C>stackweight merge cdk</C>
         <L>main takes base from cdk. Its Terraform history stays.</L>
       </>
@@ -175,7 +174,7 @@ export const LESSONS: Lesson[] = [
   {
     id: "compare",
     title: "Compare",
-    say: "Any two branches, scans or tags.",
+    say: "Any two branches, scans or load versions.",
     commands: "stackweight diff main cdk",
     body: () => (
       <>
@@ -215,14 +214,14 @@ export const LESSONS: Lesson[] = [
 
 /** Every other command, for people who know git. */
 export const LIKE_GIT: [string, string][] = [
-  ["status", "what the last scan found and what isn't pushed yet"],
+  ["status", "what changed in the files and what isn't pushed yet"],
   ["log", "every scan, with its price and load"],
-  ["show, diff", "one scan, or the difference between two"],
-  ["branch, switch", "try things apart"],
-  ["merge", "join two branches"],
+  ["show, diff", "one scan, or two scans, branches or load versions"],
+  ["branch, merge", "try things apart, then join them"],
+  ["switch", "move to another branch"],
   ["pull", "get what your team pushed"],
   ["blame", "who last changed a part, and what it cost"],
-  ["restore", "go back to an earlier scan"],
-  ["tag", "name a scan, or mark the one that is running: tag live"],
+  ["undo", "go back to an earlier scan"],
+  ["live", "mark which scan is running for real"],
   ["init", "start a project from this folder"],
 ];
