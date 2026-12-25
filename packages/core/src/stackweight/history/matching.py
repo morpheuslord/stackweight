@@ -105,7 +105,11 @@ def _tag_name(resource: Resource) -> str:
 def _plain(resource: Resource) -> dict[str, str]:
     out: dict[str, str] = {}
     for name, value in resource.attributes.items():
-        if name == "tags" or value.value is None or "${" in str(value.value):
+        if (
+            name in ("tags", "tags_all", "effective_labels")
+            or value.value is None
+            or "${" in str(value.value)
+        ):
             continue
         out[name] = str(value.value).lower()
     for part, placed in (("zone", resource.placement.zone), ("region", resource.placement.region)):

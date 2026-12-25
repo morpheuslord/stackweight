@@ -324,7 +324,9 @@ written as:
 - a pattern: `[*]` matches any one index and `*` matches any run of characters within one
   address segment;
 - a selector `{type: aws_instance, tags: {role: api}}`, matching every resource of that type
-  the stack declares whose tags hold each listed value. Selectors never match the nodes
+  the stack declares whose tags hold each listed value. Google Cloud's labels, the `tag` blocks
+  of an Auto Scaling group, and `default_tags` or `default_labels` of a Terraform provider count
+  too. Selectors never match the nodes
   Stackweight derives (a Multi-AZ standby, a load balancer's zone nodes); add `derived` to
   match those instead: `{type: aws_db_instance, tags: {role: primary}, derived: standby}`.
 

@@ -112,6 +112,8 @@ class InstanceBuilder:
             out.value = ComputedObject(values, inst.address, provenance=provenance)
         if cloud is None or region is None:
             return out
+        if block.kind is not BlockKind.DATA:
+            attrs |= providers.all_tags(type_, inst.body, attrs)
         out.resource = Resource(
             address=inst.address,
             provider=cloud,

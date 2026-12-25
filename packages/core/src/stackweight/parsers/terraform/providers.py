@@ -52,6 +52,11 @@ _REGION_KEYS = {
 """Arguments besides ``region`` that name a platform resource's region."""
 _DEFAULT_REGIONS = {"vercel": "iad1", "neon": "aws-us-east-2"}
 """The region a platform uses when the code names none."""
+_ALL_TAGS: Mapping[ProviderName, tuple[str, str]] = {
+    "aws": ("tags_all", "tags"),
+    "gcp": ("effective_labels", "labels"),
+}
+"""Where each cloud's provider puts all tags of a resource, and where the code puts its own."""
 _ZONE = re.compile(r"^([a-z]+-[a-z]+\d+)-[a-z]$")
 _SOURCE_ORDER = (Source.OVERRIDE, Source.VARIABLE, Source.DEFAULT)
 
@@ -84,10 +89,17 @@ def attr_value(evaluation: Evaluation, origin: Origin | None) -> AttrValue:
 
 @dataclass(frozen=True, slots=True)
 class ProviderConfig:
-    """One evaluated provider block."""
+    """One evaluated provider block.
+
+    Attributes:
+        region: Where its resources go.
+        zone: The zone they go to, on Google Cloud.
+        tags: What it puts on every resource: ``default_tags`` or ``default_labels``.
+    """
 
     region: AttrValue | None = None
     zone: AttrValue | None = None
+    tags: AttrValue | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +122,7 @@ class ProviderConfigs:
             configs[key] = ProviderConfig(
                 region=_optional(block.body, "region", scope, evaluator, block.origin),
                 zone=_optional(block.body, "zone", scope, evaluator, block.origin),
+                tags=_default_tags(block, scope, evaluator),
             )
         return cls(configs, evaluator)
 
@@ -172,6 +185,28 @@ class ProviderConfigs:
             return region_of_zone(config.zone)
         return AttrValue.unknown("provider region not set")
 
+    def all_tags(
+        self, resource_type: str, body: Mapping[str, Any], own: Mapping[str, AttrValue]
+    ) -> dict[str, AttrValue]:
+        """Return the attribute that holds a resource's own tags and its provider's.
+
+        The providers call it ``tags_all`` (AWS) and ``effective_labels`` (Google Cloud). Empty
+        when the provider block sets no tags for everything.
+        """
+        cloud = provider_of(resource_type)
+        if cloud not in _ALL_TAGS:
+            return {}
+        config = self._config(cloud, body)
+        if not isinstance(config, ProviderConfig) or config.tags is None:
+            return {}
+        given = config.tags
+        name, own_name = _ALL_TAGS[cloud]
+        mine = own.get(own_name)
+        values = {**given.value} if isinstance(given.value, dict) else {}
+        if mine is not None and isinstance(mine.value, dict):
+            values |= mine.value
+        return {name: given.model_copy(update={"value": values})}
+
     def _config(
         self, cloud: ProviderName, body: Mapping[str, Any]
     ) -> ProviderConfig | AttrValue | None:
@@ -185,6 +220,19 @@ class ProviderConfigs:
         if key not in body or self.evaluator is None:
             return None
         return attr_value(self.evaluator.evaluate_detailed(body[key], scope), None)
+
+
+def _default_tags(block: RawBlock, scope: Scope, evaluator: TerraformEvaluator) -> AttrValue | None:
+    """Return the tags a provider block gives to every resource, when it has any."""
+    labels = _optional(block.body, "default_labels", scope, evaluator, block.origin)
+    if labels is not None:
+        return labels
+    found = _optional(block.body, "default_tags", scope, evaluator, block.origin)
+    if found is None or not isinstance(found.value, list) or not found.value:
+        return None
+    first = found.value[0]
+    tags = first.get("tags") if isinstance(first, dict) else None
+    return found.model_copy(update={"value": tags}) if isinstance(tags, dict) else None
 
 
 def _function_region(config: AttrValue | None) -> AttrValue | None:

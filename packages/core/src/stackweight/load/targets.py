@@ -8,7 +8,8 @@ A target is one of:
 - a pattern with ``*``: ``[*]`` matches any one index (``[0]``, ``["a"]``, the placeholder
   ``[*]``) and a bare ``*`` matches any run of characters within one address segment;
 - a selector ``{type, tags}``: every managed resource of that type, declared in the stack
-  (not derived), whose ``tags`` attribute holds each listed key with the listed value; with
+  (not derived), whose tags hold each listed key with the listed value (Google Cloud's labels
+  and the tags a provider block gives to everything count too); with
   ``derived`` (``standby``, ``node``), the derived nodes of that kind of those resources.
 
 A Kubernetes Ingress, Gateway or Service stands for what answers behind it, the load balancer
@@ -23,11 +24,12 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from functools import lru_cache
-from typing import Protocol
+from typing import Final, Protocol
 
 from stackweight.kubernetes.states import ENTRY_TYPES, stand_ins
 from stackweight.load.schema import SelectorDef, Target
 from stackweight.models.resource import Resource
+from stackweight.models.values import JSONValue
 from stackweight.providers import canonical_type
 
 __all__ = ["ResourceGraph", "resolve_target", "target_key"]
@@ -67,14 +69,39 @@ def _indexed(text: str) -> re.Pattern[str]:
     return re.compile(re.escape(text) + r"\[[^\]]*\]")
 
 
+_TAG_MAPS: Final = (
+    *("tags_all", "effective_labels"),  # with those the provider block sets for everything
+    *("resource_labels", "user_labels", "labels", "tags"),
+)
+"""Where resources hold their tags; Google Cloud calls them labels. A later one wins."""
+
+
+def _tags(resource: Resource) -> dict[str, JSONValue]:
+    """Return a resource's tags, whatever its cloud and its type call them.
+
+    One tag built from a value known only once deployed leaves the others readable.
+    """
+    found: dict[str, JSONValue] = {}
+    settings = resource.attributes.get("settings")  # of a Cloud SQL instance
+    first = settings.value[0] if settings and isinstance(settings.value, list) else None
+    if isinstance(first, dict) and isinstance(labels := first.get("user_labels"), dict):
+        found.update(labels)
+    for name in _TAG_MAPS:
+        value = resource.attributes.get(name)
+        if value is not None and isinstance(value.value, dict):
+            found.update(value.value)
+    blocks = resource.attributes.get("tag")  # of an Auto Scaling group, one for each tag
+    for block in blocks.value if blocks and isinstance(blocks.value, list) else []:
+        if isinstance(block, dict) and isinstance(key := block.get("key"), str):
+            found[key] = block.get("value")
+    return found
+
+
 def _tags_match(resource: Resource, wanted: Mapping[str, str]) -> bool:
     if not wanted:
         return True
-    tags = resource.attributes.get("tags")
-    if tags is None or not isinstance(tags.value, dict):
-        return False
-    # One tag built from a value known only once deployed leaves the others readable.
-    return all(tags.value.get(key) == value for key, value in wanted.items())
+    tags = _tags(resource)
+    return all(tags.get(key) == value for key, value in wanted.items())
 
 
 def resolve_target(target: Target, resources: Mapping[str, Resource]) -> list[str]:

@@ -168,6 +168,9 @@ class TaskBuild:
         item: Rendered | None,
     ) -> None:
         attributes = self._attributes(address, self.spec.attributes, self.args, self.raw, item)
+        for key in ("tags", "labels"):  # every module calls them so, mapped or not
+            if key not in attributes and isinstance(value := self.args.get(key), dict):
+                attributes[key] = self._value(value, self.raw.get(key), key)
         resource = Resource(
             address=address,
             provider=self.provider,
