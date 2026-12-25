@@ -1,0 +1,52 @@
+# Compute limits derived from published sizes, and streaming units.
+- id: azure.vm.linux_vcpu_time
+  match: {provider: azure, type: azurerm_linux_virtual_machine}
+  dimension: cpu_ms_per_s
+  formula: "spec.vcpu * 1000.0"
+  unit: ms/s
+  method: derived
+  source: &sizes
+    title: "Sizes for virtual machines in Azure - Azure Virtual Machines"
+    url: "https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/overview"
+    retrieved: 2026-12-25
+  notes: &vcpu >-
+    Each vCPU gives at most one second of CPU time per second. B-series sizes sustain only
+    their baseline once their credits run out, so the figure overstates them; the load
+    simulation follows the credits.
+- id: azure.vm.windows_vcpu_time
+  match: {provider: azure, type: azurerm_windows_virtual_machine}
+  dimension: cpu_ms_per_s
+  formula: "spec.vcpu * 1000.0"
+  unit: ms/s
+  method: derived
+  source: *sizes
+  notes: *vcpu
+- id: azure.vm.linux_memory
+  match: {provider: azure, type: azurerm_linux_virtual_machine}
+  dimension: memory_mb
+  formula: "spec.memory_gib * 1024.0"
+  unit: MB
+  method: derived
+  source: *sizes
+  notes: &memory "The size's published memory; the operating system needs a part of it."
+- id: azure.vm.windows_memory
+  match: {provider: azure, type: azurerm_windows_virtual_machine}
+  dimension: memory_mb
+  formula: "spec.memory_gib * 1024.0"
+  unit: MB
+  method: derived
+  source: *sizes
+  notes: *memory
+- id: azure.eventhubs.throughput_unit_events
+  match: {provider: azure, type: azurerm_eventhub_namespace, sku: Standard}
+  dimension: queue_message_per_s
+  formula: "attrs.capacity * 1000.0"
+  unit: ops/s
+  method: derived
+  source:
+    title: "Scaling with Event Hubs - Azure Event Hubs"
+    url: "https://learn.microsoft.com/en-us/azure/event-hubs/event-hubs-scalability"
+    retrieved: 2026-12-25
+  notes: >-
+    Each throughput unit takes 1,000 events or 1 MB per second in, whichever comes first, and
+    gives twice the bytes and 4,096 events out.

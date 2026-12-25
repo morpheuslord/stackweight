@@ -1,0 +1,82 @@
+# Limits that several resources share, and machine sizes beyond EC2's CPU and network.
+- id: aws.ec2.memory
+  match: {provider: aws, type: aws_instance}
+  dimension: memory_mb
+  formula: "spec.memory_gib * 1024.0"
+  unit: MB
+  method: derived
+  source:
+    title: "Amazon EC2 instance type specifications - Amazon EC2"
+    url: "https://docs.aws.amazon.com/ec2/latest/instancetypes/gp.html"
+    retrieved: 2026-12-25
+  notes: >-
+    The type's published memory. The operating system and the application itself need a part
+    of it, so requests have less.
+- id: aws.rds.vcpu_time
+  match: {provider: aws, type: aws_db_instance}
+  dimension: cpu_ms_per_s
+  formula: "spec.vcpu * 1000.0"
+  unit: ms/s
+  method: derived
+  source:
+    title: "DB instance classes - Amazon Relational Database Service"
+    url: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.html"
+    retrieved: 2026-12-25
+  notes: >-
+    Each vCPU of the class gives at most one second of CPU time per second. Give a query's CPU
+    time as a compute step on the database to use it.
+- id: aws.rds.cluster_vcpu_time
+  match: {provider: aws, type: aws_rds_cluster_instance}
+  dimension: cpu_ms_per_s
+  formula: "spec.vcpu * 1000.0"
+  unit: ms/s
+  method: derived
+  source:
+    title: "Amazon Aurora DB instance classes - Amazon Aurora"
+    url: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.DBInstanceClass.html"
+    retrieved: 2026-12-25
+  notes: >-
+    Each vCPU of the class gives at most one second of CPU time per second. Serverless
+    capacity has no fixed size; the load simulation follows its scaling instead.
+- id: aws.rds.mariadb_max_connections
+  match: {provider: aws, type: aws_db_instance, engine: mariadb}
+  dimension: connections
+  formula: "spec.memory_gib * 1073741824.0 / 25165760.0"
+  unit: connections
+  method: derived
+  source:
+    title: "Quotas and constraints for Amazon RDS - Maximum number of database connections"
+    url: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Limits.html"
+    retrieved: 2026-12-25
+  notes: >-
+    The default max_connections of RDS for MariaDB is LEAST(DBInstanceClassMemory / 25165760,
+    12000). DBInstanceClassMemory is the class's memory less what the operating system and RDS
+    keep, so the figure from the published memory is a little high.
+- id: aws.kms.symmetric_requests
+  match: {provider: aws, type: aws_kms_key}
+  dimension: service_call_per_s
+  capacity: 10000
+  unit: ops/s
+  scope: per_account_per_region
+  method: vendor_documented
+  source:
+    title: "Request quotas - AWS Key Management Service"
+    url: "https://docs.aws.amazon.com/kms/latest/developerguide/requests-per-second.html"
+    retrieved: 2026-12-25
+  notes: >-
+    The shared quota of an account for cryptographic operations with symmetric keys in most
+    regions. It is 20,000 or 100,000 a second in the larger regions, and adjustable. Reads and
+    writes of encrypted S3 objects without a bucket key count too.
+- id: aws.kinesis.shard_records
+  match: {provider: aws, type: aws_kinesis_stream}
+  dimension: queue_message_per_s
+  formula: "attrs.shard_count * 1000.0"
+  unit: ops/s
+  method: derived
+  source:
+    title: "Quotas and limits - Amazon Kinesis Data Streams"
+    url: "https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html"
+    retrieved: 2026-12-25
+  notes: >-
+    Each shard takes 1,000 records or 1 MB per second, whichever comes first. On-demand
+    streams have no shard count and get no figure.

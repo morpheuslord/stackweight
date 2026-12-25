@@ -1,0 +1,22 @@
+# Compute limits derived from published machine types.
+- id: gcp.compute.vcpu_time
+  match: {provider: gcp, type: google_compute_instance}
+  dimension: cpu_ms_per_s
+  formula: "spec.vcpu * 1000.0"
+  unit: ms/s
+  method: derived
+  source: &machines
+    title: "Compute Engine pricing - General-purpose machine types"
+    url: "https://cloud.google.com/products/compute/pricing/general-purpose"
+    retrieved: 2026-12-25
+  notes: >-
+    Each vCPU gives at most one second of CPU time per second. Shared-core types have
+    no published size here and get no figure.
+- id: gcp.compute.memory
+  match: {provider: gcp, type: google_compute_instance}
+  dimension: memory_mb
+  formula: "spec.memory_gib * 1024.0"
+  unit: MB
+  method: derived
+  source: *machines
+  notes: "The machine type's published memory; the operating system needs a part of it."
