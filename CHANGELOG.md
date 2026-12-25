@@ -329,6 +329,8 @@ came before it are summed up in its entry.
   prices its nodes. The region was put in a place where nothing read it.
 - Single sign-on goes back to the sign-in page when the identity provider can't be reached,
   instead of answering 500. The metric `stackweight_price_snapshot_age_seconds` has values now.
+- The audit logs' filters for sign-in, mail and organisation events find them, older pages of the
+  instance log open, and what a signed-in terminal did carries its person's name.
 
 ### Security
 

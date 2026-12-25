@@ -13,8 +13,9 @@ const PAGE = 50;
 export const INSTANCE_FAMILIES = [
   { value: "", label: "Every kind" },
   { value: "instance.", label: "Administration" },
-  { value: "auth.", label: "Sign-in and passwords" },
-  { value: "mail.", label: "Mail" },
+  { value: "user.,password_reset.,device.", label: "Sign-in and passwords" },
+  { value: "agent_key.", label: "Terminals' keys" },
+  { value: "instance.mail.", label: "Mail" },
   { value: "pricing.", label: "Pricing" },
 ] as const;
 

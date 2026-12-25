@@ -372,7 +372,9 @@ export function createMockAdminSource(): AdminSource {
     audit: (filter) =>
       delay(
         MOCK_INSTANCE_AUDIT.filter(
-          (e) => !filter.action_prefix || e.action.startsWith(filter.action_prefix),
+          (e) =>
+            !filter.action_prefix ||
+            filter.action_prefix.split(",").some((p) => e.action.startsWith(p)),
         )
           .filter((_, i, list) => {
             if (!filter.before_id) return true;
@@ -393,7 +395,7 @@ const MOCK_INSTANCE_AUDIT: InstanceAuditEvent[] = [
     actor_id: "usr_cj",
     actor_email: "cj@atlas.example",
     actor_name: "CJ",
-    action: "mail.test",
+    action: "instance.mail.tested",
     target_type: "mail",
     target_id: null,
     data: { to: "cj@atlas.example", sent: true },
@@ -407,7 +409,7 @@ const MOCK_INSTANCE_AUDIT: InstanceAuditEvent[] = [
     actor_id: "usr_priya",
     actor_email: "priya@atlas.example",
     actor_name: "Priya N",
-    action: "auth.password_reset.completed",
+    action: "password_reset.completed",
     target_type: "user",
     target_id: "usr_priya",
     data: {},

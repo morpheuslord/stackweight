@@ -23,12 +23,15 @@ export const RANGES = [
 
 /** What kind of thing an event touched, for the "Target" filter. */
 export const TARGET_TYPES = [
-  { value: "org", label: "Organisation" },
+  { value: "organisation", label: "Organisation" },
   { value: "user", label: "Member" },
   { value: "invite", label: "Invitation" },
   { value: "team", label: "Team" },
   { value: "project", label: "Project" },
   { value: "agent_key", label: "Agent key" },
+  { value: "scan", label: "Scan" },
+  { value: "branch", label: "Branch" },
+  { value: "definition_set", label: "Load definition" },
 ] as const;
 
 const stamp = (iso: string) =>
@@ -76,7 +79,16 @@ export function actorOf(
   event: ServerAuditEvent,
   members: Member[],
 ): { name: string; email?: string } {
-  if (event.actor_type !== "user") return { name: event.actor_type.replace("_", " ") };
+  const terminal = event.actor_type === "agent_key";
+  if (event.actor_type !== "user" && !event.actor_email)
+    return { name: event.actor_type.replace("_", " ") };
+  if (terminal) {
+    // A personal key acts for the person who signed the terminal in.
+    return {
+      name: `${event.actor_name ?? event.actor_email ?? ""}, from a terminal`,
+      ...(event.actor_name && event.actor_email ? { email: event.actor_email } : {}),
+    };
+  }
   const email = event.actor_email ?? undefined;
   if (event.actor_name)
     return email ? { name: event.actor_name, email } : { name: event.actor_name };

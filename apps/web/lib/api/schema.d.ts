@@ -311,7 +311,8 @@ export interface paths {
          * Start single sign-on
          * @description Redirect to the identity provider with state, nonce and a PKCE challenge.
          *
-         *     ``?remember=true`` asks for a "Keep me signed in" session once the sign-in finishes.
+         *     ``?remember=true`` asks for a "Keep me signed in" session once the sign-in finishes. When
+         *     the provider cannot be reached, the browser goes back to the sign-in page, which says so.
          */
         get: operations["login_api_v1_auth_oidc_login_get"];
         put?: never;
@@ -455,7 +456,8 @@ export interface paths {
          * Read the audit log
          * @description Return audit events, newest first, filtered by actor, action, target and time.
          *
-         *     ``action_prefix`` matches a family such as ``invite.``. ``after`` and ``before`` bound
+         *     ``action_prefix`` matches a family such as ``invite.``, or several with commas between them.
+         *     What a personal key did names its person. ``after`` and ``before`` bound
          *     the time. For the next page, pass the last event's ``at`` as ``before`` and its ``id``
          *     as ``before_id``.
          */
