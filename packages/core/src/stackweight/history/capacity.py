@@ -13,7 +13,7 @@ from stackweight.history.system import live_stack
 from stackweight.history.words import labels_of
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.drivers import LoadInputs
-from stackweight.load.schema import PEAK_FACTOR_DRIVER
+from stackweight.load.schema import PEAK_FACTOR_DRIVER, DefinitionDoc
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.scenario.evaluator import Evaluation
 from stackweight.scenario.model import Scenario
@@ -25,6 +25,7 @@ __all__ = [
     "fix_of",
     "full_at_peak",
     "holds_users",
+    "people_driver",
     "users_of",
 ]
 
@@ -37,6 +38,20 @@ _WORTH_SAYING: Final = 0.05
 _USER_NAMES: Final = re.compile(r"(^|_)(users?|customers?|visitors?|players?|members?|people)$")
 
 
+def people_driver(doc: DefinitionDoc) -> str | None:
+    """Return the count driver named for people, or the only one there is.
+
+    ``users`` comes first, then a name such as ``daily_active_users``.
+    """
+    counts = [n for n, d in doc.drivers.items() if d.kind == "count" and n != PEAK_FACTOR_DRIVER]
+    named = [name for name in counts if _USER_NAMES.search(name)]
+    if "users" in counts:
+        return "users"
+    if named:
+        return named[0]
+    return counts[0] if len(counts) == 1 else None
+
+
 def users_of(definitions: CompiledDefinitions | None, inputs: LoadInputs) -> float | None:
     """Return the users a scenario asks for, or None when no driver counts people.
 
@@ -45,16 +60,10 @@ def users_of(definitions: CompiledDefinitions | None, inputs: LoadInputs) -> flo
     """
     if definitions is None:
         return None
-    counts = {
-        name: inputs.driver_values.get(name, driver.value)
-        for name, driver in definitions.doc.drivers.items()
-        if driver.kind == "count" and name != PEAK_FACTOR_DRIVER
-    }
-    named = [name for name in counts if _USER_NAMES.search(name)]
-    chosen = "users" if "users" in counts else named[0] if named else None
-    if chosen is None and len(counts) == 1:
-        chosen = next(iter(counts))
-    return counts[chosen] * inputs.scale if chosen is not None else None
+    chosen = people_driver(definitions.doc)
+    if chosen is None:
+        return None
+    return inputs.driver_values.get(chosen, definitions.doc.drivers[chosen].value) * inputs.scale
 
 
 def full_at_peak(limit: LimitUse, peak: float) -> float:

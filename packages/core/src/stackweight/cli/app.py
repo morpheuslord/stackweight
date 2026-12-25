@@ -55,6 +55,12 @@ def _access() -> Target:
     return access_cmd
 
 
+def _define() -> Target:
+    from stackweight.cli.define_cmd import define_cmd
+
+    return define_cmd
+
+
 def _schema() -> Target:
     from stackweight.cli.catalog_cmd import schema_app
 
@@ -103,6 +109,10 @@ COMMANDS: Final[dict[str, tuple[Callable[[], Target], str]]] = {
     "access": (
         _access,
         "Show who can reach each resource and what each role may do, from the stack's own rules.",
+    ),
+    "define": (
+        _define,
+        "Ask what the scan cannot tell, such as how many users there are, and write the load file.",
     ),
     "schema": (_schema, "Work with the published ParsedStack and definition file schemas."),
     "catalog": (_catalog, "Check and report on the cost catalog."),
