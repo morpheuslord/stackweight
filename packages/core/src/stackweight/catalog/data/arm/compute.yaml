@@ -128,8 +128,8 @@ types:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/disks
     type: azurerm_managed_disk
     attributes:
-      storage_account_type: sku.name
-      disk_size_gb: properties.diskSizeGB
+      storage_account_type: {from: sku.name, missing: "no disk type is set; Azure picks one when the disk is made"}
+      disk_size_gb: {from: properties.diskSizeGB, missing: "no size is set; the disk is as large as what it is made from"}
       create_option: properties.creationData.createOption
       source_resource_id: properties.creationData.sourceResourceId
       disk_iops_read_write: properties.diskIOPSReadWrite

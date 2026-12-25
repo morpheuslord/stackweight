@@ -61,12 +61,14 @@ class Lookup(_Spec):
 
     ``otherwise`` says what an unlisted value becomes: itself (``as_is``), nothing (``drop``)
     or an unknown value with a reason (``unknown``). ``default`` is what the service uses
-    when nothing is set, recorded as a default.
+    when nothing is set, recorded as a default. ``missing`` is the reason to give when the
+    template has to set it for an estimate and does not.
     """
 
     source: Path | list[Path] = Field(alias="from")
     values: dict[str, JSONValue] = Field(default_factory=dict)
     default: JSONValue = None
+    missing: str | None = None
     otherwise: Literal["as_is", "drop", "unknown"] = "as_is"
 
 

@@ -26,7 +26,7 @@ types:
     type: azurerm_mssql_database
     attributes:
       server_id: _.parent
-      sku_name: _.sku
+      sku_name: {from: _.sku, missing: "no SKU is set; Azure picks one for the server"}
       max_size_gb: _.gigabytes
       elastic_pool_id: properties.elasticPoolId
       auto_pause_delay_in_minutes: properties.autoPauseDelay

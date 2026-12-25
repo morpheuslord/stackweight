@@ -1,3 +1,4 @@
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -328,6 +329,7 @@ SHARED = MappingFile.model_validate(
                         "object": {"action": {"from": "rules.action", "default": "Allow"}},
                     },
                     "documented": {"hook": "documented"},
+                    "needed": {"from": "needed", "missing": "the template sets none"},
                 },
             },
         },
@@ -336,6 +338,10 @@ SHARED = MappingFile.model_validate(
 
 
 def shared(*items: Declared) -> Built:
+    items = tuple(
+        replace(i, properties={"needed": 1, **i.properties}) if i.type == "Account" else i
+        for i in items
+    )
     hooks = {"documented": lambda _: Documented(7)}
     return MappedBuilder(Mappings([SHARED]), hooks=hooks).build(list(items))
 
@@ -356,13 +362,24 @@ def test_documented_defaults() -> None:
         "kind": ("StorageV2", Source.DEFAULT),
         "tier": ("Hot", Source.DEFAULT),
         "documented": (7, Source.DEFAULT),
+        "needed": (1, Source.CODE),
     }
     given = {"kind": "BlobStorage", "sku": {"tier": "a"}, "rules": {"other": 1}}
     assert values(shared(declared("a", "Account", given)), "azurerm_storage_account.a") == {
         "kind": "BlobStorage",
         "tier": "A",
         "documented": 7,
+        "needed": 1,
     }
+
+
+def test_a_property_an_estimate_needs_is_unknown_when_it_is_not_set() -> None:
+    built = MappedBuilder(Mappings([SHARED]), hooks={"documented": lambda _: None}).build(
+        [declared("a", "Account", {"name": "st"})]
+    )
+    needed = built.resources["azurerm_storage_account.a"].attributes["needed"]
+    assert (needed.value, needed.reason) == (None, "the template sets none")
+    assert [u.attribute for u in built.unknowns] == ["needed"]
 
 
 def test_sources_follow_the_longest_path() -> None:

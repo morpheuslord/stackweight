@@ -400,6 +400,8 @@ class _One:
         value = self._first(spec.source, scope)
         if value is _ABSENT and spec.default is not None:
             return Documented(spec.default)
+        if value is _ABSENT and spec.missing is not None:
+            return Unknown.of(spec.missing)
         if value is _ABSENT or isinstance(value, Unknown):
             return value
         key = str(value).lower() if isinstance(value, bool) else str(value)

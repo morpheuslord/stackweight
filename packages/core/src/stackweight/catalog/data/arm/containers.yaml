@@ -26,7 +26,7 @@ types:
         object:
           name: _.pool.name
           vm_size: _.pool.vmSize
-          node_count: _.pool.count
+          node_count: {from: _.pool.count, default: 1}
           min_count: _.pool.minCount
           max_count: _.pool.maxCount
           auto_scaling_enabled: _.pool.enableAutoScaling
@@ -61,7 +61,7 @@ types:
     attributes:
       kubernetes_cluster_id: _.parent
       vm_size: properties.vmSize
-      node_count: _.count
+      node_count: {from: _.count, default: 1}
       min_count: properties.minCount
       max_count: properties.maxCount
       auto_scaling_enabled: properties.enableAutoScaling
