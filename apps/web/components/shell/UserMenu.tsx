@@ -14,10 +14,10 @@ export function UserMenu({ me, org }: { me: Me | undefined; org: string | undefi
     <Menu>
       <MenuTrigger
         aria-label={me ? `Account menu for ${me.name}` : "Account menu"}
-        className="avatar cursor-pointer"
-      >
-        {me?.initials ?? ""}
-      </MenuTrigger>
+        // Drawn by CSS: the initials are a picture of the name, not text the label has to repeat.
+        className="avatar cursor-pointer before:content-[attr(data-initials)]"
+        data-initials={me?.initials ?? ""}
+      />
       <MenuContent align="end" className="w-64">
         {me ? (
           <div className="border-b border-line px-2.5 pt-1.5 pb-2.5 text-caption">

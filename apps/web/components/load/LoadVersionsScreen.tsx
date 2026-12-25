@@ -343,7 +343,7 @@ function Version({
           size="sm"
           className="use"
           pending={again.isPending}
-          aria-label={`Use version ${String(v.version)} again`}
+          aria-label={`Use again: version ${String(v.version)}`}
           onClick={() => {
             again.mutate(v, {
               onSuccess: () => {

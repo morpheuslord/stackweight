@@ -115,10 +115,12 @@ async function noAxeProblem(page: Page, where: string): Promise<void> {
   const found = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
-  expect(
-    found.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ") ?? ""}`),
-    where,
-  ).toEqual([]);
+  expect
+    .soft(
+      found.violations.map((v) => `${v.id}: ${v.nodes[0]?.html.slice(0, 200) ?? ""}`),
+      where,
+    )
+    .toEqual([]);
 }
 
 const row = (page: Page, message: string) =>
@@ -201,7 +203,7 @@ test("the history shows its chart, its rows and the way to a comparison", async 
     .getByRole("tab", { name: "Load" })
     .or(page.getByRole("radio", { name: "Load" }))
     .click();
-  await expect(page.getByText(/Users it can hold/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Users each scan can hold" })).toBeVisible();
   await page.getByLabel("Pick scan 2 to compare").check();
   await page.getByLabel("Pick scan 4 to compare").check();
   await page.getByRole("link", { name: "Compare them" }).click();
@@ -397,7 +399,7 @@ test("the load gets a new version, and the first one is used again", async ({ pa
   await expect(page.getByRole("heading", { name: "Compare two versions" })).toBeVisible();
   await expect(page.getByText(/On scan #\d+ this is/)).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText("Was it the code or the load?")).toBeVisible();
-  await page.getByRole("button", { name: "Use version 1 again" }).click();
+  await page.getByRole("button", { name: "Use again: version 1" }).click();
   await expect(page.getByText("Bring back v1").first()).toBeVisible();
 });
 
@@ -531,9 +533,9 @@ for (const theme of ["light", "dark"] as const)
         const over = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
-        expect(over, `${path} at ${String(width)}`).toBeLessThanOrEqual(0);
+        expect.soft(over, `${path} at ${String(width)}`).toBeLessThanOrEqual(0);
         if (width !== 820) await noAxeProblem(page, `${path} at ${String(width)}`);
       }
     }
-    expect(wrong).toEqual([]);
+    expect.soft(wrong).toEqual([]);
   });
