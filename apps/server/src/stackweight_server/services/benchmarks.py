@@ -11,20 +11,14 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Final, Literal
 
 from sqlalchemy import delete
 
-from stackweight.benchmarks.importers import (
-    BenchmarkImportError,
-    parse_jmeter_csv,
-    parse_k6_summary,
-    parse_pgbench,
-    parse_sysbench,
-)
+from stackweight.benchmarks.importers import IMPORTERS, BenchmarkImportError
 from stackweight.benchmarks.model import BenchmarkEntry
 from stackweight.load.operations import Dimension
 from stackweight.models.values import JSONValue
@@ -44,14 +38,6 @@ from stackweight_server.services.context import ServiceContext
 from stackweight_server.services.projects import ProjectService
 
 type Tool = Literal["pgbench", "sysbench", "k6", "jmeter"]
-type Importer = Callable[[str, Mapping[str, JSONValue], date], list[BenchmarkEntry]]
-
-IMPORTERS: Final[dict[str, Importer]] = {
-    "pgbench": parse_pgbench,
-    "sysbench": parse_sysbench,
-    "k6": parse_k6_summary,
-    "jmeter": parse_jmeter_csv,
-}
 MAX_MATCH_KEYS: Final = 20
 
 

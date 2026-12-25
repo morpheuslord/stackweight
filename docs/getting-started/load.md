@@ -991,7 +991,7 @@ Results of four tools can be read:
 | k6 | Summary as JSON (`--summary-export` or `handleSummary`) | `api_request_per_s` |
 | JMeter | Results as CSV (`.jtl`), or a saved Summary or Aggregate Report | `api_request_per_s` |
 
-There are three ways to import them. No command of the command line does it.
+There are three ways to import them.
 
 **In the web app**, open the project's Benchmarks screen, choose the tool, say what was tested and paste
 the output: see [Benchmarks](web.md#benchmarks). The figures are used by the project's next
@@ -1000,37 +1000,20 @@ evaluations.
 **Over HTTP**, send the file to `POST /projects/{project_id}/benchmarks/import`: see the
 [HTTP API](../reference/api.md#benchmarks).
 
-**For the command line**, make a folder with a copy of the shipped library and your figures, and give it
-with `--benchmarks`. `--benchmarks DIR` reads every `*.yaml` file under `DIR` *instead of* the library, so
-the copy is needed. This script does both. Save it as `import_benchmark.py`:
+**On the command line**, add them to a file in a folder of your own:
 
-```python
-"""Add a pgbench run to a copy of the capacity library."""
-
-import shutil
-import sys
-from datetime import date
-from pathlib import Path
-
-import yaml
-
-import stackweight.benchmarks
-from stackweight.benchmarks.importers import parse_pgbench
-
-output, library = Path(sys.argv[1]), Path(sys.argv[2])
-shipped = Path(stackweight.benchmarks.__file__).parent / "data"
-shutil.copytree(shipped, library, dirs_exist_ok=True)
-
-tested = {"provider": "aws", "type": "aws_db_instance", "instance_class": "db.t4g.medium"}
-entries = parse_pgbench(output.read_text(), tested, date(2026, 12, 20))
-rows = [entry.model_dump(mode="json", exclude_none=True) for entry in entries]
-(library / "measured.yaml").write_text(yaml.safe_dump(rows, sort_keys=False))
-print(f"added {len(rows)} entries to {library / 'measured.yaml'}")
+```sh
+stackweight benchmarks import pgbench pgbench.txt --out capacities/measured.yaml \
+  --match provider=aws --match type=aws_db_instance --match instance_class=db.t4g.medium
 ```
 
-`tested` says what the figure is for: the provider, the resource type, and any attributes that must be
-the same, here the size. The date is that of the run. For the other tools use `parse_sysbench`,
-`parse_k6_summary` or `parse_jmeter_csv` in the same way.
+`--match` says what the figure is for: the provider, the resource type, and any attributes that must be
+the same, here the size. `--date` gives the day of the run when it wasn't today. Run it again for another
+tool or another size; the same run imported twice replaces itself.
+
+Give the folder with `--benchmarks`. What you measured goes before the shipped library, as in a project on
+a server, and everything else still comes from the library. Entries that are not measurements replace the
+whole library.
 
 A capacity is only used when the load has that operation. `load.yaml` has none yet, so add a write to the
 steps of the page:
@@ -1040,12 +1023,10 @@ steps of the page:
 ```
 
 ```sh
-python import_benchmark.py pgbench.txt capacities
 stackweight load infra --prices aws.jsonl.gz --definitions load.yaml --benchmarks capacities
 ```
 
 ```text
-added 2 entries to capacities/measured.yaml
 ...
 Limits (4 of 4, the first to be full on top):
 RESOURCE              LIMIT           AVERAGE   PEAK  HOLDS UNTIL
@@ -1057,8 +1038,7 @@ aws_instance.api      bandwidth          0.2%   0.6%         469x
 ```
 
 A file in the folder that can't be read stops the command and names the file and the line of the list.
-`stackweight benchmarks validate --dir` checks a folder against the rules for the shipped library. Those
-want an address for every source, so it refuses your own measurements although `--benchmarks` takes them.
+`stackweight benchmarks validate --dir capacities` checks the folder without a stack.
 
 A figure measured in a load test says what the whole machine takes for that mix of requests. The
 [CPU time of a request](#where-the-times-come-from) says more: it also gives response times, and it

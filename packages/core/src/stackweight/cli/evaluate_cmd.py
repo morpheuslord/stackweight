@@ -20,7 +20,12 @@ from typing import Annotated, NamedTuple
 
 import typer
 
-from stackweight.benchmarks.source import BenchmarkLoadError, LibraryBenchmarks
+from stackweight.benchmarks.source import (
+    BenchmarkLoadError,
+    BenchmarkSource,
+    LibraryBenchmarks,
+    benchmarks_in,
+)
 from stackweight.cli.estimate_table import money
 from stackweight.cli.evaluate_table import DEFAULT_TOP, render_evaluation
 from stackweight.cli.parse_cmd import (
@@ -161,17 +166,15 @@ def read_definitions(path: Path) -> CompiledDefinitions:
     return compiled
 
 
-def read_benchmarks(directory: Path | None) -> LibraryBenchmarks:
-    """Return the shipped benchmark library, or the one in ``directory``.
+def read_benchmarks(directory: Path | None) -> BenchmarkSource:
+    """Return the shipped benchmark library, or the figures in ``directory``.
 
     Raises:
         InputFailure: When it has problems.
     """
     try:
         return (
-            LibraryBenchmarks.load_dir(directory)
-            if directory is not None
-            else LibraryBenchmarks.load_builtin()
+            benchmarks_in(directory) if directory is not None else LibraryBenchmarks.load_builtin()
         )
     except BenchmarkLoadError as exc:
         listed = "; ".join(f"{where}: {message}" for where, message in exc.issues[:5])
@@ -332,7 +335,8 @@ def evaluate_cmd(
         Path | None,
         typer.Option(
             "--benchmarks",
-            help="Benchmark directory to use instead of the library shipped with the package.",
+            help="Directory with your own benchmarks. What you measured goes before the shipped "
+            "library; other figures replace it.",
             metavar="DIR",
             exists=True,
             file_okay=False,

@@ -37,6 +37,7 @@ __all__ = [
     "BenchmarkSource",
     "LayeredBenchmarks",
     "LibraryBenchmarks",
+    "benchmarks_in",
     "load_entries",
 ]
 
@@ -237,6 +238,24 @@ class LayeredBenchmarks:
         """Return the project's figure if one applies, else the base's, or None."""
         found = self.lookup(resource, dimension, spec)
         return found if isinstance(found, CapacityFigure) else None
+
+
+def benchmarks_in(directory: Path) -> BenchmarkSource:
+    """Return the figures of a folder of one's own, as a project uses them.
+
+    What was measured (``user_measured``) goes before every other figure. The others are those
+    of the folder, or the shipped library when the folder holds measurements alone.
+
+    Raises:
+        BenchmarkLoadError: When a file is not valid or ids repeat.
+    """
+    found = LibraryBenchmarks.load_dir(directory)
+    measured = [e for e in found.entries if e.method == "user_measured"]
+    if not measured:
+        return found
+    others = [e for e in found.entries if e.method != "user_measured"]
+    base = LibraryBenchmarks(others) if others else LibraryBenchmarks.load_builtin()
+    return LayeredBenchmarks(measured, base)
 
 
 def load_entries(text: str, where: str = "entries") -> list[BenchmarkEntry]:
