@@ -38,8 +38,8 @@ _LIMIT: Final = 0.15
 KNOWN: Final[dict[str, str]] = {
     "week, 90%": "a request takes 50 s here, so ten minutes hold about 20 of them",
     "week, 100%": "a request takes 50 s here, so ten minutes hold about 20 of them",
-    "emptied cache, 300%": "a database at 300% keeps the cache empty for longer than it does played",
-    "half the group gone, 100%": "at exactly 100% when a backlog is gone is chance",
+    "emptied cache, 300%": "with a database at 300% the cache never fills again; played it does",
+    "half the group gone, 100%": "at exactly 100% it is chance when a backlog is gone",
 }
 """Combinations that miss a target, and why; they may pass by chance."""
 _HOUR: Final = 3600.0

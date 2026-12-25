@@ -47,11 +47,11 @@ _LIMIT: Final = 0.15
 KNOWN: Final[dict[str, str]] = {
     "event loops with rare heavy requests, 60% full": "waits in order behind work this uneven on "
     "several CPUs are shorter than the approximation says",
-    "scaled group, quick metric": "a reading of a small group differs by chance, which starts more",
+    "scaled group, quick metric": "three more instances than played; not explained yet",
     "queue, batches of 10, 85%": "a worker takes ten messages at once; the definition can't say so",
-    "queue, workers follow its length": "the queue is read by chance just before or after it grew",
+    "queue, workers follow its length": "two runs differ by 45% here; the rest is not explained",
     "cache emptied, many keys": "a close miss: the refill is a little slower than played",
-    "pods of a quarter CPU, short requests, 70%": "the slowest requests of a small CPU limit",
+    "pods of a quarter CPU, short requests, 70%": "the pauses of a CPU limit are approximated",
 }
 """Combinations that miss a target, and why; they may pass by chance."""
 _FROM: Final = 700_000
