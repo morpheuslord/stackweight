@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 from collections.abc import Mapping
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
-from typing import Any, Final, Literal, Self
+from typing import Final, Literal, Self
 from urllib.parse import quote
 
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from stackweight.cli.agent_client import AgentClient, AgentError
+from stackweight.cli.agent_client import MAX_RETRIES, AgentClient, AgentError
 from stackweight.cli.agent_config import AgentConfig, AgentConfigError
 from stackweight.history.figures import Figures
 from stackweight.history.model import Change
@@ -22,7 +24,16 @@ from stackweight.repo.errors import EXIT_SERVER, BadProject, RepoError
 from stackweight.repo.pricing import Side
 from stackweight.repo.project import Project
 
-__all__ = ["Offline", "Refused", "Remote", "RemoteBranch", "RemoteProject", "RemoteScan", "Who"]
+__all__ = [
+    "Offline",
+    "Refused",
+    "Remote",
+    "RemoteBranch",
+    "RemoteProject",
+    "RemoteScan",
+    "Who",
+    "in_ci",
+]
 
 NO_PROJECT: Final = "00000000-0000-0000-0000-000000000000"
 _CHANGE_TRIES: Final = 240
@@ -171,11 +182,19 @@ class RemoteContent(_Seen):
     load_yaml: str | None = None
 
 
+class RemoteCost(_Seen):
+    """What a resource cost in one scan."""
+
+    scan_id: str
+    usd: Decimal | None = None
+
+
 class RemotePreview(_Seen):
     """The figures of a system that is not saved, beside those of the branch it would go on."""
 
     before: Figures | None = None
     after: Figures
+    change: Change | None = None
 
 
 def config_of(project: Project) -> AgentConfig:
@@ -186,7 +205,7 @@ def config_of(project: Project) -> AgentConfig:
     """
     if project.server is None:
         msg = "this project has no server"
-        raise BadProject(msg, hint="Connect it with stackweight remote set URL.")
+        raise BadProject(msg, hint="Connect it with stackweight remote URL.")
     values: dict[str, object] = {
         "url": project.server,
         "project_id": project.project_id or NO_PROJECT,
@@ -202,8 +221,19 @@ def config_of(project: Project) -> AgentConfig:
         raise BadProject(msg) from None
 
 
+def in_ci() -> bool:
+    """Whether this runs in a CI job: nobody is waiting, and nothing here is kept."""
+    return bool(os.environ.get("CI"))
+
+
 class Remote(AgentClient):
-    """The history endpoints of one project."""
+    """The history endpoints of one project.
+
+    A server that could not be reached is not asked again by the same command, so a laptop on a
+    train waits once and not for every question.
+    """
+
+    _away: str | None = None
 
     @classmethod
     def of(
@@ -219,7 +249,7 @@ class Remote(AgentClient):
             msg = f"there is no file {config.ca_bundle} (ca_bundle of the project)"
             raise BadProject(msg)
         try:
-            return cls(config, key, transport=transport)
+            return cls(config, key, transport=transport, retries=MAX_RETRIES if in_ci() else 1)
         except AgentConfigError as exc:
             raise BadProject(str(exc)) from None
 
@@ -237,6 +267,8 @@ class Remote(AgentClient):
     ) -> httpx.Response:
         if params:
             path = f"{path}?{httpx.QueryParams(params)}"
+        if self._away is not None:
+            raise Offline(self._away)
         content, kind = packed, "application/gzip"
         if body is not None:
             content, kind = json.dumps(body).encode("utf-8"), "application/json"
@@ -253,7 +285,8 @@ class Remote(AgentClient):
             )
         except AgentError as exc:
             if exc.status is None:
-                raise Offline(str(exc)) from None
+                self._away = str(exc)
+                raise Offline(self._away) from None
             hint = _HELP.get(exc.status)
             raise Refused(str(exc), status=exc.status, problem=exc.problem, hint=hint) from None
 
@@ -332,11 +365,21 @@ class Remote(AgentClient):
         path = self._in_project("scans/agent")
         return self._read(RemoteScan, self._send("POST", path, packed=_packed(side, fields)))
 
-    def preview(self, side: Side, branch: str, after: str | None) -> RemotePreview:
-        """Return what a system would cost and hold as the scan after ``after``, unsaved."""
+    def preview(
+        self, side: Side, branch: str, after: str | None, *, change: bool = False
+    ) -> RemotePreview:
+        """Return what a system would cost and hold as the scan after ``after``, unsaved.
+
+        With ``change`` also why the price and the load differ from that scan's.
+        """
         fields: dict[str, object] = {"branch": branch, "parent": after}
-        path = self._in_project("scans/preview")
-        return self._read(RemotePreview, self._send("POST", path, packed=_packed(side, fields)))
+        response = self._send(
+            "POST",
+            self._in_project("scans/preview"),
+            packed=_packed(side, fields),
+            params={"change": "true"} if change else None,
+        )
+        return self._read(RemotePreview, response)
 
     def new_branch(self, name: str, start: str) -> RemoteBranch:
         """Start a branch from a scan."""
@@ -388,14 +431,11 @@ class Remote(AgentClient):
         msg = "the server is still working out what changed"
         raise Refused(msg, hint="Ask again in a minute.")
 
-    def load_change(self, before: int, after: int) -> dict[str, Any]:
-        """Return what differs between two versions of the load definition."""
-        params = {"from": str(before), "to": str(after)}
-        response = self._send("GET", self._in_project("load/changes"), params=params)
-        body = json.loads(response.content)
-        if not isinstance(body, dict):
-            raise _not_understood(response)
-        return body
+    def resource_history(self, address: str, branch: str) -> list[RemoteCost]:
+        """Return what a resource cost in each scan of a branch."""
+        params = {"address": address, "branch": branch}
+        path = self._in_project("resources/history")
+        return self._list(RemoteCost, self._send("GET", path, params=params))
 
 
 def _packed(side: Side, fields: Mapping[str, object]) -> bytes:

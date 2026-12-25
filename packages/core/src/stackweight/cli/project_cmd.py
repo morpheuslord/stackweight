@@ -8,8 +8,9 @@ from typing import Annotated
 
 import typer
 
-from stackweight.cli.repo_common import Folder, Json, answering, opened
-from stackweight.cli.repo_text import framework, holds, place, table
+from stackweight.cli.repo_basics import Folder, Json, answering, framework, table
+from stackweight.cli.repo_common import opened
+from stackweight.cli.repo_text import holds, place
 from stackweight.cli.signin import credentials_for
 from stackweight.history.words import join, money, number
 from stackweight.repo.errors import EXIT_USAGE, RefNotFound, RepoError

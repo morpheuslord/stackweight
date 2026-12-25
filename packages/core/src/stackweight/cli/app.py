@@ -127,6 +127,120 @@ def _push() -> Target:
     return push_cmd
 
 
+def _init() -> Target:
+    from stackweight.cli.repo_setup import init_cmd
+
+    return init_cmd
+
+
+def _clone() -> Target:
+    from stackweight.cli.repo_setup import clone_cmd
+
+    return clone_cmd
+
+
+def _status() -> Target:
+    from stackweight.cli.repo_log import status_cmd
+
+    return status_cmd
+
+
+def _log() -> Target:
+    from stackweight.cli.repo_log import log_cmd
+
+    return log_cmd
+
+
+def _diff() -> Target:
+    from stackweight.cli.repo_diff import diff_cmd
+
+    return diff_cmd
+
+
+def _show() -> Target:
+    from stackweight.cli.repo_diff import show_cmd
+
+    return show_cmd
+
+
+def _blame() -> Target:
+    from stackweight.cli.repo_diff import blame_cmd
+
+    return blame_cmd
+
+
+def _branch() -> Target:
+    from stackweight.cli.repo_branches import branch_cmd
+
+    return branch_cmd
+
+
+def _switch() -> Target:
+    from stackweight.cli.repo_branches import switch_cmd
+
+    return switch_cmd
+
+
+def _merge() -> Target:
+    from stackweight.cli.repo_branches import merge_cmd
+
+    return merge_cmd
+
+
+def _undo() -> Target:
+    from stackweight.cli.repo_branches import undo_cmd
+
+    return undo_cmd
+
+
+def _restore() -> Target:
+    from stackweight.cli.repo_branches import restore_cmd
+
+    return restore_cmd
+
+
+def _live() -> Target:
+    from stackweight.cli.repo_branches import live_cmd
+
+    return live_cmd
+
+
+def _tag() -> Target:
+    from stackweight.cli.repo_branches import tag_cmd
+
+    return tag_cmd
+
+
+def _pull() -> Target:
+    from stackweight.cli.repo_setup import pull_cmd
+
+    return pull_cmd
+
+
+def _fetch() -> Target:
+    from stackweight.cli.repo_setup import fetch_cmd
+
+    return fetch_cmd
+
+
+def _remote() -> Target:
+    from stackweight.cli.repo_setup import remote_cmd
+
+    return remote_cmd
+
+
+def _config() -> Target:
+    from stackweight.cli.repo_setup import config_cmd
+
+    return config_cmd
+
+
+def _completion() -> Target:
+    from stackweight.cli.completion_cmd import completion_cmd
+
+    return completion_cmd
+
+
 COMMANDS: Final[dict[str, tuple[Callable[[], Target], str]]] = {
     "scan": (
         _scan,
@@ -139,6 +253,42 @@ COMMANDS: Final[dict[str, tuple[Callable[[], Target], str]]] = {
     "define": (
         _define,
         "Ask what the scan cannot tell, such as how many users there are, and write the load file.",
+    ),
+    "init": (_init, "Start a project in this folder: a .stackweight folder beside the code."),
+    "clone": (_clone, "Connect this folder to a project on a server and get its scans."),
+    "status": (
+        _status,
+        "Show the branch, what changed in the files, and what isn't pushed or pulled yet.",
+    ),
+    "log": (_log, "List the scans, the newest first, each with its price and what it holds."),
+    "diff": (
+        _diff,
+        "Show what differs between two scans, branches or load versions, and why the price moved.",
+    ),
+    "show": (_show, "Show one scan: who made it and when, its deployments, and what it changed."),
+    "blame": (
+        _blame,
+        "Show who last changed each setting of a resource, in which scan, and what it cost.",
+    ),
+    "branch": (_branch, "List the branches, or start one and move to it."),
+    "switch": (_switch, "Move to another branch. Your code is left as it is."),
+    "merge": (_merge, "Join a branch into the present one, deployment by deployment."),
+    "undo": (
+        _undo,
+        "Go back to an earlier scan: its content becomes the newest one. Nothing is deleted.",
+    ),
+    "restore": (
+        _restore,
+        "Bring a scan back as the newest one on this branch. Nothing is deleted.",
+    ),
+    "live": (_live, "Show or mark which scan is running for real."),
+    "tag": (_tag, "List the tags, give a scan a name, or remove one."),
+    "pull": (_pull, "Get what others pushed and bring this branch up to date."),
+    "fetch": (_fetch, "Get what others pushed, without changing the branch you are on."),
+    "remote": (_remote, "Show the server this project is on, connect it to one, or disconnect it."),
+    "config": (
+        _config,
+        "Show or change this project's settings. They are in .stackweight/project.",
     ),
     "login": (_login, "Sign in to a server, in the browser or with a short code."),
     "logout": (
@@ -178,6 +328,10 @@ COMMANDS: Final[dict[str, tuple[Callable[[], Target], str]]] = {
     "agent": (
         _agent,
         "Parse stacks here and send only the parsed result to a Stackweight server.",
+    ),
+    "completion": (
+        _completion,
+        "Print the script that completes commands, branches and scans at the press of Tab.",
     ),
 }
 """Name, what imports it and its line in ``stackweight --help``, in the order shown there."""

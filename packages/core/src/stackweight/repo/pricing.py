@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from typing import Protocol
 
@@ -13,6 +14,7 @@ from stackweight.catalog.loader import Catalog
 from stackweight.errors import StackweightError
 from stackweight.history.explain import explain
 from stackweight.history.figures import Figures, figures
+from stackweight.history.measure import total
 from stackweight.history.model import Change
 from stackweight.history.version import Version
 from stackweight.load.definitions import CompiledDefinitions, compile_definitions
@@ -116,6 +118,16 @@ class LocalPricer:
             return explain(self._version(before), self._version(after))
         except StackweightError as exc:
             raise RepoError(str(exc)) from None
+
+    def cost(self, side: Side, address: str) -> Decimal | None:
+        """Return what one resource and its parts cost a month; ``None`` without a price."""
+        found = self.evaluator.measure(side.stack, BASELINE, compiled(side.load_yaml)).estimate
+        own = [
+            i.monthly_usd
+            for i in found.line_items
+            if i.address.partition("#")[0] == address and i.monthly_usd is not None
+        ]
+        return total(own) if own else None
 
     def _version(self, side: Side) -> Version:
         return Version(side.stack, compiled(side.load_yaml), BASELINE, self.evaluator)

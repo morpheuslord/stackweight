@@ -194,6 +194,7 @@ class AgentClient:
         *,
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] | None = None,
+        retries: int = MAX_RETRIES,
     ) -> None:
         """Prepare a client; no request is made yet.
 
@@ -204,6 +205,7 @@ class AgentClient:
         check_url(config)
         self.config = config
         self._sleep = sleep or time.sleep
+        self._retries = retries
         verify: str | bool = str(config.ca_bundle) if config.ca_bundle else True
         self._http = httpx.Client(
             base_url=config.base_url,
@@ -365,8 +367,8 @@ class AgentClient:
         headers: dict[str, str] | None = None,
         hints: Mapping[int, str] | None = None,
     ) -> httpx.Response:
-        for attempt in range(MAX_RETRIES + 1):
-            last = attempt == MAX_RETRIES
+        for attempt in range(self._retries + 1):
+            last = attempt == self._retries
             try:
                 response = self._http.request(method, path, content=content, headers=headers)
             except httpx.TransportError as exc:

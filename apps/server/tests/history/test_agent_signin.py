@@ -163,7 +163,8 @@ async def test_from_a_code_to_a_push_and_out_again(laptop: Laptop, own_keyring: 
     assert key["revoked_at"] is not None
     (laptop.folder / "main.tf").write_text(code(server(size="t3.small")))
     later = await laptop.run("push", "-m", "Bigger")
-    assert "You aren't signed in, so it goes with the next push" in later.stdout
+    assert "It goes to the server with the next push." in later.stdout
+    assert f"You are not signed in to {laptop.url}." in later.stderr
 
 
 async def test_signing_in_twice_leaves_one_key(laptop: Laptop) -> None:

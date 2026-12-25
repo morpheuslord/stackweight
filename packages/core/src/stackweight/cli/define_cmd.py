@@ -23,7 +23,7 @@ from stackweight.cli.parse_cmd import (
     parse_clusters,
     parse_options,
 )
-from stackweight.cli.repo_common import Folder, answering
+from stackweight.cli.repo_basics import Folder, answering
 from stackweight.cli.repo_scan import project_options
 from stackweight.cli.stack_inputs import (
     EXIT_ERROR,

@@ -33,6 +33,7 @@ from stackweight.cli.agent_config import (
     check_key_format,
     check_url,
     config_path,
+    load_config_file,
 )
 from stackweight.repo.files import read_bytes, write_atomic
 
@@ -369,7 +370,11 @@ def credentials_for(server_url: str) -> Credentials | None:
 
 def default_server() -> str | None:
     """Return the server to use when nothing names one: the environment's, or the last one."""
-    return os.environ.get(ENV_URL) or servers().last
+    found = os.environ.get(ENV_URL) or servers().last
+    if found is not None:
+        return found
+    old = load_config_file(config_path()).get("url")  # what "stackweight agent login" saved
+    return old if isinstance(old, str) else None
 
 
 def as_json(url: str, known: SignedIn, source: str) -> str:

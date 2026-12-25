@@ -82,6 +82,8 @@ class Project:
         workspace: The Terraform workspace.
         ignore: Folders that are not a part of the system, such as ``examples``; ``*`` works.
         paths: Only these folders are read, when any are given.
+        elsewhere: Deployments whose code is in another repository. A push from here leaves them
+            as the last scan has them.
         author: Who versions recorded without a server are by.
         deployments: In order; the first is the base.
     """
@@ -98,6 +100,7 @@ class Project:
     workspace: str | None = None
     ignore: list[str] = field(default_factory=list)
     paths: list[str] = field(default_factory=list)
+    elsewhere: list[str] = field(default_factory=list)
     author: str | None = None
     deployments: list[DeploymentEntry] = field(default_factory=list)
 

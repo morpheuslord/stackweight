@@ -20,7 +20,7 @@ from stackweight.cli.agent_config import (
     AgentConfigError,
     check_key_format,
 )
-from stackweight.cli.repo_common import Folder, answering, fail
+from stackweight.cli.repo_basics import Folder, answering, fail
 from stackweight.cli.signin import (
     SignedIn,
     as_json,
