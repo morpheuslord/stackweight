@@ -45,7 +45,8 @@ its response times on the way there, and what a burst of ten seconds does.
    would write it (`definition()` in `run.py`). Nothing else about the system is given.
 3. Stackweight predicts the first limit, the requests a second at which it is full, the response
    times at each load and what the burst does.
-4. The same loads are played against the containers.
+4. The same loads are played against the containers. A short run sends a few percent more or less
+   than it was asked to, so response times are predicted for what was sent.
 
 `generator_late` in the JSON is how late the generator started its requests at the 99th
 percentile. When it is more than a few milliseconds, the machine was too busy to measure on.

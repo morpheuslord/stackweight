@@ -52,6 +52,11 @@ class Sample:
         """Requests finished per second."""
         return self.within / self.seconds if self.seconds else 0.0
 
+    @property
+    def offered(self) -> float:
+        """Requests sent per second; by chance a little more or less than was asked for."""
+        return (len(self.took) + self.failed) / self.seconds if self.seconds else 0.0
+
 
 class _Client:
     def __init__(self, host: str, port: int, path: str) -> None:

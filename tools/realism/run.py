@@ -84,10 +84,10 @@ class Cost:
 
 @dataclass
 class Row:
-    """One load, predicted and measured."""
+    """One load, predicted and measured; ``share`` is what was sent over the predicted limit."""
 
     share: float
-    per_s: float
+    asked_per_s: float
     predicted: dict[str, float | None]
     measured: dict[str, float]
 
@@ -215,6 +215,13 @@ class Predictor:
             self.stack, scenario, compile_definitions(text), with_sweep=False
         )
 
+    def latency(self, text: str) -> dict[str, float | None]:
+        """Return the response times of a definition's one action."""
+        load = self.ask(text).load
+        assert load is not None  # noqa: S101  # definitions were given
+        entry = load.latency[0]
+        return {"mean": entry.mean_ms, "p50": entry.p50_ms, "p95": entry.p95_ms}
+
 
 def full_at(evaluation: Evaluation, rate: float) -> tuple[str, float]:
     """Return the first limit to be full and the requests a second at which it is."""
@@ -238,6 +245,7 @@ def figures(sample: Sample, waited: float) -> dict[str, float]:
         "p50": sample.quantile(0.5),
         "p95": sample.quantile(0.95),
         "per_s": sample.per_s,
+        "offered": sample.offered,
         "waited": waited,
         "generator_late": sample.late_ms,
     }
@@ -261,15 +269,15 @@ def measure(
         result = Result(case.name, cost, limit, capacity, flooded["per_s"])
         for share in options.shares:
             rate = capacity * share
-            latency = predictor.ask(definition(case, cost, rate)).load
-            assert latency is not None  # noqa: S101
-            entry = latency.latency[0]
-            predicted = {"mean": entry.mean_ms, "p50": entry.p50_ms, "p95": entry.p95_ms}
 
             def steady(n: int, rate: float = rate) -> dict[str, float]:
                 return watched(stack, case, rate, options.seconds, 100 + n)
 
-            result.rows.append(Row(share, rate, predicted, repeated(options.repeats, steady)))
+            measured = repeated(options.repeats, steady)
+            # A short run gets a few percent more or less than it asked for, which matters near
+            # the limit, so the prediction is for what was sent.
+            predicted = predictor.latency(definition(case, cost, measured["offered"]))
+            result.rows.append(Row(measured["offered"] / capacity, rate, predicted, measured))
         result.burst = burst(stack, case, cost, capacity, predictor, options.repeats)
     return result
 

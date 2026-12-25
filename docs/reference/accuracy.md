@@ -59,52 +59,55 @@ limits and the size of the connection pool are all that Stackweight is told. It 
 which load each system is full, the response times before that, and what a burst does.
 
 Measured on 25 December 2026 on a virtual machine with 4 CPUs of an Intel Xeon at 2.10 GHz. **The
-machine was shared and noisy**: other work ran on it the whole time (load average up to 12),
-runs were short (9 seconds) and each figure is the median of three. The containers had priority,
-but single figures can still be off by a fifth from one run to the next.
+machine was shared and noisy**: other work ran on it (load average up to 12 during the first run and
+up to 8 during the second), each load was played for 9 seconds, and each figure is the median of
+three. The containers had priority, but single figures still differ from run to run, so both runs
+are shown, with what was predicted before what was measured.
 
-| System | First limit | Full at, predicted | Full at, measured | Off by |
-|---|---|---|---|---|
-| CPU of the API | api CPU | 200/s | 189/s | +6% |
-| CPU of the database | db CPU | 75/s | 86/s | -13% |
-| Connection pool | pool | 96/s | 97/s | 0% |
-| A page: CPU, cache and query | db CPU | 85/s | 93/s | -9% |
+| System | First limit | Full at, predicted / measured, first run | Off by | Second run | Off by |
+|---|---|---|---|---|---|
+| CPU of the API | api CPU | 200/s / 189/s | +6% | 200/s / 192/s | +4% |
+| CPU of the database | db CPU | 75/s / 86/s | -13% | 102/s / 90/s | +14% |
+| Connection pool | pool | 96/s / 97/s | 0% | 96/s / 97/s | 0% |
+| A page: CPU, cache and query | db CPU | 85/s / 93/s | -9% | 81/s / 94/s | -14% |
 
-The first limit was named correctly each time. The database could do more than predicted because
-a query costs less CPU when many run: 13.3 ms at 30 a second, and 86 a second on one CPU leave at
-most 11.6 ms for each.
+The first limit was named correctly every time, and its load was off by 14% at most. The error comes
+from the one figure that is put in: the same query cost 13.3 ms of CPU in one run and 9.8 ms in the
+other when it was measured alone.
 
-| System | Load | Mean ms, predicted / measured | Median | 95th percentile |
-|---|---|---|---|---|
-| CPU of the API | 30% | 9.4 / 8.4 | 8.5 / 7.6 | 17.2 / 16.0 |
-| CPU of the API | 50% | 11.2 / 9.8 | 9.5 / 8.5 | 23.1 / 20.8 |
-| CPU of the API | 70% | 15.3 / 16.1 | 12.1 / 11.8 | 35.9 / 41.2 |
-| CPU of the API | 90% | 36.2 / 42.7 | 26.5 / 24.8 | 98.6 / 126.6 |
-| CPU of the database | 30% | 29.7 / 25.5 | 24.9 / 20.6 | 64.9 / 64.2 |
-| CPU of the database | 50% | 37.3 / 32.3 | 26.9 / 26.1 | 99.6 / 75.9 |
-| CPU of the database | 70% | 55.1 / 62.2 | 31.7 / 31.4 | 179.1 / 248.4 |
-| CPU of the database | 90% | 145.7 / 87.1 | 66.3 / 45.1 | 544.9 / 311.9 |
-| Connection pool | 30% | 43.8 / 43.7 | 42.5 / 43.2 | 66.6 / 45.3 |
-| Connection pool | 50% | 45.4 / 44.9 | 43.7 / 43.2 | 70.8 / 58.5 |
-| Connection pool | 70% | 51.6 / 48.7 | 47.8 / 43.7 | 89.1 / 72.8 |
-| Connection pool | 90% | 88.1 / 60.4 | 71.0 / 49.2 | 201.2 / 110.8 |
-| A page: CPU, cache and query | 30% | 34.2 / 32.0 | 30.3 / 27.1 | 65.9 / 68.0 |
-| A page: CPU, cache and query | 50% | 41.3 / 48.3 | 32.6 / 36.2 | 96.9 / 117.3 |
-| A page: CPU, cache and query | 70% | 57.6 / 74.6 | 37.4 / 53.9 | 167.7 / 207.6 |
-| A page: CPU, cache and query | 90% | 138.4 / 322.0 | 68.3 / 281.7 | 492.3 / 761.4 |
+| System | Load | Average ms, first run | Second run | 95th percentile, first run | Second run |
+|---|---|---|---|---|---|
+| CPU of the API | 28% | 9.2 / 8.4 | 8.3 / 8.0 | 16.8 / 16.0 | 15.8 / 15.1 |
+| CPU of the API | 48% | 10.9 / 9.8 | 9.9 / 10.9 | 22.2 / 20.8 | 21.2 / 22.2 |
+| CPU of the API | 67% | 14.4 / 16.1 | 13.5 / 13.4 | 33.1 / 41.2 | 32.2 / 32.0 |
+| CPU of the API | 87% | 28.6 / 42.7 | 27.7 / 26.2 | 75.8 / 126.6 | 75.0 / 62.9 |
+| CPU of the database | 29% | 29.5 / 25.5 | 21.2 / 19.3 | 63.9 / 64.2 | 46.1 / 42.7 |
+| CPU of the database | 48 / 47% | 36.3 / 32.3 | 25.8 / 27.1 | 94.9 / 75.9 | 67.3 / 65.6 |
+| CPU of the database | 66 / 65% | 49.4 / 62.2 | 35.5 / 42.7 | 153.6 / 248.4 | 110.8 / 115.8 |
+| CPU of the database | 83 / 85% | 88.8 / 87.1 | 73.0 / 139.7 | 325.0 / 311.9 | 272.4 / 415.6 |
+| Connection pool | 29% | 43.7 / 43.7 | 43.5 / 43.8 | 66.5 / 45.3 | 66.1 / 46.4 |
+| Connection pool | 47% | 45.0 / 44.9 | 44.8 / 44.9 | 69.7 / 58.5 | 69.4 / 57.1 |
+| Connection pool | 64% | 49.0 / 48.7 | 48.7 / 48.4 | 80.9 / 72.8 | 80.5 / 72.6 |
+| Connection pool | 84% | 67.2 / 60.4 | 66.7 / 59.9 | 137.7 / 110.8 | 136.7 / 108.4 |
+| A page: CPU, cache and query | 29% | 34.0 / 32.0 | 36.7 / 26.1 | 65.1 / 68.0 | 69.3 / 60.1 |
+| A page: CPU, cache and query | 47% | 40.0 / 48.3 | 42.9 / 30.3 | 91.0 / 117.3 | 96.6 / 68.2 |
+| A page: CPU, cache and query | 65% | 51.9 / 74.6 | 54.9 / 56.3 | 142.9 / 207.6 | 149.0 / 141.0 |
+| A page: CPU, cache and query | 84 / 83% | 94.0 / 322.0 | 94.3 / 53.1 | 322.7 / 761.4 | 318.1 / 135.1 |
 
-Up to 70% of capacity the average is within 25%, and the median within about 20% except for the
-page at 70% (31% too low). At 90% a few percent more or less capacity double the time, so it cannot
-be predicted well: the page came out at less than half the measured time, the database at 1.7 times.
+The load is what was sent, as a share of the predicted limit. Up to 70% of it half of the averages
+are off by less than 10%, and 21 of 24 by less than 21%; the page is the exception, with up to 42%.
+Above 80%, where a few percent of capacity double the time, four of eight are within 12% and the
+others off by a third to three quarters, in both directions. Use figures close to the limit as a
+warning, not as a time.
 
 A burst of 1.5 times the capacity for ten seconds, starting from half the capacity:
 
-| System | Worst average in the burst, predicted / measured | Back to normal |
-|---|---|---|
-| CPU of the API | 5,033 / 7,147 ms | 24.0 / 30.7 s |
-| CPU of the database | 5,148 / 3,704 ms | 24.0 / 22.6 s |
-| Connection pool | 5,074 / 4,464 ms | 24.0 / 24.0 s |
-| A page: CPU, cache and query | 5,145 / 3,875 ms | 24.0 / 24.1 s |
+| System | Worst average, first run | Second run | Back to normal, first run | Second run |
+|---|---|---|---|---|
+| CPU of the API | 5,033 / 7,147 ms | 5,032 / 5,141 ms | 24.0 / 30.7 s | 24.0 / 27.3 s |
+| CPU of the database | 5,148 / 3,704 ms | 5,159 / 5,255 ms | 24.0 / 22.6 s | 24.5 / 26.1 s |
+| Connection pool | 5,074 / 4,464 ms | 5,066 / 4,461 ms | 24.0 / 24.0 s | 24.0 / 24.1 s |
+| A page: CPU, cache and query | 5,145 / 3,875 ms | 5,110 / 1,930 ms | 24.0 / 24.1 s | 24.0 / 17.9 s |
 
 ### What still differs
 
