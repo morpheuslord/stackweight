@@ -192,6 +192,7 @@ describe("evaluation", () => {
     expect(toEvaluation(out, "scn-base", 2, "now").estimate.display).toEqual({
       code: "INR",
       total: 10845,
+      rate: "90",
       note,
     });
     expect(inCurrency(10845, "INR")).toBe("₹10,845");

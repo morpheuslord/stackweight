@@ -172,7 +172,7 @@ export function toScan(s: ScanOut, number: number = s.number): ScanSummary {
     resource_count: s.stats.resources ?? null,
     // Where no estimate comes along, such as for a branch: as it was worked out for the scan.
     monthly: num(summary ? summary.monthly_usd : (s.total_usd ?? null)),
-    unpriced: summary ? (summary.unpriced ?? 0) : (s.unpriced ?? 0),
+    unpriced: summary ? summary.unpriced : s.unpriced,
     coverage: summary?.coverage_score ?? null,
     first_bottleneck: top
       ? { label: top.address, at: saturationText(top), util: top.util_peak }
@@ -509,7 +509,12 @@ export function toEstimate(e: ServerEstimate, notes: UnpricedNote[] = []): Estim
     total_monthly: total,
     range: { low: range[0] ?? total, high: range[1] ?? total },
     display: e.display
-      ? { code: e.display.code, total: num(e.display.total) ?? 0, note: e.display.note }
+      ? {
+          code: e.display.code,
+          total: num(e.display.total) ?? 0,
+          rate: e.display.usd_rate,
+          note: e.display.note,
+        }
       : null,
     totals_by_provider: Object.fromEntries(
       Object.entries(e.totals.by_provider).map(([k, v]) => [k, num(v) ?? 0]),

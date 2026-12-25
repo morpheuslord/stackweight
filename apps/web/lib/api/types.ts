@@ -219,7 +219,7 @@ export interface Estimate {
   total_monthly: number;
   range: { low: number; high: number };
   /** The total in the organisation's own currency, at the rate it set; null for US dollars. */
-  display: { code: string; total: number; note: string } | null;
+  display: { code: string; total: number; rate: string; note: string } | null;
   totals_by_provider: Record<string, number>;
   resources: Record<string, ResourceCost>;
   line_items: LineItem[];

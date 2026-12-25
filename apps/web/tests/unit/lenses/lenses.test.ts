@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandOf, BAND_PATTERN } from "@/lib/lenses/bands";
+import { bandOf, BAND_PATTERN, resourceBands } from "@/lib/lenses/bands";
 import { bottlenecksLens } from "@/lib/lenses/bottlenecks";
 import { combine } from "@/lib/lenses/combine";
 import { costLens } from "@/lib/lenses/cost";
@@ -20,6 +20,21 @@ describe("bands", () => {
     expect(bandOf(0.9)).toBe("mid");
     expect(bandOf(0.9001)).toBe("high");
     expect(bandOf(2.08)).toBe("high");
+  });
+  it("gives a resource without a capacity figure no band, and one at a limit of zero the top one", () => {
+    const { resources, bottlenecks } = evaluation.load;
+    const db = resources[DB];
+    const first = bottlenecks[0];
+    if (!db || !first) throw new Error("the fixture has a database and a bottleneck");
+    const bands = resourceBands({
+      resources: {
+        [DB]: { ...db, peak_utilisation: 0.2 },
+        [S3]: { ...db, address: S3, peak_utilisation: null },
+        [API0]: { ...db, address: API0, peak_utilisation: null },
+      },
+      bottlenecks: [{ ...first, address: API0, utilisation: null }],
+    });
+    expect(bands).toEqual({ [DB]: "low", [API0]: "high" });
   });
   it("every band has a pattern so colour is not the only signal", () => {
     expect(new Set(Object.values(BAND_PATTERN)).size).toBe(3);

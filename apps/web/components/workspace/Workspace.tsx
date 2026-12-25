@@ -23,7 +23,7 @@ import { useRegisterCommands, type Command } from "@/lib/commands";
 import { serviceTag } from "@/lib/diagram/tag";
 import { withTraffic } from "@/lib/diagram/traffic";
 import { count, percent } from "@/lib/format";
-import { bandOf } from "@/lib/lenses/bands";
+import { bandOf, resourceBands } from "@/lib/lenses/bands";
 import { LENS_LABEL, LENS_ORDER, type LensId } from "@/lib/lenses/types";
 import { percentDone, type CalcProgress } from "@/lib/progress";
 import { EvaluationFailed } from "./EvaluationFailed";
@@ -104,15 +104,8 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
   const drawn = w.graph.data;
   const view = useMemo(() => (drawn && load ? withTraffic(drawn, load) : drawn), [drawn, load]);
 
-  const loadRes = evaluation?.load.resources;
-  const bands = useMemo(() => {
-    const out: Record<string, "low" | "mid" | "high"> = {};
-    for (const [a, r] of Object.entries(loadRes ?? {})) {
-      const u = r.peak_utilisation;
-      out[a] = u === null ? "high" : bandOf(u);
-    }
-    return out;
-  }, [loadRes]);
+  const loadRes = load?.resources;
+  const bands = useMemo(() => (load ? resourceBands(load) : {}), [load]);
   const division = evaluation?.load.division;
   const sankey = useCallback(
     (p: ChartPalette) =>
@@ -325,7 +318,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                   >
                     <span className="absolute left-[1.5%]">drivers</span>
                     <span className="absolute left-[43%]">actions</span>
-                    <span className="absolute left-[85%]">resources, load at peak</span>
+                    <span className="absolute right-0">resources, load at peak</span>
                   </div>
                   <div className="min-h-0 flex-1">
                     <EChart title="Which driver loads which resource" build={sankey} height={600} />
@@ -337,7 +330,8 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                     <span>
                       <span className="swatch fill-low" />
                       <span className="swatch fill-mid" />
-                      <span className="swatch fill-high" /> a flow takes the band of its resource
+                      <span className="swatch fill-high" /> a flow takes the band of its resource,
+                      grey without a capacity figure
                     </span>
                   </div>
                 </div>

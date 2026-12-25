@@ -116,8 +116,12 @@ export function ScenarioBar(p: ScenarioBarProps) {
             {total && total.text !== "Unknown" ? <small>/mo</small> : null}
           </span>
           {est?.display && total?.text !== "Unknown" ? (
-            <span className="block text-caption text-ink-2" data-testid="monthly-display">
-              {inCurrency(est.display.total, est.display.code)}, {est.display.note}
+            <span
+              className="block text-caption text-ink-2"
+              data-testid="monthly-display"
+              title={est.display.note}
+            >
+              {inCurrency(est.display.total, est.display.code)} at {est.display.rate}
             </span>
           ) : null}
           {total?.note ? (

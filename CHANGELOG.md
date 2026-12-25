@@ -352,6 +352,8 @@ came before it are summed up in its entry.
   variables the agent really uses. Its columns line up.
 - An organisation's display currency shows below the monthly total of the workspace, with its rate
   and day. It was saved and never shown.
+- The Division view draws a resource without a capacity figure in grey. It was red, as if it were
+  full.
 
 ### Security
 
