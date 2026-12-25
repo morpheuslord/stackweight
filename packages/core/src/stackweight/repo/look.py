@@ -132,7 +132,11 @@ def _figures(
     if tip is not None:
         out.before = pricer.figures(session.side(tip))
     if not out.priced and out.note is None:
-        out.note = "There is no price: give price files with --prices, or connect a server."
+        out.note = (
+            "There is no price: give price files with --prices, or connect a server."
+            if session.project.server is None
+            else f"There is no price, because {session.project.server} was not asked."
+        )
 
 
 def examine(

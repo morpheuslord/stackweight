@@ -37,6 +37,7 @@ from stackweight.cli.repo_text import (
     price_words,
     unpriced_words,
 )
+from stackweight.cli.signin import default_server
 from stackweight.history.system import suggest_copies
 from stackweight.history.words import count_word, join
 from stackweight.parsers.base import ParseOptions
@@ -229,8 +230,7 @@ def _money(look: Look) -> list[str]:
     lines = []
     if look.priced and (before is None or before.total_usd != after.total_usd):
         lines.append(price_line(before.total_usd if before else None, after.total_usd))
-    earlier = before.holds_users if before else None
-    held = holds(earlier, after.holds_users, priced=look.priced)
+    held = holds(before, after)
     if held is not None and not held.endswith("same as before"):
         lines.append(f"  Holds   {held}")
     return lines
@@ -654,6 +654,8 @@ def push_cmd(
         if saved.waiting == "later" and not offline:
             typer.echo(f"You are not signed in to {session.project.server}.", err=True)
         _after(look, saved, target, keep or (), as_json_)
+        if saved.waiting == "alone" and (server := default_server()) and not (offline or as_json_):
+            say(f"It is on this machine only. Send it too:   stackweight remote {server}")
         if asked:
             say(typer.style("Skip the question with --commit or --new-scan.", dim=True))
 
@@ -745,8 +747,7 @@ def _before(look: Look, *, full: bool, silent: bool) -> None:
     if after is not None and full:
         if look.priced:
             figures.append(price_line(before.total_usd if before else None, after.total_usd))
-        earlier = before.holds_users if before else None
-        held = holds_line(earlier, after.holds_users, priced=look.priced)
+        held = holds_line(before, after)
         figures += [held] if held is not None else []
     else:
         figures = _money(look)

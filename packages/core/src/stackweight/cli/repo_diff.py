@@ -26,7 +26,7 @@ from stackweight.cli.repo_basics import (
     when,
 )
 from stackweight.cli.repo_common import connect, opened, short_step, snapshots_of
-from stackweight.cli.repo_text import holds_line
+from stackweight.cli.repo_text import holds_words
 from stackweight.history.definition_diff import yaml_changes
 from stackweight.history.figures import Figures
 from stackweight.history.markdown import biggest, change_markdown, smaller
@@ -129,14 +129,8 @@ def _figures(change: Change, priced: bool) -> list[str]:
         a, b = scene.before.holds_users, scene.after.holds_users
         if a is None and b is None:
             continue
-        if not priced:
-            lines.append(str(holds_line(a, b, priced=False)))
-            continue
-        lines.append(
-            f"  Holds   {users(b)} users in both"
-            if users(a) == users(b)
-            else f"  Holds   {users(a)} to {users(b)} users"
-        )
+        both = users(a) == users(b)
+        lines.append(f"  Holds   {f'{users(b)} users in both' if both else holds_words(a, b)}")
     return lines
 
 

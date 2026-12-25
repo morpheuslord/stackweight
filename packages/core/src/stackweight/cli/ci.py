@@ -51,17 +51,13 @@ def _cost(side: SideFigures | None, *, priced: bool) -> Decimal | None:
 
 
 def figures_of_look(look: Look) -> Figures:
-    """Return what the limits are held against: the folder and the scan before it.
-
-    Without prices the size of a server is not known either, so how many users it holds is only
-    an upper bound. A limit on it must not pass because of that.
-    """
+    """Return what the limits are held against: the folder and the scan before it."""
     before, after = look.before, look.after
     return Figures(
         cost=_cost(after, priced=look.priced),
-        users=after.holds_users if after is not None and look.priced else None,
+        users=after.holds_users if after is not None else None,
         cost_before=_cost(before, priced=look.priced),
-        users_before=before.holds_users if before is not None and look.priced else None,
+        users_before=before.holds_users if before is not None else None,
         first=look.session.tip is None,
         unpriced=[*after.unpriced, *after.partly_priced] if after is not None else (),
     )

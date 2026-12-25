@@ -11,7 +11,7 @@ import typer
 
 from stackweight.cli.progress_line import Quiet
 from stackweight.cli.repo_basics import Folder, Json, answering, fail, say, table
-from stackweight.cli.repo_common import connect, opened, short_step, with_environment
+from stackweight.cli.repo_common import connect, opened, short_step, started, with_environment
 from stackweight.cli.signin import credentials_for, default_server
 from stackweight.history.plain import count_word, join
 from stackweight.repo.errors import EXIT_USAGE, BadProject, RefNotFound, RepoError
@@ -343,9 +343,16 @@ def remote_cmd(
     as_json: Json = False,
     folder: Folder = Path(),
 ) -> None:
-    """Show the server this project is on, connect it to one, or disconnect it."""
+    """Show the server this project is on, connect it to one, or disconnect it.
+
+    Connecting a folder that is no project yet makes it one.
+    """
     with answering():
-        session = opened(folder)
+        session, new = started(folder) if url is not None else (opened(folder), False)
+        if new:
+            typer.echo(
+                f"New project {session.project.name}, kept in {session.repo.folder}", err=True
+            )
         disk = session.repo.project()
         if remove:
             disk.server = disk.project_id = disk.slug = None
