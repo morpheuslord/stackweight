@@ -17,13 +17,13 @@ import { useSettle } from "@/lib/motion";
 import { now } from "@/lib/now";
 import { toast } from "@/lib/toast";
 import { useOrigin } from "@/lib/useOrigin";
-import { LESSONS, LIKE_GIT } from "./terminal";
+import { LESSONS, LIKE_GIT, Session } from "./terminal";
 
 /** How to connect a repo: three commands, what they send, how to sign in, and the keys. */
 export function AgentScreen({ org, slug }: { org: string; slug: string }) {
   const project = useProject(org, slug);
   const p = project.data;
-  const [at, setAt] = useState(LESSONS[0]?.id ?? "scan");
+  const [at, setAt] = useState(LESSONS[0]?.id ?? "connect");
   const origin = useOrigin();
   const lesson = LESSONS.find((l) => l.id === at) ?? LESSONS[0];
   const commands = (lesson?.commands ?? "").replace("ORIGIN", origin).replace("PROJECT", slug);
@@ -75,11 +75,16 @@ export function AgentScreen({ org, slug }: { org: string; slug: string }) {
           data-settle
         >
           <div className="flex flex-wrap items-center gap-3 px-5 py-3">
-            <p className="flex-1 basis-72 text-body">{lesson?.say}</p>
+            <div className="flex-1 basis-72">
+              <p className="text-body">{lesson?.say}</p>
+              <p className="mt-0.5 text-caption text-ink-3">
+                An example: the photo shop of the agent docs, not this project.
+              </p>
+            </div>
             <CopyButton text={commands} label="Copy the commands" size="sm" />
           </div>
           <div className="hx-term" tabIndex={0} role="region" aria-label="Terminal example">
-            {lesson?.body(origin, slug)}
+            <Session text={lesson?.session ?? ""} />
           </div>
         </section>
         <div className="hx-two">
@@ -89,10 +94,10 @@ export function AgentScreen({ org, slug }: { org: string; slug: string }) {
               <h2>The .stackweight folder</h2>
               <dl className="hx-pairs">
                 {[
-                  ["config.toml", "server, project, and its deployments"],
-                  ["index", "the last scan, until you push it"],
-                  ["HEAD, refs/", "the branch you're on, and all branches"],
-                  ["objects/", "every scan you have, packed small"],
+                  ["project", "name, server and deployments"],
+                  ["load", "what your users do"],
+                  ["overlaps", "which deployment counts what two declare, once you said so"],
+                  ["history/", "the scans on this machine; git leaves it out"],
                 ].map(([k, v]) => (
                   <div key={k}>
                     <dt>
@@ -103,7 +108,7 @@ export function AgentScreen({ org, slug }: { org: string; slug: string }) {
                 ))}
               </dl>
               <p className="mt-3 text-caption text-ink-3">
-                Sits next to .git and never changes it. You never have to edit it by hand, and no
+                Commit it to git, so that your team and your builds use the same settings. No
                 password or key is stored in it.
               </p>
             </section>
@@ -116,13 +121,15 @@ export function AgentScreen({ org, slug }: { org: string; slug: string }) {
                   <dt>In the browser</dt>
                   <dd>
                     <code>stackweight login</code> opens this site. You sign in as always, second
-                    step included, and type the code it shows. Best on a laptop.
+                    step included, and type the code it shows. Best on a laptop. With{" "}
+                    <code>--allow-changes</code> it may also change projects, where you may.
                   </dd>
                 </div>
                 <div>
                   <dt>With a short code</dt>
                   <dd>
-                    For a machine with no browser. It shows a code, and you type it at{" "}
+                    <code>stackweight login --code</code>, for a machine with no browser. It shows a
+                    code, and you type it at{" "}
                     <Link className="link" href="/activate">
                       /activate
                     </Link>{" "}
@@ -215,8 +222,8 @@ function WhatIsSent({ org, slug, project: p }: { org: string; slug: string; proj
           }}
         />
         <p className="mt-1.5 text-caption text-ink-3">
-          Off unless a maintainer turns it on. Then Compare shows your real lines instead of rebuilt
-          ones.
+          Off unless a maintainer turns it on. Then <code>stackweight push --with-code</code> sends
+          them, and Compare shows your real lines instead of rebuilt ones.
         </p>
       </div>
     </section>

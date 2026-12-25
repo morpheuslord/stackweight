@@ -348,6 +348,8 @@ came before it are summed up in its entry.
   without one, the same way the command does.
 - The Code tab of a comparison no longer puts what an edit in a variable costs on the next
   resource's line.
+- The agent page shows the sessions of the agent guide word for word, and names the files and
+  variables the agent really uses. Its columns line up.
 
 ### Security
 

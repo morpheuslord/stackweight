@@ -317,7 +317,8 @@ test("two branches change the same thing, and the merge asks which one stays", a
 
   await page.reload();
   await expect(page.getByText("against main")).toContainText("$");
-  await expect(page.getByText("not priced")).toHaveCount(0);
+  // Each branch has a total; one that leaves items out says so beside it.
+  await expect(page.getByText("not priced", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "More for bigger-disk" }).click();
   await page.getByRole("menuitem", { name: "Merge" }).click();
   const merge = page.getByRole("dialog", { name: "Merge a branch" });
