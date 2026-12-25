@@ -11,18 +11,26 @@ from stackweight.models.parsed_stack import (
     SCHEMA_VERSION,
     InventoryStats,
     ParsedStack,
+    StackOutput,
     StackWarning,
+    StateStore,
 )
+from stackweight.models.values import JSONValue
 from stackweight.parsers.base import ParseOptions, RootParse
 from stackweight.parsers.terraform.evaluator import TerraformEvaluator
 from stackweight.parsers.terraform.functions import default_registry
+from stackweight.parsers.terraform.hclvalues import to_json_value
+from stackweight.parsers.terraform.loader import LABELS_KEY, BlockKind, ModuleConfig
 from stackweight.parsers.terraform.module_eval import (
     ModuleCall,
     ModuleEvaluator,
+    ModuleResult,
     ParseState,
 )
 from stackweight.parsers.terraform.modules import ModuleResolver
 from stackweight.parsers.terraform.providers import ProviderConfigs
+from stackweight.parsers.terraform.remote_state import own_store, stack_outputs
+from stackweight.parsers.terraform.scope import Scope
 from stackweight.version import __version__
 
 
@@ -99,8 +107,10 @@ class TerraformParser:
             call_stack=[module_dir],
             providers=ProviderConfigs({}, evaluator),
         )
-        ModuleEvaluator(state, call).run()
-        return RootParse(self._assemble(state, scan_time), frozenset(state.files_parsed))
+        found = ModuleEvaluator(state, call).run()
+        stack = self._assemble(state, scan_time)
+        extra = {"outputs": _outputs(config, found), "states": _states(state, config, module_dir)}
+        return RootParse(stack.model_copy(update=extra), frozenset(state.files_parsed))
 
     def _assemble(self, state: ParseState, scan_time: datetime) -> ParsedStack:
         resources = sorted(state.resources.values(), key=lambda r: r.address)
@@ -144,3 +154,34 @@ class TerraformParser:
                 ),
             ),
         )
+
+
+def _outputs(config: ModuleConfig, found: ModuleResult) -> list[StackOutput]:
+    sensitive = {
+        b.labels[0]
+        for b in config.blocks
+        if b.kind is BlockKind.OUTPUT and str(b.body.get("sensitive", "false")).lower() != "false"
+    }
+    return stack_outputs(found.outputs, found.output_targets, sensitive)
+
+
+def _states(state: ParseState, config: ModuleConfig, module_dir: Path) -> list[StateStore]:
+    """Return where this root keeps its state, then the states it reads."""
+
+    def plain(block: object) -> JSONValue:
+        entries = block if isinstance(block, list) else [block]
+        out: list[JSONValue] = []
+        for entry in entries:
+            values = to_json_value(state.evaluator.evaluate(entry, Scope()))
+            if isinstance(values, dict) and isinstance(entry, dict):
+                out.append({**values, LABELS_KEY: list(entry.get(LABELS_KEY) or [])})
+        return out
+
+    blocks = [
+        {k: plain(v) for k, v in b.body.items() if k in ("backend", "cloud")}
+        for b in config.blocks
+        if b.kind is BlockKind.TERRAFORM
+    ]
+    folder = module_dir.relative_to(state.root).as_posix()
+    own = own_store(blocks, folder, state.options.workspace)
+    return [own, *state.states]

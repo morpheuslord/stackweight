@@ -31,6 +31,7 @@ from stackweight.parsers.terraform.providers import (
     provider_of,
 )
 from stackweight.parsers.terraform.references import Reference, find_references
+from stackweight.parsers.terraform.remote_state import REMOTE_STATE
 from stackweight.parsers.terraform.scope import Preevaluated, Scope
 from stackweight.parsers.terraform.syntax import Conditional
 from stackweight.parsers.terraform.variables import unknown_record_for
@@ -220,6 +221,11 @@ def _data_value(
     reason = DATA_LOOKUP_REASON.format(type=type_)
     if lookup is not None and lookup.is_unknown and lookup.reason:
         reason = lookup.reason
+    if type_ == REMOTE_STATE:
+        # Keep the output's name, so the root that declares it can be found.
+        known = data.get("defaults")
+        given = known if isinstance(known, dict) else {}
+        data["outputs"] = ComputedObject(given, f"{address}.outputs", missing_reason=reason)
     return ComputedObject(data, address, missing_reason=reason, provenance=provenance)
 
 
