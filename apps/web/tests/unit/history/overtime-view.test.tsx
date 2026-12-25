@@ -48,7 +48,13 @@ describe("load over time", () => {
     const [first] = latencyMock(evaluation.load);
     if (!first) throw new Error("the fixture has actions");
     const calm = { ...first, load: "average" as const, p95_ms: 90 };
-    const busy = { ...first, load: "peak" as const, p95_ms: 400, p95_low_ms: 320, p95_high_ms: 510 };
+    const busy = {
+      ...first,
+      load: "peak" as const,
+      p95_ms: 400,
+      p95_low_ms: 320,
+      p95_high_ms: 510,
+    };
     const e: Evaluation = {
       ...evaluation,
       load: { ...evaluation.load, latency: [calm, busy] },
