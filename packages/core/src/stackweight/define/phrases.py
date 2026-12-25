@@ -6,7 +6,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Final
 
-__all__ = ["doing", "happened", "one_of", "slug", "unique"]
+__all__ = ["doing", "happened", "how_often", "one_of", "slug", "unique"]
 
 _PAST: Final[Mapping[str, str]] = {
     **{"send": "sent", "make": "made", "buy": "bought", "sell": "sold", "get": "fetched"},
@@ -117,3 +117,13 @@ def one_of(action: str, names: Mapping[str, str]) -> str:
         return f"time {action.replace('_', ' ')} happens"
     verb, noun = parts
     return noun if not _is_many(noun) else f"time {noun} are {_past(verb)}"
+
+
+def how_often(action: str, source: str, names: Mapping[str, str]) -> str:
+    """Return the question how many times an action follows another."""
+    each = one_of(source, names)
+    part = _part(action, names)
+    if part is not None and part[0] == "run":
+        return f"How many times does {part[1]} run for each {each}?"
+    what = doing(action, names)
+    return f"For each {each}, how many times is this done: {what[0].lower()}{what[1:]}?"

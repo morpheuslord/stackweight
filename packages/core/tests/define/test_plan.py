@@ -176,6 +176,23 @@ def test_every_number_can_be_asked_again(with_feed: Path) -> None:
     assert changed == text.replace("value: 200000", "value: 5000").replace("times: 25", "times: 40")
 
 
+def test_a_share_is_asked_again_as_one_figure(with_feed: Path) -> None:
+    parts = parts_of(read(with_feed))
+    text = write_load(
+        Plan(parts, (with_feed / "load.yaml").read_text()), {"feed.times": "0.2"}
+    ).text
+    assert "share: 0.2" in text
+    plan = Plan(parts, text, again=True)
+    asked = {q.key: q for q in plan.questions({})}
+    assert asked["users"].ask == "How many people use it?"
+    assert asked["share_photo.then.0"].suggestion == "0.2"
+    assert asked["share_photo.then.0"].ask == "How many times does feed run for each photo?"
+    assert write_load(plan, {"share_photo.then.0": "0.5"}).text == text.replace("0.2", "0.5")
+    more = yaml.safe_load(write_load(plan, {"share_photo.then.0": "3"}).text)
+    entry = more["actions"]["share_photo"]["then"][0]
+    assert (entry["share"], entry["times"]) == (1, 3)
+
+
 @pytest.mark.parametrize(
     "name",
     [

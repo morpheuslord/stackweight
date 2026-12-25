@@ -8,7 +8,7 @@ from typing import Final, Protocol
 
 import typer
 
-from stackweight.define.model import AnswerError, Question, check_answer
+from stackweight.define.model import NOTHING, AnswerError, Question, check_answer
 from stackweight.define.parts import Parts
 from stackweight.define.phrases import doing
 from stackweight.history.capacity import evaluation_capacity
@@ -85,11 +85,14 @@ def _put(question: Question) -> str:
         first = question.suggestion
         return f"[{values.index(first) + 1 if first in values else 1}] "
     shown = question.suggestion if question.suggestion is not None else _NOT_KNOWN
-    typer.echo(f"{question.ask} [{shown}]")
     if question.kind == "several":
+        typer.echo(f"{question.ask} One or more:")
         for i, choice in enumerate(question.choices, 1):
-            named = "" if choice.say == choice.value else f"  ({choice.value})"
-            typer.echo(f"  {i}  {choice.say}{named}")
+            typer.echo(f"  {i}  {choice.say}")
+        values = [c.value for c in question.choices]
+        marked = [str(values.index(v.strip()) + 1) for v in shown.split(",") if v.strip() in values]
+        return f"[{', '.join(marked) or NOTHING}] "
+    typer.echo(f"{question.ask} [{shown}]")
     return "  "
 
 

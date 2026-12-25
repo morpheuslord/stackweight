@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
@@ -104,12 +105,21 @@ class _Writer:
         for source, action in doc.actions.items():
             for i, then in enumerate(action.then):
                 value = read_number(self.given[f"{source}.then.{i}"])
-                if value == then.times:
+                if math.isclose(value, then.times * then.share, rel_tol=1e-5):
                     continue
-                if "times" in self.file.data["actions"][source]["then"][i]:
-                    self.file.set(("actions", source, "then", i, "times"), value)
-                else:
-                    self.file.add(("actions", source, "then", i), "times", value)
+                # Below 1 is the share it follows for; from 1 on, how many follow each.
+                self._follows(source, i, "share", min(value, 1.0))
+                self._follows(source, i, "times", max(value, 1.0))
+
+    def _follows(self, source: str, index: int, name: str, value: float) -> None:
+        """Set one figure of a hand-over; a figure of 1 is left out unless it is there."""
+        at = ("actions", source, "then", index)
+        entry = self.file.data["actions"][source]["then"][index]
+        if name not in entry:
+            if value != 1:
+                self.file.add(at, name, value)
+        elif entry[name] != value:
+            self.file.set((*at, name), value)
 
     def _driver(self, name: str, value: dict[str, Any]) -> str:
         chosen = unique(name, self.taken)

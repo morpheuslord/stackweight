@@ -20,7 +20,7 @@ from stackweight.define.model import (
 )
 from stackweight.define.origins import ALL, PEOPLE, SCHEDULE, Origin, Reach
 from stackweight.define.parts import Parts, Use, Worker, parts_of
-from stackweight.define.phrases import doing, one_of, unique
+from stackweight.define.phrases import how_often, one_of, unique
 from stackweight.errors import StackweightError
 from stackweight.history.capacity import people_driver
 from stackweight.history.system import short_names
@@ -28,6 +28,7 @@ from stackweight.history.words import join
 from stackweight.kubernetes.schedule import runs_per_month
 from stackweight.load.definitions import CompiledDefinitions, compile_definitions
 from stackweight.load.rename import rename_targets
+from stackweight.load.schema import PEAK_FACTOR_DRIVER
 from stackweight.load.targets import resolve_target
 from stackweight.load.targets_schema import SelectorDef
 from stackweight.models.parsed_stack import ParsedStack
@@ -229,14 +230,18 @@ class Plan:
     def _numbers_again(self) -> Iterator[Question]:
         if self.defs is None:
             return
+        asked_first = {self.people: 0, PEAK_FACTOR_DRIVER: 1}
         for name, driver in self.defs.doc.drivers.items():
-            words = name.replace("_", " ")
+            first = asked_first.get(name)
+            known = _about_people()[first] if first is not None else None
             every = f" in a {driver.every}" if driver.every else ""
-            per = f" for each of the {driver.per.replace('_', ' ')}" if driver.per else ""
             yield Question(
                 name,
-                f"{words.capitalize()}{per}{every}?",
-                driver.description or "A number of the load file that others are worked out from.",
+                known.ask
+                if known is not None
+                else f"{name.replace('_', ' ').capitalize()}{every}?",
+                (known.why if known is not None else driver.description)
+                or "A number of the load file that others are worked out from.",
                 "number",
                 short_number(driver.value),
             )
@@ -244,11 +249,11 @@ class Plan:
             for i, then in enumerate(action.then):
                 yield Question(
                     f"{source}.then.{i}",
-                    f"How many times does {doing(then.action, self.parts.names).lower()} happen "
-                    f"for each {one_of(source, self.parts.names)}?",
-                    "It decides how much of the load goes on from there.",
+                    how_often(then.action, source, self.parts.names),
+                    "It decides how much of the load goes on from there. Below 1 means only some "
+                    "do, such as 0.1 for one in ten.",
                     "number",
-                    short_number(then.times),
+                    short_number(then.times * then.share),
                 )
 
     # -- what the load file is written from ------------------------------------------------------
