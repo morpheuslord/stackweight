@@ -26,7 +26,9 @@ from stackweight.cli.repo_basics import (
     when,
 )
 from stackweight.cli.repo_common import connect, opened, short_step, snapshots_of
+from stackweight.cli.repo_text import holds_line
 from stackweight.history.definition_diff import yaml_changes
+from stackweight.history.figures import Figures
 from stackweight.history.markdown import biggest, change_markdown, smaller
 from stackweight.history.model import Change, Step
 from stackweight.history.words import join, labels_of, money, shown, value_text
@@ -65,6 +67,7 @@ _MOST_STEPS: Final = 20
 def _head(change: Change) -> list[str]:
     """Return the first line: which deployments changed, came or went."""
     said, same = [], []
+    edited = {r.deployment for r in change.resources if r.status != "follows"}
     for d in change.deployments:
         if d.status == "same":
             same.append(d.name)
@@ -74,8 +77,10 @@ def _head(change: Change) -> list[str]:
             said.append(
                 f"{d.name}: {framework(d.framework_before)} to {framework(d.framework_after)}"
             )
-        else:
+        elif d.name in edited:
             said.append(f"{d.name}: changed")
+        else:
+            same.append(d.name)  # only what it costs moved, which the steps tell
     if same:
         said.append(f"{', '.join(same)}: same")
     return [f"{'. '.join(said)}"] if said and len(change.deployments) > 1 else []
@@ -123,6 +128,9 @@ def _figures(change: Change, priced: bool) -> list[str]:
     for scene in change.scenes[:1]:
         a, b = scene.before.holds_users, scene.after.holds_users
         if a is None and b is None:
+            continue
+        if not priced:
+            lines.append(str(holds_line(a, b, priced=False)))
             continue
         lines.append(
             f"  Holds   {users(b)} users in both"
@@ -203,17 +211,28 @@ def _load_diff(
     sides = [Side(stack, session.store.get(o).decode("utf-8")) for o in objects]
     if not snapshots and remote is not None:
         figures = [remote.preview(side, session.refs.head, None).after for side in sides]
-        change = LocalPricer(()).change(*sides)
-        return Compared(
-            change.model_copy(
-                update={
-                    "before": change.before.model_copy(update={"total_usd": figures[0].total_usd}),
-                    "after": change.after.model_copy(update={"total_usd": figures[1].total_usd}),
-                }
-            ),
-            True,
-        )
+        return Compared(_with_figures(LocalPricer(()).change(*sides), *figures), True)
     return compare_sides(sides[0], sides[1], snapshots)
+
+
+def _with_figures(change: Change, before: Figures, after: Figures) -> Change:
+    """Return a comparison made without prices, with the server's totals and users in it."""
+    scenes = [
+        s.model_copy(
+            update={
+                "before": s.before.model_copy(update={"holds_users": before.holds_users}),
+                "after": s.after.model_copy(update={"holds_users": after.holds_users}),
+            }
+        )
+        for s in change.scenes[:1]
+    ]
+    return change.model_copy(
+        update={
+            "before": change.before.model_copy(update={"total_usd": before.total_usd}),
+            "after": change.after.model_copy(update={"total_usd": after.total_usd}),
+            "scenes": scenes,
+        }
+    )
 
 
 def _load_lines(first: str, second: str, texts: Sequence[str]) -> list[str]:

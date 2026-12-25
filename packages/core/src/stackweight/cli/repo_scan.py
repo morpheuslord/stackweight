@@ -42,7 +42,7 @@ from stackweight.history.words import count_word, join
 from stackweight.parsers.base import ParseOptions
 from stackweight.repo.errors import EXIT_FAILED, RepoError
 from stackweight.repo.graph import title
-from stackweight.repo.look import Look, as_json, examine, missing, nothing_here
+from stackweight.repo.look import Look, as_json, examine, lost_names, missing, nothing_here
 from stackweight.repo.project import DeploymentEntry
 from stackweight.repo.reading import Failure, Flags, settings_for
 from stackweight.repo.remote import Offline as Away
@@ -229,7 +229,8 @@ def _money(look: Look) -> list[str]:
     lines = []
     if look.priced and (before is None or before.total_usd != after.total_usd):
         lines.append(price_line(before.total_usd if before else None, after.total_usd))
-    held = holds(before.holds_users if before else None, after.holds_users)
+    earlier = before.holds_users if before else None
+    held = holds(earlier, after.holds_users, priced=look.priced)
     if held is not None and not held.endswith("same as before"):
         lines.append(f"  Holds   {held}")
     return lines
@@ -400,6 +401,9 @@ def _show_scan(look: Look, new: bool) -> None:
         say()
     if look.note is not None:
         say(look.note)
+    lost = lost_names(look)
+    if lost:
+        say(f"{_lost_words(look, lost)}.")
     for line in _look_like_copies(look):
         say(line)
     say(_next(look))
@@ -431,12 +435,21 @@ def _checks(look: Look) -> tuple[list[str], list[str]]:
     if look.load_yaml is None:
         odd.append("there is no load, so nobody can say how many users it holds")
     elif after is not None:
+        lost = lost_names(look)
+        if lost:
+            odd.append(_lost_words(look, lost))
         idle = [d.name for d in after.deployments if not d.loaded]
         if idle:
             odd.append(f"no load reaches {join(idle)}")
         else:
             good.append("load reaches every deployment" if count > 1 else "load reaches it")
     return good, odd
+
+
+def _lost_words(look: Look, names: Sequence[str]) -> str:
+    where = look.session.repo.shown(look.session.repo.load_path(look.session.project))
+    verb = "is" if len(names) == 1 else "are"
+    return f"{where} names {_shortened(list(names))}, which {verb} not in the code"
 
 
 def _ask(look: Look) -> tuple[bool, str | None]:
@@ -624,7 +637,8 @@ def push_cmd(
         asked = interactive() and not (commit or new_scan or keep or as_json_)
         asked = asked and session.refs.head == first_branch(session.refs)
         _before(look, full=asked and not quiet, silent=as_json_)
-        if asked and session.tip is not None:
+        asked = asked and session.tip is not None
+        if asked:
             new_scan, name = _ask(look)
             branch = name or branch
         elif new_scan and branch is None:
@@ -731,7 +745,8 @@ def _before(look: Look, *, full: bool, silent: bool) -> None:
     if after is not None and full:
         if look.priced:
             figures.append(price_line(before.total_usd if before else None, after.total_usd))
-        held = holds_line(before.holds_users if before else None, after.holds_users)
+        earlier = before.holds_users if before else None
+        held = holds_line(earlier, after.holds_users, priced=look.priced)
         figures += [held] if held is not None else []
     else:
         figures = _money(look)

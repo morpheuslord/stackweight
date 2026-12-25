@@ -238,8 +238,10 @@ async def test_branches_and_merges(world: World) -> None:
     assert scans[0]["message"] == "Merge bigger"
     assert scans[0]["source"] == "merge"
     assert len(scans[0]["parents"]) == 2
-    # The same to the cent as both changes together, read from the code.
+    # The same to the cent as both changes together, read from the code, and known here at once.
     assert Decimal(scans[0]["total_usd"]) == Decimal("14.6") + Decimal("29.2")
+    listed = json.loads((await world.do(ana.run, "log", "--json")).output)
+    assert Decimal(listed[0]["total_usd"]) == Decimal(scans[0]["total_usd"])
 
     await world.do(ben.run, "pull")
     listed = await world.do(ben.run, "branch")
@@ -256,6 +258,34 @@ async def test_branches_and_merges(world: World) -> None:
     assert scans[0]["source"] == "restore"
     assert "v1 is #1 now." in (await world.do(ben.run, "tag", "v1", "1")).output
     assert [t["name"] for t in await world.repo.get("tags")] == ["v1"]
+
+
+async def test_two_loads_are_worked_out_by_the_server(world: World) -> None:
+    ana = world.machine("ana")
+    ana.write("infra/main.tf", code(server()))
+    ana.write(".stackweight/load", LOAD)
+    await world.do(ana.run, "push", "-m", "Start")
+    ana.write(".stackweight/load", BUSIER)
+    await world.do(ana.run, "push", "-m", "Busier")
+    listed = json.loads((await world.do(ana.run, "log", "--json")).output)
+    out = await world.do(ana.run, "diff", "load@1", "load@2")
+    assert "~ users   100 to 400" in out.output
+    assert "Price   $7.30 in both" in out.output
+    found = json.loads((await world.do(ana.run, "diff", "load@1", "load@2", "--json")).output)
+    sides = found["scenes"][0]
+    assert [sides["after"]["holds_users"], sides["before"]["holds_users"]] == [
+        row["holds_users"] for row in listed
+    ]
+
+
+async def test_what_is_live_is_not_for_a_key_to_say(world: World) -> None:
+    ana = world.machine("ana")
+    ana.write("infra/main.tf", code(server()))
+    await world.do(ana.run, "push", "-m", "Start")
+    refused = await world.do(ana.run, "live", "1", ok=False)
+    assert refused.exit_code == 3
+    assert "Mark as live, in the scan's menu" in refused.output
+    assert "No scan is marked as live." in (await world.do(ana.run, "live")).output
 
 
 async def test_a_conflict_waits_for_a_choice(world: World) -> None:

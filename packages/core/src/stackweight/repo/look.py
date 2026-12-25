@@ -5,22 +5,28 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from stackweight.define import gaps
+from stackweight.graph.build import build_graph
 from stackweight.history.figures import Figures
 from stackweight.history.matching import local_address
+from stackweight.history.system import aliases, live_stack, short_names
+from stackweight.load.relations import validate_against_graph
+from stackweight.load.rename import rename_targets
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.repo.errors import RepoError
 from stackweight.repo.files_index import Index, look
 from stackweight.repo.graph import title
-from stackweight.repo.pricing import LocalPricer, Side
+from stackweight.repo.pricing import LocalPricer, Side, catalog, compiled
 from stackweight.repo.reading import Flags, Reading, read_system
 from stackweight.repo.remote import Offline, Refused, Remote
 from stackweight.repo.store import Commit
 from stackweight.repo.work import Delta, Session, counts, deltas, index_path
 
-__all__ = ["Look", "as_json", "examine", "missing", "nothing_here"]
+__all__ = ["Look", "as_json", "examine", "lost_names", "missing", "nothing_here"]
+
+_NOT_THERE: Final = " matches no resource in this scan"
 
 
 def nothing_here(root: Path) -> RepoError:
@@ -183,6 +189,24 @@ def missing(out: Look) -> list[str]:
     return out.gaps
 
 
+def lost_names(out: Look) -> list[str]:
+    """Return the resources the load definition names and the code doesn't have.
+
+    A resource that was renamed, or written in another framework, leaves its load behind. The
+    price then drops without anything being cheaper, so a person has to hear of it.
+    """
+    definitions = compiled(out.load_yaml)
+    if definitions is None:
+        return []
+    stack = out.stack
+    if len(stack.deployments) > 1:
+        definitions = rename_targets(definitions, short_names(stack) | aliases(stack))
+    graph = build_graph(live_stack(stack), catalog())
+    found = (d.message for d in validate_against_graph(definitions, graph) if d.level == "warning")
+    names = [m.removesuffix(_NOT_THERE) for m in found if m.endswith(_NOT_THERE)]
+    return list(dict.fromkeys(names))
+
+
 def as_json(out: Look) -> dict[str, Any]:
     """Return a look as plain values, for scripts and CI."""
     session, stack = out.session, out.reading.stack
@@ -218,6 +242,7 @@ def as_json(out: Look) -> dict[str, Any]:
         ],
         "overlaps": [o.model_dump(mode="json") for o in stack.overlaps] if stack else [],
         "to_fill_in": missing(out) if stack is not None else [],
+        "load_names_missing": lost_names(out) if stack is not None else [],
         "priced": out.priced,
         "note": out.note,
         "before": out.before.model_dump(mode="json") if out.before is not None else None,

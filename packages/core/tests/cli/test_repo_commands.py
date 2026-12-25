@@ -191,11 +191,29 @@ def test_another_framework_needs_a_branch(shop: Shop) -> None:
     assert shop.run("branch", "bicep") == (
         "On branch bicep, from scan #1. The other 2 deployments come along unchanged.\n"
     )
-    assert "Saved as #2 on bicep." in shop.run("push", "-m", "Move the archive to Bicep")
+    out = shop.run("push", "-m", "Move the archive to Bicep")
+    assert "Saved as #2 on bicep." in out
+    # The load still names the Terraform address, so the storage costs nothing for a while.
+    assert ".stackweight/load names azurerm_storage_account.photos, which is not in the code" in out
+    change = json.loads(shop.run("diff", "main", "bicep", "--json"))
+    assert Decimal(change["before"]["total_usd"]) == total(shop, "main")
+    assert Decimal(change["after"]["total_usd"]) == total(shop, "bicep")
+    assert "archive: Terraform to Bicep. base, photos: same\n" in shop.run("diff", "main", "bicep")
     # On the branch itself, it goes back to where the branch came from.
     merged = shop.run("merge", "bicep")
     assert merged == "main takes archive from bicep. Its Terraform history stays.\n"
     assert "main, at #3" in shop.run("status")
+
+
+def test_without_prices_the_users_are_an_upper_bound(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shop = Shop(tmp_path / "shop", monkeypatch)
+    bound = "  Holds   at most 5,109,677 users; the size of a server comes with its price\n"
+    assert bound in shop.run("scan")
+    assert bound in shop.run("push", "-m", "Start")
+    shop.edit("infra/main.tf", "count         = 2", "count         = 3")
+    assert bound in shop.run("diff")
 
 
 def test_a_folder_outside_the_project(shop: Shop, tmp_path: Path) -> None:

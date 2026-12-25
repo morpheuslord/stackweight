@@ -34,10 +34,16 @@ _PLATFORMS: Final[Mapping[str, str]] = {
 }
 
 
-def holds(before: float | None, after: float | None) -> str | None:
-    """Return what a system holds against before, or ``None`` when no load says."""
+def holds(before: float | None, after: float | None, *, priced: bool = True) -> str | None:
+    """Return what a system holds against before, or ``None`` when no load says.
+
+    How large a server is comes with its price. Without prices only the other limits are
+    known, so the figure is no more than an upper bound.
+    """
     if after is None:
         return None
+    if not priced:
+        return f"at most {users(after)} users; the size of a server comes with its price"
     if before is None:
         return f"{users(after)} users"
     if users(before) == users(after):
@@ -45,9 +51,9 @@ def holds(before: float | None, after: float | None) -> str | None:
     return f"{users(before)} to {users(after)} users"
 
 
-def holds_line(before: float | None, after: float | None) -> str | None:
+def holds_line(before: float | None, after: float | None, *, priced: bool = True) -> str | None:
     """Return ``Holds   1,410 users, same as before``."""
-    text = holds(before, after)
+    text = holds(before, after, priced=priced)
     return f"  Holds   {text}" if text is not None else None
 
 
