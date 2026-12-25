@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { Tag } from "@/components/history/parts";
 import { Button } from "@/components/ui/Button";
+import { Select } from "@/components/ui/Field";
 import {
   Menu,
   MenuContent,
@@ -174,7 +175,8 @@ export function DeploymentsScreen({ org, slug }: { org: string; slug: string }) 
 function Total({ system, live }: { system: SystemView; live: DeploymentView[] }) {
   const between = system.crossings.reduce((a, c) => a + (c.usd ?? 0), 0);
   const unpriced = live.filter((d) => d.usd === null).length;
-  const max = Math.max(1, ...live.map((d) => d.usd ?? 0));
+  // A name needs room, so only a part with a good share of the bar carries its own.
+  const all = live.reduce((a, d) => a + (d.usd ?? 0), 0);
   return (
     <div className="hx-total">
       <div>
@@ -189,14 +191,14 @@ function Total({ system, live }: { system: SystemView; live: DeploymentView[] })
           </span>
         ) : null}
       </div>
-      <div className="hx-parts" aria-hidden>
+      <div className={cn("hx-parts", live.length > 12 && "many")} aria-hidden>
         {live.map((d, i) => (
           <i
             key={d.name}
             className={`p${String(Math.min(i, 3))}`}
             style={{ flexGrow: Math.max(d.usd ?? 0, 0.5), flexBasis: 0 }}
           >
-            {(d.usd ?? 0) > max * 0.12 ? <span>{d.name}</span> : null}
+            {(d.usd ?? 0) > all * 0.1 ? <span>{d.name}</span> : null}
           </i>
         ))}
         {between ? <i className="between" style={{ flexGrow: between, flexBasis: 0 }} /> : null}
@@ -602,6 +604,9 @@ function Overlaps({
   );
 }
 
+/** Names longer than this together do not fit side by side, so they become a list to pick from. */
+const MOST_LETTERS = 32;
+
 function OverlapRow({
   o,
   disabled,
@@ -612,6 +617,7 @@ function OverlapRow({
   onOwn: (owner: string) => void;
 }) {
   const names = [...new Set(o.choices.map((c) => c.deployment))];
+  const say = (owner: string) => (owner === BOTH ? "Two things" : `${owner} owns it`);
   const reason = o.reason ? o.reason.charAt(0).toUpperCase() + o.reason.slice(1) : "";
   return (
     <div className="hx-overlap">
@@ -623,31 +629,39 @@ function OverlapRow({
         </p>
       </div>
       <div>
-        <div className="seg" role="group" aria-label={`Who owns ${o.label}`}>
-          {names.map((n) => (
-            <button
-              key={n}
-              type="button"
-              disabled={disabled}
-              aria-pressed={o.owner === n}
-              onClick={() => {
-                onOwn(n);
-              }}
-            >
-              {n} owns it
-            </button>
-          ))}
-          <button
-            type="button"
+        {names.join("").length > MOST_LETTERS ? (
+          <Select
+            compact
+            aria-label={`Who owns ${o.label}`}
             disabled={disabled}
-            aria-pressed={false}
-            onClick={() => {
-              onOwn(BOTH);
+            value={o.owner}
+            onChange={(e) => {
+              onOwn(e.target.value);
             }}
           >
-            Two things
-          </button>
-        </div>
+            {[...names, BOTH].map((n) => (
+              <option key={n} value={n}>
+                {say(n)}
+              </option>
+            ))}
+          </Select>
+        ) : (
+          <div className="seg" role="group" aria-label={`Who owns ${o.label}`}>
+            {[...names, BOTH].map((n) => (
+              <button
+                key={n}
+                type="button"
+                disabled={disabled}
+                aria-pressed={o.owner === n}
+                onClick={() => {
+                  onOwn(n);
+                }}
+              >
+                {say(n)}
+              </button>
+            ))}
+          </div>
+        )}
         <p className="mt-2 text-caption text-ink-3">
           {`Counted once, in ${o.owner}${o.usd === null ? "" : `: ${dollars(o.usd)} a month`}.${o.decided ? "" : " Nobody chose this yet."}`}
         </p>

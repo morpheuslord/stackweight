@@ -8,7 +8,7 @@ import type {
   ScanSummary,
   Step,
 } from "@/lib/api/types";
-import { bridgeOf, highlights, SHOWN } from "@/lib/history/bridge";
+import { bridgeOf, highlights, outside, SHOWN } from "@/lib/history/bridge";
 import { drawChart, niceTicks } from "@/lib/history/chart";
 import { lineDiff } from "@/lib/history/diff";
 import { pressure, rangeFor, rateText } from "@/lib/history/flow";
@@ -177,6 +177,10 @@ describe("the chart over the scans", () => {
     expect(d.dense).toBe(true);
     expect(d.points.filter((p) => p.label).length).toBeLessThan(30);
     expect(d.axis.length).toBeLessThan(60);
+    // "#497" is about 30 wide, and the next one starts after it.
+    d.axis.slice(1).forEach((a, i) => {
+      expect(a.x - (d.axis[i]?.x ?? 0)).toBeGreaterThan(36);
+    });
   });
 
   it("draws the users that are asked for on the load chart", () => {
@@ -235,6 +239,17 @@ describe("the steps from one price to the other", () => {
     expect(h.rise?.label).toBe("db primary");
     expect(h.saving?.label).toBe("nat-b");
     expect(h.first?.labels).toEqual(["waf"]);
+  });
+
+  it("says what the load and the providers' prices did when no edit moved the price", () => {
+    const c = changeBetween(14, 21);
+    const step = (kind: Step["kind"], usd: number): Step => ({
+      ...(c.steps[0] as Step),
+      kind,
+      usd,
+    });
+    const steps = [step("load", 1000), step("load", 709), step("price", 0.2), step("change", 5)];
+    expect(outside({ ...c, steps })).toEqual([{ what: "What your users do", usd: 1709 }]);
   });
 });
 
@@ -311,6 +326,8 @@ describe("load on both sides", () => {
     const day = Array.from({ length: 24 }, (_, h) => (h >= 18 && h < 22 ? 1 : 0.4));
     expect(hoursText(day, 1.5)).toBe("over its limit from 18:00 to 22:00");
     expect(hoursText(day, 0.9)).toBe("never over its limit");
+    // Its busiest moment is over, though no hour as a whole is.
+    expect(hoursText([0.1, 0.6], 1.13)).toBe("over its limit only at the busiest moment");
     expect(hoursText(day, 3)).toBe("over its limit all day");
   });
 });

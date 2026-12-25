@@ -235,6 +235,9 @@ export function apart(b: Branch, main: string): string {
   return `${plural(b.scans, "scan")}${since}${ahead}${b.behind ? `, ${String(b.behind)} behind ${main}` : ""}`;
 }
 
+/** The deployments a branch names on its row; the rest are counted. */
+const MOST_TAGS = 4;
+
 function BranchRow({
   base,
   projectId,
@@ -255,6 +258,7 @@ function BranchRow({
   const update = useUpdateBranch(projectId);
   const isMain = b === main;
   const head = b.head;
+  const live = (head?.deployments ?? []).filter((d) => d.role === "live");
   const total = head?.monthly ?? null;
   const short = needs !== null && b.holds_users !== null && b.holds_users < needs;
   const setState = (state: "open" | "closed") => {
@@ -286,13 +290,17 @@ function BranchRow({
           {b.protected ? (
             <Lock aria-label="Protected" role="img" size={13} className="text-ink-3" />
           ) : null}
-          {(head?.deployments ?? [])
-            .filter((d) => d.role === "live")
-            .map((d) => (
-              <Tag key={d.name}>
-                {d.name}: {STACK_KIND_LABELS[d.framework]}
+          {live.slice(0, live.length > MOST_TAGS + 1 ? MOST_TAGS : undefined).map((d) => {
+            const text = `${d.name}: ${STACK_KIND_LABELS[d.framework]}`;
+            return (
+              <Tag key={d.name} title={text}>
+                {text}
               </Tag>
-            ))}
+            );
+          })}
+          {live.length > MOST_TAGS + 1 ? (
+            <span className="text-caption text-ink-3">and {live.length - MOST_TAGS} more</span>
+          ) : null}
           {b.state === "merged" ? (
             <span className="text-caption text-ink-3">
               merged{b.merged_number ? ` in scan #${String(b.merged_number)}` : ""}

@@ -438,7 +438,7 @@ test("the load through the day is drawn when the definition says how it goes", a
   const hours = Array.from({ length: 24 }, (_, h) => (h < 8 ? 0.25 : h < 16 ? 1 : 1.75));
   await apis.editor.json("PUT", `/definition-sets/${sets[0]?.id ?? ""}`, {
     data: {
-      source_yaml: `${shopLoad(900_000)}\ntime_profile: [${hours.join(", ")}]\n`,
+      source_yaml: `${shopLoad(1_800_000)}\ntime_profile: [${hours.join(", ")}]\n`,
       message: "A big day",
     },
   });

@@ -18,6 +18,13 @@ export class ApiError extends Error {
   }
 }
 
+/** Ask once more after a hiccup, but take a refusal such as 403 or 409 as the answer it is. */
+export function askAgain(failures: number, error: Error): boolean {
+  if (error instanceof ApiError && error.status < 500 && ![408, 429].includes(error.status))
+    return false;
+  return failures < 1;
+}
+
 /**
  * A scenario save refused with 409 because someone else saved it first. `current` is the
  * scenario as the server holds it now, so the person can keep theirs or overwrite it.

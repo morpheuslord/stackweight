@@ -28,7 +28,8 @@ export function RestoreDialog({
   const router = useRouter();
   const branches = useBranches(projectId);
   const open = (branches.data ?? []).filter((b) => b.state === "open" && b.head);
-  const [branch, setBranch] = useState("main");
+  const [picked, setBranch] = useState<string | null>(null);
+  const branch = picked ?? open.find((b) => b.protected)?.name ?? "main";
   const head = open.find((b) => b.name === branch)?.head ?? null;
   const n = String(scan.number);
   // Priced with today's prices and load, because that is what the new scan will cost.

@@ -82,7 +82,8 @@ export function hoursText(day: number[], used: number): string {
   const over = day.map((m, i) => (m * used > 1 ? i : -1)).filter((i) => i >= 0);
   const first = over[0];
   const last = over.at(-1);
-  if (first === undefined || last === undefined) return "never over its limit";
+  if (first === undefined || last === undefined)
+    return used > 1 ? "over its limit only at the busiest moment" : "never over its limit";
   if (over.length === day.length) return "over its limit all day";
   if (last - first + 1 === over.length)
     return `over its limit from ${hour(first)} to ${hour(last + 1)}`;

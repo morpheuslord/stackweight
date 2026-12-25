@@ -45,9 +45,11 @@ export function ResourceScreen({ org, slug }: { org: string; slug: string }) {
   const [q, setQ] = useUrlState();
   const router = useRouter();
   const address = q.get("address") ?? "";
-  const branch = q.get("branch") ?? "main";
   const project = useProject(org, slug);
   const branches = useBranches(project.data?.id);
+  // The server knows the first branch as "main", whatever it is called now.
+  const main = branches.data?.find((b) => b.protected)?.name ?? "main";
+  const branch = q.get("branch") ?? main;
   const life = useResourceLife(project.data?.id, address, branch);
   const missing = life.error instanceof ApiError && life.error.status === 404;
   const versions = life.data?.versions ?? [];
@@ -89,7 +91,7 @@ export function ResourceScreen({ org, slug }: { org: string; slug: string }) {
                 className="!w-auto"
                 value={branch}
                 onChange={(e) => {
-                  setQ({ branch: e.target.value === "main" ? null : e.target.value });
+                  setQ({ branch: e.target.value === main ? null : e.target.value });
                 }}
               >
                 {branches.data?.map((b) => (

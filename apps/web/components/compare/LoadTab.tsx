@@ -141,8 +141,8 @@ function LoadSay({ scene, from }: { scene: LoadScene; from: Side }) {
       {b ? (
         now > 100 ? (
           <>
-            <b>{b.label}</b> is {was > 100 ? "still over" : "over now"}, at <span className="hx-d up">{now}%</span> of its{" "}
-            {b.title}.
+            <b>{b.label}</b> is {was > 100 ? "still over" : "over now"}, at{" "}
+            <span className="hx-d up">{now}%</span> of its {b.title}.
           </>
         ) : (
           <>
