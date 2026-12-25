@@ -205,7 +205,15 @@ def identities(resource: Resource, *, common: bool = False) -> Iterator[Identity
 
 def account_of(resource: Resource) -> str | None:
     """Return the AWS account a resource names itself in, when one of its settings says so."""
-    for key in ("arn", "account_id", "owner_id", "role_arn", "execution_role_arn"):
+    for key in (
+        "arn",
+        "account_id",
+        "owner_id",
+        "role",
+        "role_arn",
+        "execution_role_arn",
+        "iam_role",
+    ):
         text = text_of(resource.attributes.get(key))
         if text is None:
             continue

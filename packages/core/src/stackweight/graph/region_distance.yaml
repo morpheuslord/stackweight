@@ -1,0 +1,196 @@
+# How far apart the clouds' regions are, for the time a call between them takes.
+#
+# cities: the city each region is named after or near (latitude, longitude). Providers give the
+# city or the state, not the site, so a distance is right to within about 100 km. The positions
+# only fill gaps between the measured pairs below, and what comes of them is an assumption.
+#
+# round_trip_ms: median round trips between Azure regions over the 30 days to 30 July 2026, the
+# mean of both directions, as Microsoft publishes them:
+#   https://learn.microsoft.com/en-us/azure/networking/azure-network-latency
+# Each row lists the regions of the rows above it, in order; 0 is a pair that is not published.
+cities:
+  N. Virginia: {at: [38.95, -77.45], aws: [us-east-1], azure: [eastus, eastus2], gcp: [us-east4]}
+  Ohio: {at: [39.96, -83.0], aws: [us-east-2], gcp: [us-east5]}
+  N. California: {at: [37.35, -121.95], aws: [us-west-1], azure: [westus]}
+  Oregon: {at: [45.6, -121.2], aws: [us-west-2], gcp: [us-west1]}
+  Washington: {at: [47.23, -119.85], azure: [westus2]}
+  Phoenix: {at: [33.45, -112.07], azure: [westus3]}
+  Los Angeles: {at: [34.05, -118.24], gcp: [us-west2]}
+  Salt Lake City: {at: [40.76, -111.89], gcp: [us-west3]}
+  Las Vegas: {at: [36.17, -115.14], gcp: [us-west4]}
+  Cheyenne: {at: [41.14, -104.82], azure: [westcentralus]}
+  San Antonio: {at: [29.42, -98.49], azure: [southcentralus]}
+  Dallas: {at: [32.78, -96.8], gcp: [us-south1]}
+  Iowa: {at: [41.6, -93.6], azure: [centralus], gcp: [us-central1]}
+  Chicago: {at: [41.88, -87.63], azure: [northcentralus]}
+  South Carolina: {at: [33.2, -80.0], gcp: [us-east1]}
+  Montreal: {at: [45.5, -73.57], aws: [ca-central-1], gcp: [northamerica-northeast1]}
+  Quebec City: {at: [46.81, -71.21], azure: [canadaeast]}
+  Toronto: {at: [43.65, -79.38], azure: [canadacentral], gcp: [northamerica-northeast2]}
+  Calgary: {at: [51.05, -114.07], aws: [ca-west-1]}
+  Queretaro: {at: [20.59, -100.39], aws: [mx-central-1], azure: [mexicocentral], gcp: [northamerica-south1]}
+  Sao Paulo: {at: [-23.55, -46.63], aws: [sa-east-1], azure: [brazilsouth], gcp: [southamerica-east1]}
+  Santiago: {at: [-33.45, -70.67], azure: [chilecentral], gcp: [southamerica-west1]}
+  Dublin: {at: [53.35, -6.26], aws: [eu-west-1], azure: [northeurope]}
+  London: {at: [51.51, -0.13], aws: [eu-west-2], azure: [uksouth], gcp: [europe-west2]}
+  Cardiff: {at: [51.48, -3.18], azure: [ukwest]}
+  Paris: {at: [48.86, 2.35], aws: [eu-west-3], azure: [francecentral], gcp: [europe-west9]}
+  Marseille: {at: [43.3, 5.37], azure: [francesouth]}
+  Frankfurt: {at: [50.11, 8.68], aws: [eu-central-1], azure: [germanywestcentral], gcp: [europe-west3]}
+  Berlin: {at: [52.52, 13.4], azure: [germanynorth], gcp: [europe-west10]}
+  Zurich: {at: [47.37, 8.54], aws: [eu-central-2], azure: [switzerlandnorth], gcp: [europe-west6]}
+  Geneva: {at: [46.2, 6.14], azure: [switzerlandwest]}
+  Milan: {at: [45.46, 9.19], aws: [eu-south-1], azure: [italynorth], gcp: [europe-west8]}
+  Turin: {at: [45.07, 7.69], gcp: [europe-west12]}
+  Aragon: {at: [41.65, -0.89], aws: [eu-south-2]}
+  Madrid: {at: [40.42, -3.7], azure: [spaincentral], gcp: [europe-southwest1]}
+  Amsterdam: {at: [52.37, 4.9], azure: [westeurope]}
+  Eemshaven: {at: [53.44, 6.83], gcp: [europe-west4]}
+  Brussels: {at: [50.85, 4.35], azure: [belgiumcentral]}
+  St. Ghislain: {at: [50.45, 3.82], gcp: [europe-west1]}
+  Stockholm: {at: [59.33, 18.07], aws: [eu-north-1], gcp: [europe-north2]}
+  Gavle: {at: [60.67, 17.14], azure: [swedencentral]}
+  Hamina: {at: [60.57, 27.2], gcp: [europe-north1]}
+  Oslo: {at: [59.91, 10.75], azure: [norwayeast]}
+  Stavanger: {at: [58.97, 5.73], azure: [norwaywest]}
+  Copenhagen: {at: [55.68, 12.57], azure: [denmarkeast]}
+  Warsaw: {at: [52.23, 21.01], azure: [polandcentral], gcp: [europe-central2]}
+  Vienna: {at: [48.21, 16.37], azure: [austriaeast]}
+  Tel Aviv: {at: [32.09, 34.78], aws: [il-central-1], azure: [israelcentral], gcp: [me-west1]}
+  Bahrain: {at: [26.07, 50.56], aws: [me-south-1]}
+  Dubai: {at: [25.2, 55.27], aws: [me-central-1], azure: [uaenorth]}
+  Abu Dhabi: {at: [24.45, 54.38], azure: [uaecentral]}
+  Doha: {at: [25.29, 51.53], azure: [qatarcentral], gcp: [me-central1]}
+  Dammam: {at: [26.42, 50.09], gcp: [me-central2]}
+  Cape Town: {at: [-33.92, 18.42], aws: [af-south-1], azure: [southafricawest]}
+  Johannesburg: {at: [-26.2, 28.05], azure: [southafricanorth], gcp: [africa-south1]}
+  Mumbai: {at: [19.08, 72.88], aws: [ap-south-1], azure: [westindia], gcp: [asia-south1]}
+  Pune: {at: [18.52, 73.86], azure: [centralindia]}
+  Jamnagar: {at: [22.47, 70.06], azure: [jioindiawest]}
+  Chennai: {at: [13.08, 80.27], azure: [southindia]}
+  Hyderabad: {at: [17.39, 78.49], aws: [ap-south-2]}
+  Delhi: {at: [28.61, 77.21], gcp: [asia-south2]}
+  Singapore: {at: [1.35, 103.82], aws: [ap-southeast-1], azure: [southeastasia], gcp: [asia-southeast1]}
+  Jakarta: {at: [-6.21, 106.85], aws: [ap-southeast-3], azure: [indonesiacentral], gcp: [asia-southeast2]}
+  Kuala Lumpur: {at: [3.14, 101.69], aws: [ap-southeast-5], azure: [malaysiawest]}
+  Bangkok: {at: [13.76, 100.5], aws: [ap-southeast-7], gcp: [asia-southeast3]}
+  Hong Kong: {at: [22.32, 114.17], aws: [ap-east-1], azure: [eastasia], gcp: [asia-east2]}
+  Taipei: {at: [25.03, 121.56], aws: [ap-east-2]}
+  Changhua: {at: [24.05, 120.52], gcp: [asia-east1]}
+  Tokyo: {at: [35.68, 139.69], aws: [ap-northeast-1], azure: [japaneast], gcp: [asia-northeast1]}
+  Osaka: {at: [34.69, 135.5], aws: [ap-northeast-3], azure: [japanwest], gcp: [asia-northeast2]}
+  Seoul: {at: [37.57, 126.98], aws: [ap-northeast-2], azure: [koreacentral], gcp: [asia-northeast3]}
+  Busan: {at: [35.18, 129.08], azure: [koreasouth]}
+  Sydney: {at: [-33.87, 151.21], aws: [ap-southeast-2], azure: [australiaeast], gcp: [australia-southeast1]}
+  Melbourne: {at: [-37.81, 144.96], aws: [ap-southeast-4], azure: [australiasoutheast], gcp: [australia-southeast2]}
+  Canberra: {at: [-35.28, 149.13], azure: [australiacentral, australiacentral2]}
+  Auckland: {at: [-36.85, 174.76], aws: [ap-southeast-6], azure: [newzealandnorth]}
+round_trip_ms:
+    australiacentral: []
+    australiacentral2: [4]
+    australiaeast: [8, 8]
+    australiasoutheast: [13, 12, 15]
+    austriaeast: [258, 257, 265, 248]
+    belgiumcentral: [250, 250, 262, 240, 20]
+    brazilsouth: [299, 299, 295, 307, 204, 194]
+    canadacentral: [202, 202, 202, 213, 109, 94, 129]
+    canadaeast: [215, 216, 214, 225, 106, 91, 128, 13]
+    centralindia: [147, 148, 144, 138, 132, 138, 304, 201, 198]
+    centralus: [180, 180, 176, 186, 128, 118, 149, 29, 40, 222]
+    denmarkeast: [262, 261, 268, 257, 26, 20, 188, 95, 90, 137, 114]
+    eastasia: [122, 124, 122, 120, 194, 186, 306, 200, 210, 88, 176, 198]
+    eastus: [200, 200, 202, 212, 104, 90, 118, 18, 26, 200, 28, 88, 204]
+    eastus2: [194, 195, 196, 207, 106, 88, 118, 22, 29, 204, 33, 93, 204, 8]
+    francecentral: [246, 244, 256, 256, 21, 9, 190, 89, 86, 134, 116, 24, 194, 88, 84]
+    francesouth: [235, 234, 235, 224, 26, 18, 186, 86, 82, 118, 109, 31, 170, 84, 90, 14]
+    germanynorth: [257, 257, 270, 268, 18, 18, 195, 100, 96, 136, 118, 12, 194, 94, 98, 18, 26]
+    germanywestcentral: [251, 250, 266, 255, 14, 10, 198, 97, 94, 140, 119, 16, 192, 94, 94, 12, 20,
+    12]
+    indonesiacentral: [110, 109, 108, 100, 176, 168, 344, 234, 238, 68, 210, 182, 47, 236, 240, 164,
+    153, 186, 170]
+    israelcentral: [273, 272, 269, 264, 47, 62, 224, 124, 120, 150, 146, 68, 209, 122, 126, 54, 42,
+    60, 56, 192]
+    italynorth: [248, 248, 262, 250, 16, 20, 200, 100, 96, 133, 124, 27, 186, 98, 101, 22, 17, 20,
+    14, 178, 49]
+    japaneast: [108, 108, 104, 114, 244, 233, 262, 160, 170, 122, 136, 242, 49, 162, 163, 230, 222,
+    240, 236, 84, 246, 238]
+    japanwest: [113, 113, 110, 120, 232, 224, 268, 167, 176, 122, 142, 239, 48, 168, 167, 231, 209,
+    242, 236, 85, 247, 238, 12]
+    jioindiawest: [167, 166, 163, 158, 142, 142, 306, 207, 204, 29, 266, 147, 104, 212, 216, 138,
+    120, 144, 142, 86, 159, 137, 142, 142]
+    koreacentral: [129, 128, 126, 138, 234, 222, 284, 182, 192, 120, 158, 242, 39, 184, 188, 236,
+    204, 247, 240, 80, 242, 234, 30, 19, 137]
+    koreasouth: [122, 122, 124, 135, 222, 214, 277, 176, 185, 114, 154, 226, 33, 180, 177, 232, 199,
+    222, 216, 75, 237, 214, 22, 14, 132, 8]
+    malaysiawest: [102, 102, 100, 92, 168, 161, 336, 226, 231, 59, 202, 178, 35, 228, 232, 166, 145,
+    168, 162, 21, 183, 170, 76, 76, 78, 69, 63]
+    mexicocentral: [182, 182, 178, 190, 150, 134, 156, 71, 75, 252, 45, 134, 189, 52, 48, 128, 132,
+    140, 140, 230, 169, 146, 145, 151, 269, 166, 160, 222]
+    newzealandnorth: [32, 32, 28, 40, 281, 270, 284, 186, 196, 171, 162, 270, 143, 186, 180, 262,
+    256, 275, 274, 132, 294, 272, 128, 134, 188, 150, 142, 124, 166]
+    northcentralus: [191, 190, 186, 198, 118, 107, 138, 19, 28, 216, 14, 102, 188, 20, 24, 105, 100,
+    110, 110, 222, 138, 113, 148, 154, 227, 170, 164, 214, 58, 174]
+    northeurope: [260, 260, 263, 264, 36, 22, 172, 76, 73, 146, 101, 20, 214, 72, 76, 20, 29, 27,
+    26, 190, 78, 37, 226, 233, 158, 239, 234, 181, 118, 253, 90]
+    norwayeast: [269, 268, 279, 260, 32, 26, 196, 101, 98, 154, 120, 14, 208, 96, 100, 30, 38, 20,
+    22, 188, 74, 33, 248, 248, 160, 256, 233, 180, 142, 278, 112, 28]
+    norwaywest: [267, 266, 266, 256, 36, 21, 194, 94, 91, 146, 119, 18, 202, 92, 96, 26, 34, 25, 27,
+    184, 78, 36, 248, 240, 153, 236, 230, 177, 140, 272, 109, 26, 10]
+    polandcentral: [268, 268, 278, 275, 16, 26, 203, 108, 104, 150, 125, 20, 204, 102, 108, 32, 37,
+    16, 23, 198, 58, 26, 250, 252, 155, 255, 232, 189, 148, 285, 116, 35, 28, 33]
+    qatarcentral: [183, 183, 180, 175, 94, 87, 253, 154, 150, 43, 178, 99, 122, 154, 158, 83, 72,
+    94, 88, 106, 109, 85, 162, 159, 66, 157, 149, 96, 199, 206, 168, 98, 106, 103, 105]
+    southafricanorth: [271, 270, 328, 321, 175, 162, 321, 230, 226, 131, 244, 178, 210, 220, 216,
+    159, 158, 172, 166, 193, 196, 174, 249, 246, 146, 244, 236, 184, 260, 294, 234, 172, 185, 180,
+    186, 113]
+    southafricawest: [288, 287, 328, 320, 160, 146, 304, 214, 210, 147, 228, 160, 226, 202, 198,
+    142, 141, 155, 148, 210, 179, 156, 266, 264, 162, 261, 253, 201, 242, 310, 216, 155, 167, 162,
+    168, 129, 20]
+    southcentralus: [166, 166, 162, 174, 133, 117, 139, 54, 60, 233, 26, 120, 173, 36, 31, 112, 120,
+    125, 123, 214, 154, 134, 129, 134, 268, 154, 147, 206, 22, 152, 38, 104, 128, 124, 135, 183,
+    244, 228]
+    southeastasia: [98, 98, 95, 88, 174, 166, 330, 222, 231, 53, 198, 174, 36, 224, 228, 162, 144,
+    174, 166, 16, 179, 166, 72, 72, 73, 68, 65, 8, 218, 119, 210, 176, 185, 173, 184, 92, 177, 195,
+    201]
+    southindia: [130, 130, 128, 121, 148, 137, 320, 220, 212, 20, 228, 149, 69, 218, 224, 148, 131,
+    149, 152, 50, 160, 140, 106, 106, 41, 100, 96, 41, 249, 152, 240, 160, 162, 157, 158, 60, 148,
+    165, 233, 37]
+    spaincentral: [249, 248, 254, 254, 36, 24, 183, 91, 87, 134, 105, 38, 186, 81, 76, 20, 18, 33,
+    26, 178, 56, 34, 225, 227, 140, 236, 213, 170, 120, 252, 96, 33, 45, 40, 47, 86, 142, 126, 104,
+    166, 141]
+    swedencentral: [274, 274, 286, 280, 36, 33, 201, 108, 104, 160, 128, 20, 220, 100, 106, 36, 44,
+    24, 28, 203, 78, 38, 253, 254, 167, 260, 246, 196, 147, 285, 120, 34, 12, 16, 26, 111, 188, 171,
+    136, 190, 170, 50]
+    switzerlandnorth: [245, 244, 258, 246, 17, 15, 198, 98, 93, 118, 124, 21, 182, 98, 98, 16, 13,
+    16, 10, 164, 52, 9, 235, 228, 131, 228, 209, 156, 142, 267, 114, 31, 28, 31, 27, 82, 168, 151,
+    130, 161, 136, 28, 32]
+    switzerlandwest: [242, 240, 256, 232, 20, 17, 193, 94, 89, 115, 118, 24, 178, 90, 96, 14, 10,
+    19, 12, 160, 54, 12, 232, 216, 128, 224, 206, 152, 138, 264, 108, 32, 31, 34, 30, 78, 164, 148,
+    127, 158, 138, 24, 35, 7]
+    uaecentral: [175, 174, 172, 164, 103, 96, 268, 163, 160, 34, 192, 107, 114, 172, 184, 96, 80,
+    104, 97, 95, 118, 95, 150, 150, 48, 147, 141, 87, 208, 197, 188, 110, 115, 112, 114, 13, 104,
+    121, 206, 82, 52, 94, 119, 90, 86]
+    uaenorth: [174, 174, 172, 166, 105, 97, 276, 175, 169, 32, 191, 109, 113, 175, 190, 114, 94,
+    110, 109, 96, 120, 106, 152, 150, 47, 147, 142, 87, 210, 197, 190, 124, 118, 118, 118, 15, 103,
+    119, 214, 83, 50, 96, 122, 92, 90, 6]
+    uksouth: [251, 249, 261, 261, 28, 14, 180, 81, 77, 141, 108, 22, 200, 78, 82, 10, 20, 21, 16,
+    181, 60, 28, 230, 232, 148, 240, 234, 172, 126, 266, 97, 12, 24, 17, 29, 88, 164, 146, 112, 167,
+    151, 25, 31, 23, 19, 99, 116]
+    ukwest: [256, 254, 264, 262, 33, 18, 185, 83, 79, 141, 112, 23, 197, 80, 84, 14, 23, 22, 20,
+    186, 60, 32, 234, 237, 145, 244, 221, 177, 130, 269, 100, 16, 28, 22, 30, 94, 166, 149, 114,
+    172, 154, 27, 36, 29, 24, 106, 121, 8]
+    westcentralus: [168, 167, 162, 172, 144, 132, 157, 46, 56, 234, 17, 128, 162, 52, 48, 129, 126,
+    134, 136, 196, 160, 140, 122, 128, 246, 144, 138, 188, 44, 152, 30, 111, 135, 132, 142, 196,
+    258, 242, 27, 184, 215, 120, 140, 138, 132, 216, 230, 120, 124]
+    westeurope: [254, 252, 264, 262, 22, 8, 185, 90, 86, 140, 109, 14, 202, 84, 89, 13, 22, 14, 11,
+    172, 63, 22, 234, 236, 147, 242, 237, 168, 132, 264, 100, 17, 22, 21, 22, 90, 166, 149, 118,
+    169, 152, 28, 26, 17, 20, 98, 111, 11, 14, 124]
+    westus: [145, 146, 140, 150, 164, 148, 169, 69, 76, 218, 39, 150, 148, 68, 66, 146, 146, 154,
+    152, 182, 183, 160, 108, 114, 238, 130, 127, 174, 52, 138, 52, 133, 156, 154, 161, 214, 273,
+    256, 35, 170, 201, 134, 161, 156, 152, 231, 235, 140, 143, 26, 146]
+    westus2: [166, 167, 161, 172, 164, 152, 177, 64, 74, 210, 38, 147, 141, 72, 68, 149, 148, 152,
+    154, 175, 181, 160, 100, 107, 230, 124, 122, 166, 72, 137, 51, 130, 153, 152, 160, 215, 280,
+    262, 54, 162, 194, 142, 158, 156, 151, 235, 240, 139, 144, 25, 142, 24]
+    westus3: [149, 150, 146, 158, 152, 138, 157, 70, 80, 231, 44, 140, 156, 58, 52, 130, 139, 146,
+    142, 196, 170, 151, 112, 118, 253, 136, 132, 188, 39, 134, 55, 126, 149, 142, 154, 200, 264,
+    246, 22, 183, 214, 124, 158, 148, 141, 234, 238, 132, 132, 34, 138, 19, 40]
