@@ -503,14 +503,15 @@ for it. It holds:
 - Commitments: savings plans or reserved capacity, each with a provider, a coverage
   percentage, a one or three year term and how it is paid (nothing, part or all up front).
   Leave Saving (%) blank to look the committed rate up in the price list. Fill it in for a
-  commitment the price list does not hold, such as an AWS Savings Plan.
+  commitment the price list does not hold, such as an AWS Savings Plan. Used (%) is how much of
+  the commitment is in use; the idle rest is on the bill as well. Blank means all of it.
 - Credits, in dollars a month for each provider: the credit of a new account, or one from a
   startup or support programme. They are taken off last, and never below zero.
 - Hours in the month. 730 is the average month; use 672 to 744 to compare with one bill, or
   fewer for a stack that is switched off at night. Usage and storage figures do not change.
 - The month of the stack's life to price (1 by default). Buckets, tables and logs that keep
-  what users upload hold their starting figure plus that many months of growth, so later
-  months cost more. A scenario's own month (`load_inputs.month`) wins.
+  what users upload hold their starting figure plus the growth up to the middle of that month,
+  so later months cost more. A scenario's own month (`load_inputs.month`) wins.
 - Where the users are, as a percentage per place (United States, Europe, India and so on)
   adding up to 100. A CDN prices data out, requests and uploads by the place it serves each
   viewer from. Leave every field blank when the users are near the stack's region. A

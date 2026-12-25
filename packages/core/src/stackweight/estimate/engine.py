@@ -307,7 +307,7 @@ class EstimateEngine:
             components, adjustments.commitments, self._prices, self._catalog.commitment_names()
         )
         automatic = automatic_discounts(
-            components, self._catalog.automatic_discounts(), covered, month_hours
+            components, self._catalog.automatic_discounts(), covered, month_hours, graph.resources
         )
         components.extend([*committed, *automatic])
         components.extend(discount_components(components, adjustments.discount_pct))

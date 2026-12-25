@@ -832,3 +832,69 @@
   expect:
     total: '2744.80'
     only: [sql_server_licence]
+
+- id: datastream-standard
+  source: https://cloud.google.com/datastream/pricing
+  read: '2026-12-25'
+  says: '600 GiB of backfill and 3,000 GiB of changes: $40.00 + 2,500 x $2.00 + 500 x $1.50 = $5,790.00'
+  stack:
+    google_datastream_stream.s: {}
+  usage:
+    google_datastream_stream.s: {bytes_processed_per_month: 3221225472000, backfill_bytes_per_month: 644245094400}
+  expect:
+    total: '5790.00'
+    lines: {backfill: '40.00', change_data: '5750.00'}
+
+- id: pubsub-ten-mib-a-second
+  source: https://cloud.google.com/pubsub/pricing
+  read: '2026-12-25'
+  says: '10 MiBps with one subscription costs $2,000 a month, a rounded figure: 25.06 TiB published and
+    as much delivered at $40, less 10 GiB'
+  stack:
+    google_pubsub_topic.t: {}
+    google_pubsub_subscription.s: {}
+  usage:
+    google_pubsub_topic.t: {bytes_published_per_month: 27556577280000}
+    google_pubsub_subscription.s: {bytes_delivered_per_month: 27556577280000}
+  expect: {total: '2000'}
+
+- id: firestore-one-million-installs
+  source: https://docs.cloud.google.com/firestore/native/docs/billing-example
+  read: '2026-12-25'
+  says: 'reads $143.10, writes $106.80, deletes $12.00 and storage $24.12: $286.02 without network, in
+    a 30-day month at the prices of nam5'
+  stack:
+    google_firestore_database.d: {}
+  usage:
+    google_firestore_database.d: {document_reads_per_month: 240000000, document_writes_per_month: 60000000,
+      document_deletes_per_month: 60000000, stored_bytes: 144955146240}
+  page_prices: &nam5
+  - {service: App Engine, filters: {description_prefix: Cloud Firestore Read Ops}, usd: '0.0000006'}
+  - {service: App Engine, filters: {description_prefix: Cloud Firestore Entity Writes}, usd: '0.0000018'}
+  - {service: App Engine, filters: {description_prefix: Cloud Firestore Entity Deletes}, usd: '0.0000002'}
+  - {service: App Engine, filters: {description_prefix: Cloud Firestore Storage}, usd: '0.18'}
+  expect: {total: '286.02'}
+
+- id: firestore-ten-million-installs
+  source: https://docs.cloud.google.com/firestore/native/docs/billing-example
+  read: '2026-12-25'
+  says: 'reads $1,439.10, writes $1,078.80, deletes $120.00 and storage $242.82: $2,880.72 without network'
+  stack:
+    google_firestore_database.d: {}
+  usage:
+    google_firestore_database.d: {document_reads_per_month: 2400000000, document_writes_per_month: 600000000,
+      document_deletes_per_month: 600000000, stored_bytes: 1449551462400}
+  page_prices: *nam5
+  expect: {total: '2880.72'}
+
+- id: alloydb-highly-available-instance
+  source: https://cloud.google.com/alloydb/pricing
+  read: '2026-12-25'
+  says: 'by hand from the prices of Iowa: two nodes of 4 vCPUs at $0.06608 and 32 GiB at $0.0112, 730
+    hours: $909.17'
+  stack:
+    google_alloydb_instance.i:
+      instance_type: PRIMARY
+      machine_config:
+      - {cpu_count: 4}
+  expect: {total: '909.17'}

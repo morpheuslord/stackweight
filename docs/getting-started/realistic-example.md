@@ -51,8 +51,8 @@ With the AWS list prices of 25 December 2026:
 
 ```text
 Scenario: baseline
-Total: 2644.22 USD per month
-Range: 2189.08 to 3358.37 USD per month
+Total: 2637.15 USD per month
+Range: 2184.17 to 3347.74 USD per month
 Coverage: 100% of resources (9 priced, 9 with assumptions, 34 free, 0 not priced, 0 excluded)
 Could save 334.34 USD per month: CloudFront Premium flat-rate plan for aws_cloudfront_distribution.web (1000.00 instead of 1334.34; not in the total)
 Could save 22.63 USD per month: Valkey instead of Redis OSS for aws_elasticache_cluster.cache (90.52 instead of 113.15; not in the total)
@@ -115,7 +115,7 @@ operation takes the route it takes in production:
 The first bottleneck is the API servers' CPU, at about 30% at peak. It reaches 100% at about 3.4
 times today's users. The workers' CPU is next, at about 4%.
 
-Where the 2,644 dollars go, from `estimate.totals.by_service` in the JSON output:
+Where the 2,637 dollars go, from `estimate.totals.by_service` in the JSON output:
 
 | Part | USD per month |
 | --- | --- |
@@ -123,11 +123,11 @@ Where the 2,644 dollars go, from `estimate.totals.by_service` in the JSON output
 | RDS: the Multi-AZ primary and the replica | 633 |
 | EC2: six servers, disks, the load balancer and the NAT gateway | 583 |
 | ElastiCache | 113 |
-| S3, CloudWatch Logs, SQS, data transfer, addresses and the database password | 105 |
+| S3, CloudWatch Logs, SQS, data transfer, addresses and the database password | 98 |
 
 Every line item is priced, almost all of it from the load. The rest is the `usage` section. Without
 the definition, `stackweight estimate` gives 1,254.58 dollars, because the parts priced by use stay unpriced. With the made-up
-prices the two figures are 2,652.83 and 1,255.47.
+prices the two figures are 2,645.76 and 1,255.47.
 
 The output ends with steps that the stack's own rules do not allow, such as
 `aws_instance.api[0] -> aws_s3_bucket.uploads`. The example gives its servers no IAM role. In a real
@@ -150,8 +150,8 @@ Profile: spike, 1.8 h in steps of 4 s, peak 5x the average at 00:32
 Requests: 876,170, 0 failed (0.0%)
 Breaks first: nothing breaks
 ...
-Cost of this time: 11.71 USD, 5.25 USD more than at the usual load
-Without a profile: 2644.22 USD per month
+Cost of this time: 11.67 USD, 5.22 USD more than at the usual load
+Without a profile: 2637.15 USD per month
 ...
 ```
 
@@ -164,7 +164,7 @@ overrides:
   aws_instance.api: {count: 2}
 ```
 
-The total falls to 2,491.29 dollars and the servers are at 59.1% at peak, so they would be full at 1.69
+The total falls to 2,484.22 dollars and the servers are at 59.1% at peak, so they would be full at 1.69
 times today's users.
 
 ## Next

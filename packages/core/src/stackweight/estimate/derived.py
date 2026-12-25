@@ -8,10 +8,12 @@ except that stored data grows from the figure given.
 - **Stored data grows.** A resource that keeps what users store (``bytes_stored``
   operations) has ``stored_bytes_growth_per_month`` from the load. In month N of the stack
   (:attr:`UsageContext.month`, 1 by default) it holds its starting figure (``stored_bytes``
-  from the definitions or entered by hand, else nothing) plus N months of growth.
+  from the definitions or entered by hand, else nothing), the growth of the months before
+  and half of month N's: storage is billed on the average over the month, not on what is
+  there on its last day.
 - **Logs are kept for their retention.** A CloudWatch log group with no
   ``log_stored_bytes`` stores what it ingests each month for as many months as its
-  ``retention_in_days`` keeps (for ever when 0), up to month N, compressed to
+  ``retention_in_days`` keeps (for ever when 0), on average over month N, compressed to
   :data:`LOG_COMPRESSION_RATIO` of the ingested size. The ratio is an assumption.
 - **Backups beyond the free allowance.** An RDS instance or Aurora cluster with no
   ``backup_stored_bytes`` keeps a full copy of its storage plus each day's changed data
@@ -292,7 +294,23 @@ def _growth(usage: UsageMap, month: int) -> None:
         start = figures.get(STORED_KEY, 0.0)
         if isinstance(start, Unknown):
             continue
-        figures[STORED_KEY] = start + growth * month
+        figures[STORED_KEY] = start + growth * _months_kept(month)
+
+
+def _months_kept(month: int, limit: float = math.inf) -> float:
+    """Return the months of steady growth that are there on average over month ``month``.
+
+    A provider bills storage on its average over the month. What grows evenly is half a
+    month's worth on average in the first month, one and a half in the second, and so on, until
+    it holds ``limit`` months and the oldest part goes as the newest comes.
+    """
+    begin, end = float(month - 1), float(month)
+    if limit <= begin:
+        return limit
+    if limit >= end:
+        return (begin + end) / 2
+    growing = limit - begin
+    return growing * (begin + limit) / 2 + (1 - growing) * limit
 
 
 def _logs(
@@ -306,7 +324,7 @@ def _logs(
         days = _number(_attr(resource, "retention_in_days"))
         if ingested is None or days is None:
             continue
-        months = float(month) if days <= 0 else min(float(month), days / DAYS_PER_MONTH)
+        months = _months_kept(month, days / DAYS_PER_MONTH if days > 0 else math.inf)
         figures[LOG_STORED_KEY] = ingested * months * LOG_COMPRESSION_RATIO
         assumed.add((address, LOG_STORED_KEY))
 

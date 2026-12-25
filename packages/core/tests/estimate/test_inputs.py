@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
+from support import realism
 from support.estimating import SimpleGraph, resource
 
 from stackweight.estimate.adjustments import Commitment, DisplayCurrency, PricingAdjustments
@@ -40,3 +41,34 @@ def test_adjustment_validation():
         DisplayCurrency(code="eur", usd_rate=Decimal(1), rate_date=date(2026, 12, 1))
     with pytest.raises(ValidationError, match="greater than zero"):
         DisplayCurrency(code="EUR", usd_rate=Decimal(0), rate_date=date(2026, 12, 1))
+
+
+@pytest.mark.parametrize(
+    ("template", "attributes", "usd"),
+    [
+        ("aws_launch_template", {"monitoring": [{"enabled": True}]}, "6.30"),
+        ("aws_launch_template", {"monitoring": [{"enabled": False}]}, None),
+        ("aws_launch_template", {}, None),
+        # A launch configuration has detailed monitoring on unless it says otherwise.
+        ("aws_launch_configuration", {}, "6.30"),
+        ("aws_launch_configuration", {"enable_monitoring": False}, None),
+    ],
+)
+def test_a_group_pays_for_detailed_monitoring(
+    template: str, attributes: dict[str, object], usd: str | None
+) -> None:
+    """Seven metrics at 0.30 for each of three machines."""
+    argument = template.removeprefix("aws_")
+    found = realism.estimate(
+        {
+            f"{template}.web": {"instance_type": "m5.large", **attributes},
+            "aws_autoscaling_group.web": {
+                "min_size": 3,
+                "operating_system": "Linux",
+                argument: {"ref": f"{template}.web"},
+            },
+        }
+    )
+    lines = {i.component_id: i.monthly_usd for i in found.line_items}
+    assert lines["instance_hours"] == 3 * 730 * Decimal("0.096")
+    assert lines.get("detailed_monitoring") == (Decimal(usd) if usd else None)

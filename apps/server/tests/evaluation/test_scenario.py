@@ -120,6 +120,7 @@ def test_default_adjustments_carry_the_bill_settings() -> None:
                     "term_years": 3,
                     "payment": "all_upfront",
                     "discount_percent": 42,
+                    "used_percent": 80,
                 }
             ],
         }
@@ -129,6 +130,7 @@ def test_default_adjustments_carry_the_bill_settings() -> None:
     assert adjustments.credits_usd == {"aws": Decimal(250)}
     (plan,) = adjustments.commitments
     assert (plan.payment, plan.discount_pct) == ("all_upfront", Decimal(42))
+    assert plan.used_pct == Decimal(80)
     assert default_adjustments(ProjectSettings(), OrgSettings()).month_hours == 730
 
 

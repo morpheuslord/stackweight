@@ -36,11 +36,14 @@ came before it are summed up in its entry.
   resources, 97% of the Azure and 98% of the Google Cloud ones now have a price or are known to be
   free, against 74%, 61% and 51% in 1.0.1. What has no public price says so and says what to add.
   See [Catalog coverage](https://morpheuslord.github.io/stackweight/catalog/coverage/).
-- Estimates checked against the providers' own arithmetic: 124 worked examples from the AWS, Azure
-  and Google Cloud pricing pages within 1%, and ten whole stacks worked out by hand to the cent.
+- Estimates checked against the providers' own arithmetic: 132 worked examples from the AWS, Azure
+  and Google Cloud pricing pages within 1%, ten whole stacks and 29 months of changing load worked
+  out by hand to the cent, 14 AWS and 10 Azure regions, and 17 amounts of published bills.
 - Hours in the month, monthly credits, and a saving percentage for commitments the price lists do
   not hold (AWS Savings Plans, Google Cloud flexible commitments): in the project settings, in the
   API and in `--adjustments` (`month_hours`, `credits_usd`, `discount_pct`).
+- How much of a commitment is used (`used_pct`, Used (%) in the project settings). The idle rest of
+  a savings plan or reservation is on the bill as well.
 - Extended support for old versions of EKS, RDS, Aurora, DocumentDB, ElastiCache, OpenSearch, Azure
   Database for PostgreSQL and Cloud SQL, charged from the day it starts.
 - Google Cloud's sustained use discount, committed use rates, GPUs, local SSDs and paid images.
@@ -230,6 +233,16 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- AWS prices in every region. All 36 regions with a public price list were checked against
+  `us-east-1`: load balancers had no price in 14 of the newer regions, Secrets Manager had none in
+  Singapore and none for its calls in Ireland, and AppSync connections cost nothing in five
+  regions. GPU machines with a paid Linux took the price of a Capacity Block, 97% too low.
+  GovCloud no longer gets free allowances it does not have.
+- China's regions of AWS and Azure say that their prices are in a list of their own, instead of
+  showing an address or a zone at the price of the rest of the world.
+- Azure Cache for Redis cost half its price in the Standard and Premium tiers, because one node was
+  counted instead of the pair, and Basic caches had no price. Extra replicas are charged.
+- `gp3a` volumes are priced by size step, IOPS and throughput.
 - Azure managed disks were priced as one disk operation (a P10 at 0.91 dollars a month instead of
   19.71), Azure SQL Database general purpose about six times too high, and load balancers, NAT
   gateways, Front Door, DNS, Application Gateway, Cosmos DB, Synapse and PostgreSQL storage with the
@@ -258,6 +271,17 @@ came before it are summed up in its entry.
   its price is missing. The number was far too high.
 - Kubernetes objects in a scan sent by the agent are no longer listed as having no price. Their nodes carry it.
 - `--cluster ROOT:...` works when there is only one Kubernetes folder.
+- Stored data that grows is billed on its average over the month, as the providers do: half of the
+  month's growth, not all of it. Logs follow the same rule until their retention is reached.
+- Google Cloud's sustained use discount for a machine that runs all of February, and for groups
+  that a load profile makes larger and smaller: the machines added for the busy hours earn only
+  what the time they run gives.
+- AWS Reserved Instances: their rates were never found in a real price list, because the terms were
+  looked up under other names than the list has. A one year reservation of an `m5.large` now takes
+  the 38% off that AWS gives. Reservations of Azure Database for PostgreSQL and Azure SQL vCores,
+  35% to 60% off, are found as well.
+- Detailed monitoring of the machines of an Auto Scaling group, from its launch template or launch
+  configuration: seven metrics for each machine.
 
 ### Security
 

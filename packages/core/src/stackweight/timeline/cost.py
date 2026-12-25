@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Final
 
+from stackweight.estimate.automatic import RUNNING_SHARES, running_shares
 from stackweight.estimate.model import LineItem, UsageMap
 from stackweight.graph.build import StackGraph
 from stackweight.kubernetes.fitting import CLUSTER_FEES
@@ -68,6 +69,8 @@ class Averages:
         starts: The start of each hour, in seconds.
         lengths: The length of each, in seconds.
         shown: Average instances by the label shown.
+        running: How the machine hours of a group fall into the quarters of the month, by address
+            (see :func:`~stackweight.estimate.automatic.running_shares`).
         nodes: Average nodes by the address of their pool.
         pods: Average pods by workload.
     """
@@ -82,6 +85,7 @@ class Averages:
     starts: list[float] = field(default_factory=list)
     lengths: list[float] = field(default_factory=list)
     shown: dict[str, float] = field(default_factory=dict)
+    running: dict[str, list[float]] = field(default_factory=dict)
     nodes: dict[str, float] = field(default_factory=dict)
     pods: dict[str, float] = field(default_factory=dict)
 
@@ -134,6 +138,7 @@ class _Reader:
     ) -> None:
         average, shape = self.mean(paid), self.by_hour(paid)
         self.out.shown[label] = average
+        self._runs(members, paid)
         for address in members:
             self.out.paid[address] = shape
             if kind in _COUNTS:
@@ -141,11 +146,20 @@ class _Reader:
             elif before > 0:
                 self.out.ratios[address] = average / before
 
+    def _runs(self, members: Sequence[str], paid: Sequence[float]) -> None:
+        """Keep how long each size of a Google Cloud group lasts, for its automatic discount."""
+        google = [a for a in members if self.graph.resources[a].provider == "gcp"]
+        if google:
+            shares = running_shares(paid[: self.count])
+            self.out.running.update(dict.fromkeys(google, shares))
+
     def _cluster(self, p: int, pool: Pool) -> None:
         """Read the nodes of a pool, or the pods of a workload that runs on a cluster."""
         paid = self.run.series.paid[p]
         average, shape = self.mean(paid), self.by_hour(paid)
         self.out.shown[pool.label] = average
+        if pool.group.type == NODE_POOL:
+            self._runs(pool.members, paid)
         kept = self.out.nodes if pool.group.type == NODE_POOL else self.out.pods
         for address in pool.members:
             kept[address] = average / len(pool.members)
@@ -243,6 +257,11 @@ def with_counts(graph: StackGraph, averages: Averages) -> StackGraph:
         for address, count in given.items():
             resource = changed.get(address, graph.resources[address])
             changed[address] = _set(resource, (name,), count)
+    for address, shares in averages.running.items():
+        resource = changed.get(address, graph.resources[address])
+        value = AttrValue(value=list(shares), source=Source.OVERRIDE)
+        attributes = {**resource.attributes, RUNNING_SHARES: value}
+        changed[address] = resource.model_copy(update={"attributes": attributes})
     if not changed:
         return graph
     return graph.model_copy(update={"resources": {**graph.resources, **changed}})

@@ -42,7 +42,7 @@ print(first.address, first.dimension, f"{first.util_peak:.1%}")
 ```
 
 ```text
-2644.22 USD per month
+2637.15 USD per month
 aws_instance.api[0] cpu_ms_per_s 29.5%
 ```
 

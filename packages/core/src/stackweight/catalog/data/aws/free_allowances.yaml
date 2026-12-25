@@ -7,7 +7,8 @@
 # already carries an allowance as a free first tier (SNS, DynamoDB), that tier is replaced by
 # the allowance so it is counted once, with the scope given here. AWS also publishes most of
 # these as `Global-*` usage types (for example Global-DataTransfer-Out-Bytes: 0 to 100 GB
-# free), which the price filters leave out.
+# free), which the price filters leave out. GovCloud's price lists carry no free tier for SNS,
+# DynamoDB, Cognito and internet traffic: `not_in` leaves its regions out.
 #
 # S3 has no always-free allowance; its transfer to the internet counts against the 100 GB
 # below.
@@ -42,6 +43,7 @@
   unit: GB
   amount: 100
   scope: account
+  not_in: [us-gov-]
   source: https://aws.amazon.com/ec2/pricing/on-demand/#Data_Transfer
   checked: 2026-12-23
 - id: sqs_requests
@@ -63,6 +65,7 @@
   unit: request
   amount: 1000000
   scope: account
+  not_in: [us-gov-]
   source: https://aws.amazon.com/sns/pricing/
   checked: 2026-12-23
 - id: cloudwatch_logs_ingestion
@@ -125,6 +128,7 @@
   unit: GB-month
   amount: 25
   scope: region
+  not_in: [us-gov-]
   source: https://aws.amazon.com/dynamodb/pricing/provisioned/
   checked: 2026-12-23
 - id: dynamodb_read_capacity
@@ -136,6 +140,7 @@
   unit: RCU-hour
   amount: 18600
   scope: region
+  not_in: [us-gov-]
   source: https://aws.amazon.com/dynamodb/pricing/provisioned/
   checked: 2026-12-23
 - id: dynamodb_write_capacity
@@ -147,6 +152,7 @@
   unit: WCU-hour
   amount: 18600
   scope: region
+  not_in: [us-gov-]
   source: https://aws.amazon.com/dynamodb/pricing/provisioned/
   checked: 2026-12-23
 - id: step_functions_transitions
@@ -248,5 +254,6 @@
   unit: user
   amount: 10000
   scope: account
+  not_in: [us-gov-]
   source: https://aws.amazon.com/cognito/pricing/
   checked: 2026-12-25

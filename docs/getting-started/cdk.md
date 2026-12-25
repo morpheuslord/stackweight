@@ -179,7 +179,7 @@ profiles.
 
 This small definition has only page views. The repository also holds a full one, with logins, orders,
 uploads and the queue. Its targets are types and tags in place of addresses, so the same file fits the
-shop in Terraform, Ansible, CloudFormation and the CDK, and gives 2,652.83 USD a month for each. See
+shop in Terraform, Ansible, CloudFormation and the CDK, and gives 2,645.76 USD a month for each. See
 [A realistic example](realistic-example.md):
 
 ```sh

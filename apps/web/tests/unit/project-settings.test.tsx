@@ -8,6 +8,7 @@ import {
   monthError,
   monthHoursError,
   percentError,
+  usedError,
   regionError,
   toSettings,
   viewerShares,
@@ -39,6 +40,7 @@ describe("project settings form", () => {
     await userEvent.selectOptions(within(second).getByLabelText("Term"), "3");
     await userEvent.type(within(second).getByLabelText("Coverage (%)"), "40");
     await userEvent.type(within(second).getByLabelText("Saving (%)"), "28");
+    await userEvent.type(within(second).getByLabelText("Used (%)"), "80");
     await userEvent.type(within(form).getByLabelText("Google Cloud credit"), "300");
     const hours = within(form).getByLabelText("Hours in the month");
     await userEvent.clear(hours);
@@ -55,6 +57,7 @@ describe("project settings form", () => {
         term_years: 3,
         payment: "no_upfront",
         discount_percent: "28",
+        used_percent: "80",
       });
       expect(saved?.month_hours).toBe(744);
       expect(saved?.credits).toEqual({ gcp: "300" });
@@ -115,6 +118,8 @@ describe("project settings form", () => {
     expect(percentError("", false)).toBeNull();
     expect(percentError("", true)).toMatch(/0 to 100/);
     expect(percentError("-1", false)).toMatch(/0 to 100/);
+    expect(usedError("")).toBeNull();
+    expect(usedError("0")).toMatch(/above 0/);
     expect(
       toSettings(true, { aws: " 05 ", azure: "", gcp: "" }, [
         {
@@ -124,6 +129,7 @@ describe("project settings form", () => {
           coverage: "50.0",
           term: 1,
           saving: "",
+          used: "",
           payment: "all_upfront",
         },
       ]),
@@ -140,6 +146,7 @@ describe("project settings form", () => {
           term_years: 1,
           payment: "all_upfront",
           discount_percent: null,
+          used_percent: "100",
         },
       ],
     });

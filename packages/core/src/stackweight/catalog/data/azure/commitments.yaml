@@ -1,0 +1,11 @@
+# Reservations by the on-demand price they stand in for. The Retail Prices API sells the vCore of
+# a database under the SKU `1 vCore` (or `2 vCore` and so on) and its reservation under `vCore`,
+# with the same product name. Virtual machines, App Service and Redis use one name for both.
+- service: Azure Database for PostgreSQL
+  price: {productName_prefix: "Azure Database for PostgreSQL Flexible Server", skuName: "1 vCore"}
+  commitment: {skuName: vCore}
+  keep: [productName]
+- service: SQL Database
+  price: {productName_prefix: "SQL Database Single", skuName: "1 vCore"}
+  commitment: {skuName: vCore, meterName: vCore}
+  keep: [productName]

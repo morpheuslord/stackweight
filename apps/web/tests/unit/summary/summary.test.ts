@@ -173,7 +173,7 @@ describe("costSummary", () => {
 
   it("says which month and where the users are, and offers cheaper ways to pay", () => {
     expect(section(s, /assumes/)).toEqual([
-      "Month 1 of the stack: stored data is what it holds at the start plus one month of growth. Later months cost more where data is kept.",
+      "Month 1 of the stack: stored data is what it holds at the start plus half a month of growth, the month's average. Later months cost more where data is kept.",
       "Users: 80% in India, 12% in the United States and 8% in Europe. The CDN prices each place at its own rates.",
     ]);
     const later: Evaluation = {
@@ -197,7 +197,9 @@ describe("costSummary", () => {
       },
     };
     const t = costSummary(graph, later);
-    expect(section(t, /assumes/)[0]).toMatch(/^Month 12 of the stack: .* 12 months of growth/);
+    expect(section(t, /assumes/)[0]).toMatch(
+      /^Month 12 of the stack: .* up to the middle of the month/,
+    );
     expect(section(t, /assumes/)[1]).toMatch(/near the stack's region/);
     expect(t.sections.find((x) => /Cheaper/.test(x.title))?.title).toBe(
       "Cheaper ways to pay, up to $125 a month less",

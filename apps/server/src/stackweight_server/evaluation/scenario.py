@@ -92,6 +92,7 @@ def default_adjustments(project: ProjectSettings, org: OrgSettings) -> PricingAd
                 term_years=c.term_years,
                 payment=c.payment,
                 discount_pct=c.discount_percent,
+                used_pct=c.used_percent,
             )
             for c in project.commitments
         ],

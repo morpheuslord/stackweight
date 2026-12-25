@@ -41,7 +41,7 @@ Do not edit it by hand.
 | `aws_appsync_graphql_api` | `operations` (usage), `realtime_updates` (usage), `connection_minutes` (usage) | no |
 | `aws_athena_capacity_reservation` | `reserved_capacity` (fixed) | no |
 | `aws_athena_workgroup` | `data_scanned` (usage) | no |
-| `aws_autoscaling_group` | `instance_hours` (fixed), `root_volumes` (fixed) | yes |
+| `aws_autoscaling_group` | `instance_hours` (fixed), `root_volumes` (fixed), `detailed_monitoring` (fixed) | yes |
 | `aws_backup_vault` | `warm_storage` (usage) | no |
 | `aws_batch_compute_environment` | `fargate_vcpu` (usage), `fargate_memory` (usage), `instance_hours` (usage) | no |
 | `aws_bedrockagent_agent` |  | no |
@@ -101,7 +101,7 @@ Do not edit it by hand.
 | `aws_ebs_fast_snapshot_restore` | `dsu_hours` (fixed) | no |
 | `aws_ebs_snapshot` | `storage` (usage) | no |
 | `aws_ebs_snapshot_copy` | `storage` (usage) | no |
-| `aws_ebs_volume` | `storage` (fixed), `provisioned_iops` (fixed), `provisioned_iops_tier2` (fixed), `provisioned_iops_tier3` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed), `magnetic_io` (usage) | yes |
+| `aws_ebs_volume` | `storage` (fixed), `adaptive_storage_over_500` (fixed), `provisioned_iops` (fixed), `provisioned_iops_tier2` (fixed), `provisioned_iops_tier3` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed), `adaptive_throughput` (fixed), `magnetic_io` (usage) | yes |
 | `aws_ec2_capacity_reservation` | `reserved_hours` (fixed) | no |
 | `aws_ec2_client_vpn_endpoint` | `connection_hours` (usage) | no |
 | `aws_ec2_client_vpn_network_association` | `association_hours` (fixed) | no |
@@ -1653,7 +1653,7 @@ Free types (no charge of their own):
 | `azurerm_public_ip_prefix` | `address_hours` (fixed) | no |
 | `azurerm_purview_account` |  | no |
 | `azurerm_recovery_services_vault` | `storage` (usage) | yes |
-| `azurerm_redis_cache` | `cache_hours` (fixed) | yes |
+| `azurerm_redis_cache` | `cache_hours` (fixed), `extra_replica_hours` (fixed) | yes |
 | `azurerm_relay_namespace` |  | no |
 | `azurerm_route_server` |  | no |
 | `azurerm_search_service` | `search_unit_hours` (fixed) | yes |
@@ -4544,8 +4544,8 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | rule `aws.inter_region_transfer` | `inter_region_transfer` | AWSDataTransfer | `productFamily: Data Transfer`; `toRegionCode: ${flow.target_region}`; `transferType: InterRegion Outbound` |
 | rule `aws.internet_egress` | `data_out` | AWSDataTransfer | `productFamily: Data Transfer`; `transferType: AWS Outbound`; `usagetype_not_contains: Global`; `usagetype_suffix: DataTransfer-Out-Bytes` |
 | rule `aws.kms_keys` | `requests` | awskms | `usagetype_name: ${!has(resource.attrs.customer_master_key_spec) \|\| resource.attrs.customer_master_key_spec in ['SYMMETRIC_DEFAULT', 'HMAC_224', 'HMAC_256', 'HMAC_384', 'HMAC_512'] ? 'KMS-Requests' : resource.attrs.customer_master_key_spec == 'RSA_2048' ? 'KMS-Requests-Asymmetric-RSA_2048' : 'KMS-Requests-Asymmetric'}` |
-| rule `aws.lb_capacity_units` | `application_lcu` | AmazonEC2 | `productFamily: Load Balancer-Application`; `usagetype_suffix: LCUUsage` |
-| rule `aws.lb_capacity_units` | `network_lcu` | AmazonEC2 | `productFamily: Load Balancer-Network`; `usagetype_suffix: LCUUsage` |
+| rule `aws.lb_capacity_units` | `application_lcu` | AmazonEC2 | `productFamily: Load Balancer-Application`; `usagetype_name: LCUUsage` |
+| rule `aws.lb_capacity_units` | `network_lcu` | AmazonEC2 | `productFamily: Load Balancer-Network`; `usagetype_name: LCUUsage` |
 | rule `aws.lb_capacity_units` | `gateway_lcu` | AWSELB | `productFamily: Load Balancer-Gateway`; `usagetype_name: LCUUsage` |
 | rule `aws.nat_data_processing` | `data_processed` | AmazonEC2 | `operation: NatGateway`; `productFamily: NAT Gateway`; `usagetype_suffix: NatGateway-Bytes` |
 | rule `aws.opensearch_extended_support` | `extended_support_data_nodes` | AmazonES | `usagetype_name: EnhancedOSExtendedSupport:${resource.attrs.cluster_config[0].instance_type.replace('.search', '').replace('.elasticsearch', '')}` |
@@ -4555,9 +4555,9 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | rule `aws.public_ipv4` | `load_balancer_node_addresses` | AmazonVPC | `usagetype_suffix: PublicIPv4:InUseAddress` |
 | rule `aws.rds_extended_support` | `extended_support_vcpu_hours` | AmazonRDS | `usagetype_name: ExtendedSupport:${tables.rds_extended_year_three[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))] <= priced_on ? 'Yr3' : 'Yr1-Yr2'}:${tables.rds_extended_name[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))]}` |
 | rule `aws.rds_extended_support` | `extended_support_acu_hours` | AmazonRDS | `usagetype_name: ExtendedSupport:${tables.rds_extended_year_three[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))] <= priced_on ? 'Yr3' : 'Yr1-Yr2'}:ASv2:${tables.rds_extended_name[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))]}` |
-| rule `aws.rds_managed_secret` | `secret_months` | AWSSecretsManager | `productFamily: Secret`; `usagetype_suffix: AWSSecretsManager-Secrets` |
+| rule `aws.rds_managed_secret` | `secret_months` | AWSSecretsManager | `productFamily: Secret` |
 | rule `aws.regional_public_transfer` | `regional_transfer` | AWSDataTransfer | `productFamily: Data Transfer`; `transferType: IntraRegion`; `usagetype_not_contains: Global`; `usagetype_suffix: DataTransfer-Regional-Bytes` |
-| rule `aws.secrets_manager` | `api_calls` | AWSSecretsManager | `usagetype_name: AWSSecretsManagerAPIRequest` |
+| rule `aws.secrets_manager` | `api_calls` | AWSSecretsManager | `productFamily: API Request` |
 | rule `azure.bandwidth_egress` | `internet_egress` | Bandwidth | `meterName: Standard Data Transfer Out`; `productName: Rtn Preference: MGN` |
 | rule `azure.inter_region_transfer` | `inter_region_transfer` | Bandwidth | `meterName: Standard Inter-Region Data Transfer`; `productName: Rtn Preference: MGN` |
 | rule `azure.log_analytics_ingestion` | `ingestion` | Log Analytics | `meterName_contains: Data Ingestion` |

@@ -14215,6 +14215,18 @@
               }
             ],
             "title": "Discount Pct"
+          },
+          "used_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Used Pct",
+            "default": "100"
           }
         },
         "additionalProperties": false,
@@ -14226,7 +14238,7 @@
           "term_years"
         ],
         "title": "Commitment",
-        "description": "A savings plan or reserved capacity that covers part of a provider's compute.\n\nAttributes:\n    provider: ``aws``, ``azure`` or ``gcp``.\n    kind: ``savings_plan`` or ``reserved``.\n    coverage_pct: The percentage (0 to 100) of eligible compute hours covered.\n    term_years: 1 or 3.\n    payment: How the commitment is paid.\n    discount_pct: The percentage the commitment takes off, from the provider's console or\n        pricing page. With it the price list is not asked: the way to enter a plan whose\n        rates no price list holds, such as an AWS Savings Plan or a Google Cloud flexible\n        commitment, or a rate of your own agreement."
+        "description": "A savings plan or reserved capacity that covers part of a provider's compute.\n\nAttributes:\n    provider: ``aws``, ``azure`` or ``gcp``.\n    kind: ``savings_plan`` or ``reserved``.\n    coverage_pct: The percentage (0 to 100) of eligible compute hours covered.\n    term_years: 1 or 3.\n    payment: How the commitment is paid.\n    discount_pct: The percentage the commitment takes off, from the provider's console or\n        pricing page. With it the price list is not asked: the way to enter a plan whose\n        rates no price list holds, such as an AWS Savings Plan or a Google Cloud flexible\n        commitment, or a rate of your own agreement.\n    used_pct: The percentage of the commitment that is used: 100 unless set, and above 0. A\n        commitment is paid for in every hour of its term, so what nights, weekends and a\n        smaller fleet leave unused is on the bill as well, at the committed rate."
       },
       "Comparison": {
         "properties": {
@@ -16299,7 +16311,7 @@
           "snapshot_ids"
         ],
         "title": "Estimate",
-        "description": "The result of one estimate run.\n\nAttributes:\n    line_items: Every line item, sorted by address, category and component.\n    resource_states: State per managed resource address.\n    resource_reasons: Why a resource is unpriced, free (listed as free, or its cost\n        carried by its parent) or excluded. Priced resources have no entry.\n    totals: The expected monthly totals.\n    coverage: Coverage counts and score.\n    range_usd: Totals at the low and high usage multipliers, or ``None`` when not\n        computed.\n    snapshot_ids: The price snapshot used per provider.\n    display: The total in the display currency, when one is set.\n    alternatives: Cheaper ways to pay for some lines (a flat-rate plan, a free gateway\n        endpoint), with the saving; not in the totals.\n    month: The month of the stack's life priced: stored data is its starting figure plus\n        that many months of growth.\n    clusters: For stacks with Kubernetes workloads: how many nodes the pods need, how full\n        the nodes are and each workload's share of their cost. The shares are part of the\n        line items, not on top of them. Left out of JSON when there is no cluster.\n    viewers: Where the users are, as shares per edge geography, when a definition set or\n        scenario says; ``None`` when they are near the stack's region."
+        "description": "The result of one estimate run.\n\nAttributes:\n    line_items: Every line item, sorted by address, category and component.\n    resource_states: State per managed resource address.\n    resource_reasons: Why a resource is unpriced, free (listed as free, or its cost\n        carried by its parent) or excluded. Priced resources have no entry.\n    totals: The expected monthly totals.\n    coverage: Coverage counts and score.\n    range_usd: Totals at the low and high usage multipliers, or ``None`` when not\n        computed.\n    snapshot_ids: The price snapshot used per provider.\n    display: The total in the display currency, when one is set.\n    alternatives: Cheaper ways to pay for some lines (a flat-rate plan, a free gateway\n        endpoint), with the saving; not in the totals.\n    month: The month of the stack's life priced: stored data is its starting figure plus\n        the growth up to the middle of that month.\n    clusters: For stacks with Kubernetes workloads: how many nodes the pods need, how full\n        the nodes are and each workload's share of their cost. The shares are part of the\n        line items, not on top of them. Left out of JSON when there is no cluster.\n    viewers: Where the users are, as shares per edge geography, when a definition set or\n        scenario says; ``None`` when they are near the stack's region."
       },
       "EvaluationOut": {
         "properties": {
@@ -19140,7 +19152,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "LoadInputs",
-        "description": "Inputs a scenario gives the load engine.\n\nAttributes:\n    driver_values: Driver values that replace the definition's, in each driver's own\n        units (a rate driver's value is per its ``every``).\n    peak_factor: Peak load as a multiple of average. When None, the ``peak_factor``\n        driver is used if defined, else 1.0.\n    scale: Multiplies every count driver except ``peak_factor``; used by sweeps and\n        saturation search.\n    time_profile: 24 hourly multipliers of average load, whose mean must be 1.0.\n    viewers: Where the users are, as a share per geography adding up to 1 (see\n        :attr:`~stackweight.load.schema.DefinitionDoc.viewers`); replaces the\n        definitions' own.\n    month: Which month of the stack's life to price, from 1. Stored data is the starting\n        figure plus that many months of growth (see :mod:`stackweight.estimate.derived`).\n        ``None`` means month 1 (a server uses the project's setting).\n    load_profile: How the load changes over time; replaces the definitions' own. With one,\n        an evaluation has a :attr:`~stackweight.scenario.evaluator.Evaluation.timeline`."
+        "description": "Inputs a scenario gives the load engine.\n\nAttributes:\n    driver_values: Driver values that replace the definition's, in each driver's own\n        units (a rate driver's value is per its ``every``).\n    peak_factor: Peak load as a multiple of average. When None, the ``peak_factor``\n        driver is used if defined, else 1.0.\n    scale: Multiplies every count driver except ``peak_factor``; used by sweeps and\n        saturation search.\n    time_profile: 24 hourly multipliers of average load, whose mean must be 1.0.\n    viewers: Where the users are, as a share per geography adding up to 1 (see\n        :attr:`~stackweight.load.schema.DefinitionDoc.viewers`); replaces the\n        definitions' own.\n    month: Which month of the stack's life to price, from 1. Stored data is the starting\n        figure plus the growth up to the middle of that month (see\n        :mod:`stackweight.estimate.derived`). ``None`` means month 1 (a server uses\n        the project's setting).\n    load_profile: How the load changes over time; replaces the definitions' own. With one,\n        an evaluation has a :attr:`~stackweight.scenario.evaluator.Evaluation.timeline`."
       },
       "LoadInputs-Output": {
         "properties": {
@@ -19224,7 +19236,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "LoadInputs",
-        "description": "Inputs a scenario gives the load engine.\n\nAttributes:\n    driver_values: Driver values that replace the definition's, in each driver's own\n        units (a rate driver's value is per its ``every``).\n    peak_factor: Peak load as a multiple of average. When None, the ``peak_factor``\n        driver is used if defined, else 1.0.\n    scale: Multiplies every count driver except ``peak_factor``; used by sweeps and\n        saturation search.\n    time_profile: 24 hourly multipliers of average load, whose mean must be 1.0.\n    viewers: Where the users are, as a share per geography adding up to 1 (see\n        :attr:`~stackweight.load.schema.DefinitionDoc.viewers`); replaces the\n        definitions' own.\n    month: Which month of the stack's life to price, from 1. Stored data is the starting\n        figure plus that many months of growth (see :mod:`stackweight.estimate.derived`).\n        ``None`` means month 1 (a server uses the project's setting).\n    load_profile: How the load changes over time; replaces the definitions' own. With one,\n        an evaluation has a :attr:`~stackweight.scenario.evaluator.Evaluation.timeline`."
+        "description": "Inputs a scenario gives the load engine.\n\nAttributes:\n    driver_values: Driver values that replace the definition's, in each driver's own\n        units (a rate driver's value is per its ``every``).\n    peak_factor: Peak load as a multiple of average. When None, the ``peak_factor``\n        driver is used if defined, else 1.0.\n    scale: Multiplies every count driver except ``peak_factor``; used by sweeps and\n        saturation search.\n    time_profile: 24 hourly multipliers of average load, whose mean must be 1.0.\n    viewers: Where the users are, as a share per geography adding up to 1 (see\n        :attr:`~stackweight.load.schema.DefinitionDoc.viewers`); replaces the\n        definitions' own.\n    month: Which month of the stack's life to price, from 1. Stored data is the starting\n        figure plus the growth up to the middle of that month (see\n        :mod:`stackweight.estimate.derived`). ``None`` means month 1 (a server uses\n        the project's setting).\n    load_profile: How the load changes over time; replaces the definitions' own. With one,\n        an evaluation has a :attr:`~stackweight.scenario.evaluator.Evaluation.timeline`."
       },
       "LoadKeyChange": {
         "properties": {
@@ -22183,7 +22195,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ProjectSettings",
-        "description": "Settings one project controls.\n\nAttributes:\n    retain_uploads: Keep uploaded archives after parsing (deleted by default).\n    discounts: Discount percentage per provider, shown as an adjustment in estimates.\n    commitments: Commitment coverage, shown as an adjustment in estimates.\n    credits: Dollars of credit each provider's bill gets in a month, such as the credit of\n        a new account, shown as an adjustment that pays what is left after the discounts.\n    month_hours: Hours the stack runs in a month: 730, the average month, unless set.\n    default_definition_set_id: Definition set used for new scenarios.\n    default_regions: Per provider, the region priced for a resource whose region the\n        stack does not say. The value is marked as a default in every source badge.\n    display_currency: Currency the project's figures are shown in.\n    apply_free_allowances: Subtract the providers' always-free monthly allowances\n        (CloudFront's first 1 TB, the first 100 GB of internet egress and so on) once per\n        account, as negative line items. Turn off when the cloud account already uses\n        them for something else.\n    estimate_month: Which month of the stack's life scenarios price when they do not\n        say: stored data is the starting figure plus that many months of growth.\n    viewers: Where the project's users are, as a share per edge geography adding up to\n        1, for scenarios and definitions that do not say; ``None`` means near the\n        stack's region.\n    accept_agent_code: Accept the code files an agent sends with a scan, and keep them like\n        kept uploads. Off by default: the agent then sends results only."
+        "description": "Settings one project controls.\n\nAttributes:\n    retain_uploads: Keep uploaded archives after parsing (deleted by default).\n    discounts: Discount percentage per provider, shown as an adjustment in estimates.\n    commitments: Commitment coverage, shown as an adjustment in estimates.\n    credits: Dollars of credit each provider's bill gets in a month, such as the credit of\n        a new account, shown as an adjustment that pays what is left after the discounts.\n    month_hours: Hours the stack runs in a month: 730, the average month, unless set.\n    default_definition_set_id: Definition set used for new scenarios.\n    default_regions: Per provider, the region priced for a resource whose region the\n        stack does not say. The value is marked as a default in every source badge.\n    display_currency: Currency the project's figures are shown in.\n    apply_free_allowances: Subtract the providers' always-free monthly allowances\n        (CloudFront's first 1 TB, the first 100 GB of internet egress and so on) once per\n        account, as negative line items. Turn off when the cloud account already uses\n        them for something else.\n    estimate_month: Which month of the stack's life scenarios price when they do not\n        say: stored data is the starting figure plus the growth up to the middle\n        of that month.\n    viewers: Where the project's users are, as a share per edge geography adding up to\n        1, for scenarios and definitions that do not say; ``None`` means near the\n        stack's region.\n    accept_agent_code: Accept the code files an agent sends with a scan, and keep them like\n        kept uploads. Off by default: the agent then sends results only."
       },
       "ProjectUpdateIn": {
         "properties": {
@@ -26772,6 +26784,11 @@
               }
             ],
             "title": "Discount Pct"
+          },
+          "used_pct": {
+            "type": "string",
+            "title": "Used Pct",
+            "default": "100"
           }
         },
         "additionalProperties": false,
@@ -26783,7 +26800,7 @@
           "term_years"
         ],
         "title": "Commitment",
-        "description": "A savings plan or reserved capacity that covers part of a provider's compute.\n\nAttributes:\n    provider: ``aws``, ``azure`` or ``gcp``.\n    kind: ``savings_plan`` or ``reserved``.\n    coverage_pct: The percentage (0 to 100) of eligible compute hours covered.\n    term_years: 1 or 3.\n    payment: How the commitment is paid.\n    discount_pct: The percentage the commitment takes off, from the provider's console or\n        pricing page. With it the price list is not asked: the way to enter a plan whose\n        rates no price list holds, such as an AWS Savings Plan or a Google Cloud flexible\n        commitment, or a rate of your own agreement."
+        "description": "A savings plan or reserved capacity that covers part of a provider's compute.\n\nAttributes:\n    provider: ``aws``, ``azure`` or ``gcp``.\n    kind: ``savings_plan`` or ``reserved``.\n    coverage_pct: The percentage (0 to 100) of eligible compute hours covered.\n    term_years: 1 or 3.\n    payment: How the commitment is paid.\n    discount_pct: The percentage the commitment takes off, from the provider's console or\n        pricing page. With it the price list is not asked: the way to enter a plan whose\n        rates no price list holds, such as an AWS Savings Plan or a Google Cloud flexible\n        commitment, or a rate of your own agreement.\n    used_pct: The percentage of the commitment that is used: 100 unless set, and above 0. A\n        commitment is paid for in every hour of its term, so what nights, weekends and a\n        smaller fleet leave unused is on the bill as well, at the committed rate."
       },
       "stackweight_server__project_settings__Commitment": {
         "properties": {
@@ -26836,6 +26853,11 @@
               }
             ],
             "title": "Discount Percent"
+          },
+          "used_percent": {
+            "type": "string",
+            "title": "Used Percent",
+            "default": "100"
           }
         },
         "additionalProperties": false,
@@ -26847,7 +26869,7 @@
           "term_years"
         ],
         "title": "Commitment",
-        "description": "Savings plan or reserved capacity coverage for one provider.\n\nAttributes:\n    provider: Cloud provider.\n    kind: ``savings_plan`` or ``reserved``.\n    coverage_percent: Share of eligible usage the commitment covers.\n    term_years: Commitment term.\n    payment: How the commitment is paid; the price list has a rate for each way.\n    discount_percent: What the commitment takes off, from the provider's console or pricing\n        page. With it the price list is not asked, which is how to enter a savings plan or a\n        flexible commitment whose rates no price list holds."
+        "description": "Savings plan or reserved capacity coverage for one provider.\n\nAttributes:\n    provider: Cloud provider.\n    kind: ``savings_plan`` or ``reserved``.\n    coverage_percent: Share of eligible usage the commitment covers.\n    term_years: Commitment term.\n    payment: How the commitment is paid; the price list has a rate for each way.\n    discount_percent: What the commitment takes off, from the provider's console or pricing\n        page. With it the price list is not asked, which is how to enter a savings plan or a\n        flexible commitment whose rates no price list holds.\n    used_percent: How much of the commitment is used, above 0. The unused rest is paid too."
       },
       "Problem": {
         "type": "object",

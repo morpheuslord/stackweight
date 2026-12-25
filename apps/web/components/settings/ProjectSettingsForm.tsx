@@ -136,7 +136,16 @@ interface CommitmentRow {
   term: Commitment["term_years"];
   /** What the commitment takes off, when the price list is not to be asked; blank asks it. */
   saving: string;
+  /** How much of the commitment is used; blank is all of it. */
+  used: string;
   payment: Commitment["payment"];
+}
+
+/** Returns an error sentence for how much of a commitment is used, or null when it is valid. */
+export function usedError(text: string): string | null {
+  if (text.trim() === "") return null;
+  const n = Number(text.trim());
+  return Number.isFinite(n) && n > 0 && n <= 100 ? null : "Enter a percentage above 0, up to 100.";
 }
 
 /** Returns an error sentence for a percentage field, or null when it is valid. */
@@ -216,6 +225,7 @@ export function toSettings(
       term_years: c.term,
       payment: c.payment,
       discount_percent: c.saving.trim() === "" ? null : String(Number(c.saving.trim())),
+      used_percent: c.used.trim() === "" ? "100" : String(Number(c.used.trim())),
     })),
   };
 }
@@ -249,6 +259,7 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
       coverage: c.coverage_percent,
       term: c.term_years,
       saving: c.discount_percent ?? "",
+      used: Number(c.used_percent) === 100 ? "" : c.used_percent,
       payment: c.payment,
     })),
   );
@@ -268,6 +279,7 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
   ) as Record<ProviderName, string | null>;
   const rowErrors = rows.map((r) => percentError(r.coverage, true));
   const savingErrors = rows.map((r) => percentError(r.saving, false));
+  const usedErrors = rows.map((r) => usedError(r.used));
   const hoursProblem = monthHoursError(monthHours);
   const creditErrors = Object.fromEntries(
     PROVIDERS.map(({ id }) => [id, creditError(credits[id] ?? "")]),
@@ -283,6 +295,7 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
     hoursProblem !== null ||
     Object.values(creditErrors).some(Boolean) ||
     savingErrors.some((e) => e !== null) ||
+    usedErrors.some((e) => e !== null) ||
     viewers.error !== null ||
     Object.values(discountErrors).some(Boolean) ||
     Object.values(regionErrors).some(Boolean) ||
@@ -457,7 +470,7 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
         <div className="grid items-start gap-4 sm:grid-cols-2">
           <Field
             label="Month of the stack's life"
-            hint="Stored data is what it holds at the start plus this many months of growth."
+            hint="Stored data is what it holds at the start plus the growth up to the middle of this month."
             error={show(monthProblem)}
           >
             {({ id, describedBy, invalid: bad }) => (
@@ -642,7 +655,7 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
               <li
                 key={r.key}
                 aria-label={`Commitment ${String(i + 1)}`}
-                className="inset grid items-start gap-3 p-3 sm:grid-cols-[1fr_1.2fr_0.8fr_0.8fr_1fr_0.8fr_auto]"
+                className="inset grid items-start gap-3 p-3 sm:grid-cols-[1fr_1.2fr_0.8fr_0.8fr_1fr_0.8fr_0.8fr_auto]"
               >
                 <Field label="Provider">
                   {({ id }) => (
@@ -742,6 +755,22 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
                     />
                   )}
                 </Field>
+                <Field label="Used (%)" error={show(usedErrors[i] ?? null)}>
+                  {({ id, describedBy, invalid: bad }) => (
+                    <Input
+                      id={id}
+                      inputMode="decimal"
+                      placeholder="100"
+                      aria-describedby={describedBy}
+                      aria-invalid={bad}
+                      disabled={!canEdit}
+                      value={r.used}
+                      onChange={(e) => {
+                        updateRow(r.key, { used: e.target.value });
+                      }}
+                    />
+                  )}
+                </Field>
                 {canEdit ? (
                   <Button
                     variant="ghost"
@@ -776,6 +805,7 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
                     coverage: "",
                     term: 1,
                     saving: "",
+                    used: "",
                     payment: "no_upfront",
                   },
                 ]);

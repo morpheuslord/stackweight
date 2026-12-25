@@ -70,8 +70,9 @@ class LoadInputs(BaseModel):
             :attr:`~stackweight.load.schema.DefinitionDoc.viewers`); replaces the
             definitions' own.
         month: Which month of the stack's life to price, from 1. Stored data is the starting
-            figure plus that many months of growth (see :mod:`stackweight.estimate.derived`).
-            ``None`` means month 1 (a server uses the project's setting).
+            figure plus the growth up to the middle of that month (see
+            :mod:`stackweight.estimate.derived`). ``None`` means month 1 (a server uses
+            the project's setting).
         load_profile: How the load changes over time; replaces the definitions' own. With one,
             an evaluation has a :attr:`~stackweight.scenario.evaluator.Evaluation.timeline`.
     """

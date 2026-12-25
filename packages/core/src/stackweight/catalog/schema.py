@@ -635,6 +635,7 @@ class FreeAllowance(_Model):
             ``resource`` (once per resource).
         per_hour: The provider gives ``amount`` in every hour, so the month's amount follows
             the hours of the month.
+        not_in: Region prefixes the allowance does not hold in, such as ``us-gov-``.
         enabled_by: The setting that turns the allowance on, for one an account has to choose;
             ``None`` for an allowance everybody gets.
         source: The provider page that states the allowance.
@@ -649,6 +650,7 @@ class FreeAllowance(_Model):
     amount: Decimal = Field(gt=0)
     scope: Literal["account", "region", "resource"]
     per_hour: bool = False
+    not_in: list[str] = []
     enabled_by: AllowanceSwitch | None = None
     source: HttpUrl
     checked: date
@@ -694,11 +696,14 @@ class CommitmentName(_Model):
         service: The price's service code, the same for both.
         price: Conditions on the on-demand price's attributes.
         commitment: The filters of its committed rate, without the term.
+        keep: Attributes of the on-demand price that its committed rate shares, such as a
+            ``productName`` that differs from one machine series to the next.
     """
 
     service: str = Field(min_length=1)
     price: dict[str, str] = Field(min_length=1)
     commitment: dict[str, str] = Field(min_length=1)
+    keep: list[str] = []
 
 
 class AccountCharge(_Model):

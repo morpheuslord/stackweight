@@ -57,7 +57,7 @@ components:
       service: AmazonMSK
       filters:
         usagetype_name: Express.In-Bytes
-        operation: Data-In
+        operation_prefix: Data-In
   - id: express_storage
     unit: GB-month
     unit_bytes: 1073741824

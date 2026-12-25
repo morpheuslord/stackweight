@@ -38,6 +38,7 @@ class Commitment(BaseModel):
         discount_percent: What the commitment takes off, from the provider's console or pricing
             page. With it the price list is not asked, which is how to enter a savings plan or a
             flexible commitment whose rates no price list holds.
+        used_percent: How much of the commitment is used, above 0. The unused rest is paid too.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -48,6 +49,7 @@ class Commitment(BaseModel):
     term_years: Literal[1, 3]
     payment: Literal["no_upfront", "partial_upfront", "all_upfront"] = "no_upfront"
     discount_percent: Percent | None = None
+    used_percent: Annotated[Decimal, Field(gt=0, le=100)] = Decimal(100)
 
 
 class ProjectSettings(BaseModel):
@@ -69,7 +71,8 @@ class ProjectSettings(BaseModel):
             account, as negative line items. Turn off when the cloud account already uses
             them for something else.
         estimate_month: Which month of the stack's life scenarios price when they do not
-            say: stored data is the starting figure plus that many months of growth.
+            say: stored data is the starting figure plus the growth up to the middle
+            of that month.
         viewers: Where the project's users are, as a share per edge geography adding up to
             1, for scenarios and definitions that do not say; ``None`` means near the
             stack's region.

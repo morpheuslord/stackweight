@@ -252,7 +252,7 @@
       "price_skus": [],
       "priced": false,
       "quantity": "1",
-      "reason": "price_not_found: AWSSecretsManager {productFamily=Secret, usagetype_suffix=AWSSecretsManager-Secrets} in eu-west-1",
+      "reason": "price_not_found: AWSSecretsManager {productFamily=Secret} in eu-west-1",
       "rule_id": "aws.rds_managed_secret",
       "snapshot_id": null,
       "tier_pool": null,

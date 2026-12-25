@@ -349,7 +349,7 @@ library's capacities, then the stack is priced with the usage the load produced.
 | `--usage FILE` | no | Usage figures as for `estimate`. Each figure replaces the load's figure for the same address and key, at every sweep scale |
 | `--adjustments FILE` | no | Pricing adjustments as for `estimate`. Replaces the scenario's `pricing` |
 | `--benchmarks DIR` | no | Load every `*.yaml` benchmark file under `DIR` instead of the shipped library |
-| `--month N` | no | Month of the stack's life to price, 1 to 120: stored data is the starting figure plus this many months of growth. Replaces the scenario's `load_inputs.month`; 1 when neither says. See [Stored data over time](../definitions.md#stored-data-over-time) |
+| `--month N` | no | Month of the stack's life to price, 1 to 120: stored data is the starting figure plus the growth up to the middle of this month. Replaces the scenario's `load_inputs.month`; 1 when neither says. See [Stored data over time](../definitions.md#stored-data-over-time) |
 | `--profile SPEC`, `--csv FILE` | no | Simulate a load over time, as for [`stackweight load`](#stackweight-load) |
 | `--sweep` | no | Also evaluate cost and peak use at 20 driver scales from 0.1x to 5x |
 | `--top N` | no | Bottlenecks listed in the table (default 10). JSON lists all of them |

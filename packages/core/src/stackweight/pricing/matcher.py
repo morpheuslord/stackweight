@@ -35,9 +35,21 @@ _REGION_CODE: Final = re.compile(r"(?:EU|[A-Z]{2,4}\d|[a-z]{2}(?:-[a-z]+)+-\d)-"
 # Parts of an AWS usage type that mark a variant of a standard price: paid extended support
 # for an old engine version, the regional form of a NAT gateway, S3 object annotation
 # requests, and the monthly free allowance that some price lists carry as a usage type of its
-# own (``Global-Request``: 0 to 1 million at no charge). When a catalog filter matches both a
-# variant and the standard row, the standard row wins; the free allowance is taken off apart.
-_VARIANT_MARKERS: Final = ("ExtendedSupport", "RegionalNatGateway", "Annotation", "Global-")
+# own (``Global-Request``: 0 to 1 million at no charge), and the lower rate of a gp3a volume
+# above 500 GB. When a catalog filter matches both a variant and the standard row, the standard
+# row wins; the free allowance is taken off apart.
+_VARIANT_MARKERS: Final = (
+    "ExtendedSupport",
+    "RegionalNatGateway",
+    "Annotation",
+    "Global-",
+    ".gp3a.tier2",
+)
+
+# AWS files machines reserved ahead as Capacity Blocks among the on-demand ones, with the same
+# attributes and only the operating system's licence as price: the machine is paid in advance.
+# Taken for the on-demand price, a p5.48xlarge with RHEL would cost $1.84 an hour, not $56.88.
+_CAPACITY_BLOCK: Final = ":CB"
 
 
 def filters_match(attributes: Mapping[str, str], filters: Mapping[str, str]) -> bool:
@@ -172,14 +184,14 @@ def select_price(candidates: list[PricePoint], selector: PriceSelector) -> Price
     """Choose one price for ``selector`` from a source's candidates.
 
     Steps: keep candidates whose unit matches ``selector.unit`` (when set) and whose
-    attributes match ``selector.filters``; group them into prices by SKU and unit, dropping
-    groups whose tiers do not form a contiguous range from zero; then order the prices by each
-    ``tie_break`` attribute (lowest first, numbers compared as numbers, a missing attribute
-    last), then standard rows before variants whose usage type names extended support, a
-    regional NAT gateway or annotation requests, then prices that charge before ones that are
-    $0 in every tier (a price list files what is waived for some customers next to what
-    everyone pays), then by the first tier's unit price, then by SKU. The first wins and the
-    rest are recorded as alternatives.
+    attributes match ``selector.filters``, without AWS Capacity Blocks, which are paid in
+    advance; group them into prices by SKU and unit, dropping groups whose tiers do not form a
+    contiguous range from zero; then order the prices by each ``tie_break`` attribute (lowest
+    first, numbers compared as numbers, a missing attribute last), then standard rows before
+    variants whose usage type names extended support, a regional NAT gateway or annotation
+    requests, then prices that charge before ones that are $0 in every tier (a price list files
+    what is waived for some customers next to what everyone pays), then by the first tier's unit
+    price, then by SKU. The first wins and the rest are recorded as alternatives.
 
     Args:
         candidates: Prices from :meth:`PriceSource.find` for the resource's region.
@@ -193,6 +205,8 @@ def select_price(candidates: list[PricePoint], selector: PriceSelector) -> Price
         if selector.unit is not None and p.unit != selector.unit:
             continue
         if not filters_match(p.attributes, selector.filters):
+            continue
+        if p.attributes.get("operation", "").endswith(_CAPACITY_BLOCK):
             continue
         group = groups[(p.sku, p.unit)]
         # Azure lists one meter under each name its size has had, with the same price.

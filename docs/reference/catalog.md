@@ -558,11 +558,19 @@ use discount charges each quarter of the month less than the one before:
 ```
 
 The discount is a line of its own (`adjustment:automatic_discount`). Hours a commitment covers get
-none.
+none, and machines that a load profile starts for part of the day get what those hours earn.
 
 `commitments.yaml` says under which name a price list files the committed rate of an on-demand
-price, for a provider that names the two apart (Google Cloud). AWS and Azure keep both under the
-same attributes, so they need no entry.
+price, where the two are named apart: Google Cloud's machines, and the vCores of Azure databases.
+`keep` lists the attributes both share. AWS keeps both under the same attributes, so it needs no
+entry.
+
+```yaml
+- service: Azure Database for PostgreSQL
+  price: {productName_prefix: "Azure Database for PostgreSQL Flexible Server", skuName: "1 vCore"}
+  commitment: {skuName: vCore}
+  keep: [productName]
+```
 
 ## Plans and swaps
 

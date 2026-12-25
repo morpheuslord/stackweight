@@ -11,52 +11,24 @@ written here as numbers on purpose: nothing in a bill comes from the code under 
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Any, Final
+from typing import Final
 
 import pytest
-from support.realism import estimate
+from support.bills import (
+    AWS_FREE,
+    AZURE_FREE,
+    GCP_FREE,
+    GIB,
+    HOURS,
+    MILLION,
+    Stack,
+    assert_bill,
+    usd,
+)
 
 from stackweight.estimate.derived import UsageContext
 from stackweight.estimate.model import Flow
-
-GIB: Final = 1024**3
-HOURS: Final = 730
-MILLION: Final = 1_000_000
-AWS_FREE: Final = ("adjustment.aws", "adjustment:free_allowance")
-AZURE_FREE: Final = ("adjustment.azure", "adjustment:free_allowance")
-GCP_FREE: Final = ("adjustment.gcp", "adjustment:free_allowance")
-
-
-def usd(price: str) -> Decimal:
-    """Return a price as written on a page."""
-    return Decimal(price)
-
-
-@dataclass(frozen=True)
-class Stack:
-    """A stack, its usage and the bill worked out by hand.
-
-    Attributes:
-        name: The test id.
-        resources: Attributes by address.
-        usage: Usage figures by address.
-        bill: Dollars by address and component id, as arithmetic on published prices.
-        flows: Data moving between resources or to the internet.
-        context: The month of the stack's life and the shape of its day.
-        settings: Pricing settings, such as free allowances off.
-    """
-
-    name: str
-    resources: dict[str, dict[str, Any]]
-    usage: dict[str, dict[str, float]]
-    bill: dict[tuple[str, str], Decimal]
-    flows: Sequence[Flow] = ()
-    context: UsageContext = field(default_factory=UsageContext)
-    settings: dict[str, Any] = field(default_factory=dict)
-
 
 # --- AWS: a shop with an evening peak -------------------------------------------------------
 # https://aws.amazon.com/ec2/pricing/on-demand/, /ebs/pricing/, /elasticloadbalancing/pricing/,
@@ -593,25 +565,4 @@ STACKS: Final = [
 
 @pytest.mark.parametrize("stack", STACKS, ids=lambda stack: stack.name)
 def test_every_charge_is_the_one_worked_out_by_hand(stack: Stack) -> None:
-    est = estimate(
-        stack.resources,
-        stack.usage,
-        flows=stack.flows,
-        context=stack.context,
-        **stack.settings,
-    )
-    unpriced = [f"{i.address} {i.component_id}: {i.reason}" for i in est.line_items if not i.priced]
-    assert not unpriced
-    charged: dict[tuple[str, str], Decimal] = {}
-    for item in est.line_items:
-        if item.monthly_usd:
-            key = (item.address, item.component_id)
-            charged[key] = charged.get(key, Decimal(0)) + item.monthly_usd
-    by_hand = {key: cost for key, cost in stack.bill.items() if cost}
-    assert charged.keys() == by_hand.keys()
-    half_a_cent = Decimal("0.005")
-    apart = {
-        k: (charged[k], by_hand[k]) for k in by_hand if abs(charged[k] - by_hand[k]) > half_a_cent
-    }
-    assert not apart
-    assert abs(est.totals.total_usd - sum(by_hand.values())) < Decimal("0.01")
+    assert_bill(stack)

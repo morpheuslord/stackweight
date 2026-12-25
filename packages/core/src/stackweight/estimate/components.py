@@ -47,6 +47,8 @@ __all__ = [
 type PoolKey = tuple[str, str, str, str, str]
 """Provider, region, SKU, price unit and quantity unit."""
 type Category = Literal["fixed", "usage", "hidden"]
+_CHINA: Final = {"aws": "cn-", "azure": "china"}
+"""How the regions of the clouds sold apart in China begin."""
 _CATEGORY_ORDER: Final = {"fixed": 0, "usage": 1, "hidden": 2}
 
 
@@ -484,6 +486,8 @@ def price_component(
         return unpriced(UnpricedReason.EXPRESSION_FAILED, str(exc))
     if isinstance(filters, Unknown):
         return unpriced(UnpricedReason.UNKNOWN_INPUT, filters.reason_text(), quantity)
+    if isinstance(request.region, str) and (apart := _sold_apart(request.provider, request.region)):
+        return unpriced(UnpricedReason.PRICE_NOT_FOUND, apart, quantity)
     region = component.price.region or request.region
     if isinstance(region, Unknown):
         return unpriced(UnpricedReason.REGION_UNKNOWN, region.reason_text(), quantity)
@@ -543,6 +547,19 @@ def price_component(
         region=region,
         tiers=selection.tiers,
         scalable=scalable,
+    )
+
+
+def _sold_apart(provider: str, region: str) -> str | None:
+    """Say why a region sold by another company has no price, or ``None`` for the others.
+
+    Prices that hold everywhere (an address on Azure, a hosted zone) do not hold there either.
+    """
+    if not region.startswith(_CHINA.get(provider, " ")):
+        return None
+    return (
+        f"{region} is run by a separate company in China, with prices in yuan in a list of its "
+        "own that is not read; give the cost under services in the load definitions"
     )
 
 

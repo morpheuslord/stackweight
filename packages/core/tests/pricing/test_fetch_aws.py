@@ -193,6 +193,21 @@ def test_parse_rejects_short_rows_and_bad_prices():
     assert _parse(header + '"a","b","OnDemand","2026-12-01","Hrs","","USD"\n') == []
 
 
+def test_a_price_rounded_to_zero_is_read_from_its_description():
+    """AppSync's connection minutes in Cape Town: $0.0000000000, described as USD8.0E-8."""
+    header = (
+        '"SKU","OfferTermCode","TermType","PriceDescription","EffectiveDate","Unit",'
+        '"PricePerUnit","Currency"\n'
+    )
+    row = '"a","b","OnDemand","{}","2026-12-01","Minutes","0.0000000000","USD"\n'
+    lost = "USD8.0E-8 per Minutes for ConnectionDuration in Africa (Cape Town)"
+    free = "$0.00 per request - Monthly Global Free Tier for KMS requests"
+    assert [r.usd_per_unit for r in _parse(header + row.format(lost) + row.format(free))] == [
+        Decimal("8.0E-8"),
+        Decimal(0),
+    ]
+
+
 @pytest.mark.parametrize(
     ("column", "key"),
     [

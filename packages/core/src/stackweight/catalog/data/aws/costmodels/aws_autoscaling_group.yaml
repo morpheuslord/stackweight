@@ -35,6 +35,16 @@ components:
         productFamily: Storage
         volumeApiName: "${attrs.root_volume_type}"
         usagetype_not_contains: MULTI_AZ
+  - id: detailed_monitoring
+    unit: metric
+    quantity: "7 * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    when: "has(attrs.detailed_monitoring) && attrs.detailed_monitoring == true"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCloudWatch
+      filters:
+        productFamily: Metric
+        usagetype_suffix: CW:MetricMonitorUsage
 gaps:
   - id: spot_instances
     when: "has(attrs.spot_only) && attrs.spot_only == true"

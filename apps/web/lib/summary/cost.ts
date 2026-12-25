@@ -195,8 +195,8 @@ export function costSummary(view: GraphView, evaluation: Evaluation): Summary {
     {
       text: [
         est.month > 1
-          ? `Month ${String(est.month)} of the stack: stored data is what it held at the start plus ${String(est.month)} months of growth.`
-          : "Month 1 of the stack: stored data is what it holds at the start plus one month of growth. Later months cost more where data is kept.",
+          ? `Month ${String(est.month)} of the stack: stored data is what it held at the start plus the growth up to the middle of the month.`
+          : "Month 1 of the stack: stored data is what it holds at the start plus half a month of growth, the month's average. Later months cost more where data is kept.",
       ],
     },
   ];

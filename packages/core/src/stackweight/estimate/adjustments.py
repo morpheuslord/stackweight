@@ -44,6 +44,9 @@ class Commitment(BaseModel):
             pricing page. With it the price list is not asked: the way to enter a plan whose
             rates no price list holds, such as an AWS Savings Plan or a Google Cloud flexible
             commitment, or a rate of your own agreement.
+        used_pct: The percentage of the commitment that is used: 100 unless set, and above 0. A
+            commitment is paid for in every hour of its term, so what nights, weekends and a
+            smaller fleet leave unused is on the bill as well, at the committed rate.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -54,6 +57,15 @@ class Commitment(BaseModel):
     term_years: Literal[1, 3]
     payment: Literal["no_upfront", "partial_upfront", "all_upfront"] = "no_upfront"
     discount_pct: NonNegativeAmount | None = None
+    used_pct: NonNegativeAmount = _HUNDRED
+
+    @field_validator("used_pct")
+    @classmethod
+    def _used(cls, value: Decimal) -> Decimal:
+        if value == 0:
+            msg = "used_pct must be above 0; a commitment nothing uses covers nothing"
+            raise ValueError(msg)
+        return _percentage(value)
 
     @field_validator("coverage_pct", "discount_pct")
     @classmethod

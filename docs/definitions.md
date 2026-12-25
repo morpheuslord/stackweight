@@ -833,11 +833,11 @@ which keeps every place's CloudFront prices in each region.
 `bytes_stored` operations grow what a bucket, table or file system keeps. The estimate prices
 month 1 of the stack unless a scenario (`load_inputs.month`, `stackweight evaluate --month`)
 or the project settings say another: stored data is the starting `stored_bytes` figure
-under [`usage`](#usage-figures) plus that many months of growth. Two stores are worked out when no figure is
-given:
+under [`usage`](#usage-figures), the growth of the months before and half of this month's, because
+providers bill storage on its average over the month. Two stores are worked out when no figure is given:
 
 - **CloudWatch log groups** keep what they ingest each month for `retention_in_days` (for
-  ever when 0), up to the priced month, compressed to an assumed 15% of the ingested size.
+  ever when 0), on average over the priced month, compressed to an assumed 15% of the ingested size.
 - **RDS and Aurora backups** keep a full copy plus each day's written data for
   `backup_retention_period` days. AWS gives free backup storage up to the database storage
   provisioned in the region; only what the region's backups need beyond that is charged.

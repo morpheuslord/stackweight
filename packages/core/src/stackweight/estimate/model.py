@@ -238,7 +238,7 @@ class Estimate(_Model):
         alternatives: Cheaper ways to pay for some lines (a flat-rate plan, a free gateway
             endpoint), with the saving; not in the totals.
         month: The month of the stack's life priced: stored data is its starting figure plus
-            that many months of growth.
+            the growth up to the middle of that month.
         clusters: For stacks with Kubernetes workloads: how many nodes the pods need, how full
             the nodes are and each workload's share of their cost. The shares are part of the
             line items, not on top of them. Left out of JSON when there is no cluster.

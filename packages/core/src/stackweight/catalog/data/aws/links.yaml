@@ -40,6 +40,17 @@
   via: [launch_configuration]
   target: aws_launch_configuration
   value: "has(attrs.spot_price)"
+- type: aws_autoscaling_group
+  attribute: detailed_monitoring
+  via: [launch_template, mixed_instances_policy]
+  target: aws_launch_template
+  value: "has(attrs.monitoring) && size(attrs.monitoring) > 0 && has(attrs.monitoring[0].enabled) && attrs.monitoring[0].enabled == true"
+# A launch configuration turns detailed monitoring on unless it says otherwise.
+- type: aws_autoscaling_group
+  attribute: detailed_monitoring
+  via: [launch_configuration]
+  target: aws_launch_configuration
+  value: "!has(attrs.enable_monitoring) || attrs.enable_monitoring == true"
 - type: aws_instance
   attribute: instance_type
   via: [launch_template]

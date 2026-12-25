@@ -220,6 +220,8 @@ Sources: [Linux VM pricing](https://azure.microsoft.com/pricing/details/virtual-
 **Sustained use discounts** come by themselves. An N1, N2, N2D, C2, M1 or M2 machine that runs
 the whole month costs 20% or 30% less, because each quarter of the month is cheaper than the one
 before. E2 and the newer families get none. Stackweight takes the discount off as its own line.
+With a [load profile](../definitions.md), the machines a group adds for its busy hours get only
+what the time they run earns them.
 
 Committed use discounts (resource- or spend-based) and spot VMs work like reservations and
 spot elsewhere. Resource-based rates come from the price list. For a flexible, spend-based
