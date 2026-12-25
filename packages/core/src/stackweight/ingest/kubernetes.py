@@ -33,6 +33,7 @@ __all__ = [
     "charts_of",
     "discover",
     "find_kubernetes",
+    "first_document",
     "local_paths",
     "looks_like_kubernetes",
 ]
@@ -128,7 +129,8 @@ def _under(path: Path, dirs: set[Path]) -> bool:
     return path in dirs or any(parent in dirs for parent in path.parents)
 
 
-def _first_document(text: str | None) -> object:
+def first_document(text: str | None) -> object:
+    """Return the data of a file's first document, ``None`` when it has none."""
     documents = read_documents(text) if text is not None else []
     return documents[0].data if documents else None
 
@@ -139,7 +141,7 @@ def _charts(tree: Tree, files: list[Path]) -> tuple[list[Path], set[Path]]:
     for directory in sorted(dirs, key=lambda d: len(d.parts)):
         if any(parent in dirs for parent in directory.parents):
             continue
-        chart = _first_document(tree.text(directory / _CHART))
+        chart = first_document(tree.text(directory / _CHART))
         if isinstance(chart, dict) and chart.get("name") and chart.get("type") != "library":
             roots.append(directory)
     return roots, dirs
@@ -169,7 +171,7 @@ def _kustomizations(
     components: set[Path] = set()
     charts: set[Path] = set()
     for directory, file in found.items():
-        data = _first_document(tree.text(file))
+        data = first_document(tree.text(file))
         if isinstance(data, dict) and data.get("kind") == "Component":
             components.add(directory)
         charts |= {p for n, _ in charts_of(data) if (p := _inside(directory, n)) is not None}

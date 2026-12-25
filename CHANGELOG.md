@@ -24,6 +24,9 @@ came before it are summed up in its entry.
 - Kustomize overlays: bases, components, patches, names, labels, images, replicas, generators
   and replacements are built without running `kustomize`. Each overlay is a deployment of its
   own. A base at a web address is named in a warning and never fetched.
+- `stackweight estimate overlays/production` reads one overlay with the bases it names, wherever
+  they are on your computer, as `kubectl apply -k` does. `estimate` and `evaluate` say which
+  bases, charts and files were left out.
 - Helm charts are rendered in plain Python, with values files (`--var-file`), single settings
   (`--var image.tag=1.2`) and the subcharts in `charts/`. No chart code is run and nothing is
   downloaded: a dependency that is not there is shown as unknown. A template that cannot be
@@ -31,6 +34,9 @@ came before it are summed up in its entry.
 - `--cluster` says what manifests run on when the stack has no cluster, for the whole stack or
   for one directory. Without it the nodes are unknown, with a setting to fill in, and never $0.
   With clusters on several clouds, objects made for one cloud go to that cloud's cluster.
+- Node pools that Karpenter runs, and EKS Auto Mode: the machine type is picked from the price
+  list as the one that carries the pods for the least money, within the NodePool's requirements
+  and limits. It is shown as an assumption. The fee of EKS Auto Mode is added for each node.
 - Load on a cluster: autoscalers start pods as the load grows, and pods start nodes. The
   bottlenecks show which limit is met first: the CPU or memory limit of the pods, the
   autoscaler's most replicas or a namespace's quota (`pods`), the most nodes of a pool

@@ -121,7 +121,12 @@ class StackParser:
         self._parsers: dict[Framework, RootParser] = dict(parsers or {})
 
     def parse(
-        self, root: Path, options: ParseOptions, *, allow_external_var_files: bool = False
+        self,
+        root: Path,
+        options: ParseOptions,
+        *,
+        allow_external_var_files: bool = False,
+        inventory: StackInventory | None = None,
     ) -> ParsedStack:
         """Parse every root of every framework under ``root`` into one ``ParsedStack``.
 
@@ -131,6 +136,7 @@ class StackParser:
                 to every root.
             allow_external_var_files: Accept absolute variable files outside ``root``. Only
                 set this for files a person named directly, never for uploaded options.
+            inventory: What to parse, when it is already known; else ``root`` is searched.
 
         Returns:
             The merged stack.
@@ -141,7 +147,7 @@ class StackParser:
         """
         created_at = self.clock()
         base = root.resolve()
-        inventory = detect_stack(base)
+        inventory = inventory or detect_stack(base)
         if inventory.kind == "empty":
             msg = f"no infrastructure code found in {root}: looked for {_known_frameworks()}"
             raise StackNotFound(msg)
@@ -221,10 +227,16 @@ def builtin_assumptions() -> Mapping[str, DataSourceAssumption]:
 
 
 def parse_stack(
-    root: Path, options: ParseOptions, *, allow_external_var_files: bool = False
+    root: Path,
+    options: ParseOptions,
+    *,
+    allow_external_var_files: bool = False,
+    inventory: StackInventory | None = None,
 ) -> ParsedStack:
     """Parse ``root`` with the default parsers. See :meth:`StackParser.parse`."""
-    return StackParser().parse(root, options, allow_external_var_files=allow_external_var_files)
+    return StackParser().parse(
+        root, options, allow_external_var_files=allow_external_var_files, inventory=inventory
+    )
 
 
 def apply_extraction(stack: ParsedStack, extraction: ExtractionResult) -> ParsedStack:

@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from stackweight.errors import StackweightError
 from stackweight.ingest.archive import ArchiveRejected, extract_archive
+from stackweight.ingest.overlays import overlay_with_bases
 from stackweight.kubernetes.choice import ClusterChoice
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import JSONValue
@@ -185,12 +186,19 @@ def parse_cmd(
 def parse_path(path: Path, options: ParseOptions) -> ParsedStack:
     """Parse a stack directory, or a zip archive extracted into a temporary directory.
 
+    A Kustomize overlay is read with the bases it names, wherever they are on this computer,
+    as ``kubectl apply -k`` reads it.
+
     Raises:
         StackweightError: The stack has no Terraform or Ansible files, or the zip is rejected.
         NotADirectoryError: ``path`` is a file that is not a zip archive.
     """
     if path.is_dir():
-        return parse_stack(path, options, allow_external_var_files=True)
+        overlay = overlay_with_bases(path)
+        if overlay is None:
+            return parse_stack(path, options, allow_external_var_files=True)
+        base, inventory = overlay
+        return parse_stack(base, options, allow_external_var_files=True, inventory=inventory)
     if not zipfile.is_zipfile(path):
         msg = f"{path} is not a directory or a zip archive"
         raise NotADirectoryError(msg)
