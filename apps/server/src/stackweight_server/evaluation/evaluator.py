@@ -39,7 +39,7 @@ from stackweight.load.engine import LoadResult
 from stackweight.load.sweep import Sweep
 from stackweight.load.upsize import DEFAULT_TARGET, ClassSuggestion
 from stackweight.models.parsed_stack import ParsedStack
-from stackweight.models.values import AttrValue, Source
+from stackweight.parsers.regions import apply_default_regions
 from stackweight.pricing.source import PriceSource
 from stackweight.progress import ProgressCallback
 from stackweight.scenario.evaluator import Evaluator
@@ -93,36 +93,6 @@ class EvaluationInputs:
     system: str = ""
     snapshots: tuple[tuple[str, str], ...] = ()
     copy_name: str = ""
-
-
-DEFAULT_REGION_REASON = "project default region"
-"""Reason recorded on a region filled in from the project settings."""
-
-
-def apply_default_regions(stack: ParsedStack, regions: Iterable[tuple[str, str]]) -> ParsedStack:
-    """Return ``stack`` with each unknown region filled in from the project's defaults.
-
-    Only resources whose region is unknown and whose provider has a default change. The
-    value is marked ``default`` so every source badge shows that the stack did not say it.
-    The stack is returned unchanged (the same object) when nothing applies.
-    """
-    by_provider = dict(regions)
-    if not by_provider:
-        return stack
-    changed = False
-    resources = []
-    for resource in stack.resources:
-        region = by_provider.get(resource.provider)
-        if region is None or not resource.placement.region.is_unknown:
-            resources.append(resource)
-            continue
-        value = AttrValue(value=region, source=Source.DEFAULT, reason=DEFAULT_REGION_REASON)
-        placement = resource.placement.model_copy(update={"region": value})
-        resources.append(resource.model_copy(update={"placement": placement}))
-        changed = True
-    if not changed:
-        return stack
-    return stack.model_copy(update={"resources": resources})
 
 
 @dataclass(frozen=True, slots=True)

@@ -20,7 +20,7 @@ type Target = Callable[..., None] | typer.Typer
 
 
 def _parse() -> Target:
-    from stackweight.cli.parse_cmd import parse_cmd
+    from stackweight.cli.parse_stack import parse_cmd
 
     return parse_cmd
 

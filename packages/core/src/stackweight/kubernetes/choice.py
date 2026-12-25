@@ -37,7 +37,7 @@ from stackweight.models.parsed_stack import ParsedStack, UnknownRecord
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, JSONValue, Source
 
-__all__ = ["ClusterChoice", "scope_of", "with_cluster_choice"]
+__all__ = ["ClusterChoice", "folder_of", "scope_of", "with_cluster_choice"]
 
 _MODULES: Final = re.compile(r"(?:module\.[^.]+\.)+$")
 _TYPE: Final = re.compile(r"(?:^|[.:])((?:kubernetes|helm|kubectl)_[a-z0-9_]+\.)")
@@ -125,10 +125,14 @@ def scope_of(resource: Resource) -> str:
     return _MODULES.sub("", before)
 
 
+def folder_of(scope: str) -> str:
+    """Return the directory of a scope such as ``kubernetes.overlays/prod:``."""
+    return scope.removeprefix("kubernetes.").rstrip(":.")
+
+
 def _given(choices: Mapping[str, ClusterChoice], scope: str) -> dict[str, JSONValue]:
     """Return what was said for a scope such as ``kubernetes.overlays/prod:``."""
-    root = scope.removeprefix("kubernetes.").rstrip(":.")
-    choice = choices.get(root) or choices.get("")
+    choice = choices.get(folder_of(scope)) or choices.get("")
     return choice.given() if choice is not None else {}
 
 

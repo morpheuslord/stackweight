@@ -19,12 +19,21 @@ import typer
 from stackweight.cli.compare_table import render_change
 from stackweight.cli.evaluate_cmd import read_benchmarks, read_definitions, read_scenario
 from stackweight.cli.gate import FailIf, end_if_broken, figures_of, parse_gates
-from stackweight.cli.parse_cmd import ExtraVars, VarFiles, Vars, Workspace, parse_options
+from stackweight.cli.parse_cmd import (
+    ClusterSettings,
+    ExtraVars,
+    VarFiles,
+    Vars,
+    Workspace,
+    parse_options,
+)
 from stackweight.cli.progress_line import ProgressLine, Quiet
 from stackweight.cli.stack_inputs import (
     EXIT_ERROR,
+    Also,
     CopyNames,
     InputFailure,
+    Regions,
     SystemFlags,
     load_catalog,
     load_system,
@@ -39,6 +48,24 @@ from stackweight.pricing.snapshot_source import SnapshotPriceSource
 from stackweight.scenario.evaluator import Evaluator
 
 __all__ = ["compare_cmd"]
+
+AlsoAfter = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--with-after",
+        help=(
+            "The same for the later version only: a deployment that is new in it, or the later "
+            "code of one given with --with under the same name."
+        ),
+        metavar="[NAME=]PATH",
+    ),
+]
+
+
+def _replaced(parts: list[str], later: list[str]) -> list[str]:
+    """Return the deployments of the later version: those of both, or their later code."""
+    names = {text.partition("=")[0] for text in later if "=" in text}
+    return [p for p in parts if p.partition("=")[0] not in names or "=" not in p] + later
 
 
 class CompareFormat(StrEnum):
@@ -114,7 +141,8 @@ def compare_cmd(
         Path | None,
         typer.Option(
             "--benchmarks",
-            help="Benchmark directory to use instead of the library shipped with the package.",
+            help="Directory with your own benchmarks. What you measured goes before the shipped "
+            "library; other figures replace it.",
             metavar="DIR",
             exists=True,
             file_okay=False,
@@ -142,13 +170,17 @@ def compare_cmd(
     var: Vars = None,
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
+    cluster: ClusterSettings = None,
+    region: Regions = None,
+    also: Also = None,
+    also_after: AlsoAfter = None,
     copy: CopyNames = None,
     fail_if: FailIf = None,
     quiet: Quiet = False,
 ) -> None:
     """Show what changed between two versions of a system, and why its cost and load moved."""
-    options = parse_options(var_file, var, workspace, extra_var)
-    flags_given = bool(var_file or var or extra_var) or workspace != "default"
+    options = parse_options(var_file, var, workspace, extra_var, cluster)
+    flags_given = bool(var_file or var or extra_var or cluster) or workspace != "default"
     try:
         gates = parse_gates(fail_if)
         shipped = load_catalog(catalog)
@@ -156,9 +188,16 @@ def compare_cmd(
         looked_at = read_scenario(scenario, None)
         old_load = read_definitions(load) if load is not None else None
         new_load = read_definitions(load_after) if load_after is not None else old_load
-        flags = SystemFlags((), copy or ())
+        kept = also or []
         stacks = [
-            load_system(p, options, flags_given, flags, missing_ok=True) for p in (before, after)
+            load_system(
+                p,
+                options,
+                flags_given,
+                SystemFlags(parts, copy or (), region or ()),
+                missing_ok=True,
+            )
+            for p, parts in ((before, kept), (after, _replaced(kept, also_after or [])))
         ]
         evaluator = Evaluator(shipped, SnapshotPriceSource.load(prices), library)
         later = (

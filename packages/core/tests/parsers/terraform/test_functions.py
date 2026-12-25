@@ -102,6 +102,9 @@ SPEC_FUNCTIONS = [
     "sha256",
     "uuid",
     "timestamp",
+    "startswith",
+    "endswith",
+    "strcontains",
 ]
 
 

@@ -1,4 +1,7 @@
-"""``stackweight parse``: parse a stack directory or zip into a ParsedStack JSON file."""
+"""The options that say how a stack is read, and reading one from a directory or a zip archive.
+
+Every command that takes a stack shares them.
+"""
 
 from __future__ import annotations
 
@@ -154,39 +157,6 @@ def parse_options(
         workspace=workspace,
         extra_vars=dict(parse_assignment(v) for v in extra_var or []),
         clusters=parse_clusters(cluster),
-    )
-
-
-def parse_cmd(
-    path: Annotated[
-        Path,
-        typer.Argument(
-            help="Stack directory or .zip archive.", exists=True, file_okay=True, dir_okay=True
-        ),
-    ],
-    out: Annotated[Path, typer.Option("--out", help="File to write the ParsedStack JSON to.")],
-    var_file: VarFiles = None,
-    var: Vars = None,
-    workspace: Workspace = "default",
-    extra_var: ExtraVars = None,
-    cluster: ClusterSettings = None,
-) -> None:
-    """Parse a stack into a ParsedStack JSON file."""
-    options = parse_options(var_file, var, workspace, extra_var, cluster)
-    try:
-        stack = parse_path(path, options)
-    except (StackweightError, NotADirectoryError) as exc:
-        typer.echo(f"error: {exc}", err=True)
-        raise typer.Exit(code=EXIT_STACK_ERROR) from None
-    data = stack.model_dump(mode="json", by_alias=True)
-    try:
-        out.write_text(json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
-    except OSError as exc:
-        typer.echo(f"error: cannot write {out}: {exc.strerror}", err=True)
-        raise typer.Exit(code=EXIT_STACK_ERROR) from None
-    typer.echo(
-        f"wrote {out}: {len(stack.resources)} resources, {len(stack.unknowns)} unknowns, "
-        f"{len(stack.warnings)} warnings"
     )
 
 

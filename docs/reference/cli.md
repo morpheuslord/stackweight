@@ -13,6 +13,7 @@ current version, with its options and exit codes. The guides show how to use the
 | See response times, limits and what a spike does | [`load`](#stackweight-load) | [Load over time](../getting-started/load.md#load-over-time) |
 | See what a change does | [`compare`](#stackweight-compare) | [Compare two versions](../getting-started/compare.md) |
 | See who can reach what | [`access`](#stackweight-access) | [Map everything outside the stack](../getting-started/outside-services.md#see-who-can-reach-what) |
+| Use what your own load test measured | [`benchmarks import`](#stackweight-benchmarks-import) | [Your own measurements](../getting-started/load.md#your-own-measurements) |
 | Send a stack to a server without its files | [`agent`](#stackweight-agent-login) | [Scan with the agent](../getting-started/agent.md) |
 | Work on Stackweight itself | [`schema`](#stackweight-schema-export-path), [`catalog`](#stackweight-catalog-validate), [`benchmarks`](#stackweight-benchmarks-validate) | [Contributing to the catalog](../catalog/CONTRIBUTING-CATALOG.md) |
 
@@ -101,7 +102,7 @@ Exit code 0 on success, 1 when a schema file cannot be read, 2 for a malformed o
 ## `stackweight parse`
 
 ```text
-stackweight parse PATH --out FILE [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]...
+stackweight parse PATH --out FILE [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--region [CLOUD=]REGION]... [--with [NAME=]PATH]...
 ```
 
 Parses a stack and writes the result as [`ParsedStack`](parsed-stack.md) JSON. The stack may hold
@@ -131,6 +132,8 @@ Kustomize overlays by Stackweight's own readers, and a CDK app is read from the 
 | `--workspace W` | no | Value of `terraform.workspace`; default `default` |
 | `--extra-var KEY=VALUE` | no | Ansible extra var that wins over every other Ansible variable. Values are read the same way as `--var` |
 | `--cluster [ROOT:]KEY=VALUE,...` | no | What Kubernetes objects run on when the stack has no cluster, or which of its clusters. Keys: `service` (`eks`, `aks`, `gke`, `self-managed`), `cloud` (`aws`, `azure`, `gcp`, or `own` for your hardware), `region`, `node_type` (or `fargate`, `autopilot`), `nodes`, `min_nodes`, `max_nodes`, `control_planes`, `node_cpu`, `node_memory_gib`, `node_monthly_usd`, `cluster` (an address). With `ROOT:` it is for one directory of manifests only; repeat for several. See [Kubernetes](../getting-started/kubernetes.md#say-what-the-pods-run-on) |
+| `--region [CLOUD=]REGION` | no | Region of the resources whose code does not say it, such as those of `provider "aws" {}`. With more than one cloud, put the cloud in front (`aws=eu-west-1`) and repeat. A region that the code says stays |
+| `--with [NAME=]PATH` | no | Another deployment of the same system, kept somewhere else, written into the same file. Repeat for more. See [Several deployments](../getting-started/deployments.md) |
 
 Every root in the stack is parsed and merged into one graph. `stack_kind` is the format that was read (`terraform`, `ansible` and so on), or `mixed` for
 more than one, and `frameworks` lists them all. Addresses never collide:
@@ -288,7 +291,7 @@ header (the others are still described), 2 when a file does not exist.
 ## `stackweight estimate`
 
 ```text
-stackweight estimate PATH --prices FILE... [--usage FILE] [--adjustments FILE] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
+stackweight estimate PATH --prices FILE... [--usage FILE] [--adjustments FILE] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--region [CLOUD=]REGION]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
 ```
 
 Estimates the monthly cost of a stack. A directory or zip is parsed first, as
@@ -308,6 +311,7 @@ cost](../getting-started/estimate.md) for a walk-through.
 | `--catalog DIRECTORY` | no | Use this catalog directory instead of the shipped one. It must pass `catalog validate` |
 | `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
 | `--quiet`, `-q` | no | Do not show the progress line (see [Progress line](#progress-line)) |
+| `--region [CLOUD=]REGION` | no | Region of the resources whose code does not say it. As for `stackweight parse`, and also for a `ParsedStack` file |
 | `--with [NAME=]PATH` | no | Another deployment of the same system, kept somewhere else. Repeat for more. See [Several deployments](../getting-started/deployments.md) |
 | `--copy NAME` | no | A deployment that is a test or staging copy: it is left out of the total and gets its own. Repeat for more |
 
@@ -331,7 +335,7 @@ out (a base or chart that is not there, a file with an error), at most five of t
 ## `stackweight evaluate`
 
 ```text
-stackweight evaluate PATH --prices FILE... --definitions FILE [--scenario FILE] [--usage FILE] [--adjustments FILE] [--benchmarks DIR] [--month N] [--profile SPEC | --csv FILE] [--sweep] [--top N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
+stackweight evaluate PATH --prices FILE... --definitions FILE [--scenario FILE] [--usage FILE] [--adjustments FILE] [--benchmarks DIR] [--month N] [--profile SPEC | --csv FILE] [--sweep] [--top N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--region [CLOUD=]REGION]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
 ```
 
 Evaluates cost, load and bottlenecks of a stack under one scenario. The stack is read as
@@ -348,7 +352,7 @@ library's capacities, then the stack is priced with the usage the load produced.
 | `--scenario FILE` | no | YAML or JSON scenario with `name`, `overrides`, `toggles`, `added_resources`, `attribute_fills`, `variable_fills`, `load_inputs` and `pricing`. Without it the baseline (no changes) is evaluated; a file with no `name` is called `scenario` |
 | `--usage FILE` | no | Usage figures as for `estimate`. Each figure replaces the load's figure for the same address and key, at every sweep scale |
 | `--adjustments FILE` | no | Pricing adjustments as for `estimate`. Replaces the scenario's `pricing` |
-| `--benchmarks DIR` | no | Load every `*.yaml` benchmark file under `DIR` instead of the shipped library |
+| `--benchmarks DIR` | no | Your own benchmarks: every `*.yaml` file under `DIR`. What you measured (`user_measured`, as `stackweight benchmarks import` writes it) goes before the shipped library, as in a project on a server. Any other entries replace the library |
 | `--month N` | no | Month of the stack's life to price, 1 to 120: stored data is the starting figure plus the growth up to the middle of this month. Replaces the scenario's `load_inputs.month`; 1 when neither says. See [Stored data over time](../definitions.md#stored-data-over-time) |
 | `--profile SPEC`, `--csv FILE` | no | Simulate a load over time, as for [`stackweight load`](#stackweight-load) |
 | `--sweep` | no | Also evaluate cost and peak use at 20 driver scales from 0.1x to 5x |
@@ -358,6 +362,7 @@ library's capacities, then the stack is priced with the usage the load produced.
 | `--catalog DIRECTORY` | no | As for `estimate` |
 | `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
 | `--quiet`, `-q` | no | Do not show the progress line (see [Progress line](#progress-line)) |
+| `--region [CLOUD=]REGION` | no | Region of the resources whose code does not say it. As for `stackweight parse`, and also for a `ParsedStack` file |
 | `--with [NAME=]PATH` | no | Another deployment of the same system, kept somewhere else. Repeat for more. See [Several deployments](../getting-started/deployments.md) |
 | `--copy NAME` | no | A deployment that is a test or staging copy: it is left out of the total and gets its own. Repeat for more |
 
@@ -381,7 +386,7 @@ provider with no snapshot, and a usage entry whose address is not in the stack.
 ## `stackweight load`
 
 ```text
-stackweight load PATH --definitions FILE [--prices FILE]... [--profile SPEC | --csv FILE] [--scenario FILE] [--benchmarks DIR] [--top N] [--assumptions] [--check] [--follow ACTION] [--times N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
+stackweight load PATH --definitions FILE [--prices FILE]... [--profile SPEC | --csv FILE] [--scenario FILE] [--benchmarks DIR] [--top N] [--assumptions] [--check] [--follow ACTION] [--times N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--region [CLOUD=]REGION]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
 ```
 
 Shows the response time of each action, how far each limit goes, and, with a load profile, what
@@ -402,7 +407,7 @@ walk-through and [the load model](load-model.md) for how it works.
 | `--assumptions` | no | List every figure the simulation used with its source, not only the assumed ones |
 | `--check` | no | Exit with code 3 when the profile breaks something, for a pipeline |
 | `--format` | no | `table` (default) or `json` with `latency`, `limits` and `timeline` ([the result](load-model.md#the-result)) |
-| `--out`, `--catalog`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--quiet` | no | As for `evaluate` |
+| `--out`, `--catalog`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster`, `--region`, `--quiet` | no | As for `evaluate` |
 | `--with [NAME=]PATH` | no | Another deployment of the same system, kept somewhere else. Repeat for more. See [Several deployments](../getting-started/deployments.md) |
 | `--copy NAME` | no | A deployment that is a test or staging copy: it is left out of the total and gets its own. Repeat for more |
 | `--follow ACTION` | no | Follow one action through every deployment and cloud, hop by hop, instead of the other tables; see [Follow a request](../getting-started/request-flow.md). JSON gets a `flow` entry |
@@ -435,7 +440,7 @@ is `dumb`) and is cleared before the result is printed, so standard output stays
 ## `stackweight compare`
 
 ```text
-stackweight compare BEFORE AFTER --prices FILE... [--prices-after FILE]... [--load FILE] [--load-after FILE] [--scenario FILE] [--benchmarks DIR] [--copy NAME]... [--format table|json|markdown] [--title TEXT] [--out FILE] [--fail-if LIMIT]... [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--quiet]
+stackweight compare BEFORE AFTER --prices FILE... [--prices-after FILE]... [--load FILE] [--load-after FILE] [--scenario FILE] [--benchmarks DIR] [--with [NAME=]PATH]... [--with-after [NAME=]PATH]... [--copy NAME]... [--format table|json|markdown] [--title TEXT] [--out FILE] [--fail-if LIMIT]... [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--region [CLOUD=]REGION]... [--quiet]
 ```
 
 Shows what changed between two versions of a system and why its cost and load moved. See
@@ -450,11 +455,13 @@ Shows what changed between two versions of a system and why its cost and load mo
 | `--load-after FILE` | no | Load definition file of the later version, when it is another one |
 | `--scenario FILE` | no | Scenario to look at both versions under. What it says about resources a version does not have is left out |
 | `--benchmarks DIR` | no | As for `evaluate` |
+| `--with [NAME=]PATH` | no | Another deployment of both versions, kept somewhere else. Repeat for more |
+| `--with-after [NAME=]PATH` | no | A deployment of the later version only: a new one, or the later code of one given with `--with` under the same name. Repeat for more |
 | `--copy NAME` | no | A deployment that is a copy, left out on both sides. Repeat for more |
 | `--format` | no | `table` (default), `json` ([the fields](comparison.md)) or `markdown`, a comment for a pull request |
 | `--title TEXT` | no | Heading of the Markdown (default `Cost and load`) |
 | `--fail-if LIMIT` | no | End with exit code 5 when a limit is passed: `cost` or `users`, then `>`, `>=`, `<` or `<=`, then an amount. With a sign it is a change against the version before (`cost>+10%`, `cost>+50`, `users<-5%`), without one the figure itself (`cost>2500`, `users<1000`). A figure that is not known fails its limit. Repeat for more |
-| `--out`, `--catalog`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--quiet` | no | As for `evaluate`; the variables are used for both versions |
+| `--out`, `--catalog`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster`, `--region`, `--quiet` | no | As for `evaluate`; used for both versions |
 
 | Exit code | When |
 |---|---|
@@ -704,6 +711,25 @@ stackweight project load [--restore N] [--json] [-C DIR]
 | `deployment` | Changes a deployment: its name, whether it is a copy, the cluster it runs on, or its place. `--first` makes it the base. Kept in `.stackweight`, and told to the server when the key may change its settings |
 | `load` | Lists the versions of the load on the server. `--restore N` brings one back into your load file |
 
+## `stackweight benchmarks import`
+
+```text
+stackweight benchmarks import TOOL FILE --match KEY=VALUE... --out FILE [--date YYYY-MM-DD]
+```
+
+Reads the results of a load test and adds what was measured to a file for `--benchmarks`. The same run
+imported twice replaces itself.
+
+| Argument or option | Required | Meaning |
+| --- | --- | --- |
+| `TOOL` | yes | `pgbench`, `sysbench`, `k6` or `jmeter` |
+| `FILE` | yes | The tool's output: see [Your own measurements](../getting-started/load.md#your-own-measurements) |
+| `--match KEY=VALUE` | yes | What was tested: `provider`, `type`, and every attribute that has to be the same. `true`, `false` and numbers are read as such; write a number that is text as `'version="15"'`. Repeat for each |
+| `--out FILE` | yes | The YAML file to add to. It is made when it is not there |
+| `--date YYYY-MM-DD` | no | The day of the test; today when left out |
+
+Exit code 1 when the results or the file can't be read.
+
 ## `stackweight benchmarks validate`
 
 ```text
@@ -712,11 +738,12 @@ stackweight benchmarks validate [--dir DIRECTORY] [--write-sources FILE]
 
 Loads every benchmark entry and checks it: each file matches the entry schema, ids are
 unique, every entry cites a source URL and a retrieval date, the unit is the dimension's
-unit, and no `user_measured` entry (a project's own run) is in the library.
+unit, and no `user_measured` entry (a project's own run) is in the library. In a directory of your own
+such entries are fine, and need no source URL.
 
 | Option | Meaning |
 |---|---|
-| `--dir DIRECTORY` | Check this directory instead of the library shipped with the package |
+| `--dir DIRECTORY` | Check this directory, as you give it to `--benchmarks`, instead of the library shipped with the package |
 | `--write-sources FILE` | Also write the Markdown sources page, one row per entry |
 
 Output: `benchmark library is valid: N entries`, and exit code 0. Otherwise one line per

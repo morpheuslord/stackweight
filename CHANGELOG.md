@@ -197,6 +197,16 @@ came before it are summed up in its entry.
 - `stackweight define` asks what the code can't tell, such as how many users there are or what a cluster is
   made of, and writes the load file. It asks only about what is new and leaves the rest of the file as it is.
   See [Fill in what the code can't tell](https://morpheuslord.github.io/stackweight/getting-started/define/).
+- `--region` for `parse`, `estimate`, `evaluate`, `load` and `compare` says the region that the code leaves
+  open, as in `provider "aws" {}`. `load` and `compare` take `--cluster`, `parse` and `compare` take
+  `--with`, and `compare --with-after` names what only the later version has.
+- The Terraform functions `startswith`, `endswith`, `strcontains`, `sensitive` and `nonsensitive` are read.
+  What `sensitive` marks is never kept.
+- A value that nothing takes is named: a `--var` that no variable or parameter has, a usage figure that no
+  charge reads (with the key that was meant), and a `--cluster` for a folder without Kubernetes objects.
+- `stackweight benchmarks import` reads the results of pgbench, sysbench, k6 and JMeter into a file for
+  `--benchmarks`. What you measured there goes before the shipped library, as in a project on a server, so no
+  copy of the library is needed, and `benchmarks validate --dir` accepts it.
 - `stackweight login`, `logout` and `whoami`: sign in to one or more servers in the browser, with a short
   code from a machine without one, or with a key. Keys stay in the operating system's keyring.
   See [Sign in from a terminal](https://morpheuslord.github.io/stackweight/getting-started/sign-in/).
@@ -256,6 +266,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- A region given to a variable in a scenario (`variable_fills`) reaches the resources of a provider block that
+  reads it.
 - A comparison with a size, class or setting that has no known price says so and is no saving any more:
   the headline reads "cost not known", the step says what left the total, and a `--fail-if` limit on
   the cost is passed. Changing two servers to a type without a price read as $146 saved.

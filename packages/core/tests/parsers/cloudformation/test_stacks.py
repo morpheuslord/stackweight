@@ -42,7 +42,7 @@ def test_var_sets_a_parameter(tmp_path: Path) -> None:
     assert (value(web, "instance_type"), web.placement.region.value) == ("m6i.large", "eu-west-1")
     assert attribute(web, "instance_type").source is Source.VARIABLE
     assert [w.message for w in stack.warnings] == [
-        "no template has a parameter Nope; its value is unused"
+        "nothing in the code takes a value for Nope, so the one given is not used"
     ]
 
 

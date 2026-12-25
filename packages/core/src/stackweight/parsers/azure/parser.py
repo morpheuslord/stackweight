@@ -33,7 +33,7 @@ from stackweight.parsers.azure.parameters import (
     read_text,
 )
 from stackweight.parsers.azure.template import DeploymentTemplate
-from stackweight.parsers.base import ParseOptions, RootParse
+from stackweight.parsers.base import UNUSED_VALUE, ParseOptions, RootParse, unused_value
 from stackweight.parsers.mapped.build import Built
 from stackweight.version import __version__
 
@@ -183,8 +183,8 @@ class _RootRead:
         known = {LOCATION, *(name.lower() for name in template.parameters)}
         self.warnings.extend(
             StackWarning(
-                code="unknown_parameter",
-                message=f"no template has a parameter {name}; its value is unused",
+                code=UNUSED_VALUE,
+                message=unused_value(name),
             )
             for name in sorted(self.options.var_overrides)
             if name.lower() not in known

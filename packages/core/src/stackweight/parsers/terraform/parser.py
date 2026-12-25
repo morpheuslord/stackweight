@@ -8,6 +8,7 @@ from pathlib import Path
 
 from stackweight.catalog.schema import DataSourceAssumption
 from stackweight.hiding.files import secrets_of_files
+from stackweight.hiding.values import Hider
 from stackweight.models.parsed_stack import (
     SCHEMA_VERSION,
     InventoryStats,
@@ -17,8 +18,9 @@ from stackweight.models.parsed_stack import (
     StateStore,
 )
 from stackweight.models.values import JSONValue
-from stackweight.parsers.base import ParseOptions, RootParse
+from stackweight.parsers.base import UNUSED_VALUE, ParseOptions, RootParse, unused_value
 from stackweight.parsers.terraform.evaluator import TerraformEvaluator
+from stackweight.parsers.terraform.fn_secret import secret_functions
 from stackweight.parsers.terraform.functions import default_registry
 from stackweight.parsers.terraform.hclvalues import to_json_value
 from stackweight.parsers.terraform.loader import LABELS_KEY, BlockKind, ModuleConfig
@@ -92,6 +94,9 @@ class TerraformParser:
         scan_time = self.clock()
         stack_root, module_dir = stack_root.resolve(), module_dir.resolve()
         functions = default_registry(stack_root, scan_time)
+        hider = Hider()
+        for function in secret_functions(hider):
+            functions.register(function)
         evaluator = TerraformEvaluator(functions)
         state = ParseState(
             root=stack_root,
@@ -100,6 +105,7 @@ class TerraformParser:
             evaluator=evaluator,
             resolver=ModuleResolver(stack_root, module_dir),
             catalog_assumptions=self.catalog_assumptions,
+            hider=hider,
         )
         config = state.load(module_dir)
         call = ModuleCall(
@@ -130,6 +136,16 @@ class TerraformParser:
                 message=f"resources of type {t} are not part of the graph: provider not supported",
             )
             for t in sorted(state.unsupported)
+        ]
+        declared = {
+            b.labels[0]
+            for b in state.load(state.root_module).blocks
+            if b.kind is BlockKind.VARIABLE and b.labels
+        }
+        warnings += [
+            StackWarning(code=UNUSED_VALUE, message=unused_value(name))
+            for name in state.options.var_overrides
+            if name not in declared
         ]
         unknowns = sorted(
             {u.model_dump_json(): u for u in state.unknowns}.values(),

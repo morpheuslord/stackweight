@@ -32,6 +32,7 @@ from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import ParsedStack, UnknownRecord
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, JSONValue, Source
+from stackweight.parsers.terraform.variables import NO_VALUE
 from stackweight.scenario.model import ADDED_PREFIX, Scenario, ScenarioError
 
 __all__ = ["apply_scenario"]
@@ -130,6 +131,12 @@ def _fills(stack: ParsedStack, scenario: Scenario) -> _Changes:
         )
         for address in addresses:
             fills.setdefault(address, {})[record.attribute] = scenario.variable_fills[variable]
+    for variable, value in scenario.variable_fills.items():
+        # A region is asked of nobody but the provider block, so no record names a resource.
+        for resource in stack.resources:
+            region = resource.placement.region
+            if region.is_unknown and region.reason == NO_VALUE + variable:
+                fills.setdefault(resource.address, {}).setdefault("placement.region", value)
     for address, values in scenario.attribute_fills.items():
         fills.setdefault(address, {}).update(values)
     return fills

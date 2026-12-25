@@ -236,6 +236,24 @@ def _trim(*args: HclValue) -> HclValue:
     return _text("trim", args[0]).strip(_text("trim", args[1]))
 
 
+@fn("startswith")
+def _startswith(*args: HclValue) -> HclValue:
+    arity("startswith", args, 2)
+    return _text("startswith", args[0]).startswith(_text("startswith", args[1]))
+
+
+@fn("endswith")
+def _endswith(*args: HclValue) -> HclValue:
+    arity("endswith", args, 2)
+    return _text("endswith", args[0]).endswith(_text("endswith", args[1]))
+
+
+@fn("strcontains")
+def _strcontains(*args: HclValue) -> HclValue:
+    arity("strcontains", args, 2)
+    return _text("strcontains", args[1]) in _text("strcontains", args[0])
+
+
 @fn("trimprefix")
 def _trimprefix(*args: HclValue) -> HclValue:
     arity("trimprefix", args, 2)
@@ -268,6 +286,9 @@ FUNCTIONS: list[HclFunction] = [
     _substr,
     _title,
     _trim,
+    _startswith,
+    _endswith,
+    _strcontains,
     _trimprefix,
     _trimsuffix,
     _trimspace,

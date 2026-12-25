@@ -26,7 +26,14 @@ from stackweight.cli.evaluate_cmd import (
 )
 from stackweight.cli.flow_table import render_flow
 from stackweight.cli.load_table import render_load
-from stackweight.cli.parse_cmd import ExtraVars, VarFiles, Vars, Workspace, parse_options
+from stackweight.cli.parse_cmd import (
+    ClusterSettings,
+    ExtraVars,
+    VarFiles,
+    Vars,
+    Workspace,
+    parse_options,
+)
 from stackweight.cli.progress_line import Quiet
 from stackweight.cli.stack_inputs import (
     EXIT_ERROR,
@@ -34,6 +41,7 @@ from stackweight.cli.stack_inputs import (
     CopyNames,
     InputFailure,
     OutputFormat,
+    Regions,
     SystemFlags,
     write_output,
 )
@@ -114,7 +122,8 @@ def load_cmd(
         Path | None,
         typer.Option(
             "--benchmarks",
-            help="Benchmark directory to use instead of the library shipped with the package.",
+            help="Directory with your own benchmarks. What you measured goes before the shipped "
+            "library; other figures replace it.",
             metavar="DIR",
             exists=True,
             file_okay=False,
@@ -162,13 +171,15 @@ def load_cmd(
     var: Vars = None,
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
+    cluster: ClusterSettings = None,
+    region: Regions = None,
     also: Also = None,
     copy: CopyNames = None,
     quiet: Quiet = False,
 ) -> None:
     """Show response times, limits and what a load over time does to a stack."""
-    options = parse_options(var_file, var, workspace, extra_var)
-    flags_given = bool(var_file or var or extra_var) or workspace != "default"
+    options = parse_options(var_file, var, workspace, extra_var, cluster)
+    flags_given = bool(var_file or var or extra_var or cluster) or workspace != "default"
     files = EvaluationFiles(prices or [], definitions, scenario, None, None, benchmarks, catalog)
     try:
         found = run_evaluation(
@@ -180,7 +191,7 @@ def load_cmd(
             quiet=quiet,
             profile=profile,
             profile_csv=profile_csv,
-            system=SystemFlags(also or (), copy or ()),
+            system=SystemFlags(also or (), copy or (), region or ()),
         )
     except InputFailure as exc:
         typer.echo(f"error: {exc}", err=True)

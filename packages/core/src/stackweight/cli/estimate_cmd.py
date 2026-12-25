@@ -31,6 +31,7 @@ from stackweight.cli.stack_inputs import (
     CopyNames,
     InputFailure,
     OutputFormat,
+    Regions,
     SystemFlags,
     load_catalog,
     load_system,
@@ -79,7 +80,7 @@ def _run(
         others = {name: build_graph(copy_stack(stack, name), catalog) for name in copies(stack)}
     except StackweightError as exc:
         raise InputFailure(str(exc)) from None
-    warn_about_gaps([graph, *others.values()], prices, usage)
+    warn_about_gaps([graph, *others.values()], prices, usage, catalog)
     engine = EstimateEngine(catalog, prices)
     with ProgressLine(quiet=quiet) as line:
         live = engine.estimate(graph, usage, adjustments, on_resource=line.stage("pricing"))
@@ -144,6 +145,7 @@ def estimate_cmd(
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
     cluster: ClusterSettings = None,
+    region: Regions = None,
     also: Also = None,
     copy: CopyNames = None,
     quiet: Quiet = False,
@@ -152,7 +154,7 @@ def estimate_cmd(
     options = parse_options(var_file, var, workspace, extra_var, cluster)
     flags_given = bool(var_file or var or extra_var or cluster) or workspace != "default"
     try:
-        flags = SystemFlags(also or (), copy or ())
+        flags = SystemFlags(also or (), copy or (), region or ())
         estimate, stack, others = _run(
             path, prices, usage, adjustments, catalog, options, flags_given, quiet, flags
         )

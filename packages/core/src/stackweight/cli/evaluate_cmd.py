@@ -43,6 +43,7 @@ from stackweight.cli.stack_inputs import (
     CopyNames,
     InputFailure,
     OutputFormat,
+    Regions,
     SystemFlags,
     load_catalog,
     load_system,
@@ -249,7 +250,7 @@ def run_evaluation(
         services = definitions.doc.services
         graph, _ = apply_scenario(live_stack(stack), scenario, catalog, services)
         graphs = [graph, *(build_graph(copy_stack(stack, n), catalog) for n in copies(stack))]
-        warn_about_gaps(graphs, prices, usage)
+        warn_about_gaps(graphs, prices, usage, catalog)
         evaluator = Evaluator(catalog, prices, benchmarks)
         with ProgressLine(quiet=quiet) as line:
             evaluation = evaluator.evaluate(
@@ -390,6 +391,7 @@ def evaluate_cmd(
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
     cluster: ClusterSettings = None,
+    region: Regions = None,
     also: Also = None,
     copy: CopyNames = None,
     quiet: Quiet = False,
@@ -409,7 +411,7 @@ def evaluate_cmd(
             month=month,
             profile=profile,
             profile_csv=profile_csv,
-            system=SystemFlags(also or (), copy or ()),
+            system=SystemFlags(also or (), copy or (), region or ()),
         )
     except InputFailure as exc:
         typer.echo(f"error: {exc}", err=True)

@@ -10,7 +10,7 @@ from typing import Any, Final
 from stackweight.ingest.cloudformation import is_template
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import AttrValue, Origin, Source
-from stackweight.parsers.base import ParseOptions, RootParse
+from stackweight.parsers.base import UNUSED_VALUE, ParseOptions, RootParse, unused_value
 from stackweight.parsers.cloudformation.assemble import assemble, new_builder
 from stackweight.parsers.cloudformation.files import StackFiles
 from stackweight.parsers.cloudformation.mappings import builtin_mappings
@@ -189,6 +189,4 @@ def _unused(group: Group, roots: Sequence[Stack], options: ParseOptions) -> None
     known = {n for s in roots for n in s.template.section("Parameters")}
     for name in sorted(options.var_overrides):
         if roots and name not in known and not name.startswith(_PSEUDO):
-            group.warn(
-                "unknown_parameter", f"no template has a parameter {name}; its value is unused"
-            )
+            group.warn(UNUSED_VALUE, unused_value(name))

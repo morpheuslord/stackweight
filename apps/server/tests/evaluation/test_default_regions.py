@@ -8,10 +8,9 @@ from server_support.scans import parsed_stack
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import AttrValue, Source
+from stackweight.parsers.regions import DEFAULT_REGION_REASON, apply_default_regions
 from stackweight_server.evaluation.evaluator import (
-    DEFAULT_REGION_REASON,
     EvaluationInputs,
-    apply_default_regions,
     input_hash,
 )
 from stackweight_server.evaluation.scenario import ScenarioSpec

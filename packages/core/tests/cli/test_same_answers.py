@@ -30,9 +30,13 @@ def shown(*args: object) -> str:
     return done.stdout
 
 
-def document(*args: object) -> dict[str, Any]:
-    found: dict[str, Any] = json.loads(shown(*args, "--format", "json"))
+def document_of(*args: object) -> dict[str, Any]:
+    found: dict[str, Any] = json.loads(shown(*args))
     return found
+
+
+def document(*args: object) -> dict[str, Any]:
+    return document_of(*args, "--format", "json")
 
 
 def given(files: list[Path]) -> list[str]:
@@ -212,3 +216,44 @@ def test_what_a_template_leaves_out_is_named(files: list[Path], tmp_path: Path) 
     assert done.exit_code == 0, done.output
     assert "warning: main.yaml" in done.stderr
     assert "gone.yaml" in done.stderr
+
+
+def _without_flows(estimate: dict[str, Any]) -> dict[tuple[str, str], Decimal]:
+    return {
+        (i["address"], i["component_id"]): Decimal(i["monthly_usd"])
+        for i in estimate["line_items"]
+        if i["flow"] is None and i["monthly_usd"] is not None
+    }
+
+
+def test_every_command_gives_the_same_total_and_the_same_limit(
+    files: list[Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("URL", "PROJECT", "KEY", "KEY_FILE"):
+        monkeypatch.delenv(f"STACKWEIGHT_AGENT_{name}", raising=False)
+    monkeypatch.setenv("GIT_AUTHOR_NAME", "ana")
+    shop = tmp_path / "shop"
+    shutil.copytree(PHOTO_SHOP, shop)
+    shutil.rmtree(shop / "staging")
+    evaluated = document("evaluate", shop, *given(files), "--definitions", LOAD)
+    total = Decimal(evaluated["estimate"]["totals"]["total_usd"])
+    limits = document("load", shop, *given(files), "--definitions", LOAD)["limits"]
+    assert limits == evaluated["load"]["limits"]
+    # A limit says how far the average may grow; the peak, three times as busy, gets there first.
+    users, peak = 200_000, 3
+    holds = min(x["holds_until"] for x in limits if x["holds_until"] is not None) * users / peak
+    change = document("compare", shop, shop, *given(files), "--load", LOAD)
+    (scene,) = change["scenes"]
+    assert change["steps"] == []
+    # A usage file can say all that the load says but what goes from one part to another.
+    usage = tmp_path / "usage.json"
+    usage.write_text(json.dumps(evaluated["load"]["usage"]))
+    estimated = document("estimate", shop, *given(files), "--usage", usage)
+    assert _without_flows(estimated) == _without_flows(evaluated["estimate"])
+    (shop / ".stackweight").mkdir()
+    (shop / "load.yaml").rename(shop / ".stackweight" / "load")
+    scanned = document_of("scan", *given(files), "--json", "-C", shop)["after"]
+    assert Decimal(change["after"]["total_usd"]) == total
+    assert Decimal(scanned["total_usd"]) == total
+    assert scene["after"]["holds_users"] == pytest.approx(holds)
+    assert scanned["holds_users"] == pytest.approx(holds)

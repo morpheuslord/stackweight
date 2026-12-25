@@ -477,3 +477,15 @@ functions:
         files: {"mod/config.tftpl": "%{ for config_key, config_value in config }\nset ${config_key} = ${config_value}\n%{ endfor ~}\n"}
         result: "\nset foo = bar\n\nset key = value\n\nset x = y\n"
         derived: true
+  startswith:
+    cases:
+      - {expr: 'startswith("hello world", "hello")', result: true}
+      - {expr: 'startswith("hello world", "world")', result: false}
+  endswith:
+    cases:
+      - {expr: 'endswith("hello world", "world")', result: true}
+      - {expr: 'endswith("hello world", "hello")', result: false}
+  strcontains:
+    cases:
+      - {expr: 'strcontains("hello world", "wor")', result: true}
+      - {expr: 'strcontains("hello world", "wod")', result: false}
