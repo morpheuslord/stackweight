@@ -187,6 +187,7 @@ class RoutingResult(_Model):
             and ``api_request`` calls take at each resource that handles them, per
             ``(address, op)``: each action's rate times its ``latency_ms``, rounded up to
             whole milliseconds per call as serverless platforms bill them.
+        busy_ms: Each action's part of ``call_ms``.
         request_units: Request units per second at average load per ``(address, op)`` for
             ``db_read`` and ``db_write``, counted the way DynamoDB counts them from each
             relation's item size (``bytes_each`` or the default) and ``consistency``.
@@ -195,6 +196,8 @@ class RoutingResult(_Model):
         hops: The amount each relation moves from one end to the next, by operation and
             action, including where it enters from and leaves to ``internet``; the diagram's
             load flow draws these.
+        flow_bytes: Bytes per second at average load each action moves, per ``(source,
+            target)`` of the data flows; what a flow costs is divided among actions by it.
         diagnostics: Warnings found while routing.
         peak_factor: The peak factor used.
     """
@@ -207,11 +210,15 @@ class RoutingResult(_Model):
     request_units: PairDict[float] = {}
     call_bytes: PairDict[float] = {}
     call_ms: PairDict[float] = {}
+    busy_ms: PairDict[dict[str, float]] = {}
     hops: list[Hop] = []
+    flow_bytes: PairDict[dict[str, float]] = {}
     diagnostics: list[Diagnostic] = []
     peak_factor: float = 1.0
 
-    @field_serializer("demand", "op_rates", "request_units", "call_bytes", "call_ms")
+    @field_serializer(
+        "demand", "op_rates", "request_units", "call_bytes", "call_ms", "busy_ms", "flow_bytes"
+    )
     def _text_keys(self, value: Mapping[tuple[str, str], object]) -> dict[str, object]:
         return text_keys(value)
 
@@ -263,9 +270,12 @@ class _Routing:
         self.contrib: dict[tuple[str, str], dict[tuple[str, str, str], tuple[float, float]]] = {}
         self.op_rates: dict[tuple[str, str], dict[str, float]] = {}
         self.flows: dict[_FlowKey, float] = {}
+        self.flow_bytes: dict[tuple[str, str], dict[str, float]] = {}
+        self.action = ""  # the one being routed, which every flow found belongs to
         self.request_units: dict[tuple[str, str], float] = {}
         self.call_bytes: dict[tuple[str, str], float] = {}
         self.call_ms: dict[tuple[str, str], float] = {}
+        self.busy_ms: dict[tuple[str, str], dict[str, float]] = {}
         self.edges: set[tuple[str, str, str]] = set()
         self.hops: dict[tuple[str, str, str], dict[str, float]] = {}
         self.unserved: dict[tuple[str, int, str, Reason, str], float] = {}
@@ -304,6 +314,8 @@ class _Routing:
             return
         key = (source, target, via, assumed)
         self.flows[key] = self.flows.get(key, 0.0) + bytes_per_s
+        by_action = self.flow_bytes.setdefault((source, target), {})
+        by_action[self.action] = by_action.get(self.action, 0.0) + bytes_per_s
 
     def same_zone(self, source: str, target: str) -> bool:
         """Whether both ends are resources known to run in one and the same zone.
@@ -533,6 +545,7 @@ class Router:
         sources: Mapping[str, float],
     ) -> None:
         op = relation.op
+        state.action = action
         full = value
         value *= state.defs.factors.get(index, 1.0)
         carries = op in _FLOW_BYTE_OPS
@@ -559,6 +572,8 @@ class Router:
             if per_call_ms:
                 timed = value * fraction * per_call_ms
                 state.call_ms[slot] = state.call_ms.get(slot, 0.0) + timed
+                busy = state.busy_ms.setdefault(slot, {})
+                busy[action] = busy.get(action, 0.0) + timed
         for lost in walk.lost:
             state.lose(op, index, action, lost.reason, lost.target, full * lost.fraction)
         if relation.vias() and not carries and each is None and op != Operation.BYTES_STORED:
@@ -770,9 +785,11 @@ class Router:
             unserved=unserved,
             edges=edges,
             hops=hops,
+            flow_bytes={k: dict(sorted(v.items())) for k, v in sorted(state.flow_bytes.items())},
             request_units={k: v for k, v in sorted(state.request_units.items()) if v > 0},
             call_bytes={k: v for k, v in sorted(state.call_bytes.items()) if v > 0},
             call_ms={k: v for k, v in sorted(state.call_ms.items()) if v > 0},
+            busy_ms={k: dict(sorted(v.items())) for k, v in sorted(state.busy_ms.items())},
             diagnostics=state.diagnostics,
             peak_factor=peak_factor,
         )

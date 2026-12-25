@@ -80,7 +80,7 @@ def test_division_counts_every_hop(routed: RoutingResult) -> None:
 
 
 def test_division_costs_split_by_share(routed: RoutingResult) -> None:
-    m = division_costs(division_matrix(routed), {"aws_db_instance.main": Decimal("100")})
+    m = division_costs(division_matrix(routed), {"aws_db_instance.main": [(Decimal("100"), {})]})
     assert m.usd_per_month is not None
     col = m.resources.index("aws_db_instance.main")
     shares = {a: m.usd_per_month[i][col] for i, a in enumerate(m.actions)}
