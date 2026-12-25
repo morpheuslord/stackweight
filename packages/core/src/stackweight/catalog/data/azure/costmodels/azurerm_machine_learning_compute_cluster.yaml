@@ -1,0 +1,12 @@
+# azurerm_machine_learning_compute_cluster: the nodes while jobs run.
+type: azurerm_machine_learning_compute_cluster
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/machine-learning/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      nodes are billed as virtual machines of the same size while jobs run; give the hours as
+      an outside service

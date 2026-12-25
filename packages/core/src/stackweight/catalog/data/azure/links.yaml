@@ -1,0 +1,166 @@
+# Attributes a resource takes from another one it refers to.
+- type: azurerm_storage_share
+  attribute: account_replication_type
+  via: [storage_account_name, storage_account_id]
+  target: azurerm_storage_account
+  value: "attrs.account_replication_type"
+- type: azurerm_storage_share
+  attribute: account_tier
+  via: [storage_account_name, storage_account_id]
+  target: azurerm_storage_account
+  value: "attrs.account_tier"
+- type: azurerm_storage_queue
+  attribute: account_replication_type
+  via: [storage_account_name, storage_account_id]
+  target: azurerm_storage_account
+  value: "attrs.account_replication_type"
+- type: azurerm_storage_queue
+  attribute: account_tier
+  via: [storage_account_name, storage_account_id]
+  target: azurerm_storage_account
+  value: "attrs.account_tier"
+- type: azurerm_storage_table
+  attribute: account_replication_type
+  via: [storage_account_name, storage_account_id]
+  target: azurerm_storage_account
+  value: "attrs.account_replication_type"
+- type: azurerm_storage_table
+  attribute: account_tier
+  via: [storage_account_name, storage_account_id]
+  target: azurerm_storage_account
+  value: "attrs.account_tier"
+- type: azurerm_cosmosdb_sql_database
+  attribute: account_regions
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "size(attrs.geo_location)"
+- type: azurerm_cosmosdb_sql_database
+  attribute: account_multi_write
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_cosmosdb_sql_container
+  attribute: account_regions
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "size(attrs.geo_location)"
+- type: azurerm_cosmosdb_sql_container
+  attribute: account_multi_write
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_cosmosdb_mongo_database
+  attribute: account_regions
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "size(attrs.geo_location)"
+- type: azurerm_cosmosdb_mongo_database
+  attribute: account_multi_write
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_cosmosdb_mongo_collection
+  attribute: account_regions
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "size(attrs.geo_location)"
+- type: azurerm_cosmosdb_mongo_collection
+  attribute: account_multi_write
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_cosmosdb_cassandra_keyspace
+  attribute: account_regions
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "size(attrs.geo_location)"
+- type: azurerm_cosmosdb_cassandra_keyspace
+  attribute: account_multi_write
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_cosmosdb_cassandra_table
+  attribute: account_regions
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "size(attrs.geo_location)"
+- type: azurerm_cosmosdb_cassandra_table
+  attribute: account_multi_write
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_cosmosdb_gremlin_database
+  attribute: account_regions
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "size(attrs.geo_location)"
+- type: azurerm_cosmosdb_gremlin_database
+  attribute: account_multi_write
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_cosmosdb_gremlin_graph
+  attribute: account_regions
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "size(attrs.geo_location)"
+- type: azurerm_cosmosdb_gremlin_graph
+  attribute: account_multi_write
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_cosmosdb_table
+  attribute: account_regions
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "size(attrs.geo_location)"
+- type: azurerm_cosmosdb_table
+  attribute: account_multi_write
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_linux_function_app
+  attribute: plan_size
+  via: [service_plan_id]
+  target: azurerm_service_plan
+  value: "attrs.sku_name"
+- type: azurerm_linux_function_app
+  attribute: plan_size
+  via: [service_plan_id]
+  target: azurerm_app_service_plan
+  value: "attrs.sku[0].size"
+- type: azurerm_windows_function_app
+  attribute: plan_size
+  via: [service_plan_id]
+  target: azurerm_service_plan
+  value: "attrs.sku_name"
+- type: azurerm_windows_function_app
+  attribute: plan_size
+  via: [service_plan_id]
+  target: azurerm_app_service_plan
+  value: "attrs.sku[0].size"
+- type: azurerm_function_app
+  attribute: plan_size
+  via: [app_service_plan_id]
+  target: azurerm_service_plan
+  value: "attrs.sku_name"
+- type: azurerm_function_app
+  attribute: plan_size
+  via: [app_service_plan_id]
+  target: azurerm_app_service_plan
+  value: "attrs.sku[0].size"
+- type: azurerm_key_vault_key
+  attribute: vault_sku
+  via: [key_vault_id]
+  target: azurerm_key_vault
+  value: "attrs.sku_name"
+- type: azurerm_virtual_network_gateway_connection
+  attribute: gateway_sku
+  via: [virtual_network_gateway_id]
+  target: azurerm_virtual_network_gateway
+  value: "attrs.sku"
+- type: azurerm_cdn_endpoint
+  attribute: profile_sku
+  via: [profile_name]
+  target: azurerm_cdn_profile
+  value: "attrs.sku"

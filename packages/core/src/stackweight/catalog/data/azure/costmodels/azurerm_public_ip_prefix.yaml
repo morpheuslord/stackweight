@@ -1,0 +1,30 @@
+# azurerm_public_ip_prefix: hours of every address in the prefix, used or not.
+type: azurerm_public_ip_prefix
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/ip-addresses/
+tables:
+  addresses:
+    "21": 2048.0
+    "22": 1024.0
+    "23": 512.0
+    "24": 256.0
+    "25": 128.0
+    "26": 64.0
+    "27": 32.0
+    "28": 16.0
+    "29": 8.0
+    "30": 4.0
+    "31": 2.0
+components:
+  - id: address_hours
+    unit: hour
+    quantity: "730 * tables.addresses[string(int(has(attrs.prefix_length) ? attrs.prefix_length : 28.0))]"
+    when: "!(has(attrs.ip_version) && attrs.ip_version == 'IPv6')"
+    filters_checked: 2026-12-25
+    price:
+      service: Virtual Network
+      region: Global
+      filters:
+        productName: Public IP Prefix
+        meterName: Standard Static IP Addresses

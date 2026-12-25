@@ -1,0 +1,15 @@
+# azurerm_express_route_gateway: scale units of 2 Gbps in a virtual hub.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_express_route_gateway
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-wan/
+components:
+  - id: scale_unit_hours
+    unit: hour
+    quantity: "730 * attrs.scale_units"
+    price:
+      service: Virtual WAN
+      filters:
+        skuName: ExpressRoute Scale Unit

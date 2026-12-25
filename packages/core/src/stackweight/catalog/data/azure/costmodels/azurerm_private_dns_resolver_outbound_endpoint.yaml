@@ -1,0 +1,15 @@
+# azurerm_private_dns_resolver_outbound_endpoint: the monthly price of an outbound endpoint.
+type: azurerm_private_dns_resolver_outbound_endpoint
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/dns/
+components:
+  - id: endpoint
+    unit: endpoint-month
+    quantity: "1"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure DNS
+      region: global
+      filters:
+        meterName: Private Resolver Outbound Endpoint

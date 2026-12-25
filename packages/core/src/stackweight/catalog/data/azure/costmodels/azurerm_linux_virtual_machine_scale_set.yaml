@@ -1,22 +1,31 @@
-# azurerm_linux_virtual_machine_scale_set: pay-as-you-go hours for every instance. OS disks
-# are priced by the hidden-cost rule azure.managed_disk_os.
+# azurerm_linux_virtual_machine_scale_set: hours of every instance at the Linux rate.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
 type: azurerm_linux_virtual_machine_scale_set
 provider: azure
 derived_from_infracost: true
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/virtual-machine-scale-sets/linux/
   - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/
 components:
   - id: vm_hours
     unit: hour
     quantity: "730 * attrs.instances"
+    when: "!(has(attrs.priority) && attrs.priority == 'Spot')"
     price:
       service: Virtual Machines
-      unit: 1 Hour
+      unit: "1 Hour"
       filters:
         armSkuName: "${attrs.sku}"
         productName_not_contains: Windows
         skuName_not_contains: Spot
         meterName_not_contains: Low Priority
+  - id: spot_vm_hours
+    unit: hour
+    quantity: "730 * attrs.instances"
+    when: "has(attrs.priority) && attrs.priority == 'Spot'"
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.sku}"
+        productName_not_contains: Windows
+        skuName_contains: Spot

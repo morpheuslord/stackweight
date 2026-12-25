@@ -1,0 +1,13 @@
+# azurerm_cognitive_deployment: a model deployment bills by token, or by the hour for
+# provisioned units.
+type: azurerm_cognitive_deployment
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/cognitive-services/openai-service/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the price depends on the model and its tokens; add it as an outside service with your
+      price per request

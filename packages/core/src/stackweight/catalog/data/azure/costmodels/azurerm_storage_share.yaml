@@ -1,0 +1,54 @@
+# azurerm_storage_share: data kept in a standard share and its operations, or the size
+# provisioned for a premium share.
+type: azurerm_storage_share
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/storage/files/
+components:
+  - id: capacity
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "!((has(attrs.account_tier) && attrs.account_tier == 'Premium') || attrs.access_tier == 'Premium')"
+    filters_checked: 2026-12-25
+    price:
+      service: Storage
+      filters:
+        productName: Files v2
+        skuName: "${attrs.access_tier == 'Hot' ? 'Hot' : attrs.access_tier == 'Cool' ? 'Cool' : 'Standard'} ${attrs.account_replication_type == 'RAGRS' ? 'GRS' : attrs.account_replication_type == 'RAGZRS' ? 'GZRS' : attrs.account_replication_type}"
+        meterName: "${(attrs.access_tier in ['Hot', 'Cool'] ? attrs.access_tier + ' ' : '')}${attrs.account_replication_type == 'RAGRS' ? 'GRS' : attrs.account_replication_type == 'RAGZRS' ? 'GZRS' : attrs.account_replication_type} Data Stored"
+  - id: write_operations
+    unit: 10K operations
+    quantity: "usage.write_operations_per_month / 10000.0"
+    usage_keys: [write_operations_per_month]
+    when: "!((has(attrs.account_tier) && attrs.account_tier == 'Premium') || attrs.access_tier == 'Premium')"
+    filters_checked: 2026-12-25
+    price:
+      service: Storage
+      filters:
+        productName: Files v2
+        skuName: "${attrs.access_tier == 'Hot' ? 'Hot' : attrs.access_tier == 'Cool' ? 'Cool' : 'Standard'} ${attrs.account_replication_type == 'RAGRS' ? 'GRS' : attrs.account_replication_type == 'RAGZRS' ? 'GZRS' : attrs.account_replication_type}"
+        meterName: "${(attrs.access_tier in ['Hot', 'Cool'] ? attrs.access_tier + ' ' : '')}${attrs.account_replication_type == 'RAGRS' ? 'GRS' : attrs.account_replication_type == 'RAGZRS' ? 'GZRS' : attrs.account_replication_type} Write Operations"
+  - id: read_operations
+    unit: 10K operations
+    quantity: "usage.read_operations_per_month / 10000.0"
+    usage_keys: [read_operations_per_month]
+    when: "!((has(attrs.account_tier) && attrs.account_tier == 'Premium') || attrs.access_tier == 'Premium')"
+    filters_checked: 2026-12-25
+    price:
+      service: Storage
+      filters:
+        productName: Files v2
+        skuName: "${attrs.access_tier == 'Hot' ? 'Hot' : attrs.access_tier == 'Cool' ? 'Cool' : 'Standard'} ${attrs.account_replication_type == 'RAGRS' ? 'GRS' : attrs.account_replication_type == 'RAGZRS' ? 'GZRS' : attrs.account_replication_type}"
+        meterName: "${(attrs.access_tier in ['Hot', 'Cool'] ? attrs.access_tier + ' ' : '')}Read Operations"
+  - id: premium_provisioned
+    unit: GB-month
+    quantity: "attrs.quota"
+    when: "(has(attrs.account_tier) && attrs.account_tier == 'Premium') || attrs.access_tier == 'Premium'"
+    filters_checked: 2026-12-25
+    price:
+      service: Storage
+      filters:
+        productName: Premium Files
+        meterName: "Premium ${attrs.account_replication_type == 'RAGRS' ? 'GRS' : attrs.account_replication_type == 'RAGZRS' ? 'GZRS' : attrs.account_replication_type} Provisioned"

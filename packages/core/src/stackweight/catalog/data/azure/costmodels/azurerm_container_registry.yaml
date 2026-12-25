@@ -1,0 +1,33 @@
+# azurerm_container_registry: the registry by tier and day, further replicas of a Premium one,
+# and storage beyond what the tier includes (10, 100 or 500 GB).
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_container_registry
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/container-registry/
+tables:
+  included_gb:
+    "Basic": 10.0
+    "Standard": 100.0
+    "Premium": 500.0
+components:
+  - id: registry_days
+    unit: day
+    quantity: "730.0 / 24.0 * (1.0 + (has(attrs.georeplications) ? size(attrs.georeplications) : 0.0))"
+    price:
+      service: Container Registry
+      filters:
+        productName: Container Registry
+        meterName: "${attrs.sku} Registry Unit"
+  - id: extra_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes > tables.included_gb[attrs.sku] ? usage.stored_bytes / unit_bytes - tables.included_gb[attrs.sku] : 0.0"
+    usage_keys: [stored_bytes]
+    skip_without_usage: true
+    price:
+      service: Container Registry
+      filters:
+        productName: Container Registry
+        meterName: Data Stored

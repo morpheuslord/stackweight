@@ -1,8 +1,6 @@
-# azurerm_lb: Standard load balancers charge hourly for the first five rules and per GB
-# processed. Rules beyond five (azurerm_lb_rule) are not counted here. Basic load balancers
-# have no charge.
+# azurerm_lb: a Standard load balancer: the first five rules by the hour and data processed.
+# More rules are priced by the hidden-cost rule azure.lb_overage_rules. A Basic one is free.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
 type: azurerm_lb
 provider: azure
 derived_from_infracost: true
@@ -13,17 +11,43 @@ components:
     unit: hour
     quantity: "730"
     when: "attrs.sku == 'Standard'"
+    filters_checked: 2026-12-25
     price:
       service: Load Balancer
+      region: Global
       filters:
-        meterName: Standard Included LB Rules and Outbound Rules
+        meterName: "${has(attrs.sku_tier) && attrs.sku_tier == 'Global' ? 'Global' : 'Standard'} Included LB Rules and Outbound Rules"
   - id: data_processed
     unit: GB
     unit_bytes: 1073741824
     quantity: "usage.bytes_processed_per_month / unit_bytes"
     usage_keys: [bytes_processed_per_month]
-    when: "attrs.sku == 'Standard'"
+    when: "attrs.sku == 'Standard' && !(has(attrs.sku_tier) && attrs.sku_tier == 'Global')"
+    filters_checked: 2026-12-25
     price:
       service: Load Balancer
+      region: Global
       filters:
-        meterName: Standard Data Processed
+        meterName: "${has(attrs.sku_tier) && attrs.sku_tier == 'Global' ? 'Global' : 'Standard'} Data Processed"
+  - id: gateway_hours
+    unit: hour
+    quantity: "730"
+    when: "attrs.sku == 'Gateway'"
+    filters_checked: 2026-12-25
+    price:
+      service: Load Balancer
+      region: Global
+      filters:
+        meterName: Gateway
+  - id: gateway_data
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    when: "attrs.sku == 'Gateway'"
+    filters_checked: 2026-12-25
+    price:
+      service: Load Balancer
+      region: Global
+      filters:
+        meterName: Gateway Data Processed

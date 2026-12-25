@@ -1,0 +1,32 @@
+# azurerm_hdinsight_hadoop_cluster: two head nodes, the worker nodes and three ZooKeeper nodes.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_hdinsight_hadoop_cluster
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/hdinsight/
+components:
+  - id: head_node_hours
+    unit: hour
+    quantity: "730 * 2.0"
+    price:
+      service: HDInsight
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.roles[0].head_node[0].vm_size}"
+  - id: worker_node_hours
+    unit: hour
+    quantity: "730 * attrs.roles[0].worker_node[0].target_instance_count"
+    price:
+      service: HDInsight
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.roles[0].worker_node[0].vm_size}"
+  - id: zookeeper_node_hours
+    unit: hour
+    quantity: "730 * 3.0"
+    price:
+      service: HDInsight
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.roles[0].zookeeper_node[0].vm_size}"

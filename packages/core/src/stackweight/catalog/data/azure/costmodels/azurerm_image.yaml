@@ -1,0 +1,16 @@
+# azurerm_image: the snapshot data a managed image keeps.
+type: azurerm_image
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/managed-disks/
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    price:
+      service: Storage
+      filters:
+        productName: Standard HDD Managed Disks
+        meterName: "${has(attrs.zone_resilient) && attrs.zone_resilient ? 'ZRS' : 'LRS'} Snapshots"

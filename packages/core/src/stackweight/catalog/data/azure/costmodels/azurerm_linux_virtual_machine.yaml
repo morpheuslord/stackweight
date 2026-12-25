@@ -1,7 +1,7 @@
-# azurerm_linux_virtual_machine: pay-as-you-go hours for the VM size. The OS disk is priced by
-# the hidden-cost rule azure.managed_disk_os.
+# azurerm_linux_virtual_machine: hours of the virtual machine at the Linux rate, or at the
+# current Spot rate, which changes. The OS disk is priced by the hidden-cost rule
+# azure.managed_disk_os.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
 type: azurerm_linux_virtual_machine
 provider: azure
 derived_from_infracost: true
@@ -11,11 +11,23 @@ components:
   - id: vm_hours
     unit: hour
     quantity: "730"
+    when: "!(has(attrs.priority) && attrs.priority == 'Spot')"
     price:
       service: Virtual Machines
-      unit: 1 Hour
+      unit: "1 Hour"
       filters:
         armSkuName: "${attrs.size}"
         productName_not_contains: Windows
         skuName_not_contains: Spot
         meterName_not_contains: Low Priority
+  - id: spot_vm_hours
+    unit: hour
+    quantity: "730"
+    when: "has(attrs.priority) && attrs.priority == 'Spot'"
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.size}"
+        productName_not_contains: Windows
+        skuName_contains: Spot

@@ -1,0 +1,22 @@
+# azurerm_monitor_action_group: messages sent; email is free up to 1,000 a month and each
+# message costs little after that. Text messages and calls cost by country.
+type: azurerm_monitor_action_group
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/monitor/
+components:
+  - id: emails
+    unit: email
+    quantity: "usage.emails_per_month"
+    usage_keys: [emails_per_month]
+    skip_without_usage: true
+    price:
+      service: Azure Monitor
+      filters:
+        skuName: Emails
+gaps:
+  - id: text_messages
+    when: "has(attrs.sms_receiver) || has(attrs.voice_receiver)"
+    reason: >-
+      text messages and calls are billed by country; add the number you expect as an outside
+      service with the price from the Azure Monitor page

@@ -1,0 +1,13 @@
+# azurerm_app_service_environment_v3: an environment with no plan in it pays for one I1v2
+# instance; the plans in it carry the rest.
+type: azurerm_app_service_environment_v3
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/app-service/
+components: []
+gaps:
+  - id: empty_environment
+    when: "true"
+    reason: >-
+      the App Service plans in the environment (I1v2 and up) carry its price; an empty one is
+      billed as one I1v2 Windows instance

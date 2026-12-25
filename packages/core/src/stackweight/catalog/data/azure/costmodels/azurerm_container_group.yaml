@@ -1,0 +1,28 @@
+# azurerm_container_group: vCPU and memory of every container in the group while it runs.
+type: azurerm_container_group
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/container-instances/
+components:
+  - id: vcpu_hours
+    unit: hour
+    quantity: "730 * double(attrs.container[0].cpu)"
+    price:
+      service: Container Instances
+      filters:
+        productName: Container Instances
+        meterName: "Standard${false ? ' Windows Software' : ''} vCPU Duration"
+  - id: memory_hours
+    unit: hour
+    quantity: "730 * double(attrs.container[0].memory)"
+    price:
+      service: Container Instances
+      filters:
+        productName: Container Instances
+        meterName: Standard Memory Duration
+gaps:
+  - id: more_containers
+    when: "size(attrs.container) > 1"
+    reason: >-
+      only the first container of the group is counted; add the CPU and memory of the others
+      as an outside service

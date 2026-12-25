@@ -1,0 +1,32 @@
+# azurerm_application_insights: telemetry taken in and kept beyond the 90 days that are
+# included; it goes to a Log Analytics workspace and costs the same there.
+type: azurerm_application_insights
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/monitor/
+components:
+  - id: ingestion
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
+    usage_keys: [log_bytes_ingested_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: Log Analytics
+      filters:
+        productName: Log Analytics
+        skuName: Analytics Logs
+        meterName: Analytics Logs Data Ingestion
+  - id: retention
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.retained_bytes / unit_bytes"
+    usage_keys: [retained_bytes]
+    when: "has(attrs.retention_in_days) && attrs.retention_in_days > 90"
+    filters_checked: 2026-12-25
+    price:
+      service: Log Analytics
+      filters:
+        productName: Log Analytics
+        skuName: Analytics Logs
+        meterName: Analytics Logs Data Retention

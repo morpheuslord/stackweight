@@ -1,7 +1,5 @@
-# azurerm_key_vault: operations, billed per 10,000. HSM-protected keys in Premium vaults also
-# have a monthly fee per key, which is not covered.
+# azurerm_key_vault: operations on keys, secrets and certificates.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
 type: azurerm_key_vault
 provider: azure
 derived_from_infracost: true
@@ -12,8 +10,10 @@ components:
     unit: 10K operations
     quantity: "usage.operations_per_month / 10000.0"
     usage_keys: [operations_per_month]
+    filters_checked: 2026-12-25
     price:
       service: Key Vault
       filters:
+        productName: Key Vault
         skuName: "${attrs.sku_name == 'premium' ? 'Premium' : 'Standard'}"
         meterName: Operations

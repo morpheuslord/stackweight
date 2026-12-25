@@ -1,0 +1,17 @@
+# azurerm_iothub_dps: provisioning operations.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_iothub_dps
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/iot-hub/
+components:
+  - id: operations
+    unit: 1000 operations
+    quantity: "usage.requests_per_month / 1000.0"
+    usage_keys: [requests_per_month]
+    price:
+      service: IoT Hub
+      filters:
+        skuName: S1
+        meterName_suffix: Operations

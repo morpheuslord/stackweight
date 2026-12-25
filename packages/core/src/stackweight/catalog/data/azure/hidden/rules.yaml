@@ -3,7 +3,7 @@
   title: Public IP addresses
   provider: azure
   scope: resource
-  applies_to: [azurerm_kubernetes_cluster, azurerm_linux_virtual_machine_scale_set]
+  applies_to: [azurerm_kubernetes_cluster, azurerm_linux_virtual_machine_scale_set, azurerm_windows_virtual_machine_scale_set]
   when: "true"
   components:
     - id: aks_outbound_address
@@ -12,15 +12,17 @@
       when: "resource.type == 'azurerm_kubernetes_cluster' && !(has(resource.attrs.network_profile) && size(resource.attrs.network_profile) > 0 && has(resource.attrs.network_profile[0].outbound_type) && resource.attrs.network_profile[0].outbound_type != 'loadBalancer')"
       price:
         service: Virtual Network
+        region: Global
         filters:
           productName: IP Addresses
           meterName: Standard IPv4 Static Public IP
     - id: scale_set_instance_addresses
       unit: hour
       quantity: "730 * resource.attrs.instances"
-      when: "resource.type == 'azurerm_linux_virtual_machine_scale_set' && resource.attrs.network_interface.exists(n, has(n.ip_configuration) && n.ip_configuration.exists(i, has(i.public_ip_address)))"
+      when: "resource.type.endsWith('_scale_set') && has(resource.attrs.network_interface) && resource.attrs.network_interface.exists(n, has(n.ip_configuration) && n.ip_configuration.exists(i, has(i.public_ip_address)))"
       price:
         service: Virtual Network
+        region: Global
         filters:
           productName: IP Addresses
           meterName: Standard IPv4 Static Public IP
@@ -95,18 +97,42 @@
   title: OS managed disks
   provider: azure
   scope: resource
-  applies_to: [azurerm_linux_virtual_machine, azurerm_windows_virtual_machine, azurerm_linux_virtual_machine_scale_set]
-  when: "true"
+  applies_to: [azurerm_linux_virtual_machine, azurerm_windows_virtual_machine, azurerm_linux_virtual_machine_scale_set, azurerm_windows_virtual_machine_scale_set]
+  when: "has(resource.attrs.os_disk) && !has(resource.attrs.os_disk[0].diff_disk_settings)"
   components:
     - id: os_disk_months
       unit: disk-month
-      quantity: "resource.type == 'azurerm_linux_virtual_machine_scale_set' ? resource.attrs.instances : 1"
+      quantity: "resource.type.endsWith('_scale_set') ? double(resource.attrs.instances) : 1.0"
+      filters_checked: 2026-12-25
       price:
         service: Storage
         filters:
-          productName: "${resource.attrs.os_disk[0].storage_account_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : (resource.attrs.os_disk[0].storage_account_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks')}"
-          skuName: "${(resource.attrs.os_disk[0].storage_account_type.startsWith('Premium') ? 'P' : (resource.attrs.os_disk[0].storage_account_type.startsWith('StandardSSD') ? 'E' : 'S')) + (resource.attrs.os_disk[0].disk_size_gb <= 4 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '1' : resource.attrs.os_disk[0].disk_size_gb <= 8 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '2' : resource.attrs.os_disk[0].disk_size_gb <= 16 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '3' : resource.attrs.os_disk[0].disk_size_gb <= 32 ? '4' : resource.attrs.os_disk[0].disk_size_gb <= 64 ? '6' : resource.attrs.os_disk[0].disk_size_gb <= 128 ? '10' : resource.attrs.os_disk[0].disk_size_gb <= 256 ? '15' : resource.attrs.os_disk[0].disk_size_gb <= 512 ? '20' : resource.attrs.os_disk[0].disk_size_gb <= 1024 ? '30' : resource.attrs.os_disk[0].disk_size_gb <= 2048 ? '40' : resource.attrs.os_disk[0].disk_size_gb <= 4096 ? '50' : resource.attrs.os_disk[0].disk_size_gb <= 8192 ? '60' : resource.attrs.os_disk[0].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (resource.attrs.os_disk[0].storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS')}"
+          productName: "${resource.attrs.os_disk[0].storage_account_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : resource.attrs.os_disk[0].storage_account_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}"
+          meterName: "${(resource.attrs.os_disk[0].storage_account_type.startsWith('Premium') ? 'P' : resource.attrs.os_disk[0].storage_account_type.startsWith('StandardSSD') ? 'E' : 'S') + (resource.attrs.os_disk[0].disk_size_gb <= 4 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '1' : resource.attrs.os_disk[0].disk_size_gb <= 8 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '2' : resource.attrs.os_disk[0].disk_size_gb <= 16 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '3' : resource.attrs.os_disk[0].disk_size_gb <= 32 ? '4' : resource.attrs.os_disk[0].disk_size_gb <= 64 ? '6' : resource.attrs.os_disk[0].disk_size_gb <= 128 ? '10' : resource.attrs.os_disk[0].disk_size_gb <= 256 ? '15' : resource.attrs.os_disk[0].disk_size_gb <= 512 ? '20' : resource.attrs.os_disk[0].disk_size_gb <= 1024 ? '30' : resource.attrs.os_disk[0].disk_size_gb <= 2048 ? '40' : resource.attrs.os_disk[0].disk_size_gb <= 4096 ? '50' : resource.attrs.os_disk[0].disk_size_gb <= 8192 ? '60' : resource.attrs.os_disk[0].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (resource.attrs.os_disk[0].storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}"
   explanation: >-
     Every virtual machine and scale set instance has a managed OS disk, billed at the size
-    tier that holds it, even when the code declares no azurerm_managed_disk.
+    tier that holds it, even when the code declares no azurerm_managed_disk. A disk kept on
+    the host itself (diff_disk_settings) is free.
   reference: https://azure.microsoft.com/en-us/pricing/details/managed-disks/
+- id: azure.lb_overage_rules
+  title: Load balancer rules beyond the first five
+  provider: azure
+  scope: resource
+  applies_to: [azurerm_lb_rule, azurerm_lb_outbound_rule]
+  when: "true"
+  components:
+    - id: overage_rule_hours
+      unit: hour
+      quantity: "usage.rules_beyond_included * 730"
+      usage_keys: [rules_beyond_included]
+      skip_without_usage: true
+      filters_checked: 2026-12-25
+      price:
+        service: Load Balancer
+        region: Global
+        filters:
+          meterName: Standard Overage LB Rules and Outbound Rules
+  explanation: >-
+    A Standard load balancer includes five load balancing and outbound rules in its hourly
+    price. Each further rule is charged by the hour.
+  reference: https://azure.microsoft.com/en-us/pricing/details/load-balancer/

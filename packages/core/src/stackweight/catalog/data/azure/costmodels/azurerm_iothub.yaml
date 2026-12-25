@@ -1,0 +1,17 @@
+# azurerm_iothub: hub units by size.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_iothub
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/iot-hub/
+components:
+  - id: units
+    unit: unit-month
+    quantity: "attrs.sku[0].capacity"
+    when: "attrs.sku[0].name != 'F1'"
+    price:
+      service: IoT Hub
+      filters:
+        skuName: "${attrs.sku[0].name}"
+        meterName_suffix: Unit

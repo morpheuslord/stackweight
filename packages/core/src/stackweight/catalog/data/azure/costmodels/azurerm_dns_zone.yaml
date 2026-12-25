@@ -1,0 +1,25 @@
+# azurerm_dns_zone: the zone and the queries it answers.
+type: azurerm_dns_zone
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/dns/
+components:
+  - id: zone_months
+    unit: zone-month
+    quantity: "1"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure DNS
+      region: global
+      filters:
+        meterName: Public Zone
+  - id: queries
+    unit: million queries
+    quantity: "usage.queries_per_month / 1000000.0"
+    usage_keys: [queries_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: Azure DNS
+      region: global
+      filters:
+        meterName: Public Queries

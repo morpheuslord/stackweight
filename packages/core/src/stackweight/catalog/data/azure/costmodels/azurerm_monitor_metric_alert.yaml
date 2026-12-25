@@ -1,0 +1,16 @@
+# azurerm_monitor_metric_alert: the metrics the rule watches; the first ten of an account are
+# free.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_monitor_metric_alert
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/monitor/
+components:
+  - id: watched_metrics
+    unit: metric-month
+    quantity: "(has(attrs.scopes) ? size(attrs.scopes) : 1) * (has(attrs.criteria) ? size(attrs.criteria) : 1)"
+    price:
+      service: Azure Monitor
+      filters:
+        meterName: Alerts Metric Monitored

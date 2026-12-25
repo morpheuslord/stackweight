@@ -1,0 +1,22 @@
+# azurerm_kubernetes_automatic_cluster: the hosted control plane of an Automatic cluster. Each
+# vCPU of its nodes adds a fee on top of the virtual machine.
+type: azurerm_kubernetes_automatic_cluster
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/kubernetes-service/
+components:
+  - id: control_plane_hours
+    unit: hour
+    quantity: "730"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure Kubernetes Service
+      filters:
+        productName: Azure Kubernetes Service - Automatic
+        meterName: Automatic Hosted Control Plane
+gaps:
+  - id: nodes
+    when: "true"
+    reason: >-
+      the cluster picks its own nodes; describe the usual ones as
+      azurerm_linux_virtual_machine

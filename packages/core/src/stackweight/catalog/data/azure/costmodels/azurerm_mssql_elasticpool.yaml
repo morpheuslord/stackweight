@@ -1,0 +1,91 @@
+# azurerm_mssql_elasticpool: compute shared by the databases of the pool, the licence and
+# storage.
+type: azurerm_mssql_elasticpool
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/azure-sql-database/elastic/
+components:
+  - id: dtu_days
+    unit: day
+    quantity: "730.0 / 24.0"
+    when: "attrs.sku[0].tier in ['Basic', 'Standard', 'Premium']"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      filters:
+        productName: "SQL Database Elastic Pool - ${attrs.sku[0].tier}"
+        skuName: "${string(int(attrs.sku[0].capacity))} DTU Pack"
+        meterName: eDTUs
+  - id: general_purpose_vcores
+    unit: hour
+    quantity: "730 * attrs.sku[0].capacity"
+    when: "attrs.sku[0].name.startsWith('GP_Gen5')"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      filters:
+        productName: SQL Database Single/Elastic Pool General Purpose - Compute Gen5
+        skuName: "1 vCore"
+        meterName: vCore
+  - id: business_critical_vcores
+    unit: hour
+    quantity: "730 * attrs.sku[0].capacity"
+    when: "attrs.sku[0].name.startsWith('BC_Gen5')"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      filters:
+        productName: SQL Database Single/Elastic Pool Business Critical - Compute Gen5
+        skuName: "1 vCore"
+        meterName: vCore
+  - id: hyperscale_vcores
+    unit: hour
+    quantity: "730 * attrs.sku[0].capacity"
+    when: "attrs.sku[0].name.startsWith('HS_Gen5')"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      filters:
+        productName: SQL Database SingleDB/Elastic Pool Hyperscale - Compute Gen5
+        skuName: "1 vCore"
+        meterName: vCore
+  - id: general_purpose_licence
+    unit: hour
+    quantity: "730 * attrs.sku[0].capacity"
+    when: "attrs.sku[0].name.startsWith('GP_Gen5') && !(has(attrs.license_type) && attrs.license_type == 'BasePrice')"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      region: Global
+      filters:
+        productName: SQL Database Single/Elastic Pool General Purpose - SQL License
+  - id: business_critical_licence
+    unit: hour
+    quantity: "730 * attrs.sku[0].capacity"
+    when: "attrs.sku[0].name.startsWith('BC_Gen5') && !(has(attrs.license_type) && attrs.license_type == 'BasePrice')"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      region: Global
+      filters:
+        productName: SQL Database Single/Elastic Pool Business Critical - SQL License
+  - id: general_purpose_storage
+    unit: GB-month
+    quantity: "(has(attrs.max_size_gb) ? double(attrs.max_size_gb) : 32.0)"
+    when: "attrs.sku[0].tier == 'GeneralPurpose'"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      filters:
+        productName: SQL Database Single/Elastic Pool General Purpose - Storage
+        meterName: General Purpose Data Stored
+  - id: business_critical_storage
+    unit: GB-month
+    quantity: "(has(attrs.max_size_gb) ? double(attrs.max_size_gb) : 32.0)"
+    when: "attrs.sku[0].tier == 'BusinessCritical'"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      filters:
+        productName: SQL Database Single/Elastic Pool Business Critical - Storage
+        meterName: Business Critical Data Stored

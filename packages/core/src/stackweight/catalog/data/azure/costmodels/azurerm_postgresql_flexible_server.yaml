@@ -1,38 +1,105 @@
-# azurerm_postgresql_flexible_server: compute hours (per vCore for General Purpose and Memory
-# Optimized, per size for Burstable) and provisioned storage. High availability doubles
-# compute and storage for the standby; the expansion rules draw the standby without pricing it.
+# azurerm_postgresql_flexible_server: compute by series and vCores, twice when high availability
+# adds a standby, storage and extra backups. Community versions past their end pay extended
+# support.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
 type: azurerm_postgresql_flexible_server
 provider: azure
 derived_from_infracost: true
 references:
   - https://azure.microsoft.com/en-us/pricing/details/postgresql/flexible-server/
   - https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/concepts-compute
+tables:
+  series:
+    "Dsv3": "Flexible Server General Purpose Dsv3 Series Compute"
+    "Ddsv4": "Flexible Server General Purpose Ddsv4 Series Compute"
+    "Ddsv5": "Flexible Server General Purpose Ddsv5 Series Compute"
+    "Dadsv5": "Flexible Server General Purpose Dadsv5 Series Compute"
+    "Dsv6": "Flexible Server General Purpose Dsv6 Series Compute"
+    "Ddsv6": "Flexible Server General Purpose Ddsv6 Series Compute"
+    "Dasv6": "Flexible Server General Purpose Dasv6 Series Compute"
+    "Dadsv6": "Flexible Server General Purpose Dadsv6 Series Compute"
+    "Esv3": "Flexible Server Memory Optimized Esv3 Series Compute"
+    "Edsv4": "Flexible Server Memory Optimized Edsv4 Series Compute"
+    "Edsv5": "Flexible Server Memory Optimized Edsv5 Series Compute"
+    "Eadsv5": "Flexible Server Memory Optimized Eadsv5 Series Compute"
+    "Esv6": "Flexible Server Memory Optimized Esv6 Series Compute"
+    "Edsv6": "Flexible Server Memory Optimized Edsv6 Series Compute"
+    "Easv6": "Flexible Server Memory Optimized Easv6 Series Compute"
+    "Eadsv6": "Flexible Server Memory Optimized Eadsv6 Series Compute"
+    "Dsv5": "Flex Serv General Purpose Dsv5 Ser Comp"
+    "Dasv5": "Flex Serv General Purpose Dasv5 Ser Comp"
+    "Esv5": "Flex Serv Memory Optimized Esv5 Ser Comp"
+    "Easv5": "Flex Serv Memory Opt Easv5 Ser Comp"
+    "Dsv7": "Flex Serv General Purpose Dsv7 Ser Comp"
+    "Dasv7": "Flex Serv General Purpose Dasv7 Ser Comp"
+    "Esv7": "Flex Serv Memory Optimized Esv7 Ser Comp"
+    "Easv7": "Flex Serv Memory Opt Easv7 Ser Comp"
 components:
   - id: vcore_hours
-    unit: vCore-hour
-    quantity: "730 * (attrs.sku_name.matches('_[DE]2[a-z]+_v[0-9]+$') ? 2 : attrs.sku_name.matches('_[DE]4[a-z]+_v[0-9]+$') ? 4 : attrs.sku_name.matches('_[DE]8[a-z]+_v[0-9]+$') ? 8 : attrs.sku_name.matches('_[DE]16[a-z]+_v[0-9]+$') ? 16 : attrs.sku_name.matches('_[DE]20[a-z]+_v[0-9]+$') ? 20 : attrs.sku_name.matches('_[DE]32[a-z]+_v[0-9]+$') ? 32 : attrs.sku_name.matches('_[DE]48[a-z]+_v[0-9]+$') ? 48 : attrs.sku_name.matches('_[DE]64[a-z]+_v[0-9]+$') ? 64 : attrs.sku_name.matches('_[DE]96[a-z]+_v[0-9]+$') ? 96 : double(attrs.sku_name)) * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2 : 1)"
+    unit: hour
+    quantity: "730 * double(attrs.sku_name.capture('Standard_[DE]([0-9]+)')) * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
     when: "attrs.sku_name.startsWith('GP_') || attrs.sku_name.startsWith('MO_')"
+    filters_checked: 2026-12-25
     price:
       service: Azure Database for PostgreSQL
       filters:
-        productName: "Azure Database for PostgreSQL Flexible Server ${attrs.sku_name.startsWith('GP_') ? 'General Purpose' : 'Memory Optimized'} ${attrs.sku_name.matches('_D[0-9]+ds_v4$') ? 'Ddsv4' : (attrs.sku_name.matches('_D[0-9]+ds_v5$') ? 'Ddsv5' : (attrs.sku_name.matches('_D[0-9]+s_v3$') ? 'Dsv3' : (attrs.sku_name.matches('_E[0-9]+ds_v4$') ? 'Edsv4' : (attrs.sku_name.matches('_E[0-9]+ds_v5$') ? 'Edsv5' : (attrs.sku_name.matches('_E[0-9]+s_v3$') ? 'Esv3' : 'unsupported series')))))} Series Compute"
-        meterName: vCore
+        productName: "Azure Database for PostgreSQL ${tables.series[attrs.sku_name.capture('Standard_([DE])[0-9]') + attrs.sku_name.capture('Standard_[DE][0-9]+([a-z]+)') + attrs.sku_name.capture('_(v[0-9]+)$')]}"
+        skuName: "1 vCore"
   - id: burstable_hours
     unit: hour
-    quantity: "730 * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2 : 1)"
-    when: "attrs.sku_name.startsWith('B_')"
+    quantity: "730 * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
+    when: "attrs.sku_name.startsWith('B_') && !attrs.sku_name.matches('_v2$')"
+    filters_checked: 2026-12-25
     price:
       service: Azure Database for PostgreSQL
       filters:
         productName: Azure Database for PostgreSQL Flexible Server Burstable BS Series Compute
-        meterName: "${attrs.sku_name == 'B_Standard_B1ms' ? 'B1MS' : attrs.sku_name == 'B_Standard_B2s' ? 'B2S' : attrs.sku_name == 'B_Standard_B2ms' ? 'B2MS' : attrs.sku_name == 'B_Standard_B4ms' ? 'B4MS' : attrs.sku_name == 'B_Standard_B8ms' ? 'B8MS' : attrs.sku_name == 'B_Standard_B12ms' ? 'B12MS' : attrs.sku_name == 'B_Standard_B16ms' ? 'B16MS' : attrs.sku_name == 'B_Standard_B20ms' ? 'B20MS' : 'unsupported size'}"
+        skuName_isuffix: "${attrs.sku_name.part('_', -1)}"
   - id: storage
     unit: GB-month
-    quantity: "attrs.storage_mb / 1024.0 * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2 : 1)"
+    quantity: "attrs.storage_mb / 1024.0 * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
+    when: "!(has(attrs.storage_type) && attrs.storage_type == 'PremiumV2_LRS')"
+    filters_checked: 2026-12-25
     price:
       service: Azure Database for PostgreSQL
       filters:
-        productName: Az DB for PostgreSQL Flexible Server Storage
+        productName: Azure Database for PostgreSQL Flex Server Storage
         meterName: Storage Data Stored
+  - id: premium_v2_storage
+    unit: GiB-month
+    quantity: "attrs.storage_mb / 1024.0 * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
+    when: "has(attrs.storage_type) && attrs.storage_type == 'PremiumV2_LRS'"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure Database for PostgreSQL
+      filters:
+        productName: Azure Database for PostgreSQL Flex Server Storage
+        meterName: Premium SSD v2 Storage Data Stored
+  - id: backup_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: Azure Database for PostgreSQL
+      filters:
+        productName: Azure Database for PostgreSQL Flexible Server Backup Storage
+        meterName: Backup Storage LRS Data Stored
+  - id: extended_support
+    unit: hour
+    quantity: "730 * double(attrs.sku_name.capture('Standard_[DE]([0-9]+)')) * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
+    when: "has(attrs.version) && attrs.version in ['11', '12', '13'] && !attrs.sku_name.startsWith('B_')"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure Database for PostgreSQL
+      filters:
+        productName: Azure Database for Postgres Extended Support
+        meterName: Extended Support vCore
+gaps:
+  - id: burstable_v2
+    when: "attrs.sku_name.startsWith('B_') && attrs.sku_name.matches('_v2$')"
+    reason: >-
+      the second burstable series is not priced so far; add it as an outside service with the
+      price from the PostgreSQL page

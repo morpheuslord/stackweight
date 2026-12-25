@@ -1,7 +1,6 @@
-# azurerm_synapse_sql_pool: hours of a dedicated SQL pool. It is billed while it runs; a pool
-# paused part of the month needs running_hours_per_month.
+# azurerm_synapse_sql_pool: the pool by its data warehouse units, all month unless running hours
+# are given.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
 type: azurerm_synapse_sql_pool
 provider: azure
 derived_from_infracost: true
@@ -12,8 +11,21 @@ components:
     unit: hour
     quantity: "has(usage.running_hours_per_month) ? usage.running_hours_per_month : 730.0"
     optional_usage_keys: [running_hours_per_month]
+    filters_checked: 2026-12-25
     price:
       service: Azure Synapse Analytics
       filters:
-        productName_contains: Dedicated SQL Pool
+        productName: Azure Synapse Analytics Dedicated SQL Pool
         skuName: "${attrs.sku_name}"
+  - id: storage
+    unit: TB-month
+    unit_bytes: 1099511627776
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: Azure Synapse Analytics
+      filters:
+        productName: Azure Synapse Analytics SQL Provisioned Storage
+        meterName: Standard Data Stored

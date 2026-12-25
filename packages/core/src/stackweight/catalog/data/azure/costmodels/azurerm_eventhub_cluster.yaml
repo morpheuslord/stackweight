@@ -1,0 +1,14 @@
+# azurerm_eventhub_cluster: a dedicated cluster by its capacity units.
+type: azurerm_eventhub_cluster
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/event-hubs/
+components:
+  - id: capacity_units
+    unit: hour
+    quantity: "730 * double(attrs.sku_name.part('_', -1))"
+    filters_checked: 2026-12-25
+    price:
+      service: Event Hubs
+      filters:
+        meterName: Dedicated Capacity Unit

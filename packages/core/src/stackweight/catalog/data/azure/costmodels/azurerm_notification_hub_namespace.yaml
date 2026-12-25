@@ -1,0 +1,17 @@
+# azurerm_notification_hub_namespace: the monthly price by tier.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_notification_hub_namespace
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/notification-hubs/
+components:
+  - id: unit
+    unit: month
+    quantity: "1"
+    when: "attrs.sku_name != 'Free'"
+    price:
+      service: Notification Hubs
+      filters:
+        productName: Notification Hubs
+        meterName: "${attrs.sku_name} Unit"

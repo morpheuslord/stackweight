@@ -1,0 +1,30 @@
+# azurerm_windows_function_app: executions and their GB-seconds on a consumption plan. On any
+# other plan the plan carries the cost. Azure bills at least 100 ms and 128 MB for each
+# execution, in steps of 128 MB.
+type: azurerm_windows_function_app
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/functions/
+components:
+  - id: executions
+    unit: 10 executions
+    quantity: "usage.executions_per_month / 10.0"
+    usage_keys: [executions_per_month]
+    when: "!has(attrs.plan_size) || attrs.plan_size == 'Y1'"
+    filters_checked: 2026-12-25
+    price:
+      service: Functions
+      filters:
+        productName: Functions
+        meterName: Standard Total Executions
+  - id: execution_time
+    unit: GB-second
+    quantity: "usage.executions_per_month * (usage.avg_duration_ms < 100.0 ? 100.0 : usage.avg_duration_ms) / 1000.0 * (usage.memory_gib < 0.125 ? 0.125 : usage.memory_gib)"
+    usage_keys: [executions_per_month, avg_duration_ms, memory_gib]
+    when: "!has(attrs.plan_size) || attrs.plan_size == 'Y1'"
+    filters_checked: 2026-12-25
+    price:
+      service: Functions
+      filters:
+        productName: Functions
+        meterName: Standard Execution Time

@@ -1,0 +1,15 @@
+# azurerm_key_vault_managed_hardware_security_module: HSM pool hours.
+type: azurerm_key_vault_managed_hardware_security_module
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/key-vault/
+components:
+  - id: pool_hours
+    unit: hour
+    quantity: "730"
+    filters_checked: 2026-12-25
+    price:
+      service: Key Vault
+      filters:
+        productName: Key Vault HSM Pool
+        meterName: Standard B1 Instance

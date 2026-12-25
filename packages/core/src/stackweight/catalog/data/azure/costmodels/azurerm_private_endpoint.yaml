@@ -1,0 +1,37 @@
+# azurerm_private_endpoint: endpoint hours and data in and out.
+type: azurerm_private_endpoint
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/private-link/
+components:
+  - id: endpoint_hours
+    unit: hour
+    quantity: "730"
+    filters_checked: 2026-12-25
+    price:
+      service: Virtual Network
+      region: Global
+      filters:
+        meterName: Standard Private Endpoint
+  - id: data_in
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.received_bytes_per_month / unit_bytes"
+    usage_keys: [received_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: Virtual Network
+      region: Global
+      filters:
+        meterName: Standard Data Processed - Ingress
+  - id: data_out
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.sent_bytes_per_month / unit_bytes"
+    usage_keys: [sent_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: Virtual Network
+      region: Global
+      filters:
+        meterName: Standard Data Processed - Egress

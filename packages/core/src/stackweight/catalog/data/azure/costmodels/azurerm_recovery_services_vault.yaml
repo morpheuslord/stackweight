@@ -1,0 +1,20 @@
+# azurerm_recovery_services_vault: backup data kept in the vault. Each protected machine is
+# priced on azurerm_backup_protected_vm.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_recovery_services_vault
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/backup/
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    price:
+      service: Backup
+      filters:
+        productName: Backup
+        skuName: Azure VM
+        meterName: "${has(attrs.storage_mode_type) && attrs.storage_mode_type == 'LocallyRedundant' ? 'LRS' : has(attrs.storage_mode_type) && attrs.storage_mode_type == 'ZoneRedundant' ? 'ZRS' : 'GRS'} Data Stored"

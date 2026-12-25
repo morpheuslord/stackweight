@@ -1,0 +1,12 @@
+# azurerm_machine_learning_compute_instance: the virtual machine while it runs.
+type: azurerm_machine_learning_compute_instance
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/machine-learning/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the machine is billed as a virtual machine of the same size while it runs; describe it
+      as azurerm_linux_virtual_machine or give the hours as an outside service

@@ -1,0 +1,12 @@
+# azurerm_vmware_private_cloud: hosts by the hour, three at least.
+type: azurerm_vmware_private_cloud
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/azure-vmware/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the host price is not in a public price list for every region; add it as an outside
+      service with your price

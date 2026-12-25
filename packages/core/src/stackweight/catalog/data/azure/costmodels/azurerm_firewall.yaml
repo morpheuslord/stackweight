@@ -1,0 +1,24 @@
+# azurerm_firewall: deployment hours and data processed by tier.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_firewall
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/azure-firewall/
+components:
+  - id: deployment_hours
+    unit: hour
+    quantity: "730"
+    price:
+      service: Azure Firewall
+      filters:
+        meterName: "${attrs.sku_tier} Deployment"
+  - id: data_processed
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    price:
+      service: Azure Firewall
+      filters:
+        meterName: "${attrs.sku_tier} Data Processed"

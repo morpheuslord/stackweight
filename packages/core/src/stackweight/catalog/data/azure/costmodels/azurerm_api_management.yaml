@@ -1,0 +1,27 @@
+# azurerm_api_management: units by tier, or calls on the Consumption tier (the first million a
+# month are free).
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_api_management
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/api-management/
+components:
+  - id: unit_hours
+    unit: hour
+    quantity: "730 * double(attrs.sku_name.part('_', 1)) * (1.0 + (has(attrs.additional_location) ? size(attrs.additional_location) : 0.0))"
+    when: "!attrs.sku_name.startsWith('Consumption')"
+    price:
+      service: API Management
+      filters:
+        skuName: "${attrs.sku_name.part('_', 0)}"
+        meterName: "${attrs.sku_name.part('_', 0)} Unit"
+  - id: calls
+    unit: 10K calls
+    quantity: "usage.requests_per_month / 10000.0"
+    usage_keys: [requests_per_month]
+    when: "attrs.sku_name.startsWith('Consumption')"
+    price:
+      service: API Management
+      filters:
+        skuName: Consumption

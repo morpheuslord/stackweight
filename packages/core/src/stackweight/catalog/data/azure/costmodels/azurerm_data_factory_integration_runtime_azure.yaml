@@ -1,0 +1,18 @@
+# azurerm_data_factory_integration_runtime_azure: data flow clusters while they run, and nothing
+# while idle.
+type: azurerm_data_factory_integration_runtime_azure
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/data-factory/data-pipeline/
+components:
+  - id: data_flow_vcores
+    unit: vCore-hour
+    quantity: "usage.running_hours_per_month * (has(attrs.core_count) ? attrs.core_count : 8.0)"
+    usage_keys: [running_hours_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: Azure Data Factory v2
+      filters:
+        productName: "Azure Data Factory v2 Data Flow - ${has(attrs.compute_type) && attrs.compute_type == 'MemoryOptimized' ? 'Memory Optimized' : has(attrs.compute_type) && attrs.compute_type == 'ComputeOptimized' ? 'Compute Optimized' : 'General Purpose'}"
+        meterName: vCore

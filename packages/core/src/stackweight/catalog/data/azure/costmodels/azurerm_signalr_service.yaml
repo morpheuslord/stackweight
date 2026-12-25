@@ -1,0 +1,26 @@
+# azurerm_signalr_service: units by day.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_signalr_service
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/signalr-service/
+components:
+  - id: unit_days
+    unit: unit-day
+    quantity: "730.0 / 24.0 * attrs.sku[0].capacity"
+    when: "!attrs.sku[0].name.startsWith('Free')"
+    price:
+      service: SignalR
+      filters:
+        meterName: "${attrs.sku[0].name.startsWith('Premium') ? 'Premium' : 'Standard'} Unit"
+  - id: messages
+    unit: million messages
+    quantity: "usage.messages_per_month / 1000000.0"
+    usage_keys: [messages_per_month]
+    skip_without_usage: true
+    when: "!attrs.sku[0].name.startsWith('Free')"
+    price:
+      service: SignalR
+      filters:
+        meterName: "${attrs.sku[0].name.startsWith('Premium') ? 'Premium' : 'Standard'} Message"

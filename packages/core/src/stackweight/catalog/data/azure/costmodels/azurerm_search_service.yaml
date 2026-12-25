@@ -1,0 +1,24 @@
+# azurerm_search_service: search units: replicas times partitions.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_search_service
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/search/
+tables:
+  meter:
+    "basic": "Basic Unit"
+    "standard": "Standard S1 Unit"
+    "standard2": "Standard S2 Unit"
+    "standard3": "Standard S3 Unit"
+    "storage_optimized_l1": "Storage Optimized L1 Unit"
+    "storage_optimized_l2": "Storage Optimized L2 Unit"
+components:
+  - id: search_unit_hours
+    unit: hour
+    quantity: "730 * (has(attrs.replica_count) ? attrs.replica_count : 1.0) * (has(attrs.partition_count) ? attrs.partition_count : 1.0)"
+    when: "attrs.sku != 'free'"
+    price:
+      service: Azure Cognitive Search
+      filters:
+        meterName: "${tables.meter[attrs.sku]}"

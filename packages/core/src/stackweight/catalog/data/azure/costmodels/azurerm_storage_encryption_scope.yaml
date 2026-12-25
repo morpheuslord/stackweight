@@ -1,0 +1,16 @@
+# azurerm_storage_encryption_scope: the monthly price of a named encryption scope.
+type: azurerm_storage_encryption_scope
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/storage/blobs/
+components:
+  - id: scope
+    unit: scope-month
+    quantity: "1"
+    filters_checked: 2026-12-25
+    price:
+      service: Storage
+      filters:
+        productName: Blob Features
+        skuName: Hot LRS
+        meterName: Hot LRS Named Encryption Scopes

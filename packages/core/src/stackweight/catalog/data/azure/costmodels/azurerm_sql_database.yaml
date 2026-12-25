@@ -1,0 +1,28 @@
+# azurerm_sql_database: the older database type: DTU sizes by the day and Gen5 vCores.
+type: azurerm_sql_database
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/azure-sql-database/single/
+components:
+  - id: dtu_days
+    unit: day
+    quantity: "730.0 / 24.0"
+    when: "has(attrs.requested_service_objective_name) && attrs.requested_service_objective_name.matches('^(Basic|[SP][0-9]+)$')"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      filters:
+        productName_prefix: "SQL Database Single "
+        skuName: "${attrs.requested_service_objective_name == 'Basic' ? 'B' : attrs.requested_service_objective_name}"
+        meterName_contains: DTU
+  - id: default_dtu_days
+    unit: day
+    quantity: "730.0 / 24.0"
+    when: "!has(attrs.requested_service_objective_name) && !(has(attrs.edition) && attrs.edition in ['GeneralPurpose', 'BusinessCritical', 'Hyperscale'])"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      filters:
+        productName_prefix: "SQL Database Single "
+        skuName: "${attrs.edition == 'Basic' ? 'B' : attrs.edition == 'Premium' ? 'P1' : 'S0'}"
+        meterName_contains: DTU

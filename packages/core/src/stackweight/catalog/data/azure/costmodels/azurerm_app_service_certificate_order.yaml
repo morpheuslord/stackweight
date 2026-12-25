@@ -1,0 +1,16 @@
+# azurerm_app_service_certificate_order: the yearly price of a certificate, one twelfth a month.
+type: azurerm_app_service_certificate_order
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/app-service/
+components:
+  - id: certificate
+    unit: certificate-year
+    quantity: "1.0 / 12.0"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure App Service
+      region: Global
+      filters:
+        productName: Azure App Service SSL Certificates
+        skuName: "${has(attrs.product_type) && attrs.product_type == 'WildCard' ? 'Wildcard' : 'Standard'} SSL - 1 Year"

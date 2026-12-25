@@ -1,0 +1,37 @@
+# azurerm_virtual_network_gateway: gateway hours by size. Point-to-site connections beyond the
+# 128 included and data between networks come on top. An ExpressRoute gateway has its own sizes.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_virtual_network_gateway
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/vpn-gateway/
+  - https://azure.microsoft.com/en-us/pricing/details/expressroute/
+components:
+  - id: gateway_hours
+    unit: hour
+    quantity: "730"
+    when: "!(has(attrs.type) && attrs.type == 'ExpressRoute')"
+    price:
+      service: VPN Gateway
+      filters:
+        meterName: "${attrs.sku == 'Basic' ? 'Basic Gateway' : attrs.sku}"
+  - id: express_route_gateway_hours
+    unit: hour
+    quantity: "730"
+    when: "has(attrs.type) && attrs.type == 'ExpressRoute'"
+    price:
+      service: ExpressRoute
+      filters:
+        productName: ExpressRoute Gateway
+        meterName: "${attrs.sku} Gateway"
+  - id: extra_point_to_site
+    unit: connection-hour
+    quantity: "usage.connections_beyond_included * 730"
+    usage_keys: [connections_beyond_included]
+    skip_without_usage: true
+    price:
+      service: VPN Gateway
+      filters:
+        skuName: "${attrs.sku}"
+        meterName_contains: P2S Connection

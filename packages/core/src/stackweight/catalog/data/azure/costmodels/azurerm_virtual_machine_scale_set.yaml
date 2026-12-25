@@ -1,0 +1,33 @@
+# azurerm_virtual_machine_scale_set: the older scale set type: hours of every instance and one
+# OS disk each.
+type: azurerm_virtual_machine_scale_set
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/windows/
+  - https://azure.microsoft.com/en-us/pricing/details/managed-disks/
+components:
+  - id: vm_hours
+    unit: hour
+    quantity: "730 * attrs.sku[0].capacity"
+    when: "!has(attrs.os_profile_windows_config)"
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.sku[0].name}"
+        productName_not_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: windows_vm_hours
+    unit: hour
+    quantity: "730 * attrs.sku[0].capacity"
+    when: "has(attrs.os_profile_windows_config)"
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.sku[0].name}"
+        productName_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority

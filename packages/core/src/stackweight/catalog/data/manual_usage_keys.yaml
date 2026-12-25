@@ -233,3 +233,25 @@
   description: Write requests each month.
 - key: replicated_bytes_per_month
   description: Data copied to the destination each month.
+- key: disk_operations_per_month
+  description: Reads and writes of the disk each month, counted in units of up to 256 KB.
+- key: early_deleted_bytes
+  description: Data deleted or moved before the shortest time its tier is billed for, times the share of that time that was left.
+- key: rules_beyond_included
+  description: 1 when this rule is beyond the five a Standard load balancer includes.
+- key: retrieved_bytes_per_month
+  description: Data read back from an infrequent access, cool or archive tier each month.
+- key: vcore_hours_per_month
+  description: "vCore hours the serverless database is billed for each month: the vCores used, never under its minimum, while it is not paused."
+- key: renewals_per_month
+  description: Certificate renewals each month; one certificate renewed yearly is 0.083.
+- key: connections_beyond_included
+  description: Connections beyond the number the size includes.
+- key: all_purpose_dbu_per_month
+  description: Databricks units used by all-purpose clusters each month.
+- key: jobs_dbu_per_month
+  description: Databricks units used by jobs clusters each month.
+- key: protected_instances
+  description: Machines protected by backup, counted as the service bills them.
+- key: replica_bytes
+  description: Snapshot data of the image version times its replicas in all regions.

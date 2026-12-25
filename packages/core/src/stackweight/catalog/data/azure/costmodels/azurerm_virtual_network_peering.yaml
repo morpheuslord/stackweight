@@ -1,0 +1,32 @@
+# azurerm_virtual_network_peering: data that leaves through this side of the peering and data
+# that comes in; both sides pay, so a peering declared once shows half. Peering between regions
+# costs more: give its figure under a provider region of its own.
+type: azurerm_virtual_network_peering
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-network/
+components:
+  - id: data_out
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.sent_bytes_per_month / unit_bytes"
+    usage_keys: [sent_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: Virtual Network
+      region: Global
+      filters:
+        productName: Virtual Network Peering
+        meterName: Intra-Region Egress
+  - id: data_in
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.received_bytes_per_month / unit_bytes"
+    usage_keys: [received_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: Virtual Network
+      region: Global
+      filters:
+        productName: Virtual Network Peering
+        meterName: Intra-Region Ingress

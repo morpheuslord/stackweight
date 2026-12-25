@@ -1,0 +1,15 @@
+# azurerm_netapp_pool: the provisioned capacity pool by service level; volumes and snapshots
+# live inside it.
+type: azurerm_netapp_pool
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/netapp/
+components:
+  - id: capacity
+    unit: GiB-hour
+    quantity: "730 * attrs.size_in_tb * 1024.0"
+    price:
+      service: Azure NetApp Files
+      filters:
+        productName: Azure NetApp Files
+        meterName: "${attrs.service_level} Capacity"

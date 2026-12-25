@@ -1,0 +1,17 @@
+# azurerm_snapshot: the data a disk snapshot holds, at the Standard HDD snapshot rate; the first
+# snapshot of a disk holds all of its used data.
+type: azurerm_snapshot
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/managed-disks/
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "has(usage.stored_bytes) ? usage.stored_bytes / unit_bytes : attrs.disk_size_gb"
+    optional_usage_keys: [stored_bytes]
+    price:
+      service: Storage
+      filters:
+        productName: Standard HDD Managed Disks
+        meterName: LRS Snapshots

@@ -1,0 +1,12 @@
+# azurerm_route_server: a route server by the hour.
+type: azurerm_route_server
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/route-server/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      a route server has an hourly price; add it as an outside service with the price from its
+      page

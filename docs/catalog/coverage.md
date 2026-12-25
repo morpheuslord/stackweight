@@ -8,7 +8,7 @@ Do not edit it by hand.
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
 | AWS | 230 | 1238 | 15 | 3 |
-| Azure | 27 | 38 | 5 | 6 |
+| Azure | 154 | 833 | 6 | 6 |
 | Google Cloud | 22 | 26 | 4 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
 | Vercel | 2 | 27 | 0 | 0 |
@@ -1502,74 +1502,996 @@ Free types (no charge of their own):
 
 | Type | Priced parts | Based on Infracost |
 |---|---|---|
-| `azurerm_application_gateway` | `fixed_hours` (fixed), `capacity_units` (usage) | yes |
+| `azurerm_active_directory_domain_service` | `domain_hours` (fixed) | yes |
+| `azurerm_api_management` | `unit_hours` (fixed), `calls` (usage) | yes |
+| `azurerm_app_configuration` | `store_days` (fixed) | yes |
+| `azurerm_app_service_certificate_binding` | `ip_ssl` (fixed) | no |
+| `azurerm_app_service_certificate_order` | `certificate` (fixed) | no |
+| `azurerm_app_service_custom_hostname_binding` | `ip_ssl` (fixed) | no |
+| `azurerm_app_service_environment_v3` |  | no |
+| `azurerm_app_service_plan` | `linux_worker_hours` (fixed), `windows_worker_hours` (fixed), `shared_app_hours` (fixed), `elastic_premium_vcpu` (fixed), `elastic_premium_memory` (fixed) | no |
+| `azurerm_app_service_slot_custom_hostname_binding` | `ip_ssl` (fixed) | no |
+| `azurerm_application_gateway` | `fixed_hours` (fixed), `capacity_units` (usage), `v1_instance_hours` (fixed), `v1_data_processed` (usage) | yes |
+| `azurerm_application_insights` | `ingestion` (usage), `retention` (usage) | no |
+| `azurerm_application_insights_standard_web_test` | `runs` (fixed) | yes |
+| `azurerm_automation_account` | `job_minutes` (usage) | yes |
+| `azurerm_backup_protected_vm` | `protected_instance` (usage) | yes |
+| `azurerm_bastion_host` | `host_hours` (fixed), `data_out` (usage) | yes |
+| `azurerm_batch_pool` |  | no |
+| `azurerm_capacity_reservation` | `reserved_vm_hours` (fixed) | no |
+| `azurerm_cdn_endpoint` | `data_out` (usage) | yes |
 | `azurerm_cdn_frontdoor_profile` | `base_fee` (fixed), `requests` (usage), `data_out` (usage), `data_to_origin` (usage) | yes |
-| `azurerm_cosmosdb_account` | `provisioned_throughput` (usage), `serverless_request_units` (usage), `storage` (usage) | yes |
-| `azurerm_data_factory` | `activity_runs` (usage), `data_movement` (usage) | yes |
+| `azurerm_cognitive_account` |  | no |
+| `azurerm_cognitive_deployment` |  | no |
+| `azurerm_confidential_ledger` |  | no |
+| `azurerm_container_app` | `vcpu_seconds` (usage), `memory_seconds` (usage), `requests` (usage) | no |
+| `azurerm_container_app_environment` |  | no |
+| `azurerm_container_group` | `vcpu_hours` (fixed), `memory_hours` (fixed) | no |
+| `azurerm_container_registry` | `registry_days` (fixed), `extra_storage` (usage) | yes |
+| `azurerm_cosmosdb_account` | `provisioned_throughput` (usage), `serverless_request_units` (usage), `storage` (usage), `backup_storage` (usage) | yes |
+| `azurerm_cosmosdb_cassandra_keyspace` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_cosmosdb_cassandra_table` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_cosmosdb_gremlin_database` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_cosmosdb_gremlin_graph` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_cosmosdb_mongo_collection` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_cosmosdb_mongo_database` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_cosmosdb_sql_container` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_cosmosdb_sql_database` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_cosmosdb_sql_dedicated_gateway` | `instance_hours` (fixed) | no |
+| `azurerm_cosmosdb_table` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_data_factory` | `activity_runs` (usage), `data_movement` (usage), `pipeline_activities` (usage) | yes |
+| `azurerm_data_factory_integration_runtime_azure` | `data_flow_vcores` (usage) | no |
+| `azurerm_data_protection_backup_vault` |  | no |
+| `azurerm_databricks_workspace` | `all_purpose_units` (usage), `jobs_units` (usage) | yes |
+| `azurerm_dns_zone` | `zone_months` (fixed), `queries` (usage) | no |
+| `azurerm_eventgrid_domain` | `operations` (usage) | yes |
+| `azurerm_eventgrid_system_topic` | `operations` (usage) | yes |
+| `azurerm_eventgrid_topic` | `operations` (usage) | yes |
+| `azurerm_eventhub_cluster` | `capacity_units` (fixed) | no |
 | `azurerm_eventhub_namespace` | `capacity` (fixed), `ingress_events` (usage) | yes |
+| `azurerm_express_route_circuit` |  | no |
+| `azurerm_express_route_connection` | `connection_hours` (fixed) | yes |
+| `azurerm_express_route_gateway` | `scale_unit_hours` (fixed) | yes |
+| `azurerm_firewall` | `deployment_hours` (fixed), `data_processed` (usage) | yes |
+| `azurerm_frontdoor` | `routing_rule_hours` (fixed), `included_rule_hours` (fixed), `data_out` (usage), `data_in` (usage) | no |
+| `azurerm_frontdoor_firewall_policy` | `policy` (fixed), `custom_rules` (fixed), `managed_rule_sets` (fixed), `requests` (usage) | no |
+| `azurerm_function_app` | `executions` (usage), `execution_time` (usage) | no |
+| `azurerm_function_app_flex_consumption` | `executions` (usage), `execution_time` (usage) | no |
+| `azurerm_hdinsight_hadoop_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) | yes |
+| `azurerm_hdinsight_hbase_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) | yes |
+| `azurerm_hdinsight_interactive_query_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) | yes |
+| `azurerm_hdinsight_kafka_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) | yes |
+| `azurerm_hdinsight_spark_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) | yes |
+| `azurerm_image` | `storage` (usage) | no |
+| `azurerm_iothub` | `units` (fixed) | yes |
+| `azurerm_iothub_dps` | `operations` (usage) | yes |
 | `azurerm_key_vault` | `operations` (usage) | yes |
-| `azurerm_kubernetes_cluster` | `standard_tier_hours` (fixed), `default_pool_vm_hours` (fixed) | yes |
-| `azurerm_kubernetes_cluster_node_pool` | `linux_vm_hours` (fixed), `windows_vm_hours` (fixed) | yes |
-| `azurerm_kusto_cluster` | `engine_hours` (usage) | no |
-| `azurerm_lb` | `included_rules_hours` (fixed), `data_processed` (usage) | yes |
+| `azurerm_key_vault_certificate` | `renewals` (usage) | no |
+| `azurerm_key_vault_key` | `hsm_rsa_2048_key` (fixed), `hsm_advanced_key` (fixed) | no |
+| `azurerm_key_vault_managed_hardware_security_module` | `pool_hours` (fixed) | no |
+| `azurerm_kubernetes_automatic_cluster` | `control_plane_hours` (fixed) | no |
+| `azurerm_kubernetes_cluster` | `standard_tier_hours` (fixed), `long_term_support_hours` (fixed), `default_pool_vm_hours` (fixed), `node_os_disk_months` (fixed) | yes |
+| `azurerm_kubernetes_cluster_node_pool` | `linux_vm_hours` (fixed), `windows_vm_hours` (fixed), `spot_vm_hours` (fixed), `node_os_disk_months` (fixed) | yes |
+| `azurerm_kusto_cluster` | `engine_vm_hours` (fixed), `engine_fee` (fixed) | no |
+| `azurerm_lb` | `included_rules_hours` (fixed), `data_processed` (usage), `gateway_hours` (fixed), `gateway_data` (usage) | yes |
 | `azurerm_linux_function_app` | `executions` (usage), `execution_time` (usage) | yes |
-| `azurerm_linux_virtual_machine` | `vm_hours` (fixed) | yes |
-| `azurerm_linux_virtual_machine_scale_set` | `vm_hours` (fixed) | yes |
-| `azurerm_log_analytics_workspace` | `retention` (usage) | yes |
-| `azurerm_managed_disk` | `disk_months` (fixed) | yes |
-| `azurerm_mssql_database` | `general_purpose_vcores` (fixed), `business_critical_vcores` (fixed), `dtu_days` (fixed), `general_purpose_storage` (fixed) | yes |
+| `azurerm_linux_virtual_machine` | `vm_hours` (fixed), `spot_vm_hours` (fixed) | yes |
+| `azurerm_linux_virtual_machine_scale_set` | `vm_hours` (fixed), `spot_vm_hours` (fixed) | yes |
+| `azurerm_log_analytics_solution` |  | no |
+| `azurerm_log_analytics_workspace` | `ingestion` (usage), `retention` (usage) | yes |
+| `azurerm_logic_app_workflow` |  | no |
+| `azurerm_machine_learning_compute_cluster` |  | no |
+| `azurerm_machine_learning_compute_instance` |  | no |
+| `azurerm_managed_disk` | `disk_months` (fixed), `operations` (usage), `v2_capacity` (fixed), `v2_iops` (fixed), `v2_throughput` (fixed), `ultra_capacity` (fixed), `ultra_iops` (fixed), `ultra_throughput` (fixed), `bursting` (fixed) | yes |
+| `azurerm_managed_redis` | `cache_hours` (fixed) | no |
+| `azurerm_mariadb_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) | no |
+| `azurerm_monitor_action_group` | `emails` (usage) | no |
+| `azurerm_monitor_metric_alert` | `watched_metrics` (fixed) | yes |
+| `azurerm_monitor_scheduled_query_rules_alert` | `rule` (fixed) | yes |
+| `azurerm_monitor_scheduled_query_rules_alert_v2` | `rule` (fixed) | yes |
+| `azurerm_mssql_database` | `general_purpose_vcores` (fixed), `zone_redundancy_vcores` (fixed), `business_critical_vcores` (fixed), `hyperscale_vcores` (fixed), `serverless_vcores` (usage), `hyperscale_serverless_vcores` (usage), `general_purpose_licence` (fixed), `business_critical_licence` (fixed), `dtu_days` (fixed), `general_purpose_storage` (fixed), `business_critical_storage` (fixed), `hyperscale_storage` (usage), `extra_dtu_storage` (fixed), `backup_storage` (usage) | yes |
+| `azurerm_mssql_elasticpool` | `dtu_days` (fixed), `general_purpose_vcores` (fixed), `business_critical_vcores` (fixed), `hyperscale_vcores` (fixed), `general_purpose_licence` (fixed), `business_critical_licence` (fixed), `general_purpose_storage` (fixed), `business_critical_storage` (fixed) | no |
+| `azurerm_mssql_managed_instance` | `vcore_hours` (fixed), `licence_hours` (fixed), `extra_storage` (fixed), `backup_storage` (usage) | yes |
+| `azurerm_mssql_virtual_machine` |  | no |
+| `azurerm_mysql_flexible_server` | `vcore_hours` (fixed), `burstable_hours` (fixed), `storage` (fixed), `backup_storage` (usage) | yes |
+| `azurerm_mysql_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) | no |
 | `azurerm_nat_gateway` | `gateway_hours` (fixed), `data_processed` (usage) | yes |
-| `azurerm_postgresql_flexible_server` | `vcore_hours` (fixed), `burstable_hours` (fixed), `storage` (fixed) | yes |
+| `azurerm_netapp_pool` | `capacity` (fixed) | no |
+| `azurerm_network_ddos_protection_plan` | `plan_hours` (fixed), `extra_addresses` (usage) | yes |
+| `azurerm_network_watcher_flow_log` | `logs_collected` (usage) | yes |
+| `azurerm_notification_hub_namespace` | `unit` (fixed) | yes |
+| `azurerm_orchestrated_virtual_machine_scale_set` | `vm_hours` (fixed), `windows_vm_hours` (fixed) | no |
+| `azurerm_point_to_site_vpn_gateway` | `scale_unit_hours` (fixed), `user_hours` (usage) | yes |
+| `azurerm_postgresql_flexible_server` | `vcore_hours` (fixed), `burstable_hours` (fixed), `storage` (fixed), `premium_v2_storage` (fixed), `backup_storage` (usage), `extended_support` (fixed) | yes |
+| `azurerm_postgresql_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) | no |
+| `azurerm_powerbi_embedded` | `node_hours` (fixed) | yes |
+| `azurerm_private_dns_resolver_dns_forwarding_ruleset` | `ruleset` (fixed) | no |
+| `azurerm_private_dns_resolver_inbound_endpoint` | `endpoint` (fixed) | no |
+| `azurerm_private_dns_resolver_outbound_endpoint` | `endpoint` (fixed) | no |
 | `azurerm_private_dns_zone` | `zone_months` (fixed), `queries` (usage) | yes |
+| `azurerm_private_endpoint` | `endpoint_hours` (fixed), `data_in` (usage), `data_out` (usage) | no |
 | `azurerm_public_ip` | `address_hours` (fixed) | yes |
+| `azurerm_public_ip_prefix` | `address_hours` (fixed) | no |
+| `azurerm_purview_account` |  | no |
+| `azurerm_recovery_services_vault` | `storage` (usage) | yes |
 | `azurerm_redis_cache` | `cache_hours` (fixed) | yes |
-| `azurerm_service_plan` | `linux_worker_hours` (fixed), `windows_worker_hours` (fixed) | yes |
-| `azurerm_storage_account` | `blob_capacity` (usage), `write_operations` (usage), `read_operations` (usage) | yes |
+| `azurerm_relay_namespace` |  | no |
+| `azurerm_route_server` |  | no |
+| `azurerm_search_service` | `search_unit_hours` (fixed) | yes |
+| `azurerm_security_center_subscription_pricing` |  | no |
+| `azurerm_sentinel_log_analytics_workspace_onboarding` |  | no |
+| `azurerm_service_plan` | `linux_worker_hours` (fixed), `windows_worker_hours` (fixed), `shared_app_hours` (fixed), `elastic_premium_vcpu` (fixed), `elastic_premium_memory` (fixed), `workflow_vcpu` (fixed), `workflow_memory` (fixed) | yes |
+| `azurerm_servicebus_namespace` | `messaging_units` (fixed), `base_hours` (fixed), `operations` (usage) | yes |
+| `azurerm_shared_image_version` | `replica_storage` (usage) | no |
+| `azurerm_signalr_service` | `unit_days` (fixed), `messages` (usage) | yes |
+| `azurerm_site_recovery_replicated_vm` |  | no |
+| `azurerm_snapshot` | `storage` (usage) | no |
+| `azurerm_sql_database` | `dtu_days` (fixed), `default_dtu_days` (fixed) | no |
+| `azurerm_sql_managed_instance` | `vcore_hours` (fixed), `licence_hours` (fixed), `extra_storage` (fixed), `backup_storage` (usage) | yes |
+| `azurerm_static_site` | `app` (fixed) | no |
+| `azurerm_static_web_app` | `app` (fixed) | no |
+| `azurerm_storage_account` | `blob_capacity` (usage), `write_operations` (usage), `read_operations` (usage), `data_retrieval` (usage), `early_deletion` (usage), `geo_replication` (usage), `premium_capacity` (usage), `premium_write_operations` (usage), `premium_read_operations` (usage), `general_purpose_v1_capacity` (usage) | yes |
+| `azurerm_storage_encryption_scope` | `scope` (fixed) | no |
+| `azurerm_storage_queue` | `capacity` (usage), `operations` (usage) | no |
+| `azurerm_storage_share` | `capacity` (usage), `write_operations` (usage), `read_operations` (usage), `premium_provisioned` (fixed) | no |
+| `azurerm_storage_table` | `capacity` (usage), `operations` (usage) | no |
+| `azurerm_stream_analytics_job` |  | no |
 | `azurerm_synapse_spark_pool` | `vcore_hours` (usage) | yes |
-| `azurerm_synapse_sql_pool` | `pool_hours` (usage) | yes |
+| `azurerm_synapse_sql_pool` | `pool_hours` (usage), `storage` (usage) | yes |
 | `azurerm_synapse_workspace` | `serverless_sql` (usage) | yes |
-| `azurerm_windows_virtual_machine` | `vm_hours` (fixed) | yes |
+| `azurerm_traffic_manager_azure_endpoint` | `health_check` (fixed) | yes |
+| `azurerm_traffic_manager_external_endpoint` | `health_check` (fixed) | yes |
+| `azurerm_traffic_manager_nested_endpoint` | `health_check` (fixed) | yes |
+| `azurerm_traffic_manager_profile` | `queries` (usage) | yes |
+| `azurerm_virtual_hub` | `hub_hours` (fixed), `data_processed` (usage) | yes |
+| `azurerm_virtual_machine` | `vm_hours` (fixed), `windows_vm_hours` (fixed), `licence_brought_vm_hours` (fixed), `os_disk_months` (fixed), `data_disk_0_months` (fixed), `data_disk_1_months` (fixed), `data_disk_2_months` (fixed), `data_disk_3_months` (fixed) | no |
+| `azurerm_virtual_machine_scale_set` | `vm_hours` (fixed), `windows_vm_hours` (fixed) | no |
+| `azurerm_virtual_network_gateway` | `gateway_hours` (fixed), `express_route_gateway_hours` (fixed), `extra_point_to_site` (usage) | yes |
+| `azurerm_virtual_network_gateway_connection` | `extra_tunnel_hours` (usage) | yes |
+| `azurerm_virtual_network_peering` | `data_out` (usage), `data_in` (usage) | no |
+| `azurerm_vmware_private_cloud` |  | no |
+| `azurerm_vpn_gateway` | `scale_unit_hours` (fixed) | yes |
+| `azurerm_vpn_gateway_connection` | `connection_hours` (fixed) | yes |
+| `azurerm_web_pubsub` |  | no |
+| `azurerm_windows_function_app` | `executions` (usage), `execution_time` (usage) | no |
+| `azurerm_windows_virtual_machine` | `vm_hours` (fixed), `licence_brought_vm_hours` (fixed), `spot_vm_hours` (fixed) | yes |
+| `azurerm_windows_virtual_machine_scale_set` | `vm_hours` (fixed), `licence_brought_vm_hours` (fixed), `spot_vm_hours` (fixed) | no |
 
 Free types (no charge of their own):
 
+- `azurerm_aadb2c_directory`
+- `azurerm_active_directory_domain_service_trust`
+- `azurerm_advanced_threat_protection`
+- `azurerm_advisor_suppression`
+- `azurerm_ai_foundry_project`
+- `azurerm_api_connection`
+- `azurerm_api_management_api`
+- `azurerm_api_management_api_diagnostic`
+- `azurerm_api_management_api_operation`
+- `azurerm_api_management_api_operation_policy`
+- `azurerm_api_management_api_operation_tag`
+- `azurerm_api_management_api_policy`
+- `azurerm_api_management_api_release`
+- `azurerm_api_management_api_schema`
+- `azurerm_api_management_api_tag`
+- `azurerm_api_management_api_tag_description`
+- `azurerm_api_management_api_version_set`
+- `azurerm_api_management_authorization_server`
+- `azurerm_api_management_backend`
+- `azurerm_api_management_certificate`
+- `azurerm_api_management_custom_domain`
+- `azurerm_api_management_diagnostic`
+- `azurerm_api_management_email_template`
+- `azurerm_api_management_gateway_api`
+- `azurerm_api_management_gateway_certificate_authority`
+- `azurerm_api_management_gateway_host_name_configuration`
+- `azurerm_api_management_global_schema`
+- `azurerm_api_management_group`
+- `azurerm_api_management_group_user`
+- `azurerm_api_management_identity_provider_aad`
+- `azurerm_api_management_identity_provider_aadb2c`
+- `azurerm_api_management_identity_provider_facebook`
+- `azurerm_api_management_identity_provider_google`
+- `azurerm_api_management_identity_provider_microsoft`
+- `azurerm_api_management_identity_provider_twitter`
+- `azurerm_api_management_logger`
+- `azurerm_api_management_named_value`
+- `azurerm_api_management_notification_recipient_email`
+- `azurerm_api_management_notification_recipient_user`
+- `azurerm_api_management_openid_connect_provider`
+- `azurerm_api_management_policy`
+- `azurerm_api_management_policy_fragment`
+- `azurerm_api_management_product`
+- `azurerm_api_management_product_api`
+- `azurerm_api_management_product_group`
+- `azurerm_api_management_product_policy`
+- `azurerm_api_management_product_tag`
+- `azurerm_api_management_redis_cache`
+- `azurerm_api_management_subscription`
+- `azurerm_api_management_tag`
+- `azurerm_api_management_user`
+- `azurerm_api_management_workspace_api_version_set`
+- `azurerm_api_management_workspace_certificate`
+- `azurerm_api_management_workspace_named_value`
+- `azurerm_api_management_workspace_policy`
+- `azurerm_api_management_workspace_policy_fragment`
+- `azurerm_app_configuration_feature`
+- `azurerm_app_configuration_key`
+- `azurerm_app_service`
+- `azurerm_app_service_certificate`
+- `azurerm_app_service_connection`
+- `azurerm_app_service_managed_certificate`
+- `azurerm_app_service_public_certificate`
+- `azurerm_app_service_slot`
+- `azurerm_app_service_slot_virtual_network_swift_connection`
+- `azurerm_app_service_source_control`
+- `azurerm_app_service_source_control_slot`
+- `azurerm_app_service_virtual_network_swift_connection`
+- `azurerm_application_insights_analytics_item`
+- `azurerm_application_insights_api_key`
+- `azurerm_application_insights_smart_detection_rule`
+- `azurerm_application_insights_workbook`
+- `azurerm_application_insights_workbook_template`
+- `azurerm_application_load_balancer_security_policy`
+- `azurerm_application_security_group`
+- `azurerm_arc_kubernetes_cluster`
+- `azurerm_arc_machine`
+- `azurerm_attestation_provider`
+- `azurerm_automanage_configuration`
+- `azurerm_automation_certificate`
+- `azurerm_automation_connection`
+- `azurerm_automation_connection_certificate`
+- `azurerm_automation_connection_classic_certificate`
+- `azurerm_automation_connection_service_principal`
+- `azurerm_automation_connection_type`
+- `azurerm_automation_credential`
+- `azurerm_automation_hybrid_runbook_worker`
+- `azurerm_automation_hybrid_runbook_worker_group`
+- `azurerm_automation_job_schedule`
+- `azurerm_automation_module`
+- `azurerm_automation_powershell72_module`
+- `azurerm_automation_python3_package`
+- `azurerm_automation_runbook`
+- `azurerm_automation_runtime_environment`
+- `azurerm_automation_runtime_environment_package`
+- `azurerm_automation_schedule`
+- `azurerm_automation_source_control`
+- `azurerm_automation_variable_bool`
+- `azurerm_automation_variable_datetime`
+- `azurerm_automation_variable_int`
+- `azurerm_automation_variable_object`
+- `azurerm_automation_variable_string`
+- `azurerm_automation_webhook`
+- `azurerm_availability_set`
+- `azurerm_backup_policy_file_share`
+- `azurerm_backup_policy_vm`
+- `azurerm_backup_policy_vm_workload`
+- `azurerm_batch_account`
+- `azurerm_batch_application`
+- `azurerm_batch_certificate`
+- `azurerm_batch_job`
+- `azurerm_billing_account_cost_management_export`
+- `azurerm_blueprint_assignment`
+- `azurerm_bot_channel_alexa`
+- `azurerm_bot_channel_direct_line_speech`
+- `azurerm_bot_channel_directline`
+- `azurerm_bot_channel_email`
+- `azurerm_bot_channel_facebook`
+- `azurerm_bot_channel_line`
+- `azurerm_bot_channel_ms_teams`
+- `azurerm_bot_channel_slack`
+- `azurerm_bot_channel_sms`
+- `azurerm_bot_channel_web_chat`
+- `azurerm_bot_connection`
+- `azurerm_capacity_reservation_group`
+- `azurerm_cdn_endpoint_custom_domain`
+- `azurerm_cdn_frontdoor_batch_rule_set`
+- `azurerm_cdn_frontdoor_custom_domain`
+- `azurerm_cdn_frontdoor_custom_domain_association`
+- `azurerm_cdn_frontdoor_endpoint`
+- `azurerm_cdn_frontdoor_firewall_policy`
+- `azurerm_cdn_frontdoor_origin`
+- `azurerm_cdn_frontdoor_origin_group`
+- `azurerm_cdn_frontdoor_route`
+- `azurerm_cdn_frontdoor_rule`
+- `azurerm_cdn_frontdoor_rule_set`
+- `azurerm_cdn_frontdoor_secret`
+- `azurerm_cdn_frontdoor_security_policy`
+- `azurerm_cdn_profile`
+- `azurerm_chaos_studio_capability`
+- `azurerm_chaos_studio_experiment`
+- `azurerm_chaos_studio_target`
+- `azurerm_cognitive_account_connection_account_key`
+- `azurerm_cognitive_account_connection_account_managed_identity`
+- `azurerm_cognitive_account_connection_api_key`
+- `azurerm_cognitive_account_connection_custom_keys`
+- `azurerm_cognitive_account_connection_entra_id`
+- `azurerm_cognitive_account_customer_managed_key`
+- `azurerm_cognitive_account_project`
+- `azurerm_cognitive_account_project_connection_entra_id`
+- `azurerm_cognitive_account_rai_blocklist`
+- `azurerm_cognitive_account_rai_policy`
+- `azurerm_communication_service_email_domain_association`
+- `azurerm_consumption_budget_management_group`
+- `azurerm_consumption_budget_resource_group`
+- `azurerm_consumption_budget_subscription`
+- `azurerm_container_app_custom_domain`
+- `azurerm_container_app_environment_certificate`
+- `azurerm_container_app_environment_custom_domain`
+- `azurerm_container_app_environment_dapr_component`
+- `azurerm_container_app_environment_managed_certificate`
+- `azurerm_container_app_environment_storage`
+- `azurerm_container_connected_registry`
+- `azurerm_container_registry_cache_rule`
+- `azurerm_container_registry_credential_set`
+- `azurerm_container_registry_scope_map`
+- `azurerm_container_registry_task`
+- `azurerm_container_registry_task_schedule_run_now`
+- `azurerm_container_registry_token`
+- `azurerm_container_registry_token_password`
+- `azurerm_container_registry_webhook`
+- `azurerm_cosmosdb_mongo_role_definition`
+- `azurerm_cosmosdb_mongo_user_definition`
+- `azurerm_cosmosdb_postgresql_coordinator_configuration`
+- `azurerm_cosmosdb_postgresql_firewall_rule`
+- `azurerm_cosmosdb_postgresql_node_configuration`
+- `azurerm_cosmosdb_postgresql_role`
+- `azurerm_cosmosdb_sql_function`
+- `azurerm_cosmosdb_sql_role_assignment`
+- `azurerm_cosmosdb_sql_role_definition`
+- `azurerm_cosmosdb_sql_stored_procedure`
+- `azurerm_cosmosdb_sql_trigger`
+- `azurerm_cost_anomaly_alert`
+- `azurerm_cost_management_scheduled_action`
+- `azurerm_custom_provider`
+- `azurerm_dashboard_grafana_managed_private_endpoint`
+- `azurerm_data_factory_credential_service_principal`
+- `azurerm_data_factory_credential_user_managed_identity`
+- `azurerm_data_factory_custom_dataset`
+- `azurerm_data_factory_customer_managed_key`
+- `azurerm_data_factory_data_flow`
+- `azurerm_data_factory_dataset_azure_blob`
+- `azurerm_data_factory_dataset_azure_sql_table`
+- `azurerm_data_factory_dataset_binary`
+- `azurerm_data_factory_dataset_cosmosdb_sqlapi`
+- `azurerm_data_factory_dataset_delimited_text`
+- `azurerm_data_factory_dataset_http`
+- `azurerm_data_factory_dataset_json`
+- `azurerm_data_factory_dataset_mysql`
 - `azurerm_data_factory_dataset_parquet`
+- `azurerm_data_factory_dataset_postgresql`
+- `azurerm_data_factory_dataset_snowflake`
+- `azurerm_data_factory_dataset_sql_server_table`
+- `azurerm_data_factory_flowlet_data_flow`
+- `azurerm_data_factory_integration_runtime_self_hosted`
+- `azurerm_data_factory_linked_custom_service`
 - `azurerm_data_factory_linked_service_azure_blob_storage`
+- `azurerm_data_factory_linked_service_azure_databricks`
+- `azurerm_data_factory_linked_service_azure_file_storage`
+- `azurerm_data_factory_linked_service_azure_function`
+- `azurerm_data_factory_linked_service_azure_search`
+- `azurerm_data_factory_linked_service_azure_sql_database`
+- `azurerm_data_factory_linked_service_azure_table_storage`
+- `azurerm_data_factory_linked_service_cosmosdb`
+- `azurerm_data_factory_linked_service_cosmosdb_mongoapi`
+- `azurerm_data_factory_linked_service_data_lake_storage_gen2`
+- `azurerm_data_factory_linked_service_key_vault`
+- `azurerm_data_factory_linked_service_kusto`
+- `azurerm_data_factory_linked_service_mysql`
+- `azurerm_data_factory_linked_service_odata`
+- `azurerm_data_factory_linked_service_odbc`
+- `azurerm_data_factory_linked_service_postgresql`
+- `azurerm_data_factory_linked_service_sftp`
+- `azurerm_data_factory_linked_service_snowflake`
+- `azurerm_data_factory_linked_service_sql_managed_instance`
+- `azurerm_data_factory_linked_service_sql_server`
+- `azurerm_data_factory_linked_service_synapse`
+- `azurerm_data_factory_linked_service_web`
+- `azurerm_data_factory_managed_private_endpoint`
 - `azurerm_data_factory_pipeline`
+- `azurerm_data_factory_trigger_blob_event`
+- `azurerm_data_factory_trigger_custom_event`
 - `azurerm_data_factory_trigger_schedule`
+- `azurerm_data_factory_trigger_tumbling_window`
+- `azurerm_data_lake_analytics_firewall_rule`
+- `azurerm_data_lake_store_firewall_rule`
+- `azurerm_data_protection_backup_policy_blob_storage`
+- `azurerm_data_protection_backup_policy_cosmosdb_account`
+- `azurerm_data_protection_backup_policy_data_lake_storage`
+- `azurerm_data_protection_backup_policy_disk`
+- `azurerm_data_protection_backup_policy_kubernetes_cluster`
+- `azurerm_data_protection_backup_policy_mysql_flexible_server`
+- `azurerm_data_protection_backup_policy_postgresql_flexible_server`
+- `azurerm_data_protection_backup_vault_customer_managed_key`
+- `azurerm_data_protection_backup_vault_resource_guard_association`
+- `azurerm_data_protection_resource_guard`
+- `azurerm_data_share_account`
+- `azurerm_data_share_dataset_blob_storage`
+- `azurerm_data_share_dataset_data_lake_gen2`
+- `azurerm_data_share_dataset_kusto_cluster`
+- `azurerm_data_share_dataset_kusto_database`
+- `azurerm_database_migration_project`
+- `azurerm_databricks_access_connector`
+- `azurerm_databricks_virtual_network_peering`
+- `azurerm_databricks_workspace_customer_managed_key`
+- `azurerm_databricks_workspace_root_dbfs_customer_managed_key`
+- `azurerm_datadog_monitor_sso_configuration`
+- `azurerm_datadog_monitor_tag_rule`
+- `azurerm_dedicated_host`
+- `azurerm_dedicated_host_group`
+- `azurerm_dev_center`
+- `azurerm_dev_center_attached_network`
+- `azurerm_dev_center_catalog`
+- `azurerm_dev_center_dev_box_definition`
+- `azurerm_dev_center_environment_type`
+- `azurerm_dev_center_gallery`
+- `azurerm_dev_center_project`
+- `azurerm_dev_center_project_environment_type`
+- `azurerm_dev_test_global_vm_shutdown_schedule`
+- `azurerm_dev_test_lab`
+- `azurerm_dev_test_policy`
+- `azurerm_dev_test_schedule`
+- `azurerm_dev_test_virtual_network`
+- `azurerm_digital_twins_endpoint_eventgrid`
+- `azurerm_digital_twins_endpoint_eventhub`
+- `azurerm_digital_twins_endpoint_servicebus`
+- `azurerm_digital_twins_time_series_database_connection`
+- `azurerm_disk_access`
+- `azurerm_disk_encryption_set`
+- `azurerm_dns_a_record`
+- `azurerm_dns_aaaa_record`
+- `azurerm_dns_caa_record`
+- `azurerm_dns_cname_record`
+- `azurerm_dns_mx_record`
+- `azurerm_dns_ns_record`
+- `azurerm_dns_ptr_record`
+- `azurerm_dns_srv_record`
+- `azurerm_dns_txt_record`
+- `azurerm_dynatrace_tag_rules`
+- `azurerm_email_communication_service_domain`
+- `azurerm_email_communication_service_domain_sender_username`
+- `azurerm_eventgrid_domain_topic`
+- `azurerm_eventgrid_event_subscription`
+- `azurerm_eventgrid_namespace_topic`
+- `azurerm_eventgrid_partner_configuration`
+- `azurerm_eventgrid_partner_registration`
+- `azurerm_eventgrid_system_topic_event_subscription`
 - `azurerm_eventhub`
 - `azurerm_eventhub_authorization_rule`
 - `azurerm_eventhub_consumer_group`
+- `azurerm_eventhub_namespace_authorization_rule`
+- `azurerm_eventhub_namespace_customer_managed_key`
+- `azurerm_eventhub_namespace_disaster_recovery_config`
+- `azurerm_eventhub_namespace_schema_group`
+- `azurerm_express_route_circuit_authorization`
+- `azurerm_express_route_circuit_peering`
+- `azurerm_express_route_port_authorization`
+- `azurerm_extended_location_custom_location`
+- `azurerm_federated_identity_credential`
+- `azurerm_firewall_application_rule_collection`
+- `azurerm_firewall_nat_rule_collection`
+- `azurerm_firewall_network_rule_collection`
+- `azurerm_firewall_policy`
+- `azurerm_firewall_policy_rule_collection_group`
+- `azurerm_frontdoor_custom_https_configuration`
+- `azurerm_frontdoor_rules_engine`
+- `azurerm_function_app_active_slot`
+- `azurerm_function_app_connection`
+- `azurerm_function_app_function`
+- `azurerm_function_app_hybrid_connection`
+- `azurerm_gallery_application`
+- `azurerm_gallery_application_version`
+- `azurerm_healthcare_medtech_service_fhir_destination`
+- `azurerm_healthcare_workspace`
+- `azurerm_horizondb_firewall_rule`
+- `azurerm_iot_security_device_group`
+- `azurerm_iotcentral_application_network_rule_set`
+- `azurerm_iotcentral_organization`
+- `azurerm_iothub_certificate`
+- `azurerm_iothub_consumer_group`
+- `azurerm_iothub_dps_certificate`
+- `azurerm_iothub_dps_shared_access_policy`
+- `azurerm_iothub_endpoint_cosmosdb_account`
+- `azurerm_iothub_endpoint_eventhub`
+- `azurerm_iothub_endpoint_servicebus_queue`
+- `azurerm_iothub_endpoint_servicebus_topic`
+- `azurerm_iothub_endpoint_storage_container`
+- `azurerm_iothub_enrichment`
+- `azurerm_iothub_fallback_route`
+- `azurerm_iothub_file_upload`
+- `azurerm_iothub_route`
+- `azurerm_iothub_shared_access_policy`
+- `azurerm_ip_group`
+- `azurerm_ip_group_cidr`
 - `azurerm_key_vault_access_policy`
+- `azurerm_key_vault_certificate_contacts`
+- `azurerm_key_vault_certificate_issuer`
+- `azurerm_key_vault_managed_hardware_security_module_key`
+- `azurerm_key_vault_managed_hardware_security_module_key_rotation_policy`
+- `azurerm_key_vault_managed_hardware_security_module_role_assignment`
+- `azurerm_key_vault_managed_hardware_security_module_role_definition`
+- `azurerm_key_vault_managed_storage_account`
+- `azurerm_key_vault_managed_storage_account_sas_token_definition`
+- `azurerm_key_vault_secret`
+- `azurerm_kubernetes_cluster_deployment_safeguard`
+- `azurerm_kubernetes_cluster_trusted_access_role_binding`
+- `azurerm_kubernetes_fleet_manager`
+- `azurerm_kubernetes_fleet_member`
+- `azurerm_kubernetes_fleet_update_run`
+- `azurerm_kubernetes_fleet_update_strategy`
+- `azurerm_kubernetes_flux_configuration`
+- `azurerm_kusto_attached_database_configuration`
+- `azurerm_kusto_cluster_customer_managed_key`
+- `azurerm_kusto_cluster_managed_private_endpoint`
+- `azurerm_kusto_cluster_principal_assignment`
+- `azurerm_kusto_cosmosdb_data_connection`
 - `azurerm_kusto_database`
+- `azurerm_kusto_database_principal_assignment`
+- `azurerm_kusto_eventgrid_data_connection`
+- `azurerm_kusto_eventhub_data_connection`
+- `azurerm_kusto_iothub_data_connection`
+- `azurerm_kusto_script`
 - `azurerm_lb_backend_address_pool`
+- `azurerm_lb_backend_address_pool_address`
+- `azurerm_lb_nat_pool`
+- `azurerm_lb_nat_rule`
+- `azurerm_lb_outbound_rule`
 - `azurerm_lb_probe`
 - `azurerm_lb_rule`
+- `azurerm_lighthouse_assignment`
+- `azurerm_lighthouse_definition`
+- `azurerm_linux_function_app_slot`
+- `azurerm_linux_web_app`
+- `azurerm_linux_web_app_slot`
+- `azurerm_local_network_gateway`
+- `azurerm_log_analytics_cluster_customer_managed_key`
+- `azurerm_log_analytics_data_export_rule`
+- `azurerm_log_analytics_datasource_windows_event`
+- `azurerm_log_analytics_datasource_windows_performance_counter`
+- `azurerm_log_analytics_linked_service`
+- `azurerm_log_analytics_linked_storage_account`
+- `azurerm_log_analytics_query_pack`
+- `azurerm_log_analytics_query_pack_query`
+- `azurerm_log_analytics_saved_search`
+- `azurerm_log_analytics_storage_insights`
+- `azurerm_log_analytics_workspace_table`
+- `azurerm_log_analytics_workspace_table_custom_log`
+- `azurerm_log_analytics_workspace_table_microsoft`
+- `azurerm_logic_app_action_custom`
+- `azurerm_logic_app_action_http`
+- `azurerm_logic_app_integration_account_agreement`
+- `azurerm_logic_app_integration_account_assembly`
+- `azurerm_logic_app_integration_account_batch_configuration`
+- `azurerm_logic_app_integration_account_certificate`
+- `azurerm_logic_app_integration_account_map`
+- `azurerm_logic_app_integration_account_partner`
+- `azurerm_logic_app_integration_account_schema`
+- `azurerm_logic_app_integration_account_session`
+- `azurerm_logic_app_standard`
+- `azurerm_logic_app_trigger_custom`
+- `azurerm_logic_app_trigger_http_request`
+- `azurerm_logic_app_trigger_recurrence`
+- `azurerm_machine_learning_datastore_blobstorage`
+- `azurerm_machine_learning_datastore_datalake_gen2`
+- `azurerm_machine_learning_datastore_fileshare`
+- `azurerm_machine_learning_workspace`
+- `azurerm_machine_learning_workspace_network_outbound_rule_fqdn`
+- `azurerm_machine_learning_workspace_network_outbound_rule_private_endpoint`
+- `azurerm_machine_learning_workspace_network_outbound_rule_service_tag`
+- `azurerm_maintenance_assignment_dedicated_host`
+- `azurerm_maintenance_assignment_dynamic_scope`
+- `azurerm_maintenance_assignment_virtual_machine`
+- `azurerm_maintenance_assignment_virtual_machine_scale_set`
+- `azurerm_maintenance_configuration`
+- `azurerm_managed_application`
+- `azurerm_managed_application_definition`
+- `azurerm_managed_disk_sas_token`
+- `azurerm_managed_redis_access_policy_assignment`
+- `azurerm_managed_redis_geo_replication`
+- `azurerm_management_group`
+- `azurerm_management_group_policy_assignment`
+- `azurerm_management_group_policy_exemption`
+- `azurerm_management_group_policy_remediation`
+- `azurerm_management_group_policy_set_definition`
+- `azurerm_management_group_subscription_association`
+- `azurerm_management_group_template_deployment`
+- `azurerm_management_lock`
+- `azurerm_mariadb_configuration`
+- `azurerm_mariadb_database`
+- `azurerm_mariadb_firewall_rule`
+- `azurerm_mariadb_virtual_network_rule`
+- `azurerm_marketplace_agreement`
+- `azurerm_marketplace_role_assignment`
+- `azurerm_mongo_cluster_firewall_rule`
+- `azurerm_mongo_cluster_user`
+- `azurerm_monitor_aad_diagnostic_setting`
+- `azurerm_monitor_activity_log_alert`
+- `azurerm_monitor_alert_processing_rule_action_group`
+- `azurerm_monitor_alert_processing_rule_suppression`
+- `azurerm_monitor_alert_prometheus_rule_group`
+- `azurerm_monitor_autoscale_setting`
+- `azurerm_monitor_data_collection_endpoint`
+- `azurerm_monitor_data_collection_rule`
+- `azurerm_monitor_data_collection_rule_association`
 - `azurerm_monitor_diagnostic_setting`
+- `azurerm_monitor_private_link_scope`
+- `azurerm_monitor_private_link_scoped_service`
+- `azurerm_monitor_scheduled_query_rules_log`
+- `azurerm_monitor_smart_detector_alert_rule`
+- `azurerm_mssql_database_extended_auditing_policy`
+- `azurerm_mssql_database_vulnerability_assessment_rule_baseline`
+- `azurerm_mssql_failover_group`
 - `azurerm_mssql_firewall_rule`
+- `azurerm_mssql_job`
+- `azurerm_mssql_job_credential`
+- `azurerm_mssql_job_schedule`
+- `azurerm_mssql_job_step`
+- `azurerm_mssql_job_target_group`
+- `azurerm_mssql_managed_instance_active_directory_administrator`
+- `azurerm_mssql_managed_instance_failover_group`
+- `azurerm_mssql_managed_instance_security_alert_policy`
+- `azurerm_mssql_managed_instance_start_stop_schedule`
+- `azurerm_mssql_managed_instance_transparent_data_encryption`
+- `azurerm_mssql_managed_instance_vulnerability_assessment`
+- `azurerm_mssql_outbound_firewall_rule`
 - `azurerm_mssql_server`
+- `azurerm_mssql_server_dns_alias`
+- `azurerm_mssql_server_extended_auditing_policy`
+- `azurerm_mssql_server_microsoft_support_auditing_policy`
+- `azurerm_mssql_server_security_alert_policy`
+- `azurerm_mssql_server_transparent_data_encryption`
+- `azurerm_mssql_server_vulnerability_assessment`
+- `azurerm_mssql_virtual_machine_availability_group_listener`
+- `azurerm_mssql_virtual_machine_group`
+- `azurerm_mssql_virtual_network_rule`
+- `azurerm_mysql_active_directory_administrator`
+- `azurerm_mysql_configuration`
+- `azurerm_mysql_database`
+- `azurerm_mysql_firewall_rule`
+- `azurerm_mysql_flexible_database`
+- `azurerm_mysql_flexible_server_active_directory_administrator`
+- `azurerm_mysql_flexible_server_configuration`
+- `azurerm_mysql_flexible_server_firewall_rule`
+- `azurerm_mysql_virtual_network_rule`
 - `azurerm_nat_gateway_public_ip_association`
+- `azurerm_nat_gateway_public_ip_prefix_association`
+- `azurerm_netapp_account`
+- `azurerm_netapp_account_encryption`
+- `azurerm_netapp_backup_policy`
+- `azurerm_netapp_backup_vault`
+- `azurerm_netapp_snapshot`
+- `azurerm_netapp_snapshot_policy`
+- `azurerm_netapp_volume`
+- `azurerm_netapp_volume_bucket`
+- `azurerm_netapp_volume_bucket_with_server`
+- `azurerm_netapp_volume_group_oracle`
+- `azurerm_netapp_volume_group_sap_hana`
+- `azurerm_netapp_volume_quota_rule`
+- `azurerm_network_function_azure_traffic_collector`
+- `azurerm_network_function_collector_policy`
 - `azurerm_network_interface`
+- `azurerm_network_interface_application_gateway_backend_address_pool_association`
+- `azurerm_network_interface_application_security_group_association`
+- `azurerm_network_interface_backend_address_pool_association`
+- `azurerm_network_interface_nat_rule_association`
 - `azurerm_network_interface_security_group_association`
+- `azurerm_network_manager_admin_rule`
+- `azurerm_network_manager_admin_rule_collection`
+- `azurerm_network_manager_connectivity_configuration`
+- `azurerm_network_manager_deployment`
+- `azurerm_network_manager_ipam_pool_static_cidr`
+- `azurerm_network_manager_management_group_connection`
+- `azurerm_network_manager_network_group`
+- `azurerm_network_manager_routing_configuration`
+- `azurerm_network_manager_routing_rule`
+- `azurerm_network_manager_routing_rule_collection`
+- `azurerm_network_manager_scope_connection`
+- `azurerm_network_manager_security_admin_configuration`
+- `azurerm_network_manager_static_member`
+- `azurerm_network_manager_subscription_connection`
+- `azurerm_network_manager_verifier_workspace`
+- `azurerm_network_manager_verifier_workspace_reachability_analysis_intent`
+- `azurerm_network_profile`
 - `azurerm_network_security_group`
+- `azurerm_network_security_perimeter`
+- `azurerm_network_security_perimeter_access_rule`
+- `azurerm_network_security_perimeter_association`
+- `azurerm_network_security_perimeter_profile`
 - `azurerm_network_security_rule`
+- `azurerm_network_watcher`
+- `azurerm_new_relic_tag_rule`
+- `azurerm_nginx_api_key`
+- `azurerm_nginx_certificate`
+- `azurerm_nginx_configuration`
+- `azurerm_notification_hub`
+- `azurerm_notification_hub_authorization_rule`
+- `azurerm_pim_active_role_assignment`
+- `azurerm_pim_eligible_role_assignment`
+- `azurerm_policy_assignment`
+- `azurerm_policy_definition`
+- `azurerm_policy_set_definition`
+- `azurerm_policy_virtual_machine_configuration_assignment`
+- `azurerm_portal_dashboard`
+- `azurerm_portal_tenant_configuration`
+- `azurerm_postgresql_configuration`
+- `azurerm_postgresql_database`
+- `azurerm_postgresql_firewall_rule`
+- `azurerm_postgresql_flexible_server_active_directory_administrator`
 - `azurerm_postgresql_flexible_server_configuration`
 - `azurerm_postgresql_flexible_server_database`
 - `azurerm_postgresql_flexible_server_firewall_rule`
+- `azurerm_postgresql_flexible_server_virtual_endpoint`
+- `azurerm_postgresql_virtual_network_rule`
+- `azurerm_private_dns_a_record`
+- `azurerm_private_dns_aaaa_record`
+- `azurerm_private_dns_cname_record`
+- `azurerm_private_dns_mx_record`
+- `azurerm_private_dns_ptr_record`
+- `azurerm_private_dns_resolver`
+- `azurerm_private_dns_resolver_forwarding_rule`
+- `azurerm_private_dns_resolver_virtual_network_link`
+- `azurerm_private_dns_srv_record`
+- `azurerm_private_dns_txt_record`
 - `azurerm_private_dns_zone_virtual_network_link`
+- `azurerm_private_endpoint_application_security_group_association`
+- `azurerm_private_link_service`
+- `azurerm_proximity_placement_group`
+- `azurerm_recovery_services_vault_resource_guard_association`
+- `azurerm_redis_cache_access_policy`
+- `azurerm_redis_cache_access_policy_assignment`
+- `azurerm_redis_firewall_rule`
+- `azurerm_redis_linked_server`
+- `azurerm_relay_hybrid_connection_authorization_rule`
+- `azurerm_relay_namespace_authorization_rule`
 - `azurerm_resource_group`
+- `azurerm_resource_group_cost_management_export`
+- `azurerm_resource_group_cost_management_view`
+- `azurerm_resource_group_policy_assignment`
+- `azurerm_resource_group_policy_exemption`
+- `azurerm_resource_group_policy_remediation`
+- `azurerm_resource_group_template_deployment`
+- `azurerm_resource_management_private_link`
+- `azurerm_resource_management_private_link_association`
+- `azurerm_resource_policy_assignment`
+- `azurerm_resource_policy_exemption`
+- `azurerm_resource_policy_remediation`
+- `azurerm_resource_provider_feature_registration`
+- `azurerm_resource_provider_registration`
 - `azurerm_role_assignment`
+- `azurerm_role_definition`
+- `azurerm_role_management_policy`
 - `azurerm_route`
+- `azurerm_route_filter`
+- `azurerm_route_map`
+- `azurerm_route_server_bgp_connection`
 - `azurerm_route_table`
+- `azurerm_search_service_datasource_blob`
+- `azurerm_search_shared_private_link_service`
+- `azurerm_security_center_assessment`
+- `azurerm_security_center_assessment_policy`
+- `azurerm_security_center_automation`
+- `azurerm_security_center_contact`
+- `azurerm_security_center_server_vulnerability_assessment_virtual_machine`
+- `azurerm_security_center_server_vulnerability_assessments_setting`
+- `azurerm_security_center_setting`
+- `azurerm_security_center_workspace`
+- `azurerm_sentinel_alert_rule_anomaly_built_in`
+- `azurerm_sentinel_alert_rule_anomaly_duplicate`
+- `azurerm_sentinel_alert_rule_fusion`
+- `azurerm_sentinel_alert_rule_machine_learning_behavior_analytics`
+- `azurerm_sentinel_alert_rule_ms_security_incident`
+- `azurerm_sentinel_alert_rule_nrt`
+- `azurerm_sentinel_alert_rule_scheduled`
+- `azurerm_sentinel_alert_rule_threat_intelligence`
+- `azurerm_sentinel_automation_rule`
+- `azurerm_sentinel_data_connector_aws_cloud_trail`
+- `azurerm_sentinel_data_connector_aws_s3`
+- `azurerm_sentinel_data_connector_azure_active_directory`
+- `azurerm_sentinel_data_connector_azure_advanced_threat_protection`
+- `azurerm_sentinel_data_connector_azure_security_center`
+- `azurerm_sentinel_data_connector_dynamics_365`
+- `azurerm_sentinel_data_connector_iot`
+- `azurerm_sentinel_data_connector_microsoft_cloud_app_security`
+- `azurerm_sentinel_data_connector_microsoft_defender_advanced_threat_protection`
+- `azurerm_sentinel_data_connector_microsoft_threat_intelligence`
+- `azurerm_sentinel_data_connector_microsoft_threat_protection`
+- `azurerm_sentinel_data_connector_office_365`
+- `azurerm_sentinel_data_connector_office_365_project`
+- `azurerm_sentinel_data_connector_office_atp`
+- `azurerm_sentinel_data_connector_office_irm`
+- `azurerm_sentinel_data_connector_office_power_bi`
+- `azurerm_sentinel_data_connector_threat_intelligence`
+- `azurerm_sentinel_data_connector_threat_intelligence_taxii`
+- `azurerm_sentinel_metadata`
+- `azurerm_sentinel_threat_intelligence_indicator`
+- `azurerm_sentinel_watchlist`
+- `azurerm_sentinel_watchlist_item`
+- `azurerm_service_fabric_cluster`
+- `azurerm_servicebus_namespace_authorization_rule`
+- `azurerm_servicebus_namespace_customer_managed_key`
+- `azurerm_servicebus_namespace_disaster_recovery_config`
+- `azurerm_servicebus_namespace_network_rule_set`
+- `azurerm_servicebus_queue`
+- `azurerm_servicebus_queue_authorization_rule`
+- `azurerm_servicebus_subscription`
+- `azurerm_servicebus_subscription_rule`
+- `azurerm_servicebus_topic`
+- `azurerm_servicebus_topic_authorization_rule`
+- `azurerm_shared_image`
+- `azurerm_shared_image_gallery`
+- `azurerm_signalr_service_custom_certificate`
+- `azurerm_signalr_service_custom_domain`
+- `azurerm_signalr_service_network_acl`
+- `azurerm_signalr_shared_private_link_resource`
+- `azurerm_site_recovery_fabric`
+- `azurerm_site_recovery_hyperv_network_mapping`
+- `azurerm_site_recovery_hyperv_replication_policy`
+- `azurerm_site_recovery_hyperv_replication_policy_association`
+- `azurerm_site_recovery_network_mapping`
+- `azurerm_site_recovery_protection_container`
+- `azurerm_site_recovery_protection_container_mapping`
+- `azurerm_site_recovery_replication_policy`
+- `azurerm_site_recovery_replication_recovery_plan`
+- `azurerm_site_recovery_services_vault_hyperv_site`
+- `azurerm_site_recovery_vmware_replication_policy`
+- `azurerm_site_recovery_vmware_replication_policy_association`
+- `azurerm_source_control_token`
+- `azurerm_spring_cloud_api_portal_custom_domain`
+- `azurerm_spring_cloud_app_cosmosdb_association`
+- `azurerm_spring_cloud_app_dynamics_application_performance_monitoring`
+- `azurerm_spring_cloud_app_mysql_association`
+- `azurerm_spring_cloud_app_redis_association`
+- `azurerm_spring_cloud_application_insights_application_performance_monitoring`
+- `azurerm_spring_cloud_application_live_view`
+- `azurerm_spring_cloud_build_pack_binding`
+- `azurerm_spring_cloud_builder`
+- `azurerm_spring_cloud_certificate`
+- `azurerm_spring_cloud_configuration_service`
+- `azurerm_spring_cloud_connection`
+- `azurerm_spring_cloud_custom_domain`
+- `azurerm_spring_cloud_customized_accelerator`
+- `azurerm_spring_cloud_dev_tool_portal`
+- `azurerm_spring_cloud_dynatrace_application_performance_monitoring`
+- `azurerm_spring_cloud_elastic_application_performance_monitoring`
+- `azurerm_spring_cloud_gateway_custom_domain`
+- `azurerm_spring_cloud_gateway_route_config`
+- `azurerm_spring_cloud_new_relic_application_performance_monitoring`
+- `azurerm_spring_cloud_storage`
+- `azurerm_sql_failover_group`
+- `azurerm_sql_firewall_rule`
+- `azurerm_sql_server`
+- `azurerm_ssh_public_key`
+- `azurerm_stack_hci_deployment_setting`
+- `azurerm_stack_hci_extension`
+- `azurerm_stack_hci_logical_network`
+- `azurerm_stack_hci_marketplace_gallery_image`
+- `azurerm_stack_hci_network_interface`
+- `azurerm_stack_hci_storage_path`
+- `azurerm_static_site_custom_domain`
+- `azurerm_static_web_app_custom_domain`
+- `azurerm_static_web_app_function_app_registration`
+- `azurerm_storage_account_customer_managed_key`
+- `azurerm_storage_account_local_user`
+- `azurerm_storage_account_network_rules`
+- `azurerm_storage_account_queue_properties`
+- `azurerm_storage_account_static_website`
+- `azurerm_storage_account_table_properties`
+- `azurerm_storage_blob`
+- `azurerm_storage_blob_inventory_policy`
 - `azurerm_storage_container`
+- `azurerm_storage_container_immutability_policy`
 - `azurerm_storage_data_lake_gen2_filesystem`
+- `azurerm_storage_data_lake_gen2_path`
+- `azurerm_storage_management_policy`
+- `azurerm_storage_mover`
+- `azurerm_storage_mover_agent`
+- `azurerm_storage_mover_job_definition`
+- `azurerm_storage_mover_project`
+- `azurerm_storage_mover_source_endpoint`
+- `azurerm_storage_mover_target_endpoint`
+- `azurerm_storage_object_replication`
+- `azurerm_storage_share_directory`
+- `azurerm_storage_share_file`
+- `azurerm_storage_sync`
+- `azurerm_storage_sync_cloud_endpoint`
+- `azurerm_storage_sync_group`
+- `azurerm_storage_table_entity`
+- `azurerm_stream_analytics_function_javascript_uda`
+- `azurerm_stream_analytics_function_javascript_udf`
+- `azurerm_stream_analytics_job_schedule`
+- `azurerm_stream_analytics_job_storage_account`
+- `azurerm_stream_analytics_managed_private_endpoint`
+- `azurerm_stream_analytics_output_blob`
+- `azurerm_stream_analytics_output_cosmosdb`
+- `azurerm_stream_analytics_output_eventhub`
+- `azurerm_stream_analytics_output_function`
+- `azurerm_stream_analytics_output_mssql`
+- `azurerm_stream_analytics_output_powerbi`
+- `azurerm_stream_analytics_output_servicebus_queue`
+- `azurerm_stream_analytics_output_servicebus_topic`
+- `azurerm_stream_analytics_output_synapse`
+- `azurerm_stream_analytics_output_table`
+- `azurerm_stream_analytics_reference_input_blob`
+- `azurerm_stream_analytics_reference_input_mssql`
+- `azurerm_stream_analytics_stream_input_blob`
+- `azurerm_stream_analytics_stream_input_eventhub`
+- `azurerm_stream_analytics_stream_input_eventhub_v2`
+- `azurerm_stream_analytics_stream_input_iothub`
 - `azurerm_subnet`
 - `azurerm_subnet_nat_gateway_association`
 - `azurerm_subnet_network_security_group_association`
 - `azurerm_subnet_route_table_association`
+- `azurerm_subnet_service_endpoint_storage_policy`
+- `azurerm_subscription`
+- `azurerm_subscription_cost_management_export`
+- `azurerm_subscription_cost_management_view`
+- `azurerm_subscription_policy_assignment`
+- `azurerm_subscription_policy_exemption`
+- `azurerm_subscription_policy_remediation`
+- `azurerm_subscription_template_deployment`
 - `azurerm_synapse_firewall_rule`
+- `azurerm_synapse_integration_runtime_self_hosted`
+- `azurerm_synapse_linked_service`
+- `azurerm_synapse_managed_private_endpoint`
+- `azurerm_synapse_private_link_hub`
 - `azurerm_synapse_role_assignment`
+- `azurerm_synapse_sql_pool_extended_auditing_policy`
+- `azurerm_synapse_sql_pool_security_alert_policy`
+- `azurerm_synapse_sql_pool_vulnerability_assessment`
+- `azurerm_synapse_sql_pool_vulnerability_assessment_baseline`
+- `azurerm_synapse_sql_pool_workload_classifier`
+- `azurerm_synapse_sql_pool_workload_group`
+- `azurerm_synapse_workspace_aad_admin`
+- `azurerm_synapse_workspace_extended_auditing_policy`
+- `azurerm_synapse_workspace_key`
+- `azurerm_synapse_workspace_security_alert_policy`
+- `azurerm_synapse_workspace_sql_aad_admin`
+- `azurerm_synapse_workspace_vulnerability_assessment`
+- `azurerm_system_center_virtual_machine_manager_cloud`
+- `azurerm_template_deployment`
+- `azurerm_tenant_template_deployment`
 - `azurerm_user_assigned_identity`
+- `azurerm_virtual_desktop_application`
+- `azurerm_virtual_desktop_application_group`
+- `azurerm_virtual_desktop_host_pool`
+- `azurerm_virtual_desktop_host_pool_registration_info`
+- `azurerm_virtual_desktop_scaling_plan`
+- `azurerm_virtual_desktop_scaling_plan_host_pool_association`
+- `azurerm_virtual_desktop_workspace`
+- `azurerm_virtual_desktop_workspace_application_group_association`
+- `azurerm_virtual_hub_bgp_connection`
+- `azurerm_virtual_hub_connection`
+- `azurerm_virtual_hub_route_table`
+- `azurerm_virtual_hub_route_table_route`
+- `azurerm_virtual_hub_routing_intent`
+- `azurerm_virtual_machine_data_disk_attachment`
+- `azurerm_virtual_machine_extension`
+- `azurerm_virtual_machine_gallery_application_assignment`
+- `azurerm_virtual_machine_run_command`
+- `azurerm_virtual_machine_scale_set_extension`
+- `azurerm_virtual_machine_scale_set_packet_capture`
+- `azurerm_virtual_machine_scale_set_standby_pool`
 - `azurerm_virtual_network`
+- `azurerm_virtual_network_dns_servers`
+- `azurerm_virtual_wan`
+- `azurerm_vmware_express_route_authorization`
+- `azurerm_vmware_netapp_volume_attachment`
+- `azurerm_vpn_gateway_nat_rule`
+- `azurerm_vpn_server_configuration`
+- `azurerm_vpn_server_configuration_policy_group`
+- `azurerm_vpn_site`
+- `azurerm_web_app_active_slot`
+- `azurerm_web_app_hybrid_connection`
+- `azurerm_web_application_firewall_policy`
+- `azurerm_web_pubsub_custom_certificate`
+- `azurerm_web_pubsub_custom_domain`
+- `azurerm_web_pubsub_hub`
+- `azurerm_web_pubsub_network_acl`
+- `azurerm_web_pubsub_shared_private_link_resource`
+- `azurerm_web_pubsub_socketio`
+- `azurerm_windows_function_app_slot`
+- `azurerm_windows_web_app`
+- `azurerm_windows_web_app_slot`
 
 ## Google Cloud
 
@@ -2009,9 +2931,10 @@ Free types (no charge of their own):
 | `aws.secrets_manager` | resource | `aws_secretsmanager_secret` | Secrets Manager charges for API calls in addition to the monthly fee per secret. Applications that read a secret on every request can make this the larger charge. |
 | `azure.bandwidth_egress` | flow | `*` | Data sent from Azure to the internet is charged per GB in tiers after the first 100 GB each month. The bandwidth pricing page lists no charge for transfer between availability zones in one region, so inter-zone flows add nothing here. |
 | `azure.inter_region_transfer` | flow | `*` | Data sent to another Azure region, to a resource of this stack or to a hosted service that runs there, is charged per GB by the sending region. Data coming in is free. |
+| `azure.lb_overage_rules` | resource | `azurerm_lb_rule`, `azurerm_lb_outbound_rule` | A Standard load balancer includes five load balancing and outbound rules in its hourly price. Each further rule is charged by the hour. |
 | `azure.log_analytics_ingestion` | resource | `azurerm_monitor_diagnostic_setting` | A diagnostic setting that sends logs or metrics to a Log Analytics workspace is charged per GB ingested by the workspace, on top of the resource it watches. |
-| `azure.managed_disk_os` | resource | `azurerm_linux_virtual_machine`, `azurerm_windows_virtual_machine`, `azurerm_linux_virtual_machine_scale_set` | Every virtual machine and scale set instance has a managed OS disk, billed at the size tier that holds it, even when the code declares no azurerm_managed_disk. |
-| `azure.public_ip` | resource | `azurerm_kubernetes_cluster`, `azurerm_linux_virtual_machine_scale_set` | Standard public IP addresses are charged by the hour. AKS creates one for the outbound load balancer unless another outbound type is set, and a scale set with a public IP configuration gives every instance its own address. Addresses declared as azurerm_public_ip are priced by their own cost model. |
+| `azure.managed_disk_os` | resource | `azurerm_linux_virtual_machine`, `azurerm_windows_virtual_machine`, `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Every virtual machine and scale set instance has a managed OS disk, billed at the size tier that holds it, even when the code declares no azurerm_managed_disk. A disk kept on the host itself (diff_disk_settings) is free. |
+| `azure.public_ip` | resource | `azurerm_kubernetes_cluster`, `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Standard public IP addresses are charged by the hour. AKS creates one for the outbound load balancer unless another outbound type is set, and a scale set with a public IP configuration gives every instance its own address. Addresses declared as azurerm_public_ip are priced by their own cost model. |
 | `gcp.boot_disks` | resource | `google_compute_instance` | Every instance has a boot persistent disk, charged per GiB-month by disk type, even when the code declares no google_compute_disk. |
 | `gcp.cloud_logging_ingestion` | resource | `google_container_cluster`, `google_cloud_run_v2_service`, `google_cloudfunctions2_function`, `google_compute_instance` | Cloud Logging charges per GiB of logs stored above the free allotment each project gets per month. GKE clusters, Cloud Run services, functions and instances with the Ops Agent write logs by default. The free allotment is shared by the whole project. |
 | `gcp.egress` | flow | `*` | Google Cloud charges per GiB for data sent to the internet, between regions and between zones in the same region. A hosted service in the same region is reached at the inter-zone rate. The rate to another region depends on the pair of regions; the estimate uses the lowest one listed from the sending region and names the others as alternatives. |
@@ -2101,55 +3024,134 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `aws_sns_topic` | `publish_requests` | AmazonSNS | productFamily = API Request; usagetype_suffix = Requests-Tier1 |
 | `aws_sqs_queue` | `requests` | AWSQueueService | productFamily = API Request; queueType = ${attrs.fifo_queue ? 'FIFO (first-in, first-out)' : 'Standard'} |
 | `aws_ssm_parameter` | `advanced_parameter` | AWSSystemsManager | usagetype_suffix = PS-Advanced-Param-Tier1 |
-| `azurerm_application_gateway` | `fixed_hours` | Application Gateway | meterName_contains = Fixed Cost; productName = Application Gateway ${attrs.sku[0].tier == 'WAF_v2' ? 'WAF v2' : 'Standard v2'} |
-| `azurerm_application_gateway` | `capacity_units` | Application Gateway | meterName_contains = Capacity Units; productName = Application Gateway ${attrs.sku[0].tier == 'WAF_v2' ? 'WAF v2' : 'Standard v2'} |
-| `azurerm_cdn_frontdoor_profile` | `base_fee` | Azure Front Door Service | meterName = ${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Base Fees |
-| `azurerm_cdn_frontdoor_profile` | `requests` | Azure Front Door Service | meterName = ${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Requests |
-| `azurerm_cdn_frontdoor_profile` | `data_out` | Azure Front Door Service | meterName = ${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Data Transfer Out |
-| `azurerm_cdn_frontdoor_profile` | `data_to_origin` | Azure Front Door Service | meterName = ${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Data Transfer In; productName = Azure Front Door |
-| `azurerm_cosmosdb_account` | `provisioned_throughput` | Azure Cosmos DB | meterName = 100 RU/s |
-| `azurerm_cosmosdb_account` | `serverless_request_units` | Azure Cosmos DB | meterName_contains = Serverless |
-| `azurerm_cosmosdb_account` | `storage` | Azure Cosmos DB | meterName = Data Stored |
-| `azurerm_data_factory` | `activity_runs` | Azure Data Factory v2 | meterName = Cloud Orchestration Activity Run; productName = Azure Data Factory v2 |
-| `azurerm_data_factory` | `data_movement` | Azure Data Factory v2 | meterName = Cloud Data Movement; productName = Azure Data Factory v2 |
-| `azurerm_eventhub_namespace` | `capacity` | Event Hubs | meterName_suffix = ${attrs.sku == 'Premium' ? 'Processing Unit' : 'Throughput Unit'}; skuName = ${attrs.sku} |
-| `azurerm_eventhub_namespace` | `ingress_events` | Event Hubs | meterName_suffix = Ingress Events; skuName = ${attrs.sku} |
-| `azurerm_key_vault` | `operations` | Key Vault | meterName = Operations; skuName = ${attrs.sku_name == 'premium' ? 'Premium' : 'Standard'} |
-| `azurerm_kubernetes_cluster` | `standard_tier_hours` | Azure Kubernetes Service | meterName_contains = Uptime SLA; skuName = Standard |
-| `azurerm_kubernetes_cluster` | `default_pool_vm_hours` | Virtual Machines | armSkuName = ${attrs.default_node_pool[0].vm_size}; meterName_not_contains = Low Priority; productName_not_contains = Windows; skuName_not_contains = Spot |
-| `azurerm_kubernetes_cluster_node_pool` | `linux_vm_hours` | Virtual Machines | armSkuName = ${attrs.vm_size}; meterName_not_contains = Low Priority; productName_not_contains = Windows; skuName_not_contains = Spot |
-| `azurerm_kubernetes_cluster_node_pool` | `windows_vm_hours` | Virtual Machines | armSkuName = ${attrs.vm_size}; meterName_not_contains = Low Priority; productName_contains = Windows; skuName_not_contains = Spot |
-| `azurerm_kusto_cluster` | `engine_hours` | Azure Data Explorer | meterName_contains = Engine |
-| `azurerm_lb` | `included_rules_hours` | Load Balancer | meterName = Standard Included LB Rules and Outbound Rules |
-| `azurerm_lb` | `data_processed` | Load Balancer | meterName = Standard Data Processed |
-| `azurerm_linux_function_app` | `executions` | Functions | meterName = Standard Total Executions |
-| `azurerm_linux_function_app` | `execution_time` | Functions | meterName = Standard Execution Time |
+| `azurerm_active_directory_domain_service` | `domain_hours` | Azure Active Directory Domain Services | meterName = ${attrs.sku} User Forest; skuName = ${attrs.sku} |
+| `azurerm_api_management` | `unit_hours` | API Management | meterName = ${attrs.sku_name.part('_', 0)} Unit; skuName = ${attrs.sku_name.part('_', 0)} |
+| `azurerm_api_management` | `calls` | API Management | skuName = Consumption |
+| `azurerm_app_configuration` | `store_days` | App Configuration | meterName = Standard Instance; skuName = Standard |
+| `azurerm_application_insights_standard_web_test` | `runs` | Azure Monitor | skuName = Standard Web Test |
+| `azurerm_automation_account` | `job_minutes` | Automation | meterName = Basic Runtime; skuName = Basic |
+| `azurerm_backup_protected_vm` | `protected_instance` | Backup | meterName = Azure VM Protected Instances; productName = Backup |
+| `azurerm_bastion_host` | `host_hours` | Azure Bastion | meterName = ${attrs.sku} Gateway; skuName = ${attrs.sku} |
+| `azurerm_bastion_host` | `data_out` | Azure Bastion | meterName = ${attrs.sku} Data Transfer Out; skuName = ${attrs.sku} |
+| `azurerm_cdn_endpoint` | `data_out` | Content Delivery Network | meterName_suffix = ${attrs.profile_sku.part('_', 0)} Data Transfer; productName = Azure CDN from ${attrs.profile_sku.part('_', 1)} |
+| `azurerm_container_app` | `vcpu_seconds` | Azure Container Apps | meterName = Standard vCPU Active Usage; productName = Azure Container Apps |
+| `azurerm_container_app` | `memory_seconds` | Azure Container Apps | meterName = Standard Memory Active Usage; productName = Azure Container Apps |
+| `azurerm_container_app` | `requests` | Azure Container Apps | meterName = Standard Requests; productName = Azure Container Apps |
+| `azurerm_container_group` | `vcpu_hours` | Container Instances | meterName = Standard${false ? ' Windows Software' : ''} vCPU Duration; productName = Container Instances |
+| `azurerm_container_group` | `memory_hours` | Container Instances | meterName = Standard Memory Duration; productName = Container Instances |
+| `azurerm_container_registry` | `registry_days` | Container Registry | meterName = ${attrs.sku} Registry Unit; productName = Container Registry |
+| `azurerm_container_registry` | `extra_storage` | Container Registry | meterName = Data Stored; productName = Container Registry |
+| `azurerm_databricks_workspace` | `all_purpose_units` | Azure Databricks | skuName = ${attrs.sku == 'premium' ? 'Premium' : 'Standard'} All-purpose Compute |
+| `azurerm_databricks_workspace` | `jobs_units` | Azure Databricks | skuName = ${attrs.sku == 'premium' ? 'Premium' : 'Standard'} Jobs Compute |
+| `azurerm_eventgrid_domain` | `operations` | Event Grid | meterName = Standard Operations; skuName = Standard |
+| `azurerm_eventgrid_system_topic` | `operations` | Event Grid | meterName = Standard Operations; skuName = Standard |
+| `azurerm_eventgrid_topic` | `operations` | Event Grid | meterName = Standard Operations; skuName = Standard |
+| `azurerm_express_route_connection` | `connection_hours` | Virtual WAN | skuName = ExpressRoute Connection Unit |
+| `azurerm_express_route_gateway` | `scale_unit_hours` | Virtual WAN | skuName = ExpressRoute Scale Unit |
+| `azurerm_firewall` | `deployment_hours` | Azure Firewall | meterName = ${attrs.sku_tier} Deployment |
+| `azurerm_firewall` | `data_processed` | Azure Firewall | meterName = ${attrs.sku_tier} Data Processed |
+| `azurerm_hdinsight_hadoop_cluster` | `head_node_hours` | HDInsight | armSkuName = ${attrs.roles[0].head_node[0].vm_size} |
+| `azurerm_hdinsight_hadoop_cluster` | `worker_node_hours` | HDInsight | armSkuName = ${attrs.roles[0].worker_node[0].vm_size} |
+| `azurerm_hdinsight_hadoop_cluster` | `zookeeper_node_hours` | HDInsight | armSkuName = ${attrs.roles[0].zookeeper_node[0].vm_size} |
+| `azurerm_hdinsight_hbase_cluster` | `head_node_hours` | HDInsight | armSkuName = ${attrs.roles[0].head_node[0].vm_size} |
+| `azurerm_hdinsight_hbase_cluster` | `worker_node_hours` | HDInsight | armSkuName = ${attrs.roles[0].worker_node[0].vm_size} |
+| `azurerm_hdinsight_hbase_cluster` | `zookeeper_node_hours` | HDInsight | armSkuName = ${attrs.roles[0].zookeeper_node[0].vm_size} |
+| `azurerm_hdinsight_interactive_query_cluster` | `head_node_hours` | HDInsight | armSkuName = ${attrs.roles[0].head_node[0].vm_size} |
+| `azurerm_hdinsight_interactive_query_cluster` | `worker_node_hours` | HDInsight | armSkuName = ${attrs.roles[0].worker_node[0].vm_size} |
+| `azurerm_hdinsight_interactive_query_cluster` | `zookeeper_node_hours` | HDInsight | armSkuName = ${attrs.roles[0].zookeeper_node[0].vm_size} |
+| `azurerm_hdinsight_kafka_cluster` | `head_node_hours` | HDInsight | armSkuName = ${attrs.roles[0].head_node[0].vm_size} |
+| `azurerm_hdinsight_kafka_cluster` | `worker_node_hours` | HDInsight | armSkuName = ${attrs.roles[0].worker_node[0].vm_size} |
+| `azurerm_hdinsight_kafka_cluster` | `zookeeper_node_hours` | HDInsight | armSkuName = ${attrs.roles[0].zookeeper_node[0].vm_size} |
+| `azurerm_hdinsight_spark_cluster` | `head_node_hours` | HDInsight | armSkuName = ${attrs.roles[0].head_node[0].vm_size} |
+| `azurerm_hdinsight_spark_cluster` | `worker_node_hours` | HDInsight | armSkuName = ${attrs.roles[0].worker_node[0].vm_size} |
+| `azurerm_hdinsight_spark_cluster` | `zookeeper_node_hours` | HDInsight | armSkuName = ${attrs.roles[0].zookeeper_node[0].vm_size} |
+| `azurerm_image` | `storage` | Storage | meterName = ${has(attrs.zone_resilient) && attrs.zone_resilient ? 'ZRS' : 'LRS'} Snapshots; productName = Standard HDD Managed Disks |
+| `azurerm_iothub` | `units` | IoT Hub | meterName_suffix = Unit; skuName = ${attrs.sku[0].name} |
+| `azurerm_iothub_dps` | `operations` | IoT Hub | meterName_suffix = Operations; skuName = S1 |
 | `azurerm_linux_virtual_machine` | `vm_hours` | Virtual Machines | armSkuName = ${attrs.size}; meterName_not_contains = Low Priority; productName_not_contains = Windows; skuName_not_contains = Spot |
+| `azurerm_linux_virtual_machine` | `spot_vm_hours` | Virtual Machines | armSkuName = ${attrs.size}; productName_not_contains = Windows; skuName_contains = Spot |
 | `azurerm_linux_virtual_machine_scale_set` | `vm_hours` | Virtual Machines | armSkuName = ${attrs.sku}; meterName_not_contains = Low Priority; productName_not_contains = Windows; skuName_not_contains = Spot |
-| `azurerm_log_analytics_workspace` | `retention` | Log Analytics | meterName_contains = Data Retention |
-| `azurerm_managed_disk` | `disk_months` | Storage | productName = ${attrs.storage_account_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : (attrs.storage_account_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks')}; skuName = ${(attrs.storage_account_type.startsWith('Premium') ? 'P' : (attrs.storage_account_type.startsWith('StandardSSD') ? 'E' : 'S')) + (attrs.disk_size_gb <= 4 && !attrs.storage_account_type.startsWith('Standard_') ? '1' : attrs.disk_size_gb <= 8 && !attrs.storage_account_type.startsWith('Standard_') ? '2' : attrs.disk_size_gb <= 16 && !attrs.storage_account_type.startsWith('Standard_') ? '3' : attrs.disk_size_gb <= 32 ? '4' : attrs.disk_size_gb <= 64 ? '6' : attrs.disk_size_gb <= 128 ? '10' : attrs.disk_size_gb <= 256 ? '15' : attrs.disk_size_gb <= 512 ? '20' : attrs.disk_size_gb <= 1024 ? '30' : attrs.disk_size_gb <= 2048 ? '40' : attrs.disk_size_gb <= 4096 ? '50' : attrs.disk_size_gb <= 8192 ? '60' : attrs.disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS')} |
-| `azurerm_mssql_database` | `general_purpose_vcores` | SQL Database | meterName = vCore; productName = SQL Database Single/Elastic Pool General Purpose - Compute Gen5 |
-| `azurerm_mssql_database` | `business_critical_vcores` | SQL Database | meterName = vCore; productName = SQL Database Single/Elastic Pool Business Critical - Compute Gen5 |
-| `azurerm_mssql_database` | `dtu_days` | SQL Database | meterName_suffix = DTUs; productName_contains = SQL Database Single; skuName = ${attrs.sku_name == 'Basic' ? 'B' : attrs.sku_name} |
-| `azurerm_mssql_database` | `general_purpose_storage` | SQL Database | meterName = General Purpose Data Stored; productName = SQL Database Single/Elastic Pool General Purpose - Storage |
-| `azurerm_nat_gateway` | `gateway_hours` | NAT Gateway | meterName = Standard Gateway |
-| `azurerm_nat_gateway` | `data_processed` | NAT Gateway | meterName = Standard Data Processed |
-| `azurerm_postgresql_flexible_server` | `vcore_hours` | Azure Database for PostgreSQL | meterName = vCore; productName = Azure Database for PostgreSQL Flexible Server ${attrs.sku_name.startsWith('GP_') ? 'General Purpose' : 'Memory Optimized'} ${attrs.sku_name.matches('_D[0-9]+ds_v4$') ? 'Ddsv4' : (attrs.sku_name.matches('_D[0-9]+ds_v5$') ? 'Ddsv5' : (attrs.sku_name.matches('_D[0-9]+s_v3$') ? 'Dsv3' : (attrs.sku_name.matches('_E[0-9]+ds_v4$') ? 'Edsv4' : (attrs.sku_name.matches('_E[0-9]+ds_v5$') ? 'Edsv5' : (attrs.sku_name.matches('_E[0-9]+s_v3$') ? 'Esv3' : 'unsupported series')))))} Series Compute |
-| `azurerm_postgresql_flexible_server` | `burstable_hours` | Azure Database for PostgreSQL | meterName = ${attrs.sku_name == 'B_Standard_B1ms' ? 'B1MS' : attrs.sku_name == 'B_Standard_B2s' ? 'B2S' : attrs.sku_name == 'B_Standard_B2ms' ? 'B2MS' : attrs.sku_name == 'B_Standard_B4ms' ? 'B4MS' : attrs.sku_name == 'B_Standard_B8ms' ? 'B8MS' : attrs.sku_name == 'B_Standard_B12ms' ? 'B12MS' : attrs.sku_name == 'B_Standard_B16ms' ? 'B16MS' : attrs.sku_name == 'B_Standard_B20ms' ? 'B20MS' : 'unsupported size'}; productName = Azure Database for PostgreSQL Flexible Server Burstable BS Series Compute |
-| `azurerm_postgresql_flexible_server` | `storage` | Azure Database for PostgreSQL | meterName = Storage Data Stored; productName = Az DB for PostgreSQL Flexible Server Storage |
-| `azurerm_private_dns_zone` | `zone_months` | Azure DNS | meterName = Private Zone |
-| `azurerm_private_dns_zone` | `queries` | Azure DNS | meterName = Private Queries |
-| `azurerm_public_ip` | `address_hours` | Virtual Network | meterName = ${attrs.sku} IPv4 ${attrs.sku == 'Standard' ? 'Static' : attrs.allocation_method} Public IP; productName = IP Addresses |
-| `azurerm_redis_cache` | `cache_hours` | Redis Cache | meterName = ${attrs.family}${attrs.capacity} Cache Instance; productName = Azure Redis Cache ${attrs.sku_name} |
-| `azurerm_service_plan` | `linux_worker_hours` | Azure App Service | productName_suffix = Linux; skuName = ${attrs.sku_name == 'P0v3' ? 'P0 v3' : attrs.sku_name == 'P1v3' ? 'P1 v3' : attrs.sku_name == 'P2v3' ? 'P2 v3' : attrs.sku_name == 'P3v3' ? 'P3 v3' : attrs.sku_name == 'P1mv3' ? 'P1m v3' : attrs.sku_name == 'P2mv3' ? 'P2m v3' : attrs.sku_name == 'P3mv3' ? 'P3m v3' : attrs.sku_name == 'P4mv3' ? 'P4m v3' : attrs.sku_name == 'P5mv3' ? 'P5m v3' : attrs.sku_name == 'P1v2' ? 'P1 v2' : attrs.sku_name == 'P2v2' ? 'P2 v2' : attrs.sku_name == 'P3v2' ? 'P3 v2' : attrs.sku_name == 'I1v2' ? 'I1 v2' : attrs.sku_name == 'I2v2' ? 'I2 v2' : attrs.sku_name == 'I3v2' ? 'I3 v2' : attrs.sku_name} |
-| `azurerm_service_plan` | `windows_worker_hours` | Azure App Service | productName_not_contains = Linux; skuName = ${attrs.sku_name == 'P0v3' ? 'P0 v3' : attrs.sku_name == 'P1v3' ? 'P1 v3' : attrs.sku_name == 'P2v3' ? 'P2 v3' : attrs.sku_name == 'P3v3' ? 'P3 v3' : attrs.sku_name == 'P1mv3' ? 'P1m v3' : attrs.sku_name == 'P2mv3' ? 'P2m v3' : attrs.sku_name == 'P3mv3' ? 'P3m v3' : attrs.sku_name == 'P4mv3' ? 'P4m v3' : attrs.sku_name == 'P5mv3' ? 'P5m v3' : attrs.sku_name == 'P1v2' ? 'P1 v2' : attrs.sku_name == 'P2v2' ? 'P2 v2' : attrs.sku_name == 'P3v2' ? 'P3 v2' : attrs.sku_name == 'I1v2' ? 'I1 v2' : attrs.sku_name == 'I2v2' ? 'I2 v2' : attrs.sku_name == 'I3v2' ? 'I3 v2' : attrs.sku_name} |
-| `azurerm_storage_account` | `blob_capacity` | Storage | meterName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} Data Stored; productName = General Block Blob v2; skuName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} |
-| `azurerm_storage_account` | `write_operations` | Storage | meterName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} Write Operations; productName = General Block Blob v2; skuName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} |
-| `azurerm_storage_account` | `read_operations` | Storage | meterName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} Read Operations; productName = General Block Blob v2; skuName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} |
-| `azurerm_synapse_spark_pool` | `vcore_hours` | Azure Synapse Analytics | productName = Azure Synapse Analytics Serverless Apache Spark Pool - Memory Optimized; skuName = vCore |
-| `azurerm_synapse_sql_pool` | `pool_hours` | Azure Synapse Analytics | productName_contains = Dedicated SQL Pool; skuName = ${attrs.sku_name} |
+| `azurerm_linux_virtual_machine_scale_set` | `spot_vm_hours` | Virtual Machines | armSkuName = ${attrs.sku}; productName_not_contains = Windows; skuName_contains = Spot |
+| `azurerm_managed_disk` | `disk_months` | Storage | meterName = ${(attrs.storage_account_type.startsWith('Premium') ? 'P' : attrs.storage_account_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.disk_size_gb <= 4 && !attrs.storage_account_type.startsWith('Standard_') ? '1' : attrs.disk_size_gb <= 8 && !attrs.storage_account_type.startsWith('Standard_') ? '2' : attrs.disk_size_gb <= 16 && !attrs.storage_account_type.startsWith('Standard_') ? '3' : attrs.disk_size_gb <= 32 ? '4' : attrs.disk_size_gb <= 64 ? '6' : attrs.disk_size_gb <= 128 ? '10' : attrs.disk_size_gb <= 256 ? '15' : attrs.disk_size_gb <= 512 ? '20' : attrs.disk_size_gb <= 1024 ? '30' : attrs.disk_size_gb <= 2048 ? '40' : attrs.disk_size_gb <= 4096 ? '50' : attrs.disk_size_gb <= 8192 ? '60' : attrs.disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}; productName = ${attrs.storage_account_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_account_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'} |
+| `azurerm_managed_disk` | `operations` | Storage | meterName = ${(attrs.storage_account_type.startsWith('Premium') ? 'P' : attrs.storage_account_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.disk_size_gb <= 4 && !attrs.storage_account_type.startsWith('Standard_') ? '1' : attrs.disk_size_gb <= 8 && !attrs.storage_account_type.startsWith('Standard_') ? '2' : attrs.disk_size_gb <= 16 && !attrs.storage_account_type.startsWith('Standard_') ? '3' : attrs.disk_size_gb <= 32 ? '4' : attrs.disk_size_gb <= 64 ? '6' : attrs.disk_size_gb <= 128 ? '10' : attrs.disk_size_gb <= 256 ? '15' : attrs.disk_size_gb <= 512 ? '20' : attrs.disk_size_gb <= 1024 ? '30' : attrs.disk_size_gb <= 2048 ? '40' : attrs.disk_size_gb <= 4096 ? '50' : attrs.disk_size_gb <= 8192 ? '60' : attrs.disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk Operations'}; productName = ${attrs.storage_account_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'} |
+| `azurerm_managed_disk` | `v2_capacity` | Storage | meterName = Premium LRS Provisioned Capacity; productName = Azure Premium SSD v2 |
+| `azurerm_managed_disk` | `v2_iops` | Storage | meterName = Premium LRS Provisioned IOPS; productName = Azure Premium SSD v2 |
+| `azurerm_managed_disk` | `v2_throughput` | Storage | meterName = Premium LRS Provisioned Throughput (MBps); productName = Azure Premium SSD v2 |
+| `azurerm_managed_disk` | `ultra_capacity` | Storage | meterName = Ultra LRS Provisioned Capacity; productName = Ultra Disks |
+| `azurerm_managed_disk` | `ultra_iops` | Storage | meterName = Ultra LRS Provisioned IOPS; productName = Ultra Disks |
+| `azurerm_managed_disk` | `ultra_throughput` | Storage | meterName = Ultra LRS Provisioned Throughput (MBps); productName = Ultra Disks |
+| `azurerm_managed_disk` | `bursting` | Storage | meterName = ${attrs.storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS'} Burst Enablement; productName = Premium SSD Managed Disks |
+| `azurerm_mariadb_server` | `vcore_hours` | Azure Database for MariaDB | productName = Azure Database for MariaDB Single Server ${attrs.sku_name.startsWith('B_') ? 'Basic' : attrs.sku_name.startsWith('GP_') ? 'General Purpose' : 'Memory Optimized'} - Compute Gen5; skuName = 1 vCore |
+| `azurerm_mariadb_server` | `storage` | Azure Database for MariaDB | meterName_suffix = Data Stored; productName = Azure Database for MariaDB Single Server ${attrs.sku_name.startsWith('B_') ? 'Basic' : 'General Purpose'} - Storage |
+| `azurerm_mariadb_server` | `backup_storage` | Azure Database for MariaDB | meterName = Backup ${has(attrs.geo_redundant_backup_enabled) && attrs.geo_redundant_backup_enabled ? 'GRS' : 'LRS'} Data Stored; productName = Azure Database for MariaDB Single Server - Backup Storage |
+| `azurerm_monitor_action_group` | `emails` | Azure Monitor | skuName = Emails |
+| `azurerm_monitor_metric_alert` | `watched_metrics` | Azure Monitor | meterName = Alerts Metric Monitored |
+| `azurerm_monitor_scheduled_query_rules_alert` | `rule` | Azure Monitor | meterName = Alerts System Log Monitored at ${(has(attrs.frequency) ? attrs.frequency : 15.0) < 10 ? '5' : (has(attrs.frequency) ? attrs.frequency : 15.0) < 15 ? '10' : '15'} Minute Frequency |
+| `azurerm_monitor_scheduled_query_rules_alert_v2` | `rule` | Azure Monitor | meterName = Alerts System Log Monitored at ${attrs.evaluation_frequency == 'PT1M' ? '1' : attrs.evaluation_frequency == 'PT5M' ? '5' : attrs.evaluation_frequency == 'PT10M' ? '10' : '15'} Minute Frequency |
+| `azurerm_mssql_managed_instance` | `vcore_hours` | SQL Managed Instance | productName = SQL Managed Instance ${attrs.sku_name.startsWith('BC') ? 'Business Critical' : 'General Purpose'} - ${attrs.sku_name.endsWith('Gen8IM') ? 'Premium Series Memory Optimized Compute' : attrs.sku_name.endsWith('Gen8IH') ? 'Premium Series Compute' : 'Compute Gen5'}; skuName = ${string(int(attrs.vcores))} vCore |
+| `azurerm_mssql_managed_instance` | `licence_hours` | SQL Managed Instance | meterName = vCore; productName = SQL Managed Instance ${attrs.sku_name.startsWith('BC') ? 'Business Critical' : 'General Purpose'} - SQL License |
+| `azurerm_mssql_managed_instance` | `extra_storage` | SQL Managed Instance | meterName_suffix = Data Stored; productName = SQL Managed Instance General Purpose - Storage; skuName = General Purpose |
+| `azurerm_mssql_managed_instance` | `backup_storage` | SQL Managed Instance | meterName = LRS Data Stored; productName = SQL Managed Instance PITR Backup Storage |
+| `azurerm_mysql_flexible_server` | `vcore_hours` | Azure Database for MySQL | productName = Azure Database for MySQL Flexible Server ${attrs.sku_name.startsWith('GP_') ? 'General Purpose' : 'Memory Optimized'} ${attrs.sku_name.capture('Standard_([DE])[0-9]') + attrs.sku_name.capture('Standard_[DE][0-9]+([a-z]+)') + attrs.sku_name.capture('_(v[0-9]+)$')} Series Compute; skuName = ${attrs.sku_name.capture('Standard_[DE]([0-9]+)')} vCore |
+| `azurerm_mysql_flexible_server` | `burstable_hours` | Azure Database for MySQL | productName_contains = Flexible Server Burstable BS Series Compute; skuName_isuffix = ${attrs.sku_name.part('_', -1)} |
+| `azurerm_mysql_flexible_server` | `storage` | Azure Database for MySQL | meterName = Storage Data Stored; productName = Azure Database for MySQL Flexible Server Storage |
+| `azurerm_mysql_flexible_server` | `backup_storage` | Azure Database for MySQL | meterName = Backup Storage LRS Data Stored; productName = Azure Database for MySQL Flexible Server Backup Storage |
+| `azurerm_mysql_server` | `vcore_hours` | Azure Database for MySQL | productName = Azure Database for MySQL Single Server ${attrs.sku_name.startsWith('B_') ? 'Basic' : attrs.sku_name.startsWith('GP_') ? 'General Purpose' : 'Memory Optimized'} - Compute Gen5; skuName = 1 vCore |
+| `azurerm_mysql_server` | `storage` | Azure Database for MySQL | meterName_suffix = Data Stored; productName = Azure Database for MySQL Single Server ${attrs.sku_name.startsWith('B_') ? 'Basic' : 'General Purpose'} - Storage |
+| `azurerm_mysql_server` | `backup_storage` | Azure Database for MySQL | meterName = Backup ${has(attrs.geo_redundant_backup_enabled) && attrs.geo_redundant_backup_enabled ? 'GRS' : 'LRS'} Data Stored; productName = Azure Database for MySQL Single Server - Backup Storage |
+| `azurerm_netapp_pool` | `capacity` | Azure NetApp Files | meterName = ${attrs.service_level} Capacity; productName = Azure NetApp Files |
+| `azurerm_network_ddos_protection_plan` | `plan_hours` | Azure DDOS Protection | meterName = Network Protection Plan; skuName = Network Protection |
+| `azurerm_network_ddos_protection_plan` | `extra_addresses` | Azure DDOS Protection | meterName = Network Protection Resource; skuName = Network Protection |
+| `azurerm_network_watcher_flow_log` | `logs_collected` | Network Watcher | meterName = Standard Network Logs Collected |
+| `azurerm_notification_hub_namespace` | `unit` | Notification Hubs | meterName = ${attrs.sku_name} Unit; productName = Notification Hubs |
+| `azurerm_orchestrated_virtual_machine_scale_set` | `vm_hours` | Virtual Machines | armSkuName = ${attrs.sku_name}; meterName_not_contains = Low Priority; productName_not_contains = Windows; skuName_not_contains = Spot |
+| `azurerm_orchestrated_virtual_machine_scale_set` | `windows_vm_hours` | Virtual Machines | armSkuName = ${attrs.sku_name}; meterName_not_contains = Low Priority; productName_contains = Windows; skuName_not_contains = Spot |
+| `azurerm_point_to_site_vpn_gateway` | `scale_unit_hours` | Virtual WAN | skuName = VPN P2S Scale Unit |
+| `azurerm_point_to_site_vpn_gateway` | `user_hours` | Virtual WAN | skuName = VPN P2S Connection Unit |
+| `azurerm_powerbi_embedded` | `node_hours` | Power BI Embedded | skuName = ${attrs.sku_name} |
+| `azurerm_recovery_services_vault` | `storage` | Backup | meterName = ${has(attrs.storage_mode_type) && attrs.storage_mode_type == 'LocallyRedundant' ? 'LRS' : has(attrs.storage_mode_type) && attrs.storage_mode_type == 'ZoneRedundant' ? 'ZRS' : 'GRS'} Data Stored; productName = Backup; skuName = Azure VM |
+| `azurerm_search_service` | `search_unit_hours` | Azure Cognitive Search | meterName = ${tables.meter[attrs.sku]} |
+| `azurerm_service_plan` | `workflow_vcpu` | Logic Apps | meterName = Standard vCPU Duration |
+| `azurerm_service_plan` | `workflow_memory` | Logic Apps | meterName = Standard Memory Duration |
+| `azurerm_servicebus_namespace` | `messaging_units` | Service Bus | meterName_suffix = Messaging Unit; skuName = Premium |
+| `azurerm_servicebus_namespace` | `base_hours` | Service Bus | meterName_suffix = Base Unit; skuName = Standard |
+| `azurerm_servicebus_namespace` | `operations` | Service Bus | meterName_suffix = Messaging Operations; skuName = ${attrs.sku} |
+| `azurerm_signalr_service` | `unit_days` | SignalR | meterName = ${attrs.sku[0].name.startsWith('Premium') ? 'Premium' : 'Standard'} Unit |
+| `azurerm_signalr_service` | `messages` | SignalR | meterName = ${attrs.sku[0].name.startsWith('Premium') ? 'Premium' : 'Standard'} Message |
+| `azurerm_snapshot` | `storage` | Storage | meterName = LRS Snapshots; productName = Standard HDD Managed Disks |
+| `azurerm_sql_managed_instance` | `vcore_hours` | SQL Managed Instance | productName = SQL Managed Instance ${attrs.sku_name.startsWith('BC') ? 'Business Critical' : 'General Purpose'} - ${attrs.sku_name.endsWith('Gen8IM') ? 'Premium Series Memory Optimized Compute' : attrs.sku_name.endsWith('Gen8IH') ? 'Premium Series Compute' : 'Compute Gen5'}; skuName = ${string(int(attrs.vcores))} vCore |
+| `azurerm_sql_managed_instance` | `licence_hours` | SQL Managed Instance | meterName = vCore; productName = SQL Managed Instance ${attrs.sku_name.startsWith('BC') ? 'Business Critical' : 'General Purpose'} - SQL License |
+| `azurerm_sql_managed_instance` | `extra_storage` | SQL Managed Instance | meterName_suffix = Data Stored; productName = SQL Managed Instance General Purpose - Storage; skuName = General Purpose |
+| `azurerm_sql_managed_instance` | `backup_storage` | SQL Managed Instance | meterName = LRS Data Stored; productName = SQL Managed Instance PITR Backup Storage |
 | `azurerm_synapse_workspace` | `serverless_sql` | Azure Synapse Analytics | productName = Azure Synapse Analytics Serverless SQL Pool |
+| `azurerm_traffic_manager_azure_endpoint` | `health_check` | Traffic Manager | meterName = Azure Endpoint Health Checks; skuName = Azure Endpoint |
+| `azurerm_traffic_manager_external_endpoint` | `health_check` | Traffic Manager | meterName = Non-Azure Endpoint Health Checks; skuName = Non-Azure Endpoint |
+| `azurerm_traffic_manager_nested_endpoint` | `health_check` | Traffic Manager | meterName = Azure Endpoint Health Checks; skuName = Azure Endpoint |
+| `azurerm_traffic_manager_profile` | `queries` | Traffic Manager | meterName = DNS Queries; skuName = Azure Endpoint |
+| `azurerm_virtual_hub` | `hub_hours` | Virtual WAN | meterName = Standard Hub Unit; skuName = Standard Hub |
+| `azurerm_virtual_hub` | `data_processed` | Virtual WAN | meterName = Standard Hub Data Processed; skuName = Standard Hub |
+| `azurerm_virtual_machine` | `vm_hours` | Virtual Machines | armSkuName = ${attrs.vm_size}; meterName_not_contains = Low Priority; productName_not_contains = Windows; skuName_not_contains = Spot |
+| `azurerm_virtual_machine` | `windows_vm_hours` | Virtual Machines | armSkuName = ${attrs.vm_size}; meterName_not_contains = Low Priority; productName_contains = Windows; skuName_not_contains = Spot |
+| `azurerm_virtual_machine` | `licence_brought_vm_hours` | Virtual Machines | armSkuName = ${attrs.vm_size}; meterName_not_contains = Low Priority; productName_not_contains = Windows; skuName_not_contains = Spot |
+| `azurerm_virtual_machine` | `os_disk_months` | Storage | meterName = ${(attrs.storage_os_disk[0].managed_disk_type.startsWith('Premium') ? 'P' : attrs.storage_os_disk[0].managed_disk_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.storage_os_disk[0].disk_size_gb <= 4 && !attrs.storage_os_disk[0].managed_disk_type.startsWith('Standard_') ? '1' : attrs.storage_os_disk[0].disk_size_gb <= 8 && !attrs.storage_os_disk[0].managed_disk_type.startsWith('Standard_') ? '2' : attrs.storage_os_disk[0].disk_size_gb <= 16 && !attrs.storage_os_disk[0].managed_disk_type.startsWith('Standard_') ? '3' : attrs.storage_os_disk[0].disk_size_gb <= 32 ? '4' : attrs.storage_os_disk[0].disk_size_gb <= 64 ? '6' : attrs.storage_os_disk[0].disk_size_gb <= 128 ? '10' : attrs.storage_os_disk[0].disk_size_gb <= 256 ? '15' : attrs.storage_os_disk[0].disk_size_gb <= 512 ? '20' : attrs.storage_os_disk[0].disk_size_gb <= 1024 ? '30' : attrs.storage_os_disk[0].disk_size_gb <= 2048 ? '40' : attrs.storage_os_disk[0].disk_size_gb <= 4096 ? '50' : attrs.storage_os_disk[0].disk_size_gb <= 8192 ? '60' : attrs.storage_os_disk[0].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_os_disk[0].managed_disk_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}; productName = ${attrs.storage_os_disk[0].managed_disk_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_os_disk[0].managed_disk_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'} |
+| `azurerm_virtual_machine` | `data_disk_0_months` | Storage | meterName = ${(attrs.storage_data_disk[0].managed_disk_type.startsWith('Premium') ? 'P' : attrs.storage_data_disk[0].managed_disk_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.storage_data_disk[0].disk_size_gb <= 4 && !attrs.storage_data_disk[0].managed_disk_type.startsWith('Standard_') ? '1' : attrs.storage_data_disk[0].disk_size_gb <= 8 && !attrs.storage_data_disk[0].managed_disk_type.startsWith('Standard_') ? '2' : attrs.storage_data_disk[0].disk_size_gb <= 16 && !attrs.storage_data_disk[0].managed_disk_type.startsWith('Standard_') ? '3' : attrs.storage_data_disk[0].disk_size_gb <= 32 ? '4' : attrs.storage_data_disk[0].disk_size_gb <= 64 ? '6' : attrs.storage_data_disk[0].disk_size_gb <= 128 ? '10' : attrs.storage_data_disk[0].disk_size_gb <= 256 ? '15' : attrs.storage_data_disk[0].disk_size_gb <= 512 ? '20' : attrs.storage_data_disk[0].disk_size_gb <= 1024 ? '30' : attrs.storage_data_disk[0].disk_size_gb <= 2048 ? '40' : attrs.storage_data_disk[0].disk_size_gb <= 4096 ? '50' : attrs.storage_data_disk[0].disk_size_gb <= 8192 ? '60' : attrs.storage_data_disk[0].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_data_disk[0].managed_disk_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}; productName = ${attrs.storage_data_disk[0].managed_disk_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_data_disk[0].managed_disk_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'} |
+| `azurerm_virtual_machine` | `data_disk_1_months` | Storage | meterName = ${(attrs.storage_data_disk[1].managed_disk_type.startsWith('Premium') ? 'P' : attrs.storage_data_disk[1].managed_disk_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.storage_data_disk[1].disk_size_gb <= 4 && !attrs.storage_data_disk[1].managed_disk_type.startsWith('Standard_') ? '1' : attrs.storage_data_disk[1].disk_size_gb <= 8 && !attrs.storage_data_disk[1].managed_disk_type.startsWith('Standard_') ? '2' : attrs.storage_data_disk[1].disk_size_gb <= 16 && !attrs.storage_data_disk[1].managed_disk_type.startsWith('Standard_') ? '3' : attrs.storage_data_disk[1].disk_size_gb <= 32 ? '4' : attrs.storage_data_disk[1].disk_size_gb <= 64 ? '6' : attrs.storage_data_disk[1].disk_size_gb <= 128 ? '10' : attrs.storage_data_disk[1].disk_size_gb <= 256 ? '15' : attrs.storage_data_disk[1].disk_size_gb <= 512 ? '20' : attrs.storage_data_disk[1].disk_size_gb <= 1024 ? '30' : attrs.storage_data_disk[1].disk_size_gb <= 2048 ? '40' : attrs.storage_data_disk[1].disk_size_gb <= 4096 ? '50' : attrs.storage_data_disk[1].disk_size_gb <= 8192 ? '60' : attrs.storage_data_disk[1].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_data_disk[1].managed_disk_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}; productName = ${attrs.storage_data_disk[1].managed_disk_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_data_disk[1].managed_disk_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'} |
+| `azurerm_virtual_machine` | `data_disk_2_months` | Storage | meterName = ${(attrs.storage_data_disk[2].managed_disk_type.startsWith('Premium') ? 'P' : attrs.storage_data_disk[2].managed_disk_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.storage_data_disk[2].disk_size_gb <= 4 && !attrs.storage_data_disk[2].managed_disk_type.startsWith('Standard_') ? '1' : attrs.storage_data_disk[2].disk_size_gb <= 8 && !attrs.storage_data_disk[2].managed_disk_type.startsWith('Standard_') ? '2' : attrs.storage_data_disk[2].disk_size_gb <= 16 && !attrs.storage_data_disk[2].managed_disk_type.startsWith('Standard_') ? '3' : attrs.storage_data_disk[2].disk_size_gb <= 32 ? '4' : attrs.storage_data_disk[2].disk_size_gb <= 64 ? '6' : attrs.storage_data_disk[2].disk_size_gb <= 128 ? '10' : attrs.storage_data_disk[2].disk_size_gb <= 256 ? '15' : attrs.storage_data_disk[2].disk_size_gb <= 512 ? '20' : attrs.storage_data_disk[2].disk_size_gb <= 1024 ? '30' : attrs.storage_data_disk[2].disk_size_gb <= 2048 ? '40' : attrs.storage_data_disk[2].disk_size_gb <= 4096 ? '50' : attrs.storage_data_disk[2].disk_size_gb <= 8192 ? '60' : attrs.storage_data_disk[2].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_data_disk[2].managed_disk_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}; productName = ${attrs.storage_data_disk[2].managed_disk_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_data_disk[2].managed_disk_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'} |
+| `azurerm_virtual_machine` | `data_disk_3_months` | Storage | meterName = ${(attrs.storage_data_disk[3].managed_disk_type.startsWith('Premium') ? 'P' : attrs.storage_data_disk[3].managed_disk_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.storage_data_disk[3].disk_size_gb <= 4 && !attrs.storage_data_disk[3].managed_disk_type.startsWith('Standard_') ? '1' : attrs.storage_data_disk[3].disk_size_gb <= 8 && !attrs.storage_data_disk[3].managed_disk_type.startsWith('Standard_') ? '2' : attrs.storage_data_disk[3].disk_size_gb <= 16 && !attrs.storage_data_disk[3].managed_disk_type.startsWith('Standard_') ? '3' : attrs.storage_data_disk[3].disk_size_gb <= 32 ? '4' : attrs.storage_data_disk[3].disk_size_gb <= 64 ? '6' : attrs.storage_data_disk[3].disk_size_gb <= 128 ? '10' : attrs.storage_data_disk[3].disk_size_gb <= 256 ? '15' : attrs.storage_data_disk[3].disk_size_gb <= 512 ? '20' : attrs.storage_data_disk[3].disk_size_gb <= 1024 ? '30' : attrs.storage_data_disk[3].disk_size_gb <= 2048 ? '40' : attrs.storage_data_disk[3].disk_size_gb <= 4096 ? '50' : attrs.storage_data_disk[3].disk_size_gb <= 8192 ? '60' : attrs.storage_data_disk[3].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_data_disk[3].managed_disk_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}; productName = ${attrs.storage_data_disk[3].managed_disk_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_data_disk[3].managed_disk_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'} |
+| `azurerm_virtual_machine_scale_set` | `vm_hours` | Virtual Machines | armSkuName = ${attrs.sku[0].name}; meterName_not_contains = Low Priority; productName_not_contains = Windows; skuName_not_contains = Spot |
+| `azurerm_virtual_machine_scale_set` | `windows_vm_hours` | Virtual Machines | armSkuName = ${attrs.sku[0].name}; meterName_not_contains = Low Priority; productName_contains = Windows; skuName_not_contains = Spot |
+| `azurerm_virtual_network_gateway` | `gateway_hours` | VPN Gateway | meterName = ${attrs.sku == 'Basic' ? 'Basic Gateway' : attrs.sku} |
+| `azurerm_virtual_network_gateway` | `express_route_gateway_hours` | ExpressRoute | meterName = ${attrs.sku} Gateway; productName = ExpressRoute Gateway |
+| `azurerm_virtual_network_gateway` | `extra_point_to_site` | VPN Gateway | meterName_contains = P2S Connection; skuName = ${attrs.sku} |
+| `azurerm_virtual_network_gateway_connection` | `extra_tunnel_hours` | VPN Gateway | meterName_contains = S2S Connection; skuName = ${attrs.gateway_sku} |
+| `azurerm_vpn_gateway` | `scale_unit_hours` | Virtual WAN | skuName = VPN S2S Scale Unit |
+| `azurerm_vpn_gateway_connection` | `connection_hours` | Virtual WAN | skuName = VPN S2S Connection Unit |
 | `azurerm_windows_virtual_machine` | `vm_hours` | Virtual Machines | armSkuName = ${attrs.size}; meterName_not_contains = Low Priority; productName_contains = Windows; skuName_not_contains = Spot |
+| `azurerm_windows_virtual_machine` | `licence_brought_vm_hours` | Virtual Machines | armSkuName = ${attrs.size}; meterName_not_contains = Low Priority; productName_not_contains = Windows; skuName_not_contains = Spot |
+| `azurerm_windows_virtual_machine` | `spot_vm_hours` | Virtual Machines | armSkuName = ${attrs.size}; productName_contains = Windows; skuName_contains = Spot |
+| `azurerm_windows_virtual_machine_scale_set` | `vm_hours` | Virtual Machines | armSkuName = ${attrs.sku}; meterName_not_contains = Low Priority; productName_contains = Windows; skuName_not_contains = Spot |
+| `azurerm_windows_virtual_machine_scale_set` | `licence_brought_vm_hours` | Virtual Machines | armSkuName = ${attrs.sku}; meterName_not_contains = Low Priority; productName_not_contains = Windows; skuName_not_contains = Spot |
+| `azurerm_windows_virtual_machine_scale_set` | `spot_vm_hours` | Virtual Machines | armSkuName = ${attrs.sku}; productName_contains = Windows; skuName_contains = Spot |
 | `cloudflare_argo` | `smart_routing` | Zone plans | price = argo |
 | `cloudflare_argo` | `smart_routing_traffic` | Zone plans | price = not_published |
 | `cloudflare_argo_smart_routing` | `smart_routing` | Zone plans | price = argo |
@@ -2325,7 +3327,6 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | rule `azure.bandwidth_egress` | `internet_egress` | Bandwidth | meterName = Standard Data Transfer Out; productName = Rtn Preference: MGN |
 | rule `azure.inter_region_transfer` | `inter_region_transfer` | Bandwidth | meterName = Standard Inter-Region Data Transfer; productName = Rtn Preference: MGN |
 | rule `azure.log_analytics_ingestion` | `ingestion` | Log Analytics | meterName_contains = Data Ingestion |
-| rule `azure.managed_disk_os` | `os_disk_months` | Storage | productName = ${resource.attrs.os_disk[0].storage_account_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : (resource.attrs.os_disk[0].storage_account_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks')}; skuName = ${(resource.attrs.os_disk[0].storage_account_type.startsWith('Premium') ? 'P' : (resource.attrs.os_disk[0].storage_account_type.startsWith('StandardSSD') ? 'E' : 'S')) + (resource.attrs.os_disk[0].disk_size_gb <= 4 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '1' : resource.attrs.os_disk[0].disk_size_gb <= 8 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '2' : resource.attrs.os_disk[0].disk_size_gb <= 16 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '3' : resource.attrs.os_disk[0].disk_size_gb <= 32 ? '4' : resource.attrs.os_disk[0].disk_size_gb <= 64 ? '6' : resource.attrs.os_disk[0].disk_size_gb <= 128 ? '10' : resource.attrs.os_disk[0].disk_size_gb <= 256 ? '15' : resource.attrs.os_disk[0].disk_size_gb <= 512 ? '20' : resource.attrs.os_disk[0].disk_size_gb <= 1024 ? '30' : resource.attrs.os_disk[0].disk_size_gb <= 2048 ? '40' : resource.attrs.os_disk[0].disk_size_gb <= 4096 ? '50' : resource.attrs.os_disk[0].disk_size_gb <= 8192 ? '60' : resource.attrs.os_disk[0].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (resource.attrs.os_disk[0].storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS')} |
 | rule `azure.public_ip` | `aks_outbound_address` | Virtual Network | meterName = Standard IPv4 Static Public IP; productName = IP Addresses |
 | rule `azure.public_ip` | `scale_set_instance_addresses` | Virtual Network | meterName = Standard IPv4 Static Public IP; productName = IP Addresses |
 | rule `gcp.boot_disks` | `boot_disk_capacity` | Compute Engine | description_prefix = ${resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-ssd' ? 'SSD backed PD Capacity' : (resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-balanced' ? 'Balanced PD Capacity' : (resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-extreme' ? 'Extreme PD Capacity' : 'Storage PD Capacity'))}; usageType = OnDemand |

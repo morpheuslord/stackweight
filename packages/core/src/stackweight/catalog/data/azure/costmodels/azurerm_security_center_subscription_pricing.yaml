@@ -1,0 +1,12 @@
+# azurerm_security_center_subscription_pricing: Defender plans bill for each protected resource.
+type: azurerm_security_center_subscription_pricing
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+components: []
+gaps:
+  - id: price
+    when: "attrs.tier == 'Standard'"
+    reason: >-
+      a Standard plan pays for every resource of its kind in the subscription, which this
+      stack does not show; add the monthly figure from the Defender page as an outside service

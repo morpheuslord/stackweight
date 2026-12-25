@@ -1,6 +1,5 @@
 # azurerm_nat_gateway: gateway hours and data processed.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
 type: azurerm_nat_gateway
 provider: azure
 derived_from_infracost: true
@@ -10,8 +9,10 @@ components:
   - id: gateway_hours
     unit: hour
     quantity: "730"
+    filters_checked: 2026-12-25
     price:
       service: NAT Gateway
+      region: Global
       filters:
         meterName: Standard Gateway
   - id: data_processed
@@ -19,7 +20,9 @@ components:
     unit_bytes: 1073741824
     quantity: "usage.bytes_processed_per_month / unit_bytes"
     usage_keys: [bytes_processed_per_month]
+    filters_checked: 2026-12-25
     price:
       service: NAT Gateway
+      region: Global
       filters:
         meterName: Standard Data Processed

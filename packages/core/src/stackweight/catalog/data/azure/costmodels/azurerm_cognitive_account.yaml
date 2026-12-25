@@ -1,0 +1,12 @@
+# azurerm_cognitive_account: AI services bill by request, character, image or token, by kind.
+type: azurerm_cognitive_account
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/cognitive-services/
+components: []
+gaps:
+  - id: price
+    when: "!(has(attrs.sku_name) && attrs.sku_name == 'F0')"
+    reason: >-
+      each kind of AI service has its own unit; add the calls or tokens you expect as an
+      outside service with the price from its page

@@ -1,0 +1,78 @@
+# Provider defaults, from the Terraform provider documentation of each type.
+- type: azurerm_virtual_machine
+  attribute: storage_os_disk.disk_size_gb
+  value: 30
+  source: assumed
+  reason: the size of common Linux images; a Windows image has 127 GB
+  reference: https://learn.microsoft.com/en-us/azure/virtual-machines/linux/expand-disks
+- type: azurerm_windows_virtual_machine_scale_set
+  attribute: os_disk.disk_size_gb
+  value: 127
+  source: assumed
+  reason: the size of a Windows image
+  reference: https://learn.microsoft.com/en-us/azure/virtual-machines/windows/expand-os-disk
+- type: azurerm_storage_account
+  attribute: account_tier
+  value: "Standard"
+  source: assumed
+  reason: the provider asks for this argument, so only an unreadable value takes it
+  reference: https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/storage_account
+- type: azurerm_storage_account
+  attribute: account_replication_type
+  value: "LRS"
+  source: assumed
+  reason: the provider asks for this argument, so only an unreadable value takes it
+  reference: https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/storage_account
+- type: azurerm_storage_share
+  attribute: account_replication_type
+  value: "LRS"
+  source: assumed
+  reason: the storage account is not in the code
+  reference: https://learn.microsoft.com/en-us/azure/storage/common/storage-redundancy
+- type: azurerm_storage_queue
+  attribute: account_replication_type
+  value: "LRS"
+  source: assumed
+  reason: the storage account is not in the code
+  reference: https://learn.microsoft.com/en-us/azure/storage/common/storage-redundancy
+- type: azurerm_storage_table
+  attribute: account_replication_type
+  value: "LRS"
+  source: assumed
+  reason: the storage account is not in the code
+  reference: https://learn.microsoft.com/en-us/azure/storage/common/storage-redundancy
+- type: azurerm_storage_share
+  attribute: access_tier
+  value: "TransactionOptimized"
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/storage_share
+- type: azurerm_mssql_database
+  attribute: sku_name
+  value: "ElasticPool"
+  source: default
+  when: "has(attrs.elastic_pool_id)"
+  reference: https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/mssql_database
+- type: azurerm_mssql_database
+  attribute: sku_name
+  value: "GP_S_Gen5_2"
+  source: assumed
+  reason: the size Azure picks for a new database when none is set
+  when: "!has(attrs.elastic_pool_id)"
+  reference: https://learn.microsoft.com/en-us/rest/api/sql/databases/create-or-update
+- type: azurerm_sql_database
+  attribute: edition
+  value: "Standard"
+  source: assumed
+  reason: the edition Azure picks for this older type when none is set
+  reference: https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/sql_database
+- type: azurerm_bastion_host
+  attribute: sku
+  value: "Basic"
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/bastion_host
+- type: azurerm_firewall
+  attribute: sku_tier
+  value: "Standard"
+  source: assumed
+  reason: the provider asks for this argument, so only an unreadable value takes it
+  reference: https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/firewall

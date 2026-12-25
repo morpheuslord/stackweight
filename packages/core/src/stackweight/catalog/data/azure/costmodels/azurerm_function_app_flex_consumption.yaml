@@ -1,0 +1,26 @@
+# azurerm_function_app_flex_consumption: executions and GB-seconds of the Flex Consumption plan.
+type: azurerm_function_app_flex_consumption
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/functions/
+components:
+  - id: executions
+    unit: 10 executions
+    quantity: "usage.executions_per_month / 10.0"
+    usage_keys: [executions_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: Functions
+      filters:
+        productName: Flex Consumption
+        meterName: On Demand Total Executions
+  - id: execution_time
+    unit: GB-second
+    quantity: "usage.executions_per_month * (usage.avg_duration_ms < 1000.0 ? 1000.0 : usage.avg_duration_ms) / 1000.0 * (has(attrs.instance_memory_in_mb) ? attrs.instance_memory_in_mb / 1024.0 : 2.0)"
+    usage_keys: [executions_per_month, avg_duration_ms]
+    filters_checked: 2026-12-25
+    price:
+      service: Functions
+      filters:
+        productName: Flex Consumption
+        meterName: On Demand Execution Time

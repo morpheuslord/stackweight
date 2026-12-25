@@ -1,0 +1,67 @@
+# azurerm_app_service_plan: the older plan type: its workers by size. A consumption plan is
+# priced on the function app.
+type: azurerm_app_service_plan
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/app-service/
+tables:
+  vcpu:
+    "EP1": 1.0
+    "EP2": 2.0
+    "EP3": 4.0
+  memory_gib:
+    "EP1": 3.5
+    "EP2": 7.0
+    "EP3": 14.0
+components:
+  - id: linux_worker_hours
+    unit: hour
+    quantity: "730 * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 1)"
+    when: "has(attrs.kind) && attrs.kind.matches('^[Ll]inux$') && !attrs.sku[0].size.matches('^(Y1|F1|D1|EP[1-3])$')"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure App Service
+      filters:
+        skuName: "${attrs.sku[0].size.matches('^(P[1-3]v[23]|I[1-6]v2)$') ? attrs.sku[0].size.replace('v', ' v') : attrs.sku[0].size}"
+        productName_suffix: Linux
+  - id: windows_worker_hours
+    unit: hour
+    quantity: "730 * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 1)"
+    when: "!(has(attrs.kind) && attrs.kind.matches('^[Ll]inux$')) && !attrs.sku[0].size.matches('^(Y1|F1|D1|EP[1-3])$')"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure App Service
+      filters:
+        skuName: "${attrs.sku[0].size.matches('^(P[1-3]v[23]|I[1-6]v2)$') ? attrs.sku[0].size.replace('v', ' v') : attrs.sku[0].size}"
+        productName_not_contains: Linux
+  - id: shared_app_hours
+    unit: hour
+    quantity: "730"
+    when: "attrs.sku[0].size == 'D1'"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure App Service
+      region: Global
+      filters:
+        productName: Azure App Service Shared Plan
+        meterName: Shared App
+  - id: elastic_premium_vcpu
+    unit: hour
+    quantity: "730 * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 1) * tables.vcpu[attrs.sku[0].size]"
+    when: "attrs.sku[0].size.startsWith('EP')"
+    filters_checked: 2026-12-25
+    price:
+      service: Functions
+      filters:
+        productName: Premium Functions
+        meterName: Premium vCPU Duration
+  - id: elastic_premium_memory
+    unit: hour
+    quantity: "730 * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 1) * tables.memory_gib[attrs.sku[0].size]"
+    when: "attrs.sku[0].size.startsWith('EP')"
+    filters_checked: 2026-12-25
+    price:
+      service: Functions
+      filters:
+        productName: Premium Functions
+        meterName: Premium Memory Duration

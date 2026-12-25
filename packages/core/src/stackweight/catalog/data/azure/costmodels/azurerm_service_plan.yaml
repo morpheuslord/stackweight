@@ -1,29 +1,93 @@
-# azurerm_service_plan: hourly charge per worker for dedicated plans. Consumption plans (Y1)
-# have no plan charge; their function executions are priced on the function app.
+# azurerm_service_plan: the workers of the plan by size, or the minimum instances of an elastic
+# premium plan. Apps on the plan are free of their own; a consumption plan (Y1, FC1) is priced
+# on the function app.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
 type: azurerm_service_plan
 provider: azure
 derived_from_infracost: true
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/app-service/linux/
-  - https://azure.microsoft.com/en-us/pricing/details/app-service/windows/
+  - https://azure.microsoft.com/en-us/pricing/details/app-service/
+  - https://azure.microsoft.com/en-us/pricing/details/functions/
+tables:
+  vcpu:
+    "EP1": 1.0
+    "EP2": 2.0
+    "EP3": 4.0
+    "WS1": 1.0
+    "WS2": 2.0
+    "WS3": 4.0
+  memory_gib:
+    "EP1": 3.5
+    "EP2": 7.0
+    "EP3": 14.0
+    "WS1": 3.5
+    "WS2": 7.0
+    "WS3": 14.0
 components:
   - id: linux_worker_hours
     unit: hour
     quantity: "730 * attrs.worker_count"
-    when: "attrs.os_type == 'Linux' && attrs.sku_name != 'Y1'"
+    when: "attrs.os_type == 'Linux' && !attrs.sku_name.matches('^(Y1|FC1|EP[1-3]|WS[1-3]|F1|D1|FREE|SHARED)$')"
+    filters_checked: 2026-12-25
     price:
       service: Azure App Service
       filters:
-        skuName: "${attrs.sku_name == 'P0v3' ? 'P0 v3' : attrs.sku_name == 'P1v3' ? 'P1 v3' : attrs.sku_name == 'P2v3' ? 'P2 v3' : attrs.sku_name == 'P3v3' ? 'P3 v3' : attrs.sku_name == 'P1mv3' ? 'P1m v3' : attrs.sku_name == 'P2mv3' ? 'P2m v3' : attrs.sku_name == 'P3mv3' ? 'P3m v3' : attrs.sku_name == 'P4mv3' ? 'P4m v3' : attrs.sku_name == 'P5mv3' ? 'P5m v3' : attrs.sku_name == 'P1v2' ? 'P1 v2' : attrs.sku_name == 'P2v2' ? 'P2 v2' : attrs.sku_name == 'P3v2' ? 'P3 v2' : attrs.sku_name == 'I1v2' ? 'I1 v2' : attrs.sku_name == 'I2v2' ? 'I2 v2' : attrs.sku_name == 'I3v2' ? 'I3 v2' : attrs.sku_name}"
+        skuName: "${attrs.sku_name.matches('^(P[1-3]v[23]|I[1-6]v2)$') ? attrs.sku_name.replace('v', ' v') : attrs.sku_name}"
         productName_suffix: Linux
   - id: windows_worker_hours
     unit: hour
     quantity: "730 * attrs.worker_count"
-    when: "attrs.os_type != 'Linux' && attrs.sku_name != 'Y1'"
+    when: "attrs.os_type != 'Linux' && !attrs.sku_name.matches('^(Y1|FC1|EP[1-3]|WS[1-3]|F1|D1|FREE|SHARED)$')"
+    filters_checked: 2026-12-25
     price:
       service: Azure App Service
       filters:
-        skuName: "${attrs.sku_name == 'P0v3' ? 'P0 v3' : attrs.sku_name == 'P1v3' ? 'P1 v3' : attrs.sku_name == 'P2v3' ? 'P2 v3' : attrs.sku_name == 'P3v3' ? 'P3 v3' : attrs.sku_name == 'P1mv3' ? 'P1m v3' : attrs.sku_name == 'P2mv3' ? 'P2m v3' : attrs.sku_name == 'P3mv3' ? 'P3m v3' : attrs.sku_name == 'P4mv3' ? 'P4m v3' : attrs.sku_name == 'P5mv3' ? 'P5m v3' : attrs.sku_name == 'P1v2' ? 'P1 v2' : attrs.sku_name == 'P2v2' ? 'P2 v2' : attrs.sku_name == 'P3v2' ? 'P3 v2' : attrs.sku_name == 'I1v2' ? 'I1 v2' : attrs.sku_name == 'I2v2' ? 'I2 v2' : attrs.sku_name == 'I3v2' ? 'I3 v2' : attrs.sku_name}"
+        skuName: "${attrs.sku_name.matches('^(P[1-3]v[23]|I[1-6]v2)$') ? attrs.sku_name.replace('v', ' v') : attrs.sku_name}"
         productName_not_contains: Linux
+  - id: shared_app_hours
+    unit: hour
+    quantity: "730"
+    when: "attrs.sku_name in ['D1', 'SHARED']"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure App Service
+      region: Global
+      filters:
+        productName: Azure App Service Shared Plan
+        meterName: Shared App
+  - id: elastic_premium_vcpu
+    unit: hour
+    quantity: "730 * attrs.worker_count * tables.vcpu[attrs.sku_name]"
+    when: "attrs.sku_name.startsWith('EP')"
+    filters_checked: 2026-12-25
+    price:
+      service: Functions
+      filters:
+        productName: Premium Functions
+        meterName: Premium vCPU Duration
+  - id: elastic_premium_memory
+    unit: hour
+    quantity: "730 * attrs.worker_count * tables.memory_gib[attrs.sku_name]"
+    when: "attrs.sku_name.startsWith('EP')"
+    filters_checked: 2026-12-25
+    price:
+      service: Functions
+      filters:
+        productName: Premium Functions
+        meterName: Premium Memory Duration
+  - id: workflow_vcpu
+    unit: hour
+    quantity: "730 * attrs.worker_count * tables.vcpu[attrs.sku_name]"
+    when: "attrs.sku_name.startsWith('WS')"
+    price:
+      service: Logic Apps
+      filters:
+        meterName: Standard vCPU Duration
+  - id: workflow_memory
+    unit: hour
+    quantity: "730 * attrs.worker_count * tables.memory_gib[attrs.sku_name]"
+    when: "attrs.sku_name.startsWith('WS')"
+    price:
+      service: Logic Apps
+      filters:
+        meterName: Standard Memory Duration

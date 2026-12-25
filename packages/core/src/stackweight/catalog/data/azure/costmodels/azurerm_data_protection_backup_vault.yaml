@@ -1,0 +1,13 @@
+# azurerm_data_protection_backup_vault: backup data and protected instances of newer Azure
+# Backup workloads.
+type: azurerm_data_protection_backup_vault
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/backup/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the vault pays for each protected instance and the data kept; add both as an outside
+      service with the prices from the Backup page
