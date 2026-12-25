@@ -11,6 +11,16 @@ aws:
     - https://github.com/kubernetes/kubernetes/blob/master/cluster/addons/dns/coredns/coredns.yaml.base
   what: the network agent (50m), kube-proxy (100m) and two CoreDNS pods (100m, 70Mi each)
   pods_per_node: 2
+aws_auto:
+  per_node: {cpu: 0, memory_mib: 0}
+  per_cluster: {cpu: 0.2, memory_mib: 400, pods: 2}
+  sources:
+    - https://docs.aws.amazon.com/eks/latest/best-practices/automode.html
+    - https://docs.aws.amazon.com/eks/latest/userguide/metrics-server.html
+  what: >-
+    EKS Auto Mode runs the network, storage and DNS agents outside pods, so only two metrics
+    server pods (100m, 200Mi each) are added
+  pods_per_node: 0
 azure:
   per_node: {cpu: 0.22, memory_mib: 190}
   per_cluster: {cpu: 0.205, memory_mib: 190, pods: 3}

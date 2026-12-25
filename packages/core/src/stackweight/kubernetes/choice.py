@@ -18,6 +18,7 @@ from typing import Final, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.kubernetes.describe import WORKLOAD_TYPES
+from stackweight.kubernetes.karpenter import picks_nodes
 from stackweight.kubernetes.pools import CLUSTER_TYPES
 from stackweight.kubernetes.states import CHOICE_TYPE
 from stackweight.models.parsed_stack import ParsedStack, UnknownRecord
@@ -179,6 +180,8 @@ def _attributes(
                 out["region"] = source.placement.region
         elif sign is not None:
             out["cloud"] = AttrValue(value=sign[0], source=Source.ASSUMED, reason=sign[1])
+        if any(picks_nodes(r) for r in objects) and out["cloud"].value in (None, "aws"):
+            del out["node_type"]  # the NodePool says what the machines are like
     for name, value in given.items():
         out[name] = AttrValue(value=value, source=Source.OVERRIDE)
     return out

@@ -7,7 +7,7 @@ Do not edit it by hand.
 
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
-| AWS | 51 | 83 | 15 | 3 |
+| AWS | 51 | 83 | 16 | 3 |
 | Azure | 27 | 38 | 5 | 6 |
 | Google Cloud | 23 | 26 | 4 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
@@ -709,6 +709,7 @@ Free types (no charge of their own):
 | `aws.cross_az_transfer` | flow | `*` | Data between availability zones in the same region is charged per GB in each direction: once leaving the source zone and once entering the target zone. Traffic to and from regional services and load balancers is not charged this way. When AWS picks the zone (a database or cache in a multi-zone subnet group), the estimate charges the expected share that crosses zones. |
 | `aws.ebs_root_volumes` | resource | `aws_instance` | Every instance has an EBS root volume that is charged like any other volume, even when the code never declares it. |
 | `aws.ebs_snapshots` | resource | `aws_backup_plan`, `aws_dlm_lifecycle_policy` | Backup plans and lifecycle policies keep EBS snapshots, which are charged per GB-month of changed blocks stored. |
+| `aws.eks_auto_mode_fee` | resource | `aws_eks_node_group` | EKS Auto Mode starts and patches the nodes for you, and charges a fee an hour for each of them on top of the price of the instance. |
 | `aws.eks_extended_support` | resource | `aws_eks_cluster` | An EKS cluster on a Kubernetes version past standard support pays the extended support rate for its control plane, several times the standard rate. |
 | `aws.inter_region_transfer` | flow | `*` | Data sent to another AWS region, to a resource of this stack or to a hosted service that runs there, is charged per GB by the pair of regions. Data coming in is free. |
 | `aws.internet_egress` | flow | `*` | Data sent from AWS to the internet is charged per GB in tiers. CloudFront's data out is priced by its own cost model. |
@@ -1085,6 +1086,7 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | rule `aws.cross_az_transfer` | `inter_zone_transfer` | AWSDataTransfer | productFamily = Data Transfer; transferType = IntraRegion; usagetype_not_contains = Global; usagetype_suffix = DataTransfer-Regional-Bytes |
 | rule `aws.ebs_root_volumes` | `root_volume_storage` | AmazonEC2 | productFamily = Storage; volumeApiName = ${resource.attrs.root_block_device[0].volume_type} |
 | rule `aws.ebs_snapshots` | `snapshot_storage` | AmazonEC2 | productFamily = Storage Snapshot; usagetype_suffix = EBS:SnapshotUsage |
+| rule `aws.eks_auto_mode_fee` | `auto_mode_hours` | AmazonEKS | eKSProductType = AutoMode; instanceType = ${resource.attrs.instance_types[0]} |
 | rule `aws.eks_extended_support` | `extended_support_hours` | AmazonEKS | usagetype_suffix = AmazonEKS-Hours:extendedSupport |
 | rule `aws.inter_region_transfer` | `inter_region_transfer` | AWSDataTransfer | productFamily = Data Transfer; toRegionCode = ${flow.target_region}; transferType = InterRegion Outbound |
 | rule `aws.internet_egress` | `data_out` | AWSDataTransfer | productFamily = Data Transfer; transferType = AWS Outbound; usagetype_not_contains = Global; usagetype_suffix = DataTransfer-Out-Bytes |

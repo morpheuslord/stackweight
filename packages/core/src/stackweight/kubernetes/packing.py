@@ -129,10 +129,12 @@ class _Packing:
         self.count[pool] += nodes
         self.by_zone[pool][zone] += nodes
 
-    def fill(self, group: PodGroup, wanted: int, zone: int | None, into: dict[int, int]) -> int:
-        """Put pods on nodes that run already; return how many are left."""
-        kept: list[_Bins] = []
-        for position, bins in enumerate(self.bins):
+    def fill(
+        self, group: PodGroup, wanted: int, zone: int | None, into: dict[int, int], first: int = 0
+    ) -> int:
+        """Put pods on the nodes from position ``first`` on; return how many are left."""
+        kept: list[_Bins] = self.bins[:first]
+        for position, bins in enumerate(self.bins[first:], start=first):
             if wanted <= 0:
                 kept += self.bins[position:]
                 break
@@ -301,8 +303,12 @@ def _place(packing: _Packing, group: PodGroup, result: Packed) -> int:
     into: dict[int, int] = {}
     for count, zone in parts:
         left = packing.fill(group, count, zone, into)
-        while left > 0 and packing.grow(group, left, zone):
-            left = packing.fill(group, left, zone, into)
+        while left > 0:
+            # The nodes that ran already hold all they can take of these pods.
+            running = len(packing.bins)
+            if not packing.grow(group, left, zone):
+                break
+            left = packing.fill(group, left, zone, into, running)
         waiting += left
     for pool, pods in into.items():
         result.placed[group.key, pool] = result.placed.get((group.key, pool), 0) + pods

@@ -28,13 +28,17 @@ def one_by_one(groups: list[PodGroup], pool: PoolRoom) -> int:
         ),
     )
     nodes: list[list[float]] = []
+    holds: list[dict[str, int]] = []
     for pod in order:
-        for node in nodes:
-            if node[0] + 1e-9 >= pod.cpu and node[1] + 1e-9 >= pod.memory_gib and node[2] > 0:
+        for node, held in zip(nodes, holds, strict=True):
+            room = node[0] + 1e-9 >= pod.cpu and node[1] + 1e-9 >= pod.memory_gib and node[2] > 0
+            if room and (pod.per_node is None or held.get(pod.key, 0) < pod.per_node):
                 break
         else:
-            node = list(pool.room())
+            node, held = list(pool.room()), {}
             nodes.append(node)
+            holds.append(held)
+        held[pod.key] = held.get(pod.key, 0) + 1
         node[0] -= pod.cpu
         node[1] -= pod.memory_gib
         node[2] -= 1
@@ -51,6 +55,7 @@ def test_groups_give_the_same_nodes_as_single_pods(seed: int) -> None:
             pick.randint(1, 12),
             pick.choice([0.05, 0.1, 0.25, 0.5, 1, 2]),
             pick.choice([0.06, 0.125, 0.5, 1, 2, 4]),
+            per_node=pick.choice([None, None, None, 1, 2]),
         )
         for i in range(pick.randint(1, 40))
     ]
@@ -86,6 +91,13 @@ def test_daemon_pods_take_room_on_every_node() -> None:
 
 def test_one_per_node_starts_a_node_for_each() -> None:
     assert pack([group("db", 5, 0.1, 0.1, per_node=1)], [PoolRoom(SHAPE, 0, FREE)]).nodes == [5]
+
+
+def test_one_per_node_is_kept_when_the_first_nodes_have_room() -> None:
+    small = NodeShape(cpu=1.93, memory_gib=6.7, max_pods=29, machine_cpu=2, machine_memory_gib=8)
+    pool = PoolRoom(small, 0, FREE, zones=3, taken_cpu=0.2)
+    groups = [group("big", 2, 1, 0.5), group("db", 3, 0.25, 2, per_node=1)]
+    assert pack([*groups, group("web", 2, 0.25, 0.25)], [pool]).nodes == [3]
 
 
 def test_spread_over_zones_needs_a_node_in_each() -> None:

@@ -23,9 +23,11 @@ from typing import Any, Final, Protocol, runtime_checkable
 
 from stackweight.catalog.activation import plain_attributes
 from stackweight.kubernetes.describe import WORKLOAD_TYPES
+from stackweight.kubernetes.machines import Everywhere, Machine, cheapest, machines, permitted
 from stackweight.kubernetes.model import ClusterFit, PoolFit, WaitingPods, WorkloadFit
 from stackweight.kubernetes.nodes import (
     NodeShape,
+    SystemPods,
     default_max_pods,
     node_shape,
     system_pods,
@@ -33,6 +35,7 @@ from stackweight.kubernetes.nodes import (
 from stackweight.kubernetes.packing import Packed, PodGroup, PoolRoom, pack
 from stackweight.kubernetes.pods import mappings
 from stackweight.kubernetes.pools import (
+    PICKED,
     Cluster,
     NodePool,
     find_clusters,
@@ -159,6 +162,7 @@ class Fitter:
         self._graph = graph
         self._prices = prices
         self._excluded = excluded
+        self._machines: tuple[str, list[Machine]] | None = None
         self._packs: dict[tuple[int, tuple[int, ...]], Packed] = {}
         running: dict[str, list[Resource]] = {}
         for address, resource in graph.resources.items():
@@ -192,18 +196,22 @@ class Fitter:
             everywhere=[],
             quotas=self._quotas(cluster),
         )
-        for pool in pools:
-            shape, problem = self._shape(cluster, pool, region)
-            out.shapes.append(shape)
-            out.problems.append(problem)
         for resource in sorted(listed, key=lambda r: r.address):
             workload = self._workload(resource, out)
             (out.everywhere if resource.type == "kubernetes_daemonset" else out.workloads).append(
                 workload
             )
+        for index, pool in enumerate(pools):
+            if pool.rules is not None:
+                pools[index] = pool = self._picked(out, index, pool)
+            shape, problem = self._shape(cluster, pool, region)
+            out.shapes.append(shape)
+            out.problems.append(problem)
         out.rooms = [self._room(out, i) for i in range(len(pools))]
         if pools:
-            out.notes.append(f"each node also runs {system_pods(cluster.cloud).what} (assumed)")
+            what = _system(cluster).what
+            also = what if cluster.auto_mode else f"each node also runs {what}"
+            out.notes.append(f"{also} (assumed)")
         return out
 
     def _quotas(self, cluster: Cluster) -> dict[str, tuple[float, float, float]]:
@@ -233,10 +241,80 @@ class Fitter:
         spec = self._prices.instance_spec(pool.cloud, pool.machine, region)
         if spec is None:
             return None, f"no published size for {pool.machine} in {region}"
-        most = pool.max_pods or default_max_pods(
-            pool.cloud, pool.machine, spec.vcpu, cluster.attributes
-        )
+        usual = default_max_pods(pool.cloud, pool.machine, spec.vcpu, cluster.attributes)
+        most = pool.max_pods or usual
+        if pool.rules is not None:
+            most = min(most, usual)  # Karpenter keeps to the addresses the machine has
         return node_shape(pool.cloud, pool.machine, spec, most, cluster.version), None
+
+    def _picked(self, out: Prepared, index: int, pool: NodePool) -> NodePool:
+        """Return a pool of Karpenter's with the machine it would start for its pods.
+
+        The pods that run without load decide, so a cluster keeps one type at every load and
+        costs can be compared.
+        """
+        if out.region is None or isinstance(pool.count, Unknown):
+            return pool
+        if self._machines is None or self._machines[0] != out.region:
+            self._machines = (out.region, machines(self._prices, out.region))
+        groups = []
+        for workload in out.workloads:
+            found = self._count(workload, Use()) if workload.billed is None else None
+            if index not in workload.pools or workload.unknown or found is None:
+                continue
+            if found.count > 0:
+                groups.append(self._group(workload, found.count, (0,)))
+        taken = [w for w in out.everywhere if index in w.pools and w.billed is None]
+        system = _system(out.cluster)
+        arch = {
+            str(found)
+            for w in out.workloads
+            if index in w.pools
+            and (found := (w.attributes.get("node_selector") or {}).get("kubernetes.io/arch"))
+        }
+        asked = [{"key": "kubernetes.io/arch", "operator": "In", "values": sorted(arch)}]
+        choices = [
+            m
+            for m in permitted([*(pool.rules or ()), *(asked if arch else [])], self._machines[1])
+            if m.spec.vcpu <= (pool.cpu_limit or math.inf)
+            and m.spec.memory_gib <= (pool.memory_limit_gib or math.inf)
+        ]
+        name = cheapest(
+            choices,
+            groups,
+            Everywhere(
+                cpu=system.node_cpu + sum(w.cpu for w in taken),
+                memory_gib=system.node_memory_gib + sum(w.memory for w in taken),
+                pods=system.node_pods + len(taken),
+            ),
+            zones=pool.zones,
+            version=out.cluster.version,
+            most_pods=pool.max_pods,
+        )
+        if isinstance(name, Unknown):
+            return replace(pool, machine=name)
+        size = next(m.spec for m in choices if m.name == name)
+        limits = [
+            pool.high,
+            math.floor(pool.cpu_limit / size.vcpu) if pool.cpu_limit else None,
+            math.floor(pool.memory_limit_gib / size.memory_gib) if pool.memory_limit_gib else None,
+        ]
+        known = [n for n in limits if n is not None]
+        return replace(pool, machine=name, high=min(known) if known else None)
+
+    @staticmethod
+    def _group(workload: _Workload, count: int, pools: tuple[int, ...]) -> PodGroup:
+        attributes = workload.attributes
+        return PodGroup(
+            key=workload.address,
+            count=count,
+            cpu=workload.cpu,
+            memory_gib=workload.memory,
+            pools=pools,
+            per_node=workload.per_node,
+            spread_zones="zone_skew" in attributes,
+            one_per_zone=attributes.get("one_per_zone") is True,
+        )
 
     def _workload(self, resource: Resource, out: Prepared) -> _Workload:
         attributes = plain_attributes(resource.attributes)
@@ -261,7 +339,7 @@ class Fitter:
         shape, pool = out.shapes[index], out.pools[index]
         if shape is None:
             return None
-        system = system_pods(pool.cloud)
+        system = _system(out.cluster)
         cpu, memory, pods = system.node_cpu, system.node_memory_gib, system.node_pods
         for workload in out.everywhere:
             if index in workload.pools and workload.billed is None:
@@ -379,16 +457,7 @@ class Fitter:
         rooms = [r for r in prepared.rooms if r is not None]
         index = {i: n for n, i in enumerate(i for i, r in enumerate(prepared.rooms) if r)}
         groups = [
-            PodGroup(
-                key=w.address,
-                count=count,
-                cpu=w.cpu,
-                memory_gib=w.memory,
-                pools=tuple(index[p] for p in w.pools if p in index),
-                per_node=w.per_node,
-                spread_zones="zone_skew" in w.attributes,
-                one_per_zone=w.attributes.get("one_per_zone") is True,
-            )
+            self._group(w, count, tuple(index[p] for p in w.pools if p in index))
             for w, count in zip(prepared.workloads, counts, strict=True)
             if count > 0 and w.billed is None
         ]
@@ -407,7 +476,7 @@ class Fitter:
     @staticmethod
     def _system(prepared: Prepared, index: Mapping[int, int]) -> PodGroup:
         """The cloud's own pods that run once per cluster: DNS and metrics."""
-        system = system_pods(prepared.cluster.cloud)
+        system = _system(prepared.cluster)
         tolerates = {"tolerations": [{"key": "CriticalAddonsOnly", "operator": "Exists"}]}
         pools = allowed_pools(tolerates, prepared.pools, prepared.region)
         count = max(1, system.cluster_pods)
@@ -500,7 +569,11 @@ class Fitter:
             )
         nodes = average if sized else float(declared or 0.0)
         asked = self._asked(prepared, index, hours, counts)
-        reason = None if pool.autoscaled else (_ASSUMED_SCALER if sized else None)
+        reason: str | None = None if pool.autoscaled else (_ASSUMED_SCALER if sized else None)
+        if pool.rules is not None:
+            reason = "no pod of the stack needs its nodes"
+            if nodes > 0:
+                reason = "; ".join(filter(None, (f"{machine} is {PICKED}", self._bought(pool))))
         fit = base.model_copy(
             update={
                 **size,
@@ -514,9 +587,15 @@ class Fitter:
                 "reason": reason,
             }
         )
-        if not sized:
+        if not sized and pool.rules is None:
             return fit, None
-        return fit, lambda resource: with_nodes(resource, pool, nodes, reason)
+        given = None if pool.rules is not None else reason
+        return fit, lambda resource: with_nodes(resource, pool, nodes, given)
+
+    def _bought(self, pool: NodePool) -> str | None:
+        """Say what a price stands for when a pool may run nodes on spot too."""
+        way = self._graph.resources[pool.address].attributes.get("capacity_type")
+        return way.reason if way is not None else None
 
     @staticmethod
     def _asked(
@@ -555,7 +634,8 @@ class Fitter:
                 nodes = sum(h.packed.nodes[index] for h in hours) / len(hours)
                 nodes = nodes if prepared.shapes[index] is not None else _plain(pool.count)
                 pods += nodes
-                runs_on[pool.address] = nodes
+                if nodes > 0:
+                    runs_on[pool.address] = nodes
             if (
                 not workload.pools
                 and prepared.cluster.pods_only
@@ -613,6 +693,10 @@ class Fitter:
 
 def _pods_and_nodes(moment: Moment) -> int:
     return sum(moment.packed.nodes) + sum(p.count for p in moment.pods.values())
+
+
+def _system(cluster: Cluster) -> SystemPods:
+    return system_pods("aws_auto" if cluster.auto_mode else cluster.cloud)
 
 
 def _plain(value: object) -> float:
@@ -717,6 +801,8 @@ def _with_costs(
             spent += cost
         workloads.append(workload.model_copy(update={"monthly_usd": cost}))
     total = [p.monthly_usd for p in pools if p.monthly_usd is not None]
-    unused = sum(total, Decimal(0)) - spent if total and len(total) == len(pools) else None
+    empty = sum(p.nodes == 0 for p in pools)
+    whole = bool(total) and len(total) + empty == len(pools)
+    unused = sum(total, Decimal(0)) - spent if whole else None
     workloads.sort(key=lambda w: (-(w.monthly_usd or Decimal(0)), w.address))
     return fit.model_copy(update={"pools": pools, "workloads": workloads, "unused_usd": unused})

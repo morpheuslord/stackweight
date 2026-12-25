@@ -641,9 +641,33 @@ def _node_pool(data: Mapping[str, Any]) -> Facts:
     for name, value in (
         ("cpu_limit", cores(limits.get("cpu"))),
         ("memory_limit_gib", gibibytes(limits.get("memory"))),
+        ("nodes_limit", parse_quantity(limits.get("nodes"))),
+        ("replicas", parse_quantity(spec.get("replicas"))),
+        ("weight", parse_quantity(spec.get("weight"))),
     ):
         if value is not None:
             out[name] = value
+    node_class = mapping(inner.get("nodeClassRef"))
+    for name, key in (("node_class", "name"), ("node_class_group", "group")):
+        if isinstance(node_class.get(key), str):
+            out[name] = node_class[key]
+    return out
+
+
+def _node_class(data: Mapping[str, Any]) -> Facts:
+    """The disk each of its nodes gets: a volume list, or one size in EKS Auto Mode."""
+    spec = mapping(data.get("spec"))
+    volumes = [mapping(d.get("ebs")) for d in mappings(spec.get("blockDeviceMappings"))]
+    sizes = [gibibytes(v.get("volumeSize")) for v in volumes]
+    out: Facts = {}
+    whole = gibibytes(mapping(spec.get("ephemeralStorage")).get("size"))
+    if volumes and all(s is not None for s in sizes):
+        out["volume_gib"] = sum(s for s in sizes if s is not None)
+    elif whole is not None:
+        out["volume_gib"] = whole
+    kinds = {str(v["volumeType"]) for v in volumes if v.get("volumeType")}
+    if len(kinds) == 1:
+        out["volume_type"] = kinds.pop()
     return out
 
 
@@ -688,6 +712,7 @@ _DESCRIBE: Final[Mapping[str, Callable[[Mapping[str, Any]], Facts]]] = {
     "kubernetes_config_map": _config_map,
     "kubernetes_resource_quota": _quota,
     "kubernetes_limit_range": _limit_range,
+    "kubernetes_node_class": _node_class,
     "kubernetes_node_pool": _node_pool,
     "kubernetes_pod_disruption_budget": _budget,
 }

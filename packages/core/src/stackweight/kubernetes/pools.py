@@ -23,12 +23,15 @@ from stackweight.models.values import AttrValue, JSONValue, Source, Unknown
 
 __all__ = [
     "CLUSTER_TYPES",
+    "MACHINE_RULES",
+    "PICKED",
     "Cluster",
     "FargateRule",
     "NodePool",
     "find_clusters",
     "is_arm",
     "known_list",
+    "read_node_group",
     "with_nodes",
 ]
 
@@ -50,6 +53,10 @@ _POOL_TYPES: Final = {
 }
 """Each pool type's cluster type and the attribute that names the cluster."""
 
+MACHINE_RULES: Final = "machine_rules"
+"""Attribute of a node group that Karpenter runs: what its machines must be like."""
+PICKED: Final = "the type that carries these pods for the least, as Karpenter picks"
+"""Why a machine type is an assumption."""
 _REGION: Final = re.compile(r"^[a-z]+-[a-z]+[0-9]+$")
 _GKE_ZONES: Final = 3
 _EFFECTS: Final = {
@@ -100,6 +107,11 @@ class NodePool:
         max_pods: Pods per node set in the code.
         windows: Whether the nodes run Windows.
         spot: Whether the nodes are spot instances.
+        rules: What a machine must be like, when Karpenter picks it; ``None`` when the code
+            names the machine.
+        cpu_limit: Most cores the pool may run, with ``rules``.
+        memory_limit_gib: Most memory it may run, with ``rules``.
+        weight: Pools with a higher weight are used first, with ``rules``.
     """
 
     address: str
@@ -117,6 +129,10 @@ class NodePool:
     max_pods: int | None = None
     windows: bool = False
     spot: bool = False
+    rules: tuple[Mapping[str, Any], ...] | None = None
+    cpu_limit: float | None = None
+    memory_limit_gib: float | None = None
+    weight: float = 0.0
 
 
 @dataclass(slots=True)
@@ -175,6 +191,11 @@ def _number(value: object, what: str) -> float | Unknown | None:
     return max(0.0, float(value))
 
 
+def _known(value: object) -> float | None:
+    known = isinstance(value, int | float) and not isinstance(value, bool)
+    return float(value) if known else None  # type: ignore[arg-type]
+
+
 def _text(value: object, what: str) -> str | Unknown:
     if isinstance(value, Unknown):
         return value
@@ -206,7 +227,9 @@ def _taints(value: object) -> tuple[tuple[str, str, str], ...]:
     return tuple(out)
 
 
-def _aws(resource: Resource, attributes: Mapping[str, Any]) -> NodePool:
+def read_node_group(resource: Resource) -> NodePool:
+    """Return the pool an ``aws_eks_node_group`` declares."""
+    attributes = plain_attributes(resource.attributes)
     scaling = attributes.get("scaling_config")
     if isinstance(scaling, Unknown):
         count: float | Unknown | None = scaling
@@ -219,6 +242,7 @@ def _aws(resource: Resource, attributes: Mapping[str, Any]) -> NodePool:
     machine = _text(types[0] if isinstance(types, list) and types else types, "instance type")
     zones = known_list(resource.placement.zone)
     subnets = len(known_list(resource.placement.subnet_id))
+    rules = attributes.get(MACHINE_RULES)
     name = attributes.get("node_group_name")
     labels = _labels(attributes.get("labels"))
     spot = attributes.get("capacity_type") == "SPOT"
@@ -237,8 +261,13 @@ def _aws(resource: Resource, attributes: Mapping[str, Any]) -> NodePool:
         zone_names=tuple(zones),
         labels=labels,
         taints=_taints(attributes.get("taint")),
+        max_pods=_whole(attributes.get("max_pods")) or None,
         windows=str(attributes.get("ami_type") or "").startswith("WINDOWS"),
         spot=spot,
+        rules=tuple(mappings(rules)) if isinstance(rules, list) else None,
+        cpu_limit=_known(attributes.get("cpu_limit")),
+        memory_limit_gib=_known(attributes.get("memory_limit_gib")),
+        weight=_known(attributes.get("pool_weight")) or 0.0,
     )
 
 
@@ -344,7 +373,7 @@ def _add_pool(cluster: Cluster, resource: Resource) -> None:
                 labels = _labels(rule.get("labels"))
                 cluster.fargate.append(FargateRule(rule["namespace"], labels))
     elif resource.type == "aws_eks_node_group":
-        cluster.pools.append(_aws(resource, attributes))
+        cluster.pools.append(read_node_group(resource))
     elif resource.type == "azurerm_kubernetes_cluster_node_pool":
         cluster.pools.append(_azure(resource.address, attributes))
     else:
@@ -384,6 +413,9 @@ def find_clusters(resources: Mapping[str, Resource], edges: Iterable[Edge]) -> l
             found = same[0]
         if found is not None:
             _add_pool(found, resource)
+    for cluster in clusters.values():
+        # Pods go to nodes that are there anyway before Karpenter starts one.
+        cluster.pools.sort(key=lambda p: (p.rules is not None, -p.weight))
     return list(clusters.values())
 
 
@@ -427,6 +459,8 @@ def with_nodes(
     if old is not None and old.is_unknown and isinstance(value, list) and _holes(old):
         return resource  # a block with other parts that are not known stays as it is
     attributes = {**resource.attributes, name: _derived(value, reason)}
+    if pool.rules is not None and isinstance(pool.machine, str):
+        attributes["instance_types"] = _derived([pool.machine], PICKED)
     return resource.model_copy(update={"attributes": attributes})
 
 

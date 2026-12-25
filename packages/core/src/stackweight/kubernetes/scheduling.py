@@ -59,7 +59,7 @@ def _met(rule: Mapping[str, Any], labels: Mapping[str, str], zones: Sequence[str
         inside = any(z in values for z in zones)
         return {"In": inside, "NotIn": any(z not in values for z in zones)}.get(operator, True)
     have = labels.get(key)
-    if have is None and key.startswith(_CLOUD_LABELS):
+    if have is None and (key.startswith(_CLOUD_LABELS) or key.endswith("kubernetes.io/arch")):
         return True
     if operator == "In":
         return have in values

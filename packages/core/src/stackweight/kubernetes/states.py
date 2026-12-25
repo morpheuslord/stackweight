@@ -45,6 +45,7 @@ PLACED_TYPES: Final = (
         CUSTOM,
         "kubernetes_gateway",
         "kubernetes_ingress",
+        "kubernetes_node_pool",
         "kubernetes_persistent_volume",
         "kubernetes_persistent_volume_claim",
         "kubernetes_service",

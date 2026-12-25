@@ -108,7 +108,7 @@ def _eks_table() -> Mapping[str, int]:
 
 @cache
 def system_pods(cloud: str) -> SystemPods:
-    """Return what ``cloud``'s own pods ask for."""
+    """Return what ``cloud``'s own pods ask for; ``aws_auto`` is a cluster in EKS Auto Mode."""
     row: Mapping[str, Any] = load_yaml((_DATA / "system_pods.yaml").read_text("utf-8"))[cloud]
     node, cluster = row["per_node"], row["per_cluster"]
     return SystemPods(

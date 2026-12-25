@@ -34,9 +34,16 @@ from stackweight.kubernetes.cloud import (
     service_front,
 )
 from stackweight.kubernetes.describe import CHART_TYPES, CUSTOM, WORKLOAD_TYPES
+from stackweight.kubernetes.karpenter import NODE_POOL, karpenter_groups, picks_nodes
 from stackweight.kubernetes.links import KIND_TYPES, Item, link
 from stackweight.kubernetes.pods import mappings
-from stackweight.kubernetes.pools import CLUSTER_TYPES, Cluster, find_clusters, known_list
+from stackweight.kubernetes.pools import (
+    CLUSTER_TYPES,
+    Cluster,
+    find_clusters,
+    known_list,
+    read_node_group,
+)
 from stackweight.kubernetes.scheduling import on_fargate
 from stackweight.kubernetes.serverless import pod_bill
 from stackweight.kubernetes.states import (
@@ -143,6 +150,7 @@ class _Binder:
         for name in sorted(self.scopes):
             scope = self.scopes[name]
             self._choose(scope, clusters)
+            self._karpenter(scope)
             self._facts(scope)
             self._scale(scope)
             self._fronts(scope)
@@ -197,10 +205,39 @@ class _Binder:
             state = not_known(scope.why)
         self.out.resources[choice] = with_attributes(resource, {COST_STATE: state})
 
+    def _karpenter(self, scope: _Scope) -> None:
+        """Add the node pools whose machines Karpenter picks."""
+        cluster = scope.cluster
+        members = [self.out.resources[a] for a in scope.members]
+        if cluster is None or not any(r.type in WORKLOAD_TYPES for r in members):
+            return
+        for group in karpenter_groups(cluster, self.out.resources[cluster.address], members):
+            if group.address in self.out.resources:
+                continue  # another directory's objects share the cluster
+            made = self.complete(group)
+            if made.derived_from != cluster.address:
+                source = self.out.resources[str(made.derived_from)]
+                state = {COST_STATE: carried(f"priced as {made.address}")}
+                self.out.resources[source.address] = with_attributes(source, state)
+            self.out.resources[made.address] = made
+            cluster.pools.append(read_node_group(made))
+            self.out.edges += [
+                Edge(source=str(made.derived_from), target=made.address, kind=EdgeKind.DERIVED),
+                Edge(
+                    source=made.address,
+                    target=cluster.address,
+                    kind=EdgeKind.REFERENCE,
+                    attribute="cluster_name",
+                ),
+            ]
+
     def _make_cluster(self, scope: _Scope, choice: Resource) -> None:
         """Make the cluster and node pool that a choice describes, once it is complete."""
         asked = {n: _value(choice, n) for n in ("cloud", "region", "node_type")}
+        picked = any(picks_nodes(self.out.resources[a]) for a in scope.members)
         for name, value in asked.items():
+            if name == "node_type" and value is None and picked:
+                continue
             if not isinstance(value, str) or not value:
                 scope.why = (
                     value.reason_text()
@@ -214,7 +251,8 @@ class _Binder:
             scope.facts = CloudFacts(cloud, place)
         if scope.why or region is None:
             return
-        made = _cluster_resources(choice, str(cloud), region, str(asked["node_type"]))
+        node_type = asked["node_type"] if isinstance(asked["node_type"], str) else None
+        made = _cluster_resources(choice, str(cloud), region, node_type)
         if made is None:
             scope.why = f"{cloud} is not a cloud whose clusters can be priced"
             return
@@ -525,7 +563,21 @@ class _Binder:
                 else:
                     added.setdefault(COST_STATE, self._workload_state(resource, scope))
                 update["attributes"] = added
+            elif resource.type == NODE_POOL and COST_STATE not in resource.attributes:
+                update["attributes"] = {**resource.attributes, COST_STATE: self._no_nodes(scope)}
             self.out.resources[address] = resource.model_copy(update=update)
+
+    @staticmethod
+    def _no_nodes(scope: _Scope) -> AttrValue:
+        """Say why a NodePool has no nodes to price."""
+        if scope.cluster is None:
+            return not_known(scope.why)
+        if scope.cluster.cloud != "aws":
+            return not_known(
+                "which machines Karpenter picks is worked out on AWS only; name a node type with "
+                "--cluster, or declare a node pool"
+            )
+        return carried("no pod of the stack needs a node of it")
 
     def _billed_pods(self, resource: Resource, scope: _Scope) -> Resource | None:
         """Add what a workload's pods are billed as where the cloud bills pods, not nodes."""
@@ -592,9 +644,12 @@ def _is_balancer_controller(resource: Resource) -> bool:
 
 
 def _cluster_resources(
-    choice: Resource, cloud: str, region: AttrValue, node_type: str
+    choice: Resource, cloud: str, region: AttrValue, node_type: str | None
 ) -> list[Resource] | None:
-    """Return the cluster and pool that a filled-in choice stands for."""
+    """Return the cluster and pool that a filled-in choice stands for.
+
+    Without a node type it has no pool of its own, because Karpenter starts the nodes.
+    """
     count = _value(choice, "nodes")
     low, high = _value(choice, "min_nodes"), _value(choice, "max_nodes")
     fixed = isinstance(count, int | float)
@@ -613,11 +668,13 @@ def _cluster_resources(
             derived_from=choice.address,
         )
 
+    if node_type is None:
+        return [made("control_plane", "aws_eks_cluster", {"name": "cluster"})]
     per_pod = node_type.lower() == _POD_BILLED.get(cloud)
     if cloud == "aws":
         out = [made("control_plane", "aws_eks_cluster", {"name": "cluster"})]
         if not per_pod:
-            scaling: dict[str, JSONValue] = {"desired_size": count if fixed else None}
+            scaling: dict[str, JSONValue] = {"desired_size": count if fixed else lowest}
             if not fixed:
                 scaling |= {"min_size": lowest, "max_size": high}
             pool: dict[str, JSONValue] = {
@@ -630,7 +687,7 @@ def _cluster_resources(
         return out
     if cloud == "azure":
         block: dict[str, JSONValue] = {"name": "nodes", "vm_size": node_type}
-        block["node_count"] = count if fixed else None
+        block["node_count"] = count if fixed else lowest
         if not fixed:
             block |= {"auto_scaling_enabled": True, "min_count": lowest, "max_count": high}
         return [made("nodes", "azurerm_kubernetes_cluster", {"default_node_pool": [block]})]
@@ -654,6 +711,7 @@ def _cluster_resources(
             if fixed:
                 google["node_count"] = count / 3
             else:
+                google["node_count"] = lowest / 3
                 google["autoscaling"] = [{"total_min_node_count": lowest}]
                 if isinstance(high, int | float):
                     google["autoscaling"] = [

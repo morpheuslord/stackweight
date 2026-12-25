@@ -31,7 +31,7 @@ data transfer, the data lake services with their look-alike rows, and the rows t
 `outside_app` stack uses. The tests that read them check each amount by hand.
 
 `aws_kubernetes.rows.jsonl` holds real on-demand rows from the ap-south-1 offer files of
-2026-12-25: EKS clusters and Fargate pods, the machines, disks, load balancers, NAT gateway and
+2026-12-25: EKS clusters, Fargate pods and Auto Mode fees, the machines, disks, load balancers, NAT gateway and
 database the `kubernetes/shop` stack uses. `test_kubernetes.py` checks the amounts by hand.
 
 `azure_kubernetes.rows.jsonl` holds real eastus rows of the Azure Retail Prices API from
