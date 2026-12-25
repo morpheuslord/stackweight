@@ -26,6 +26,9 @@ Attributes:
         children:
           - {type: aws_lb_target_group_attachment, each: Targets, link: target_group_arn}
 
+A file may also have a ``common`` part with ``attributes``, ``references`` and ``name_from``
+that every type gets unless it sets its own.
+
 A path is written ``A.B.0.C``. ``*`` takes every item of a list. Paths are relative to the
 resource's properties, or to the item inside ``each``. ``.`` is the item itself, and a path
 that starts with ``^`` is read from the resource's own properties again.
@@ -33,9 +36,9 @@ that starts with ``^`` is read from the resource's own properties again.
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from stackweight.models.resource import ProviderName
 from stackweight.models.values import JSONValue
@@ -57,11 +60,13 @@ class Lookup(_Spec):
     """A value translated through a table.
 
     ``otherwise`` says what an unlisted value becomes: itself (``as_is``), nothing (``drop``)
-    or an unknown value with a reason (``unknown``).
+    or an unknown value with a reason (``unknown``). ``default`` is what the service uses
+    when nothing is set, recorded as a default.
     """
 
     source: Path | list[Path] = Field(alias="from")
-    values: dict[str, JSONValue]
+    values: dict[str, JSONValue] = Field(default_factory=dict)
+    default: JSONValue = None
     otherwise: Literal["as_is", "drop", "unknown"] = "as_is"
 
 
@@ -97,7 +102,11 @@ type AttrSpec = Annotated[
 
 
 class Reference(_Spec):
-    """A property whose text names another resource of ``type`` by its cloud name."""
+    """A property that names another resource of ``type``.
+
+    Text is matched with the cloud names of the resources; a value that comes from a resource
+    of the template links to that resource whatever its type.
+    """
 
     path: Path
     type: str
@@ -147,6 +156,26 @@ class TypeSpec(_Spec):
     """A property that repeats the resource, such as a pool's fixed node count."""
 
 
+class CommonSpec(_Spec):
+    """Attributes, references and placement shared by the types of a file."""
+
+    attributes: dict[str, AttrSpec] = Field(default_factory=dict)
+    references: list[Reference] = Field(default_factory=list)
+    name_from: list[Path] = Field(default_factory=list)
+
+    def apply(self, spec: TypeSpec) -> TypeSpec:
+        """Return ``spec`` with what it does not set itself filled in."""
+        own = {(r.attribute, r.type) for r in spec.references}
+        extra = [r for r in self.references if (r.attribute, r.type) not in own]
+        return spec.model_copy(
+            update={
+                "attributes": {**self.attributes, **spec.attributes},
+                "references": [*spec.references, *extra],
+                "name_from": spec.name_from or self.name_from,
+            }
+        )
+
+
 class MappingFile(_Spec):
     """Every mapped type of one service or provider in one format."""
 
@@ -156,9 +185,22 @@ class MappingFile(_Spec):
     types: dict[str, TypeSpec]
     free: list[str] = Field(default_factory=list)
     """Source types that carry no charge and have no canonical type worth keeping."""
+    common: CommonSpec = Field(default_factory=lambda: CommonSpec())
+    """What every type of the file has as well, such as a name, tags and a location."""
+
+    @model_validator(mode="after")
+    def _add_common(self) -> Self:
+        """Give each type the common attributes, references and placement it does not set."""
+        shared = self.common
+        if shared == CommonSpec():
+            return self
+        types = {name: shared.apply(spec) for name, spec in self.types.items()}
+        object.__setattr__(self, "types", types)
+        return self
 
 
 Nested.model_rebuild()
+CommonSpec.model_rebuild()
 ChildSpec.model_rebuild()
 TypeSpec.model_rebuild()
 MappingFile.model_rebuild()

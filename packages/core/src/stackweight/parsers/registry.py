@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import functools
 import importlib
+import re
 from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -43,7 +44,9 @@ from stackweight.models.parsed_stack import (
     UnknownRecord,
 )
 from stackweight.models.resource import Resource
+from stackweight.models.values import AttrValue, JSONValue
 from stackweight.parsers.ansible.parser import AnsibleParser
+from stackweight.parsers.ansible.templating import AFTER_APPLY
 from stackweight.parsers.base import ParseOptions, RootParse, RootParser
 from stackweight.parsers.errors import StackNotFound
 from stackweight.parsers.terraform.parser import TerraformParser
@@ -66,6 +69,8 @@ FRAMEWORK_LABELS: Final[Mapping[Framework, str]] = {
     "kubernetes": "Kubernetes",
 }
 """The name people see for each framework."""
+
+_REFERENCE: Final = re.compile(r"\$\{([^{}]+)\}")
 
 _SKIP_MESSAGES = {
     "symlink": "link not extracted",
@@ -157,7 +162,8 @@ class StackParser:
         parts.extend(self._ansible_parts(base, inventory, options, warnings))
         for framework, roots in inventory.roots.items():
             if framework not in ("terraform", "ansible"):
-                parts.extend(self._framework_parts(framework, base, roots, options))
+                kept = _inside_options(base, options, allow_external_var_files, warnings)
+                parts.extend(self._framework_parts(framework, base, roots, kept))
         return _merge(inventory, parts, warnings, created_at)
 
     def _ansible_parts(
@@ -275,6 +281,22 @@ def _terraform_options(
     return options.model_copy(update={"var_files": kept})
 
 
+def _inside_options(
+    base: Path, options: ParseOptions, allow_external: bool, warnings: list[StackWarning]
+) -> ParseOptions:
+    """Drop variable files outside the stack, unless a person named them directly."""
+    if allow_external:
+        return options
+    kept: list[Path] = []
+    for given in options.var_files:
+        if given.is_absolute() and not given.resolve().is_relative_to(base):
+            message = f"variable file {given.as_posix()} is outside the stack; not used"
+            warnings.append(StackWarning(code="var_file_outside_stack", message=message))
+        else:
+            kept.append(given)
+    return options.model_copy(update={"var_files": kept})
+
+
 def _prefixer(prefix: str) -> Callable[[str], str]:
     def rename(address: str) -> str:
         return prefix + address
@@ -290,15 +312,13 @@ def _infixer(infix: str) -> Callable[[str], str]:
 
 
 def _rename(stack: ParsedStack, rename: Callable[[str], str]) -> ParsedStack:
-    resources = [
-        r.model_copy(
-            update={
-                "address": rename(r.address),
-                "derived_from": rename(r.derived_from) if r.derived_from else None,
-            }
-        )
-        for r in stack.resources
-    ]
+    """Give every address of a root its place in the merged stack, wherever it is written.
+
+    Placement names networks and subnets by address, and a value that refers to another
+    resource holds its address in ``${...}`` and in its reason.
+    """
+    names = {r.address: rename(r.address) for r in stack.resources}
+    resources = [_renamed_resource(r, names, rename) for r in stack.resources]
     edges = [
         Edge(source=rename(e.source), target=rename(e.target), kind=e.kind, attribute=e.attribute)
         for e in stack.edges
@@ -308,6 +328,65 @@ def _rename(stack: ParsedStack, rename: Callable[[str], str]) -> ParsedStack:
         for u in stack.unknowns
     ]
     return stack.model_copy(update={"resources": resources, "edges": edges, "unknowns": unknowns})
+
+
+def _renamed_resource(
+    resource: Resource, names: Mapping[str, str], rename: Callable[[str], str]
+) -> Resource:
+    attributes = {
+        k: _renamed_value(v, names) if v.is_unknown else v for k, v in resource.attributes.items()
+    }
+    placement = resource.placement
+    places = {
+        key: _renamed_place(getattr(placement, key), names) for key in ("network_id", "subnet_id")
+    }
+    return resource.model_copy(
+        update={
+            "address": rename(resource.address),
+            "derived_from": rename(resource.derived_from) if resource.derived_from else None,
+            "attributes": attributes,
+            "placement": placement.model_copy(update=places),
+        }
+    )
+
+
+def _renamed_place(value: AttrValue, names: Mapping[str, str]) -> AttrValue:
+    if value.is_unknown:
+        return _renamed_value(value, names)
+    found = value.value
+    if isinstance(found, str) and found in names:
+        return value.model_copy(update={"value": names[found]})
+    if isinstance(found, list) and any(isinstance(v, str) and v in names for v in found):
+        renamed = [names.get(v, v) if isinstance(v, str) else v for v in found]
+        return value.model_copy(update={"value": renamed})
+    return value
+
+
+def _renamed_value(value: AttrValue, names: Mapping[str, str]) -> AttrValue:
+    """Rename the addresses in an unknown value and its reason."""
+    reason = value.reason
+    if reason is not None and AFTER_APPLY in reason:
+        parts = [p.removeprefix(AFTER_APPLY) for p in reason.split("; ")]
+        reason = "; ".join(
+            f"{AFTER_APPLY}{names[p]}" if p in names else original
+            for p, original in zip(parts, reason.split("; "), strict=True)
+        )
+    return value.model_copy(update={"value": _renamed_text(value.value, names), "reason": reason})
+
+
+def _renamed_text(value: JSONValue, names: Mapping[str, str]) -> JSONValue:
+    if isinstance(value, str) and "${" in value:
+        return _REFERENCE.sub(lambda m: _renamed_reference(m, names), value)
+    if isinstance(value, list):
+        return [_renamed_text(v, names) for v in value]
+    if isinstance(value, dict):
+        return {k: _renamed_text(v, names) for k, v in value.items()}
+    return value
+
+
+def _renamed_reference(match: re.Match[str], names: Mapping[str, str]) -> str:
+    address, dot, attribute = match[1].rpartition(".")
+    return f"${{{names[address]}{dot}{attribute}}}" if address in names else match[0]
 
 
 def _merge(

@@ -8,8 +8,10 @@ from stackweight.models.values import AttrValue, Origin, Source, Unknown
 from stackweight.parsers.mapped.build import (
     Built,
     Declared,
+    Documented,
     MappedBuilder,
     Mappings,
+    ParameterUnknown,
     after_apply,
     is_absent,
     read_path,
@@ -289,3 +291,119 @@ def test_read_path() -> None:
 def test_mapping_file_rejects_unknown_keys() -> None:
     with pytest.raises(ValidationError):
         MappingFile.model_validate({"format": "x", "provider": "aws", "docs": DOCS, "typos": {}})
+
+
+SHARED = MappingFile.model_validate(
+    {
+        "format": "test",
+        "provider": "azure",
+        "docs": DOCS,
+        "common": {
+            "name_from": ["name"],
+            "attributes": {"name": "name", "location": "place"},
+            "references": [{"path": "group", "type": "azurerm_resource_group", "attribute": "rg"}],
+        },
+        "types": {
+            "Net": {
+                "docs": DOCS,
+                "type": "azurerm_subnet",
+                "attributes": {"location": {"value": "fixed"}},
+                "children": [
+                    {
+                        "type": "azurerm_subnet_route_table_association",
+                        "when": "table",
+                        "link": "subnet_id",
+                        "attributes": {"route_table_id": "table"},
+                    }
+                ],
+            },
+            "Account": {
+                "docs": DOCS,
+                "type": "azurerm_storage_account",
+                "attributes": {
+                    "kind": {"from": "kind", "default": "StorageV2"},
+                    "tier": {"from": "sku.tier", "values": {"a": "A"}, "default": "Hot"},
+                    "size": {"from": "size"},
+                    "rules": {
+                        "object": {"action": {"from": "rules.action", "default": "Allow"}},
+                    },
+                    "documented": {"hook": "documented"},
+                },
+            },
+        },
+    }
+)
+
+
+def shared(*items: Declared) -> Built:
+    hooks = {"documented": lambda _: Documented(7)}
+    return MappedBuilder(Mappings([SHARED]), hooks=hooks).build(list(items))
+
+
+def test_common_attributes_give_way_to_a_types_own() -> None:
+    built = shared(
+        declared("a", "Account", {"name": "st", "place": "here", "group": after_apply("g.x")}),
+        declared("n", "Net", {"name": "n", "place": "here"}),
+    )
+    assert values(built, "azurerm_storage_account.a")["location"] == "here"
+    assert values(built, "azurerm_subnet.n") == {"name": "n", "location": "fixed"}
+
+
+def test_documented_defaults() -> None:
+    found = shared(declared("a", "Account", {"name": "st"})).resources["azurerm_storage_account.a"]
+    assert {k: (v.value, v.source) for k, v in found.attributes.items()} == {
+        "name": ("st", Source.CODE),
+        "kind": ("StorageV2", Source.DEFAULT),
+        "tier": ("Hot", Source.DEFAULT),
+        "documented": (7, Source.DEFAULT),
+    }
+    given = {"kind": "BlobStorage", "sku": {"tier": "a"}, "rules": {"other": 1}}
+    assert values(shared(declared("a", "Account", given)), "azurerm_storage_account.a") == {
+        "kind": "BlobStorage",
+        "tier": "A",
+        "documented": 7,
+    }
+
+
+def test_sources_follow_the_longest_path() -> None:
+    item = declared(
+        "a",
+        "Account",
+        {"kind": "X", "sku": {"tier": "a"}, "size": 1},
+        variable_paths={"sku.tier": "tier"},
+        default_paths=frozenset({"kind"}),
+    )
+    found = shared(item).resources["azurerm_storage_account.a"].attributes
+    assert found["tier"].source == Source.VARIABLE
+    assert found["kind"].source == Source.DEFAULT
+    assert found["size"].source == Source.CODE
+
+
+def test_an_unknown_says_which_parameters_fill_it() -> None:
+    unknown = ParameterUnknown(frozenset({"no value"}), None, frozenset({"n", "m"}))
+    built = shared(declared("a", "Account", {"size": unknown}))
+    (record,) = built.unknowns
+    assert (record.attribute, record.fillable) == ("size", True)
+    assert record.depends_on_vars == ["m", "n"]
+
+
+def test_prefix_and_existing_resources() -> None:
+    built = shared(declared("a", "Account", {"name": "st"}, prefix="module.m.", existing=True))
+    (found,) = built.resources.values()
+    assert (found.address, found.mode) == ("module.m.azurerm_storage_account.a", "data")
+
+
+def test_a_reference_to_a_resource_of_the_template_is_a_link() -> None:
+    built = shared(
+        declared("a", "Account", {"name": "st", "group": after_apply("azurerm_subnet.n")}),
+        declared("n", "Net", {"name": "n"}),
+    )
+    assert [(e.source, e.target, e.kind, e.attribute) for e in built.edges] == [
+        ("azurerm_storage_account.a", "azurerm_subnet.n", EdgeKind.REFERENCE, "rg")
+    ]
+
+
+def test_what_is_linked_with_a_subnet_is_placed_in_it() -> None:
+    built = shared(declared("n", "Net", {"name": "n", "table": "t"}))
+    found = built.resources["azurerm_subnet_route_table_association.n"]
+    assert found.placement.subnet_id.value == "azurerm_subnet.n"

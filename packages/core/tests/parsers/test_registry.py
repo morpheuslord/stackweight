@@ -9,10 +9,11 @@ import pytest
 from stackweight.ingest.archive import ExtractionResult, SkippedEntry
 from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.parsed_stack import InventoryStats, ParsedStack
-from stackweight.models.resource import Resource
+from stackweight.models.resource import Placement, Resource
+from stackweight.models.values import AttrValue, Source
 from stackweight.parsers.base import ParseOptions, RootParse
 from stackweight.parsers.errors import StackNotFound
-from stackweight.parsers.registry import StackParser, apply_extraction, parse_stack
+from stackweight.parsers.registry import StackParser, _rename, apply_extraction, parse_stack
 from stackweight.parsers.terraform.parser import TerraformParser
 
 FIX = Path(__file__).parents[1] / "fixtures" / "stacks" / "terraform"
@@ -281,3 +282,55 @@ def test_parse_stack_applies_builtin_data_source_assumptions(tmp_path: Path) -> 
     assert zone.value == "us-east-2a" and zone.source.value == "assumed"
     plain = StackParser(catalog_assumptions={}).parse(tmp_path, ParseOptions())
     assert plain.resource("aws_subnet.a").attributes["availability_zone"].is_unknown
+
+
+def test_renaming_reaches_every_place_an_address_is_written() -> None:
+    """Placement, ``${...}`` values and reasons name other resources of the root too."""
+
+    def unknown(address: str, value: object = None) -> AttrValue:
+        return AttrValue(
+            value=value, source=Source.UNKNOWN, reason=f"known after apply: {address}; no value"
+        )
+
+    subnet = Resource(
+        address="aws_subnet.s", provider="aws", type="aws_subnet", name="s", attributes={}
+    )
+    server = Resource(
+        address="aws_instance.i",
+        provider="aws",
+        type="aws_instance",
+        name="i",
+        attributes={
+            "subnet_id": unknown("aws_subnet.s", "${aws_subnet.s.id}"),
+            "blocks": unknown("aws_subnet.s", [{"id": "x-${aws_subnet.s.id}-${var.n}"}]),
+            "ami": AttrValue(value="aws_subnet.s", source=Source.CODE),
+        },
+        placement=Placement(
+            subnet_id=AttrValue(value=["aws_subnet.s", "subnet-1"], source=Source.CODE),
+            network_id=unknown("aws_subnet.s"),
+        ),
+    )
+    stack = ParsedStack(
+        schema_version="1.0",
+        tool_version="t",
+        stack_kind="terraform",
+        created_at=FIXED,
+        resources=[subnet, server],
+        edges=[],
+        unknowns=[],
+        inventory=InventoryStats(files_total=1, files_parsed=1, files_skipped=0),
+        warnings=[],
+    )
+    found = {r.address: r for r in _rename(stack, lambda a: f"root:{a}").resources}
+    renamed = found["root:aws_instance.i"]
+    values = {k: v.value for k, v in renamed.attributes.items()}
+    assert values == {
+        "subnet_id": "${root:aws_subnet.s.id}",
+        "blocks": [{"id": "x-${root:aws_subnet.s.id}-${var.n}"}],
+        "ami": "aws_subnet.s",
+    }
+    assert (
+        renamed.attributes["subnet_id"].reason == "known after apply: root:aws_subnet.s; no value"
+    )
+    assert renamed.placement.subnet_id.value == ["root:aws_subnet.s", "subnet-1"]
+    assert renamed.placement.network_id.reason == "known after apply: root:aws_subnet.s; no value"
