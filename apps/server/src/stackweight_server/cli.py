@@ -30,6 +30,7 @@ app = typer.Typer(
     help="Administer a Stackweight server.",
     no_args_is_help=True,
     add_completion=False,
+    pretty_exceptions_show_locals=False,
 )
 
 
@@ -45,7 +46,7 @@ def migrate() -> None:
 
 
 async def _create_superadmin(settings: Settings, email: str, password_hash: str) -> bool:
-    engine = create_async_engine(settings.database_url_async)
+    engine = create_async_engine(settings.database_url_async, hide_parameters=True)
     try:
         async with async_sessionmaker(engine, expire_on_commit=False)() as db:
             users = UserRepository(db)
@@ -101,7 +102,7 @@ async def _reset_password(
         reset_link,
     )
 
-    engine = create_async_engine(settings.database_url_async)
+    engine = create_async_engine(settings.database_url_async, hide_parameters=True)
     try:
         async with async_sessionmaker(engine, expire_on_commit=False)() as db:
             user = await UserRepository(db).get_by_email(email)

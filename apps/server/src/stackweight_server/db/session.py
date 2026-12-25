@@ -22,6 +22,8 @@ def create_engine(settings: Settings) -> AsyncEngine:
         pool_pre_ping=True,
         pool_size=10,
         max_overflow=10,
+        # A failed statement is logged without its values: they are stacks and password hashes.
+        hide_parameters=True,
     )
 
 

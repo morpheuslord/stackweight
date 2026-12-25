@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight.catalog import Catalog
+from stackweight.hiding.stack import without_secrets
 from stackweight.models.parsed_stack import ParsedStack, StackWarning
 from stackweight_server.db.models import DefinitionSetVersion, Project, Scan, ScenarioRecord
 from stackweight_server.db.models.enums import BranchState, ScanStatus
@@ -89,7 +90,7 @@ async def accept_stack(
     Args:
         db: Database session; the caller commits.
         scan: The scan the stack belongs to.
-        stack: The validated stack.
+        stack: The validated stack. Secrets in it are hidden before it is stored.
         parents: What it follows; the newest scan of its branch when not given.
         load_version: The load version it was pushed with. When not given, the newest of its
             branch, or else the project's.
@@ -98,6 +99,8 @@ async def accept_stack(
     Returns:
         The baseline scenario.
     """
+    # An older agent does not hide secrets, and a restored scan may be from before that.
+    stack = await asyncio.to_thread(without_secrets, stack)
     project = await db.get(Project, scan.project_id)
     if project is None:
         msg = f"project {scan.project_id} does not exist"

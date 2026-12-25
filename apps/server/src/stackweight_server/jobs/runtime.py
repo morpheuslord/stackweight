@@ -95,7 +95,9 @@ class JobRuntime:
 
         Each job runs in its own event loop, so connections are not shared between runs.
         """
-        engine = create_async_engine(settings.database_url_async, poolclass=NullPool)
+        engine = create_async_engine(
+            settings.database_url_async, poolclass=NullPool, hide_parameters=True
+        )
         redis = Redis.from_url(str(settings.redis_url), decode_responses=False)
         try:
             yield cls(

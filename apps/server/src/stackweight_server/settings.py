@@ -113,11 +113,13 @@ class Settings(BaseSettings):
         validate_default=True,
         # An empty variable counts as unset, so compose files can pass ${NAME:-} through.
         env_ignore_empty=True,
+        # An error about one setting must not print the others, which hold passwords.
+        hide_input_in_errors=True,
     )
 
     # Connections and keys.
-    database_url: PostgresDsn
-    redis_url: RedisDsn
+    database_url: PostgresDsn = Field(repr=False)
+    redis_url: RedisDsn = Field(repr=False)
     secret_key_encryption: SecretStr
     public_base_url: HttpUrl
 
