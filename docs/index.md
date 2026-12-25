@@ -52,6 +52,12 @@ runs on your own hardware.
 - A load engine and benchmark library: demand per resource, utilisation, bottlenecks and
   saturation points for given business activity, and scenarios that run load and estimate
   together. `stackweight evaluate` runs them from the command line.
+- Several deployments as one system, on any mix of clouds, with test copies apart:
+  [Several deployments, one system](getting-started/deployments.md).
+- `stackweight compare`: what changed between two versions, what each cause costs and what the
+  system holds afterwards: [Compare two versions](getting-started/compare.md).
+- Requests followed from hop to hop through queues, functions and clouds:
+  [Follow a request](getting-started/request-flow.md).
 - A sandboxed expression engine (CEL) for cost models and load definitions.
 - The server: accounts with TOTP and single sign-on, organisations, teams, projects,
   role-based access, agent keys, scan uploads parsed and priced by background workers,
