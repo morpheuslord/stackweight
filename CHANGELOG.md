@@ -327,6 +327,8 @@ came before it are summed up in its entry.
   second for an action that isn't saved yet.
 - Filling in the cloud, machine type and region of a Kubernetes cluster on the Coverage page
   prices its nodes. The region was put in a place where nothing read it.
+- Single sign-on goes back to the sign-in page when the identity provider can't be reached,
+  instead of answering 500. The metric `stackweight_price_snapshot_age_seconds` has values now.
 
 ### Security
 

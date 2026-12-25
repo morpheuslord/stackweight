@@ -1,8 +1,14 @@
+import re
 import socket
+from datetime import UTC, datetime, timedelta
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from server_support.actors import services
 
+from stackweight_server.db.models import PriceSnapshot
+from stackweight_server.db.models.enums import SnapshotSource, SnapshotStatus
 from stackweight_server.main import create_app
 from stackweight_server.settings import Settings
 
@@ -126,6 +132,31 @@ async def test_metrics_served_inside_allowed_cidrs(client: AsyncClient) -> None:
     assert 'stackweight_http_requests_total{method="GET",route="/healthz",status="200"}' in (
         response.text
     )
+
+
+async def test_metrics_say_how_old_the_prices_are(app: FastAPI, client: AsyncClient) -> None:
+    async with services(app).sessionmaker() as db:
+        now = datetime.now(UTC)
+        db.add_all(
+            PriceSnapshot(
+                provider=provider,
+                status=status,
+                source=SnapshotSource.FETCH,
+                started_at=now - timedelta(hours=age + 1),
+                activated_at=now - timedelta(hours=age),
+            )
+            for provider, status, age in (
+                ("aws", SnapshotStatus.ACTIVE, 2),
+                ("aws", SnapshotStatus.SUPERSEDED, 30),
+                ("gcp", SnapshotStatus.ACTIVE, 5),
+            )
+        )
+        await db.commit()
+    text = (await client.get("/metrics")).text
+    ages = dict(
+        re.findall(r'stackweight_price_snapshot_age_seconds\{provider="(\w+)"\} ([\d.e+]+)', text)
+    )
+    assert {k: round(float(v) / 3600) for k, v in ages.items()} == {"aws": 2, "gcp": 5}
 
 
 @pytest.mark.parametrize("address", ["10.1.2.3", "not-an-ip"])

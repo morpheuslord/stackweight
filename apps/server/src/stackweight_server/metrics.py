@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import ipaddress
 import time
+from collections.abc import Mapping
+from datetime import UTC, datetime
 
 from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, generate_latest
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -45,6 +47,13 @@ class Metrics:
             ["provider"],
             registry=self.registry,
         )
+
+    def set_price_ages(self, activated: Mapping[str, datetime]) -> None:
+        """Say how old each provider's price list is; a provider without one has no value."""
+        now = datetime.now(UTC)
+        self.price_snapshot_age.clear()
+        for provider, at in activated.items():
+            self.price_snapshot_age.labels(provider).set(max((now - at).total_seconds(), 0.0))
 
     def render(self) -> bytes:
         """Return the metrics in the Prometheus text format."""

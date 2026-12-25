@@ -6,8 +6,11 @@ import asyncio
 
 from fastapi import APIRouter, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST
-from sqlalchemy import text
+from sqlalchemy import select, text
+from sqlalchemy.exc import SQLAlchemyError
 
+from stackweight_server.db.models import PriceSnapshot
+from stackweight_server.db.models.enums import SnapshotStatus
 from stackweight_server.evaluation.worker import EvaluationPool
 from stackweight_server.metrics import client_allowed
 from stackweight_server.problems import ForbiddenProblem, ServiceUnavailableProblem
@@ -81,6 +84,21 @@ async def readyz(request: Request) -> dict[str, str]:
     return {"status": "ok", **checks}
 
 
+async def _measure_prices(services: AppServices) -> None:
+    """Set the age of each provider's price list; without a database the rest is still served."""
+    try:
+        async with services.sessionmaker() as db:
+            rows = await db.execute(
+                select(PriceSnapshot.provider, PriceSnapshot.activated_at).where(
+                    PriceSnapshot.status == SnapshotStatus.ACTIVE
+                )
+            )
+            found = {provider: at for provider, at in rows.all() if at is not None}
+    except (SQLAlchemyError, OSError):
+        return
+    services.metrics.set_price_ages(found)
+
+
 @router.get("/metrics", summary="Prometheus metrics", include_in_schema=False)
 async def metrics(request: Request) -> Response:
     """Return metrics to clients inside ``METRICS_ALLOWED_CIDRS``; refuse everyone else."""
@@ -88,4 +106,5 @@ async def metrics(request: Request) -> Response:
     host = request.client.host if request.client else None
     if not client_allowed(host, services.settings.metrics_allowed_cidrs):
         raise ForbiddenProblem("Metrics are not available from this address.")
+    await _measure_prices(services)
     return Response(services.metrics.render(), media_type=CONTENT_TYPE_LATEST)

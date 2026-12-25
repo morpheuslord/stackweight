@@ -60,13 +60,24 @@ def _web_url(services: AppServices, path: str) -> str:
     return str(services.settings.public_base_url).rstrip("/") + path
 
 
+def _failed(services: AppServices, exc: OidcError) -> RedirectResponse:
+    """Send the browser to the sign-in page with a short reason; the log has the long one."""
+    _log.info("sso_failed", reason=exc.code, detail=str(exc))
+    back = _web_url(services, "/sign-in?" + urlencode({"sso_error": exc.code}))
+    return RedirectResponse(back, status_code=302)
+
+
 @router.get("/login", status_code=302, summary="Start single sign-on")
 async def login(services: Services, remember: bool = False) -> RedirectResponse:
     """Redirect to the identity provider with state, nonce and a PKCE challenge.
 
-    ``?remember=true`` asks for a "Keep me signed in" session once the sign-in finishes.
+    ``?remember=true`` asks for a "Keep me signed in" session once the sign-in finishes. When
+    the provider cannot be reached, the browser goes back to the sign-in page, which says so.
     """
-    start = await _service(services).start(remember=remember)
+    try:
+        start = await _service(services).start(remember=remember)
+    except OidcError as exc:
+        return _failed(services, exc)
     response = RedirectResponse(start.url, status_code=302)
     response.set_cookie(
         STATE_COOKIE,
@@ -105,10 +116,7 @@ async def callback(
         )
     except OidcError as exc:
         await db.rollback()
-        _log.info("sso_failed", reason=exc.code, detail=str(exc))
-        failed = RedirectResponse(
-            _web_url(services, "/sign-in?" + urlencode({"sso_error": exc.code})), status_code=302
-        )
+        failed = _failed(services, exc)
         failed.delete_cookie(STATE_COOKIE, path=COOKIE_PATH, secure=True, httponly=True)
         return failed
     await db.commit()
