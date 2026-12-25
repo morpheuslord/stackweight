@@ -43,6 +43,7 @@ from stackweight.cli.stack_inputs import (
     load_system,
     read_text,
     warn_about_gaps,
+    warn_about_services,
     write_output,
 )
 from stackweight.cli.system_table import system_lines, with_copies
@@ -257,6 +258,8 @@ def run_evaluation(
                 progress=line if line.enabled else None,
             )
         others = list(evaluate_copies(evaluator, stack, scenario, definitions, usage))
+        found = [evaluation.estimate, *(c.evaluation.estimate for c in others)]
+        warn_about_services(found, graphs, prices)
     except StackweightError as exc:
         raise InputFailure(str(exc)) from None
     return Evaluated(scenario, evaluation, stack, definitions, others)

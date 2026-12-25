@@ -54,6 +54,11 @@ def _grid(rows: Sequence[tuple[str, ...]]) -> list[str]:
     return lines
 
 
+def coverage_text(score: float) -> str:
+    """Return a coverage score as a percentage; only a complete one reads 100%."""
+    return f"{min(score, 0.99) if score < 1 else score:.0%}"
+
+
 def summary_lines(estimate: Estimate) -> list[str]:
     """Return the total, the range, the display currency and coverage, one per line."""
     lines = [f"Total: {money(estimate.totals.total_usd)} USD per month"]
@@ -72,7 +77,9 @@ def summary_lines(estimate: Estimate) -> list[str]:
         )
     counts = estimate.coverage.counts
     parts = ", ".join(f"{counts.get(state, 0)} {word}" for state, word in _STATE_WORDS)
-    lines.append(f"Coverage: {estimate.coverage.score:.0%} of resources ({parts})")
+    if not estimate.resource_states:
+        return [*lines, "Coverage: the stack has no resources"]
+    lines.append(f"Coverage: {coverage_text(estimate.coverage.score)} of resources ({parts})")
     if missing := _parts_without_price(estimate):
         what = "1 charge has" if len(missing) == 1 else f"{len(missing)} charges have"
         lines.append(f"Not in the total: {what} no price, on resources that are priced otherwise")

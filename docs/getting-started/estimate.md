@@ -526,7 +526,8 @@ For the shop of the Terraform guide that is:
 
 Every entry of `line_items` has its `quantity`, `unit_price_usd` and `monthly_usd`, the `price_skus`
 and the `snapshot_id` the price came from, and `input_sources`, which says for each input whether it
-came from the code, a default, an assumption or a usage figure. `coverage.unpriced_reasons` counts the reasons.
+came from the code, a default, an assumption or a usage figure. `coverage.unpriced_reasons` counts the reasons,
+and `coverage.charges_without_price` the charges without a price on resources that are priced otherwise.
 
 The same stack, usage and snapshots always give the same JSON, byte for byte.
 

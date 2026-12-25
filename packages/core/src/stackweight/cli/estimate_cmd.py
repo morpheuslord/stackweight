@@ -36,6 +36,7 @@ from stackweight.cli.stack_inputs import (
     load_system,
     read_text,
     warn_about_gaps,
+    warn_about_services,
     write_output,
 )
 from stackweight.cli.system_table import system_lines, with_copies
@@ -82,7 +83,9 @@ def _run(
     engine = EstimateEngine(catalog, prices)
     with ProgressLine(quiet=quiet) as line:
         live = engine.estimate(graph, usage, adjustments, on_resource=line.stage("pricing"))
-    return live, stack, {n: engine.estimate(g, usage, adjustments) for n, g in others.items()}
+    apart = {n: engine.estimate(g, usage, adjustments) for n, g in others.items()}
+    warn_about_services([live, *apart.values()], [graph, *others.values()], prices)
+    return live, stack, apart
 
 
 def estimate_cmd(

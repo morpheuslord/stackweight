@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.models.values import AttrValue, Origin
 from stackweight.providers import ProviderName
 
-__all__ = ["Placement", "ProviderName", "Resource"]
+__all__ = ["NOT_SET", "Placement", "ProviderName", "Resource"]
+
+NOT_SET: Final = "not set"
+"""Reason of a placement the stack says nothing about."""
 
 
 def _not_set() -> AttrValue:
-    return AttrValue.unknown("not set")
+    return AttrValue.unknown(NOT_SET)
 
 
 class Placement(BaseModel):

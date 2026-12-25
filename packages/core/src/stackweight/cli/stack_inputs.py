@@ -7,6 +7,7 @@ A problem with any of them ends the command with :data:`EXIT_ERROR`.
 
 from __future__ import annotations
 
+import shlex
 import zipfile
 from collections.abc import Sequence
 from enum import StrEnum
@@ -19,7 +20,7 @@ from pydantic import ValidationError
 from stackweight.catalog.loader import Catalog
 from stackweight.cli.parse_cmd import parse_path
 from stackweight.errors import StackweightError
-from stackweight.estimate.model import UsageMap
+from stackweight.estimate.model import Estimate, UnpricedReason, UsageMap
 from stackweight.graph.build import StackGraph
 from stackweight.history.system import (
     Part,
@@ -28,7 +29,7 @@ from stackweight.history.system import (
     assemble,
     suggest_copies,
 )
-from stackweight.models.parsed_stack import ParsedStack
+from stackweight.models.parsed_stack import ParsedStack, StackWarning
 from stackweight.parsers.base import ParseOptions
 from stackweight.pricing.snapshot_source import SnapshotPriceSource
 from stackweight.providers import PRICED_PROVIDERS
@@ -45,13 +46,25 @@ __all__ = [
     "load_system",
     "read_text",
     "warn_about_gaps",
+    "warn_about_services",
     "write_output",
 ]
 
 EXIT_ERROR: Final = 1
 """Exit code when an input cannot be used or the output cannot be written."""
-_KUBERNETES_WARNINGS: Final = ("kubernetes", "kustomize", "helm")
-_LISTED_AS_NOT_PRICED: Final = "kubernetes_custom_resource"
+_NO_GAP: Final = frozenset(
+    {
+        "ansible_inventory_line",
+        "ansible_task_skipped",
+        "archive_entry_skipped",
+        "azure_compiled_used",
+        "deployment_looks_like_a_copy",
+        "kubernetes_custom_resource",
+        "unsupported_provider",
+        "unsupported_resource_type",
+    }
+)
+"""Warnings that are told in another way, or about something no figure depends on."""
 _SHOWN_WARNINGS: Final = 5
 
 
@@ -193,22 +206,30 @@ def load_system(
     return stack
 
 
+def _said(warning: StackWarning) -> str:
+    origin = warning.origin
+    if origin is None:
+        return warning.message
+    where = f"{origin.file}:{origin.line}" if origin.line else origin.file
+    return f"{where}: {warning.message}"
+
+
 def _show_left_out(stack: ParsedStack) -> None:
-    """Name what Kubernetes files leave out of the figures: a base, a chart, a broken file."""
-    found = [
-        w
-        for w in stack.warnings
-        if w.code.startswith(_KUBERNETES_WARNINGS) and w.code != _LISTED_AS_NOT_PRICED
-    ]
+    """Name what the code leaves out of the figures: a broken file, a stack never built.
+
+    Raises:
+        InputFailure: When nothing was found and a warning says why, since a total of nothing
+            would read as a system that is free.
+    """
+    found = [w for w in stack.warnings if w.code not in _NO_GAP]
+    if found and not any(r.mode == "managed" for r in stack.resources):
+        more = f" (and {len(found) - 1} more)" if len(found) > 1 else ""
+        raise InputFailure(f"no resources found. {_said(found[0])}{more}")
     for warning in found[:_SHOWN_WARNINGS]:
-        origin = warning.origin
-        where = ""
-        if origin is not None:
-            where = f"{origin.file}:{origin.line}: " if origin.line else f"{origin.file}: "
-        typer.echo(f"warning: {where}{warning.message}", err=True)
+        typer.echo(f"warning: {_said(warning)}", err=True)
     if len(found) > _SHOWN_WARNINGS:
-        more = len(found) - _SHOWN_WARNINGS
-        typer.echo(f"warning: and {more} more; stackweight parse lists them all", err=True)
+        more = str(len(found) - _SHOWN_WARNINGS)
+        typer.echo(f"warning: and {more} more; stackweight parse writes them all down", err=True)
 
 
 def read_text(path: Path) -> str:
@@ -253,6 +274,31 @@ def warn_about_gaps(
         )
     for address in sorted(set(usage).difference(*(g.resources for g in graphs))):
         typer.echo(f"warning: usage for {address} matches no resource", err=True)
+
+
+def warn_about_services(
+    estimates: Sequence[Estimate], graphs: Sequence[StackGraph], prices: SnapshotPriceSource
+) -> None:
+    """Name each service whose charges have no price because no price file holds the service."""
+    missing: dict[tuple[str, str], int] = {}
+    prefix = f"{UnpricedReason.PRICE_NOT_FOUND.value}: "
+    provider_of = {a: r.provider for g in graphs for a, r in g.resources.items()}
+    for item in (i for e in estimates for i in e.line_items if not i.priced):
+        provider = provider_of.get(item.address, "")
+        detail = (item.reason or "").removeprefix(prefix)
+        service = detail.split(" {", 1)[0]
+        if detail in (item.reason, service) or provider not in prices.providers:
+            continue
+        if not prices.has_service(provider, service):
+            missing[provider, service] = missing.get((provider, service), 0) + 1
+    for (provider, service), count in sorted(missing.items()):
+        named = shlex.quote(service)
+        typer.echo(
+            f"warning: the {provider} price file has no prices of {service}, so "
+            f"{'1 charge is' if count == 1 else f'{count} charges are'} not in the total; add "
+            f"--service {named} to stackweight prices fetch {provider}",
+            err=True,
+        )
 
 
 def write_output(text: str, out: Path | None, summary: str) -> None:

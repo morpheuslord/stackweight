@@ -303,7 +303,7 @@ the estimate is empty, with a total of 0.00 USD. These warnings are only for the
 
 | Warning | Meaning |
 | --- | --- |
-| `cdk_not_synthesised` | There is a `cdk.json` and no `cdk.out`. Nothing of the app was read. Run `npx cdk synth` and upload again |
+| `cdk_not_synthesised` | There is a `cdk.json` and no `cdk.out`. Nothing of the app was read. Run `npx cdk synth`, then read or upload the folder again. `estimate`, `evaluate`, `load` and `compare` end with exit code 1 when there is nothing else to price |
 | `cdk_context_missing` | `cdk synth` ran without the lookups it needed (a VPC, a hosted zone, an AMI) and wrote stand-in values such as `vpc-12345`. Run it again with AWS credentials, so that `cdk.context.json` is filled |
 | `cdk_manifest_unreadable` | A JSON file of `cdk.out` is broken or larger than 5 MiB. The stacks it names are not read |
 | `template_missing` | The manifest names a template that is not in the upload |

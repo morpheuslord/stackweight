@@ -16,6 +16,7 @@
     }
   ],
   "coverage": {
+    "charges_without_price": 1,
     "counts": {
       "excluded": 0,
       "free": 26,
@@ -23,7 +24,8 @@
       "priced_with_assumptions": 3,
       "unpriced": 1
     },
-    "score": 0.972972972972973,
+    "partly_priced": 1,
+    "score": 0.9662162162162162,
     "unpriced_reasons": {
       "unknown_input": 1
     }

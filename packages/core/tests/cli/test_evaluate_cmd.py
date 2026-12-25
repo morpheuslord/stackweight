@@ -223,7 +223,9 @@ def test_sweep_on_a_terminal_draws_progress_on_stderr(
     result = run(*base(snapshot, "--sweep", "--format", "json"))
     assert result.exit_code == 0, result.output
     assert "Load sweep: point" in result.stderr
-    assert result.stderr.endswith("\r\x1b[2K")
+    # The line is cleared before anything else is said.
+    after = result.stderr.rpartition("\r\x1b[2K")[2]
+    assert all(line.startswith("warning: ") for line in after.splitlines())
     assert json.loads(result.stdout)["sweep"] is not None  # stdout stays clean JSON
     quiet = run(*base(snapshot, "--sweep", "--quiet"))
     assert quiet.exit_code == 0, quiet.output

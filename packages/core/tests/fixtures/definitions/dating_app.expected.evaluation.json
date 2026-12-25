@@ -67,6 +67,7 @@
   "estimate": {
     "alternatives": [],
     "coverage": {
+      "charges_without_price": 12,
       "counts": {
         "excluded": 0,
         "free": 26,
@@ -74,7 +75,8 @@
         "priced_with_assumptions": 4,
         "unpriced": 3
       },
-      "score": 0.918918918918919,
+      "partly_priced": 5,
+      "score": 0.8606821106821106,
       "unpriced_reasons": {
         "unknown_input": 3
       }
@@ -1246,7 +1248,7 @@
           "11.82999999999999881700",
           "11.82999999999999881700",
           "8.51666666666666581500",
-          "6282.17142857142803744400000"
+          "6570.00000000"
         ],
         [
           "40245.841552734372000",
@@ -1256,7 +1258,7 @@
           "0.00000",
           "0.00000",
           "0.00000",
-          "314.1085714285714084684800000"
+          "26.28000000"
         ]
       ]
     },
@@ -1447,6 +1449,20 @@
     "platforms": [],
     "requests": [],
     "routing": {
+      "busy_ms": {
+        "aws_instance.api[0]|api_request": {
+          "send_message": 13333.333333333332
+        },
+        "aws_instance.api[1]|api_request": {
+          "send_message": 13333.333333333332
+        },
+        "aws_instance.api[2]|api_request": {
+          "send_message": 13333.333333333332
+        },
+        "aws_lb.api|api_request": {
+          "send_message": 40000.0
+        }
+      },
       "call_bytes": {
         "aws_db_instance.main#standby|db_write": 2560000.0,
         "aws_db_instance.main|db_write": 2560000.0
@@ -1776,6 +1792,54 @@
           "to": "aws_instance.api[2]"
         }
       ],
+      "flow_bytes": {
+        "aws_cloudfront_distribution.media|internet": {
+          "view_image": 256000000.0
+        },
+        "aws_instance.api[0]|aws_db_instance.main": {
+          "send_message": 682666.6666666666,
+          "upload_image": 170666.66666666666
+        },
+        "aws_instance.api[0]|internet": {
+          "send_message": 1365333.3333333333
+        },
+        "aws_instance.api[1]|aws_db_instance.main": {
+          "send_message": 682666.6666666666,
+          "upload_image": 170666.66666666666
+        },
+        "aws_instance.api[1]|aws_nat_gateway.a": {
+          "send_message": 1365333.3333333333
+        },
+        "aws_instance.api[1]|internet": {
+          "send_message": 1365333.3333333333
+        },
+        "aws_instance.api[2]|aws_db_instance.main": {
+          "send_message": 682666.6666666666,
+          "upload_image": 170666.66666666666
+        },
+        "aws_instance.api[2]|internet": {
+          "send_message": 1365333.3333333333
+        },
+        "aws_lb.api|aws_instance.api[0]": {
+          "send_message": 682666.6666666666,
+          "upload_image": 85333333.33333333
+        },
+        "aws_lb.api|aws_instance.api[1]": {
+          "send_message": 682666.6666666666,
+          "upload_image": 85333333.33333333
+        },
+        "aws_lb.api|aws_instance.api[2]": {
+          "send_message": 682666.6666666666,
+          "upload_image": 85333333.33333333
+        },
+        "aws_s3_bucket.media|aws_cloudfront_distribution.media": {
+          "view_image": 12800000.0
+        },
+        "internet|aws_lb.api": {
+          "send_message": 2048000.0,
+          "upload_image": 256000000.0
+        }
+      },
       "flows": [
         {
           "assumed": false,

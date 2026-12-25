@@ -35,8 +35,9 @@ from stackweight.parsers.mapped.build import Mappings
 __all__ = ["SYNTH_HELP", "CdkParser"]
 
 SYNTH_HELP: Final = (
-    "run 'npx cdk synth' in the app's folder and upload the folder again with the cdk.out "
-    "folder it writes (it is often left out by .gitignore); the app's code is never run here"
+    "run 'npx cdk synth' in the app's folder, then read or upload the folder again with the "
+    "cdk.out folder it writes (it is often left out by .gitignore); the app's code is never run "
+    "here"
 )
 _MANIFEST: Final = "manifest.json"
 _OUTPUT: Final = "cdk.out"
@@ -101,7 +102,8 @@ class CdkParser:
             if assembly is None:
                 where = directory.relative_to(base).as_posix()
                 what = "The CDK app" if where == "." else f"The CDK app in {where}"
-                group.warn("cdk_not_synthesised", f"{what} has no cdk.out: {SYNTH_HELP}")
+                origin = Origin(file=(directory / "cdk.json").relative_to(base).as_posix())
+                group.warn("cdk_not_synthesised", f"{what} has no cdk.out: {SYNTH_HELP}", origin)
                 continue
             for artifact in _stacks(group, assembly, 0):
                 stack = _open(group, artifact, prefix, options)

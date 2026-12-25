@@ -244,6 +244,9 @@ export function costSummary(view: GraphView, evaluation: Evaluation): Summary {
           c.priced_with_assumptions
             ? `; ${String(c.priced_with_assumptions)} use assumed values for usage you have not set`
             : "",
+          c.charges_without_price
+            ? `; ${plural(c.charges_without_price, "charge")} of them without a price, not in the total`
+            : "",
           c.excluded ? `; ${String(c.excluded)} switched off in this scenario` : "",
           ".",
         ],
