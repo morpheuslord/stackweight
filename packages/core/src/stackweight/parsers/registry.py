@@ -55,7 +55,10 @@ from stackweight.version import __version__
 ANSIBLE_PREFIX = "ansible."
 """Every Ansible address starts with this."""
 
-FRAMEWORK_PARSERS: Final[Mapping[Framework, str]] = {}
+FRAMEWORK_PARSERS: Final[Mapping[Framework, str]] = {
+    "arm": "stackweight.parsers.azure.parser:ArmParser",
+    "bicep": "stackweight.parsers.azure.parser:BicepParser",
+}
 """Where the parser class of each framework besides Terraform and Ansible is, as
 ``module:Class``. A module is imported when a stack first needs it."""
 

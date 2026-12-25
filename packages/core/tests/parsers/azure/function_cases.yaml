@@ -1,0 +1,583 @@
+# Cases for the functions of ARM templates and Bicep.
+#
+# The expected values are those of the examples on the pages named by `page`, with the inputs
+# written into the expression. Cases marked `derived: true` follow the behaviour the page
+# describes where it prints no value. All pages were read on 2026-12-25 from the source of the
+# documentation (github.com/MicrosoftDocs/azure-docs-bicep-samples and MicrosoftDocs/azure-docs).
+#
+# `bicep` is a Bicep expression, `arm` an ARM template expression without its brackets.
+# `result` is the value; `unknown` is a part of the reason why there is none; `after` is the
+# attribute of another resource that Azure fills in; `error: true` means Azure rejects the call.
+
+pages:
+  arm: https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/
+  bicep: https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/
+
+functions:
+  array:
+    page: bicep-functions-array#array
+    cases:
+      - {bicep: "array(1)", result: [1]}
+      - {bicep: "array('efgh')", result: [efgh]}
+      - {bicep: "array({ a: 'b', c: 'd' })", result: [{a: b, c: d}]}
+      - {bicep: "array([1, 2])", result: [1, 2], derived: true}
+  createArray:
+    page: template-functions-array#createarray
+    cases:
+      - {arm: "createArray('a', 'b', 'c')", result: [a, b, c]}
+      - {arm: "createArray(1, 2, 3)", result: [1, 2, 3]}
+      - {arm: "createArray()", result: [], derived: true}
+  createObject:
+    page: template-functions-object#createobject
+    cases:
+      - arm: "createObject('intProp', 1, 'stringProp', 'abc', 'boolProp', true(), 'arrayProp', createArray('a', 'b', 'c'), 'objectProp', createObject('key1', 'value1'))"
+        result: {intProp: 1, stringProp: abc, boolProp: true, arrayProp: [a, b, c], objectProp: {key1: value1}}
+      - {arm: "createObject()", result: {}, derived: true}
+      - {arm: "createObject('a')", error: true, derived: true}
+  concat:
+    page: bicep-functions-array#concat
+    cases:
+      - {bicep: "concat(['1-1', '1-2'], ['2-1', '2-2'])", result: [1-1, 1-2, 2-1, 2-2]}
+      - {bicep: "concat('And', 5, true)", result: And5True, derived: true}
+      - {arm: "concat('prefix-', uniqueString('x'))", result: "prefix-{uniqueString}"}
+  length:
+    page: bicep-functions-array#length
+    cases:
+      - {bicep: "length(['one', 'two', 'three'])", result: 3}
+      - {bicep: "length('One Two Three')", result: 13}
+      - {bicep: "length({ propA: 'one', propB: 'two', propC: 'three', propD: { 'propD-1': 'sub' } })", result: 4}
+      - {bicep: "length(uniqueString('a'))", result: 13, derived: true}
+  empty:
+    page: bicep-functions-array#empty
+    cases:
+      - {bicep: "empty([])", result: true}
+      - {bicep: "empty({})", result: true}
+      - {bicep: "empty('')", result: true}
+      - {bicep: "empty(null)", result: true, derived: true}
+      - {bicep: "empty('a')", result: false, derived: true}
+  contains:
+    page: bicep-functions-array#contains
+    cases:
+      - {bicep: "contains('OneTwoThree', 'e')", result: true}
+      - {bicep: "contains('OneTwoThree', 'z')", result: false}
+      - {bicep: "contains({ one: 'a', two: 'b', three: 'c' }, 'one')", result: true}
+      - {bicep: "contains({ one: 'a', two: 'b', three: 'c' }, 'a')", result: false}
+      - {bicep: "contains({ one: 'a' }, 'ONE')", result: true}
+      - {bicep: "contains(['one', 'two', 'three'], 'three')", result: true}
+      - {bicep: "contains(['one', 'two', 'three'], 'THREE')", result: false}
+  first:
+    page: bicep-functions-array#first
+    cases:
+      - {bicep: "first(['one', 'two', 'three'])", result: one}
+      - {bicep: "first('One Two Three')", result: O}
+      - {bicep: "first([])", result: null, derived: true}
+  last:
+    page: bicep-functions-array#last
+    cases:
+      - {bicep: "last(['one', 'two', 'three'])", result: three}
+      - {bicep: "last('One Two Three')", result: e}
+  take:
+    page: bicep-functions-array#take
+    cases:
+      - {bicep: "take(['one', 'two', 'three'], 2)", result: [one, two]}
+      - {bicep: "take('one two three', 2)", result: "on"}
+      - {bicep: "take('ab', 9)", result: ab, derived: true}
+      - {bicep: "take('ab', -1)", result: "", derived: true}
+  skip:
+    page: bicep-functions-array#skip
+    cases:
+      - {bicep: "skip(['one', 'two', 'three'], 2)", result: [three]}
+      - {bicep: "skip('one two three', 4)", result: two three}
+  range:
+    page: bicep-functions-array#range
+    cases:
+      - {bicep: "range(5, 3)", result: [5, 6, 7]}
+      - {bicep: "range(0, 0)", result: [], derived: true}
+      - {bicep: "range(0, 10001)", error: true}
+  indexOf:
+    page: bicep-functions-array#indexof
+    cases:
+      - {bicep: "indexOf(['one', 'two', 'three'], 'two')", result: 1}
+      - {bicep: "indexOf([4, 5, 6], 5)", result: 1}
+      - {bicep: "indexOf('test', 't')", result: 0}
+      - {bicep: "indexOf('abcdef', 'CD')", result: 2}
+      - {bicep: "indexOf('abcdef', 'z')", result: -1}
+  lastIndexOf:
+    page: bicep-functions-array#lastindexof
+    cases:
+      - {bicep: "lastIndexOf('test', 't')", result: 3}
+      - {bicep: "lastIndexOf('abcdef', 'AB')", result: 0}
+      - {bicep: "lastIndexOf('abcdef', 'z')", result: -1}
+      - {bicep: "lastIndexOf(['one', 'two', 'one'], 'one')", result: 2, derived: true}
+  union:
+    page: bicep-functions-array#union
+    cases:
+      - {bicep: "union(['one', 'two', 'three'], ['three', 'four', 'two'])", result: [one, two, three, four]}
+      - bicep: "union({ property: { one: 'a', two: 'b', three: 'c1' } }, { property: { three: 'c2', four: 'd', five: 'e' } })"
+        result: {property: {one: a, two: b, three: c2, four: d, five: e}}
+  distinct:
+    page: bicep-functions-array#distinct
+    cases:
+      - {bicep: "distinct([1, 2, 3, 3, 1, 2])", result: [1, 2, 3], derived: true}
+      - {bicep: "distinct(['a', 'A', 'a'])", result: [a, A], derived: true}
+  intersection:
+    page: bicep-functions-array#intersection
+    cases:
+      - {bicep: "intersection(['one', 'two', 'three'], ['two', 'three'])", result: [two, three]}
+      - {bicep: "intersection({ one: 'a', two: 'b', three: 'c' }, { one: 'a', two: 'z', three: 'c' })", result: {one: a, three: c}}
+  shallowMerge:
+    page: bicep-functions-object#shallowmerge
+    cases:
+      - {bicep: "shallowMerge([{ one: 'a', two: 'b' }, { two: 'c' }])", result: {one: a, two: c}, derived: true}
+      - {bicep: "shallowMerge([{ p: { x: 1 } }, { p: { y: 2 } }])", result: {p: {y: 2}}, derived: true}
+  flatten:
+    page: bicep-functions-array#flatten
+    cases:
+      - {bicep: "flatten([['one', 'two'], ['three'], ['four', 'five']])", result: [one, two, three, four, five]}
+      - {bicep: "flatten([])", result: [], derived: true}
+  items:
+    page: bicep-functions-object#items
+    cases:
+      - bicep: "items({ item002: { enabled: false, displayName: 'Example item 2', number: 200 }, item001: { enabled: true, displayName: 'Example item 1', number: 300 } })"
+        result:
+          - {key: item001, value: {enabled: true, displayName: Example item 1, number: 300}}
+          - {key: item002, value: {enabled: false, displayName: Example item 2, number: 200}}
+  objectKeys:
+    page: bicep-functions-object#objectkeys
+    cases:
+      - {bicep: "objectKeys({ b: 1, a: 2 })", result: [a, b], derived: true}
+  tryGet:
+    page: template-functions-object#tryget
+    cases:
+      - {arm: "tryGet(createObject('a', createObject('b', 1)), 'a', 'b')", result: 1, derived: true}
+      - {arm: "tryGet(createObject('a', 1), 'z')", result: null, derived: true}
+      - {arm: "tryGet(createArray('x'), 3)", result: null, derived: true}
+      - {bicep: "{ a: 1 }.?b ?? 'none'", result: none, derived: true}
+  indexFromEnd:
+    page: template-functions-array#indexfromend
+    cases:
+      - {arm: "indexFromEnd(createArray('a', 'b', 'c'), 1)", result: c, derived: true}
+      - {bicep: "['a', 'b', 'c'][^2]", result: b, derived: true}
+  tryIndexFromEnd:
+    page: template-functions-array#tryindexfromend
+    cases:
+      - {arm: "tryIndexFromEnd(createArray('a'), 9)", result: null, derived: true}
+      - {arm: "tryIndexFromEnd(createArray('a', 'b'), 2)", result: a, derived: true}
+  map:
+    page: bicep-functions-lambda#map
+    cases:
+      - {bicep: "map(['Evie', 'Casper', 'Indy', 'Kira'], dog => 'Hello ${dog}!')", result: ["Hello Evie!", "Hello Casper!", "Hello Indy!", "Hello Kira!"]}
+      - {bicep: "map(['a', 'b'], (v, i) => { i: i, v: v })", result: [{i: 0, v: a}, {i: 1, v: b}]}
+      - {arm: "map(createArray(1, 2), lambda('n', mul(lambdaVariables('n'), 2)))", result: [2, 4], derived: true}
+  filter:
+    page: bicep-functions-lambda#filter
+    cases:
+      - {bicep: "filter([{ name: 'Evie', age: 5 }, { name: 'Casper', age: 3 }], dog => dog.age >= 5)", result: [{name: Evie, age: 5}]}
+      - {bicep: "filter(range(0, 10), i => i > 5)", result: [6, 7, 8, 9]}
+      - {bicep: "filter(['a', 'b', 'c'], (v, i) => i != 1)", result: [a, c], derived: true}
+  reduce:
+    page: bicep-functions-lambda#reduce
+    cases:
+      - {bicep: "reduce([5, 3, 2, 8], 0, (cur, next) => cur + next)", result: 18}
+      - {bicep: "reduce([5, 3, 2, 8], 0, (cur, next, i) => (i % 2 == 0) ? cur + next : cur)", result: 7}
+  sort:
+    page: bicep-functions-lambda#sort
+    cases:
+      - bicep: "map(sort([{ n: 'Evie', age: 5 }, { n: 'Casper', age: 3 }, { n: 'Indy', age: 2 }], (a, b) => a.age < b.age), d => d.n)"
+        result: [Indy, Casper, Evie]
+  toObject:
+    page: bicep-functions-lambda#toobject
+    cases:
+      - {bicep: "toObject(['Evie', 'Casper'], n => n, n => length(n))", result: {Evie: 4, Casper: 6}}
+      - {bicep: "toObject([{ name: 'Evie', age: 5 }], e => e.name)", result: {Evie: {name: Evie, age: 5}}}
+  groupBy:
+    page: bicep-functions-lambda#groupby
+    cases:
+      - {bicep: "groupBy(['foo', 'bar', 'baz'], x => substring(x, 0, 1))", result: {f: [foo], b: [bar, baz]}}
+      - {bicep: "groupBy(['foo', 'bar', 'baz'], x => substring(x, 0, 1), x => toUpper(x))", result: {f: [FOO], b: [BAR, BAZ]}}
+  mapValues:
+    page: bicep-functions-lambda#mapvalues
+    cases:
+      - {bicep: "mapValues({ foo: 'foo', bar: 'bar' }, v => toUpper(v))", result: {foo: FOO, bar: BAR}}
+  equals:
+    page: template-functions-comparison#equals
+    cases:
+      - {arm: "equals(1, 1)", result: true}
+      - {arm: "equals('a', 'a')", result: true}
+      - {arm: "equals('a', 'A')", result: false}
+      - {arm: "equals(createArray('a', 'b'), createArray('a', 'b'))", result: true}
+      - {arm: "equals(createObject('a', 'b'), createObject('a', 'b'))", result: true}
+      - {arm: "equals(1, '1')", result: false, derived: true}
+      - {bicep: "'a' == 'a'", result: true}
+  notEquals:
+    page: operators-comparison#not-equals-
+    cases:
+      - {bicep: "10 != 5", result: true}
+      - {bicep: "'demo' != 'demo'", result: false}
+  equalsIgnoreCase:
+    page: operators-comparison#equal-case-insensitive-
+    cases:
+      - {bicep: "'demo' =~ 'DEMO'", result: true}
+      - {bicep: "'a' =~ 'b'", result: false, derived: true}
+  notEqualsIgnoreCase:
+    page: operators-comparison#not-equal-case-insensitive-
+    cases:
+      - {bicep: "'demo' !~ 'TEST'", result: true}
+      - {bicep: "'a' !~ 'A'", result: false}
+  less:
+    page: template-functions-comparison#less
+    cases:
+      - {arm: "less(1, 2)", result: true}
+      - {arm: "less('A', 'a')", result: true}
+      - {bicep: "10 < 5", result: false}
+  lessOrEquals:
+    page: template-functions-comparison#lessorequals
+    cases:
+      - {arm: "lessOrEquals(1, 2)", result: true}
+      - {arm: "lessOrEquals('A', 'a')", result: true}
+      - {bicep: "5 <= 5", result: true}
+  greater:
+    page: template-functions-comparison#greater
+    cases:
+      - {arm: "greater(1, 2)", result: false}
+      - {arm: "greater('A', 'a')", result: false}
+      - {bicep: "10 > 5", result: true}
+  greaterOrEquals:
+    page: template-functions-comparison#greaterorequals
+    cases:
+      - {arm: "greaterOrEquals(1, 2)", result: false}
+      - {arm: "greaterOrEquals('A', 'a')", result: false}
+      - {bicep: "5 >= 5", result: true}
+  not:
+    page: template-functions-logical#not
+    cases:
+      - {arm: "not(false())", result: true}
+      - {arm: "not(equals(1, 2))", result: true}
+      - {bicep: "!true", result: false}
+  "true":
+    page: template-functions-logical#true
+    cases:
+      - {arm: "true()", result: true}
+  "false":
+    page: template-functions-logical#false
+    cases:
+      - {arm: "false()", result: false}
+  "null":
+    page: template-functions-object#null
+    cases:
+      - {arm: "null()", result: null}
+      - {arm: "empty(null())", result: true}
+  bool:
+    page: template-functions-logical#bool
+    cases:
+      - {arm: "bool('true')", result: true}
+      - {arm: "bool('false')", result: false}
+      - {arm: "bool(1)", result: true}
+      - {arm: "bool(0)", result: false}
+      - {bicep: "bool('maybe')", error: true, derived: true}
+  fail:
+    page: bicep-functions-flow-control#fail
+    cases:
+      - {bicep: "fail('no')", error: true}
+      - {bicep: "1 == 1 ? 'fine' : fail('no')", result: fine, derived: true}
+  and:
+    page: template-functions-logical#and
+    cases:
+      - {arm: "and(bool('true'), bool('false'))", result: false}
+      - {bicep: "true && true && 1 < 2", result: true, derived: true}
+      - {bicep: "false && fail('never read')", result: false, derived: true}
+  or:
+    page: template-functions-logical#or
+    cases:
+      - {arm: "or(bool('true'), bool('false'))", result: true}
+      - {bicep: "true || fail('never read')", result: true, derived: true}
+  if:
+    page: template-functions-logical#if
+    cases:
+      - {arm: "if(equals('a', 'a'), 'yes', 'no')", result: "yes"}
+      - {arm: "if(equals('a', 'b'), 'yes', createObject('test', 'value1'))", result: {test: value1}}
+  coalesce:
+    page: template-functions-comparison#coalesce
+    cases:
+      - {arm: "coalesce(null(), null(), 'default')", result: default}
+      - {arm: "coalesce(null(), 1)", result: 1}
+      - {bicep: "null ?? 'b'", result: b, derived: true}
+  dateTimeAdd:
+    page: bicep-functions-date#datetimeadd
+    cases:
+      - {bicep: "dateTimeAdd('2020-04-07 14:53:14Z', 'P3Y')", result: "2023-04-07T14:53:14Z"}
+      - {bicep: "dateTimeAdd('2020-04-07 14:53:14Z', '-P9D')", result: "2020-03-29T14:53:14Z"}
+      - {bicep: "dateTimeAdd('2020-04-07 14:53:14Z', 'PT1H')", result: "2020-04-07T15:53:14Z"}
+  dateTimeToEpoch:
+    page: bicep-functions-date#datetimetoepoch
+    cases:
+      - {bicep: "dateTimeToEpoch('2023-05-02T15:16:13Z')", result: 1683040573}
+  dateTimeFromEpoch:
+    page: bicep-functions-date#datetimefromepoch
+    cases:
+      - {bicep: "dateTimeFromEpoch(1683040573)", result: "2023-05-02T15:16:13Z"}
+  utcNow:
+    page: bicep-functions-date#utcnow
+    cases:
+      # The clock of the tests is 2026-12-01 12:00 UTC.
+      - {bicep: "utcNow()", result: 20261201T120000Z}
+      - {bicep: "utcNow('d')", result: 12/01/2026}
+      - {bicep: "utcNow('M d')", result: 12 1}
+      - {bicep: "utcNow('yyyy-MM-dd')", result: "2026-12-01", derived: true}
+  parseCidr:
+    page: bicep-functions-cidr#parsecidr
+    cases:
+      - bicep: "parseCidr('10.144.0.0/20')"
+        result: {network: 10.144.0.0, netmask: 255.255.240.0, broadcast: 10.144.15.255, firstUsable: 10.144.0.1, lastUsable: 10.144.15.254, cidr: 20}
+      - bicep: "parseCidr('fdad:3236:5555::/48')"
+        result: {network: "fdad:3236:5555::", netmask: "ffff:ffff:ffff::", firstUsable: "fdad:3236:5555::", lastUsable: "fdad:3236:5555:ffff:ffff:ffff:ffff:ffff", cidr: 48}
+  cidrSubnet:
+    page: bicep-functions-cidr#cidrsubnet
+    cases:
+      - {bicep: "map(range(0, 3), i => cidrSubnet('10.144.0.0/20', 24, i))", result: [10.144.0.0/24, 10.144.1.0/24, 10.144.2.0/24]}
+      - {bicep: "cidrSubnet('fdad:3236:5555::/48', 52, 1)", result: "fdad:3236:5555:1000::/52"}
+      - {bicep: "cidrSubnet('10.0.0.0/24', 20, 0)", error: true, derived: true}
+  cidrHost:
+    page: bicep-functions-cidr#cidrhost
+    cases:
+      - {bicep: "map(range(0, 3), i => cidrHost('10.144.3.0/24', i))", result: [10.144.3.1, 10.144.3.2, 10.144.3.3]}
+      - {bicep: "cidrHost('fdad:3236:5555:3000::/52', 0)", result: "fdad:3236:5555:3000::1"}
+  add:
+    page: template-functions-numeric#add
+    cases:
+      - {arm: "add(5, 3)", result: 8}
+      - {bicep: "5 + 3", result: 8}
+  sub:
+    page: template-functions-numeric#sub
+    cases:
+      - {arm: "sub(7, 3)", result: 4}
+      - {bicep: "-3 - 4", result: -7, derived: true}
+  mul:
+    page: template-functions-numeric#mul
+    cases:
+      - {arm: "mul(5, 3)", result: 15}
+      - {bicep: "2 + 5 * 3", result: 17, derived: true}
+  div:
+    page: template-functions-numeric#div
+    cases:
+      - {arm: "div(8, 3)", result: 2}
+      - {bicep: "-7 / 2", result: -3, derived: true}
+      - {bicep: "1 / 0", error: true, derived: true}
+  mod:
+    page: template-functions-numeric#mod
+    cases:
+      - {arm: "mod(7, 3)", result: 1}
+      - {bicep: "7 % 3", result: 1}
+      - {bicep: "-7 % 3", result: -1, derived: true}
+  int:
+    page: template-functions-numeric#int
+    cases:
+      - {arm: "int('4')", result: 4}
+      - {bicep: "int('x')", error: true, derived: true}
+  float:
+    page: template-functions-numeric#float
+    cases:
+      - {arm: "float('3.0')", result: 3.0}
+      - {arm: "float(3)", result: 3.0}
+  min:
+    page: bicep-functions-numeric#min
+    cases:
+      - {bicep: "min([0, 3, 2, 5, 4])", result: 0}
+      - {bicep: "min(0, 3, 2, 5, 4)", result: 0}
+  max:
+    page: bicep-functions-numeric#max
+    cases:
+      - {bicep: "max([0, 3, 2, 5, 4])", result: 5}
+      - {bicep: "max(0, 3, 2, 5, 4)", result: 5}
+  uri:
+    page: bicep-functions-string#uri
+    cases:
+      - {bicep: "uri('http://contoso.com/resources/', 'nested/azuredeploy.json')", result: "http://contoso.com/resources/nested/azuredeploy.json"}
+      - {bicep: "uri('https://contoso.org/firstpath/myscript.sh', 'azuredeploy.json')", result: "https://contoso.org/firstpath/azuredeploy.json"}
+      - {bicep: "uri('http://contoso.org/firstpath', 'myscript.sh')", result: "http://contoso.org/myscript.sh"}
+  uriComponent:
+    page: bicep-functions-string#uricomponent
+    cases:
+      - {bicep: "uriComponent('http://contoso.com/resources/nested/azuredeploy.json')", result: "http%3A%2F%2Fcontoso.com%2Fresources%2Fnested%2Fazuredeploy.json"}
+  uriComponentToString:
+    page: bicep-functions-string#uricomponenttostring
+    cases:
+      - {bicep: "uriComponentToString('http%3A%2F%2Fcontoso.com%2Fresources')", result: "http://contoso.com/resources"}
+  dataUri:
+    page: bicep-functions-string#datauri
+    cases:
+      - {bicep: "dataUri('Hello')", result: "data:text/plain;charset=utf8;base64,SGVsbG8="}
+  dataUriToString:
+    page: bicep-functions-string#datauritostring
+    cases:
+      - {bicep: "dataUriToString('data:;base64,SGVsbG8sIFdvcmxkIQ==')", result: "Hello, World!"}
+  parseUri:
+    page: bicep-functions-string#parseuri
+    cases:
+      - bicep: "parseUri('https://mystorage.blob.core.windows.net:8080/templates/nestedTemplate.json?st=2025-05-09').host"
+        result: mystorage.blob.core.windows.net
+      - {bicep: "parseUri('https://a.example:8080/x').port", result: 8080}
+  buildUri:
+    page: bicep-functions-string#builduri
+    cases:
+      - bicep: "buildUri({ scheme: 'https', host: 'mystorage.blob.core.windows.net', port: 8080, path: '/templates/nestedTemplate.json', query: '?st=2025-05-09' })"
+        result: "https://mystorage.blob.core.windows.net:8080/templates/nestedTemplate.json?st=2025-05-09"
+  string:
+    page: bicep-functions-string#string
+    cases:
+      - {bicep: "string({ valueA: 10, valueB: 'Example Text' })", result: '{"valueA":10,"valueB":"Example Text"}'}
+      - {bicep: "string(['a', 1])", result: '["a",1]', derived: true}
+      - {bicep: "string(5)", result: "5"}
+      - {bicep: "string(true)", result: "True", derived: true}
+  format:
+    page: bicep-functions-string#format
+    cases:
+      - {bicep: "format('{0}, {1}. Formatted number: {2:N0}', 'Hello', 'User', 8175133)", result: "Hello, User. Formatted number: 8,175,133"}
+      - {bicep: "format('objectToFormat: {0}', { prop: 'value' })", result: "objectToFormat: {'prop':'value'}"}
+      - {bicep: "format('{0:D3}', 7)", result: "007", derived: true}
+      - {bicep: "format('{{0}}')", result: "{0}", derived: true}
+      - {bicep: "format('{1}', 'a')", error: true, derived: true}
+  toLower:
+    page: bicep-functions-string#tolower
+    cases:
+      - {bicep: "toLower('One Two Three')", result: one two three}
+  toUpper:
+    page: bicep-functions-string#toupper
+    cases:
+      - {bicep: "toUpper('One Two Three')", result: ONE TWO THREE}
+  trim:
+    page: bicep-functions-string#trim
+    cases:
+      - {bicep: "trim('    one two three   ')", result: one two three}
+  replace:
+    page: bicep-functions-string#replace
+    cases:
+      - {bicep: "replace('123-123-1234', '-', '')", result: "1231231234"}
+      - {bicep: "replace('123-123-1234', '1234', 'xxxx')", result: 123-123-xxxx}
+  split:
+    page: bicep-functions-string#split
+    cases:
+      - {bicep: "split('one,two,three', ',')", result: [one, two, three]}
+      - {bicep: "split('one;two,three', [',', ';'])", result: [one, two, three]}
+  join:
+    page: bicep-functions-string#join
+    cases:
+      - {bicep: "join(['one', 'two', 'three'], ',')", result: "one,two,three"}
+      - {bicep: "join(['one', 'two', 'three'], ';')", result: one;two;three}
+  substring:
+    page: bicep-functions-string#substring
+    cases:
+      - {bicep: "substring('one two three', 4, 3)", result: two}
+      - {bicep: "substring('abc', 1)", result: bc, derived: true}
+      - {bicep: "substring('1234567890', 0, 11)", error: true}
+  padLeft:
+    page: bicep-functions-string#padleft
+    cases:
+      - {bicep: "padLeft('123', 10, '0')", result: "0000000123"}
+      - {bicep: "padLeft(5, 3, '0')", result: "005", derived: true}
+  startsWith:
+    page: bicep-functions-string#startswith
+    cases:
+      - {bicep: "startsWith('abcdef', 'ab')", result: true}
+      - {bicep: "startsWith('abcdef', 'A')", result: true}
+      - {bicep: "startsWith('abcdef', 'e')", result: false}
+  endsWith:
+    page: bicep-functions-string#endswith
+    cases:
+      - {bicep: "endsWith('abcdef', 'ef')", result: true}
+      - {bicep: "endsWith('abcdef', 'F')", result: true}
+      - {bicep: "endsWith('abcdef', 'e')", result: false}
+  like:
+    page: template-functions-string
+    cases:
+      - {arm: "like('abcdef', 'ab*f')", result: true, derived: true}
+      - {arm: "like('abcdef', 'b*')", result: false, derived: true}
+  json:
+    page: bicep-functions-object#json
+    cases:
+      - {bicep: "json('null')", result: null}
+      - {bicep: "json('{\"a\": \"b\"}')", result: {a: b}}
+      - {bicep: "json('\\'test\\'')", result: test}
+      - {bicep: "json('0.5')", result: 0.5, derived: true}
+      - {bicep: "json('{')", error: true, derived: true}
+  base64:
+    page: bicep-functions-string#base64
+    cases:
+      - {bicep: "base64('one, two, three')", result: b25lLCB0d28sIHRocmVl}
+  base64ToString:
+    page: bicep-functions-string#base64tostring
+    cases:
+      - {bicep: "base64ToString('b25lLCB0d28sIHRocmVl')", result: "one, two, three"}
+      - {bicep: "base64ToString('%')", error: true, derived: true}
+  base64ToJson:
+    page: bicep-functions-string#base64tojson
+    cases:
+      - {bicep: "base64ToJson(base64('{\"one\": \"a\", \"two\": \"b\"}'))", result: {one: a, two: b}}
+  uniqueString:
+    page: bicep-functions-string#uniquestring
+    cases:
+      # Azure does not document how the value is made, so it has a name and no guess.
+      - {bicep: "uniqueString(resourceGroup().id)", result: "{uniqueString}"}
+      - {bicep: "uniqueString('a') == uniqueString('a')", result: true, derived: true}
+      - {bicep: "toLower('st${uniqueString('a')}')", result: "st{uniqueString}", derived: true}
+  guid:
+    page: bicep-functions-string#guid
+    cases:
+      - {bicep: "guid('a', 'b')", result: "{guid}"}
+      - {bicep: "guid('a') == guid('a')", result: true, derived: true}
+  newGuid:
+    page: bicep-functions-string#newguid
+    cases:
+      - {bicep: "newGuid()", result: "{newGuid}"}
+  getRoleAssignmentName:
+    page: bicep-functions-resource
+    cases:
+      - {arm: "getRoleAssignmentName('a')", result: "{guid}", derived: true}
+  resourceId:
+    page: template-functions-resource#resourceid
+    cases:
+      - arm: "resourceId('11111111-1111-1111-1111-111111111111', 'otherResourceGroup', 'Microsoft.Storage/storageAccounts', 'examplestorage')"
+        result: /subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/otherResourceGroup/providers/Microsoft.Storage/storageAccounts/examplestorage
+      - arm: "resourceId('Microsoft.SQL/servers/databases', 'serverName', 'databaseName')"
+        result: "/subscriptions/{subscription}/resourceGroups/{resourceGroup}/providers/Microsoft.SQL/servers/serverName/databases/databaseName"
+  subscriptionResourceId:
+    page: template-functions-resource#subscriptionresourceid
+    cases:
+      - arm: "subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'x')"
+        result: "/subscriptions/{subscription}/providers/Microsoft.Authorization/roleDefinitions/x"
+  tenantResourceId:
+    page: template-functions-resource#tenantresourceid
+    cases:
+      - arm: "tenantResourceId('Microsoft.Management/managementGroups', 'mg')"
+        result: /providers/Microsoft.Management/managementGroups/mg
+  extensionResourceId:
+    page: template-functions-resource#extensionresourceid
+    cases:
+      - arm: "extensionResourceId('/subscriptions/s/resourceGroups/g', 'Microsoft.Authorization/locks', 'l')"
+        result: /subscriptions/s/resourceGroups/g/providers/Microsoft.Authorization/locks/l
+  reference:
+    page: template-functions-resource#reference
+    cases:
+      - {arm: "reference('/subscriptions/s/resourceGroups/g/providers/Microsoft.Storage/storageAccounts/a', '2023-01-01').primaryEndpoints", after: primaryEndpoints, derived: true}
+  listKeys:
+    page: template-functions-resource#list
+    cases:
+      - {arm: "listKeys(resourceId('Microsoft.Storage/storageAccounts', 'a'), '2023-01-01').keys[0].value", after: keys.0.value, derived: true}
+  pickZones:
+    page: template-functions-resource#pickzones
+    cases:
+      - {arm: "pickZones('Microsoft.Compute', 'virtualMachines', 'westus2')", unknown: asks Azure}
+  subscription:
+    page: template-functions-scope#subscription
+    cases:
+      - {arm: "subscription().subscriptionId", result: "{subscription}"}
+  resourceGroup:
+    page: template-functions-scope#resourcegroup
+    cases:
+      - {arm: "resourceGroup().name", result: "{resourceGroup}"}
+      - {arm: "resourceGroup().location", unknown: location}
+  environment:
+    page: bicep-functions-deployment#environment
+    cases:
+      - {bicep: "environment().suffixes.storage", result: core.windows.net}
+      - {bicep: "environment().authentication.loginEndpoint", result: "https://login.microsoftonline.com/"}

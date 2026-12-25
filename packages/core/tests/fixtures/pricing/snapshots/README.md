@@ -19,6 +19,11 @@ same infrastructure written in Terraform and in Ansible) and for the `aws_web_al
 stack. The Terraform/Ansible parity test prices both versions of the test stack with it and
 expects the same estimate.
 
+`azure_stacks.rows.jsonl` holds made-up Azure prices for the `azure_*` stacks, each written in
+Terraform and in Bicep and some in ARM JSON too. Prices differ by region, so an estimate that
+reads the wrong region shows. The Azure parity test expects the same estimate from every
+version of a stack.
+
 `aws_live_rows.jsonl` holds real AWS on-demand rows copied from the live ap-south-1 and
 us-east-1 offer files on 2026-12-23, trimmed to the attributes the catalog filters read. For
 each lookup it keeps the standard row and the look-alike rows that once matched instead

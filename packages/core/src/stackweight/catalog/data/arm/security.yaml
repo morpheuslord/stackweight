@@ -1,0 +1,87 @@
+# Key Vault, identities, roles and Defender: Azure resource types mapped to canonical (Terraform) types.
+# Paths starting with _ are facts worked out in parsers/azure/facts.py and build.py.
+format: arm
+provider: azure
+docs: https://learn.microsoft.com/en-us/azure/templates/
+common:
+  name_from: [_.name]
+  attributes:
+    name: _.name
+    resource_group_name: _.groupName
+    location: location
+    tags: tags
+  references:
+    - {path: _.group, type: azurerm_resource_group, attribute: resource_group_name}
+types:
+  Microsoft.KeyVault/vaults:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.keyvault/vaults
+    type: azurerm_key_vault
+    attributes:
+      sku_name: _.sku
+      rbac_authorization_enabled: properties.enableRbacAuthorization
+      purge_protection_enabled: properties.enablePurgeProtection
+      soft_delete_retention_days: properties.softDeleteRetentionInDays
+      public_network_access_enabled: {from: properties.publicNetworkAccess, values: {enabled: true, Enabled: true, disabled: false, Disabled: false}}
+      network_acls:
+        object:
+          default_action: properties.networkAcls.defaultAction
+          bypass: properties.networkAcls.bypass
+          virtual_network_subnet_ids: properties.networkAcls.virtualNetworkRules.*.id
+      access_policy: {each: properties.accessPolicies, object: {object_id: objectId, secret_permissions: permissions.secrets, key_permissions: permissions.keys, certificate_permissions: permissions.certificates}}
+  Microsoft.KeyVault/vaults/secrets:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.keyvault/vaults/secrets
+    type: azurerm_key_vault_secret
+    attributes: {key_vault_id: _.parent, content_type: properties.contentType}
+  Microsoft.KeyVault/vaults/keys:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.keyvault/vaults/keys
+    type: azurerm_key_vault_key
+    attributes: {key_vault_id: _.parent, key_type: properties.kty, key_size: properties.keySize}
+  Microsoft.KeyVault/vaults/accessPolicies:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.keyvault/vaults/accesspolicies
+    type: azurerm_key_vault_access_policy
+    attributes: {key_vault_id: _.parent, object_id: properties.accessPolicies.0.objectId}
+  Microsoft.KeyVault/managedHSMs:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.keyvault/managedhsms
+    type: azurerm_key_vault_managed_hardware_security_module
+    attributes: {sku_name: sku.name}
+  Microsoft.ManagedIdentity/userAssignedIdentities:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.managedidentity/userassignedidentities
+    type: azurerm_user_assigned_identity
+  Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.managedidentity/userassignedidentities/federatedidentitycredentials
+    type: azurerm_federated_identity_credential
+    attributes: {issuer: properties.issuer, subject: properties.subject, user_assigned_identity_id: _.parent}
+  Microsoft.Authorization/roleAssignments:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.authorization/roleassignments
+    type: azurerm_role_assignment
+    attributes:
+      scope: _.scope
+      principal_id: properties.principalId
+      principal_type: properties.principalType
+      role_definition_name: _.role
+      role_definition_id: properties.roleDefinitionId
+  Microsoft.Authorization/roleDefinitions:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.authorization/roledefinitions
+    type: azurerm_role_definition
+  Microsoft.Security/pricings:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.security/pricings
+    type: azurerm_security_center_subscription_pricing
+    attributes: {resource_type: _.name, tier: properties.pricingTier, subplan: properties.subPlan}
+  Microsoft.Security/defenderForStorageSettings:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.security/defenderforstoragesettings
+    type: azurerm_security_center_storage_defender
+    attributes: {storage_account_id: _.parent}
+free:
+  - Microsoft.Authorization/locks
+  - Microsoft.Authorization/policyAssignments
+  - Microsoft.Authorization/policyDefinitions
+  - Microsoft.Authorization/policySetDefinitions
+  - Microsoft.Authorization/policyExemptions
+  - Microsoft.Authorization/roleEligibilityScheduleRequests
+  - Microsoft.KeyVault/vaults/privateEndpointConnections
+  - Microsoft.Security/securityContacts
+  - Microsoft.Security/autoProvisioningSettings
+  - Microsoft.Security/automations
+  - Microsoft.Security/workspaceSettings
+  - Microsoft.Security/advancedThreatProtectionSettings
+  - Microsoft.PolicyInsights/remediations

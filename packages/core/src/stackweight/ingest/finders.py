@@ -14,10 +14,14 @@ from typing import Final
 
 from stackweight.ingest.tree import MAX_TEMPLATE_BYTES, Tree
 from stackweight.models.parsed_stack import Framework
+from stackweight.parsers.azure.finders import find_arm, find_bicep
 
 __all__ = ["FINDERS", "MAX_TEMPLATE_BYTES", "Finder", "Tree"]
 
 type Finder = Callable[[Tree], list[Path]]
 
-FINDERS: Final[tuple[tuple[Framework, Finder], ...]] = ()
+FINDERS: Final[tuple[tuple[Framework, Finder], ...]] = (
+    ("bicep", find_bicep),
+    ("arm", find_arm),
+)
 """Each framework's finder, in the order they run."""

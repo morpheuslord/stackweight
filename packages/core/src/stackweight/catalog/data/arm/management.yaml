@@ -1,0 +1,33 @@
+# Resource groups and other management resources: Azure resource types mapped to canonical (Terraform) types.
+# Paths starting with _ are facts worked out in parsers/azure/facts.py and build.py.
+format: arm
+provider: azure
+docs: https://learn.microsoft.com/en-us/azure/templates/
+common:
+  name_from: [_.name]
+  attributes:
+    name: _.name
+    resource_group_name: _.groupName
+    location: location
+    tags: tags
+  references:
+    - {path: _.group, type: azurerm_resource_group, attribute: resource_group_name}
+types:
+  Microsoft.Resources/resourceGroups:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.resources/resourcegroups
+    type: azurerm_resource_group
+  Microsoft.Resources/deploymentScripts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.resources/deploymentscripts
+    type: azurerm_resource_deployment_script_azure_cli
+    type_choice: {path: kind, values: {AzurePowerShell: azurerm_resource_deployment_script_azure_power_shell}}
+    attributes: {timeout: properties.timeout, retention_interval: properties.retentionInterval, cleanup_preference: properties.cleanupPreference}
+free:
+  - Microsoft.Resources/tags
+  - Microsoft.Resources/templateSpecs
+  - Microsoft.Resources/templateSpecs/versions
+  - Microsoft.Management/managementGroups
+  - Microsoft.ManagedServices/registrationDefinitions
+  - Microsoft.ManagedServices/registrationAssignments
+  - Microsoft.CustomProviders/resourceProviders
+  - Microsoft.CustomProviders/associations
+  - Microsoft.Solutions/applicationDefinitions

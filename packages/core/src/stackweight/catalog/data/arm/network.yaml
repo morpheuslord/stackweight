@@ -1,0 +1,672 @@
+# Networks, load balancing, gateways, DNS and Front Door: Azure resource types mapped to canonical (Terraform) types.
+# Paths starting with _ are facts worked out in parsers/azure/facts.py and build.py.
+format: arm
+provider: azure
+docs: https://learn.microsoft.com/en-us/azure/templates/
+common:
+  name_from: [_.name]
+  attributes:
+    name: _.name
+    resource_group_name: _.groupName
+    location: location
+    tags: tags
+  references:
+    - {path: _.group, type: azurerm_resource_group, attribute: resource_group_name}
+types:
+  Microsoft.Network/virtualNetworks:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/virtualnetworks
+    type: azurerm_virtual_network
+    attributes:
+      address_space: properties.addressSpace.addressPrefixes
+      dns_servers: properties.dhcpOptions.dnsServers
+      ddos_protection_plan:
+        object: {id: properties.ddosProtectionPlan.id, enable: properties.enableDdosProtection}
+  Microsoft.Network/virtualNetworks/subnets:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/virtualnetworks/subnets
+    type: azurerm_subnet
+    attributes:
+      resource_group_name: _.groupName
+      virtual_network_name: _.parentName
+      address_prefixes: [properties.addressPrefixes, _.prefixes]
+      service_endpoints: properties.serviceEndpoints.*.service
+      default_outbound_access_enabled: properties.defaultOutboundAccess
+      private_endpoint_network_policies: properties.privateEndpointNetworkPolicies
+      delegation:
+        each: properties.delegations
+        object:
+          name: name
+          service_delegation: {object: {name: properties.serviceName}}
+    references: [{path: _.parent, type: azurerm_virtual_network, attribute: virtual_network_name}]
+    placement: {network: [_.parent]}
+    children:
+      - type: azurerm_subnet_network_security_group_association
+        when: properties.networkSecurityGroup.id
+        link: subnet_id
+        attributes: {network_security_group_id: properties.networkSecurityGroup.id}
+      - type: azurerm_subnet_route_table_association
+        when: properties.routeTable.id
+        link: subnet_id
+        attributes: {route_table_id: properties.routeTable.id}
+      - type: azurerm_subnet_nat_gateway_association
+        when: properties.natGateway.id
+        link: subnet_id
+        attributes: {nat_gateway_id: properties.natGateway.id}
+  Microsoft.Network/virtualNetworks/virtualNetworkPeerings:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/virtualnetworks/virtualnetworkpeerings
+    type: azurerm_virtual_network_peering
+    attributes:
+      virtual_network_name: _.parentName
+      remote_virtual_network_id: properties.remoteVirtualNetwork.id
+      allow_forwarded_traffic: properties.allowForwardedTraffic
+      allow_gateway_transit: properties.allowGatewayTransit
+      use_remote_gateways: properties.useRemoteGateways
+    references: [{path: _.parent, type: azurerm_virtual_network, attribute: virtual_network_name}]
+    placement: {network: [_.parent]}
+  Microsoft.Network/networkSecurityGroups:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/networksecuritygroups
+    type: azurerm_network_security_group
+    attributes:
+      security_rule:
+        each: properties.securityRules
+        object: &rule
+          name: name
+          priority: properties.priority
+          direction: properties.direction
+          access: properties.access
+          protocol: properties.protocol
+          source_port_range: properties.sourcePortRange
+          source_port_ranges: properties.sourcePortRanges
+          destination_port_range: properties.destinationPortRange
+          destination_port_ranges: properties.destinationPortRanges
+          source_address_prefix: properties.sourceAddressPrefix
+          source_address_prefixes: properties.sourceAddressPrefixes
+          destination_address_prefix: properties.destinationAddressPrefix
+          destination_address_prefixes: properties.destinationAddressPrefixes
+          source_application_security_group_ids: properties.sourceApplicationSecurityGroups.*.id
+          destination_application_security_group_ids: properties.destinationApplicationSecurityGroups.*.id
+  Microsoft.Network/networkSecurityGroups/securityRules:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/networksecuritygroups/securityrules
+    type: azurerm_network_security_rule
+    attributes:
+      network_security_group_name: _.parentName
+      priority: properties.priority
+      direction: properties.direction
+      access: properties.access
+      protocol: properties.protocol
+      source_port_range: properties.sourcePortRange
+      destination_port_range: properties.destinationPortRange
+      destination_port_ranges: properties.destinationPortRanges
+      source_address_prefix: properties.sourceAddressPrefix
+      source_address_prefixes: properties.sourceAddressPrefixes
+      destination_address_prefix: properties.destinationAddressPrefix
+      destination_address_prefixes: properties.destinationAddressPrefixes
+    references: [{path: _.parent, type: azurerm_network_security_group, attribute: network_security_group_name}]
+  Microsoft.Network/applicationSecurityGroups:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/applicationsecuritygroups
+    type: azurerm_application_security_group
+  Microsoft.Network/networkInterfaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/networkinterfaces
+    type: azurerm_network_interface
+    attributes:
+      accelerated_networking_enabled: properties.enableAcceleratedNetworking
+      ip_forwarding_enabled: properties.enableIPForwarding
+      ip_configuration:
+        each: properties.ipConfigurations
+        object:
+          name: name
+          primary: properties.primary
+          subnet_id: properties.subnet.id
+          public_ip_address_id: properties.publicIPAddress.id
+          private_ip_address_allocation: properties.privateIPAllocationMethod
+          private_ip_address: properties.privateIPAddress
+    placement: {subnet: [properties.ipConfigurations.0.properties.subnet.id]}
+    children:
+      - type: azurerm_network_interface_security_group_association
+        when: properties.networkSecurityGroup.id
+        link: network_interface_id
+        attributes: {network_security_group_id: properties.networkSecurityGroup.id}
+      - type: azurerm_network_interface_backend_address_pool_association
+        when: properties.ipConfigurations.0.properties.loadBalancerBackendAddressPools.0.id
+        link: network_interface_id
+        attributes: {backend_address_pool_id: properties.ipConfigurations.0.properties.loadBalancerBackendAddressPools.0.id}
+      - type: azurerm_network_interface_application_gateway_backend_address_pool_association
+        when: properties.ipConfigurations.0.properties.applicationGatewayBackendAddressPools.0.id
+        link: network_interface_id
+        attributes: {backend_address_pool_id: properties.ipConfigurations.0.properties.applicationGatewayBackendAddressPools.0.id}
+  Microsoft.Network/publicIPAddresses:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/publicipaddresses
+    type: azurerm_public_ip
+    attributes:
+      allocation_method: {from: _.method, default: Dynamic}
+      sku: sku.name
+      sku_tier: sku.tier
+      zones: zones
+      ip_version: properties.publicIPAddressVersion
+      domain_name_label: properties.dnsSettings.domainNameLabel
+      idle_timeout_in_minutes: properties.idleTimeoutInMinutes
+      public_ip_prefix_id: properties.publicIPPrefix.id
+    placement: {zone: [zones]}
+  Microsoft.Network/publicIPPrefixes:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/publicipprefixes
+    type: azurerm_public_ip_prefix
+    attributes: {prefix_length: properties.prefixLength, sku: sku.name, zones: zones}
+    placement: {zone: [zones]}
+  Microsoft.Network/routeTables:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/routetables
+    type: azurerm_route_table
+    attributes:
+      route:
+        each: properties.routes
+        object:
+          name: name
+          address_prefix: properties.addressPrefix
+          next_hop_type: properties.nextHopType
+          next_hop_in_ip_address: properties.nextHopIpAddress
+  Microsoft.Network/routeTables/routes:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/routetables/routes
+    type: azurerm_route
+    attributes:
+      route_table_name: _.parentName
+      address_prefix: properties.addressPrefix
+      next_hop_type: properties.nextHopType
+      next_hop_in_ip_address: properties.nextHopIpAddress
+    references: [{path: _.parent, type: azurerm_route_table, attribute: route_table_name}]
+  Microsoft.Network/natGateways:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/natgateways
+    type: azurerm_nat_gateway
+    attributes:
+      sku_name: sku.name
+      idle_timeout_in_minutes: properties.idleTimeoutInMinutes
+      zones: zones
+    placement: {zone: [zones.0]}
+    children:
+      - type: azurerm_nat_gateway_public_ip_association
+        each: properties.publicIpAddresses
+        link: nat_gateway_id
+        attributes: {public_ip_address_id: id}
+      - type: azurerm_nat_gateway_public_ip_prefix_association
+        each: properties.publicIpPrefixes
+        link: nat_gateway_id
+        attributes: {public_ip_prefix_id: id}
+  Microsoft.Network/loadBalancers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/loadbalancers
+    type: azurerm_lb
+    attributes:
+      sku: sku.name
+      sku_tier: sku.tier
+      frontend_ip_configuration:
+        each: properties.frontendIPConfigurations
+        object:
+          name: name
+          public_ip_address_id: properties.publicIPAddress.id
+          subnet_id: properties.subnet.id
+          private_ip_address: properties.privateIPAddress
+          private_ip_address_allocation: properties.privateIPAllocationMethod
+          zones: zones
+    placement:
+      zone: [properties.frontendIPConfigurations.0.zones]
+      subnet: [properties.frontendIPConfigurations.0.properties.subnet.id]
+  Microsoft.Network/loadBalancers/backendAddressPools:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/loadbalancers/backendaddresspools
+    type: azurerm_lb_backend_address_pool
+    attributes: {loadbalancer_id: _.parent}
+  Microsoft.Network/loadBalancers/probes:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/loadbalancers
+    type: azurerm_lb_probe
+    attributes:
+      loadbalancer_id: _.parent
+      port: properties.port
+      protocol: properties.protocol
+      request_path: properties.requestPath
+      interval_in_seconds: properties.intervalInSeconds
+  Microsoft.Network/loadBalancers/loadBalancingRules:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/loadbalancers
+    type: azurerm_lb_rule
+    attributes:
+      loadbalancer_id: _.parent
+      protocol: properties.protocol
+      frontend_port: properties.frontendPort
+      backend_port: properties.backendPort
+      frontend_ip_configuration_name: _.frontend
+      backend_address_pool_ids: [properties.backendAddressPools.*.id, _.pools]
+      probe_id: properties.probe.id
+      idle_timeout_in_minutes: properties.idleTimeoutInMinutes
+  Microsoft.Network/loadBalancers/inboundNatRules:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/loadbalancers/inboundnatrules
+    type: azurerm_lb_nat_rule
+    attributes:
+      loadbalancer_id: _.parent
+      protocol: properties.protocol
+      frontend_port: properties.frontendPort
+      backend_port: properties.backendPort
+  Microsoft.Network/loadBalancers/inboundNatPools:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/loadbalancers
+    type: azurerm_lb_nat_pool
+    attributes:
+      loadbalancer_id: _.parent
+      protocol: properties.protocol
+      frontend_port_start: properties.frontendPortRangeStart
+      frontend_port_end: properties.frontendPortRangeEnd
+      backend_port: properties.backendPort
+  Microsoft.Network/loadBalancers/outboundRules:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/loadbalancers
+    type: azurerm_lb_outbound_rule
+    attributes:
+      loadbalancer_id: _.parent
+      protocol: properties.protocol
+      backend_address_pool_id: properties.backendAddressPool.id
+      allocated_outbound_ports: properties.allocatedOutboundPorts
+  Microsoft.Network/applicationGateways:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/applicationgateways
+    type: azurerm_application_gateway
+    attributes:
+      sku:
+        object: {name: properties.sku.name, tier: properties.sku.tier, capacity: properties.sku.capacity}
+      autoscale_configuration:
+        object:
+          min_capacity: properties.autoscaleConfiguration.minCapacity
+          max_capacity: properties.autoscaleConfiguration.maxCapacity
+      gateway_ip_configuration:
+        each: properties.gatewayIPConfigurations
+        object: {name: name, subnet_id: properties.subnet.id}
+      frontend_ip_configuration:
+        each: properties.frontendIPConfigurations
+        object:
+          name: name
+          public_ip_address_id: properties.publicIPAddress.id
+          subnet_id: properties.subnet.id
+          private_ip_address: properties.privateIPAddress
+      frontend_port:
+        each: properties.frontendPorts
+        object: {name: name, port: properties.port}
+      backend_address_pool:
+        each: properties.backendAddressPools
+        object:
+          name: name
+          fqdns: properties.backendAddresses.*.fqdn
+          ip_addresses: properties.backendAddresses.*.ipAddress
+      firewall_policy_id: properties.firewallPolicy.id
+      waf_configuration:
+        object:
+          enabled: properties.webApplicationFirewallConfiguration.enabled
+          firewall_mode: properties.webApplicationFirewallConfiguration.firewallMode
+      identity: {object: {type: identity.type, identity_ids: _.identityIds}}
+      zones: zones
+    placement:
+      zone: [zones]
+      subnet: [properties.gatewayIPConfigurations.0.properties.subnet.id]
+  Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/applicationgatewaywebapplicationfirewallpolicies
+    type: azurerm_web_application_firewall_policy
+    attributes:
+      policy_settings: {object: {enabled: properties.policySettings.state, mode: properties.policySettings.mode}}
+  Microsoft.Network/azureFirewalls:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/azurefirewalls
+    type: azurerm_firewall
+    attributes:
+      sku_name: {from: properties.sku.name, default: AZFW_VNet}
+      sku_tier: {from: properties.sku.tier, default: Standard}
+      firewall_policy_id: properties.firewallPolicy.id
+      threat_intel_mode: properties.threatIntelMode
+      ip_configuration:
+        each: properties.ipConfigurations
+        object: {name: name, subnet_id: properties.subnet.id, public_ip_address_id: properties.publicIPAddress.id}
+      management_ip_configuration:
+        object:
+          name: properties.managementIpConfiguration.name
+          subnet_id: properties.managementIpConfiguration.properties.subnet.id
+          public_ip_address_id: properties.managementIpConfiguration.properties.publicIPAddress.id
+      virtual_hub:
+        object: {virtual_hub_id: properties.virtualHub.id, public_ip_count: properties.hubIPAddresses.publicIPs.count}
+      zones: zones
+    placement:
+      zone: [zones]
+      subnet: [properties.ipConfigurations.0.properties.subnet.id]
+  Microsoft.Network/firewallPolicies:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/firewallpolicies
+    type: azurerm_firewall_policy
+    attributes:
+      sku: properties.sku.tier
+      base_policy_id: properties.basePolicy.id
+      threat_intelligence_mode: properties.threatIntelMode
+  Microsoft.Network/firewallPolicies/ruleCollectionGroups:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/firewallpolicies/rulecollectiongroups
+    type: azurerm_firewall_policy_rule_collection_group
+    attributes: {firewall_policy_id: _.parent, priority: properties.priority}
+  Microsoft.Network/ipGroups:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/ipgroups
+    type: azurerm_ip_group
+    attributes: {cidrs: properties.ipAddresses}
+  Microsoft.Network/bastionHosts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/bastionhosts
+    type: azurerm_bastion_host
+    attributes:
+      sku: {from: sku.name, default: Standard}
+      scale_units: properties.scaleUnits
+      virtual_network_id: properties.virtualNetwork.id
+      ip_configuration:
+        each: properties.ipConfigurations
+        object: {name: name, subnet_id: properties.subnet.id, public_ip_address_id: properties.publicIPAddress.id}
+      zones: zones
+    placement: {subnet: [properties.ipConfigurations.0.properties.subnet.id]}
+  Microsoft.Network/virtualNetworkGateways:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/virtualnetworkgateways
+    type: azurerm_virtual_network_gateway
+    attributes:
+      type: properties.gatewayType
+      vpn_type: properties.vpnType
+      sku: properties.sku.name
+      generation: properties.vpnGatewayGeneration
+      active_active: properties.activeActive
+      bgp_enabled: properties.enableBgp
+      ip_configuration:
+        each: properties.ipConfigurations
+        object: {name: name, subnet_id: properties.subnet.id, public_ip_address_id: properties.publicIPAddress.id}
+    placement: {subnet: [properties.ipConfigurations.0.properties.subnet.id]}
+  Microsoft.Network/connections:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/connections
+    type: azurerm_virtual_network_gateway_connection
+    attributes:
+      type: properties.connectionType
+      virtual_network_gateway_id: properties.virtualNetworkGateway1.id
+      peer_virtual_network_gateway_id: properties.virtualNetworkGateway2.id
+      local_network_gateway_id: properties.localNetworkGateway2.id
+      express_route_circuit_id: properties.peer.id
+  Microsoft.Network/localNetworkGateways:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/localnetworkgateways
+    type: azurerm_local_network_gateway
+    attributes:
+      gateway_address: properties.gatewayIpAddress
+      address_space: properties.localNetworkAddressSpace.addressPrefixes
+  Microsoft.Network/expressRouteCircuits:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/expressroutecircuits
+    type: azurerm_express_route_circuit
+    attributes:
+      sku: {object: {tier: sku.tier, family: sku.family}}
+      service_provider_name: properties.serviceProviderProperties.serviceProviderName
+      peering_location: properties.serviceProviderProperties.peeringLocation
+      bandwidth_in_mbps: properties.serviceProviderProperties.bandwidthInMbps
+      bandwidth_in_gbps: properties.bandwidthInGbps
+      express_route_port_id: properties.expressRoutePort.id
+  Microsoft.Network/expressRouteCircuits/peerings:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/expressroutecircuits/peerings
+    type: azurerm_express_route_circuit_peering
+    attributes:
+      express_route_circuit_name: _.parentName
+      peering_type: properties.peeringType
+      vlan_id: properties.vlanId
+    references: [{path: _.parent, type: azurerm_express_route_circuit, attribute: express_route_circuit_name}]
+  Microsoft.Network/expressRouteGateways:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/expressroutegateways
+    type: azurerm_express_route_gateway
+    attributes:
+      virtual_hub_id: properties.virtualHub.id
+      scale_units: properties.autoScaleConfiguration.bounds.min
+  Microsoft.Network/ExpressRoutePorts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/expressrouteports
+    type: azurerm_express_route_port
+    attributes:
+      peering_location: properties.peeringLocation
+      bandwidth_in_gbps: properties.bandwidthInGbps
+      billing_type: properties.billingType
+  Microsoft.Network/virtualWans:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/virtualwans
+    type: azurerm_virtual_wan
+    attributes: {type: {from: properties.type, default: Standard}}
+  Microsoft.Network/virtualHubs:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/virtualhubs
+    type: azurerm_virtual_hub
+    attributes:
+      sku: properties.sku
+      address_prefix: properties.addressPrefix
+      virtual_wan_id: properties.virtualWan.id
+      virtual_router_auto_scale_min_capacity: properties.virtualRouterAutoScaleConfiguration.minCapacity
+  Microsoft.Network/virtualHubs/hubVirtualNetworkConnections:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/virtualhubs/hubvirtualnetworkconnections
+    type: azurerm_virtual_hub_connection
+    attributes: {virtual_hub_id: _.parent, remote_virtual_network_id: properties.remoteVirtualNetwork.id}
+  Microsoft.Network/virtualHubs/hubRouteTables:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/virtualhubs/hubroutetables
+    type: azurerm_virtual_hub_route_table
+    attributes: {virtual_hub_id: _.parent}
+  Microsoft.Network/virtualHubs/routingIntent:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/virtualhubs/routingintent
+    type: azurerm_virtual_hub_routing_intent
+    attributes: {virtual_hub_id: _.parent}
+  Microsoft.Network/vpnGateways:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/vpngateways
+    type: azurerm_vpn_gateway
+    attributes: {virtual_hub_id: properties.virtualHub.id, scale_unit: {from: properties.vpnGatewayScaleUnit, default: 1}}
+  Microsoft.Network/vpnGateways/vpnConnections:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/vpngateways/vpnconnections
+    type: azurerm_vpn_gateway_connection
+    attributes: {vpn_gateway_id: _.parent, remote_vpn_site_id: properties.remoteVpnSite.id}
+  Microsoft.Network/vpnSites:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/vpnsites
+    type: azurerm_vpn_site
+    attributes: {virtual_wan_id: properties.virtualWan.id, address_cidrs: properties.addressSpace.addressPrefixes}
+  Microsoft.Network/p2sVpnGateways:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/p2svpngateways
+    type: azurerm_point_to_site_vpn_gateway
+    attributes:
+      virtual_hub_id: properties.virtualHub.id
+      scale_unit: {from: properties.vpnGatewayScaleUnit, default: 1}
+      vpn_server_configuration_id: properties.vpnServerConfiguration.id
+  Microsoft.Network/vpnServerConfigurations:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/vpnserverconfigurations
+    type: azurerm_vpn_server_configuration
+  Microsoft.Network/privateEndpoints:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/privateendpoints
+    type: azurerm_private_endpoint
+    attributes:
+      subnet_id: properties.subnet.id
+      private_service_connection:
+        each: _.connections
+        object:
+          name: name
+          private_connection_resource_id: properties.privateLinkServiceId
+          subresource_names: properties.groupIds
+    placement: {subnet: [properties.subnet.id]}
+  Microsoft.Network/privateLinkServices:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/privatelinkservices
+    type: azurerm_private_link_service
+    attributes:
+      load_balancer_frontend_ip_configuration_ids: properties.loadBalancerFrontendIpConfigurations.*.id
+      nat_ip_configuration:
+        each: properties.ipConfigurations
+        object: {name: name, subnet_id: properties.subnet.id, primary: properties.primary}
+  Microsoft.Network/privateDnsZones:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/privatednszones
+    type: azurerm_private_dns_zone
+  Microsoft.Network/privateDnsZones/virtualNetworkLinks:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/privatednszones/virtualnetworklinks
+    type: azurerm_private_dns_zone_virtual_network_link
+    attributes:
+      private_dns_zone_name: _.parentName
+      virtual_network_id: properties.virtualNetwork.id
+      registration_enabled: properties.registrationEnabled
+    references: [{path: _.parent, type: azurerm_private_dns_zone, attribute: private_dns_zone_name}]
+    placement: {network: [properties.virtualNetwork.id]}
+  Microsoft.Network/privateDnsZones/A:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/privatednszones/a
+    type: azurerm_private_dns_a_record
+    attributes: {zone_name: _.parentName, ttl: properties.ttl, records: properties.aRecords.*.ipv4Address}
+    references: [{path: _.parent, type: azurerm_private_dns_zone, attribute: zone_name}]
+  Microsoft.Network/privateDnsZones/CNAME:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/privatednszones/cname
+    type: azurerm_private_dns_cname_record
+    attributes: {zone_name: _.parentName, ttl: properties.ttl, record: properties.cnameRecord.cname}
+    references: [{path: _.parent, type: azurerm_private_dns_zone, attribute: zone_name}]
+  Microsoft.Network/dnsZones:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/dnszones
+    type: azurerm_dns_zone
+  Microsoft.Network/dnsZones/A:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/dnszones/a
+    type: azurerm_dns_a_record
+    attributes: {zone_name: _.parentName, ttl: properties.TTL, records: properties.ARecords.*.ipv4Address, target_resource_id: properties.targetResource.id}
+    references: [{path: _.parent, type: azurerm_dns_zone, attribute: zone_name}]
+  Microsoft.Network/dnsZones/CNAME:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/dnszones/cname
+    type: azurerm_dns_cname_record
+    attributes: {zone_name: _.parentName, ttl: properties.TTL, record: properties.CNAMERecord.cname, target_resource_id: properties.targetResource.id}
+    references: [{path: _.parent, type: azurerm_dns_zone, attribute: zone_name}]
+  Microsoft.Network/dnsZones/TXT:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/dnszones/txt
+    type: azurerm_dns_txt_record
+    attributes: {zone_name: _.parentName, ttl: properties.TTL}
+    references: [{path: _.parent, type: azurerm_dns_zone, attribute: zone_name}]
+  Microsoft.Network/dnsResolvers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/dnsresolvers
+    type: azurerm_private_dns_resolver
+    attributes: {virtual_network_id: properties.virtualNetwork.id}
+  Microsoft.Network/dnsResolvers/inboundEndpoints:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/dnsresolvers/inboundendpoints
+    type: azurerm_private_dns_resolver_inbound_endpoint
+    attributes:
+      private_dns_resolver_id: _.parent
+      ip_configurations: {object: {subnet_id: properties.ipConfigurations.0.subnet.id}}
+  Microsoft.Network/dnsResolvers/outboundEndpoints:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/dnsresolvers/outboundendpoints
+    type: azurerm_private_dns_resolver_outbound_endpoint
+    attributes: {private_dns_resolver_id: _.parent, subnet_id: properties.subnet.id}
+  Microsoft.Network/dnsForwardingRulesets:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/dnsforwardingrulesets
+    type: azurerm_private_dns_resolver_dns_forwarding_ruleset
+    attributes: {private_dns_resolver_outbound_endpoint_ids: properties.dnsResolverOutboundEndpoints.*.id}
+  Microsoft.Network/trafficManagerProfiles:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/trafficmanagerprofiles
+    type: azurerm_traffic_manager_profile
+    attributes:
+      traffic_routing_method: properties.trafficRoutingMethod
+      profile_status: properties.profileStatus
+      traffic_view_enabled: {from: properties.trafficViewEnrollmentStatus, values: {Enabled: true, Disabled: false}}
+      monitor_config: {object: {protocol: properties.monitorConfig.protocol, port: properties.monitorConfig.port, interval_in_seconds: properties.monitorConfig.intervalInSeconds}}
+  Microsoft.Network/trafficManagerProfiles/azureEndpoints:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/trafficmanagerprofiles/azureendpoints
+    type: azurerm_traffic_manager_azure_endpoint
+    attributes: {profile_id: _.parent, target_resource_id: properties.targetResourceId, weight: properties.weight}
+  Microsoft.Network/trafficManagerProfiles/externalEndpoints:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/trafficmanagerprofiles/externalendpoints
+    type: azurerm_traffic_manager_external_endpoint
+    attributes: {profile_id: _.parent, target: properties.target, weight: properties.weight}
+  Microsoft.Network/ddosProtectionPlans:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/ddosprotectionplans
+    type: azurerm_network_ddos_protection_plan
+  Microsoft.Network/frontDoors:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/frontdoors
+    type: azurerm_frontdoor
+    attributes: {friendly_name: properties.friendlyName}
+  Microsoft.Network/FrontDoorWebApplicationFirewallPolicies:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/frontdoorwebapplicationfirewallpolicies
+    type: azurerm_cdn_frontdoor_firewall_policy
+    attributes:
+      sku_name: sku.name
+      enabled: {from: properties.policySettings.enabledState, values: {Enabled: true, Disabled: false}}
+      mode: properties.policySettings.mode
+  Microsoft.Cdn/profiles:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cdn/profiles
+    type: azurerm_cdn_profile
+    type_choice: {path: sku.name, values: {Standard_AzureFrontDoor: azurerm_cdn_frontdoor_profile, Premium_AzureFrontDoor: azurerm_cdn_frontdoor_profile}}
+    attributes: {sku_name: _.edgeSku, sku: _.cdnSku}
+  Microsoft.Cdn/profiles/endpoints:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cdn/profiles/endpoints
+    type: azurerm_cdn_endpoint
+    attributes:
+      profile_name: _.parentName
+      origin: {each: properties.origins, object: {name: name, host_name: properties.hostName}}
+    references: [{path: _.parent, type: azurerm_cdn_profile, attribute: profile_name}]
+  Microsoft.Cdn/profiles/afdEndpoints:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cdn/profiles/afdendpoints
+    type: azurerm_cdn_frontdoor_endpoint
+    attributes: {cdn_frontdoor_profile_id: _.parent}
+  Microsoft.Cdn/profiles/afdEndpoints/routes:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cdn/profiles/afdendpoints/routes
+    type: azurerm_cdn_frontdoor_route
+    attributes:
+      cdn_frontdoor_endpoint_id: _.parent
+      cdn_frontdoor_origin_group_id: properties.originGroup.id
+      patterns_to_match: properties.patternsToMatch
+      supported_protocols: properties.supportedProtocols
+      forwarding_protocol: properties.forwardingProtocol
+  Microsoft.Cdn/profiles/originGroups:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cdn/profiles/origingroups
+    type: azurerm_cdn_frontdoor_origin_group
+    attributes: {cdn_frontdoor_profile_id: _.parent}
+  Microsoft.Cdn/profiles/originGroups/origins:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cdn/profiles/origingroups/origins
+    type: azurerm_cdn_frontdoor_origin
+    attributes:
+      cdn_frontdoor_origin_group_id: _.parent
+      host_name: properties.hostName
+      http_port: properties.httpPort
+      https_port: properties.httpsPort
+      private_link: {object: {private_link_target_id: properties.sharedPrivateLinkResource.privateLink.id}}
+  Microsoft.Cdn/profiles/customDomains:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cdn/profiles/customdomains
+    type: azurerm_cdn_frontdoor_custom_domain
+    attributes: {cdn_frontdoor_profile_id: _.parent, host_name: properties.hostName}
+  Microsoft.Cdn/profiles/securityPolicies:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cdn/profiles/securitypolicies
+    type: azurerm_cdn_frontdoor_security_policy
+    attributes: {cdn_frontdoor_profile_id: _.parent}
+  Microsoft.Cdn/profiles/ruleSets:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cdn/profiles/rulesets
+    type: azurerm_cdn_frontdoor_rule_set
+    attributes: {cdn_frontdoor_profile_id: _.parent}
+  Microsoft.Network/networkManagers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/networkmanagers
+    type: azurerm_network_manager
+  Microsoft.Network/networkWatchers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/networkwatchers
+    type: azurerm_network_watcher
+  Microsoft.Network/networkWatchers/flowLogs:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/networkwatchers/flowlogs
+    type: azurerm_network_watcher_flow_log
+    attributes:
+      network_watcher_name: _.parentName
+      target_resource_id: properties.targetResourceId
+      storage_account_id: properties.storageId
+      enabled: properties.enabled
+      traffic_analytics:
+        object:
+          enabled: properties.flowAnalyticsConfiguration.networkWatcherFlowAnalyticsConfiguration.enabled
+          workspace_resource_id: properties.flowAnalyticsConfiguration.networkWatcherFlowAnalyticsConfiguration.workspaceResourceId
+    references: [{path: _.parent, type: azurerm_network_watcher, attribute: network_watcher_name}]
+free:
+  - Microsoft.Network/privateEndpoints/privateDnsZoneGroups
+  - Microsoft.Network/privateDnsZones/TXT
+  - Microsoft.Network/privateDnsZones/SRV
+  - Microsoft.Network/privateDnsZones/MX
+  - Microsoft.Network/privateDnsZones/PTR
+  - Microsoft.Network/privateDnsZones/AAAA
+  - Microsoft.Network/privateDnsZones/SOA
+  - Microsoft.Network/dnsZones/MX
+  - Microsoft.Network/dnsZones/NS
+  - Microsoft.Network/dnsZones/SRV
+  - Microsoft.Network/dnsZones/AAAA
+  - Microsoft.Network/dnsZones/CAA
+  - Microsoft.Network/dnsZones/PTR
+  - Microsoft.Network/dnsZones/SOA
+  - Microsoft.Network/dnsForwardingRulesets/forwardingRules
+  - Microsoft.Network/dnsForwardingRulesets/virtualNetworkLinks
+  - Microsoft.Network/dnsResolverPolicies
+  - Microsoft.Network/networkManagers/connectivityConfigurations
+  - Microsoft.Network/networkManagers/networkGroups
+  - Microsoft.Network/networkManagers/networkGroups/staticMembers
+  - Microsoft.Network/networkManagers/securityAdminConfigurations
+  - Microsoft.Network/networkManagers/securityAdminConfigurations/ruleCollections
+  - Microsoft.Network/networkManagers/securityAdminConfigurations/ruleCollections/rules
+  - Microsoft.Network/virtualHubs/bgpConnections
+  - Microsoft.Network/virtualHubs/ipConfigurations
+  - Microsoft.Network/vpnServerConfigurations/configurationPolicyGroups
+  - Microsoft.Network/serviceEndpointPolicies
+  - Microsoft.Network/routeFilters
+  - Microsoft.Network/routeFilters/routeFilterRules
+  - Microsoft.Network/networkProfiles
+  - Microsoft.Network/networkInterfaces/tapConfigurations
+  - Microsoft.Network/expressRouteCircuits/authorizations
+  - Microsoft.Network/trafficManagerProfiles/nestedEndpoints
+  - Microsoft.Network/privateLinkServices/privateEndpointConnections
+  - Microsoft.Cdn/profiles/ruleSets/rules
+  - Microsoft.Cdn/profiles/secrets
+  - Microsoft.Cdn/profiles/endpoints/customDomains

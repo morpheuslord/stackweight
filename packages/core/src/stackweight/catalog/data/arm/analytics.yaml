@@ -1,0 +1,189 @@
+# Data Factory, Synapse, Data Explorer, Databricks and HDInsight: Azure resource types mapped to canonical (Terraform) types.
+# Paths starting with _ are facts worked out in parsers/azure/facts.py and build.py.
+format: arm
+provider: azure
+docs: https://learn.microsoft.com/en-us/azure/templates/
+common:
+  name_from: [_.name]
+  attributes:
+    name: _.name
+    resource_group_name: _.groupName
+    location: location
+    tags: tags
+  references:
+    - {path: _.group, type: azurerm_resource_group, attribute: resource_group_name}
+types:
+  Microsoft.DataFactory/factories:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.datafactory/factories
+    type: azurerm_data_factory
+    attributes:
+      managed_virtual_network_enabled: _.managedNetwork
+      public_network_enabled: {from: properties.publicNetworkAccess, values: {Enabled: true, Disabled: false}}
+  Microsoft.DataFactory/factories/pipelines:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.datafactory/factories/pipelines
+    type: azurerm_data_factory_pipeline
+    attributes: {data_factory_id: _.parent}
+  Microsoft.DataFactory/factories/integrationRuntimes:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.datafactory/factories/integrationruntimes
+    type: azurerm_data_factory_integration_runtime_azure
+    type_choice: {path: _.runtime, values: {ssis: azurerm_data_factory_integration_runtime_azure_ssis, selfhosted: azurerm_data_factory_integration_runtime_self_hosted}}
+    attributes:
+      data_factory_id: _.parent
+      compute_type: properties.typeProperties.computeProperties.dataFlowProperties.computeType
+      core_count: properties.typeProperties.computeProperties.dataFlowProperties.coreCount
+      time_to_live_min: properties.typeProperties.computeProperties.dataFlowProperties.timeToLive
+      node_size: properties.typeProperties.computeProperties.nodeSize
+      number_of_nodes: properties.typeProperties.computeProperties.numberOfNodes
+      edition: properties.typeProperties.ssisProperties.edition
+      license_type: properties.typeProperties.ssisProperties.licenseType
+  Microsoft.DataFactory/factories/linkedservices:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.datafactory/factories/linkedservices
+    type: azurerm_data_factory_linked_custom_service
+    attributes: {data_factory_id: _.parent, type: properties.type, type_properties_json: _.details}
+  Microsoft.DataFactory/factories/datasets:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.datafactory/factories/datasets
+    type: azurerm_data_factory_custom_dataset
+    attributes: {data_factory_id: _.parent, type: properties.type}
+  Microsoft.DataFactory/factories/triggers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.datafactory/factories/triggers
+    type: azurerm_data_factory_trigger_schedule
+    type_choice: {path: properties.type, values: {BlobEventsTrigger: azurerm_data_factory_trigger_blob_event, TumblingWindowTrigger: azurerm_data_factory_trigger_tumbling_window, CustomEventsTrigger: azurerm_data_factory_trigger_custom_event}}
+    attributes:
+      data_factory_id: _.parent
+      frequency: [properties.typeProperties.recurrence.frequency, properties.typeProperties.frequency]
+      interval: [properties.typeProperties.recurrence.interval, properties.typeProperties.interval]
+      storage_account_id: _.storageScope
+  Microsoft.DataFactory/factories/dataflows:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.datafactory/factories/dataflows
+    type: azurerm_data_factory_data_flow
+    attributes: {data_factory_id: _.parent}
+  Microsoft.DataFactory/factories/managedVirtualNetworks/managedPrivateEndpoints:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.datafactory/factories/managedvirtualnetworks/managedprivateendpoints
+    type: azurerm_data_factory_managed_private_endpoint
+    attributes: {data_factory_id: _.factory, target_resource_id: properties.privateLinkResourceId, subresource_name: properties.groupId}
+  Microsoft.Synapse/workspaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.synapse/workspaces
+    type: azurerm_synapse_workspace
+    attributes:
+      sql_administrator_login: properties.sqlAdministratorLogin
+      managed_virtual_network_enabled: _.managedNetwork
+      storage_data_lake_gen2_filesystem_id: properties.defaultDataLakeStorage.accountUrl
+  Microsoft.Synapse/workspaces/sqlPools:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.synapse/workspaces/sqlpools
+    type: azurerm_synapse_sql_pool
+    attributes: {synapse_workspace_id: _.parent, sku_name: sku.name, storage_account_type: properties.storageAccountType}
+  Microsoft.Synapse/workspaces/bigDataPools:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.synapse/workspaces/bigdatapools
+    type: azurerm_synapse_spark_pool
+    attributes:
+      synapse_workspace_id: _.parent
+      node_size: properties.nodeSize
+      node_size_family: properties.nodeSizeFamily
+      node_count: properties.nodeCount
+      auto_scale: {object: {min_node_count: _.minNodes, max_node_count: _.maxNodes}}
+      auto_pause: {object: {delay_in_minutes: _.pauseDelay}}
+  Microsoft.Synapse/workspaces/firewallRules:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.synapse/workspaces/firewallrules
+    type: azurerm_synapse_firewall_rule
+    attributes: {synapse_workspace_id: _.parent, start_ip_address: properties.startIpAddress, end_ip_address: properties.endIpAddress}
+  Microsoft.Synapse/workspaces/integrationRuntimes:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.synapse/workspaces/integrationruntimes
+    type: azurerm_synapse_integration_runtime_azure
+    attributes: {synapse_workspace_id: _.parent}
+  Microsoft.Kusto/clusters:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.kusto/clusters
+    type: azurerm_kusto_cluster
+    attributes:
+      sku: {object: {name: sku.name, capacity: sku.capacity}}
+      auto_stop_enabled: properties.enableAutoStop
+      streaming_ingestion_enabled: properties.enableStreamingIngest
+      optimized_auto_scale: {object: {minimum_instances: properties.optimizedAutoscale.minimum, maximum_instances: properties.optimizedAutoscale.maximum}}
+      zones: zones
+  Microsoft.Kusto/clusters/databases:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.kusto/clusters/databases
+    type: azurerm_kusto_database
+    attributes: {cluster_name: _.parentName, hot_cache_period: properties.hotCachePeriod, soft_delete_period: properties.softDeletePeriod}
+    references: [{path: _.parent, type: azurerm_kusto_cluster, attribute: cluster_name}]
+  Microsoft.Kusto/clusters/databases/dataConnections:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.kusto/clusters/databases/dataconnections
+    type: azurerm_kusto_eventhub_data_connection
+    type_choice: {path: kind, values: {EventGrid: azurerm_kusto_eventgrid_data_connection, IotHub: azurerm_kusto_iothub_data_connection, CosmosDb: azurerm_kusto_cosmosdb_data_connection}}
+    attributes:
+      database_name: _.parentName
+      eventhub_id: properties.eventHubResourceId
+      iothub_id: properties.iotHubResourceId
+      storage_account_id: properties.storageAccountResourceId
+    references: [{path: _.parent, type: azurerm_kusto_database, attribute: database_name}]
+  Microsoft.Databricks/workspaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.databricks/workspaces
+    type: azurerm_databricks_workspace
+    attributes: {sku: sku.name, managed_resource_group_name: _.managedGroup}
+  Microsoft.Databricks/accessConnectors:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.databricks/accessconnectors
+    type: azurerm_databricks_access_connector
+  Microsoft.HDInsight/clusters:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.hdinsight/clusters
+    type: azurerm_hdinsight_hadoop_cluster
+    type_choice: {path: properties.clusterDefinition.kind, values: {spark: azurerm_hdinsight_spark_cluster, SPARK: azurerm_hdinsight_spark_cluster, Spark: azurerm_hdinsight_spark_cluster, hbase: azurerm_hdinsight_hbase_cluster, HBASE: azurerm_hdinsight_hbase_cluster, HBase: azurerm_hdinsight_hbase_cluster, kafka: azurerm_hdinsight_kafka_cluster, KAFKA: azurerm_hdinsight_kafka_cluster, Kafka: azurerm_hdinsight_kafka_cluster, interactivehive: azurerm_hdinsight_interactive_query_cluster, INTERACTIVEHIVE: azurerm_hdinsight_interactive_query_cluster, InteractiveHive: azurerm_hdinsight_interactive_query_cluster}}
+    attributes:
+      cluster_version: properties.clusterVersion
+      tier: {from: properties.tier, default: Standard}
+      roles:
+        object:
+          head_node: {object: {vm_size: _.head.hardwareProfile.vmSize}}
+          worker_node: {object: {vm_size: _.worker.hardwareProfile.vmSize, target_instance_count: _.worker.targetInstanceCount}}
+          zookeeper_node: {object: {vm_size: _.zookeeper.hardwareProfile.vmSize}}
+  Microsoft.StreamAnalytics/streamingjobs:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.streamanalytics/streamingjobs
+    type: azurerm_stream_analytics_job
+    attributes: {streaming_units: [properties.transformation.properties.streamingUnits, sku.capacity], sku_name: [properties.sku.name, sku.name], compatibility_level: properties.compatibilityLevel}
+  Microsoft.StreamAnalytics/clusters:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.streamanalytics/clusters
+    type: azurerm_stream_analytics_cluster
+    attributes: {streaming_capacity: sku.capacity}
+  Microsoft.Purview/accounts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.purview/accounts
+    type: azurerm_purview_account
+  Microsoft.PowerBIDedicated/capacities:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.powerbidedicated/capacities
+    type: azurerm_powerbi_embedded
+    attributes: {sku_name: sku.name, mode: properties.mode}
+  Microsoft.Fabric/capacities:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.fabric/capacities
+    type: azurerm_fabric_capacity
+    attributes: {sku: {object: {name: sku.name, tier: sku.tier}}}
+  Microsoft.AnalysisServices/servers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.analysisservices/servers
+    type: azurerm_analysis_services_server
+    attributes: {sku: sku.name}
+  Microsoft.DataShare/accounts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.datashare/accounts
+    type: azurerm_data_share_account
+  Microsoft.Batch/batchAccounts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.batch/batchaccounts
+    type: azurerm_batch_account
+    attributes: {pool_allocation_mode: properties.poolAllocationMode, storage_account_id: properties.autoStorage.storageAccountId}
+  Microsoft.Batch/batchAccounts/pools:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.batch/batchaccounts/pools
+    type: azurerm_batch_pool
+    attributes:
+      account_name: _.parentName
+      vm_size: properties.vmSize
+      fixed_scale: {object: {target_dedicated_nodes: properties.scaleSettings.fixedScale.targetDedicatedNodes, target_low_priority_nodes: properties.scaleSettings.fixedScale.targetLowPriorityNodes}}
+      auto_scale: {object: {formula: properties.scaleSettings.autoScale.formula}}
+    references: [{path: _.parent, type: azurerm_batch_account, attribute: account_name}]
+free:
+  - Microsoft.DataFactory/factories/managedVirtualNetworks
+  - Microsoft.DataFactory/factories/credentials
+  - Microsoft.DataFactory/factories/globalParameters
+  - Microsoft.Synapse/workspaces/administrators
+  - Microsoft.Synapse/workspaces/managedIdentitySqlControlSettings
+  - Microsoft.Synapse/workspaces/auditingSettings
+  - Microsoft.Synapse/workspaces/azureADOnlyAuthentications
+  - Microsoft.Synapse/workspaces/keys
+  - Microsoft.Synapse/workspaces/sqlPools/transparentDataEncryption
+  - Microsoft.Synapse/workspaces/sqlPools/metadataSync
+  - Microsoft.Kusto/clusters/databases/scripts
+  - Microsoft.Kusto/clusters/databases/principalAssignments
+  - Microsoft.Kusto/clusters/principalAssignments
+  - Microsoft.DataShare/accounts/shares

@@ -8,7 +8,7 @@ Do not edit it by hand.
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
 | AWS | 49 | 83 | 15 | 3 |
-| Azure | 27 | 38 | 5 | 6 |
+| Azure | 27 | 119 | 5 | 6 |
 | Google Cloud | 22 | 26 | 4 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
 | Vercel | 2 | 27 | 0 | 0 |
@@ -196,36 +196,108 @@ Free types (no charge of their own):
 
 Free types (no charge of their own):
 
+- `azurerm_app_service_virtual_network_swift_connection`
+- `azurerm_application_insights_workbook`
+- `azurerm_application_security_group`
+- `azurerm_availability_set`
+- `azurerm_backup_policy_file_share`
+- `azurerm_backup_policy_vm`
+- `azurerm_backup_policy_vm_workload`
+- `azurerm_capacity_reservation_group`
+- `azurerm_cdn_frontdoor_custom_domain`
+- `azurerm_cdn_frontdoor_endpoint`
+- `azurerm_cdn_frontdoor_firewall_policy`
+- `azurerm_cdn_frontdoor_origin`
+- `azurerm_cdn_frontdoor_origin_group`
+- `azurerm_cdn_frontdoor_route`
+- `azurerm_cdn_frontdoor_rule_set`
+- `azurerm_cdn_frontdoor_security_policy`
+- `azurerm_container_app_environment_dapr_component`
+- `azurerm_container_app_environment_storage`
+- `azurerm_data_factory_custom_dataset`
 - `azurerm_data_factory_dataset_parquet`
+- `azurerm_data_factory_linked_custom_service`
 - `azurerm_data_factory_linked_service_azure_blob_storage`
 - `azurerm_data_factory_pipeline`
+- `azurerm_data_factory_trigger_blob_event`
+- `azurerm_data_factory_trigger_custom_event`
 - `azurerm_data_factory_trigger_schedule`
+- `azurerm_data_factory_trigger_tumbling_window`
+- `azurerm_databricks_access_connector`
+- `azurerm_dedicated_host_group`
+- `azurerm_disk_encryption_set`
+- `azurerm_dns_a_record`
+- `azurerm_dns_cname_record`
+- `azurerm_dns_txt_record`
 - `azurerm_eventhub`
 - `azurerm_eventhub_authorization_rule`
 - `azurerm_eventhub_consumer_group`
+- `azurerm_eventhub_namespace_authorization_rule`
+- `azurerm_express_route_circuit_peering`
+- `azurerm_federated_identity_credential`
+- `azurerm_firewall_policy_rule_collection_group`
+- `azurerm_ip_group`
 - `azurerm_key_vault_access_policy`
+- `azurerm_key_vault_secret`
+- `azurerm_kusto_cosmosdb_data_connection`
 - `azurerm_kusto_database`
+- `azurerm_kusto_eventgrid_data_connection`
+- `azurerm_kusto_eventhub_data_connection`
+- `azurerm_kusto_iothub_data_connection`
 - `azurerm_lb_backend_address_pool`
+- `azurerm_lb_nat_pool`
+- `azurerm_lb_nat_rule`
 - `azurerm_lb_probe`
 - `azurerm_lb_rule`
+- `azurerm_linux_web_app`
+- `azurerm_linux_web_app_slot`
+- `azurerm_local_network_gateway`
+- `azurerm_log_analytics_workspace_table`
+- `azurerm_monitor_activity_log_alert`
+- `azurerm_monitor_autoscale_setting`
+- `azurerm_monitor_data_collection_endpoint`
+- `azurerm_monitor_data_collection_rule`
+- `azurerm_monitor_data_collection_rule_association`
 - `azurerm_monitor_diagnostic_setting`
 - `azurerm_mssql_firewall_rule`
 - `azurerm_mssql_server`
+- `azurerm_mssql_virtual_network_rule`
+- `azurerm_mysql_flexible_database`
+- `azurerm_mysql_flexible_server_configuration`
+- `azurerm_mysql_flexible_server_firewall_rule`
 - `azurerm_nat_gateway_public_ip_association`
+- `azurerm_nat_gateway_public_ip_prefix_association`
 - `azurerm_network_interface`
+- `azurerm_network_interface_application_gateway_backend_address_pool_association`
+- `azurerm_network_interface_backend_address_pool_association`
 - `azurerm_network_interface_security_group_association`
 - `azurerm_network_security_group`
 - `azurerm_network_security_rule`
+- `azurerm_network_watcher`
+- `azurerm_portal_dashboard`
 - `azurerm_postgresql_flexible_server_configuration`
 - `azurerm_postgresql_flexible_server_database`
 - `azurerm_postgresql_flexible_server_firewall_rule`
+- `azurerm_private_dns_a_record`
+- `azurerm_private_dns_cname_record`
 - `azurerm_private_dns_zone_virtual_network_link`
+- `azurerm_private_link_service`
+- `azurerm_proximity_placement_group`
+- `azurerm_redis_firewall_rule`
 - `azurerm_resource_group`
 - `azurerm_role_assignment`
+- `azurerm_role_definition`
 - `azurerm_route`
 - `azurerm_route_table`
+- `azurerm_servicebus_queue`
+- `azurerm_servicebus_subscription`
+- `azurerm_servicebus_topic`
+- `azurerm_shared_image`
+- `azurerm_shared_image_gallery`
+- `azurerm_ssh_public_key`
 - `azurerm_storage_container`
 - `azurerm_storage_data_lake_gen2_filesystem`
+- `azurerm_storage_management_policy`
 - `azurerm_subnet`
 - `azurerm_subnet_nat_gateway_association`
 - `azurerm_subnet_network_security_group_association`
@@ -233,7 +305,16 @@ Free types (no charge of their own):
 - `azurerm_synapse_firewall_rule`
 - `azurerm_synapse_role_assignment`
 - `azurerm_user_assigned_identity`
+- `azurerm_virtual_hub_route_table`
+- `azurerm_virtual_hub_routing_intent`
+- `azurerm_virtual_machine_data_disk_attachment`
+- `azurerm_virtual_machine_extension`
+- `azurerm_virtual_machine_scale_set_extension`
 - `azurerm_virtual_network`
+- `azurerm_vpn_server_configuration`
+- `azurerm_vpn_site`
+- `azurerm_windows_web_app`
+- `azurerm_windows_web_app_slot`
 
 ## Google Cloud
 

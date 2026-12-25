@@ -1,0 +1,227 @@
+# Virtual machines, disks and images: Azure resource types mapped to canonical (Terraform) types.
+# Paths starting with _ are facts worked out in parsers/azure/facts.py and build.py.
+format: arm
+provider: azure
+docs: https://learn.microsoft.com/en-us/azure/templates/
+common:
+  name_from: [_.name]
+  attributes:
+    name: _.name
+    resource_group_name: _.groupName
+    location: location
+    tags: tags
+  references:
+    - {path: _.group, type: azurerm_resource_group, attribute: resource_group_name}
+types:
+  Microsoft.Compute/virtualMachines:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/virtualmachines
+    type: azurerm_linux_virtual_machine
+    type_choice: {path: _.os, values: {Windows: azurerm_windows_virtual_machine}}
+    attributes:
+      size: properties.hardwareProfile.vmSize
+      admin_username: properties.osProfile.adminUsername
+      computer_name: properties.osProfile.computerName
+      network_interface_ids: properties.networkProfile.networkInterfaces.*.id
+      source_image_id: properties.storageProfile.imageReference.id
+      source_image_reference:
+        object:
+          publisher: properties.storageProfile.imageReference.publisher
+          offer: properties.storageProfile.imageReference.offer
+          sku: properties.storageProfile.imageReference.sku
+          version: properties.storageProfile.imageReference.version
+      os_disk:
+        object:
+          name: properties.storageProfile.osDisk.name
+          caching: properties.storageProfile.osDisk.caching
+          storage_account_type: properties.storageProfile.osDisk.managedDisk.storageAccountType
+          disk_size_gb: properties.storageProfile.osDisk.diskSizeGB
+      identity: {object: {type: identity.type, identity_ids: _.identityIds}}
+      zone: zones.0
+      priority: properties.priority
+      eviction_policy: properties.evictionPolicy
+      license_type: properties.licenseType
+      availability_set_id: properties.availabilitySet.id
+      dedicated_host_id: properties.host.id
+      proximity_placement_group_id: properties.proximityPlacementGroup.id
+      virtual_machine_scale_set_id: properties.virtualMachineScaleSet.id
+      custom_data: properties.osProfile.customData
+    placement: {zone: [zones.0]}
+  Microsoft.Compute/virtualMachines/dataDisks:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/virtualmachines
+    type: azurerm_virtual_machine_data_disk_attachment
+    attributes:
+      virtual_machine_id: _.parent
+      managed_disk_id: managedDisk.id
+      lun: lun
+      caching: caching
+  Microsoft.Compute/virtualMachines/extensions:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/virtualmachines/extensions
+    type: azurerm_virtual_machine_extension
+    attributes:
+      virtual_machine_id: _.parent
+      publisher: properties.publisher
+      type: properties.type
+      type_handler_version: properties.typeHandlerVersion
+  Microsoft.Compute/virtualMachineScaleSets:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/virtualmachinescalesets
+    type: azurerm_linux_virtual_machine_scale_set
+    type_choice: {path: _.os, values: {Windows: azurerm_windows_virtual_machine_scale_set}}
+    attributes:
+      sku: sku.name
+      instances: _.instances
+      admin_username: properties.virtualMachineProfile.osProfile.adminUsername
+      source_image_id: properties.virtualMachineProfile.storageProfile.imageReference.id
+      source_image_reference:
+        object:
+          publisher: properties.virtualMachineProfile.storageProfile.imageReference.publisher
+          offer: properties.virtualMachineProfile.storageProfile.imageReference.offer
+          sku: properties.virtualMachineProfile.storageProfile.imageReference.sku
+          version: properties.virtualMachineProfile.storageProfile.imageReference.version
+      os_disk:
+        object:
+          caching: properties.virtualMachineProfile.storageProfile.osDisk.caching
+          storage_account_type: properties.virtualMachineProfile.storageProfile.osDisk.managedDisk.storageAccountType
+          disk_size_gb: properties.virtualMachineProfile.storageProfile.osDisk.diskSizeGB
+      data_disk:
+        each: properties.virtualMachineProfile.storageProfile.dataDisks
+        object:
+          lun: lun
+          caching: caching
+          create_option: createOption
+          disk_size_gb: diskSizeGB
+          storage_account_type: managedDisk.storageAccountType
+      network_interface:
+        each: properties.virtualMachineProfile.networkProfile.networkInterfaceConfigurations
+        object:
+          name: name
+          primary: properties.primary
+          network_security_group_id: properties.networkSecurityGroup.id
+          ip_configuration:
+            each: properties.ipConfigurations
+            object:
+              name: name
+              primary: properties.primary
+              subnet_id: properties.subnet.id
+              load_balancer_backend_address_pool_ids: properties.loadBalancerBackendAddressPools.*.id
+              application_gateway_backend_address_pool_ids: properties.applicationGatewayBackendAddressPools.*.id
+              public_ip_address: {object: {name: properties.publicIPAddressConfiguration.name}}
+      identity: {object: {type: identity.type, identity_ids: _.identityIds}}
+      zones: zones
+      priority: properties.virtualMachineProfile.priority
+      eviction_policy: properties.virtualMachineProfile.evictionPolicy
+      license_type: properties.virtualMachineProfile.licenseType
+      single_placement_group: properties.singlePlacementGroup
+      upgrade_mode: properties.upgradePolicy.mode
+      zone_balance: properties.zoneBalance
+      custom_data: properties.virtualMachineProfile.osProfile.customData
+    placement:
+      zone: [zones]
+      subnet: [properties.virtualMachineProfile.networkProfile.networkInterfaceConfigurations.0.properties.ipConfigurations.0.properties.subnet.id]
+  Microsoft.Compute/virtualMachineScaleSets/extensions:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/virtualmachinescalesets/extensions
+    type: azurerm_virtual_machine_scale_set_extension
+    attributes:
+      virtual_machine_scale_set_id: _.parent
+      publisher: properties.publisher
+      type: properties.type
+  Microsoft.Compute/disks:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/disks
+    type: azurerm_managed_disk
+    attributes:
+      storage_account_type: sku.name
+      disk_size_gb: properties.diskSizeGB
+      create_option: properties.creationData.createOption
+      source_resource_id: properties.creationData.sourceResourceId
+      disk_iops_read_write: properties.diskIOPSReadWrite
+      disk_mbps_read_write: properties.diskMBpsReadWrite
+      tier: properties.tier
+      max_shares: properties.maxShares
+      on_demand_bursting_enabled: properties.burstingEnabled
+      zone: zones.0
+    placement: {zone: [zones.0]}
+  Microsoft.Compute/snapshots:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/snapshots
+    type: azurerm_snapshot
+    attributes:
+      create_option: properties.creationData.createOption
+      source_resource_id: properties.creationData.sourceResourceId
+      disk_size_gb: properties.diskSizeGB
+      incremental_enabled: properties.incremental
+  Microsoft.Compute/availabilitySets:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/availabilitysets
+    type: azurerm_availability_set
+    attributes:
+      platform_fault_domain_count: properties.platformFaultDomainCount
+      platform_update_domain_count: properties.platformUpdateDomainCount
+  Microsoft.Compute/proximityPlacementGroups:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/proximityplacementgroups
+    type: azurerm_proximity_placement_group
+  Microsoft.Compute/images:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/images
+    type: azurerm_image
+    attributes: {source_virtual_machine_id: properties.sourceVirtualMachine.id}
+  Microsoft.Compute/galleries:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/galleries
+    type: azurerm_shared_image_gallery
+  Microsoft.Compute/galleries/images:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/galleries/images
+    type: azurerm_shared_image
+    attributes:
+      gallery_name: _.parentName
+      os_type: properties.osType
+    references: [{path: _.parent, type: azurerm_shared_image_gallery, attribute: gallery_name}]
+  Microsoft.Compute/galleries/images/versions:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/galleries/images/versions
+    type: azurerm_shared_image_version
+    attributes:
+      image_name: _.parentName
+      target_region:
+        each: properties.publishingProfile.targetRegions
+        object: {name: name, regional_replica_count: regionalReplicaCount, storage_account_type: storageAccountType}
+    references: [{path: _.parent, type: azurerm_shared_image, attribute: image_name}]
+  Microsoft.Compute/galleries/applications/versions:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/galleries/applications/versions
+    type: azurerm_gallery_application_version
+    attributes: {gallery_application_id: _.parent}
+  Microsoft.Compute/hostGroups:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/hostgroups
+    type: azurerm_dedicated_host_group
+    attributes: {platform_fault_domain_count: properties.platformFaultDomainCount, zone: zones.0}
+  Microsoft.Compute/hostGroups/hosts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/hostgroups/hosts
+    type: azurerm_dedicated_host
+    attributes:
+      dedicated_host_group_id: _.parent
+      sku_name: sku.name
+      platform_fault_domain: properties.platformFaultDomain
+      license_type: properties.licenseType
+  Microsoft.Compute/capacityReservationGroups:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/capacityreservationgroups
+    type: azurerm_capacity_reservation_group
+  Microsoft.Compute/capacityReservationGroups/capacityReservations:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/capacityreservationgroups/capacityreservations
+    type: azurerm_capacity_reservation
+    attributes:
+      capacity_reservation_group_id: _.parent
+      sku: {object: {name: sku.name, capacity: sku.capacity}}
+      zone: zones.0
+  Microsoft.Compute/diskEncryptionSets:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/diskencryptionsets
+    type: azurerm_disk_encryption_set
+    attributes: {key_vault_key_id: properties.activeKey.keyUrl}
+  Microsoft.Compute/sshPublicKeys:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/sshpublickeys
+    type: azurerm_ssh_public_key
+  Microsoft.SqlVirtualMachine/sqlVirtualMachines:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.sqlvirtualmachine/sqlvirtualmachines
+    type: azurerm_mssql_virtual_machine
+    attributes:
+      virtual_machine_id: properties.virtualMachineResourceId
+      sql_license_type: properties.sqlServerLicenseType
+free:
+  - Microsoft.Compute/virtualMachines/runCommands
+  - Microsoft.DevTestLab/schedules
+  - Microsoft.Compute/galleries/applications
+  - Microsoft.GuestConfiguration/guestConfigurationAssignments
+  - Microsoft.Maintenance/maintenanceConfigurations
+  - Microsoft.Maintenance/configurationAssignments

@@ -68,3 +68,19 @@ def realistic_snapshot(directory: Path) -> Path:
         created_at=CREATED_AT,
     )
     return path
+
+
+AZURE_ROWS = FIXTURES / "pricing" / "snapshots" / "azure_stacks.rows.jsonl"
+
+
+def azure_snapshot(directory: Path) -> Path:
+    """Write the fixture snapshot of the Azure stacks into ``directory``."""
+    path = directory / "azure-stacks-fixture.jsonl.gz"
+    write_snapshot(
+        read_row_lines(AZURE_ROWS),
+        path,
+        provider="azure",
+        source=SOURCE,
+        created_at=CREATED_AT,
+    )
+    return path

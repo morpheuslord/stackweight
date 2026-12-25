@@ -6,6 +6,10 @@ references:
   - https://azure.microsoft.com/en-us/pricing/details/storage/blobs/
   - https://azure.microsoft.com/en-us/pricing/details/azure-sql-database/single/
   - https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/overview
+  - https://azure.microsoft.com/en-us/pricing/details/app-service/linux/
+  - https://azure.microsoft.com/en-us/pricing/details/frontdoor/
+  - https://azure.microsoft.com/en-us/pricing/details/monitor/
+  - https://azure.microsoft.com/en-us/pricing/details/service-bus/
 types:
   - azurerm_resource_group
   - azurerm_virtual_network
@@ -45,3 +49,89 @@ types:
   - azurerm_synapse_firewall_rule
   - azurerm_synapse_role_assignment
   - azurerm_storage_data_lake_gen2_filesystem
+  # Placement, identity and settings of machines and networks
+  - azurerm_application_security_group
+  - azurerm_availability_set
+  - azurerm_capacity_reservation_group
+  - azurerm_dedicated_host_group
+  - azurerm_disk_encryption_set
+  - azurerm_express_route_circuit_peering
+  - azurerm_federated_identity_credential
+  - azurerm_firewall_policy_rule_collection_group
+  - azurerm_ip_group
+  - azurerm_lb_nat_pool
+  - azurerm_lb_nat_rule
+  - azurerm_local_network_gateway
+  - azurerm_nat_gateway_public_ip_prefix_association
+  - azurerm_network_interface_application_gateway_backend_address_pool_association
+  - azurerm_network_interface_backend_address_pool_association
+  - azurerm_network_watcher
+  - azurerm_private_link_service
+  - azurerm_private_dns_a_record
+  - azurerm_private_dns_cname_record
+  - azurerm_dns_a_record
+  - azurerm_dns_cname_record
+  - azurerm_dns_txt_record
+  - azurerm_proximity_placement_group
+  - azurerm_role_definition
+  - azurerm_shared_image
+  - azurerm_shared_image_gallery
+  - azurerm_ssh_public_key
+  - azurerm_virtual_hub_route_table
+  - azurerm_virtual_hub_routing_intent
+  - azurerm_virtual_machine_data_disk_attachment
+  - azurerm_virtual_machine_extension
+  - azurerm_virtual_machine_scale_set_extension
+  - azurerm_vpn_server_configuration
+  - azurerm_vpn_site
+  # Apps and their slots run on the plan, which is priced
+  - azurerm_app_service_virtual_network_swift_connection
+  - azurerm_linux_web_app
+  - azurerm_linux_web_app_slot
+  - azurerm_windows_web_app
+  - azurerm_windows_web_app_slot
+  # Parts of a Front Door profile, a vault, a namespace or a server, which are priced
+  - azurerm_cdn_frontdoor_custom_domain
+  - azurerm_cdn_frontdoor_endpoint
+  - azurerm_cdn_frontdoor_firewall_policy
+  - azurerm_cdn_frontdoor_origin
+  - azurerm_cdn_frontdoor_origin_group
+  - azurerm_cdn_frontdoor_route
+  - azurerm_cdn_frontdoor_rule_set
+  - azurerm_cdn_frontdoor_security_policy
+  - azurerm_container_app_environment_dapr_component
+  - azurerm_container_app_environment_storage
+  - azurerm_data_factory_custom_dataset
+  - azurerm_data_factory_linked_custom_service
+  - azurerm_data_factory_trigger_blob_event
+  - azurerm_data_factory_trigger_custom_event
+  - azurerm_data_factory_trigger_tumbling_window
+  - azurerm_databricks_access_connector
+  - azurerm_eventhub_namespace_authorization_rule
+  - azurerm_key_vault_secret
+  - azurerm_kusto_cosmosdb_data_connection
+  - azurerm_kusto_eventgrid_data_connection
+  - azurerm_kusto_eventhub_data_connection
+  - azurerm_kusto_iothub_data_connection
+  - azurerm_mssql_virtual_network_rule
+  - azurerm_mysql_flexible_database
+  - azurerm_mysql_flexible_server_configuration
+  - azurerm_mysql_flexible_server_firewall_rule
+  - azurerm_redis_firewall_rule
+  - azurerm_servicebus_queue
+  - azurerm_servicebus_subscription
+  - azurerm_servicebus_topic
+  - azurerm_storage_management_policy
+  # Rules and views of Azure Monitor
+  - azurerm_application_insights_workbook
+  - azurerm_log_analytics_workspace_table
+  - azurerm_monitor_activity_log_alert
+  - azurerm_monitor_autoscale_setting
+  - azurerm_monitor_data_collection_endpoint
+  - azurerm_monitor_data_collection_rule
+  - azurerm_monitor_data_collection_rule_association
+  - azurerm_portal_dashboard
+  # Policies of a backup vault, which charges for what it protects
+  - azurerm_backup_policy_file_share
+  - azurerm_backup_policy_vm
+  - azurerm_backup_policy_vm_workload

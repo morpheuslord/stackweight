@@ -1,0 +1,160 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  // An event-driven order flow: telemetry through Event Hubs and orders through Service Bus
+  // into functions on a consumption plan, which write to a serverless Cosmos DB account.
+  "parameters": {
+    "location": { "type": "string", "defaultValue": "[resourceGroup().location]" },
+    "queues": { "type": "array", "defaultValue": ["incoming", "invoices", "shipping"] }
+  },
+  "variables": {
+    "name": "orders-prod",
+    "storageName": "[concat('st', replace(variables('name'), '-', ''))]",
+    "storageId": "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]",
+    "cosmosName": "[concat('cosmos-', variables('name'))]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Storage/storageAccounts",
+      "apiVersion": "2023-05-01",
+      "name": "[variables('storageName')]",
+      "location": "[parameters('location')]",
+      "kind": "StorageV2",
+      "sku": { "name": "Standard_LRS" }
+    },
+    {
+      "type": "Microsoft.Web/serverfarms",
+      "apiVersion": "2024-04-01",
+      "name": "[concat('asp-', variables('name'))]",
+      "location": "[parameters('location')]",
+      "kind": "functionapp",
+      "sku": { "name": "Y1", "tier": "Dynamic" },
+      "properties": { "reserved": true }
+    },
+    {
+      "type": "Microsoft.Web/sites",
+      "apiVersion": "2024-04-01",
+      "name": "[concat('func-', variables('name'))]",
+      "location": "[parameters('location')]",
+      "kind": "functionapp,linux",
+      "dependsOn": [
+        "[variables('storageId')]",
+        "[resourceId('Microsoft.Web/serverfarms', concat('asp-', variables('name')))]"
+      ],
+      "properties": {
+        "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', concat('asp-', variables('name')))]",
+        "siteConfig": {
+          "linuxFxVersion": "Python|3.12",
+          "appSettings": [
+            {
+              "name": "AzureWebJobsStorage",
+              "value": "[format('DefaultEndpointsProtocol=https;AccountName={0};AccountKey={1};EndpointSuffix={2}', variables('storageName'), listKeys(variables('storageId'), '2023-05-01').keys[0].value, environment().suffixes.storage)]"
+            },
+            { "name": "FUNCTIONS_EXTENSION_VERSION", "value": "~4" },
+            {
+              "name": "ServiceBus__fullyQualifiedNamespace",
+              "value": "[format('sb-{0}.servicebus.windows.net', variables('name'))]"
+            },
+            {
+              "name": "Cosmos__accountEndpoint",
+              "value": "[reference(resourceId('Microsoft.DocumentDB/databaseAccounts', variables('cosmosName'))).documentEndpoint]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "Microsoft.ServiceBus/namespaces",
+      "apiVersion": "2022-10-01-preview",
+      "name": "[concat('sb-', variables('name'))]",
+      "location": "[parameters('location')]",
+      "sku": { "name": "Standard", "tier": "Standard" }
+    },
+    {
+      "type": "Microsoft.ServiceBus/namespaces/queues",
+      "apiVersion": "2022-10-01-preview",
+      "name": "[concat('sb-', variables('name'), '/', parameters('queues')[copyIndex()])]",
+      "copy": { "name": "queues", "count": "[length(parameters('queues'))]" },
+      "dependsOn": [
+        "[resourceId('Microsoft.ServiceBus/namespaces', concat('sb-', variables('name')))]"
+      ],
+      "properties": { "maxDeliveryCount": 10 }
+    },
+    {
+      "type": "Microsoft.EventHub/namespaces",
+      "apiVersion": "2024-01-01",
+      "name": "[concat('evhns-', variables('name'))]",
+      "location": "[parameters('location')]",
+      "sku": { "name": "Standard", "tier": "Standard", "capacity": 2 },
+      "properties": { "isAutoInflateEnabled": true, "maximumThroughputUnits": 8 },
+      "resources": [
+        {
+          "type": "eventhubs",
+          "apiVersion": "2024-01-01",
+          "name": "telemetry",
+          "dependsOn": [
+            "[resourceId('Microsoft.EventHub/namespaces', concat('evhns-', variables('name')))]"
+          ],
+          "properties": { "partitionCount": 4, "messageRetentionInDays": 3 },
+          "resources": [
+            {
+              "type": "consumergroups",
+              "apiVersion": "2024-01-01",
+              "name": "functions",
+              "dependsOn": [
+                "[resourceId('Microsoft.EventHub/namespaces/eventhubs', concat('evhns-', variables('name')), 'telemetry')]"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Microsoft.DocumentDB/databaseAccounts",
+      "apiVersion": "2024-11-15",
+      "name": "[variables('cosmosName')]",
+      "location": "[parameters('location')]",
+      "kind": "GlobalDocumentDB",
+      "properties": {
+        "databaseAccountOfferType": "Standard",
+        "capabilities": [{ "name": "EnableServerless" }],
+        "consistencyPolicy": { "defaultConsistencyLevel": "Session" },
+        "locations": [{ "locationName": "[parameters('location')]", "failoverPriority": 0 }]
+      }
+    },
+    {
+      "type": "Microsoft.DocumentDB/databaseAccounts/sqlDatabases",
+      "apiVersion": "2024-11-15",
+      "name": "[concat(variables('cosmosName'), '/orders')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DocumentDB/databaseAccounts', variables('cosmosName'))]"
+      ],
+      "properties": { "resource": { "id": "orders" } }
+    },
+    {
+      "type": "Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers",
+      "apiVersion": "2024-11-15",
+      "name": "[concat(variables('cosmosName'), '/orders/orders')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DocumentDB/databaseAccounts/sqlDatabases', variables('cosmosName'), 'orders')]"
+      ],
+      "properties": {
+        "resource": {
+          "id": "orders",
+          "partitionKey": { "paths": ["/customerId"], "kind": "Hash" }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.EventGrid/systemTopics",
+      "apiVersion": "2024-06-01-preview",
+      "name": "[concat('evgt-', variables('name'))]",
+      "location": "[parameters('location')]",
+      "dependsOn": ["[variables('storageId')]"],
+      "properties": {
+        "source": "[variables('storageId')]",
+        "topicType": "Microsoft.Storage.StorageAccounts"
+      }
+    }
+  ]
+}
