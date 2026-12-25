@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [archive, yaml, expression, terraform, ansible]
+        target: [archive, yaml, expression, terraform, ansible, cloudformation]
     env:
       SECONDS_PER_TARGET: ${{ github.event_name == 'schedule' && '600' || '60' }}
     steps:
