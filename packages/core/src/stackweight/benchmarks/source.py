@@ -18,7 +18,7 @@ from functools import lru_cache
 from importlib.resources import files
 from importlib.resources.abc import Traversable
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Final, Protocol, runtime_checkable
 
 from pydantic import ValidationError
 
@@ -32,6 +32,7 @@ from stackweight.pricing.source import InstanceSpec
 from stackweight.yamlsafe import YamlLoadError, load_yaml
 
 __all__ = [
+    "NO_SPEC",
     "BenchmarkLoadError",
     "BenchmarkSource",
     "LayeredBenchmarks",
@@ -39,7 +40,8 @@ __all__ = [
     "load_entries",
 ]
 
-_NO_SPEC = "no instance specification for this resource"
+NO_SPEC: Final = "no instance specification for this resource"
+"""Why a server's capacity is not known: its size comes with its price, and there is none."""
 
 
 class BenchmarkLoadError(StackweightError):
@@ -110,7 +112,7 @@ def _figure(
         value: float = entry.capacity or 0.0
     else:
         activation: dict[str, Any] = {
-            "spec": spec.model_dump() if spec is not None else Unknown.of(_NO_SPEC),
+            "spec": spec.model_dump() if spec is not None else Unknown.of(NO_SPEC),
             "attrs": _attrs(resource),
         }
         try:

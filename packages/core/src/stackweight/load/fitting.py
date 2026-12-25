@@ -29,7 +29,7 @@ from stackweight.load.targets import resolve_target
 from stackweight.models.graph import EdgeKind
 from stackweight.models.resource import Resource
 
-__all__ = ["Trigger", "between", "fitted", "place_of", "places", "triggers"]
+__all__ = ["Trigger", "between", "fitted", "place_of", "places", "puts", "triggers"]
 
 _CLOUDS: Final = frozenset({"aws", "azure", "gcp"})
 _MOST_HOPS: Final = 8
@@ -209,7 +209,7 @@ def _started_by(starts: list[Trigger], wanted: set[str]) -> list[tuple[Trigger, 
     return found
 
 
-def _puts(defs: CompiledDefinitions, graph: StackGraph) -> dict[str, list[tuple[str, float]]]:
+def puts(defs: CompiledDefinitions, graph: StackGraph) -> dict[str, list[tuple[str, float]]]:
     """Return what each action puts on each address per event: messages, files, writes."""
     out: dict[str, dict[str, float]] = defaultdict(dict)
     named = defaultdict(set)
@@ -241,7 +241,7 @@ def _inferred(defs: CompiledDefinitions, graph: StackGraph) -> list[HandOff]:
     if not waiting:
         return []
     starts = triggers(graph)
-    puts = _puts(defs, graph)
+    given = puts(defs, graph)
     out: dict[tuple[str, str, str], HandOff] = {}
     for name, addresses in sorted(waiting.items()):
         # A function is started by itself; a server asks for work, so its queue starts it.
@@ -257,7 +257,7 @@ def _inferred(defs: CompiledDefinitions, graph: StackGraph) -> list[HandOff]:
                         "", name, reason=reason, per_s=first.per_s, counted=True
                     )
                 continue
-            for source, amount in puts.get(first.source, ()):
+            for source, amount in given.get(first.source, ()):
                 if source == name:
                     continue
                 out[source, name, first.source] = HandOff(

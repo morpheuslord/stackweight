@@ -27,6 +27,7 @@ from stackweight.models.values import JSONValue, Unknown
 __all__ = [
     "CHART_TYPES",
     "CUSTOM",
+    "OBJECT_TYPES",
     "WORKLOAD_TYPES",
     "describe_object",
     "is_configuration",
@@ -92,6 +93,9 @@ _TYPES: Final[Mapping[tuple[str, str], str]] = {
     ("karpenter.k8s.aws", "EC2NodeClass"): "kubernetes_node_class",
     ("karpenter.azure.com", "AKSNodeClass"): "kubernetes_node_class",
 }
+
+OBJECT_TYPES: Final = frozenset({*_TYPES.values(), CUSTOM}) | CHART_TYPES
+"""Every type the parser gives an object. They have no cost model: nodes and pods carry it."""
 
 _OLD_GROUPS: Final = {
     ("extensions", "Deployment"): "apps",

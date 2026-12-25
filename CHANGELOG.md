@@ -182,6 +182,25 @@ came before it are summed up in its entry.
   [Follow a request](https://morpheuslord.github.io/stackweight/getting-started/request-flow/).
 - Calls between regions and between clouds take the way there and back into account, from Microsoft's
   published round trips or, marked as assumed, from the distance.
+- Commands that work like git, on your machine alone or with a server. `stackweight scan` reads the base and every
+  other deployment in one go, whatever framework and cloud each is on, and shows what changed, what it costs and how many
+  users it holds. `push` records them together or not at all. `status`, `log`, `diff`, `show`, `blame`, `branch`,
+  `switch`, `merge`, `tag`, `undo`, `restore`, `live`, `init`, `clone`, `fetch`, `pull`, `remote` and `config` do what
+  their names say, and `completion` completes them at the press of Tab. A deployment that changes its framework goes on
+  a branch first. Offline work is sent later, in order.
+  See [Scan from your terminal](https://morpheuslord.github.io/stackweight/getting-started/agent/).
+- The server works out a push before it is saved (`POST /projects/{project_id}/scans/preview`) and gives a scan's content
+  back (`GET /scans/{scan_id}/content`). Code is in neither.
+- `stackweight define` asks what the code can't tell, such as how many users there are or what a cluster is
+  made of, and writes the load file. It asks only about what is new and leaves the rest of the file as it is.
+  See [Fill in what the code can't tell](https://morpheuslord.github.io/stackweight/getting-started/define/).
+- `stackweight login`, `logout` and `whoami`: sign in to one or more servers in the browser, with a short
+  code from a machine without one, or with a key. Keys stay in the operating system's keyring.
+  See [Sign in from a terminal](https://morpheuslord.github.io/stackweight/getting-started/sign-in/).
+- `stackweight project` shows and changes a project's name, deployments and load versions from the terminal.
+- `--fail-if` ends a build with exit code 5 when a change passes a limit, such as `cost>+10%`, `cost>2500` or
+  `users<1000`. `stackweight compare`, `scan` and `push` have it. `scan --ci` and `push --ci` never ask and
+  print JSON, and `--markdown FILE` writes a comment for the pull request.
 
 ### Changed
 
@@ -266,6 +285,13 @@ came before it are summed up in its entry.
   show the price they have now. They kept showing the one in between.
 - A form that changes one number of a load definition changes only that line of its text. It wrote
   every line with spaces of its own.
+- A container that names a queue by its full SQS address is linked to that queue.
+- A comparison keeps the load on a resource that was renamed or written in another framework when the load definition
+  leaves out the deployment. The total before was too low.
+- How many users a system holds is no longer given when a server that does some of the work has no known size, because
+  its price is missing. The number was far too high.
+- Kubernetes objects in a scan sent by the agent are no longer listed as having no price. Their nodes carry it.
+- `--cluster ROOT:...` works when there is only one Kubernetes folder.
 
 ### Security
 

@@ -7,13 +7,15 @@ from collections.abc import Mapping
 from decimal import Decimal
 from typing import Final
 
+from stackweight.benchmarks.source import NO_SPEC
 from stackweight.history.measure import State
 from stackweight.history.model import Capacity, Limit, LoadFix
 from stackweight.history.system import live_stack
 from stackweight.history.words import labels_of
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.drivers import LoadInputs
-from stackweight.load.schema import PEAK_FACTOR_DRIVER
+from stackweight.load.engine import LoadResult
+from stackweight.load.schema import PEAK_FACTOR_DRIVER, DefinitionDoc
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.scenario.evaluator import Evaluation
 from stackweight.scenario.model import Scenario
@@ -25,6 +27,8 @@ __all__ = [
     "fix_of",
     "full_at_peak",
     "holds_users",
+    "people_driver",
+    "unsized",
     "users_of",
 ]
 
@@ -37,6 +41,20 @@ _WORTH_SAYING: Final = 0.05
 _USER_NAMES: Final = re.compile(r"(^|_)(users?|customers?|visitors?|players?|members?|people)$")
 
 
+def people_driver(doc: DefinitionDoc) -> str | None:
+    """Return the count driver named for people, or the only one there is.
+
+    ``users`` comes first, then a name such as ``daily_active_users``.
+    """
+    counts = [n for n, d in doc.drivers.items() if d.kind == "count" and n != PEAK_FACTOR_DRIVER]
+    named = [name for name in counts if _USER_NAMES.search(name)]
+    if "users" in counts:
+        return "users"
+    if named:
+        return named[0]
+    return counts[0] if len(counts) == 1 else None
+
+
 def users_of(definitions: CompiledDefinitions | None, inputs: LoadInputs) -> float | None:
     """Return the users a scenario asks for, or None when no driver counts people.
 
@@ -45,16 +63,10 @@ def users_of(definitions: CompiledDefinitions | None, inputs: LoadInputs) -> flo
     """
     if definitions is None:
         return None
-    counts = {
-        name: inputs.driver_values.get(name, driver.value)
-        for name, driver in definitions.doc.drivers.items()
-        if driver.kind == "count" and name != PEAK_FACTOR_DRIVER
-    }
-    named = [name for name in counts if _USER_NAMES.search(name)]
-    chosen = "users" if "users" in counts else named[0] if named else None
-    if chosen is None and len(counts) == 1:
-        chosen = next(iter(counts))
-    return counts[chosen] * inputs.scale if chosen is not None else None
+    chosen = people_driver(definitions.doc)
+    if chosen is None:
+        return None
+    return inputs.driver_values.get(chosen, definitions.doc.drivers[chosen].value) * inputs.scale
 
 
 def full_at_peak(limit: LimitUse, peak: float) -> float:
@@ -94,10 +106,30 @@ def label_for(address: str, labels: Mapping[str, str]) -> str:
     return text.replace("_", "-")
 
 
+def unsized(load: LoadResult | None) -> list[str]:
+    """Return the servers that do some of the work and whose size nobody knows.
+
+    A server's size comes from the price list, with its price.
+    """
+    if load is None:
+        return []
+    return list(
+        dict.fromkeys(
+            u.address
+            for u in load.utilisation
+            if u.capacity is None and u.demand.per_s_peak > 0 and (u.reason or "").endswith(NO_SPEC)
+        )
+    )
+
+
 def holds_users(state: State, users: float | None) -> float | None:
-    """Return the users a system holds at peak before its first limit is reached."""
+    """Return the users a system holds at peak before its first limit is reached.
+
+    ``None`` when a server that does some of the work has no known size: the limits that are
+    known would then make the system look much stronger than it may be.
+    """
     ranked = _ranked(state)
-    if users is None or not ranked or ranked[0][0] <= 0:
+    if users is None or not ranked or ranked[0][0] <= 0 or unsized(state.load):
         return None
     return users / ranked[0][0]
 
@@ -155,6 +187,7 @@ def evaluation_capacity(
         unpriced={},
         limits={(u.address, u.limit): u for u in evaluation.load.limits},
         peak=evaluation.load.routing.peak_factor,
+        load=evaluation.load,
     )
     inputs = scenario.load_inputs
     profile = inputs.time_profile or (definitions.doc.time_profile if definitions else None)

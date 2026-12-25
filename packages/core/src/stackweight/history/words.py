@@ -9,8 +9,8 @@ from decimal import Decimal
 from typing import Final
 
 from stackweight.history.matching import local_address
+from stackweight.history.plain import FRAMEWORK_NAMES, count_word, join, money, number
 from stackweight.load.upsize import class_family, class_rank
-from stackweight.models.parsed_stack import Framework
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, JSONValue
 
@@ -90,15 +90,6 @@ _NOUNS: Final[Mapping[str, str]] = {
     "kubernetes_service": "service",
     "outside_service": "service",
 }
-FRAMEWORK_NAMES: Final[Mapping[Framework, str]] = {
-    "terraform": "Terraform",
-    "ansible": "Ansible",
-    "cloudformation": "CloudFormation",
-    "cdk": "CDK",
-    "arm": "Azure ARM",
-    "bicep": "Bicep",
-    "kubernetes": "Kubernetes",
-}
 _PREFIXES: Final = (
     *("aws_", "azurerm_", "azapi_", "google_", "kubernetes_", "cloudflare_", "vercel_"),
     *("supabase_", "netlify_", "mongodbatlas_", "neon_", "upstash_", "helm_"),
@@ -114,39 +105,6 @@ _SIZES: Final = (
     *("instance_class", "instance_type", "node_type", "vm_size", "size", "machine_type"),
     *("sku_name", "sku", "tier", "memory_size", "storage_type"),
 )
-
-
-def money(value: Decimal | None, *, signed: bool = False) -> str:
-    """Return dollars as people read them: whole above ten, cents below."""
-    if value is None:
-        return "not priced"
-    size = abs(value)
-    text = f"{size:,.0f}" if size >= 10 or size == 0 else f"{size:,.2f}"
-    if size and size < Decimal("0.005"):
-        text = "0.00"
-    sign = "-" if value < 0 else "+" if signed and value > 0 else ""
-    return f"{sign}${text}"
-
-
-def number(value: Decimal | float) -> str:
-    """Return a quantity with three figures that matter and separators."""
-    size = abs(float(value))
-    if size >= 100 or size == int(size):
-        return f"{float(value):,.0f}"
-    return f"{float(value):.3g}"
-
-
-def join(parts: Iterable[str]) -> str:
-    """Join names as a sentence does: ``a, b and c``."""
-    listed = list(parts)
-    if len(listed) < 2:
-        return "".join(listed)
-    return f"{', '.join(listed[:-1])} and {listed[-1]}"
-
-
-def count_word(count: int, noun: str) -> str:
-    """Return ``1 edit`` or ``3 edits``."""
-    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
 
 
 def noun_of(type_name: str) -> str:

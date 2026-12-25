@@ -53,7 +53,7 @@ from stackweight.history.model import (
     ResourceChange,
     Step,
 )
-from stackweight.history.system import live_stack
+from stackweight.history.system import live_stack, short_names
 from stackweight.history.version import Leg, Version
 from stackweight.history.words import FRAMEWORK_NAMES, labels_of, money
 from stackweight.load.definitions import CompiledDefinitions
@@ -247,7 +247,10 @@ class _Explainer:
     def _mapped(self, definitions: CompiledDefinitions | None) -> CompiledDefinitions | None:
         if definitions is None or not self.renames:
             return definitions
-        return rename_targets(definitions, self.renames)
+        # A load definition may leave the deployment out, which only the earlier system can tell.
+        short = short_names(self.old.stack) if len(self.old.stack.deployments) > 1 else {}
+        written = {s: self.renames[full] for s, full in short.items() if full in self.renames}
+        return rename_targets(definitions, written | self.renames)
 
     def _says_same(self, definitions: CompiledDefinitions | None) -> bool:
         old = self.old.definitions
@@ -462,7 +465,8 @@ class _Explainer:
 
     def _describe(self, first: State, last: State) -> Change:
         users = self._users()
-        writer = Writer(self.labels, users, grouped=self.grouped)
+        bare = frozenset(first.unpriced) | frozenset(last.unpriced)
+        writer = Writer(self.labels, users, grouped=self.grouped, bare=bare)
         for leg in self.legs:
             writer.leg(leg)
         delta = minus(last.total, first.total)
@@ -655,8 +659,8 @@ def _sum_of(state: State, deployment: str, *, alone: bool) -> Decimal:
     out = []
     for address, usd in state.costs.items():
         resource = state.resources.get(address)
-        if resource is None and "#" in address:
-            resource = state.resources.get(address.partition("#")[0])
+        if "#" in address and (resource is None or resource.deployment is None):
+            resource = state.resources.get(address.partition("#")[0])  # a part, such as its nodes
         if resource is not None and resource.deployment == deployment:
             out.append(usd)
     return total(out)

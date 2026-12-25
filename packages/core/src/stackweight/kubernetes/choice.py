@@ -262,6 +262,7 @@ def with_cluster_choice(
                 type=CHOICE_TYPE,
                 name="cluster",
                 attributes=attributes,
+                deployment=objects[0].deployment,
             )
         )
         unknowns += [

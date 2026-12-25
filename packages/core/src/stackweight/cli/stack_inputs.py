@@ -148,6 +148,7 @@ def load_system(
     flags: SystemFlags,
     *,
     missing_ok: bool = False,
+    tell_copies: bool = True,
 ) -> ParsedStack:
     """Read every deployment of a system and put them together.
 
@@ -157,6 +158,7 @@ def load_system(
         parse_flags_given: Whether the user gave parse options.
         flags: The other deployments, and which ones are copies.
         missing_ok: A copy that is not there is no error: another version may have it.
+        tell_copies: Say which deployments look like copies.
 
     Raises:
         InputFailure: When one cannot be read, or a copy names no deployment.
@@ -182,7 +184,7 @@ def load_system(
             raise InputFailure(f"--copy {name}: no deployment has that name (there are: {known})")
     if names and all(d.role == "copy" for d in stack.deployments):
         raise InputFailure("every deployment is a copy, so there is no live system to price")
-    for found in suggest_copies(stack, settings):
+    for found in suggest_copies(stack, settings) if tell_copies else ():
         typer.echo(
             f"note: {found.name} counts as part of the live system. {found.reason}. If it is a "
             f"test copy, add --copy {found.name}",

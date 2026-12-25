@@ -3557,6 +3557,198 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/scans/preview": {
+      "post": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Work out a push without saving it",
+        "description": "Return what a system would cost and hold under the project's prices and settings.\n\nNothing is saved. An agent key needs the ``results.read`` scope.",
+        "operationId": "preview_api_v1_projects__project_id__scans_preview_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "change",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Also work out why it differs from the scan before.",
+              "default": false,
+              "title": "Change"
+            },
+            "description": "Also work out why it differs from the scan before."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The payload is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many comparisons this hour",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "Gzip-compressed JSON, as a push in bundle format 2. Of its fields, `stack`, `load_yaml`, `branch` and `parent` are used.",
+          "content": {
+            "application/gzip": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scans/{scan_id}/content": {
+      "get": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Get what a scan holds",
+        "description": "Return a scan's parsed stack and load definition, for ``stackweight pull``.\n\nThere is no code in it. An agent key needs the ``results.read`` scope.",
+        "operationId": "content_api_v1_scans__scan_id__content_get",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanContentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/device": {
       "post": {
         "tags": [
@@ -14488,6 +14680,61 @@
         "title": "CoverageOut",
         "description": "What one snapshot holds, by service and by region."
       },
+      "Crossing": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "source_cloud": {
+            "$ref": "#/components/schemas/ProviderName"
+          },
+          "target_cloud": {
+            "$ref": "#/components/schemas/ProviderName"
+          },
+          "gb_per_month": {
+            "type": "number",
+            "title": "Gb Per Month"
+          },
+          "adds_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adds Ms"
+          },
+          "usd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "target",
+          "source_cloud",
+          "target_cloud",
+          "gb_per_month",
+          "adds_ms",
+          "usd"
+        ],
+        "title": "Crossing",
+        "description": "Data one deployment sends another on a different cloud."
+      },
       "DefinitionSetCreateIn": {
         "properties": {
           "name": {
@@ -15003,6 +15250,88 @@
         ],
         "title": "DeploymentChange",
         "description": "One deployment of the system on both sides."
+      },
+      "DeploymentFigures": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "usd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unpriced": {
+            "type": "integer",
+            "title": "Unpriced",
+            "default": 0
+          },
+          "loaded": {
+            "type": "boolean",
+            "title": "Loaded",
+            "default": false
+          },
+          "used": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "usd"
+        ],
+        "title": "DeploymentFigures",
+        "description": "One deployment of the live system.\n\nAttributes:\n    name: The deployment.\n    usd: What it costs a month; ``None`` when nothing in it has a price.\n    unpriced: How many of its resources have a part without a price.\n    loaded: Whether the load definition reaches it.\n    used: Share of its fullest limit at the peak."
+      },
+      "DeploymentLink": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "attribute": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribute"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "target",
+          "reason"
+        ],
+        "title": "DeploymentLink",
+        "description": "One deployment using something another one declares.\n\nAttributes:\n    source: The resource that uses it.\n    target: The resource it uses, in another deployment.\n    attribute: The setting that names it.\n    reason: How the two were joined, such as \"output queue_url\" or \"both name the queue\n        shop-events\"."
       },
       "DeploymentName": {
         "type": "string",
@@ -16533,6 +16862,107 @@
         "title": "FigureSource",
         "description": "Where a capacity figure comes from: a benchmark entry, or a limit someone wrote down.\n\nAttributes:\n    title: The document or run, such as a page title or ``pgbench run on 2026-12-19``.\n    url: The document's address, when it has one.\n    retrieved: When the figure was read or measured; None for a limit in the definitions."
       },
+      "Figures": {
+        "properties": {
+          "total_usd": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "holds_users": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holds Users"
+          },
+          "needs_users": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs Users"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Limit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unsized": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unsized",
+            "default": []
+          },
+          "unpriced": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unpriced",
+            "default": []
+          },
+          "partly_priced": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Partly Priced",
+            "default": []
+          },
+          "without_prices": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderName"
+            },
+            "type": "array",
+            "title": "Without Prices",
+            "default": []
+          },
+          "with_prices": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderName"
+            },
+            "type": "array",
+            "title": "With Prices",
+            "default": []
+          },
+          "deployments": {
+            "items": {
+              "$ref": "#/components/schemas/DeploymentFigures"
+            },
+            "type": "array",
+            "title": "Deployments",
+            "default": []
+          },
+          "crossings": {
+            "items": {
+              "$ref": "#/components/schemas/Crossing"
+            },
+            "type": "array",
+            "title": "Crossings",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_usd"
+        ],
+        "title": "Figures",
+        "description": "The total, what it holds, and what is missing from both.\n\nAttributes:\n    total_usd: The monthly total of the live system.\n    holds_users: Users it holds before its first limit is reached; ``None`` also when\n        ``unsized`` names a server.\n    needs_users: Users the load definition asks for.\n    first: The limit that is reached first.\n    unsized: Short names of the servers that do some of the work and whose size is not known.\n    unpriced: Short names of what has no price at all.\n    partly_priced: Short names of what has a part without a price.\n    without_prices: Clouds in the system with no price list at all.\n    with_prices: Clouds in the system with one.\n    deployments: Each live deployment, in order.\n    crossings: What goes from one cloud to another, the most first."
+      },
       "Finding": {
         "properties": {
           "code": {
@@ -17800,6 +18230,36 @@
         "type": "object",
         "title": "InstanceUserUpdateIn",
         "description": "Changes to a user. Fields left out keep their value."
+      },
+      "InventoryStats": {
+        "properties": {
+          "files_total": {
+            "type": "integer",
+            "title": "Files Total"
+          },
+          "files_parsed": {
+            "type": "integer",
+            "title": "Files Parsed"
+          },
+          "files_skipped": {
+            "type": "integer",
+            "title": "Files Skipped"
+          },
+          "config_tasks": {
+            "type": "integer",
+            "title": "Config Tasks",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "files_total",
+          "files_parsed",
+          "files_skipped"
+        ],
+        "title": "InventoryStats",
+        "description": "File counts for the scanned stack."
       },
       "InviteCreatedOut": {
         "properties": {
@@ -20303,6 +20763,39 @@
           "unknown"
         ]
       },
+      "Overlap": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "others": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Others"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "decided": {
+            "type": "boolean",
+            "title": "Decided",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "others",
+          "reason"
+        ],
+        "title": "Overlap",
+        "description": "The same real thing declared by two deployments. It is counted once, for its owner.\n\nAttributes:\n    address: The resource that counts.\n    others: The same thing, as other deployments declare it.\n    reason: How it was recognised, such as \"both are the bucket shop-media\".\n    decided: Whether a person chose the owner; otherwise the first deployment has it."
+      },
       "OverlapChoice": {
         "properties": {
           "deployment": {
@@ -20396,6 +20889,122 @@
           "type": "number"
         },
         "type": "object"
+      },
+      "ParsedStack": {
+        "properties": {
+          "schema_version": {
+            "$ref": "#/components/schemas/SchemaVersion"
+          },
+          "tool_version": {
+            "type": "string",
+            "title": "Tool Version"
+          },
+          "stack_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Framework"
+              },
+              {
+                "type": "string",
+                "const": "mixed"
+              }
+            ],
+            "title": "Stack Kind"
+          },
+          "frameworks": {
+            "items": {
+              "$ref": "#/components/schemas/Framework"
+            },
+            "type": "array",
+            "title": "Frameworks"
+          },
+          "deployments": {
+            "items": {
+              "$ref": "#/components/schemas/Deployment"
+            },
+            "type": "array",
+            "title": "Deployments"
+          },
+          "overlaps": {
+            "items": {
+              "$ref": "#/components/schemas/Overlap"
+            },
+            "type": "array",
+            "title": "Overlaps"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/DeploymentLink"
+            },
+            "type": "array",
+            "title": "Links"
+          },
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/StackOutput"
+            },
+            "type": "array",
+            "title": "Outputs"
+          },
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/StateStore"
+            },
+            "type": "array",
+            "title": "States"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "resources": {
+            "items": {
+              "$ref": "#/components/schemas/Resource-Output"
+            },
+            "type": "array",
+            "title": "Resources"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/Edge"
+            },
+            "type": "array",
+            "title": "Edges"
+          },
+          "unknowns": {
+            "items": {
+              "$ref": "#/components/schemas/UnknownRecord"
+            },
+            "type": "array",
+            "title": "Unknowns"
+          },
+          "inventory": {
+            "$ref": "#/components/schemas/InventoryStats"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/StackWarning"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema_version",
+          "tool_version",
+          "stack_kind",
+          "created_at",
+          "resources",
+          "edges",
+          "unknowns",
+          "inventory",
+          "warnings"
+        ],
+        "title": "ParsedStack",
+        "description": "The canonical graph of one stack: resources, edges, unknowns and warnings.\n\n``stack_kind`` is the framework, or ``mixed`` for more than one; ``frameworks`` names them\nall. A document of schema version 1.0 has no ``frameworks``. ``links`` are the uses one\ndeployment makes of another; ``outputs`` and ``states`` are what they were found with."
       },
       "PasswordChangeIn": {
         "properties": {
@@ -20965,6 +21574,41 @@
         ],
         "title": "PoolSeries",
         "description": "The instances of one group over time.\n\nAttributes:\n    address: The resource, or the group it stands for.\n    scales_by: The rule that changes the count, or None when nothing does.\n    serving: Instances that serve requests.\n    paid: Instances paid for, those still starting included.\n    hosts: Machines behind its containers.\n    in_use: Share of the workers, or of the runs allowed at once, that are taken.\n    waiting: Events waiting, for work from a queue.\n    oldest_s: How long the oldest of them waits.\n    cold_share: Share of requests that start a new environment.\n    changes: Times at which the wanted count changed: ``[time, before, after, metric]``."
+      },
+      "PreviewOut": {
+        "properties": {
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Figures"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "$ref": "#/components/schemas/Figures"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Change"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "before",
+          "after",
+          "change"
+        ],
+        "title": "PreviewOut",
+        "description": "The figures of a push that is not saved, beside those of the scan it would follow."
       },
       "PriceRowOut": {
         "properties": {
@@ -22750,6 +23394,31 @@
           "bisection"
         ]
       },
+      "ScanContentOut": {
+        "properties": {
+          "stack": {
+            "$ref": "#/components/schemas/ParsedStack"
+          },
+          "load_yaml": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load Yaml"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stack",
+          "load_yaml"
+        ],
+        "title": "ScanContentOut",
+        "description": "What a scan holds, as the agent that pushed it sent it."
+      },
       "ScanCounts": {
         "properties": {
           "added": {
@@ -23646,6 +24315,13 @@
         "title": "ScheduleOut",
         "description": "When the scheduler next downloads prices."
       },
+      "SchemaVersion": {
+        "type": "string",
+        "enum": [
+          "1.0",
+          "1.1"
+        ]
+      },
       "Seconds-Input": {
         "anyOf": [
           {
@@ -24401,6 +25077,50 @@
         "title": "SourceRef",
         "description": "Where a benchmark entry comes from; it always says when the figure was read.\n\n``url`` is required for every method but ``user_measured``."
       },
+      "StackOutput": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Targets"
+          },
+          "deployment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "StackOutput",
+        "description": "A value one root offers to others: a Terraform output or a CloudFormation export.\n\nAttributes:\n    name: The output's name, or the export's.\n    value: Its text when it is known, or as written (``${aws_sqs_queue.events.url}``).\n    targets: The resources it is read from.\n    deployment: The deployment that offers it, when the stack has several."
+      },
       "StackWarning": {
         "properties": {
           "code": {
@@ -24430,6 +25150,50 @@
         ],
         "title": "StackWarning",
         "description": "A problem that did not stop the parse, such as a syntax error in one file."
+      },
+      "StateStore": {
+        "properties": {
+          "store": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store"
+          },
+          "read_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read By"
+          },
+          "deployment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "store"
+        ],
+        "title": "StateStore",
+        "description": "Where a Terraform root keeps its state, or the state of another root it reads.\n\nAttributes:\n    store: The place, such as ``s3:tf-state/infra.tfstate``; ``None`` when the code does\n        not say. Only names are kept, never credentials.\n    read_by: The data source that reads it; ``None`` for the root's own state.\n    deployment: The deployment, when the stack has several."
       },
       "Step": {
         "properties": {

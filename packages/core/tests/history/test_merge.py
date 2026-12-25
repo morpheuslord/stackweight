@@ -94,3 +94,14 @@ def test_roles_come_along() -> None:
     assert result.stack is not None
     assert [d.role for d in result.stack.deployments] == ["live", "copy"]
     assert len(live_stack(result.stack).resources) == len(shop().resources)
+
+
+def test_a_second_deployment_does_not_change_the_first() -> None:
+    """Resources only say which deployment they are in once there are two: that is no edit."""
+    alone = system(shop())
+    ours = system(changed(shop(), "aws_db_instance.primary", multi_az=False))
+    theirs = system(shop(), ("photos", small("photos")))
+    result = merge_systems(MergeSide(alone), MergeSide(ours), MergeSide(theirs), at=AT)
+    assert result.conflicts == []
+    assert result.taken["base"] == "ours"
+    assert result.taken["photos"] == "theirs"

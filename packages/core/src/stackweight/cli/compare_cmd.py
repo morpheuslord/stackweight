@@ -4,7 +4,8 @@ Each side is a directory, a zip archive or a ParsedStack JSON file. Both are pri
 same price files unless the later side has its own, so the difference is what the edits cost.
 The Markdown is short enough for a comment on a pull request.
 
-Exit codes: 0 on success, 1 when an input cannot be used, 2 for a usage error.
+Exit codes: 0 on success, 1 when an input cannot be used, 2 for a usage error, 5 when a
+``--fail-if`` limit is passed.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ import typer
 
 from stackweight.cli.compare_table import render_change
 from stackweight.cli.evaluate_cmd import read_benchmarks, read_definitions, read_scenario
+from stackweight.cli.gate import FailIf, end_if_broken, figures_of, parse_gates
 from stackweight.cli.parse_cmd import ExtraVars, VarFiles, Vars, Workspace, parse_options
 from stackweight.cli.progress_line import ProgressLine, Quiet
 from stackweight.cli.stack_inputs import (
@@ -141,12 +143,14 @@ def compare_cmd(
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
     copy: CopyNames = None,
+    fail_if: FailIf = None,
     quiet: Quiet = False,
 ) -> None:
     """Show what changed between two versions of a system, and why its cost and load moved."""
     options = parse_options(var_file, var, workspace, extra_var)
     flags_given = bool(var_file or var or extra_var) or workspace != "default"
     try:
+        gates = parse_gates(fail_if)
         shipped = load_catalog(catalog)
         library = read_benchmarks(benchmarks)
         looked_at = read_scenario(scenario, None)
@@ -171,8 +175,9 @@ def compare_cmd(
             )
     except (InputFailure, StackweightError) as exc:
         typer.echo(f"error: {exc}", err=True)
-        raise typer.Exit(code=EXIT_ERROR) from None
+        raise typer.Exit(code=getattr(exc, "exit_code", EXIT_ERROR)) from None
     write_output(_render(change, output_format, title), out, headline(change))
+    end_if_broken(gates, figures_of(change))
 
 
 def _render(change: Change, output_format: CompareFormat, title: str) -> str:

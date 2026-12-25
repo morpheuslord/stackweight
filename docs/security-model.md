@@ -161,6 +161,35 @@ Keys are hashed before they reach Redis, so emails and addresses are not stored 
   moment. A disabled account's keys stop at their next request. Changing a password does not revoke
   them; revoke the key of a machine you lost.
 
+### Keys on your machine
+
+- `stackweight login` keeps the key in the operating system's keyring. Without a keyring it uses a file
+  only when you say so. That file is made with mode 0600, and refused when others can read it.
+- A key is never printed or logged, and never written to `.stackweight` or to `servers.json`, which holds
+  whose key it is, when it ends and how to reach the server.
+- A project's files name its server, and a pull request can change them. So a key from the environment goes
+  only to the server in `STACKWEIGHT_AGENT_URL` or to one this machine signed in to, and a key of the
+  keyring only to the server it was made for. Redirects are not followed.
+- The server is reached over HTTPS. Plain HTTP is allowed only to this machine itself.
+- A sign-in sends the machine's host name, or what `--name` says, so that you can tell your terminals apart.
+- A terminal's key can push scans, read results and change branches and tags. It cannot change a project's
+  settings, members or keys.
+
+### What leaves your machine
+
+- `stackweight scan` in a connected project sends the parsed system and the load definition, and gets a price back. The
+  server works it out and stores nothing. `push` sends the same, with your message, and it is kept. `--offline` sends
+  nothing.
+- The parsed system has the resources, their settings, their links, and file names with line numbers. It has no code,
+  comments, variable files or state files.
+- Passwords, private keys, tokens and API keys are [hidden](reference/parsed-stack.md#what-is-hidden) while the code is
+  read, before anything is stored or sent, also on the machine itself. They are hidden once more as a push or a
+  comparison leaves, and in what `pull` brings from a server with older scans. A secret under an ordinary name
+  can't be told from other text. Keep secrets out of the code.
+- `--with-code` sends the code files as well, only when a maintainer allowed it. Value files, state files, `.env` files
+  and vaults stay, and so does every file with a password, key or token written in it. The push names those.
+- `.stackweight/history` holds the same parsed systems and ignores itself in git. It never holds a key.
+
 ### Access control
 
 - Permissions, not role names, are checked in the service layer. The role table is tested

@@ -1,7 +1,8 @@
 """The hosts an application's settings name, without anything else of the settings.
 
 Only the host, port, scheme and the variable's name are kept: never a path, a user, a
-password or the rest of a value.
+password or the rest of a value. One exception is the name of an SQS queue, which its address
+has in the path.
 """
 
 from __future__ import annotations
@@ -36,6 +37,10 @@ _HOST_KEY: Final = re.compile(
 _NOT_HOSTS: Final = frozenset({"localhost", "true", "false", "none", "null", "http", "https"})
 _IPV4: Final = re.compile(r"[0-9]{1,3}(?:\.[0-9]{1,3}){3}")
 _TIME: Final = re.compile(r"[0-9]+")
+_QUEUE: Final = re.compile(
+    r"https?://(sqs\.[a-z0-9-]+\.amazonaws\.com(?:\.cn)?)/(?:\d{12}/)?([A-Za-z0-9_-]{1,80}(?:\.fifo)?)",
+    re.I,
+)
 
 
 def _useful(host: str) -> bool:
@@ -62,10 +67,15 @@ def hosts_in(settings: Iterable[tuple[str, str]]) -> list[JSONValue]:
 
     Returns:
         ``{name, value}`` once per name and host, in order, at most :data:`MAX_HOSTS`; the
-        value is ``scheme://host:port`` with the parts the setting gives.
+        value is ``scheme://host:port`` with the parts the setting gives. The address of an SQS
+        queue keeps the queue's name, since every queue of a region has the same host; nothing
+        else of a path is kept.
     """
     found: dict[tuple[str, str], tuple[str | None, int | None]] = {}
+    queues: dict[tuple[str, str], str] = {}
     for name, text in settings:
+        for match in _QUEUE.finditer(text[:_MAX_TEXT]):
+            queues[(name, match[1].lower())] = match[2]
         for raw, scheme, port in _found(name, text[:_MAX_TEXT]):
             host = raw.lower()
             if not _useful(host):
@@ -74,19 +84,26 @@ def hosts_in(settings: Iterable[tuple[str, str]]) -> list[JSONValue]:
             fits = port if port is not None and 0 < port < 65_536 else None
             found[(name, host)] = (old[0] or scheme, old[1] or fits)
             if len(found) >= MAX_HOSTS:
-                return _entries(found)
-    return _entries(found)
+                return _entries(found, queues)
+    return _entries(found, queues)
 
 
 def _entries(
     found: Mapping[tuple[str, str], tuple[str | None, int | None]],
+    queues: Mapping[tuple[str, str], str],
 ) -> list[JSONValue]:
     return [
-        {"name": name, "value": f"{scheme}://" * bool(scheme) + host + f":{port}" * bool(port)}
+        {
+            "name": name,
+            "value": f"{scheme}://" * bool(scheme)
+            + host
+            + f":{port}" * bool(port)
+            + (f"/{queues[name, host]}" if (name, host) in queues else ""),
+        }
         for (name, host), (scheme, port) in found.items()
     ]
 
 
 def host_of(value: str) -> str:
     """Return the host of a value written by :func:`hosts_in`."""
-    return value.rpartition("://")[2].partition(":")[0]
+    return value.rpartition("://")[2].partition("/")[0].partition(":")[0]

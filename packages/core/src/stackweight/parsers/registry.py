@@ -39,7 +39,7 @@ from stackweight.hiding.stack import without_secrets
 from stackweight.history.system import SystemSettings, with_roots
 from stackweight.ingest.archive import ExtractionResult
 from stackweight.ingest.inventory import StackInventory, detect_stack
-from stackweight.kubernetes.choice import with_cluster_choice
+from stackweight.kubernetes.choice import ClusterChoice, with_cluster_choice
 from stackweight.kubernetes.repeats import repeated_workloads
 from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import (
@@ -97,6 +97,20 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+def _cluster_choices(
+    inventory: StackInventory, options: ParseOptions
+) -> Mapping[str, ClusterChoice]:
+    """Return what was said about clusters, also when there is one folder of objects.
+
+    Addresses then have no folder in front, so what is said for the folder is for all of them.
+    """
+    given = options.clusters
+    roots = [r.as_posix() for r in inventory.roots.get("kubernetes", ())]
+    if len(roots) == 1 and roots[0] in given and "" not in given:
+        return {**given, "": given[roots[0]]}
+    return given
+
+
 class StackParser:
     """Parses a stack directory with the parser for each root it finds and merges them."""
 
@@ -141,6 +155,7 @@ class StackParser:
         *,
         allow_external_var_files: bool = False,
         inventory: StackInventory | None = None,
+        settings: SystemSettings | None = None,
     ) -> ParsedStack:
         """Parse every root of every framework under ``root`` into one ``ParsedStack``.
 
@@ -151,6 +166,7 @@ class StackParser:
             allow_external_var_files: Accept absolute variable files outside ``root``. Only
                 set this for files a person named directly, never for uploaded options.
             inventory: What to parse, when it is already known; else ``root`` is searched.
+            settings: What people decided about the deployments, such as their names.
 
         Returns:
             The merged stack.
@@ -192,8 +208,8 @@ class StackParser:
         repeats = repeated_workloads(merged.resources)
         if repeats:
             merged = merged.model_copy(update={"warnings": [*merged.warnings, *repeats]})
-        merged = with_roots(merged, inventory.roots, SystemSettings())
-        return with_cluster_choice(merged, options.clusters)
+        merged = with_roots(merged, inventory.roots, settings or SystemSettings())
+        return with_cluster_choice(merged, _cluster_choices(inventory, options))
 
     def _ansible_parts(
         self,
@@ -259,10 +275,15 @@ def parse_stack(
     *,
     allow_external_var_files: bool = False,
     inventory: StackInventory | None = None,
+    settings: SystemSettings | None = None,
 ) -> ParsedStack:
     """Parse ``root`` with the default parsers. See :meth:`StackParser.parse`."""
     return StackParser().parse(
-        root, options, allow_external_var_files=allow_external_var_files, inventory=inventory
+        root,
+        options,
+        allow_external_var_files=allow_external_var_files,
+        inventory=inventory,
+        settings=settings,
     )
 
 

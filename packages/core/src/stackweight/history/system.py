@@ -598,6 +598,13 @@ def _platform(d: Deployment, stack: ParsedStack, settings: SystemSettings) -> Pl
     given = settings.clusters.get(d.name)
     if given in ("eks", "aks", "gke", "self_managed"):
         return given  # type: ignore[return-value]  # one of the four just compared
+    if given is None:
+        for r in stack.resources:  # what --cluster or a load file says, where no code does
+            if r.type == "kubernetes_cluster" and r.deployment in (d.name, None):
+                said = r.attributes.get("service")
+                kind = str(said.value).replace("-", "_") if said is not None else ""
+                if kind in ("eks", "aks", "gke", "self_managed"):
+                    return kind  # type: ignore[return-value]  # one of the four just compared
     clusters = {
         r.address: _CLUSTERS[r.type]
         for r in stack.resources

@@ -11,6 +11,8 @@ from typer.testing import CliRunner
 
 from stackweight.cli.app import app
 from stackweight.cli.parse_cmd import parse_clusters
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.registry import parse_stack
 
 _COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -57,3 +59,15 @@ def test_each_directory_can_have_its_own_cluster() -> None:
     )
     assert {k: v.cloud for k, v in found.items()} == {"": "aws", "overlays/prod": "gcp", "x": None}
     assert found["x"].cluster == "module.a.b:c"
+
+
+def test_the_only_folder_of_objects_can_be_named(tmp_path: Path) -> None:
+    (tmp_path / "k8s").mkdir()
+    (tmp_path / "k8s" / "web.yaml").write_text(
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: web}\nspec:\n  template:\n"
+        "    spec:\n      containers: [{name: web, image: web, resources: {requests: {cpu: 1}}}]\n"
+    )
+    options = ParseOptions(clusters=parse_clusters(["k8s:service=gke,region=europe-west1"]))
+    cluster = parse_stack(tmp_path, options).resource("kubernetes.kubernetes_cluster.cluster")
+    assert cluster.attributes["service"].value == "gke"
+    assert cluster.attributes["region"].value == "europe-west1"

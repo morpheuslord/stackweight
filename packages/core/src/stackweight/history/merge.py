@@ -110,7 +110,16 @@ def _content(side: MergeSide | None, name: str) -> str | None:
     # A deployment's addresses change when another of its framework joins the system.
     stack = unprefixed(deployment_stack(side.stack, name), found)
     plain = found.model_copy(update={"kept_from": None, "platform": None, "providers": []})
-    return stack_id(stack.model_copy(update={"deployments": [plain], "warnings": []}))
+    # Its resources only say which deployment they are in while there are several.
+    unsaid: dict[str, object] = {
+        name: [item.model_copy(update={"deployment": None}) for item in items]
+        for name, items in (
+            ("resources", stack.resources),
+            ("outputs", stack.outputs),
+            ("states", stack.states),
+        )
+    }
+    return stack_id(stack.model_copy(update={**unsaid, "deployments": [plain], "warnings": []}))
 
 
 def _what(before: str | None, now: str | None) -> Literal["added", "changed", "removed"]:

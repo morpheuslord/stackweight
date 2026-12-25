@@ -183,20 +183,63 @@ stackweight compare before after --prices aws.jsonl.gz --format json | jq -r .de
 ```
 
 The exit code is 0 when the comparison worked, whatever it says, and 1 when something could not be
-read. So to stop a pipeline above an amount, test the figure, here 200 dollars a month:
+read. To stop a build, give limits:
 
-```sh
-stackweight compare before after --prices aws.jsonl.gz --load load.yaml --format json --out change.json
-jq -e '(.delta_usd | tonumber) <= 200' change.json
+```console
+$ uv run stackweight compare $SHOP after --prices aws.jsonl.gz --prices azure.jsonl.gz \
+    --load $SHOP/load.yaml --copy staging --format markdown --out change.md --quiet \
+    --fail-if "cost>+3%" --fail-if "users<1000"
+wrote change.md: $211 a month more ($4,633 to $4,844, 5%)
+note: the cost leaves out what has no price: photos, shop-primary, api-1, api-2, api-3 ...
+limit passed: cost>+3%: $4,633 to $4,844, +4.6%
 ```
 
-`jq -e` ends with exit code 1 when the answer is `false`. To stop a change that the load would break, use
-[`stackweight load --check`](load.md#in-a-pipeline).
+The exit code is then 5, and the comment is still written. This is how a limit is put:
 
-All options are in the [command-line reference](../reference/cli.md#stackweight-compare).
+| Limit | The build fails when |
+| --- | --- |
+| `cost>+10%` | The month costs over 10% more than before |
+| `cost>+50` | It costs over $50 more than before |
+| `cost>2500` | It costs over $2,500 in all |
+| `users<1000` | It holds fewer than 1,000 users |
+| `users<-5%` | It holds over 5% fewer users than before |
+
+A sign makes it a change; without one it is the figure itself. A figure that can't be worked out fails its
+limit, so a build never passes because the prices or the load are missing. All options are in the [command-line reference](../reference/cli.md#stackweight-compare).
+
+## In a build, with a project
+
+When the folder is a [project](agent.md), you don't need two copies of the code. `scan` compares the files of
+the pull request with the newest scan. `--ci` never asks anything and prints JSON:
+
+```console
+$ stackweight scan --ci --markdown change.md --fail-if "cost>+1%" > scan.json
+note: the cost leaves out what has no price: photos, api-1, api-2, api-3, resize ...
+limit passed: cost>+1%: $4,633 to $4,709, +1.6%
+$ echo $?
+5
+$ jq .limits_passed scan.json
+[
+  "cost>+1%: $4,633 to $4,709, +1.6%"
+]
+```
+
+`change.md` is the same comment as above, ready to post on the pull request. It is written in any case, also when a
+limit is passed or a file can't be read.
+
+On the main branch, `stackweight push --ci` records the scan. It takes the same options. When a limit is
+passed, nothing is recorded.
+
+Give the job `STACKWEIGHT_AGENT_URL` and `STACKWEIGHT_AGENT_KEY`, as [Sign in from a
+terminal](sign-in.md#in-ci) explains. The key needs **Read results**: without it there is nothing to compare
+with, and a limit fails instead of passing by mistake. A job starts without the history, so the command gets the
+newest scan by itself.
+
+To stop a change that the load would break at any hour of a day, use
+[`stackweight load --check`](load.md#in-a-pipeline).
 
 ## Next
 
-- [In a pipeline](load.md#in-a-pipeline): run this for every pull request
+- [Scan from your terminal](agent.md): keep every version, and compare any two
 - [See what changed between scans](history.md): the same comparison for every scan in the web app
 - [Several deployments, one system](deployments.md)

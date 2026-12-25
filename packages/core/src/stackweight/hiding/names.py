@@ -33,6 +33,7 @@ _ABOUT: Final = frozenset(
     | {"selector", "description", "validity", "period", "window", "duration", "lifetime", "age"}
     | {"reuse", "status", "tags", "location", "source", "kind", "optional", "parameter", "engine"}
     | {"namespace", "schedule", "spec", "resource", "resources", "action", "actions", "group"}
+    | {"pattern"}
 )
 """Last words of a name that is about a secret, or that never holds one."""
 _SETTING: Final = frozenset(
@@ -50,6 +51,8 @@ _SCRIPT: Final = re.compile(
     r"^(?:user_data(?:_base_?64)?|custom_data|(?:metadata_)?(?:\w+_)?(?:startup|shutdown)_script"
     r"(?:_\w+)?|sysprep_\w+|inline_code|zip_file|command_to_execute|script)$"
 )
+_TOKEN_ADDRESS: Final = re.compile(r"(?:^|_)tokens?_(?:url|uri|endpoint)$")
+"""Where a program asks for tokens: an address, and part of what the system reaches."""
 _NUMBER: Final = re.compile(r"passw|passcode|passphrase|(?:^|_)(?:pin|pwd|otp|pass)$")
 
 
@@ -64,7 +67,10 @@ def is_secret_name(name: str) -> bool:
     words = _words(name) if ":" not in name else ()  # IAM condition keys have a colon
     if not words or words[0] in _SWITCH or words[-1] in _ABOUT:
         return False
-    return _PART.search("_".join(words)) is not None
+    joined = "_".join(words)
+    if _TOKEN_ADDRESS.search(joined) and not {"webhook", "sas"}.intersection(words):
+        return False
+    return _PART.search(joined) is not None
 
 
 @functools.lru_cache(maxsize=16_384)
