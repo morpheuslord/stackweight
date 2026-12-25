@@ -1,0 +1,62 @@
+# Load definitions for the azure_web stack in Terraform, Bicep and ARM JSON: a web page served
+# by a scale set behind a load balancer, with its data in PostgreSQL and its images in a
+# storage account. Test data: the figures describe a small site, not a measured one. Targets
+# are selected by type, so the same file fits every version of the stack.
+version: 1
+
+drivers:
+  daily_active_users: {kind: count, value: 8000, unit: users}
+  page_views_per_user: {kind: rate, value: 12, per: daily_active_users, every: day}
+  uploads_per_user: {kind: rate, value: 0.1, per: daily_active_users, every: day}
+  peak_factor: {kind: count, value: 3}
+
+actions:
+  page_view:
+    description: One page, its rows and three images.
+    rate: "drivers.page_views_per_user * drivers.daily_active_users"
+    ops:
+      api_request: 1
+      bytes_in: 2KB
+      bytes_out: 40KB
+      db_read: 4
+      object_get: 3
+      cpu_ms: 25ms
+      db_connection: 1
+    latency_ms: 60ms
+  upload_image:
+    description: A photo that is kept in the storage account.
+    rate: "drivers.uploads_per_user * drivers.daily_active_users"
+    ops:
+      api_request: 1
+      bytes_in: 1500KB
+      bytes_stored: 1500KB
+      object_put: 1
+      db_write: 1
+      cpu_ms: 120ms
+      db_connection: 1
+    latency_ms: 700ms
+
+relations:
+  - op: api_request
+    to: {type: azurerm_lb}
+    then: {to: {type: azurerm_linux_virtual_machine_scale_set}}
+  - op: bytes_in
+    to: {type: azurerm_lb}
+    then: {to: {type: azurerm_linux_virtual_machine_scale_set}}
+  - op: bytes_out
+    to: {type: azurerm_lb}
+    then: {to: {type: azurerm_linux_virtual_machine_scale_set}}
+  - op: cpu_ms
+    to: {type: azurerm_linux_virtual_machine_scale_set}
+  - op: db_read
+    to: {type: azurerm_postgresql_flexible_server}
+  - op: db_write
+    to: {type: azurerm_postgresql_flexible_server}
+  - op: db_connection
+    to: {type: azurerm_postgresql_flexible_server}
+  - op: object_get
+    to: {type: azurerm_storage_account}
+  - op: object_put
+    to: {type: azurerm_storage_account}
+  - op: bytes_stored
+    to: {type: azurerm_storage_account}

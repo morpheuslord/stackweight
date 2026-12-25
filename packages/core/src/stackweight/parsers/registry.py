@@ -165,8 +165,8 @@ class StackParser:
         parts.extend(self._ansible_parts(base, inventory, options, warnings))
         for framework, roots in inventory.roots.items():
             if framework not in ("terraform", "ansible"):
-                kept = _inside_options(base, options, allow_external_var_files, warnings)
-                parts.extend(self._framework_parts(framework, base, roots, kept))
+                own = _framework_options(base, roots, options, allow_external_var_files, warnings)
+                parts.extend(self._framework_parts(framework, base, roots, own))
         return _merge(inventory, parts, warnings, created_at)
 
     def _ansible_parts(
@@ -284,19 +284,39 @@ def _terraform_options(
     return options.model_copy(update={"var_files": kept})
 
 
-def _inside_options(
-    base: Path, options: ParseOptions, allow_external: bool, warnings: list[StackWarning]
+def _framework_options(
+    base: Path,
+    roots: list[Path],
+    options: ParseOptions,
+    allow_external: bool,
+    warnings: list[StackWarning],
 ) -> ParseOptions:
-    """Drop variable files outside the stack, unless a person named them directly."""
-    if allow_external:
-        return options
+    """Keep the variable files the other frameworks may read, looked up from any root.
+
+    Terraform's own files (``.tfvars``) are left to Terraform.
+    """
+    folders = [d if (d := base / r).is_dir() else d.parent for r in roots]
     kept: list[Path] = []
     for given in options.var_files:
-        if given.is_absolute() and not given.resolve().is_relative_to(base):
-            message = f"variable file {given.as_posix()} is outside the stack; not used"
-            warnings.append(StackWarning(code="var_file_outside_stack", message=message))
+        if given.name.endswith((".tfvars", ".tfvars.json")):
+            continue
+        if given.is_absolute():
+            found = [given.resolve()]
         else:
-            kept.append(given)
+            found = [(f / given).resolve() for f in dict.fromkeys([*folders, base])]
+        inside = [
+            f for f in found if f.is_relative_to(base) or (given.is_absolute() and allow_external)
+        ]
+        existing = next((f for f in inside if f.is_file()), None)
+        if existing is not None:
+            kept.append(existing)
+            continue
+        code, what = (
+            ("var_file_missing", "was not found")
+            if inside
+            else ("var_file_outside_stack", "is outside the stack; not used")
+        )
+        warnings.append(StackWarning(code=code, message=f"variable file {given.as_posix()} {what}"))
     return options.model_copy(update={"var_files": kept})
 
 

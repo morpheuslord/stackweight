@@ -57,6 +57,9 @@ types:
           elastic_instance_minimum: properties.siteConfig.minimumElasticInstanceCount
           vnet_route_all_enabled: properties.siteConfig.vnetRouteAllEnabled
           worker_count: properties.siteConfig.numberOfWorkers
+          ip_restriction:
+            each: properties.siteConfig.ipSecurityRestrictions
+            object: {name: name, ip_address: ipAddress, action: action, priority: priority}
     placement: {subnet: [properties.virtualNetworkSubnetId]}
   Microsoft.Web/sites/slots:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.web/sites/slots

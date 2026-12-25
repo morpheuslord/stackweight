@@ -26,6 +26,7 @@ types:
         object:
           default_action: properties.networkAcls.defaultAction
           bypass: properties.networkAcls.bypass
+          ip_rules: properties.networkAcls.ipRules.*.value
           virtual_network_subnet_ids: properties.networkAcls.virtualNetworkRules.*.id
       access_policy: {each: properties.accessPolicies, object: {object_id: objectId, secret_permissions: permissions.secrets, key_permissions: permissions.keys, certificate_permissions: permissions.certificates}}
   Microsoft.KeyVault/vaults/secrets:

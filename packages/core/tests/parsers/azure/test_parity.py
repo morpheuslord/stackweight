@@ -3,7 +3,7 @@
 Each stack below is written in Terraform and in Bicep, and three of them in ARM JSON too.
 Every version must give the same resources, the same links, the same placement, the same
 values for every attribute the catalog reads, the same access map and the same estimate with
-the same fixture prices, line by line.
+the same fixture prices, line by line. One load definition gives them the same load.
 
 Azure names a resource by its symbol in Bicep and by its name in ARM JSON, so versions are
 matched by type and name. The links that Terraform writes as resources of their own (a subnet
@@ -27,17 +27,21 @@ import pytest
 from support.fixture_snapshot import FIXTURES, azure_snapshot
 
 from stackweight.access import access_map
+from stackweight.benchmarks.source import LibraryBenchmarks
 from stackweight.catalog.loader import Catalog
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.engine import EstimateEngine
 from stackweight.estimate.model import Estimate
 from stackweight.graph.build import StackGraph, build_graph
+from stackweight.load.definitions import compile_definitions
 from stackweight.models.graph import EdgeKind
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.registry import parse_stack
 from stackweight.pricing.snapshot_source import SnapshotPriceSource
+from stackweight.scenario.evaluator import Evaluator
+from stackweight.scenario.model import Scenario
 
 STACKS = FIXTURES / "stacks"
 CATALOG_DATA = Path(__file__).parents[3] / "src" / "stackweight" / "catalog" / "data"
@@ -305,3 +309,35 @@ def test_baseline_totals(name: str, tmp_path: Path) -> None:
 def test_usage_prices_every_component(tmp_path: Path) -> None:
     estimate = _estimate(version("bicep/azure_web"), azure_snapshot(tmp_path), USAGE)
     assert [li for li in estimate.line_items if not li.priced] == []
+
+
+@pytest.mark.parametrize("kind", ["arm", "bicep"])
+def test_same_evaluation(kind: str, tmp_path: Path) -> None:
+    """One load definition gives the same load, usage and cost on every version."""
+    prices = SnapshotPriceSource.load([azure_snapshot(tmp_path)])
+    evaluator = Evaluator(catalog(), prices, LibraryBenchmarks.load_builtin())
+    text = (FIXTURES / "definitions" / "azure_web.yaml").read_text(encoding="utf-8")
+    definitions = compile_definitions(text)
+    baseline = Scenario(name="baseline", is_baseline=True)
+
+    def run(name: str) -> tuple[Any, ...]:
+        shared = version(name)
+        stack = parse_stack(STACKS / name, ParseOptions())
+        found = evaluator.evaluate(stack, baseline, definitions, with_sweep=False)
+        assert found.load is not None
+        assert found.load.diagnostics == []
+        assert found.load.routing.unserved == []
+        load = {
+            (shared.names[u.address], u.dimension): (u.demand.per_s_avg, u.util_peak, u.band)
+            for u in found.load.utilisation
+        }
+        hops = {
+            (shared.renamed(h.source), shared.renamed(h.target), h.operation, h.per_s_avg)
+            for h in found.load.routing.hops
+        }
+        usage = {shared.names[a]: keys for a, keys in found.load.usage.items()}
+        return load, hops, usage, _lines(shared, found.estimate), found.estimate.totals
+
+    terraform = run("terraform/azure_web")
+    assert len(terraform[1]) >= 8
+    assert run(f"{kind}/azure_web") == terraform

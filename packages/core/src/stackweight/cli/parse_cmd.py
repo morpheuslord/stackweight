@@ -62,13 +62,14 @@ VarFiles = Annotated[
     list[str] | None,
     typer.Option(
         "--var-file",
-        help="Terraform variable file. A path found from the current directory is used "
-        "as given; otherwise it is looked up from each Terraform root inside the stack.",
+        help="File with values: .tfvars for Terraform, .bicepparam or a parameter .json for "
+        "Azure. A path found from the current directory is used as given; otherwise it is "
+        "looked up from each root inside the stack.",
     ),
 ]
 Vars = Annotated[
     list[str] | None,
-    typer.Option("--var", help="Terraform variable as key=value; wins over every file."),
+    typer.Option("--var", help="Variable or parameter as key=value; wins over every file."),
 ]
 Workspace = Annotated[str, typer.Option("--workspace", help="Value of terraform.workspace.")]
 ExtraVars = Annotated[
@@ -109,7 +110,7 @@ def parse_cmd(
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
 ) -> None:
-    """Parse a Terraform or Ansible stack into a ParsedStack JSON file."""
+    """Parse a stack into a ParsedStack JSON file."""
     options = parse_options(var_file, var, workspace, extra_var)
     try:
         stack = parse_path(path, options)
@@ -132,7 +133,7 @@ def parse_path(path: Path, options: ParseOptions) -> ParsedStack:
     """Parse a stack directory, or a zip archive extracted into a temporary directory.
 
     Raises:
-        StackweightError: The stack has no Terraform or Ansible files, or the zip is rejected.
+        StackweightError: The stack holds no infrastructure code, or the zip is rejected.
         NotADirectoryError: ``path`` is a file that is not a zip archive.
     """
     if path.is_dir():

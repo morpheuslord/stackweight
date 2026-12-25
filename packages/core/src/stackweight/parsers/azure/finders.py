@@ -6,11 +6,13 @@ import re
 import string
 from collections.abc import Iterable, Mapping
 from pathlib import Path, PurePosixPath
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
-from stackweight.ingest.tree import Tree
 from stackweight.parsers.azure.arm.reader import JsonError, read_json
 from stackweight.parsers.azure.arm.template import template_scope
+
+if TYPE_CHECKING:
+    from stackweight.ingest.finders import Tree
 
 __all__ = ["find_arm", "find_bicep", "is_compiled_bicep", "is_written_by"]
 
