@@ -285,12 +285,13 @@ class _Builder(Limits):
                     continue
                 reuse = all(e.reuse_connections for e in self.runtime.get(here.address, ()))
                 held = step.time_ms / 1000 * step.share
-                if not reuse:
-                    held += value_of("appservice.snat_reclaim_s") * step.share * step.times
                 if here.type.startswith(
                     ("azurerm_linux_web_app", "azurerm_windows_web_app", "azurerm_service_plan")
                 ):
-                    self._ports(action.handler, i, targets[0], held, "appservice.snat_ports", True)
+                    kept = held
+                    if not reuse:
+                        kept += value_of("appservice.snat_reclaim_s") * step.share * step.times
+                    self._ports(action.handler, i, targets[0], kept, "appservice.snat_ports", True)
                 for gateway in gateways.get(here.address, []):
                     if self.graph.resources[gateway].type in _NAT_TYPES:
                         if gateway not in self.pool_of:

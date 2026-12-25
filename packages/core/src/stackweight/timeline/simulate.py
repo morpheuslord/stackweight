@@ -395,11 +395,9 @@ class _Simulation:
         )
         now = system.ready[p]
         wanted = min(max(now * busiest / elastic.share, elastic.low), elastic.high)
-        most = max(now * 2 ** (step / elastic.doubling_s), now + value_of("aurora.step_acu"))
+        most = now * 2 ** (step / elastic.doubling_s)
         least = now * 0.5 ** (step / elastic.doubling_s)
-        target = min(max(wanted, least), most, elastic.high)
-        unit = value_of("aurora.step_acu")
-        self._resize(p, max(math.ceil(target / unit - 1e-9) * unit, elastic.low))
+        self._resize(p, max(min(max(wanted, least), most, elastic.high), elastic.low))
         self.elastic_paid[p] = system.ready[p]
         system.worker_use[p] = system.occupied[p] = (
             system.ready[p] * min(busiest, 1.0) / elastic.high
@@ -550,7 +548,7 @@ def simulate(
     table = [list(row) for row in zip(*(c.values for c in curves), strict=True)] if curves else []
     if not table:
         table = [[] for _ in range(count)]
-    _credits_at_rest(run, table)
+    _credits_at_rest(run, table if curve.repeats else table[:1])
     events, cold = run.happenings, run.cold_cache
     run.happenings, run.cold_cache = (), None
     if curve.repeats and len(set(curve.values)) > 1:
