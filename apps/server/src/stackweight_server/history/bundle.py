@@ -7,6 +7,7 @@ that read it, so there is nothing to join here and nothing that could arrive in 
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Any, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -74,14 +75,17 @@ def _problem(errors: list[Any], cause: ValidationError) -> UnprocessableProblem:
     )
 
 
-def _is_bundle(raw: bytes) -> bool:
-    """Whether the payload says it is a bundle, told from its first key or its ``format`` key.
+_FIRST_KEY: Final = re.compile(rb'\s*\{\s*"([a-z_]{1,20})"')
 
-    A ``ParsedStack`` has no ``format`` and no ``stack``, so the keys tell them apart. The
-    whole document is only parsed once, by the validator.
+
+def _is_bundle(raw: bytes) -> bool:
+    """Whether the payload is a bundle, told from its first key.
+
+    A ``ParsedStack`` shares no key with a bundle, and JSON objects have no order, so any key
+    tells them apart. The whole document is only parsed once, by the validator.
     """
-    head = raw[:4096]
-    return b'"format"' in head and b'"resources"' not in head.partition(b'"format"')[0]
+    first = _FIRST_KEY.match(raw)
+    return first is not None and first.group(1).decode() in Bundle.model_fields
 
 
 def read_bundle(raw: bytes) -> Bundle:

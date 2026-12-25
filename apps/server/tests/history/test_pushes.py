@@ -10,7 +10,9 @@ from server_support.history import LOAD, Repo, code, read, run_jobs, server, sys
 from server_support.scans import agent_token, bearer, gzip_json, queued, zip_bytes
 from sqlalchemy import func, select
 
+from stackweight.models.parsed_stack import ParsedStack
 from stackweight_server.db.models import AuditEvent, Branch, DefinitionSetVersion, Project, Scan
+from stackweight_server.history.bundle import Bundle
 from stackweight_server.jobs.runtime import upload_path
 from stackweight_server.rbac.permissions import AgentKeyScope
 
@@ -290,3 +292,16 @@ async def test_only_a_maintainer_lets_pushes_carry_code(repo: Repo) -> None:
     assert (await repo.get(path))["settings"]["accept_agent_code"] is False
     changed = await repo.send("PATCH", path, body, repo.world.maintainer)
     assert changed.json()["settings"]["accept_agent_code"] is True
+
+
+async def test_the_order_of_a_bundles_keys_does_not_matter(repo: Repo) -> None:
+    stack = read(repo.tmp, code(server())).model_dump(mode="json")
+    body = json.dumps({"stack": stack, "message": "Backwards", "format": 2}).encode()
+    async with repo.agent() as http:
+        response = await http.post(repo.url("scans/agent"), content=gzip_json(body))
+    assert response.status_code == 202, response.text
+    assert response.json()["message"] == "Backwards"
+
+
+def test_a_bundle_shares_no_key_with_a_stack() -> None:
+    assert not Bundle.model_fields.keys() & ParsedStack.model_fields.keys()
