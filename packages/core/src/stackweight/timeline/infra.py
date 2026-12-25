@@ -160,13 +160,6 @@ _MACHINE_PATHS: Final[Mapping[str, tuple[tuple[str, ...], ...]]] = {
     "aws_eks_node_group": (("instance_types",),),
     "google_container_node_pool": (("node_config", "machine_type"),),
 }
-_SHARED_CORE: Final = {
-    "e2-micro": 0.25,
-    "e2-small": 0.5,
-    "e2-medium": 1.0,
-    "f1-micro": 0.2,
-    "g1-small": 0.5,
-}
 
 
 def _machine(address: str, links: Links) -> str | None:
@@ -423,7 +416,7 @@ def _serverless(group: Group, links: Links) -> None:
             most or value_of("run.max_instances"),
             value_of("run.target"),
             hard_limit="most instances",
-            facts=("run.target", "run.max_instances", "run.queue_s", "run.idle_s"),
+            facts=("run.target", "run.max_instances", "run.idle_s"),
         )
         group.cold_start_ms = value_of("run.cold_start_ms")
         group.facts.append("run.cold_start_ms")
@@ -489,7 +482,7 @@ def _read(address: str, links: Links, prices: PriceSource, stored: float) -> Gro
     if group.machine is not None:
         spec = spec_of(group.machine, resource.provider, links.graph.region_of(address), prices)
         if spec is not None:
-            group.vcpus = _SHARED_CORE.get(group.machine, float(spec.vcpu))
+            group.vcpus = float(spec.vcpu)
             group.memory = spec.memory_gib * _GIB
             group.bandwidth = spec.network_gbps * 1e9 / 8 if spec.network_gbps else None
         if resource.provider == "aws":

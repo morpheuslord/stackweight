@@ -22,6 +22,7 @@ __all__ = [
     "BurstableSize",
     "Fact",
     "fact",
+    "facts_table",
     "value_of",
 ]
 
@@ -106,12 +107,8 @@ _ALB_SCALE: Final = (
 _ALB: Final = f"{_AWS}/elasticloadbalancing/latest/application/application-load-balancers.html"
 _ELB_PRICE: Final = "https://aws.amazon.com/elasticloadbalancing/pricing/"
 _APIGW: Final = f"{_AWS}/apigateway/latest/developerguide/limits.html"
-_APIGW_HTTP: Final = f"{_AWS}/apigateway/latest/developerguide/http-api-quotas.html"
 _NAT: Final = f"{_AWS}/vpc/latest/userguide/nat-gateway-basics.html"
-_KMS: Final = f"{_AWS}/kms/latest/developerguide/requests-per-second.html"
-_SES: Final = f"{_AWS}/ses/latest/dg/quotas.html"
 _EFS: Final = f"{_AWS}/efs/latest/ug/performance.html"
-_SDK_RETRY: Final = f"{_AWS}/sdkref/latest/guide/feature-retry-behavior.html"
 _EKS_CAS: Final = f"{_AWS}/eks/latest/best-practices/cas.html"
 _HPA: Final = (
     "https://v1-33.docs.kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/"
@@ -121,7 +118,6 @@ _AZ_SCALE: Final = f"{_AZURE}/azure-monitor/autoscale/autoscale-understanding-se
 _AZ_SCALE_REF: Final = f"{_AZURE}/templates/microsoft.insights/autoscalesettings"
 _AZ_SNAT: Final = f"{_AZURE}/app-service/troubleshoot-intermittent-outbound-connection-errors"
 _AZ_FUNC: Final = f"{_AZURE}/azure-functions/event-driven-scaling"
-_COSMOS: Final = f"{_AZURE}/cosmos-db/concepts-limits"
 _MIG_CPU: Final = f"{_GCP}/compute/docs/autoscaler/scaling-cpu"
 _RUN: Final = f"{_GCP}/run/docs/about-instance-autoscaling"
 _RUN_QUOTA: Final = f"{_GCP}/run/quotas"
@@ -364,7 +360,6 @@ _ALL: Final[tuple[Fact, ...]] = (
         "Connections at once to one destination, per address of a NAT gateway",
         _NAT,
     ),
-    _doc("alb.idle_timeout_s", 60, "s", "Idle timeout of an application load balancer", _ALB),
     _doc(
         "alb.growth_s",
         300,
@@ -374,26 +369,7 @@ _ALL: Final[tuple[Fact, ...]] = (
     ),
     _doc("alb.lcu_connections", 25, "new connections/s", "New connections in one LCU", _ELB_PRICE),
     # Quotas
-    _doc(
-        "apigateway.rps",
-        10000,
-        "requests/s",
-        "Account throttle, per region (2,500 in some newer regions)",
-        _APIGW,
-    ),
     _doc("apigateway.burst", 5000, "requests", "Size of the throttle's token bucket", _APIGW),
-    _doc("apigateway.timeout_s", 30, "s", "Longest an HTTP API waits for its backend", _APIGW_HTTP),
-    _doc(
-        "kms.symmetric_rps",
-        10000,
-        "requests/s",
-        "Shared quota for symmetric operations in most regions",
-        _KMS,
-    ),
-    _doc("ses.sandbox_rps", 1, "emails/s", "Sending rate of an account in the sandbox", _SES),
-    _doc(
-        "sdk.max_attempts", 3, "attempts", "Tries an AWS SDK makes, the first included", _SDK_RETRY
-    ),
     # Aurora Serverless
     _doc("aurora.step_acu", 0.5, "ACU", "Smallest change of capacity", _AURORA),
     _derived(
@@ -505,7 +481,6 @@ _ALL: Final[tuple[Fact, ...]] = (
         "How fast Azure Functions adds instances for HTTP triggers",
         _AZ_FUNC,
     ),
-    _doc("cosmos.partition_rus", 10000, "RU/s", "Most one partition serves", _COSMOS),
     # Google Cloud
     _doc(
         "mig.initialization_s",
@@ -536,13 +511,6 @@ _ALL: Final[tuple[Fact, ...]] = (
         "instances",
         "Default most instances per project and region",
         _RUN_QUOTA,
-    ),
-    _doc(
-        "run.queue_s",
-        10,
-        "s",
-        "How long a request waits for an instance before it is refused (at least)",
-        _RUN,
     ),
     _doc("run.idle_s", 900, "s", "How long an idle instance may be kept", _RUN),
     _assumed(
@@ -799,3 +767,16 @@ EBS_BASELINE: Final[dict[str, DiskPath]] = {
 
 Source: "Amazon EBS-optimized instance types" in the Amazon EC2 User Guide, read 2026-12-25.
 """
+
+
+def facts_table() -> str:
+    """Return every fact as a Markdown table, for the load model reference."""
+    lines = ["| Fact | What it is | Value | Basis |", "|---|---|---|---|"]
+    for found in sorted(FACTS.values(), key=lambda f: f.id):
+        basis: str = found.basis
+        if found.url is not None:
+            basis = f"[{found.basis}]({found.url}), read {found.read}"
+        if found.note:
+            basis += f". {found.note}"
+        lines.append(f"| `{found.id}` | {found.what} | {found.value:g} {found.unit} | {basis} |")
+    return "\n".join(lines) + "\n"

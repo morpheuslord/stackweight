@@ -9,7 +9,8 @@ from typing import Final, Protocol
 
 from stackweight.load.targets import resolve_target, target_key
 from stackweight.models.resource import Resource
-from stackweight.timeline.findings import find_problems, survive, try_fixes
+from stackweight.timeline.findings import find_problems
+from stackweight.timeline.fixes import survive, try_fixes
 from stackweight.timeline.model import LoadModel
 from stackweight.timeline.profiles import Curve, ProfileError, curve_of
 from stackweight.timeline.result import CostSeries, EventInfo, Finding, Timeline

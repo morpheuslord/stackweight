@@ -1,0 +1,294 @@
+"""Which resources work as one group, in what order requests pass them, and their capacity."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Mapping
+from typing import Final
+
+from stackweight.benchmarks.model import CapacityFigure
+from stackweight.benchmarks.source import BenchmarkSource
+from stackweight.load.capacity import capacity_for
+from stackweight.load.definitions import CompiledDefinitions
+from stackweight.load.operations import Dimension, Operation
+from stackweight.load.routing import RoutingResult
+from stackweight.load.targets import resolve_target
+from stackweight.load.targets_schema import Target
+from stackweight.load.walk import EXTERNAL
+from stackweight.models.resource import Resource
+from stackweight.pricing.source import InstanceSpec, PriceSource
+from stackweight.timeline.facts import value_of
+from stackweight.timeline.infra import read_group, spec_of
+from stackweight.timeline.links import Links, LoadGraph
+from stackweight.timeline.model import Pool, Station
+from stackweight.timeline.schema import RuntimeDef
+
+__all__ = ["MACHINES", "Grouping", "base_of"]
+
+_INDEX: Final = re.compile(r"^(?P<base>.+)\[[^\[\]]+\]$")
+MACHINES: Final = re.compile(
+    r"^(aws_(instance|autoscaling_group|db_instance|rds_cluster|rds_cluster_instance|ecs_service"
+    r"|elasticache_\w+|eks_node_group|opensearch_domain|redshift_cluster|msk_cluster"
+    r"|launch_template)"
+    r"|azurerm_(linux|windows|orchestrated)_virtual_machine\w*|azurerm_service_plan"
+    r"|azurerm_(linux|windows)_web_app|azurerm_\w*(postgresql|mysql|mssql|mariadb|redis)\w*"
+    r"|azurerm_kubernetes_cluster_node_pool"
+    r"|google_compute_(instance|region_instance)\w*|google_sql_\w+|google_redis_\w+"
+    r"|google_container_node_pool|google_cloud_run\w*"
+    r"|kubernetes_(deployment|stateful_set|daemonset|daemon_set|replica_set|pod)\w*)$"
+)
+_LABELS: Final[Mapping[str, str]] = {
+    "cpu_ms_per_s": "CPU",
+    "memory_mb": "memory",
+    "network_bps": "bandwidth",
+    "connections": "connections",
+    "disk_io_per_s": "disk operations",
+    "disk_bytes_per_s": "disk throughput",
+    "queries": "query capacity",
+    "api_request_per_s": "requests per second",
+    "function_invocation_per_s": "function starts per second",
+    "queue_message_per_s": "messages per second",
+    "service_call_per_s": "calls per second",
+    "object_get_per_s": "reads per second",
+    "object_put_per_s": "writes per second",
+    "db_read_per_s": "read capacity",
+    "db_write_per_s": "write capacity",
+    "cache_read_per_s": "reads per second",
+    "cache_write_per_s": "writes per second",
+}
+_UNITS: Final[Mapping[str, str]] = {
+    "network_bps": "B/s",
+    "disk_bytes_per_s": "B/s",
+    "cpu_ms_per_s": "ms/s",
+    "memory_mb": "MB",
+    "connections": "connections",
+}
+
+
+def base_of(address: str) -> str:
+    """Return an address without its index."""
+    match = _INDEX.match(address)
+    return match["base"] if match else address
+
+
+class Grouping:
+    """The stack's loaded resources as pools, and what the router put on them."""
+
+    def __init__(
+        self,
+        graph: LoadGraph,
+        defs: CompiledDefinitions,
+        routed: RoutingResult,
+        rates: Mapping[str, float],
+        benchmarks: BenchmarkSource,
+        prices: PriceSource,
+        stored: Mapping[str, float],
+    ) -> None:
+        """Read the runtime settings; see :func:`~stackweight.timeline.build.build_model`."""
+        self.graph = graph
+        self.defs = defs
+        self.routed = routed
+        self.rates = {a: r for a, r in rates.items() if r > 0}
+        self.benchmarks = benchmarks
+        self.prices = prices
+        self.stored = stored
+        self.links = Links(graph)
+        self.names = sorted(self.rates)
+        self.position = {a: i for i, a in enumerate(self.names)}
+        self.pools: list[Pool] = []
+        self.pool_of: dict[str, int] = {}
+        self.stations: list[Station] = []
+        self.facts: set[str] = set()
+        self.gaps: list[tuple[str, str, str]] = []
+        self.runtime: dict[str, list[RuntimeDef]] = {}
+        for entry in defs.doc.runtime:
+            for address in resolve_target(entry.target, graph.resources):
+                self.runtime.setdefault(address, []).append(entry)
+        clients = defs.doc.clients
+        self.service_scv = self._squared(None, "app.service_cv")
+        self.wait_scv = self._squared(clients.waits, "app.wait_cv")
+        self.resolved: dict[str, list[str]] = {}
+        self.connection_limits: dict[int, float] = {}
+
+    def _squared(self, given: float | None, fact_id: str) -> float:
+        if given is not None:
+            return given * given
+        self.facts.add(fact_id)
+        return value_of(fact_id) ** 2
+
+    def matched(self, target: Target) -> list[str]:
+        """Return the addresses a target matches, looked up once."""
+        key = repr(target)
+        found = self.resolved.get(key)
+        if found is None:
+            found = resolve_target(target, self.graph.resources)
+            self.resolved[key] = found
+        return found
+
+    def first_pool(self, addresses: Iterable[str]) -> int:
+        """Return the pool of the first address that has one, or -1."""
+        return next((self.pool_of[a] for a in addresses if a in self.pool_of), -1)
+
+    # Pools -----------------------------------------------------------------------------------
+
+    def routes(self) -> dict[str, list[str]]:
+        """Return the addresses each action's requests pass, from the client inwards."""
+        steps: dict[str, dict[str, list[str]]] = {}
+        for hop in self.routed.hops:
+            if hop.operation != Operation.API_REQUEST:
+                continue
+            for action in hop.by_action:
+                steps.setdefault(action, {}).setdefault(hop.source, []).append(hop.target)
+        out: dict[str, list[str]] = {}
+        for action, following in steps.items():
+            seen: list[str] = []
+            layer = following.get(EXTERNAL, [])
+            while layer:
+                fresh = [a for a in dict.fromkeys(layer) if a not in seen]
+                seen.extend(fresh)
+                layer = [t for a in fresh for t in following.get(a, [])]
+            out[action] = seen
+        return out
+
+    def make_pools(self, routes: Mapping[str, list[str]]) -> dict[str, list[str]]:
+        """Group the loaded addresses and order the pools, callers before what they call.
+
+        Returns:
+            Where each action is handled.
+        """
+        loaded: dict[str, set[str]] = {}
+        for (address, _), figure in self.routed.demand.items():
+            if address in self.graph.resources:
+                loaded.setdefault(address, set()).update(figure.by_action)
+        members: dict[tuple[str, str], list[str]] = {}
+        for address in sorted(loaded):
+            resource = self.graph.resources[address]
+            members.setdefault((base_of(address), resource.type), []).append(address)
+        handled: dict[str, list[str]] = {}
+        rank: dict[str, int] = {}
+        for action in self.names:
+            route = [a for a in routes.get(action, []) if a in loaded]
+            doc = self.defs.doc.actions[action]
+            plan = self.defs.plans.get(action)
+            if doc.runs_on is not None:
+                at = [a for a in self.matched(doc.runs_on) if a in self.graph.resources]
+            elif plan is not None:
+                at = [a for a in self.matched(plan.at) if a in self.graph.resources]
+            else:
+                at = self._ends(route, action)
+            handled[action] = at
+            before = [a for a in route if a not in at]
+            for i, address in enumerate(before):
+                rank[address] = max(rank.get(address, 0), i)
+            for address in at:
+                rank[address] = max(rank.get(address, 0), len(before))
+            for address, actions in loaded.items():
+                if action in actions and address not in before and address not in at:
+                    rank[address] = max(rank.get(address, 0), len(before) + 1)
+        keys = sorted(members, key=lambda k: (max(rank.get(a, 0) for a in members[k]), k))
+        for key in keys:
+            self._add_pool(key[0], members[key])
+        # A handler that no operation touches (all its work is waiting) still needs a pool.
+        for at in handled.values():
+            for address in at:
+                if address not in self.pool_of:
+                    self._add_pool(
+                        base_of(address), [a for a in at if base_of(a) == base_of(address)]
+                    )
+        return handled
+
+    def _ends(self, route: list[str], action: str) -> list[str]:
+        """Return the last resources on a request's way: those that pass it to nobody."""
+        passing = {
+            h.source
+            for h in self.routed.hops
+            if h.operation == Operation.API_REQUEST and action in h.by_action
+        }
+        ends = [a for a in route if a not in passing]
+        kinds = [a for a in ends if MACHINES.match(self.graph.resources[a].type)]
+        return kinds or ends
+
+    def _add_pool(self, base: str, addresses: list[str]) -> None:
+        groups = [
+            read_group(a, self.links, self.prices, self.runtime.get(a, ()), self.stored.get(a, 0.0))
+            for a in addresses
+        ]
+        index = len(self.pools)
+        label = addresses[0] if len(addresses) == 1 else base
+        group = groups[0]
+        count = sum(g.instances for g in groups)
+        if group.scaling is not None:
+            count = min(max(count, group.scaling.min), group.scaling.max)
+        pool = Pool(label, tuple(addresses), group, count)
+        if group.elastic is None or group.elastic.kind == "container":
+            pool.workers = group.concurrency
+        for entry in self.runtime.get(addresses[0], ()):
+            if entry.queue_limit is not None:
+                pool.queue_limit = entry.queue_limit
+        self.pools.append(pool)
+        for address in addresses:
+            self.pool_of[address] = index
+        self.gaps.extend((label, "disk_bytes_per_s", note) for note in group.notes)
+        self.facts.update(group.facts)
+        if group.scaling is not None:
+            self.facts.update(group.scaling.facts)
+        if group.elastic is not None:
+            self.facts.update(group.elastic.facts)
+
+    # Stations --------------------------------------------------------------------------------
+
+    def spread_of(self, pool: Pool) -> float:
+        """Return the squared variation of one piece of work of a pool."""
+        spread = self.service_scv
+        for entry in self.runtime.get(pool.members[0], ()):
+            if entry.variability is not None:
+                spread = entry.variability**2
+        return spread
+
+    def add_station(self, station: Station) -> int:
+        """Add a station to its pool and return its position."""
+        index = len(self.stations)
+        station.label = station.label or _LABELS.get(station.dimension, station.dimension)
+        station.unit = station.unit or _UNITS.get(station.dimension, "per second")
+        self.stations.append(station)
+        self.pools[station.pool].stations.append(index)
+        if station.dimension == Dimension.CPU_MS_PER_S:
+            self.pools[station.pool].cpu = index
+        if station.fact is not None:
+            self.facts.add(station.fact)
+        return index
+
+    def figure(self, resource: Resource, dimension: str) -> CapacityFigure | str:
+        """Return the library's capacity of a resource, or why there is none."""
+        spec: InstanceSpec | None = None
+        pool = self.pools[self.pool_of[resource.address]]
+        if pool.group.machine is not None:
+            region = self.graph.region_of(resource.address)
+            spec = spec_of(pool.group.machine, resource.provider, region, self.prices)
+        return capacity_for(resource, dimension, spec, self.benchmarks)
+
+    def per_event(
+        self, pool: Pool, dimension: str, routed: RoutingResult | None = None
+    ) -> dict[int, float]:
+        """Return the units one event of each action puts on a dimension of the pool."""
+        out: dict[int, float] = {}
+        for address in pool.members:
+            demand = (routed or self.routed).demand.get((address, dimension))
+            if demand is None:
+                continue
+            for action, amount in demand.by_action.items():
+                if action in self.position and amount > 0:
+                    i = self.position[action]
+                    out[i] = out.get(i, 0.0) + amount / self.rates[action]
+        return out
+
+    def calls(self, pool: Pool, operations: Iterable[str]) -> dict[int, float]:
+        """Return the calls one event of each action makes to the pool."""
+        out: dict[int, float] = {}
+        for address in pool.members:
+            for op in operations:
+                for action, rate in self.routed.op_rates.get((address, op), {}).items():
+                    if action in self.position and rate > 0:
+                        i = self.position[action]
+                        out[i] = out.get(i, 0.0) + rate / self.rates[action]
+        return out

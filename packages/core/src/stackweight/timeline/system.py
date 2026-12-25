@@ -21,7 +21,7 @@ from typing import Final
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.model import LoadModel, Pool, Station
 from stackweight.timeline.queueing import Server, Workers, erlang_c, in_system, settle
-from stackweight.timeline.respond import Busy, Conditions, moments
+from stackweight.timeline.respond import Busy, Conditions, leg_time, moments
 
 __all__ = ["Outcome", "System"]
 
@@ -109,25 +109,27 @@ class System:
             max(moments(a, i, stations, idle)[2], 1e-6) for i, a in enumerate(model.actions)
         ]
         self.inside = list(self.at_rest)
-        self.held_ms = [self._held(i) for i in range(len(model.actions))]
+        self.held = [self._held(i) for i in range(len(model.actions))]
 
     def conditions(self) -> Conditions:
         """Return what response times depend on right now."""
         return Conditions(self.busy, self.waiting, self.slower, self.cold)
 
-    def _held(self, i: int) -> dict[int, float]:
-        """Return how long one event holds each connection pool, in milliseconds."""
-        out: dict[int, float] = {}
-        action, stations = self.model.actions[i], self.model.stations
+    def _held(self, i: int) -> dict[int, tuple[float, float]]:
+        """Return how long one event holds each connection pool: average and variance."""
+        out: dict[int, tuple[float, float]] = {}
+        action = self.model.actions[i]
+        if not any(leg.connections >= 0 for leg in action.legs):
+            return out
+        now = self.conditions()
         for leg in action.legs:
             if leg.connections < 0:
                 continue
-            base = leg.base_ms * (self.slower[leg.pool] if leg.pool >= 0 else 1.0)
-            wait = self.busy[leg.station].mean_ms * leg.visits if leg.station >= 0 else 0.0
-            if leg.station >= 0 and stations[leg.station].order == "shared":
-                wait = 0.0
-            held = leg.share * (base + wait)
-            out[leg.connections] = out.get(leg.connections, 0.0) + held
+            mean, variance, _ = leg_time(leg, self.model.stations, i, now)
+            share = leg.share
+            before = out.get(leg.connections, (0.0, 0.0))
+            spread = share * (variance + mean * mean) - (share * mean) ** 2
+            out[leg.connections] = (before[0] + share * mean, before[1] + spread)
         return out
 
     def work_of(self, index: int, action: int) -> float:
@@ -172,7 +174,7 @@ class System:
         now = self.conditions()
         for i, action in enumerate(model.actions):
             mean[i], variance[i], self.inside[i], _ = moments(action, i, model.stations, now)
-            self.held_ms[i] = self._held(i)
+            self.held[i] = self._held(i)
         return Outcome(flow, kept, mean, variance, saturated)
 
     # Limits ----------------------------------------------------------------------------------
@@ -317,16 +319,16 @@ class System:
     def _hold_work(self, index: int, flow: Sequence[float]) -> tuple[float, float, float]:
         """Return the visits, average and variation of holding a pooled connection."""
         visits = total = square = 0.0
-        for a, holds in enumerate(self.held_ms):
-            held = holds.get(index, 0.0)
-            if held > 0 and flow[a] > 0:
+        for a, holds in enumerate(self.held):
+            mean, variance = holds.get(index, (0.0, 0.0))
+            if mean > 0 and flow[a] > 0:
                 visits += flow[a]
-                total += flow[a] * held
-                square += flow[a] * held * held
+                total += flow[a] * mean
+                square += flow[a] * (variance + mean * mean)
         if visits <= 0 or total <= 0:
             return 0.0, 0.0, 1.0
-        mean = total / visits
-        return visits, mean, max(0.0, 2 * square / visits / (mean * mean) - 1)
+        average = total / visits
+        return visits, average, max(0.0, square / visits / (average * average) - 1)
 
     def _queue(
         self,
@@ -341,7 +343,7 @@ class System:
         busy = self.busy[index]
         pooled = station.dimension == "pool_connections"
         if pooled:
-            users = [a for a, holds in enumerate(self.held_ms) if index in holds]
+            users = [a for a, holds in enumerate(self.held) if index in holds]
             visits, mean, spread = self._hold_work(index, flow)
         else:
             users = list(station.work)

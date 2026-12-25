@@ -1,0 +1,330 @@
+"""The limits of each group: what it can run out of, and how each action uses it."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Final
+
+from stackweight.benchmarks.model import CapacityFigure
+from stackweight.load.operations import Dimension, Operation
+from stackweight.timeline.facts import value_of
+from stackweight.timeline.grouping import MACHINES, Grouping
+from stackweight.timeline.infra import Burst
+from stackweight.timeline.links import number
+from stackweight.timeline.model import Pool, Station
+from stackweight.timeline.queueing import Order
+from stackweight.timeline.rules import table_scaling
+
+__all__ = ["Limits"]
+
+_MIB: Final = 1024 * 1024
+_NO_LIMIT: Final[Mapping[str, tuple[str, ...]]] = {
+    # "Standard queues support a very high, nearly unlimited number of API calls per second"
+    # https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html
+    "aws_sqs_queue": ("queue_message_per_s",),
+    # It adds capacity by itself; growing too fast is the ``sharp_rise`` finding.
+    # https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html
+    "aws_lb": ("api_request_per_s", "network_bps"),
+}
+"""Limits a provider says do not exist, so their absence is not a gap."""
+_QUERY_DIMENSIONS: Final = (
+    "db_read_per_s",
+    "db_write_per_s",
+    "cache_read_per_s",
+    "cache_write_per_s",
+)
+
+
+class Limits(Grouping):
+    """Adds a station for every limit whose capacity is known, and a gap for the others."""
+
+    def make_stations(self) -> None:
+        """Add the stations of every pool."""
+        dimensions: dict[int, set[str]] = {}
+        for address, dimension in self.routed.demand:
+            if address in self.pool_of:
+                dimensions.setdefault(self.pool_of[address], set()).add(dimension)
+        for index, pool in enumerate(self.pools):
+            found = dimensions.get(index, set())
+            machine = MACHINES.match(pool.group.type) is not None
+            for dimension in sorted(found):
+                if dimension == Dimension.STORAGE_BYTES:
+                    continue
+                if machine:
+                    self._machine_station(index, pool, dimension)
+                else:
+                    self._service_station(index, pool, dimension)
+            if machine:
+                self._query_station(index, pool, found)
+            self._lock_station(index, pool)
+            if pool.group.elastic is not None and pool.group.elastic.kind == "function":
+                self._function_rate(index, pool)
+
+    def _known(self, pool: Pool, dimension: str) -> tuple[float, str] | None:
+        """Return a machine's capacity on a dimension per instance, with its source."""
+        resource = self.graph.resources[pool.members[0]]
+        figure = self.figure(resource, dimension)
+        group = pool.group
+        own = {
+            "cpu_ms_per_s": (group.vcpus * 1000, "vCPUs of one instance") if group.vcpus else None,
+            "memory_mb": (group.memory / _MIB, "memory of one instance") if group.memory else None,
+            "network_bps": (group.bandwidth, "published bandwidth") if group.bandwidth else None,
+            "disk_io_per_s": (group.disk_io.ceiling, "volume") if group.disk_io else None,
+            "disk_bytes_per_s": (group.disk_bytes.ceiling, "volume") if group.disk_bytes else None,
+        }.get(dimension)
+        set_by_hand = any(e.vcpus is not None for e in self.runtime.get(pool.members[0], ()))
+        if own is not None and (
+            set_by_hand or not isinstance(figure, CapacityFigure) or figure.method == "derived"
+        ):
+            return own
+        if isinstance(figure, CapacityFigure):
+            each = max(pool.instances / len(pool.members), 1.0)
+            return figure.value / each, figure.entry_id
+        self.gap(pool, dimension, figure)
+        return None
+
+    def gap(self, pool: Pool, dimension: str, reason: str) -> None:
+        """Record a limit that cannot be assessed, and why."""
+        if dimension in _NO_LIMIT.get(pool.group.type, ()):
+            return
+        if dimension == Dimension.CPU_MS_PER_S:
+            reason += "; set vcpus for it under runtime"
+        self.gaps.append((pool.label, dimension, reason))
+
+    def _machine_station(self, index: int, pool: Pool, dimension: str) -> None:
+        group = pool.group
+        work = self.per_event(pool, dimension)
+        if not work or dimension in _QUERY_DIMENSIONS:
+            return
+        if dimension not in (
+            "cpu_ms_per_s",
+            "memory_mb",
+            "network_bps",
+            "connections",
+            "disk_io_per_s",
+            "disk_bytes_per_s",
+        ):
+            figure = self.figure(self.graph.resources[pool.members[0]], dimension)
+            if isinstance(figure, CapacityFigure):
+                self._rate(index, dimension, figure, work, per_member=True)
+            return
+        known = self._known(pool, dimension)
+        if known is None:
+            return
+        capacity, source = known
+        station = Station(index, dimension, "queue", capacity, source=source)
+        station.spread = self.spread_of(pool)
+        if dimension == "cpu_ms_per_s":
+            station.servers = max(1, -int(-capacity // 1000))
+            station.order = self._order(pool, "shared")
+            sizes = group.cpu_credits
+            if sizes is not None:
+                station.burst = Burst(
+                    capacity * sizes.baseline, capacity, sizes.max_credits * 60_000, "cpu credits"
+                )
+                station.unlimited = group.unlimited
+        elif dimension == "network_bps":
+            station.order = "shared"
+            if group.network is not None and group.network.baseline < capacity:
+                saved = (capacity - group.network.baseline) * group.network.credits
+                station.burst = Burst(group.network.baseline, capacity, saved, group.network.fact)
+                station.fact = group.network.fact
+        elif dimension in ("disk_io_per_s", "disk_bytes_per_s"):
+            burst = group.disk_io if dimension == "disk_io_per_s" else group.disk_bytes
+            if burst is not None and burst.credits > 0:
+                station.burst = burst
+            station.fact = burst.fact if burst is not None else None
+        else:
+            station.kind = "held"
+        for action, units in work.items():
+            station.add(
+                action,
+                units,
+                self._cpu_visits(action, pool) if dimension == "cpu_ms_per_s" else 1.0,
+            )
+        self.add_station(station)
+
+    def _order(self, pool: Pool, usual: Order) -> Order:
+        for entry in reversed(self.runtime.get(pool.members[0], [])):
+            if entry.order is not None:
+                return entry.order
+        return usual
+
+    def _cpu_visits(self, action: int, pool: Pool) -> float:
+        """Return how many separate pieces of CPU work an event brings to the pool."""
+        plan = self.defs.plans.get(self.names[action])
+        if plan is None:
+            return 1.0
+        return (
+            sum(
+                s.share * s.times
+                for s in plan.steps
+                if s.do == "compute" and not set(pool.members).isdisjoint(self.matched(s.target))
+            )
+            or 1.0
+        )
+
+    def _query_station(self, index: int, pool: Pool, dimensions: set[str]) -> None:
+        """A database's reads and writes share its hardware, so their shares add up."""
+        resource = self.graph.resources[pool.members[0]]
+        station = Station(index, "queries", "queue", 1.0, unit="share of capacity")
+        station.servers = max(1, round(pool.group.vcpus or 1))
+        station.spread = self.spread_of(pool)
+        station.order = "in_order"
+        sources: list[str] = []
+        for dimension in _QUERY_DIMENSIONS:
+            if dimension not in dimensions:
+                continue
+            figure = self.figure(resource, dimension)
+            if isinstance(figure, str):
+                if pool.cpu is None:
+                    self.gap(pool, dimension, figure)
+                continue
+            sources.append(figure.entry_id)
+            each = figure.value / max(pool.instances / len(pool.members), 1.0)
+            for action, calls in self.per_event(pool, dimension).items():
+                station.add(action, calls / each, calls)
+        if sources:
+            station.source = ", ".join(sources)
+            self.add_station(station)
+
+    def _lock_station(self, index: int, pool: Pool) -> None:
+        for entry in self.runtime.get(pool.members[0], ()):
+            if entry.lock is not None:
+                station = Station(index, "row_lock", "queue", 1000.0, unit="ms/s", spread=1.0)
+                station.label, station.source = "the busiest row", "runtime setting"
+                station.per_instance = False
+                share, held = entry.lock.share, entry.lock.held
+                for action, calls in self.calls(pool, (Operation.DB_WRITE,)).items():
+                    station.add(action, calls * share * held, calls * share)
+                if station.work:
+                    self.add_station(station)
+
+    def _function_rate(self, index: int, pool: Pool) -> None:
+        elastic = pool.group.elastic
+        calls = self.calls(pool, (Operation.FUNCTION_INVOCATION,))
+        if elastic is None or not calls:
+            return
+        fact_id = "lambda.rps_per_concurrency"
+        capacity = elastic.high * value_of(fact_id)
+        station = Station(index, "function_invocation_per_s", "rate", capacity, fact=fact_id)
+        station.per_instance, station.source = False, fact_id
+        for action, amount in calls.items():
+            station.add(action, amount, amount)
+        self.add_station(station)
+
+    def _rate(
+        self,
+        index: int,
+        dimension: str,
+        figure: CapacityFigure,
+        work: dict[int, float],
+        *,
+        per_member: bool = False,
+    ) -> Station:
+        pool = self.pools[index]
+        count = len(pool.members) if per_member or "account" not in figure.scope else 1
+        station = Station(index, dimension, "rate", figure.value * count)
+        station.per_instance = False
+        station.source = figure.entry_id
+        station.is_account_limit = "account" in figure.scope
+        for action, units in work.items():
+            station.add(action, units, units)
+        self.add_station(station)
+        return station
+
+    def _service_station(self, index: int, pool: Pool, dimension: str) -> None:
+        resource = self.graph.resources[pool.members[0]]
+        work = self.per_event(pool, dimension)
+        if not work:
+            return
+        if resource.type == "aws_dynamodb_table" and dimension in (
+            "db_read_per_s",
+            "db_write_per_s",
+        ):
+            self._table(index, pool, dimension)
+            return
+        elastic = pool.group.elastic
+        if dimension in ("cpu_ms_per_s", "function_ms_per_s", "memory_mb"):
+            if elastic is None:
+                figure = self.figure(resource, dimension)
+                if isinstance(figure, str):
+                    self.gap(pool, dimension, figure)
+            return
+        if (
+            elastic is not None
+            and elastic.kind == "function"
+            and dimension in ("function_invocation_per_s", "api_request_per_s")
+        ):
+            return
+        figure = self.figure(resource, dimension)
+        if isinstance(figure, str):
+            if dimension != Dimension.LOG_BYTES_PER_S:
+                self.gap(pool, dimension, figure)
+            return
+        if dimension == "connections":
+            station = Station(index, dimension, "held", figure.value, source=figure.entry_id)
+            for action, units in work.items():
+                station.add(action, units, 1.0)
+            self.add_station(station)
+            return
+        if dimension == "network_bps" and "account" not in figure.scope:
+            station = Station(
+                index, dimension, "queue", figure.value, source=figure.entry_id, order="shared"
+            )
+            for action, units in work.items():
+                station.add(action, units, 1.0)
+            self.add_station(station)
+            return
+        station = self._rate(index, dimension, figure, work)
+        if resource.type.startswith("aws_api"):
+            saved = value_of("apigateway.burst")
+            station.burst = Burst(station.capacity, float("inf"), saved, "apigateway.burst")
+            station.fact = "apigateway.burst"
+
+    def _table(self, index: int, pool: Pool, dimension: str) -> None:
+        """A DynamoDB table: provisioned or on-demand throughput, and its busiest partition."""
+        address = pool.members[0]
+        attrs = self.links.attrs(address)
+        reads = dimension == "db_read_per_s"
+        op = Operation.DB_READ if reads else Operation.DB_WRITE
+        units: dict[int, float] = {}
+        calls = self.calls(pool, (op,))
+        total = sum(calls[i] * self.rates[self.names[i]] for i in calls)
+        for member in pool.members:
+            counted = self.routed.request_units.get((member, op), 0.0)
+            for i, amount in calls.items():
+                units[i] = units.get(i, 0.0) + (amount * counted / total if total else amount)
+        if attrs.get("billing_mode") == "PAY_PER_REQUEST":
+            first = "dynamodb.on_demand_reads" if reads else "dynamodb.on_demand_writes"
+            station = Station(index, dimension, "rate", value_of(first), fact=first)
+            station.source = "on_demand"
+            self.facts.update(
+                ("dynamodb.on_demand_growth", "dynamodb.on_demand_window_s", "dynamodb.table_quota")
+            )
+        else:
+            given = number(attrs.get("read_capacity" if reads else "write_capacity"))
+            if given is None:
+                self.gap(pool, dimension, "its provisioned capacity is not known")
+                return
+            kept = value_of("dynamodb.burst_s")
+            station = Station(index, dimension, "rate", given, fact="dynamodb.burst_s")
+            station.burst = Burst(given, float("inf"), given * kept, "dynamodb.burst_s")
+            station.source = "provisioned capacity"
+            name = "ReadCapacityUnits" if reads else "WriteCapacityUnits"
+            station.autoscale = table_scaling(address, self.links, name)
+            if station.autoscale is not None:
+                self.facts.update(station.autoscale.facts)
+        station.per_instance, station.unit = False, "units/s"
+        for action, amount in units.items():
+            station.add(action, amount, calls[action])
+        self.add_station(station)
+        for entry in self.runtime.get(address, ()):
+            if entry.hot_key:
+                fact_id = "dynamodb.partition_reads" if reads else "dynamodb.partition_writes"
+                hot = Station(index, f"hot_{dimension}", "rate", value_of(fact_id), fact=fact_id)
+                hot.per_instance, hot.source, hot.unit = False, fact_id, "units/s"
+                hot.label = "the busiest partition key"
+                for action, amount in units.items():
+                    hot.add(action, amount * entry.hot_key, calls[action] * entry.hot_key)
+                self.add_station(hot)
