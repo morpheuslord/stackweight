@@ -300,6 +300,26 @@
     "files_skipped": 0,
     "files_total": 13
   },
+  "links": [],
+  "outputs": [
+    {
+      "deployment": null,
+      "name": "alb_dns_name",
+      "targets": [
+        "aws_lb.api"
+      ],
+      "value": "${aws_lb.api.dns_name}"
+    },
+    {
+      "deployment": null,
+      "name": "log_group_arns",
+      "targets": [
+        "module.logs.aws_cloudwatch_log_group.this[\"alb\"]",
+        "module.logs.aws_cloudwatch_log_group.this[\"api\"]"
+      ],
+      "value": null
+    }
+  ],
   "overlaps": [],
   "resources": [
     {
@@ -3018,6 +3038,13 @@
   ],
   "schema_version": "1.1",
   "stack_kind": "terraform",
+  "states": [
+    {
+      "deployment": null,
+      "read_by": null,
+      "store": "local:terraform.tfstate"
+    }
+  ],
   "tool_version": "test",
   "unknowns": [
     {

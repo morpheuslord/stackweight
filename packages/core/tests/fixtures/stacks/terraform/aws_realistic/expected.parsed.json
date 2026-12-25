@@ -420,6 +420,8 @@
     "files_skipped": 0,
     "files_total": 7
   },
+  "links": [],
+  "outputs": [],
   "overlaps": [],
   "resources": [
     {
@@ -4363,6 +4365,13 @@
   ],
   "schema_version": "1.1",
   "stack_kind": "terraform",
+  "states": [
+    {
+      "deployment": null,
+      "read_by": null,
+      "store": "local:terraform.tfstate"
+    }
+  ],
   "tool_version": "test",
   "unknowns": [],
   "warnings": []

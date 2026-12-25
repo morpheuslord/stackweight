@@ -1,0 +1,174 @@
+"""What a system holds, and what one edit did to it."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from decimal import Decimal
+from typing import Final
+
+from stackweight.history.measure import State
+from stackweight.history.model import Capacity, Limit, LoadFix
+from stackweight.load.definitions import CompiledDefinitions
+from stackweight.load.drivers import LoadInputs
+from stackweight.load.schema import PEAK_FACTOR_DRIVER
+from stackweight.timeline.steady import LimitUse
+
+__all__ = ["capacity_of", "fix_of", "full_at_peak", "holds_users", "users_of"]
+
+_MOVED: Final = 0.01
+"""A limit moved when its use at peak changed by more than one point in a hundred of itself."""
+_SMALL: Final = 0.005
+"""Use below half a percent says nothing."""
+_WORTH_SAYING: Final = 0.05
+"""A limit that stays under this on both sides is nobody's problem."""
+_USER_NAMES: Final = re.compile(r"(^|_)(users?|customers?|visitors?|players?|members?|people)$")
+
+
+def users_of(definitions: CompiledDefinitions | None, inputs: LoadInputs) -> float | None:
+    """Return the users a scenario asks for, or None when no driver counts people.
+
+    The count driver named for people is used (``users``, ``daily_active_users``); without
+    one, the only count driver there is.
+    """
+    if definitions is None:
+        return None
+    counts = {
+        name: inputs.driver_values.get(name, driver.value)
+        for name, driver in definitions.doc.drivers.items()
+        if driver.kind == "count" and name != PEAK_FACTOR_DRIVER
+    }
+    named = [name for name in counts if _USER_NAMES.search(name)]
+    chosen = "users" if "users" in counts else named[0] if named else None
+    if chosen is None and len(counts) == 1:
+        chosen = next(iter(counts))
+    return counts[chosen] * inputs.scale if chosen is not None else None
+
+
+def full_at_peak(limit: LimitUse, peak: float) -> float:
+    """Return the share of a limit in use at peak, with every instance scaling may add."""
+    if limit.holds_until is not None and limit.holds_until > 0:
+        return peak / limit.holds_until
+    return limit.use_peak
+
+
+def _ranked(state: State) -> list[tuple[float, LimitUse]]:
+    found = [(full_at_peak(u, state.peak), u) for u in state.limits.values()]
+    return sorted(found, key=lambda f: (-f[0], f[1].address, f[1].limit))
+
+
+def _limit(use: float, limit: LimitUse, labels: Mapping[str, str]) -> Limit:
+    return Limit(
+        address=limit.address,
+        label=label_for(limit.address, labels),
+        dimension=limit.limit,
+        title=limit.label,
+        used=use,
+        demand=use * limit.capacity,
+        capacity=limit.capacity,
+        unit=limit.unit,
+    )
+
+
+def label_for(address: str, labels: Mapping[str, str]) -> str:
+    """Return the short name of an address, or of the group it stands for."""
+    found = labels.get(address)
+    if found is not None:
+        return found
+    first = labels.get(f"{address}[0]")
+    if first is not None:
+        return first.removesuffix("-1")
+    text = address.rpartition(".")[2] or address
+    return text.replace("_", "-")
+
+
+def holds_users(state: State, users: float | None) -> float | None:
+    """Return the users a system holds at peak before its first limit is reached."""
+    ranked = _ranked(state)
+    if users is None or not ranked or ranked[0][0] <= 0:
+        return None
+    return users / ranked[0][0]
+
+
+def capacity_of(
+    state: State,
+    users: float | None,
+    profile: list[float] | None,
+    labels: Mapping[str, str],
+) -> Capacity:
+    """Return what one side holds.
+
+    Args:
+        state: The system's costs and limits.
+        users: The users the scenario asks for.
+        profile: 24 hourly multipliers of average load, when they are known.
+        labels: Short names by address.
+    """
+    ranked = _ranked(state)
+    limits = [_limit(use, limit, labels) for use, limit in ranked if use >= _SMALL]
+    first = ranked[0] if ranked and ranked[0][0] > 0 else None
+    hours: float | None = None
+    if profile is not None and first is not None:
+        full = state.peak / first[0]  # the multiple of average load that fills the first limit
+        hours = float(sum(1 for hour in profile if hour > full))
+    return Capacity(
+        users=users or 0.0,
+        holds_users=holds_users(state, users),
+        first=_limit(*first, labels) if first is not None else None,
+        limits=limits,
+        hours_over=hours,
+    )
+
+
+def _still_there(address: str, state: State) -> bool:
+    return address in state.resources or f"{address}[0]" in state.resources
+
+
+def fix_of(
+    before: State,
+    after: State,
+    users: tuple[float | None, float | None],
+    labels: Mapping[str, str],
+    step: str | None,
+    title: str,
+    why: str,
+    usd: Decimal | None,
+) -> LoadFix | None:
+    """Return what one change did to the load, or None when no limit moved."""
+    moved: list[tuple[float, float, LimitUse]] = []
+    for key in before.limits.keys() | after.limits.keys():
+        old, new = before.limits.get(key), after.limits.get(key)
+        a = full_at_peak(old, before.peak) if old is not None else 0.0
+        b = full_at_peak(new, after.peak) if new is not None else 0.0
+        if new is None and old is not None and _still_there(old.address, after):
+            continue  # what it can take is not known any more, which is no improvement
+        if max(a, b) < _WORTH_SAYING or abs(a - b) <= _MOVED * max(a, b):
+            continue
+        limit = new if new is not None else old
+        if limit is not None:
+            moved.append((a, b, limit))
+    if not moved:
+        return None
+    # The limit that was closest to full on either side comes first.
+    moved.sort(key=lambda m: (-max(m[0], m[1]), m[2].address, m[2].limit))
+    held = holds_users(before, users[0]), holds_users(after, users[1])
+    if held[0] is not None and held[1] is not None and abs(held[1] - held[0]) > 1e-6 * held[0]:
+        helps = held[1] > held[0]
+        chosen = next((m for m in moved if (m[1] < m[0]) == helps), moved[0])
+    else:
+        chosen = moved[0]
+        helps = chosen[1] < chosen[0]
+    pairs = [(a, b, limit) for a, b, limit in moved]
+    return LoadFix(
+        step=step,
+        title=title,
+        why=why,
+        address=chosen[2].address,
+        label=label_for(chosen[2].address, labels),
+        helps=helps,
+        before=[_limit(a, limit, labels) for a, _, limit in pairs],
+        after=[_limit(b, limit, labels) for _, b, limit in pairs],
+        holds_before=held[0],
+        holds_after=held[1],
+        usd=usd,
+    )
