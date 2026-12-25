@@ -98,11 +98,15 @@ A key gets its scopes when it is created; keys made before scopes existed hold
 allow gets 403 with the code `agent_key_scope_missing`; any other project or organisation
 answers 404. See the [agent guide](getting-started/agent.md).
 
+There is one more scope, `project.settings`, with the permission `project.settings.update`. A
+project's key cannot have it, only a person's.
+
 A personal key belongs to a person, who gets it by
 [signing in with a code](reference/api.md#signing-in-with-a-code). It has the scopes `scan.submit`,
 `results.read` and `history.write`, and on each project it does only what both the scopes and the
-person's role allow. So a viewer's key cannot push, and a maintainer's key cannot change settings,
-move the live mark or delete a scan. What the person loses, the key loses at once: a grant, their
+person's role allow. So a viewer's key cannot push, and a maintainer's key cannot delete a scan. It
+changes settings and moves the live mark only with the scope `project.settings`, which the person
+allows at a sign-in started with `stackweight login --allow-changes`. What the person loses, the key loses at once: a grant, their
 membership, or access while an organisation waits for their second factor. It holds no organisation
 permission; it can create a project where its person holds `project.create`.
 
@@ -120,7 +124,8 @@ permission; it can create a project where its person holds `project.create`.
   who uploaded it while still holding `scan.create`. Reading and editing a scan's source
   files needs `scan.create`, since the files can hold values the results do not show.
 - The tag `live`, the name of a protected branch, the deployment settings and `accept_agent_code`
-  need `project.settings.update`. No scope of a key gives it.
+  need `project.settings.update`. Of the keys, only a person's with the scope `project.settings`
+  gives it, and only where their role does.
 - The lines of code between two versions come from the files only for callers with `scan.create`;
   others see lines rebuilt from the settings that were read.
 - Viewers can evaluate an unsaved scenario (`POST /scans/{scan_id}/evaluate` needs only

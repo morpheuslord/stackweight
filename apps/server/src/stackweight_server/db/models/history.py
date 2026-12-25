@@ -206,5 +206,13 @@ class DeviceSignIn(Keyed, Base):
     """Who decided."""
     key_days: Mapped[int | None] = mapped_column(Integer)
     """How many days the key lasts, as the person chose."""
+    asks_changes: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    """Whether the machine asked to change projects too."""
+    allow_changes: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    """Whether the person allowed that."""
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """When the key was handed out; it is handed out once."""

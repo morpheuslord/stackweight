@@ -34,6 +34,8 @@ class DeviceIn(StrictModel):
 
     client_name: Annotated[str, Field(min_length=1, max_length=100)]
     """Its name, shown to the person and given to the key."""
+    allow_changes: bool = False
+    """Also ask for ``project.settings``: to change projects where the person may."""
 
 
 class DeviceOut(BaseModel):
@@ -134,6 +136,8 @@ class DeviceDecisionIn(DeviceCodeIn):
     totp_code: Annotated[str | None, Field(max_length=20)] = None
     """The caller's current authenticator code; needed to approve when they have one."""
     expires_in_days: Annotated[int, Field(ge=1, le=MAX_EXPIRY_DAYS)] = DEFAULT_EXPIRY_DAYS
+    allow_changes: bool = False
+    """Give the key ``project.settings``; only when the machine asked for it."""
 
 
 class DeviceAttemptOut(BaseModel):
@@ -145,6 +149,10 @@ class DeviceAttemptOut(BaseModel):
     expires_at: datetime
     needs_totp: bool
     """Whether approving needs the caller's authenticator code."""
+    asks_changes: bool = False
+    """Whether it also asks to change projects."""
+    may_change: bool = False
+    """Whether the caller's role lets them allow that."""
 
 
 class AgentProjectIn(StrictModel):
@@ -163,7 +171,9 @@ async def start_device(
     body: DeviceIn, request: Request, services: Services, db: DbSession
 ) -> DeviceOut:
     """Return a code for the person to type in the web app and one for the machine to ask with."""
-    started = await DeviceSignInService(services, db).start(body.client_name, client_host(request))
+    started = await DeviceSignInService(services, db).start(
+        body.client_name, client_host(request), changes=body.allow_changes
+    )
     return DeviceOut.model_validate(started, from_attributes=True)
 
 
@@ -200,13 +210,16 @@ async def device_token(
 )
 async def look_up_device(body: DeviceCodeIn, ctx: Context) -> DeviceAttemptOut:
     """Return the machine behind a short code, so the person can check it is theirs."""
-    found, needs_totp = await DeviceSignInService(ctx.services, ctx.db).look_up(ctx, body.user_code)
+    asked = await DeviceSignInService(ctx.services, ctx.db).look_up(ctx, body.user_code)
+    found = asked.attempt
     return DeviceAttemptOut(
         client_name=found.client_name,
         client_ip=found.client_ip,
         asked_at=found.created_at,
         expires_at=found.expires_at,
-        needs_totp=needs_totp,
+        needs_totp=asked.needs_totp,
+        asks_changes=found.asks_changes,
+        may_change=asked.may_change,
     )
 
 
@@ -228,6 +241,7 @@ async def decide_device(body: DeviceDecisionIn, ctx: Context) -> Response:
         approve=body.approve,
         totp_code=body.totp_code,
         expires_in_days=body.expires_in_days,
+        allow_changes=body.allow_changes,
     )
     return Response(status_code=204)
 

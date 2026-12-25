@@ -546,11 +546,17 @@ export interface DeviceRequest {
   expires_at: string;
   /** The account signs in with a code from an app, so this needs one too. */
   needs_totp: boolean;
+  /** It also asks to change projects. */
+  asks_changes: boolean;
+  /** The person's role lets them allow that. */
+  may_change: boolean;
 }
 
 export interface DeviceAnswer {
   code: string;
   approve: boolean;
+  /** Let it change projects too; only when it asked. */
+  changes?: boolean | undefined;
   totp?: string | undefined;
 }
 
@@ -561,4 +567,6 @@ export interface ConnectedTerminal {
   created_at: string;
   last_used_at: string | null;
   expires_at: string;
+  /** It may change projects, not only send and read scans. */
+  changes: boolean;
 }

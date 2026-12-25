@@ -27,6 +27,7 @@ export function codeText(typed: string): string {
 export function ActivateScreen() {
   const [code, setCode] = useState("");
   const [totp, setTotp] = useState("");
+  const [changes, setChanges] = useState(false);
   const [tried, setTried] = useState(false);
   const device = useDevice();
   const answer = useAnswerDevice();
@@ -36,6 +37,7 @@ export function ActivateScreen() {
     answer.reset();
     setCode("");
     setTotp("");
+    setChanges(false);
     setTried(false);
   };
   if (answer.isSuccess) {
@@ -77,7 +79,12 @@ export function ActivateScreen() {
         setTried(true);
         return;
       }
-      answer.mutate({ code, approve, ...(approve && totp ? { totp } : {}) });
+      answer.mutate({
+        code,
+        approve,
+        ...(approve && totp ? { totp } : {}),
+        ...(approve && changes ? { changes } : {}),
+      });
     };
     return (
       <Sheet>
@@ -106,6 +113,30 @@ export function ActivateScreen() {
           Only allow it if you ran <code>stackweight login</code> yourself just now. It will be able
           to push scans to your projects as you.
         </Note>
+        {found.asks_changes && found.may_change ? (
+          <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-control border border-line p-3 text-control">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4 flex-none"
+              checked={changes}
+              onChange={(e) => {
+                setChanges(e.target.checked);
+              }}
+            />
+            <span>
+              <span className="block font-medium">Also let it change projects</span>
+              <span className="block text-caption text-ink-3">
+                Their name, settings and deployments, and which scan is live, wherever your role
+                allows that. It can&apos;t delete a project or change who has access.
+              </span>
+            </span>
+          </label>
+        ) : found.asks_changes ? (
+          <p className="mt-4 text-caption text-ink-2">
+            It also asks to change projects. Your role doesn&apos;t allow that, so it won&apos;t be
+            able to.
+          </p>
+        ) : null}
         {found.needs_totp ? (
           <Field
             label="Code from your authenticator app"

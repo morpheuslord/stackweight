@@ -52,6 +52,7 @@ const terminals: ConnectedTerminal[] = [
     created_at: "2026-12-02T10:12:00Z",
     last_used_at: "2026-12-24T18:40:00Z",
     expires_at: "2027-03-02T10:12:00Z",
+    changes: false,
   },
 ];
 
@@ -259,6 +260,8 @@ export const mockHistory: HistorySource = {
       asked_at: "2026-12-25T09:55:00Z",
       expires_at: "2026-12-25T10:05:00Z",
       needs_totp: false,
+      asks_changes: true,
+      may_change: true,
     });
   },
   answerDevice: async (a) => {
@@ -269,6 +272,7 @@ export const mockHistory: HistorySource = {
         created_at: "2026-12-25T10:00:00Z",
         last_used_at: null,
         expires_at: "2027-03-25T10:00:00Z",
+        changes: a.changes ?? false,
       });
     await delay(null);
   },

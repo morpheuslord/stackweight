@@ -95,10 +95,40 @@ folder: `~/.config/stackweight` on Linux, `~/Library/Application Support/stackwe
 ## What a signed-in terminal may do
 
 It acts as you, and never does more than you may do yourself at that moment. It can push scans, read results,
-and change branches and tags. It can't change the project's settings, members or keys. Those stay in
-the web app. There it goes by the name of your machine; `stackweight login --name build-box` gives it another.
+and change branches and tags. It can change projects only when you allowed that at the sign-in, as the next
+section shows. It can never delete a project or change its members and keys. In the web app it goes by the
+name of your machine; `stackweight login --name build-box` gives it another.
 
 Its key ends after 90 days. Then sign in again; the old key on that machine is replaced.
+
+## Let a terminal change projects
+
+The name of a project, its settings and deployments, and which scan is live are a maintainer's to change. To do
+that from a terminal, sign in for it:
+
+```console
+$ stackweight login --allow-changes
+The page https://sw.example.com/activate is open.
+Type this code there:   KTRM-9WQD
+Signed in as ana.
+This terminal may change projects, where you may.
+```
+
+The page then has a box, **Also let it change projects**. It is empty until you tick it, and it is only there
+when your role lets you change a project. Your role is looked at again with every change, so the terminal loses
+the right when you do.
+
+`stackweight whoami` says `change projects` when a terminal may. To take it back:
+
+- Sign in again without `--allow-changes`.
+- Or open **Account**, then **Connected terminals**, where such a terminal says `It may change projects`, and
+  choose **Disconnect**.
+- A maintainer sees it on the project's **Access** page. **Stop its changes** ends the right for every project
+  of that person; the terminal goes on sending and reading scans.
+
+The audit log names the person for every change, and records who took the right away.
+
+A project's own key, as a CI job uses, can never have it.
 
 ## Change a project from the terminal
 
@@ -118,16 +148,18 @@ shop
   file, and your next push records it.
 - `stackweight project rename "Photo shop"` gives the project another name.
 
-The change is kept in `.stackweight` and counts from the next scan. The server's own settings need the right to
-change them, which a terminal's key doesn't have. The command then says so, and a maintainer makes the same
-change in the web app under **Deployments**:
+The change is kept in `.stackweight` and counts from the next scan. The server is told as well when this terminal
+[may change projects](#let-a-terminal-change-projects). When it may not, the command says what to do:
 
 ```console
 $ stackweight project deployment staging --copy
 staging is a copy now.
-note: the server was not told: you may not do this in this project: Your role does not allow this action on the project. It is kept here.
-A maintainer can make the same change in the web app, under Deployments.
+note: the server was not told: you may not do this in this project: This agent key's scopes do not allow this action. It is kept here.
+Sign in for it with stackweight login --allow-changes, and run this again.
 ```
+
+If your role is the reason, it says so, and a maintainer can make the same change in the web app under
+**Deployments**.
 
 ## When it doesn't work
 

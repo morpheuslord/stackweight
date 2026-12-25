@@ -160,6 +160,13 @@ Keys are hashed before they reach Redis, so emails and addresses are not stored 
 - The key acts for the person within fixed scopes and never holds more than the person does at that
   moment. A disabled account's keys stop at their next request. Changing a password does not revoke
   them; revoke the key of a machine you lost.
+- Changing projects is a scope of its own, `project.settings`. The machine has to ask for it
+  (`stackweight login --allow-changes`), and the person has to tick a box that starts empty. The box is
+  only there for somebody whose role may change a project, and the server refuses the scope to
+  everybody else. The role is checked again with every change. A project's own key cannot have it.
+- Such keys are listed on the Access page of each project they may change. Whoever manages the
+  project's keys can take the scope away there. The audit log has the person's name for each change,
+  whether a sign-in allowed changes, and who took the scope away.
 
 ### Keys on your machine
 
@@ -173,7 +180,7 @@ Keys are hashed before they reach Redis, so emails and addresses are not stored 
 - The server is reached over HTTPS. Plain HTTP is allowed only to this machine itself.
 - A sign-in sends the machine's host name, or what `--name` says, so that you can tell your terminals apart.
 - A terminal's key can push scans, read results and change branches and tags. It cannot change a project's
-  settings, members or keys.
+  settings unless the person allowed that (below), and never its members or keys.
 
 ### What leaves your machine
 

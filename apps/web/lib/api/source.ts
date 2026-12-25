@@ -210,6 +210,8 @@ export interface ApiSource {
     scopes?: AgentKeyScope[],
   ): Promise<CreatedAgentKey>;
   revokeAgentKey(projectId: string, keyId: string): Promise<void>;
+  /** A person's terminal goes on sending scans, and may change no project any more. */
+  stopAgentChanges(projectId: string, keyId: string): Promise<void>;
   /** Recent audit events about this project; empty when the caller cannot read the log. */
   audit(projectId: string): Promise<AuditEvent[]>;
 }

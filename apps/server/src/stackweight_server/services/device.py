@@ -76,6 +76,21 @@ class DeviceCodes:
 
 
 @dataclass(frozen=True, slots=True)
+class Asked:
+    """An attempt as the person who typed its code sees it.
+
+    Attributes:
+        attempt: The attempt.
+        needs_totp: Approving needs their authenticator code.
+        may_change: The machine asked to change projects, and their role lets them allow it.
+    """
+
+    attempt: DeviceSignIn
+    needs_totp: bool
+    may_change: bool
+
+
+@dataclass(frozen=True, slots=True)
 class AgentProject:
     """A project an agent may work on."""
 
@@ -133,8 +148,12 @@ class DeviceSignInService:
         self.services = services
         self.db = db
 
-    async def start(self, client_name: str, client_ip: str) -> DeviceCodes:
+    async def start(
+        self, client_name: str, client_ip: str, *, changes: bool = False
+    ) -> DeviceCodes:
         """Start an attempt; nobody has to be signed in for that.
+
+        With ``changes`` the person is also asked whether the machine may change projects.
 
         Raises:
             TooManyRequestsProblem: This address started too many.
@@ -159,6 +178,7 @@ class DeviceSignInService:
                 client_name=_machine_name(client_name),
                 client_ip=client_ip[:64] or None,
                 expires_at=now + _LIFE,
+                asks_changes=changes,
             )
         )
         await self.db.commit()
@@ -198,7 +218,10 @@ class DeviceSignInService:
             raise ForbiddenProblem("The sign-in was refused.", extra={"code": "device_refused"})
         attempt.used_at = now
         token, key = await AgentKeyService(self.db).generate_personal(
-            user.id, attempt.client_name, expires_in_days=attempt.key_days or 1
+            user.id,
+            attempt.client_name,
+            expires_in_days=attempt.key_days or 1,
+            changes=attempt.allow_changes,
         )
         await AuditService(self.db).record(
             Principal.for_user(user.id, is_superadmin=False),
@@ -248,15 +271,31 @@ class DeviceSignInService:
             )
         return attempt, user
 
-    async def look_up(self, ctx: ServiceContext, user_code: str) -> tuple[DeviceSignIn, bool]:
-        """Return the attempt behind a short code, and whether approving needs a second factor.
+    async def look_up(self, ctx: ServiceContext, user_code: str) -> Asked:
+        """Return the attempt behind a short code, and what approving it needs and offers.
 
         Raises:
             NotFoundProblem: No attempt waits for this code.
             TooManyRequestsProblem: The caller tried too many codes.
         """
         attempt, user = await self._waiting(ctx, user_code)
-        return attempt, user.totp_enabled
+        may = attempt.asks_changes and await self._may_change(ctx, user.id)
+        return Asked(attempt, needs_totp=user.totp_enabled, may_change=may)
+
+    async def _may_change(self, ctx: ServiceContext, user_id: uuid.UUID) -> bool:
+        """Whether a person's role lets them change at least one project.
+
+        An administrator of an organisation without projects may change its first one.
+        """
+        me = Principal.for_user(user_id, is_superadmin=False)
+        change = Permission.PROJECT_SETTINGS_UPDATE
+        orgs = [o.id for o, _ in await OrgRepository(self.db).list_for_user(user_id)]
+        for org_id in orgs:
+            if change in await ctx.authorizer.org_permissions(me, org_id):
+                return True
+        projects = await ProjectRepository(self.db).list_for_orgs(orgs)
+        access = await ctx.authorizer.projects_access(me, projects)
+        return any(change in a.permissions for a in access.values())
 
     async def decide(
         self,
@@ -266,17 +305,30 @@ class DeviceSignInService:
         approve: bool,
         totp_code: str | None,
         expires_in_days: int,
+        allow_changes: bool = False,
     ) -> None:
         """Let a machine sign in as the caller, or refuse it.
 
         Raises:
             NotFoundProblem: No attempt waits for this code.
-            ForbiddenProblem: The caller has a second factor and did not give a current code.
+            UnprocessableProblem: It is allowed to change projects without having asked.
+            ForbiddenProblem: The caller has a second factor and did not give a current code, or
+                allows changes that their own role does not.
             ConflictProblem: The caller has too many keys.
             TooManyRequestsProblem: The caller tried too many codes.
         """
         attempt, user = await self._waiting(ctx, user_code)
         if approve:
+            if allow_changes and not attempt.asks_changes:
+                raise UnprocessableProblem(
+                    "The machine did not ask to change projects.",
+                    extra={"code": "changes_not_asked"},
+                )
+            if allow_changes and not await self._may_change(ctx, user.id):
+                raise ForbiddenProblem(
+                    "Your role does not allow you to change any project.",
+                    extra={"code": "changes_not_allowed"},
+                )
             await self._second_factor(user, totp_code)
             now = datetime.now(UTC)
             keys = await AgentKeyRepository(self.db).list_for_user(user.id)
@@ -289,12 +341,17 @@ class DeviceSignInService:
         attempt.user_id = user.id
         attempt.decided_at = datetime.now(UTC)
         attempt.key_days = expires_in_days if approve else None
+        attempt.allow_changes = approve and allow_changes
         await ctx.audit(
             "device.approved" if approve else "device.refused",
             "device_sign_in",
             attempt.id,
             org_id=None,
-            data={"client_name": attempt.client_name, "client_ip": attempt.client_ip},
+            data={
+                "client_name": attempt.client_name,
+                "client_ip": attempt.client_ip,
+                "allow_changes": attempt.allow_changes,
+            },
         )
         await ctx.commit()
 

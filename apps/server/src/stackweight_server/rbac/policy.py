@@ -89,6 +89,7 @@ AGENT_KEY_SCOPE_PERMISSIONS: Mapping[AgentKeyScope, frozenset[Permission]] = Map
         AgentKeyScope.RESULTS_READ: _VIEWER,
         AgentKeyScope.SCANS_MANAGE: frozenset({P.SCAN_UPDATE, P.SCAN_DELETE}),
         AgentKeyScope.HISTORY_WRITE: frozenset({P.HISTORY_WRITE}),
+        AgentKeyScope.PROJECT_SETTINGS: frozenset({P.PROJECT_SETTINGS_UPDATE}),
     }
 )
 

@@ -15,11 +15,18 @@ from stackweight.cli.agent_config import (
 from stackweight.cli.signin import credentials_for
 from stackweight.repo.errors import NoRepository, RepoError
 from stackweight.repo.project import Project, Repository
-from stackweight.repo.remote import Remote
+from stackweight.repo.remote import Refused, Remote
 from stackweight.repo.store import Refs
 from stackweight.repo.work import Session
 
 __all__ = ["connect", "opened", "short_step", "snapshots_of", "started", "with_environment"]
+
+
+def how_to_change(exc: RepoError, otherwise: str) -> str:
+    """Return how to get past a refused change: sign in for it, or have somebody else do it."""
+    if isinstance(exc, Refused) and exc.code == "agent_key_scope_missing":
+        return "Sign in for it with stackweight login --allow-changes, and run this again."
+    return otherwise
 
 
 def with_environment(project: Project) -> Project:

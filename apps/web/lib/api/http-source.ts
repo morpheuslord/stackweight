@@ -587,6 +587,13 @@ export function createHttpSource(client: ApiClient, options: WorkspaceOptions = 
       const { members: m } = await people(projectId);
       return { ...toKey(created.key, m), key: created.token };
     },
+    stopAgentChanges: async (projectId, keyId) => {
+      await unwrap(
+        client.DELETE("/api/v1/projects/{project_id}/agent-keys/{key_id}/changes", {
+          params: { path: { project_id: projectId, key_id: keyId } },
+        }),
+      );
+    },
     revokeAgentKey: async (projectId, keyId) => {
       await unwrap(
         client.DELETE("/api/v1/projects/{project_id}/agent-keys/{key_id}", {

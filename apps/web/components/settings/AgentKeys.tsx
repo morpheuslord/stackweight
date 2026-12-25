@@ -8,7 +8,12 @@ import { Button } from "@/components/ui/Button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/Dialog";
 import { ErrorNote } from "@/components/ui/ErrorNote";
 import { Field, Input, Select } from "@/components/ui/Field";
-import { useAgentKeys, useCreateAgentKey, useRevokeAgentKey } from "@/lib/api/hooks/access";
+import {
+  useAgentKeys,
+  useCreateAgentKey,
+  useRevokeAgentKey,
+  useStopChanges,
+} from "@/lib/api/hooks/access";
 import type { AgentKeyScope } from "@/lib/api/types";
 import { ago, shortDate } from "@/lib/format";
 import { now } from "@/lib/now";
@@ -17,7 +22,14 @@ const NAME = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const EXPIRY = [30, 90, 180, 365];
 
 /** The scopes a key can hold, in the order the dialog lists them. */
-export const SCOPES: { id: AgentKeyScope; label: string; detail: string; short: string }[] = [
+export const SCOPES: {
+  id: AgentKeyScope;
+  label: string;
+  detail: string;
+  short: string;
+  /** Only a signed-in person's terminal can have it, never a key made here. */
+  personal?: true;
+}[] = [
   {
     id: "scan.submit",
     label: "Send scans",
@@ -42,6 +54,13 @@ export const SCOPES: { id: AgentKeyScope; label: string; detail: string; short: 
     detail: "Start, merge and tag branches, and bring earlier scans back.",
     short: "changes the history",
   },
+  {
+    id: "project.settings",
+    label: "Change the project",
+    detail: "Its name, settings and deployments, and which scan is live.",
+    short: "changes the project",
+    personal: true,
+  },
 ];
 
 /** "sends scans, reads results and manages scans", in the dialog's order. */
@@ -65,6 +84,7 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
   const keys = useAgentKeys(projectId);
   const create = useCreateAgentKey(projectId);
   const revoke = useRevokeAgentKey(projectId);
+  const stop = useStopChanges(projectId);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [days, setDays] = useState(90);
@@ -183,7 +203,7 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
                 >
                   <legend className="field-label">Allowed to</legend>
                   <div className="flex flex-col gap-2">
-                    {SCOPES.map((scope) => {
+                    {SCOPES.filter((s) => !s.personal).map((scope) => {
                       const on = scopes.includes(scope.id);
                       return (
                         <label
@@ -243,7 +263,7 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
           </DialogContent>
         </Dialog>
       </header>
-      <ErrorNote error={revoke.error} />
+      <ErrorNote error={revoke.error ?? stop.error} />
       {list.length ? (
         <div className="relative overflow-x-auto">
           <table className="sw-table compact min-w-[820px]">
@@ -309,7 +329,19 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
                     </td>
                     <td>{k.created_by}</td>
                     <td className="text-right whitespace-nowrap">
-                      {k.revoked_at ? null : k.personal ? (
+                      {k.revoked_at ? null : k.personal && k.scopes.includes("project.settings") ? (
+                        <Button
+                          size="sm"
+                          title="It goes on sending and reading scans. This counts for every project of its owner."
+                          aria-label={`Stop ${k.name} from changing projects`}
+                          pending={stop.isPending && stop.variables === k.id}
+                          onClick={() => {
+                            stop.mutate(k.id);
+                          }}
+                        >
+                          Stop its changes
+                        </Button>
+                      ) : k.personal ? (
                         <span className="text-caption text-ink-3">Ended in their account</span>
                       ) : confirming === k.id ? (
                         <span className="inline-flex gap-1.5">

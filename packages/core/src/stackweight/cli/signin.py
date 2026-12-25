@@ -38,6 +38,7 @@ from stackweight.cli.agent_config import (
 from stackweight.repo.files import read_bytes, write_atomic
 
 __all__ = [
+    "CHANGES",
     "Credentials",
     "Servers",
     "SignedIn",
@@ -52,6 +53,8 @@ __all__ = [
     "servers",
 ]
 
+CHANGES: Final = "project.settings"
+"""The scope that lets a person's key change projects."""
 NO_PROJECT: Final = "00000000-0000-0000-0000-000000000000"
 _MOST_BYTES: Final = 4096
 _PORTS: Final = {"https": 443, "http": 80}

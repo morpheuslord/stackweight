@@ -611,8 +611,8 @@ stackweight live [WHICH] [--clear] [-C DIR]
 `undo` and `restore` make a new scan with the content of an earlier one. `undo` takes the one before the newest when
 none is named. Nothing is deleted, and your code is not touched.
 
-`live` shows or marks which scan is running for real. On a server a key may not change that; a maintainer does, in the
-web app.
+`live` shows or marks which scan is running for real. On a server that takes a maintainer: from a terminal signed in with
+`stackweight login --allow-changes`, or in the web app.
 
 ## `stackweight init`, `clone`, `fetch`, `pull`, `remote` and `config`
 
@@ -658,7 +658,7 @@ Prints the script that completes commands, options, branches, tags, scans and re
 ## `stackweight login`, `logout` and `whoami`
 
 ```text
-stackweight login [URL] [--code] [--key] [--key-file FILE] [--name TEXT] [--ca-bundle FILE] [--allow-http] [-C DIR]
+stackweight login [URL] [--code] [--key] [--allow-changes] [--key-file FILE] [--name TEXT] [--ca-bundle FILE] [--allow-http] [-C DIR]
 stackweight logout [URL] [--all] [-C DIR]
 stackweight whoami [URL] [--all] [--json] [-C DIR]
 ```
@@ -671,6 +671,7 @@ terminal](../getting-started/sign-in.md).
 | --- | --- |
 | `--code` | Don't open a browser here |
 | `--key` | Sign in with a key made in the web app, asked for without showing it or read from standard input |
+| `--allow-changes` | Also ask to change projects: their name, settings and deployments, and which scan is live. The page has a box for it, and your role has to allow it. Not with `--key` |
 | `--key-file FILE` | Keep the key in a file that only you can read, instead of the keyring |
 | `--name TEXT` | What the web app calls this machine (default: its host name) |
 | `--ca-bundle FILE` | Certificate authorities to trust for this server. Remembered |
@@ -700,8 +701,8 @@ stackweight project load [--restore N] [--json] [-C DIR]
 | Command | Does |
 | --- | --- |
 | `show` | Shows the name, the server, the branch and the deployments |
-| `rename` | Gives the project another name, here and on its server. A terminal's key may not do this on a server |
-| `deployment` | Changes a deployment: its name, whether it is a copy, the cluster it runs on, or its place. `--first` makes it the base. Kept in `.stackweight`, and told to the server when the key may change its settings |
+| `rename` | Gives the project another name, here and on its server. There it takes a terminal signed in with `--allow-changes` |
+| `deployment` | Changes a deployment: its name, whether it is a copy, the cluster it runs on, or its place. `--first` makes it the base. Kept in `.stackweight`, and told to the server when the terminal is signed in with `--allow-changes` |
 | `load` | Lists the versions of the load on the server. `--restore N` brings one back into your load file |
 
 ## `stackweight benchmarks validate`

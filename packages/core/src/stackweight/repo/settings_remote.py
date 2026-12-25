@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, Final
 
@@ -82,6 +83,16 @@ class SettingsRemote(Remote):
         return self._read(_Yaml, self._send("GET", path)).source_yaml
 
 
+def _new_names(found: RemoteDeployments, here: Mapping[str, str]) -> dict[str, str]:
+    """Return the names given here to deployments the server knows under another one."""
+    out = {}
+    for d in found.deployments:
+        name = here.get(f"{d.framework}:{d.root}")
+        if name is not None and name != d.name:
+            out[f"{d.framework}:{d.root}"] = name
+    return out
+
+
 def send_settings(repo: Repository, remote: SettingsRemote) -> bool:
     """Tell the server what is decided here about the deployments.
 
@@ -106,6 +117,7 @@ def send_settings(repo: Repository, remote: SettingsRemote) -> bool:
             "order": here.order or there["order"],
             "owners": there["owners"] | here.owners,
             "clusters": there["clusters"] | here.clusters,
+            "names": there["names"] | _new_names(found, here.names),
         }
         if wanted == there:
             return False

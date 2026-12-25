@@ -479,6 +479,8 @@ not exist: they get "not found".
   over a limit, **Manage scans** renames and deletes, **Change the history** starts, merges and tags
   branches. The key is shown once, so copy it then. It works on this project only.
 - **Revoke** ends a key at once. The list shows when each one was last used.
+- People's terminals that may change the project are in the list too. **Stop its changes** takes that right
+  away; the terminal goes on sending and reading scans.
 - **Recent changes** lists the last changes to the project, with who made them.
 
 ## Project settings
@@ -559,7 +561,8 @@ are explained in [Access control](../rbac.md).
 - **Password**: changing it signs you out everywhere else. If you forgot it, the sign-in page says
   what to do: [with mail on](../deploy/email.md#password-resets) it sends a link, otherwise an
   administrator resets it.
-- **Connected terminals**: machines that got in with `stackweight login`. **Disconnect** ends one.
+- **Connected terminals**: machines that got in with `stackweight login`. **Disconnect** ends one. It
+  says when a terminal [may change projects](sign-in.md#let-a-terminal-change-projects).
 
 ## Instance administration
 

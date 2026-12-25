@@ -207,6 +207,10 @@ came before it are summed up in its entry.
 - The Requests view and the request flow say how long answers take at the peak, with the range
   where something is more than 85% busy. So do the slowest answers over time.
 - A saved scenario can be renamed, on the scan's page.
+- `stackweight login --allow-changes` asks the person in the browser whether this terminal may
+  change projects too. With their yes `stackweight live`, `project rename` and `project
+  deployment` work on the server, as far as their role goes. It is listed and taken back on the
+  Access page and named in the audit log.
 
 ### Changed
 
