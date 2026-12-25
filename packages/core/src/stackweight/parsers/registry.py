@@ -162,7 +162,7 @@ class StackParser:
             if framework not in ("terraform", "ansible"):
                 parts.extend(self._framework_parts(framework, base, roots, options))
         merged = _merge(inventory, parts, warnings, created_at)
-        return with_cluster_choice(merged, options.cluster)
+        return with_cluster_choice(merged, options.clusters)
 
     def _ansible_parts(
         self,

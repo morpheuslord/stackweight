@@ -1,0 +1,256 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: frontend}
+spec:
+  replicas: 3
+  selector: {matchLabels: {app: frontend}}
+  template:
+    metadata: {labels: {app: frontend}}
+    spec:
+      containers:
+        - name: frontend
+          image: registry.example.com/store/frontend
+          ports: [{containerPort: 8080}]
+          envFrom: [{configMapRef: {name: store}}]
+          env:
+            - {name: CATALOG_ADDR, value: "catalog:3550"}
+            - {name: CART_ADDR, value: "cart:7070"}
+            - {name: CHECKOUT_ADDR, value: "checkout:5050"}
+            - {name: CURRENCY_ADDR, value: "currency:7000"}
+            - {name: RECOMMENDATION_ADDR, value: "recommendation:8082"}
+            - {name: ADS_ADDR, value: "ads:9555"}
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: frontend}
+spec: {selector: {app: frontend}, ports: [{port: 8080}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: catalog}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: catalog}}
+  template:
+    metadata: {labels: {app: catalog}}
+    spec:
+      containers:
+        - name: catalog
+          image: registry.example.com/store/catalog
+          ports: [{containerPort: 3550}]
+          envFrom: [{configMapRef: {name: store}}]
+          resources:
+            requests: {cpu: 200m, memory: 256Mi}
+            limits: {cpu: 400m, memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: catalog}
+spec: {selector: {app: catalog}, ports: [{port: 3550}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: cart}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: cart}}
+  template:
+    metadata: {labels: {app: cart}}
+    spec:
+      containers:
+        - name: cart
+          image: registry.example.com/store/cart
+          ports: [{containerPort: 7070}]
+          envFrom: [{configMapRef: {name: store}}]
+          env:
+            - {name: REDIS_ADDR, value: "cache:6379"}
+          resources:
+            requests: {cpu: 200m, memory: 192Mi}
+            limits: {cpu: 400m, memory: 384Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: cart}
+spec: {selector: {app: cart}, ports: [{port: 7070}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: checkout}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: checkout}}
+  template:
+    metadata: {labels: {app: checkout}}
+    spec:
+      containers:
+        - name: checkout
+          image: registry.example.com/store/checkout
+          ports: [{containerPort: 5050}]
+          envFrom: [{configMapRef: {name: store}}]
+          env:
+            - {name: CATALOG_ADDR, value: "catalog:3550"}
+            - {name: CART_ADDR, value: "cart:7070"}
+            - {name: CURRENCY_ADDR, value: "currency:7000"}
+            - {name: PAYMENT_ADDR, value: "payment:50051"}
+            - {name: SHIPPING_ADDR, value: "shipping:50052"}
+            - {name: MAIL_ADDR, value: "mail:8081"}
+          resources:
+            requests: {cpu: 300m, memory: 256Mi}
+            limits: {cpu: 600m, memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: checkout}
+spec: {selector: {app: checkout}, ports: [{port: 5050}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: currency}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: currency}}
+  template:
+    metadata: {labels: {app: currency}}
+    spec:
+      containers:
+        - name: currency
+          image: registry.example.com/store/currency
+          ports: [{containerPort: 7000}]
+          envFrom: [{configMapRef: {name: store}}]
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 200m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: currency}
+spec: {selector: {app: currency}, ports: [{port: 7000}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: payment}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: payment}}
+  template:
+    metadata: {labels: {app: payment}}
+    spec:
+      containers:
+        - name: payment
+          image: registry.example.com/store/payment
+          ports: [{containerPort: 50051}]
+          envFrom: [{configMapRef: {name: store}}]
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 200m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: payment}
+spec: {selector: {app: payment}, ports: [{port: 50051}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: shipping}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: shipping}}
+  template:
+    metadata: {labels: {app: shipping}}
+    spec:
+      containers:
+        - name: shipping
+          image: registry.example.com/store/shipping
+          ports: [{containerPort: 50052}]
+          envFrom: [{configMapRef: {name: store}}]
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 200m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: shipping}
+spec: {selector: {app: shipping}, ports: [{port: 50052}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: mail}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: mail}}
+  template:
+    metadata: {labels: {app: mail}}
+    spec:
+      containers:
+        - name: mail
+          image: registry.example.com/store/mail
+          ports: [{containerPort: 8081}]
+          envFrom: [{configMapRef: {name: store}}]
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 200m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: mail}
+spec: {selector: {app: mail}, ports: [{port: 8081}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: recommendation}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: recommendation}}
+  template:
+    metadata: {labels: {app: recommendation}}
+    spec:
+      containers:
+        - name: recommendation
+          image: registry.example.com/store/recommendation
+          ports: [{containerPort: 8082}]
+          envFrom: [{configMapRef: {name: store}}]
+          env:
+            - {name: CATALOG_ADDR, value: "catalog:3550"}
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {cpu: 500m, memory: 1024Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: recommendation}
+spec: {selector: {app: recommendation}, ports: [{port: 8082}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ads}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: ads}}
+  template:
+    metadata: {labels: {app: ads}}
+    spec:
+      containers:
+        - name: ads
+          image: registry.example.com/store/ads
+          ports: [{containerPort: 9555}]
+          envFrom: [{configMapRef: {name: store}}]
+          resources:
+            requests: {cpu: 200m, memory: 300Mi}
+            limits: {cpu: 400m, memory: 600Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ads}
+spec: {selector: {app: ads}, ports: [{port: 9555}]}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: frontend}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: frontend}
+  minReplicas: 3
+  maxReplicas: 30
+  metrics: [{type: Resource, resource: {name: cpu, target: {type: Utilization, averageUtilization: 60}}}]

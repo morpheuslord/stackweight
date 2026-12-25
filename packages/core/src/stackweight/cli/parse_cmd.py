@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import tempfile
 import zipfile
 from pathlib import Path
@@ -78,25 +79,41 @@ ExtraVars = Annotated[
     typer.Option("--extra-var", help="Ansible extra var as key=value; wins over every file."),
 ]
 ClusterSettings = Annotated[
-    str | None,
+    list[str] | None,
     typer.Option(
         "--cluster",
-        metavar="KEY=VALUE,...",
+        metavar="[ROOT:]KEY=VALUE,...",
         help="What Kubernetes objects run on when the stack declares no cluster: "
         "cloud=aws,region=eu-west-1,node_type=m7i.large and optionally nodes, min_nodes and "
-        "max_nodes; or cluster=ADDRESS when it declares several.",
+        "max_nodes; or cluster=ADDRESS when it declares several. Repeat it with ROOT: in front, "
+        "such as overlays/prod:cloud=gcp,..., to give one directory a cluster of its own.",
     ),
 ]
 
 
-def parse_cluster(text: str | None) -> ClusterChoice | None:
-    """Read ``--cluster cloud=aws,region=...``.
+_ROOT = re.compile(r"(?:([^=,]+):)?(.*)", re.DOTALL)
+
+
+def parse_clusters(texts: list[str] | None) -> dict[str, ClusterChoice]:
+    """Read each ``--cluster [ROOT:]cloud=aws,...`` by its root; ``""`` stands for all others.
 
     Raises:
         typer.BadParameter: A setting is not known or its value is not valid.
     """
-    if text is None:
-        return None
+    out: dict[str, ClusterChoice] = {}
+    for text in texts or []:
+        match = _ROOT.fullmatch(text)
+        root, settings = (match[1] or "", match[2]) if match is not None else ("", text)
+        out[root.strip("/")] = parse_cluster(settings)
+    return out
+
+
+def parse_cluster(text: str) -> ClusterChoice:
+    """Read ``cloud=aws,region=...``.
+
+    Raises:
+        typer.BadParameter: A setting is not known or its value is not valid.
+    """
     given = dict(parse_assignment(part) for part in text.split(",") if part.strip())
     try:
         return ClusterChoice.model_validate(given, strict=False)
@@ -116,7 +133,7 @@ def parse_options(
     var: list[str] | None,
     workspace: str,
     extra_var: list[str] | None,
-    cluster: str | None = None,
+    cluster: list[str] | None = None,
 ) -> ParseOptions:
     """Build parse options from the command-line values.
 
@@ -128,7 +145,7 @@ def parse_options(
         var_overrides=dict(parse_assignment(v) for v in var or []),
         workspace=workspace,
         extra_vars=dict(parse_assignment(v) for v in extra_var or []),
-        cluster=parse_cluster(cluster),
+        clusters=parse_clusters(cluster),
     )
 
 

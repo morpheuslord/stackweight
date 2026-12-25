@@ -1,0 +1,11 @@
+# The AWS load balancer controller turns this into an Application Load Balancer.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: store
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+spec:
+  ingressClassName: alb
+  defaultBackend: {service: {name: frontend, port: {number: 8080}}}

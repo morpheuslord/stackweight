@@ -17,6 +17,7 @@ from stackweight.models.parsed_stack import (
 )
 from stackweight.parsers.base import ParseOptions, RootParse
 from stackweight.parsers.kubernetes.build import build
+from stackweight.parsers.kubernetes.kustomize import build_overlay
 from stackweight.parsers.kubernetes.objects import MAX_OBJECTS, ObjectSet, objects_in
 from stackweight.version import __version__
 
@@ -58,6 +59,8 @@ class KubernetesParser:
         root = root_dir.resolve().relative_to(base)
         tree, found = self._discovery(base)
         objects = ObjectSet()
+        if root in found.kustomize:
+            objects.merge(build_overlay(tree, root))
         if root in found.plain:
             objects.merge(_manifests(tree, found.plain[root]))
         for file in found.skipped:

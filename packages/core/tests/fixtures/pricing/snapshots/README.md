@@ -33,3 +33,8 @@ data transfer, the data lake services with their look-alike rows, and the rows t
 `aws_kubernetes.rows.jsonl` holds real on-demand rows from the ap-south-1 offer files of
 2026-12-25: EKS clusters and Fargate pods, the machines, disks, load balancers, NAT gateway and
 database the `kubernetes/shop` stack uses. `test_kubernetes.py` checks the amounts by hand.
+
+`azure_kubernetes.rows.jsonl` holds real eastus rows of the Azure Retail Prices API from
+2026-12-25. `gcp_kubernetes.rows.jsonl` holds the names and ids of real us-central1 SKUs with the
+prices of Google Cloud's pricing pages (retrieved 2026-10-26): E2 machines, persistent disks,
+GKE clusters, Autopilot pods and forwarding rules. `test_kubernetes_clouds.py` reads both.

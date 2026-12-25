@@ -5,7 +5,8 @@ has a price. So each set of objects that has no cluster of its own gets a
 ``kubernetes_cluster`` resource whose ``cloud``, ``region`` and ``node_type`` are unknown and can
 be filled in: in the app, in a scenario, or with ``--cluster`` on the command line. The cloud
 is assumed when the objects themselves show it, such as a StorageClass of the EBS driver.
-A stack with one cluster needs no choice; one with several has to say which.
+A stack with one cluster needs no choice, unless the objects are made for another cloud; one
+with several has to say which.
 """
 
 from __future__ import annotations
@@ -39,6 +40,16 @@ _SIGNS: Final[tuple[tuple[str, str], ...]] = (
     ("pd.csi.storage.gke.io", "gcp"),
     ("kubernetes.io/gce-pd", "gcp"),
 )
+_CLASSES: Final[tuple[tuple[str, str], ...]] = (
+    ("alb", "aws"),
+    ("amazon-vpc-lattice", "aws"),
+    ("gce", "gcp"),
+    ("gke-", "gcp"),
+    ("webapprouting.kubernetes.azure.com", "azure"),
+    ("azure-application-gateway", "azure"),
+    ("azure-alb-", "azure"),
+)
+"""Classes that only one cloud's own controller answers to."""
 _ANNOTATIONS: Final[tuple[tuple[str, str], ...]] = (
     ("alb.ingress.kubernetes.io/", "aws"),
     ("service.beta.kubernetes.io/aws-", "aws"),
@@ -48,7 +59,9 @@ _ANNOTATIONS: Final[tuple[tuple[str, str], ...]] = (
     ("cloud.google.com/", "gcp"),
 )
 _ASK: Final = {
-    "cloud": "no cluster in the stack; say which cloud it runs on: aws, azure or gcp",
+    "cloud": (
+        "no cluster in the stack for these objects; say which cloud they run on: aws, azure or gcp"
+    ),
     "region": "no cluster in the stack; say which region it runs in",
     "node_type": (
         "no cluster in the stack; say which machine type its nodes are, such as m7i.large, "
@@ -96,6 +109,13 @@ def scope_of(resource: Resource) -> str:
     return _MODULES.sub("", before)
 
 
+def _given(choices: Mapping[str, ClusterChoice], scope: str) -> dict[str, JSONValue]:
+    """Return what was said for a scope such as ``kubernetes.overlays/prod:``."""
+    root = scope.removeprefix("kubernetes.").rstrip(":.")
+    choice = choices.get(root) or choices.get("")
+    return choice.given() if choice is not None else {}
+
+
 def _cloud_signs(resources: Iterable[Resource]) -> tuple[str, str] | None:
     """Return the cloud that objects point to and what shows it; ``None`` when they disagree."""
     found: dict[str, str] = {}
@@ -105,6 +125,12 @@ def _cloud_signs(resources: Iterable[Resource]) -> tuple[str, str] | None:
             for name, cloud in _SIGNS:
                 if provisioner.value == name:
                     found.setdefault(cloud, f"{resource.name} uses {name}")
+        for name in ("ingress_class", "gateway_class"):
+            value = resource.attributes.get(name)
+            shown = value.value if value is not None else None
+            for prefix, cloud in _CLASSES:
+                if isinstance(shown, str) and shown.startswith(prefix):
+                    found.setdefault(cloud, f"{resource.name} uses the class {shown}")
         annotations = resource.attributes.get("annotations")
         kept = annotations.value if annotations is not None else None
         for key in kept if isinstance(kept, dict) else ():
@@ -121,15 +147,25 @@ def _data_cluster(resources: Iterable[Resource]) -> tuple[str, Resource] | None:
 
 
 def _attributes(
-    scope: list[Resource],
-    clusters: list[str],
+    objects: list[Resource],
+    clusters: Mapping[str, str],
     looked_up: tuple[str, Resource] | None,
     given: Mapping[str, JSONValue],
-) -> dict[str, AttrValue]:
-    out: dict[str, AttrValue] = {}
-    if len(clusters) > 1:
+) -> dict[str, AttrValue] | None:
+    """Return what the objects' cluster is, or ``None`` when the stack settles it."""
+    sign = _cloud_signs(objects)
+    there = [a for a, cloud in clusters.items() if sign is None or cloud == sign[0]]
+    out: dict[str, AttrValue]
+    if len(clusters) > 1 and not given.keys() - {"cluster"}:
         reason = f"the stack has {len(clusters)} clusters; say which one runs this: "
-        out["cluster"] = AttrValue.unknown(reason + ", ".join(clusters[:5]))
+        out = {"cluster": AttrValue.unknown(reason + ", ".join(list(clusters)[:5]))}
+        if sign is not None and len(there) == 1:
+            reason = f"{sign[1]}, and only this cluster is on that cloud"
+            out["cluster"] = AttrValue(value=there[0], source=Source.ASSUMED, reason=reason)
+    elif there and not given:
+        return None
+    elif "cluster" in given:
+        out = {}
     else:
         out = {name: AttrValue.unknown(reason) for name, reason in _ASK.items()}
         if looked_up is not None:
@@ -137,38 +173,43 @@ def _attributes(
             out["cloud"] = AttrValue(value=cloud, source=Source.DERIVED)
             if not source.placement.region.is_unknown:
                 out["region"] = source.placement.region
-        elif (sign := _cloud_signs(scope)) is not None:
+        elif sign is not None:
             out["cloud"] = AttrValue(value=sign[0], source=Source.ASSUMED, reason=sign[1])
     for name, value in given.items():
         out[name] = AttrValue(value=value, source=Source.OVERRIDE)
     return out
 
 
-def with_cluster_choice(stack: ParsedStack, choice: ClusterChoice | None = None) -> ParsedStack:
+def with_cluster_choice(
+    stack: ParsedStack, choices: Mapping[str, ClusterChoice] | None = None
+) -> ParsedStack:
     """Return ``stack`` with a cluster to fill in for each set of objects that needs one.
 
     Args:
         stack: The merged stack of every root.
-        choice: What the person already said, used for every set.
+        choices: What the person already said, by the root directory of the objects; ``""``
+            is for every root without an answer of its own.
     """
     scopes: dict[str, list[Resource]] = {}
     for resource in stack.resources:
         if resource.provider == "kubernetes" and resource.mode == "managed":
             scopes.setdefault(scope_of(resource), []).append(resource)
     needing = {s: rs for s, rs in scopes.items() if any(r.type in _NEEDS for r in rs)}
-    clusters = [
-        r.address for r in stack.resources if r.type in CLUSTER_TYPES and r.mode == "managed"
-    ]
-    if not needing or len(clusters) == 1:
+    clusters = {
+        r.address: CLUSTER_TYPES[r.type]
+        for r in stack.resources
+        if r.type in CLUSTER_TYPES and r.mode == "managed"
+    }
+    if not needing:
         return stack
     looked_up = _data_cluster(stack.resources)
-    given = choice.given() if choice is not None else {}
-    if clusters:
-        given = {k: v for k, v in given.items() if k == "cluster"}
     resources, unknowns = list(stack.resources), list(stack.unknowns)
     for scope, objects in sorted(needing.items()):
         address = f"{scope}{CHOICE_TYPE}.cluster"
+        given = _given(choices or {}, scope)
         attributes = _attributes(objects, clusters, looked_up, given)
+        if attributes is None:
+            continue
         resources.append(
             Resource(
                 address=address,

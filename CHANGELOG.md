@@ -21,8 +21,12 @@ came before it are summed up in its entry.
   its cost. Nodes are counted once.
 - Load balancers and disks that a cluster creates for Services, Ingresses, Gateways and volume
   claims are priced. Pods on EKS Fargate and GKE Autopilot are priced one by one.
-- `--cluster` says what manifests run on when the stack has no cluster. Without it the nodes
-  are unknown, with a setting to fill in, and never $0.
+- Kustomize overlays: bases, components, patches, names, labels, images, replicas, generators
+  and replacements are built without running `kustomize`. Each overlay is a deployment of its
+  own. A base at a web address is named in a warning and never fetched.
+- `--cluster` says what manifests run on when the stack has no cluster, for the whole stack or
+  for one directory. Without it the nodes are unknown, with a setting to fill in, and never $0.
+  With clusters on several clouds, objects made for one cloud go to that cloud's cluster.
 - Objects declared through Terraform's Kubernetes provider are read the same way.
 - Addresses such as `shop-db.c9akciq32.ap-south-1.rds.amazonaws.com` in an application's
   settings link it to the database, cache or bucket in the stack that has that name.

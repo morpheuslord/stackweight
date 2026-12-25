@@ -79,7 +79,8 @@ INSTANCE_TYPE_ATTRIBUTES: Mapping[str, tuple[str, ...]] = {
     "aws": ("instance_type", "instance_class", "node_type"),
     "azure": ("size", "sku", "vm_size"),
     # settings.tier: the Cloud SQL tier, read from the first settings block.
-    "gcp": ("machine_type", "settings.tier"),
+    # node_config.machine_type: a GKE node pool.
+    "gcp": ("machine_type", "settings.tier", "node_config.machine_type"),
 }
 """Attributes that name a machine type, read to look up ``spec`` for component expressions.
 

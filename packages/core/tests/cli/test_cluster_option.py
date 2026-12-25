@@ -9,6 +9,7 @@ from support.kubernetes import SHOP, snapshot
 from typer.testing import CliRunner
 
 from stackweight.cli.app import app
+from stackweight.cli.parse_cmd import parse_clusters
 
 
 def run(*args: str) -> tuple[int, str, str]:
@@ -44,3 +45,11 @@ def test_wrong_settings_are_named(given: str, said: str) -> None:
     code, _, err = run("parse", str(SHOP / "manifests"), "--out", "x.json", "--cluster", given)
     assert code == 2
     assert said in " ".join(err.replace("│", " ").split())
+
+
+def test_each_directory_can_have_its_own_cluster() -> None:
+    found = parse_clusters(
+        ["cloud=aws,region=eu-west-1", "overlays/prod/:cloud=gcp", "x:cluster=module.a.b:c"]
+    )
+    assert {k: v.cloud for k, v in found.items()} == {"": "aws", "overlays/prod": "gcp", "x": None}
+    assert found["x"].cluster == "module.a.b:c"

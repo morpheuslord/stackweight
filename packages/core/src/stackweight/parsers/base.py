@@ -21,7 +21,8 @@ class ParseOptions(BaseModel):
         var_overrides: per-scan variable values that win over every file.
         workspace: value of ``terraform.workspace``.
         extra_vars: Ansible extra vars.
-        cluster: what Kubernetes objects run on, for a stack that declares no cluster.
+        clusters: what Kubernetes objects run on when the stack does not say, by the directory
+            they are in; ``""`` is for every directory without an entry of its own.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -30,7 +31,7 @@ class ParseOptions(BaseModel):
     var_overrides: dict[str, JSONValue] = Field(default_factory=dict)
     workspace: str = "default"
     extra_vars: dict[str, JSONValue] = Field(default_factory=dict)
-    cluster: ClusterChoice | None = None
+    clusters: dict[str, ClusterChoice] = Field(default_factory=dict)
 
 
 class Parser(Protocol):

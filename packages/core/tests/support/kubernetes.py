@@ -35,7 +35,7 @@ def snapshot(directory: Path, provider: str = "aws") -> Path:
 
 def graph(path: Path, choice: ClusterChoice | None = None, **options: object) -> StackGraph:
     """Parse and build the graph of the stack at ``path``."""
-    made = ParseOptions(cluster=choice, **options)  # type: ignore[arg-type]
+    made = ParseOptions(clusters={"": choice} if choice else {}, **options)  # type: ignore[arg-type]
     return build_graph(parse_stack(path, made), catalog())
 
 
