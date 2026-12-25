@@ -78,9 +78,27 @@ class Stack:
     """The API, PostgreSQL and Redis, each with its own CPU limit."""
 
     def __init__(
-        self, api_cpus: float, db_cpus: float, env: dict[str, str], parent: str | None = None
+        self,
+        api_cpus: float,
+        db_cpus: float,
+        env: dict[str, str],
+        parent: str | None = None,
+        *,
+        workers: int = 0,
+        cache_mb: int = 0,
     ) -> None:
-        """Describe the system; ``with`` starts it."""
+        """Describe the system; ``with`` starts it.
+
+        Args:
+            api_cpus: CPU limit of the API.
+            db_cpus: CPU limit of the database.
+            env: Settings of the application.
+            parent: The control group to join.
+            workers: Workers that are there from the start.
+            cache_mb: Memory of the cache, beyond which it forgets; no limit when 0.
+        """
+        self.workers, self.cache_mb = 0, cache_mb
+        self._first_workers = workers
         self.api_cpus, self.db_cpus, self.env, self.parent = api_cpus, db_cpus, env, parent
         self.id = f"swr-{uuid.uuid4().hex[:8]}"
         self.host = ""
@@ -103,20 +121,19 @@ class Stack:
                 "postgres:16-alpine",
                 *("-c", "max_parallel_workers_per_gather=0", "-c", "jit=off"),
             )
-            self._run("cache", "--cpuset-cpus=3", "redis:8-alpine")
+            forget = ("--maxmemory", f"{self.cache_mb}mb", "--maxmemory-policy", "allkeys-lru")
+            self._run(
+                "cache",
+                "--cpuset-cpus=3",
+                "redis:8-alpine",
+                *(("redis-server", *forget) if self.cache_mb else ()),
+            )
             self._ready("db", "pg_isready", "-h", "127.0.0.1", "-U", "postgres")
-            settings = {
-                "DB": f"postgresql://postgres@{self.id}-db/postgres",
-                "CACHE": f"redis://{self.id}-cache",
-                "PYTHONPATH": "/packages",
-                **self.env,
-            }
             self._run(
                 "api",
                 f"--cpus={self.api_cpus}",
                 "--cpuset-cpus=1",
-                *(part for k, v in settings.items() for part in ("-e", f"{k}={v}")),
-                *("-v", f"{PACKAGES}:/packages:ro", "-v", f"{HERE}:/srv:ro", "-w", "/srv"),
+                *self._application(),
                 "python:3.13-slim",
                 # Reached through the container's own private network; no port is published.
                 *("python", "-m", "uvicorn", "app:app", "--host", "0.0.0.0"),  # noqa: S104  # nosec B104
@@ -126,6 +143,9 @@ class Stack:
             self.host = docker("inspect", "-f", template.replace("'", '"'), f"{self.id}-api")
             probe = "import socket; socket.create_connection(('127.0.0.1', 8000), 1)"
             self._ready("api", "python", "-c", probe)
+            for _ in range(self._first_workers):
+                self.add_worker()
+            self.workers_ready(self._first_workers)
         except BaseException:
             self.stop()
             raise
@@ -142,9 +162,58 @@ class Stack:
 
     def stop(self) -> None:
         """Remove what this object started."""
-        for name in ("api", "cache", "db"):
+        for name in (*(f"worker{n}" for n in range(self.workers)), "api", "cache", "db"):
             _run_docker("rm", "-f", f"{self.id}-{name}")
         docker("network", "rm", self.id)
+
+    def _application(self) -> tuple[str, ...]:
+        """Return the options that give a container this repository's code and packages."""
+        settings = {
+            "DB": f"postgresql://postgres@{self.id}-db/postgres",
+            "CACHE": f"redis://{self.id}-cache",
+            "PYTHONPATH": "/packages",
+            **self.env,
+        }
+        return (
+            *(part for k, v in settings.items() for part in ("-e", f"{k}={v}")),
+            *("-v", f"{PACKAGES}:/packages:ro", "-v", f"{HERE}:/srv:ro", "-w", "/srv"),
+        )
+
+    def add_worker(self) -> None:
+        """Start one more worker; it is ready a moment later."""
+        name = f"worker{self.workers}"
+        self.workers += 1
+        self._run(
+            name, "--cpuset-cpus=3", *self._application(), "python:3.13-slim", "python", "worker.py"
+        )
+
+    def _length(self, name: str) -> int:
+        return int(docker("exec", f"{self.id}-cache", "redis-cli", "llen", name))
+
+    def queued(self) -> int:
+        """Return the jobs that wait for a worker."""
+        return self._length("jobs")
+
+    def ready_workers(self) -> int:
+        """Return the workers that have started."""
+        return self._length("ready")
+
+    def workers_ready(self, count: int, patience_s: float = 60.0) -> float:
+        """Wait until ``count`` workers have started and return how long that took."""
+        begin = time.monotonic()
+        while self.ready_workers() < count:
+            if time.monotonic() - begin > patience_s:
+                msg = "the workers did not start"
+                raise RuntimeError(msg)
+            time.sleep(0.1)
+        return time.monotonic() - begin
+
+    def missed(self) -> tuple[int, int]:
+        """Return how often the application asked the cache, and how often in vain."""
+        url = "http://127.0.0.1:8000/stats"
+        script = f"import urllib.request as u; print(u.urlopen('{url}').read().decode())"
+        asked, missed = docker("exec", f"{self.id}-api", "python", "-c", script).split()
+        return int(asked), int(missed)
 
     def _ready(self, name: str, *check: str) -> None:
         for _ in range(60):
