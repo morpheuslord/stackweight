@@ -7,9 +7,9 @@ Do not edit it by hand.
 
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
-| AWS | 49 | 83 | 15 | 3 |
+| AWS | 51 | 83 | 15 | 3 |
 | Azure | 27 | 38 | 5 | 6 |
-| Google Cloud | 22 | 26 | 4 | 2 |
+| Google Cloud | 23 | 26 | 4 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
 | Vercel | 2 | 27 | 0 | 0 |
 | Netlify | 1 | 10 | 0 | 0 |
@@ -20,6 +20,7 @@ Do not edit it by hand.
 | Redis Cloud | 3 | 13 | 0 | 0 |
 | Snowflake | 2 | 33 | 0 | 0 |
 | Databricks | 3 | 34 | 0 | 0 |
+| Kubernetes | 0 | 37 | 0 | 0 |
 | Outside services | 1 | 0 | 0 | 0 |
 
 ## AWS
@@ -44,9 +45,11 @@ Do not edit it by hand.
 | `aws_efs_file_system` | `standard_storage` (usage), `provisioned_throughput` (fixed), `elastic_reads` (usage), `elastic_writes` (usage) | yes |
 | `aws_eip` | `address_hours` (fixed) | yes |
 | `aws_eks_cluster` | `cluster_hours` (fixed) | yes |
+| `aws_eks_fargate_pod` | `vcpu_hours` (fixed), `memory_hours` (fixed) | no |
 | `aws_eks_node_group` | `instance_hours` (fixed), `node_volumes` (fixed) | yes |
 | `aws_elasticache_cluster` | `node_hours` (fixed), `snapshot_storage` (usage) | yes |
 | `aws_elasticache_replication_group` | `node_hours` (fixed), `snapshot_storage` (usage) | yes |
+| `aws_elb` | `hours` (fixed), `data_processed` (usage) | no |
 | `aws_emrserverless_application` | `vcpu_hours` (usage), `memory_hours` (usage) | no |
 | `aws_glue_crawler` | `crawler_runs` (usage) | no |
 | `aws_glue_job` | `job_runs` (usage) | no |
@@ -252,6 +255,7 @@ Free types (no charge of their own):
 | `google_compute_instance_group_manager` | `vcpu_hours` (fixed), `memory_hours` (fixed) | yes |
 | `google_compute_instance_template` | `vcpu_hours` (usage), `memory_hours` (usage) | yes |
 | `google_compute_router_nat` | `gateway_uptime` (usage), `data_processed` (usage) | yes |
+| `google_container_autopilot_pod` | `vcpu_hours` (fixed), `memory_hours` (fixed) | no |
 | `google_container_cluster` | `management_fee` (fixed), `default_pool_vcpu_hours` (fixed), `default_pool_memory_hours` (fixed), `default_pool_boot_disks` (fixed) | yes |
 | `google_container_node_pool` | `vcpu_hours` (fixed), `memory_hours` (fixed), `boot_disks` (fixed) | yes |
 | `google_kms_crypto_key` | `active_key_versions` (usage), `operations` (usage) | yes |
@@ -646,6 +650,51 @@ Free types (no charge of their own):
 - `databricks_workspace_conf`
 - `databricks_workspace_file`
 
+## Kubernetes
+
+| Type | Priced parts | Based on Infracost |
+|---|---|---|
+
+Free types (no charge of their own):
+
+- `kubernetes_annotations`
+- `kubernetes_api_service`
+- `kubernetes_certificate_signing_request`
+- `kubernetes_cluster_role`
+- `kubernetes_cluster_role_binding`
+- `kubernetes_config_map`
+- `kubernetes_config_map_v1_data`
+- `kubernetes_csi_driver`
+- `kubernetes_default_service_account`
+- `kubernetes_endpoint_slice`
+- `kubernetes_endpoints`
+- `kubernetes_env`
+- `kubernetes_gateway_class`
+- `kubernetes_horizontal_pod_autoscaler`
+- `kubernetes_http_route`
+- `kubernetes_ingress_class`
+- `kubernetes_labels`
+- `kubernetes_limit_range`
+- `kubernetes_mutating_webhook_configuration`
+- `kubernetes_namespace`
+- `kubernetes_network_policy`
+- `kubernetes_node_class`
+- `kubernetes_node_taint`
+- `kubernetes_pod_disruption_budget`
+- `kubernetes_priority_class`
+- `kubernetes_resource_quota`
+- `kubernetes_role`
+- `kubernetes_role_binding`
+- `kubernetes_runtime_class`
+- `kubernetes_scaled_object`
+- `kubernetes_secret`
+- `kubernetes_secret_v1_data`
+- `kubernetes_service`
+- `kubernetes_service_account`
+- `kubernetes_storage_class`
+- `kubernetes_token_request`
+- `kubernetes_validating_webhook_configuration`
+
 ## Outside services
 
 | Type | Priced parts | Based on Infracost |
@@ -666,7 +715,7 @@ Free types (no charge of their own):
 | `aws.kms_keys` | resource | `aws_kms_key` | Each customer managed key also charges for requests, including the encrypt and decrypt calls that other services such as S3 and EBS make on your behalf. |
 | `aws.lb_capacity_units` | resource | `aws_lb` | Load balancers charge per capacity unit hour on top of their hourly charge. Each hour is billed on the largest of new connections, active connections, data processed and (for application load balancers) rule evaluations, divided by what one unit covers. The estimate works out each hour of the day's load profile and adds them up, so a sharp evening peak costs more than the monthly average would show. |
 | `aws.nat_data_processing` | flow | `*` | A NAT gateway charges for every GB it processes, in addition to its hourly charge. The amount comes from the data flows that pass through it. |
-| `aws.public_ipv4` | resource | `aws_instance`, `aws_lb` | AWS charges by the hour for every public IPv4 address. An instance launched with a public address and each zone node of an internet-facing load balancer hold one. Elastic IPs are priced by their own cost model, so a NAT gateway's address is counted there. |
+| `aws.public_ipv4` | resource | `aws_instance`, `aws_lb`, `aws_elb` | AWS charges by the hour for every public IPv4 address. An instance launched with a public address and each zone node of an internet-facing load balancer hold one. Elastic IPs are priced by their own cost model, so a NAT gateway's address is counted there. |
 | `aws.rds_extended_support` | resource | `aws_db_instance`, `aws_rds_cluster_instance` | RDS and Aurora charge per vCPU hour for an engine major version past the end of standard support. The rate shown is the one for the first two years; it rises in the third. |
 | `aws.rds_managed_secret` | resource | `aws_db_instance`, `aws_rds_cluster` | With manage_master_user_password, RDS keeps the master password in a Secrets Manager secret that it creates and rotates. The secret is charged by the month like any other. |
 | `aws.regional_public_transfer` | flow | `*` | The service at the other end runs in AWS in the same region, so data over public addresses is charged at the regional rate in each direction instead of as internet egress. A private endpoint or peering, where the service offers one, changes this charge. |
@@ -778,12 +827,16 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `aws_efs_file_system` | `elastic_writes` | AmazonEFS | usagetype_suffix = ElasticThroughput-Write-Bytes |
 | `aws_eip` | `address_hours` | AmazonVPC | usagetype_suffix = PublicIPv4:InUseAddress |
 | `aws_eks_cluster` | `cluster_hours` | AmazonEKS | usagetype_suffix = AmazonEKS-Hours:perCluster |
+| `aws_eks_fargate_pod` | `vcpu_hours` | AmazonEKS | usagetype_suffix = Fargate-vCPU-Hours:perCPU |
+| `aws_eks_fargate_pod` | `memory_hours` | AmazonEKS | usagetype_suffix = Fargate-GB-Hours |
 | `aws_eks_node_group` | `instance_hours` | AmazonEC2 | capacitystatus = Used; instanceType = ${attrs.instance_types[0]}; licenseModel = No License required; operatingSystem = Linux; preInstalledSw = NA; productFamily = Compute Instance; tenancy = Shared |
 | `aws_eks_node_group` | `node_volumes` | AmazonEC2 | productFamily = Storage; volumeApiName = ${attrs.disk_volume_type} |
 | `aws_elasticache_cluster` | `node_hours` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; instanceType = ${attrs.node_type}; productFamily = Cache Instance; usagetype_contains = NodeUsage:; usagetype_not_contains = ExtendedSupport |
 | `aws_elasticache_cluster` | `snapshot_storage` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; productFamily = Storage Snapshot; usagetype_contains = ElastiCache:BackupUsage |
 | `aws_elasticache_replication_group` | `node_hours` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; instanceType = ${attrs.node_type}; productFamily = Cache Instance; usagetype_contains = NodeUsage:; usagetype_not_contains = ExtendedSupport |
 | `aws_elasticache_replication_group` | `snapshot_storage` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; productFamily = Storage Snapshot; usagetype_contains = ElastiCache:BackupUsage |
+| `aws_elb` | `hours` | AmazonEC2 | productFamily = Load Balancer; usagetype_suffix = LoadBalancerUsage |
+| `aws_elb` | `data_processed` | AmazonEC2 | productFamily = Load Balancer; usagetype_suffix = DataProcessing-Bytes |
 | `aws_instance` | `instance_hours` | AmazonEC2 | capacitystatus = Used; instanceType = ${attrs.instance_type}; licenseModel = No License required; operatingSystem = ${attrs.operating_system}; preInstalledSw = NA; productFamily = Compute Instance; tenancy = ${attrs.tenancy == 'dedicated' ? 'Dedicated' : 'Shared'} |
 | `aws_instance` | `detailed_monitoring` | AmazonCloudWatch | productFamily = Metric; usagetype_suffix = CW:MetricMonitorUsage |
 | `aws_instance` | `cpu_credits` | AmazonEC2 | operatingSystem = ${attrs.operating_system}; productFamily = CPU Credits; usagetype_suffix = CPUCredits:${attrs.instance_type.startsWith('t3a') ? 't3a' : (attrs.instance_type.startsWith('t4g') ? 't4g' : 't3')} |
@@ -929,6 +982,8 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `google_compute_instance_template` | `memory_hours` | Compute Engine | description_prefix = ${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in; usage_type = OnDemand |
 | `google_compute_router_nat` | `gateway_uptime` | Networking | description_contains = NAT Gateway Uptime; usage_type = OnDemand |
 | `google_compute_router_nat` | `data_processed` | Networking | description_contains = NAT Gateway Data Processing; usage_type = OnDemand |
+| `google_container_autopilot_pod` | `vcpu_hours` | Kubernetes Engine | description_prefix = Autopilot Pod mCPU Requests; usage_type = OnDemand |
+| `google_container_autopilot_pod` | `memory_hours` | Kubernetes Engine | description_prefix = Autopilot Pod Memory Requests; usage_type = OnDemand |
 | `google_container_cluster` | `management_fee` | Kubernetes Engine | description_prefix = ${attrs.enable_autopilot ? 'Autopilot' : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 'Regional' : 'Zonal')} Kubernetes Clusters; usage_type = OnDemand |
 | `google_container_cluster` | `default_pool_vcpu_hours` | Compute Engine | description_prefix = ${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in; usage_type = OnDemand |
 | `google_container_cluster` | `default_pool_memory_hours` | Compute Engine | description_prefix = ${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in; usage_type = OnDemand |

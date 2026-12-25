@@ -1,0 +1,46 @@
+# Kubernetes objects that carry no charge of their own. A cluster bills its control plane,
+# nodes, disks and load balancers; those are priced as resources of the cluster's cloud, and
+# stackweight.kubernetes.bind says for each workload, claim, Service and Ingress where its
+# cost is. The types here only configure the cluster.
+references:
+  - https://aws.amazon.com/eks/pricing/
+  - https://azure.microsoft.com/en-us/pricing/details/kubernetes-service/
+  - https://cloud.google.com/kubernetes-engine/pricing
+types:
+  - kubernetes_service
+  - kubernetes_ingress_class
+  - kubernetes_gateway_class
+  - kubernetes_http_route
+  - kubernetes_config_map
+  - kubernetes_config_map_v1_data
+  - kubernetes_secret
+  - kubernetes_secret_v1_data
+  - kubernetes_namespace
+  - kubernetes_service_account
+  - kubernetes_default_service_account
+  - kubernetes_limit_range
+  - kubernetes_resource_quota
+  - kubernetes_endpoints
+  - kubernetes_endpoint_slice
+  - kubernetes_storage_class
+  - kubernetes_network_policy
+  - kubernetes_horizontal_pod_autoscaler
+  - kubernetes_scaled_object
+  - kubernetes_pod_disruption_budget
+  - kubernetes_priority_class
+  - kubernetes_runtime_class
+  - kubernetes_role
+  - kubernetes_role_binding
+  - kubernetes_cluster_role
+  - kubernetes_cluster_role_binding
+  - kubernetes_node_class
+  - kubernetes_annotations
+  - kubernetes_labels
+  - kubernetes_env
+  - kubernetes_node_taint
+  - kubernetes_certificate_signing_request
+  - kubernetes_mutating_webhook_configuration
+  - kubernetes_validating_webhook_configuration
+  - kubernetes_api_service
+  - kubernetes_csi_driver
+  - kubernetes_token_request

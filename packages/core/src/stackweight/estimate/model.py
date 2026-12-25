@@ -10,10 +10,11 @@ import json
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from stackweight.kubernetes.model import ClusterFit
 from stackweight.models.values import Source, Unknown
 from stackweight.pricing.money import Amount
 
@@ -238,6 +239,9 @@ class Estimate(_Model):
             endpoint), with the saving; not in the totals.
         month: The month of the stack's life priced: stored data is its starting figure plus
             that many months of growth.
+        clusters: For stacks with Kubernetes workloads: how many nodes the pods need, how full
+            the nodes are and each workload's share of their cost. The shares are part of the
+            line items, not on top of them. Left out of JSON when there is no cluster.
         viewers: Where the users are, as shares per edge geography, when a definition set or
             scenario says; ``None`` when they are near the stack's region.
     """
@@ -253,6 +257,11 @@ class Estimate(_Model):
     alternatives: list[Alternative] = []
     month: int = 1
     viewers: dict[str, float] | None = None
+    clusters: Annotated[
+        list[ClusterFit],
+        # Without a default in the schema, a reader of the JSON knows it can be missing.
+        Field(exclude_if=lambda fits: not fits, json_schema_extra=lambda s: s.pop("default")),
+    ] = []
 
 
 ZERO = Decimal(0)

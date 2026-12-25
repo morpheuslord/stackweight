@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from decimal import Decimal
 from typing import Final
 
+from stackweight.cli.cluster_table import cluster_lines
 from stackweight.estimate.model import Estimate, LineItem, ResourceState
 
 __all__ = ["money", "render_table", "summary_lines"]
@@ -104,6 +105,8 @@ def render_table(estimate: Estimate) -> str:
     lines.append("")
     lines.extend(summary_lines(estimate))
     lines.extend(_not_priced(estimate))
+    for cluster in estimate.clusters:
+        lines.extend(["", *cluster_lines(cluster), ""])
     if estimate.snapshot_ids:
         snapshots = ", ".join(f"{p} {s}" for p, s in estimate.snapshot_ids.items())
         lines.append(f"Prices: {snapshots}")

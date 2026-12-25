@@ -97,3 +97,5 @@
   description: Data integration units times the hours copy activities run each month.
 - key: credits_per_month
   description: Credits or units the warehouse uses each month, from the account's usage page.
+- key: run_minutes
+  description: How long one run of a Kubernetes CronJob takes, in minutes.

@@ -8,6 +8,7 @@ from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from stackweight.kubernetes.choice import ClusterChoice
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import JSONValue
 
@@ -20,6 +21,7 @@ class ParseOptions(BaseModel):
         var_overrides: per-scan variable values that win over every file.
         workspace: value of ``terraform.workspace``.
         extra_vars: Ansible extra vars.
+        cluster: what Kubernetes objects run on, for a stack that declares no cluster.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -28,6 +30,7 @@ class ParseOptions(BaseModel):
     var_overrides: dict[str, JSONValue] = Field(default_factory=dict)
     workspace: str = "default"
     extra_vars: dict[str, JSONValue] = Field(default_factory=dict)
+    cluster: ClusterChoice | None = None
 
 
 class Parser(Protocol):

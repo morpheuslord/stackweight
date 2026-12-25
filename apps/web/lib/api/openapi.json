@@ -10076,6 +10076,64 @@
         "title": "ClassSuggestionIn",
         "description": "Which resource to resize, under which scenario, to what target."
       },
+      "ClusterFit": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "pools": {
+            "items": {
+              "$ref": "#/components/schemas/PoolFit"
+            },
+            "type": "array",
+            "title": "Pools",
+            "default": []
+          },
+          "workloads": {
+            "items": {
+              "$ref": "#/components/schemas/WorkloadFit"
+            },
+            "type": "array",
+            "title": "Workloads",
+            "default": []
+          },
+          "unused_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unused Usd"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingPods"
+            },
+            "type": "array",
+            "title": "Waiting",
+            "default": []
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "title": "ClusterFit",
+        "description": "The pods of one cluster on its nodes.\n\nAttributes:\n    address: The cluster.\n    pools: Its node pools.\n    workloads: Its workloads, dearest first.\n    unused_usd: The nodes' cost that no workload asks for: room left over, what the\n        system keeps and the cloud's own pods.\n    waiting: Pods without a node.\n    notes: Assumptions behind the figures."
+      },
       "Commitment-Input": {
         "properties": {
           "provider": {
@@ -11060,6 +11118,13 @@
               }
             ],
             "title": "Viewers"
+          },
+          "clusters": {
+            "items": {
+              "$ref": "#/components/schemas/ClusterFit"
+            },
+            "type": "array",
+            "title": "Clusters"
           }
         },
         "additionalProperties": false,
@@ -11072,7 +11137,7 @@
           "snapshot_ids"
         ],
         "title": "Estimate",
-        "description": "The result of one estimate run.\n\nAttributes:\n    line_items: Every line item, sorted by address, category and component.\n    resource_states: State per managed resource address.\n    resource_reasons: Why a resource is unpriced, free (listed as free, or its cost\n        carried by its parent) or excluded. Priced resources have no entry.\n    totals: The expected monthly totals.\n    coverage: Coverage counts and score.\n    range_usd: Totals at the low and high usage multipliers, or ``None`` when not\n        computed.\n    snapshot_ids: The price snapshot used per provider.\n    display: The total in the display currency, when one is set.\n    alternatives: Cheaper ways to pay for some lines (a flat-rate plan, a free gateway\n        endpoint), with the saving; not in the totals.\n    month: The month of the stack's life priced: stored data is its starting figure plus\n        that many months of growth.\n    viewers: Where the users are, as shares per edge geography, when a definition set or\n        scenario says; ``None`` when they are near the stack's region."
+        "description": "The result of one estimate run.\n\nAttributes:\n    line_items: Every line item, sorted by address, category and component.\n    resource_states: State per managed resource address.\n    resource_reasons: Why a resource is unpriced, free (listed as free, or its cost\n        carried by its parent) or excluded. Priced resources have no entry.\n    totals: The expected monthly totals.\n    coverage: Coverage counts and score.\n    range_usd: Totals at the low and high usage multipliers, or ``None`` when not\n        computed.\n    snapshot_ids: The price snapshot used per provider.\n    display: The total in the display currency, when one is set.\n    alternatives: Cheaper ways to pay for some lines (a flat-rate plan, a free gateway\n        endpoint), with the saving; not in the totals.\n    month: The month of the stack's life priced: stored data is its starting figure plus\n        that many months of growth.\n    clusters: For stacks with Kubernetes workloads: how many nodes the pods need, how full\n        the nodes are and each workload's share of their cost. The shares are part of the\n        line items, not on top of them. Left out of JSON when there is no cluster.\n    viewers: Where the users are, as shares per edge geography, when a definition set or\n        scenario says; ``None`` when they are near the stack's region."
       },
       "EvaluationOut": {
         "properties": {
@@ -13205,6 +13270,158 @@
         "title": "PlatformTraffic",
         "description": "Data moving from one platform to another in an average month.\n\nAttributes:\n    source: The provider it leaves.\n    target: The provider it arrives at.\n    bytes_per_month: Bytes sent.\n    monthly_usd: What moving them costs, on both sides and through any gateway.\n    unpriced: Part of the path has no known price, so the cost leaves it out.\n    paths: How many pairs of resources it covers."
       },
+      "PoolFit": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "machine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Machine"
+          },
+          "nodes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodes"
+          },
+          "nodes_lowest": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodes Lowest"
+          },
+          "nodes_highest": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodes Highest"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "sized_by_pods": {
+            "type": "boolean",
+            "title": "Sized By Pods",
+            "default": false
+          },
+          "node_cpu": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Cpu"
+          },
+          "node_memory_gib": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Memory Gib"
+          },
+          "node_pods": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Pods"
+          },
+          "cpu_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Share"
+          },
+          "memory_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Share"
+          },
+          "monthly_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Usd"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "title": "PoolFit",
+        "description": "A node pool and how full its nodes are.\n\nAttributes:\n    address: The resource that declares the pool and carries its cost.\n    machine: The machine type; ``None`` when it is not known.\n    nodes: Nodes on average over the month; ``None`` when it cannot be worked out.\n    nodes_lowest: Nodes in the quietest hour of the day.\n    nodes_highest: Nodes in the busiest hour of the day.\n    limit: Most nodes the pool can have; ``None`` for no limit.\n    sized_by_pods: Whether the pods decide the count, not the code.\n    node_cpu: Cores one node leaves for pods.\n    node_memory_gib: Memory one node leaves for pods.\n    node_pods: Most pods on one node.\n    cpu_share: Share of the nodes' cores that pods ask for.\n    memory_share: Share of the nodes' memory that pods ask for.\n    monthly_usd: What the nodes cost; ``None`` when unpriced.\n    reason: Why the count is not known, or what it assumes."
+      },
       "PriceRowOut": {
         "properties": {
           "id": {
@@ -13908,6 +14125,7 @@
           "rediscloud",
           "snowflake",
           "databricks",
+          "kubernetes",
           "outside"
         ]
       },
@@ -16689,6 +16907,31 @@
         "title": "Utilisation",
         "description": "Demand against capacity for one resource and dimension.\n\nAttributes:\n    address: The resource address.\n    dimension: The capacity dimension.\n    demand: The demand figure from routing.\n    capacity: The capacity found, or None when the pair is not assessable.\n    util_avg: Utilisation at average load; None when not assessable or unbounded.\n    util_peak: Utilisation at peak load; None when not assessable or unbounded.\n    band: ``low``, ``mid``, ``high`` or ``not_assessable``.\n    reason: Why the pair is not assessable, or why utilisation is unbounded.\n    trace_id: The trace node of the peak utilisation, when there is a capacity."
       },
+      "WaitingPods": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "pods": {
+            "type": "integer",
+            "title": "Pods"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "pods",
+          "reason"
+        ],
+        "title": "WaitingPods",
+        "description": "Pods that find no node in the busiest hour, and why."
+      },
       "WhoAmIOut": {
         "properties": {
           "project_id": {
@@ -16733,6 +16976,69 @@
         ],
         "title": "WhoAmIOut",
         "description": "The project the calling agent key acts on, and what it may do there."
+      },
+      "WorkloadFit": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "pods": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Pods"
+          },
+          "cpu": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Cpu"
+          },
+          "memory_gib": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Memory Gib"
+          },
+          "runs_on": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Runs On",
+            "default": []
+          },
+          "monthly_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Usd"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "pods",
+          "cpu",
+          "memory_gib"
+        ],
+        "title": "WorkloadFit",
+        "description": "A workload and its share of the cluster.\n\nAttributes:\n    address: The workload.\n    pods: Pods on average over the month.\n    cpu: Cores all its pods ask for.\n    memory_gib: Memory all its pods ask for.\n    runs_on: The pools its pods are on, or the resource its pods are billed as.\n    monthly_usd: Its share of the nodes' cost by what it asks for, or the bill of its\n        pods. It is part of the pools' cost, not on top of it; ``None`` when unknown.\n    note: What the pod count assumes or leaves out."
       },
       "_NonNegative": {
         "type": "number"

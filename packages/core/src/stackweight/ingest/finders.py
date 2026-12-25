@@ -60,5 +60,12 @@ class Tree:
 
 type Finder = Callable[[Tree], list[Path]]
 
-FINDERS: Final[tuple[tuple[Framework, Finder], ...]] = ()
+
+def _kubernetes(tree: Tree) -> list[Path]:
+    from stackweight.ingest.kubernetes import find_kubernetes  # it needs Tree from this module
+
+    return find_kubernetes(tree)
+
+
+FINDERS: Final[tuple[tuple[Framework, Finder], ...]] = (("kubernetes", _kubernetes),)
 """Each framework's finder, in the order they run."""

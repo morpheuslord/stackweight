@@ -27,6 +27,7 @@ export type Provider =
   | "rediscloud"
   | "snowflake"
   | "databricks"
+  | "kubernetes"
   | "outside";
 
 /** Where a value came from. Every attribute shown in the UI carries one. */

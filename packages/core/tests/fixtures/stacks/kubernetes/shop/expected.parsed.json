@@ -1,0 +1,2670 @@
+{
+  "schema_version": "1.1",
+  "tool_version": "test",
+  "stack_kind": "kubernetes",
+  "frameworks": [
+    "kubernetes"
+  ],
+  "created_at": "2026-12-01T00:00:00Z",
+  "resources": [
+    {
+      "address": "kubernetes_config_map.shop/catalogue",
+      "provider": "kubernetes",
+      "type": "kubernetes_config_map",
+      "name": "catalogue",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "catalogue",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 20
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 20
+          }
+        },
+        "keys": {
+          "value": [
+            "application.yaml"
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 20
+          }
+        },
+        "connections": {
+          "value": [
+            {
+              "name": "application.yaml",
+              "value": "postgresql://shop-db.c9akciq32.ap-south-1.rds.amazonaws.com:5432"
+            },
+            {
+              "name": "application.yaml",
+              "value": "sessions-0.sessions.shop.svc.cluster.local"
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 20
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "services.yaml",
+        "line": 20
+      }
+    },
+    {
+      "address": "kubernetes_cron_job.shop/nightly-export",
+      "provider": "kubernetes",
+      "type": "kubernetes_cron_job",
+      "name": "nightly-export",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "nightly-export",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 42
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 42
+          }
+        },
+        "containers": {
+          "value": [
+            {
+              "name": "export",
+              "image": "registry.example.com/shop/export:4.2.0",
+              "cpu_request": 1.0,
+              "memory_request_gib": 2.0,
+              "cpu_limit": 1.0,
+              "memory_limit_gib": 2.0
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 42
+          }
+        },
+        "pod_cpu_request": {
+          "value": 1.0,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 42
+          }
+        },
+        "pod_memory_request_gib": {
+          "value": 2.0,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 42
+          }
+        },
+        "pod_cpu_limit": {
+          "value": 1.0,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 42
+          }
+        },
+        "pod_memory_limit_gib": {
+          "value": 2.0,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 42
+          }
+        },
+        "claims": {
+          "value": [
+            "exports"
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 42
+          }
+        },
+        "parallelism": {
+          "value": 1,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 42
+          }
+        },
+        "completions": {
+          "value": 1,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 42
+          }
+        },
+        "schedule": {
+          "value": "30 2 * * *",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 42
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "data.yaml",
+        "line": 42
+      }
+    },
+    {
+      "address": "kubernetes_custom_resource.kafka.shop/events",
+      "provider": "kubernetes",
+      "type": "kubernetes_custom_resource",
+      "name": "events",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "events",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "platform.yaml",
+            "line": 25
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "platform.yaml",
+            "line": 25
+          }
+        },
+        "api_group": {
+          "value": "kafka.strimzi.io",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "platform.yaml",
+            "line": 25
+          }
+        },
+        "kind": {
+          "value": "Kafka",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "platform.yaml",
+            "line": 25
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "platform.yaml",
+        "line": 25
+      }
+    },
+    {
+      "address": "kubernetes_daemonset.logging/log-agent",
+      "provider": "kubernetes",
+      "type": "kubernetes_daemonset",
+      "name": "log-agent",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "log-agent",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "platform.yaml",
+            "line": 1
+          }
+        },
+        "namespace": {
+          "value": "logging",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "platform.yaml",
+            "line": 1
+          }
+        },
+        "containers": {
+          "value": [
+            {
+              "name": "agent",
+              "image": "fluent/fluent-bit:3.2",
+              "cpu_request": 0.05,
+              "memory_request_gib": 0.09765625,
+              "memory_limit_gib": 0.1953125
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "platform.yaml",
+            "line": 1
+          }
+        },
+        "pod_cpu_request": {
+          "value": 0.05,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "platform.yaml",
+            "line": 1
+          }
+        },
+        "pod_memory_request_gib": {
+          "value": 0.09765625,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "platform.yaml",
+            "line": 1
+          }
+        },
+        "pod_memory_limit_gib": {
+          "value": 0.1953125,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "platform.yaml",
+            "line": 1
+          }
+        },
+        "tolerations": {
+          "value": [
+            {
+              "operator": "Exists"
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "platform.yaml",
+            "line": 1
+          }
+        },
+        "pod_labels": {
+          "value": {
+            "app": "log-agent"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "platform.yaml",
+            "line": 1
+          }
+        },
+        "tags": {
+          "value": {
+            "app": "log-agent"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "platform.yaml",
+            "line": 1
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "platform.yaml",
+        "line": 1
+      }
+    },
+    {
+      "address": "kubernetes_deployment.shop/cart",
+      "provider": "kubernetes",
+      "type": "kubernetes_deployment",
+      "name": "cart",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "cart",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 33
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 33
+          }
+        },
+        "containers": {
+          "value": [
+            {
+              "name": "cart",
+              "image": "registry.example.com/shop/cart:4.2.0",
+              "cpu_request": 0.1,
+              "memory_request_gib": 0.125,
+              "cpu_limit": 0.5,
+              "memory_limit_gib": 0.25
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 33
+          }
+        },
+        "pod_cpu_request": {
+          "value": 0.1,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 33
+          }
+        },
+        "pod_memory_request_gib": {
+          "value": 0.125,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 33
+          }
+        },
+        "pod_cpu_limit": {
+          "value": 0.5,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 33
+          }
+        },
+        "pod_memory_limit_gib": {
+          "value": 0.25,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 33
+          }
+        },
+        "connections": {
+          "value": [
+            {
+              "name": "store",
+              "value": "redis://sessions:6379"
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 33
+          }
+        },
+        "pod_labels": {
+          "value": {
+            "app": "cart"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 33
+          }
+        },
+        "replicas": {
+          "value": 2,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 33
+          }
+        },
+        "tags": {
+          "value": {
+            "app": "cart"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 33
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "services.yaml",
+        "line": 33
+      }
+    },
+    {
+      "address": "kubernetes_deployment.shop/catalogue",
+      "provider": "kubernetes",
+      "type": "kubernetes_deployment",
+      "name": "catalogue",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "catalogue",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 4
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 4
+          }
+        },
+        "containers": {
+          "value": [
+            {
+              "name": "catalogue",
+              "image": "registry.example.com/shop/catalogue:4.2.0",
+              "cpu_request": 0.2,
+              "memory_request_gib": 0.5,
+              "cpu_limit": 0.5,
+              "memory_limit_gib": 0.5
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 4
+          }
+        },
+        "pod_cpu_request": {
+          "value": 0.2,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 4
+          }
+        },
+        "pod_memory_request_gib": {
+          "value": 0.5,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 4
+          }
+        },
+        "pod_cpu_limit": {
+          "value": 0.5,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 4
+          }
+        },
+        "pod_memory_limit_gib": {
+          "value": 0.5,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 4
+          }
+        },
+        "config_maps": {
+          "value": [
+            "catalogue"
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 4
+          }
+        },
+        "pod_labels": {
+          "value": {
+            "app": "catalogue"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 4
+          }
+        },
+        "replicas": {
+          "value": 2,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 4
+          }
+        },
+        "tags": {
+          "value": {
+            "app": "catalogue"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 4
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "services.yaml",
+        "line": 4
+      }
+    },
+    {
+      "address": "kubernetes_deployment.shop/checkout",
+      "provider": "kubernetes",
+      "type": "kubernetes_deployment",
+      "name": "checkout",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "checkout",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 50
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 50
+          }
+        },
+        "containers": {
+          "value": [
+            {
+              "name": "checkout",
+              "image": "registry.example.com/shop/checkout:4.2.0",
+              "cpu_request": 0.3,
+              "memory_request_gib": 0.375,
+              "cpu_limit": 1.0,
+              "memory_limit_gib": 0.75
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 50
+          }
+        },
+        "pod_cpu_request": {
+          "value": 1.0,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 50
+          }
+        },
+        "pod_memory_request_gib": {
+          "value": 0.5,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 50
+          }
+        },
+        "pod_cpu_limit": {
+          "value": 1.2,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 50
+          }
+        },
+        "pod_memory_limit_gib": {
+          "value": 0.875,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 50
+          }
+        },
+        "secrets": {
+          "value": [
+            "checkout"
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 50
+          }
+        },
+        "connections": {
+          "value": [
+            {
+              "name": "PAYMENTS_URL",
+              "value": "https://api.stripe.com"
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 50
+          }
+        },
+        "pod_labels": {
+          "value": {
+            "app": "checkout"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 50
+          }
+        },
+        "replicas": {
+          "value": 2,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 50
+          }
+        },
+        "tags": {
+          "value": {
+            "app": "checkout"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 50
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "services.yaml",
+        "line": 50
+      }
+    },
+    {
+      "address": "kubernetes_deployment.shop/web",
+      "provider": "kubernetes",
+      "type": "kubernetes_deployment",
+      "name": "web",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "web",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 1
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 1
+          }
+        },
+        "containers": {
+          "value": [
+            {
+              "name": "web",
+              "image": "registry.example.com/shop/web:4.2.0",
+              "cpu_request": 0.25,
+              "memory_request_gib": 0.25,
+              "cpu_limit": 1.0,
+              "memory_limit_gib": 0.5,
+              "ports": [
+                8080
+              ]
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 1
+          }
+        },
+        "pod_cpu_request": {
+          "value": 0.25,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 1
+          }
+        },
+        "pod_memory_request_gib": {
+          "value": 0.25,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 1
+          }
+        },
+        "pod_cpu_limit": {
+          "value": 1.0,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 1
+          }
+        },
+        "pod_memory_limit_gib": {
+          "value": 0.5,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 1
+          }
+        },
+        "zone_skew": {
+          "value": 1,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 1
+          }
+        },
+        "connections": {
+          "value": [
+            {
+              "name": "CATALOGUE_ADDR",
+              "value": "catalogue:7000"
+            },
+            {
+              "name": "CART_ADDR",
+              "value": "cart.shop.svc.cluster.local:7000"
+            },
+            {
+              "name": "CHECKOUT_URL",
+              "value": "http://checkout:7000"
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 1
+          }
+        },
+        "pod_labels": {
+          "value": {
+            "app": "web"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 1
+          }
+        },
+        "replicas": {
+          "value": 3,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 1
+          }
+        },
+        "tags": {
+          "value": {
+            "app": "web",
+            "app.kubernetes.io/name": "web",
+            "tier": "front"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 1
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "web.yaml",
+        "line": 1
+      }
+    },
+    {
+      "address": "kubernetes_horizontal_pod_autoscaler.shop/web",
+      "provider": "kubernetes",
+      "type": "kubernetes_horizontal_pod_autoscaler",
+      "name": "web",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "web",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 37
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 37
+          }
+        },
+        "target": {
+          "value": "web",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 37
+          }
+        },
+        "target_kind": {
+          "value": "Deployment",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 37
+          }
+        },
+        "min_replicas": {
+          "value": 3,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 37
+          }
+        },
+        "max_replicas": {
+          "value": 20,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 37
+          }
+        },
+        "metrics": {
+          "value": [
+            {
+              "kind": "cpu_utilization",
+              "value": 65.0
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 37
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "web.yaml",
+        "line": 37
+      }
+    },
+    {
+      "address": "kubernetes_ingress.shop/web",
+      "provider": "kubernetes",
+      "type": "kubernetes_ingress",
+      "name": "web",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "web",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 55
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 55
+          }
+        },
+        "rules": {
+          "value": [
+            {
+              "service": "web",
+              "port": 80,
+              "host": "shop.example.com",
+              "path": "/"
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 55
+          }
+        },
+        "ingress_class": {
+          "value": "alb",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 55
+          }
+        },
+        "annotations": {
+          "value": {
+            "alb.ingress.kubernetes.io/scheme": "internet-facing",
+            "alb.ingress.kubernetes.io/target-type": "ip"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 55
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "web.yaml",
+        "line": 55
+      }
+    },
+    {
+      "address": "kubernetes_limit_range.shop/defaults",
+      "provider": "kubernetes",
+      "type": "kubernetes_limit_range",
+      "name": "defaults",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "defaults",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 6
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 6
+          }
+        },
+        "cpu_request": {
+          "value": 0.1,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 6
+          }
+        },
+        "memory_request_gib": {
+          "value": 0.125,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 6
+          }
+        },
+        "cpu_limit": {
+          "value": 0.5,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 6
+          }
+        },
+        "memory_limit_gib": {
+          "value": 0.25,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 6
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "00-namespace.yaml",
+        "line": 6
+      }
+    },
+    {
+      "address": "kubernetes_namespace.shop",
+      "provider": "kubernetes",
+      "type": "kubernetes_namespace",
+      "name": "shop",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 1
+          }
+        },
+        "namespace": {
+          "value": "",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 1
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "00-namespace.yaml",
+        "line": 1
+      }
+    },
+    {
+      "address": "kubernetes_persistent_volume_claim.shop/exports",
+      "provider": "kubernetes",
+      "type": "kubernetes_persistent_volume_claim",
+      "name": "exports",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "exports",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 34
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 34
+          }
+        },
+        "size_gib": {
+          "value": 50.0,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 34
+          }
+        },
+        "storage_class": {
+          "value": "gp3",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 34
+          }
+        },
+        "access_modes": {
+          "value": [
+            "ReadWriteOnce"
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 34
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "data.yaml",
+        "line": 34
+      }
+    },
+    {
+      "address": "kubernetes_pod_disruption_budget.shop/web",
+      "provider": "kubernetes",
+      "type": "kubernetes_pod_disruption_budget",
+      "name": "web",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "web",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 48
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 48
+          }
+        },
+        "selector": {
+          "value": {
+            "app": "web"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 48
+          }
+        },
+        "min_available": {
+          "value": 2,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 48
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "web.yaml",
+        "line": 48
+      }
+    },
+    {
+      "address": "kubernetes_resource_quota.shop/ceiling",
+      "provider": "kubernetes",
+      "type": "kubernetes_resource_quota",
+      "name": "ceiling",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "ceiling",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 15
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 15
+          }
+        },
+        "cpu": {
+          "value": 40.0,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 15
+          }
+        },
+        "memory_gib": {
+          "value": 80.0,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 15
+          }
+        },
+        "pods": {
+          "value": 200.0,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 15
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "00-namespace.yaml",
+        "line": 15
+      }
+    },
+    {
+      "address": "kubernetes_secret.shop/checkout",
+      "provider": "kubernetes",
+      "type": "kubernetes_secret",
+      "name": "checkout",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "checkout",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 81
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 81
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "services.yaml",
+        "line": 81
+      }
+    },
+    {
+      "address": "kubernetes_service.shop/cart",
+      "provider": "kubernetes",
+      "type": "kubernetes_service",
+      "name": "cart",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "cart",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 46
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 46
+          }
+        },
+        "service_type": {
+          "value": "ClusterIP",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 46
+          }
+        },
+        "ports": {
+          "value": [
+            {
+              "port": 7000
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 46
+          }
+        },
+        "selector": {
+          "value": {
+            "app": "cart"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 46
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "services.yaml",
+        "line": 46
+      }
+    },
+    {
+      "address": "kubernetes_service.shop/catalogue",
+      "provider": "kubernetes",
+      "type": "kubernetes_service",
+      "name": "catalogue",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "catalogue",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 29
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 29
+          }
+        },
+        "service_type": {
+          "value": "ClusterIP",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 29
+          }
+        },
+        "ports": {
+          "value": [
+            {
+              "port": 7000
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 29
+          }
+        },
+        "selector": {
+          "value": {
+            "app": "catalogue"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 29
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "services.yaml",
+        "line": 29
+      }
+    },
+    {
+      "address": "kubernetes_service.shop/checkout",
+      "provider": "kubernetes",
+      "type": "kubernetes_service",
+      "name": "checkout",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "checkout",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 77
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 77
+          }
+        },
+        "service_type": {
+          "value": "ClusterIP",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 77
+          }
+        },
+        "ports": {
+          "value": [
+            {
+              "port": 7000
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 77
+          }
+        },
+        "selector": {
+          "value": {
+            "app": "checkout"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "services.yaml",
+            "line": 77
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "services.yaml",
+        "line": 77
+      }
+    },
+    {
+      "address": "kubernetes_service.shop/sessions",
+      "provider": "kubernetes",
+      "type": "kubernetes_service",
+      "name": "sessions",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "sessions",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 29
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 29
+          }
+        },
+        "service_type": {
+          "value": "ClusterIP",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 29
+          }
+        },
+        "ports": {
+          "value": [
+            {
+              "port": 6379
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 29
+          }
+        },
+        "selector": {
+          "value": {
+            "app": "sessions"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 29
+          }
+        },
+        "headless": {
+          "value": true,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 29
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "data.yaml",
+        "line": 29
+      }
+    },
+    {
+      "address": "kubernetes_service.shop/web",
+      "provider": "kubernetes",
+      "type": "kubernetes_service",
+      "name": "web",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "web",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 30
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 30
+          }
+        },
+        "service_type": {
+          "value": "ClusterIP",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 30
+          }
+        },
+        "ports": {
+          "value": [
+            {
+              "port": 80,
+              "targetPort": 8080
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 30
+          }
+        },
+        "selector": {
+          "value": {
+            "app": "web"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "web.yaml",
+            "line": 30
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "web.yaml",
+        "line": 30
+      }
+    },
+    {
+      "address": "kubernetes_stateful_set.shop/sessions",
+      "provider": "kubernetes",
+      "type": "kubernetes_stateful_set",
+      "name": "sessions",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "sessions",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 1
+          }
+        },
+        "namespace": {
+          "value": "shop",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 1
+          }
+        },
+        "containers": {
+          "value": [
+            {
+              "name": "redis",
+              "image": "redis:7.4",
+              "cpu_request": 0.25,
+              "memory_request_gib": 2.0,
+              "cpu_limit": 0.5,
+              "memory_limit_gib": 2.0
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 1
+          }
+        },
+        "pod_cpu_request": {
+          "value": 0.25,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 1
+          }
+        },
+        "pod_memory_request_gib": {
+          "value": 2.0,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 1
+          }
+        },
+        "pod_cpu_limit": {
+          "value": 0.5,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 1
+          }
+        },
+        "pod_memory_limit_gib": {
+          "value": 2.0,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 1
+          }
+        },
+        "one_per_node": {
+          "value": true,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 1
+          }
+        },
+        "pod_labels": {
+          "value": {
+            "app": "sessions"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 1
+          }
+        },
+        "replicas": {
+          "value": 3,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 1
+          }
+        },
+        "volume_claims": {
+          "value": [
+            {
+              "name": "data",
+              "size_gib": 20.0,
+              "access_modes": [
+                "ReadWriteOnce"
+              ]
+            }
+          ],
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 1
+          }
+        },
+        "service_name": {
+          "value": "sessions",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 1
+          }
+        },
+        "tags": {
+          "value": {
+            "app": "sessions"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "data.yaml",
+            "line": 1
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "data.yaml",
+        "line": 1
+      }
+    },
+    {
+      "address": "kubernetes_storage_class.gp3",
+      "provider": "kubernetes",
+      "type": "kubernetes_storage_class",
+      "name": "gp3",
+      "mode": "managed",
+      "attributes": {
+        "name": {
+          "value": "gp3",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 21
+          }
+        },
+        "namespace": {
+          "value": "",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 21
+          }
+        },
+        "provisioner": {
+          "value": "ebs.csi.aws.com",
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 21
+          }
+        },
+        "parameters": {
+          "value": {
+            "type": "gp3"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 21
+          }
+        },
+        "is_default": {
+          "value": true,
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 21
+          }
+        },
+        "annotations": {
+          "value": {
+            "storageclass.kubernetes.io/is-default-class": "true"
+          },
+          "source": "code",
+          "reason": null,
+          "origin": {
+            "file": "00-namespace.yaml",
+            "line": 21
+          }
+        }
+      },
+      "placement": {
+        "region": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "zone": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "network_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        },
+        "subnet_id": {
+          "value": null,
+          "source": "unknown",
+          "reason": "not set",
+          "origin": null
+        }
+      },
+      "conditional": false,
+      "derived_from": null,
+      "source_ref": {
+        "file": "00-namespace.yaml",
+        "line": 21
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "kubernetes_cron_job.shop/nightly-export",
+      "to": "kubernetes_persistent_volume_claim.shop/exports",
+      "kind": "reference",
+      "attribute": "claims"
+    },
+    {
+      "from": "kubernetes_deployment.shop/cart",
+      "to": "kubernetes_service.shop/sessions",
+      "kind": "data_flow",
+      "attribute": "settings"
+    },
+    {
+      "from": "kubernetes_deployment.shop/catalogue",
+      "to": "kubernetes_config_map.shop/catalogue",
+      "kind": "reference",
+      "attribute": "config_maps"
+    },
+    {
+      "from": "kubernetes_deployment.shop/catalogue",
+      "to": "kubernetes_service.shop/sessions",
+      "kind": "data_flow",
+      "attribute": "settings"
+    },
+    {
+      "from": "kubernetes_deployment.shop/checkout",
+      "to": "kubernetes_secret.shop/checkout",
+      "kind": "reference",
+      "attribute": "secrets"
+    },
+    {
+      "from": "kubernetes_deployment.shop/web",
+      "to": "kubernetes_service.shop/cart",
+      "kind": "data_flow",
+      "attribute": "settings"
+    },
+    {
+      "from": "kubernetes_deployment.shop/web",
+      "to": "kubernetes_service.shop/catalogue",
+      "kind": "data_flow",
+      "attribute": "settings"
+    },
+    {
+      "from": "kubernetes_deployment.shop/web",
+      "to": "kubernetes_service.shop/checkout",
+      "kind": "data_flow",
+      "attribute": "settings"
+    },
+    {
+      "from": "kubernetes_horizontal_pod_autoscaler.shop/web",
+      "to": "kubernetes_deployment.shop/web",
+      "kind": "reference",
+      "attribute": "target"
+    },
+    {
+      "from": "kubernetes_ingress.shop/web",
+      "to": "kubernetes_service.shop/web",
+      "kind": "network",
+      "attribute": "rules"
+    },
+    {
+      "from": "kubernetes_persistent_volume_claim.shop/exports",
+      "to": "kubernetes_storage_class.gp3",
+      "kind": "reference",
+      "attribute": "storage_class"
+    },
+    {
+      "from": "kubernetes_pod_disruption_budget.shop/web",
+      "to": "kubernetes_deployment.shop/web",
+      "kind": "reference",
+      "attribute": "selector"
+    },
+    {
+      "from": "kubernetes_service.shop/cart",
+      "to": "kubernetes_deployment.shop/cart",
+      "kind": "network",
+      "attribute": "selector"
+    },
+    {
+      "from": "kubernetes_service.shop/catalogue",
+      "to": "kubernetes_deployment.shop/catalogue",
+      "kind": "network",
+      "attribute": "selector"
+    },
+    {
+      "from": "kubernetes_service.shop/checkout",
+      "to": "kubernetes_deployment.shop/checkout",
+      "kind": "network",
+      "attribute": "selector"
+    },
+    {
+      "from": "kubernetes_service.shop/sessions",
+      "to": "kubernetes_stateful_set.shop/sessions",
+      "kind": "network",
+      "attribute": "selector"
+    },
+    {
+      "from": "kubernetes_service.shop/web",
+      "to": "kubernetes_deployment.shop/web",
+      "kind": "network",
+      "attribute": "selector"
+    },
+    {
+      "from": "kubernetes_stateful_set.shop/sessions",
+      "to": "kubernetes_service.shop/sessions",
+      "kind": "reference",
+      "attribute": "service_name"
+    }
+  ],
+  "unknowns": [],
+  "inventory": {
+    "files_total": 5,
+    "files_parsed": 5,
+    "files_skipped": 0,
+    "config_tasks": 0
+  },
+  "warnings": [
+    {
+      "code": "kubernetes_custom_resource",
+      "message": "1 of kind Kafka (kafka.strimzi.io): its operator decides what runs, so what it costs is not known",
+      "origin": null
+    }
+  ]
+}

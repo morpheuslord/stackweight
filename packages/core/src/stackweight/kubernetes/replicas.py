@@ -1,0 +1,176 @@
+"""How many pods a workload runs at a given load.
+
+The rule is the HorizontalPodAutoscaler's own
+(https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/#algorithm-details):
+``ceil(use now / target per pod)`` for each metric, the largest one wins, kept between the
+minimum and the maximum. KEDA hands the same rule to the same controller. The load engine
+gives the use: CPU time, memory held, requests and queue messages. A metric it cannot see
+(an outside queue's length) leaves the minimum in place and says so.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any, Final
+
+from stackweight.kubernetes.pods import mappings
+from stackweight.kubernetes.schedule import runs_per_month
+from stackweight.models.values import Unknown
+
+__all__ = [
+    "CPU_KEY",
+    "MEMORY_KEY",
+    "MESSAGES_KEY",
+    "REQUESTS_KEY",
+    "RUN_KEY",
+    "Pods",
+    "Use",
+    "job_pods",
+    "pods_at",
+]
+
+CPU_KEY: Final = "cpu_ms_per_s"
+MEMORY_KEY: Final = "memory_mb"
+REQUESTS_KEY: Final = "requests_per_s"
+MESSAGES_KEY: Final = "messages_per_s"
+RUN_KEY: Final = "run_minutes"
+"""Usage figure: how long one run of a CronJob takes, in minutes."""
+_MINUTES_PER_MONTH: Final = 730.0 * 60.0
+
+_MB_PER_GIB: Final = 1024.0**3 / 1e6
+_ROUNDING: Final = 1e-9
+
+
+@dataclass(frozen=True, slots=True)
+class Use:
+    """What the load asks of a workload, at one moment.
+
+    Attributes:
+        cpu: Cores busy.
+        memory_gib: Memory its requests hold.
+        requests: Requests a second.
+        messages: Queue messages a second.
+    """
+
+    cpu: float = 0.0
+    memory_gib: float = 0.0
+    requests: float = 0.0
+    messages: float = 0.0
+
+    @classmethod
+    def of(cls, figures: Mapping[str, object], scale: float = 1.0) -> Use:
+        """Read the usage keys the load engine fills, times ``scale``."""
+
+        def read(key: str) -> float:
+            value = figures.get(key)
+            known = isinstance(value, int | float) and not isinstance(value, bool)
+            return float(value) * scale if known else 0.0  # type: ignore[arg-type]
+
+        return cls(
+            cpu=read(CPU_KEY) / 1000.0,
+            memory_gib=read(MEMORY_KEY) / _MB_PER_GIB,
+            requests=read(REQUESTS_KEY),
+            messages=read(MESSAGES_KEY),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Pods:
+    """How many pods run.
+
+    Attributes:
+        count: Pods running, within the autoscaler's limits.
+        wanted: Pods the autoscaler would run without its maximum.
+        low: Fewest pods; the fixed count without an autoscaler.
+        high: Most pods; ``None`` without an autoscaler.
+        note: Why the count is a floor, when a metric could not be read.
+    """
+
+    count: int
+    wanted: float
+    low: int
+    high: int | None = None
+    note: str | None = None
+
+
+def _whole(value: object, what: str) -> int | Unknown:
+    if isinstance(value, Unknown):
+        return value
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return Unknown.of(f"{what} is not known")
+    return max(0, int(value))
+
+
+def _number(value: object) -> float:
+    return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else 0.0
+
+
+def _per_metric(metric: Mapping[str, Any], attributes: Mapping[str, Any], use: Use) -> float | str:
+    """Return the pods one metric asks for, or why it cannot say."""
+    kind, target = str(metric.get("kind")), _number(metric.get("value"))
+    if target <= 0:
+        return f"the target of {metric.get('name') or kind} is not known"
+    if kind == "cpu_utilization":
+        asked = _number(attributes.get("pod_cpu_request")) * target / 100.0
+        return use.cpu / asked if asked > 0 else "its pods ask for no CPU, so it cannot scale on it"
+    if kind == "cpu_average":
+        return use.cpu / target
+    if kind == "memory_utilization":
+        asked = _number(attributes.get("pod_memory_request_gib")) * target / 100.0
+        return use.memory_gib / asked if asked > 0 else "its pods ask for no memory"
+    if kind == "memory_average":
+        return use.memory_gib / target
+    name = str(metric.get("name") or "").lower()
+    if any(word in name for word in ("request", "http", "rps", "qps")):
+        return use.requests / target
+    return f"nothing in the load says how {metric.get('name') or kind} moves"
+
+
+def pods_at(attributes: Mapping[str, Any], use: Use) -> Pods | Unknown:
+    """Return the pods a workload runs while the load asks ``use`` of it.
+
+    Args:
+        attributes: The workload's plain attributes, its autoscaler's limits included.
+        use: What the load asks.
+    """
+    fixed = _whole(attributes.get("replicas", 1), "the number of replicas")
+    if "scaled_by" not in attributes:
+        return fixed if isinstance(fixed, Unknown) else Pods(fixed, fixed, fixed)
+    low = _whole(attributes.get("min_replicas", 1), "the fewest replicas")
+    high = _whole(attributes.get("max_replicas"), "the most replicas")
+    if isinstance(low, Unknown):
+        return low
+    if isinstance(high, Unknown):
+        return high
+    wanted, notes = float(low), []
+    for metric in mappings(attributes.get("scaling_metrics")):
+        found = _per_metric(metric, attributes, use)
+        if isinstance(found, str):
+            notes.append(found)
+        else:
+            wanted = max(wanted, found)
+    count = min(max(low, math.ceil(wanted - _ROUNDING)), max(low, high))
+    return Pods(count, wanted, low, high, "; ".join(notes) or None)
+
+
+def job_pods(attributes: Mapping[str, Any], minutes: object) -> float | str:
+    """Return how many pods of a job run on average over the month, or why that is not known.
+
+    Args:
+        attributes: The job's plain attributes.
+        minutes: How long one run takes, when someone has said.
+    """
+    if attributes.get("suspended") is True:
+        return 0.0
+    schedule = attributes.get("schedule")
+    if schedule is None:
+        return "it runs once, and how long it takes is not in the manifest"
+    runs = runs_per_month(schedule) if isinstance(schedule, str) else None
+    if runs is None:
+        return "its schedule cannot be read"
+    if isinstance(minutes, bool) or not isinstance(minutes, int | float) or minutes < 0:
+        return f"how long one of its {runs:.0f} runs a month takes is not known; give run_minutes"
+    done = max(_number(attributes.get("completions")), 1.0)
+    return runs * done * float(minutes) / _MINUTES_PER_MONTH

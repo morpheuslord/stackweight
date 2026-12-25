@@ -13,6 +13,7 @@ from stackweight.catalog.filters import cached_expression, render_filters
 from stackweight.catalog.loader import BUILTIN_DIR
 from stackweight.catalog.schema import CostComponent
 from stackweight.graph.build import build_graph
+from stackweight.kubernetes.states import PLACED_TYPES
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Resource
 
@@ -139,9 +140,10 @@ def test_builtin_catalog_has_no_issues(catalog: Catalog) -> None:
 @pytest.mark.parametrize("fixture", ALL_FIXTURE_STACKS, ids=lambda p: p.parent.name)
 def test_fixture_types_covered(fixture: Path, catalog: Catalog) -> None:
     # Data sources never carry a charge, so only managed resources need a cost model or a
-    # free listing.
+    # free listing. The graph says where the cost of a Kubernetes object is.
     types = {r.type for r in load_stack(fixture).resources if r.mode == "managed"}
-    assert {t for t in types if not (catalog.cost_model(t) or catalog.is_free(t))} == set()
+    known = {t for t in types if catalog.cost_model(t) or catalog.is_free(t)}
+    assert types - known - PLACED_TYPES == set()
 
 
 def test_assumed_zone_names_belong_to_their_region(catalog: Catalog) -> None:

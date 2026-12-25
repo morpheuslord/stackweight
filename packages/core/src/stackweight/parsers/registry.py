@@ -33,6 +33,7 @@ from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import DataSourceAssumption
 from stackweight.ingest.archive import ExtractionResult
 from stackweight.ingest.inventory import StackInventory, detect_stack
+from stackweight.kubernetes.choice import with_cluster_choice
 from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import (
     SCHEMA_VERSION,
@@ -52,7 +53,9 @@ from stackweight.version import __version__
 ANSIBLE_PREFIX = "ansible."
 """Every Ansible address starts with this."""
 
-FRAMEWORK_PARSERS: Final[Mapping[Framework, str]] = {}
+FRAMEWORK_PARSERS: Final[Mapping[Framework, str]] = {
+    "kubernetes": "stackweight.parsers.kubernetes.parser:KubernetesParser",
+}
 """Where the parser class of each framework besides Terraform and Ansible is, as
 ``module:Class``. A module is imported when a stack first needs it."""
 
@@ -158,7 +161,8 @@ class StackParser:
         for framework, roots in inventory.roots.items():
             if framework not in ("terraform", "ansible"):
                 parts.extend(self._framework_parts(framework, base, roots, options))
-        return _merge(inventory, parts, warnings, created_at)
+        merged = _merge(inventory, parts, warnings, created_at)
+        return with_cluster_choice(merged, options.cluster)
 
     def _ansible_parts(
         self,

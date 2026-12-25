@@ -1,0 +1,446 @@
+"""The clusters a stack declares and the node pools they run, from any of the clouds.
+
+A pool is an ``aws_eks_node_group``, an AKS cluster's default pool or an extra one, a GKE
+cluster's default pool or a ``google_container_node_pool``. Whatever its cloud, it becomes a
+:class:`NodePool`: a machine type, how many nodes it has and may have, and the labels and
+taints that decide which pods it takes. :func:`with_nodes` writes a node count back into the
+resource the way its cost model reads it, so the nodes are priced once, where they are
+declared.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field, replace
+from typing import Any, Final
+
+from stackweight.catalog.activation import plain_attributes
+from stackweight.kubernetes.pods import mapping, mappings, text_map
+from stackweight.models.graph import Edge
+from stackweight.models.resource import Resource
+from stackweight.models.values import AttrValue, JSONValue, Source, Unknown
+
+__all__ = [
+    "CLUSTER_TYPES",
+    "Cluster",
+    "FargateRule",
+    "NodePool",
+    "find_clusters",
+    "is_arm",
+    "known_list",
+    "with_nodes",
+]
+
+CLUSTER_TYPES: Final = {
+    "aws_eks_cluster": "aws",
+    "azurerm_kubernetes_cluster": "azure",
+    "google_container_cluster": "gcp",
+}
+"""Types that are a cluster, and their cloud."""
+
+_POOL_TYPES: Final = {
+    "aws_eks_node_group": ("aws_eks_cluster", "cluster_name"),
+    "aws_eks_fargate_profile": ("aws_eks_cluster", "cluster_name"),
+    "azurerm_kubernetes_cluster_node_pool": (
+        "azurerm_kubernetes_cluster",
+        "kubernetes_cluster_id",
+    ),
+    "google_container_node_pool": ("google_container_cluster", "cluster"),
+}
+"""Each pool type's cluster type and the attribute that names the cluster."""
+
+_REGION: Final = re.compile(r"^[a-z]+-[a-z]+[0-9]+$")
+_GKE_ZONES: Final = 3
+_EFFECTS: Final = {
+    "NO_SCHEDULE": "NoSchedule",
+    "NO_EXECUTE": "NoExecute",
+    "PREFER_NO_SCHEDULE": "PreferNoSchedule",
+}
+_AWS_ARM: Final = re.compile(r"^(?:a1|[a-z]+[0-9]+g[a-z0-9]*|x2g|g5g|im4gn|is4gen)\.")
+_AZURE_ARM: Final = re.compile(r"^standard_[a-z]+[0-9]+(?:-[0-9]+)?[a-z]*p[a-z]*(?:_|$)", re.I)
+_GCP_ARM: Final = ("t2a-", "c4a-", "n4a-", "a4x-")
+
+
+def is_arm(cloud: str, machine: str) -> bool:
+    """Whether a machine type has Arm processors."""
+    if cloud == "aws":
+        return _AWS_ARM.match(machine) is not None
+    if cloud == "azure":
+        return _AZURE_ARM.match(machine) is not None
+    return machine.startswith(_GCP_ARM)
+
+
+@dataclass(frozen=True, slots=True)
+class FargateRule:
+    """Pods an EKS Fargate profile takes: a namespace and labels they must carry."""
+
+    namespace: str
+    labels: Mapping[str, str]
+
+
+@dataclass(frozen=True, slots=True)
+class NodePool:
+    """One group of identical nodes.
+
+    Attributes:
+        address: The resource that declares it.
+        cloud: Its cloud.
+        machine: The machine type, unknown with a reason when the code does not say.
+        count: Nodes the code asks for in all zones together; ``None`` when it leaves the
+            number to the autoscaler, unknown when it cannot be read.
+        low: Fewest nodes, when a range is set.
+        high: Most nodes, when a range is set.
+        autoscaled: Whether something keeps the count between ``low`` and ``high``.
+        assumed: Why ``autoscaled`` is an assumption, when it is one.
+        zones: How many zones the nodes are spread over.
+        zone_names: Their names, when known.
+        labels: Labels of its nodes.
+        taints: ``(key, value, effect)`` of its nodes.
+        max_pods: Pods per node set in the code.
+        windows: Whether the nodes run Windows.
+        spot: Whether the nodes are spot instances.
+    """
+
+    address: str
+    cloud: str
+    machine: str | Unknown
+    count: float | Unknown | None
+    low: int | None = None
+    high: int | None = None
+    autoscaled: bool = False
+    assumed: str | None = None
+    zones: int = 1
+    zone_names: tuple[str, ...] = ()
+    labels: Mapping[str, str] = field(default_factory=dict)
+    taints: tuple[tuple[str, str, str], ...] = ()
+    max_pods: int | None = None
+    windows: bool = False
+    spot: bool = False
+
+
+@dataclass(slots=True)
+class Cluster:
+    """A cluster and what runs its pods.
+
+    Attributes:
+        address: The cluster's resource.
+        cloud: Its cloud.
+        name: The name the cloud knows it by, when the code gives one.
+        attributes: Its plain attributes.
+        pools: Its node pools, in address order.
+        fargate: The pods its Fargate profiles take.
+        pods_only: Whether pods are billed and there are no nodes to size (GKE Autopilot).
+        auto_mode: Whether EKS Auto Mode picks the nodes.
+    """
+
+    address: str
+    cloud: str
+    name: str | None
+    attributes: Mapping[str, Any]
+    pools: list[NodePool] = field(default_factory=list)
+    fargate: list[FargateRule] = field(default_factory=list)
+    pods_only: bool = False
+    auto_mode: bool = False
+
+    @property
+    def version(self) -> str | None:
+        """The Kubernetes version the code asks for."""
+        for key in ("version", "kubernetes_version", "min_master_version"):
+            value = self.attributes.get(key)
+            if isinstance(value, str) and value:
+                return value
+        return None
+
+
+def known_list(value: AttrValue) -> list[str]:
+    """Return a placement value as names; empty when unknown."""
+    if value.is_unknown:
+        return []
+    values = value.value if isinstance(value.value, list) else [value.value]
+    return [v for v in values if isinstance(v, str)]
+
+
+def _whole(value: object) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return max(0, int(value))
+
+
+def _number(value: object, what: str) -> float | Unknown | None:
+    if value is None or isinstance(value, Unknown):
+        return value
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return Unknown.of(f"{what} is not a number")
+    return max(0.0, float(value))
+
+
+def _text(value: object, what: str) -> str | Unknown:
+    if isinstance(value, Unknown):
+        return value
+    return value if isinstance(value, str) and value else Unknown.of(f"{what} is not set")
+
+
+def _labels(value: object) -> dict[str, str]:
+    return {k: str(v) for k, v in text_map(value).items()}
+
+
+def _first(value: object) -> Mapping[str, Any]:
+    if isinstance(value, Mapping):
+        return value
+    blocks = mappings(value)
+    return blocks[0] if blocks else {}
+
+
+def _taints(value: object) -> tuple[tuple[str, str, str], ...]:
+    """Read ``{key, value, effect}`` blocks, or AKS's ``key=value:effect`` texts."""
+    out: list[tuple[str, str, str]] = []
+    for item in value if isinstance(value, list) else []:
+        if isinstance(item, Mapping) and isinstance(item.get("key"), str):
+            effect = str(item.get("effect") or "")
+            out.append((item["key"], str(item.get("value") or ""), _EFFECTS.get(effect, effect)))
+        elif isinstance(item, str):
+            pair, _, effect = item.rpartition(":")
+            key, _, given = pair.partition("=")
+            out.append((key, given, effect))
+    return tuple(out)
+
+
+def _aws(resource: Resource, attributes: Mapping[str, Any]) -> NodePool:
+    scaling = attributes.get("scaling_config")
+    if isinstance(scaling, Unknown):
+        count: float | Unknown | None = scaling
+        low = high = None
+    else:
+        block = _first(scaling)
+        count = _number(block.get("desired_size"), "desired_size")
+        low, high = _whole(block.get("min_size")), _whole(block.get("max_size"))
+    types = attributes.get("instance_types")
+    machine = _text(types[0] if isinstance(types, list) and types else types, "instance type")
+    zones = known_list(resource.placement.zone)
+    subnets = len(known_list(resource.placement.subnet_id))
+    name = attributes.get("node_group_name")
+    labels = _labels(attributes.get("labels"))
+    spot = attributes.get("capacity_type") == "SPOT"
+    labels |= {"eks.amazonaws.com/capacityType": "SPOT" if spot else "ON_DEMAND"}
+    if isinstance(name, str):
+        labels["eks.amazonaws.com/nodegroup"] = name
+    return NodePool(
+        address=resource.address,
+        cloud="aws",
+        machine=machine,
+        count=count,
+        low=low,
+        high=high,
+        autoscaled=attributes.get("sized_by_pods") is True,
+        zones=len(zones) or subnets or 1,
+        zone_names=tuple(zones),
+        labels=labels,
+        taints=_taints(attributes.get("taint")),
+        windows=str(attributes.get("ami_type") or "").startswith("WINDOWS"),
+        spot=spot,
+    )
+
+
+def _azure(address: str, block: Mapping[str, Any]) -> NodePool:
+    on = block.get("auto_scaling_enabled", block.get("enable_auto_scaling")) is True
+    zones = block.get("zones")
+    names = tuple(str(z) for z in zones) if isinstance(zones, list) else ()
+    labels = _labels(block.get("node_labels"))
+    name = block.get("name")
+    if isinstance(name, str):
+        labels |= {"agentpool": name, "kubernetes.azure.com/agentpool": name}
+    spot = block.get("priority") == "Spot"
+    taints = _taints(block.get("node_taints"))
+    if block.get("only_critical_addons_enabled") is True:
+        taints = (*taints, ("CriticalAddonsOnly", "true", "NoSchedule"))
+    if spot:
+        labels["kubernetes.azure.com/scalesetpriority"] = "spot"
+        taints = (*taints, ("kubernetes.azure.com/scalesetpriority", "spot", "NoSchedule"))
+    return NodePool(
+        address=address,
+        cloud="azure",
+        machine=_text(block.get("vm_size"), "VM size"),
+        count=_number(block.get("node_count"), "node_count"),
+        low=_whole(block.get("min_count")) if on else None,
+        high=_whole(block.get("max_count")) if on else None,
+        autoscaled=on,
+        zones=len(names) or 1,
+        zone_names=names,
+        labels=labels,
+        taints=taints,
+        max_pods=_whole(block.get("max_pods")) or None,
+        windows=block.get("os_type") == "Windows",
+        spot=spot,
+    )
+
+
+def _gke_zones(attributes: Mapping[str, Any]) -> tuple[int, tuple[str, ...]]:
+    names = attributes.get("node_locations")
+    if isinstance(names, list) and names and all(isinstance(n, str) for n in names):
+        return len(names), tuple(names)
+    location = attributes.get("location")
+    if isinstance(location, str) and not _REGION.match(location):
+        return 1, (location,)
+    return _GKE_ZONES, ()
+
+
+def _google(
+    address: str, attributes: Mapping[str, Any], count: object, *, name: object
+) -> NodePool:
+    """Read a pool; GKE counts nodes per zone, so counts are multiplied by the zones."""
+    zones, names = _gke_zones(attributes)
+    config = _first(attributes.get("node_config"))
+    scaling = _first(attributes.get("autoscaling"))
+    low, high = _whole(scaling.get("min_node_count")), _whole(scaling.get("max_node_count"))
+    total_low = _whole(scaling.get("total_min_node_count"))
+    total_high = _whole(scaling.get("total_max_node_count"))
+    given = _number(count, "node_count")
+    spot = config.get("spot") is True or config.get("preemptible") is True
+    labels = _labels(config.get("labels"))
+    if isinstance(name, str):
+        labels["cloud.google.com/gke-nodepool"] = name
+    if spot:
+        labels["cloud.google.com/gke-spot"] = "true"
+    return NodePool(
+        address=address,
+        cloud="gcp",
+        machine=_text(config.get("machine_type"), "machine type"),
+        count=given * zones if isinstance(given, float) else given,
+        low=total_low if total_low is not None else (low * zones if low is not None else None),
+        high=total_high if total_high is not None else (high * zones if high is not None else None),
+        autoscaled=bool(scaling),
+        zones=zones,
+        zone_names=names,
+        labels=labels,
+        taints=_taints(config.get("taint")),
+        max_pods=_whole(attributes.get("max_pods_per_node")) or None,
+        spot=spot,
+    )
+
+
+def _cluster(resource: Resource) -> Cluster:
+    attributes = plain_attributes(resource.attributes)
+    cloud = CLUSTER_TYPES[resource.type]
+    name = attributes.get("name")
+    made = Cluster(resource.address, cloud, name if isinstance(name, str) else None, attributes)
+    if cloud == "azure" and _first(attributes.get("default_node_pool")):
+        made.pools.append(_azure(resource.address, _first(attributes["default_node_pool"])))
+    elif cloud == "gcp":
+        made.pods_only = attributes.get("enable_autopilot") is True
+        if not made.pods_only and attributes.get("remove_default_node_pool") is not True:
+            count = attributes.get("initial_node_count")
+            made.pools.append(_google(resource.address, attributes, count, name="default-pool"))
+    elif cloud == "aws":
+        made.auto_mode = _first(attributes.get("compute_config")).get("enabled") is True
+    return made
+
+
+def _add_pool(cluster: Cluster, resource: Resource) -> None:
+    attributes = plain_attributes(resource.attributes)
+    if resource.type == "aws_eks_fargate_profile":
+        for rule in mappings(attributes.get("selector")):
+            if isinstance(rule.get("namespace"), str):
+                labels = _labels(rule.get("labels"))
+                cluster.fargate.append(FargateRule(rule["namespace"], labels))
+    elif resource.type == "aws_eks_node_group":
+        cluster.pools.append(_aws(resource, attributes))
+    elif resource.type == "azurerm_kubernetes_cluster_node_pool":
+        cluster.pools.append(_azure(resource.address, attributes))
+    else:
+        parent = {k: cluster.attributes.get(k) for k in ("location", "node_locations")}
+        merged = {k: v for k, v in parent.items() if v is not None} | dict(attributes)
+        count = attributes.get("node_count", attributes.get("initial_node_count"))
+        cluster.pools.append(_google(resource.address, merged, count, name=attributes.get("name")))
+
+
+def find_clusters(resources: Mapping[str, Resource], edges: Iterable[Edge]) -> list[Cluster]:
+    """Return the stack's clusters with their pools, in address order.
+
+    A pool belongs to the cluster it refers to, or whose name it gives, or to the only
+    cluster of its cloud.
+    """
+    clusters = {
+        a: _cluster(r)
+        for a, r in sorted(resources.items())
+        if r.type in CLUSTER_TYPES and r.mode == "managed"
+    }
+    if not clusters:
+        return []
+    refers: dict[tuple[str, str], str] = {}
+    for edge in edges:
+        if edge.target in clusters and edge.attribute is not None:
+            refers.setdefault((edge.source, edge.attribute), edge.target)
+    for address, resource in sorted(resources.items()):
+        if resource.type not in _POOL_TYPES or resource.mode != "managed":
+            continue
+        type_, attribute = _POOL_TYPES[resource.type]
+        same = [c for a, c in clusters.items() if resources[a].type == type_]
+        found = clusters.get(refers.get((address, attribute), ""))
+        if found is None and (given := resource.attributes.get(attribute)) is not None:
+            named = [c for c in same if c.name is not None and c.name == given.value]
+            found = named[0] if len(named) == 1 else None
+        if found is None and len(same) == 1:
+            found = same[0]
+        if found is not None:
+            _add_pool(found, resource)
+    return list(clusters.values())
+
+
+def _derived(value: JSONValue, reason: str | None) -> AttrValue:
+    source = Source.DERIVED if reason is None else Source.ASSUMED
+    return AttrValue(value=value, source=source, reason=reason)
+
+
+def _in_block(resource: Resource, attribute: str, key: str, value: JSONValue) -> JSONValue:
+    """Return a nested block's list with one argument replaced."""
+    old = resource.attributes.get(attribute)
+    blocks = old.value if old is not None else None
+    if isinstance(blocks, list) and blocks and isinstance(blocks[0], dict):
+        return [{**blocks[0], key: value}, *blocks[1:]]
+    return [{key: value}]
+
+
+def with_nodes(
+    resource: Resource, pool: NodePool, nodes: float, reason: str | None = None
+) -> Resource:
+    """Return the resource that declares ``pool`` with ``nodes`` nodes in all zones together.
+
+    Args:
+        resource: The resource at the pool's address.
+        pool: The pool.
+        nodes: Nodes on average over the month; it need not be whole.
+        reason: Why the number is an assumption, when it is one.
+    """
+    if resource.type == "aws_eks_node_group":
+        name, value = "scaling_config", _in_block(resource, "scaling_config", "desired_size", nodes)
+    elif resource.type == "azurerm_kubernetes_cluster":
+        name = "default_node_pool"
+        value = _in_block(resource, name, "node_count", nodes)
+    elif resource.type == "google_container_cluster":
+        name, value = "initial_node_count", nodes / pool.zones
+    elif resource.type == "google_container_node_pool":
+        name, value = "node_count", nodes / pool.zones
+    else:
+        name, value = "node_count", nodes
+    old = resource.attributes.get(name)
+    if old is not None and old.is_unknown and isinstance(value, list) and _holes(old):
+        return resource  # a block with other parts that are not known stays as it is
+    attributes = {**resource.attributes, name: _derived(value, reason)}
+    return resource.model_copy(update={"attributes": attributes})
+
+
+def _holes(old: AttrValue) -> bool:
+    return isinstance(old.value, list) and "${" in str(old.value)
+
+
+def as_autoscaled(pool: NodePool, reason: str) -> NodePool:
+    """Return ``pool`` as one that an autoscaler sizes, by assumption."""
+    return replace(pool, autoscaled=True, assumed=reason)
+
+
+def nested(value: object, *path: str) -> object:
+    """Read a path through nested blocks, taking the first block of each list."""
+    for key in path:
+        value = mapping(_first(value)).get(key)
+    return value

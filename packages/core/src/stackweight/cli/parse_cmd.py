@@ -9,9 +9,11 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from pydantic import ValidationError
 
 from stackweight.errors import StackweightError
 from stackweight.ingest.archive import ArchiveRejected, extract_archive
+from stackweight.kubernetes.choice import ClusterChoice
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import JSONValue
 from stackweight.parsers.base import ParseOptions
@@ -75,6 +77,38 @@ ExtraVars = Annotated[
     list[str] | None,
     typer.Option("--extra-var", help="Ansible extra var as key=value; wins over every file."),
 ]
+ClusterSettings = Annotated[
+    str | None,
+    typer.Option(
+        "--cluster",
+        metavar="KEY=VALUE,...",
+        help="What Kubernetes objects run on when the stack declares no cluster: "
+        "cloud=aws,region=eu-west-1,node_type=m7i.large and optionally nodes, min_nodes and "
+        "max_nodes; or cluster=ADDRESS when it declares several.",
+    ),
+]
+
+
+def parse_cluster(text: str | None) -> ClusterChoice | None:
+    """Read ``--cluster cloud=aws,region=...``.
+
+    Raises:
+        typer.BadParameter: A setting is not known or its value is not valid.
+    """
+    if text is None:
+        return None
+    given = dict(parse_assignment(part) for part in text.split(",") if part.strip())
+    try:
+        return ClusterChoice.model_validate(given, strict=False)
+    except ValidationError as exc:
+        first = exc.errors(include_url=False)[0]
+        name = ".".join(str(part) for part in first["loc"])
+        if first["type"] == "extra_forbidden":
+            known = ", ".join(ClusterChoice.model_fields)
+            msg = f"--cluster has no setting {name}; it takes {known}"
+        else:
+            msg = f"--cluster {name}: {first['msg']}"
+        raise typer.BadParameter(msg) from None
 
 
 def parse_options(
@@ -82,6 +116,7 @@ def parse_options(
     var: list[str] | None,
     workspace: str,
     extra_var: list[str] | None,
+    cluster: str | None = None,
 ) -> ParseOptions:
     """Build parse options from the command-line values.
 
@@ -93,6 +128,7 @@ def parse_options(
         var_overrides=dict(parse_assignment(v) for v in var or []),
         workspace=workspace,
         extra_vars=dict(parse_assignment(v) for v in extra_var or []),
+        cluster=parse_cluster(cluster),
     )
 
 
@@ -108,9 +144,10 @@ def parse_cmd(
     var: Vars = None,
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
+    cluster: ClusterSettings = None,
 ) -> None:
-    """Parse a Terraform or Ansible stack into a ParsedStack JSON file."""
-    options = parse_options(var_file, var, workspace, extra_var)
+    """Parse a stack into a ParsedStack JSON file."""
+    options = parse_options(var_file, var, workspace, extra_var, cluster)
     try:
         stack = parse_path(path, options)
     except (StackweightError, NotADirectoryError) as exc:

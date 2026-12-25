@@ -1,0 +1,34 @@
+# What each cloud's own pods ask for: per node (its network, proxy and storage agents) and per
+# cluster (DNS, metrics). Clouds do not list these in one place, so the figures are the
+# requests in the manifests the clouds and Kubernetes publish. They are assumptions: a cluster
+# with more add-ons sets more aside, and one that turns some off sets less.
+aws:
+  per_node: {cpu: 0.15, memory_mib: 0}
+  per_cluster: {cpu: 0.2, memory_mib: 140, pods: 2}
+  sources:
+    - https://github.com/aws/amazon-vpc-cni-k8s/blob/master/config/master/aws-k8s-cni.yaml
+    - https://github.com/kubernetes/kubernetes/blob/master/cluster/gce/manifests/kube-proxy.manifest
+    - https://github.com/kubernetes/kubernetes/blob/master/cluster/addons/dns/coredns/coredns.yaml.base
+  what: the network agent (50m), kube-proxy (100m) and two CoreDNS pods (100m, 70Mi each)
+  pods_per_node: 2
+azure:
+  per_node: {cpu: 0.22, memory_mib: 190}
+  per_cluster: {cpu: 0.205, memory_mib: 190, pods: 3}
+  sources:
+    - https://github.com/kubernetes-sigs/azuredisk-csi-driver/blob/master/deploy/csi-azuredisk-node.yaml
+    - https://github.com/kubernetes-sigs/azurefile-csi-driver/blob/master/deploy/csi-azurefile-node.yaml
+    - https://github.com/kubernetes-sigs/cloud-provider-azure/blob/master/examples/out-of-tree/cloud-node-manager.yaml
+    - https://github.com/kubernetes/kubernetes/blob/master/cluster/addons/metrics-server/metrics-server-deployment.yaml
+  what: >-
+    kube-proxy (100m), the node manager (50m, 50Mi), the disk and file agents (70m, 140Mi),
+    two CoreDNS pods (100m, 70Mi each) and the metrics server (5m, 50Mi)
+  pods_per_node: 4
+gcp:
+  per_node: {cpu: 0.1, memory_mib: 0}
+  per_cluster: {cpu: 0.525, memory_mib: 270, pods: 3}
+  sources:
+    - https://github.com/kubernetes/kubernetes/blob/master/cluster/gce/manifests/kube-proxy.manifest
+    - https://github.com/kubernetes/kubernetes/blob/master/cluster/addons/dns/kube-dns/kube-dns.yaml.base
+    - https://github.com/kubernetes/kubernetes/blob/master/cluster/addons/metrics-server/metrics-server-deployment.yaml
+  what: kube-proxy (100m), two kube-dns pods (260m, 110Mi each) and the metrics server (5m, 50Mi)
+  pods_per_node: 1

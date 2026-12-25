@@ -85,7 +85,7 @@ def detect_stack(root: Path) -> StackInventory:
     ansible: set[Path] = set()
     files_total = 0
     tree = Tree(base)
-    for directory, files in _walk(base):
+    for directory, files in walk_files(base):
         files_total += len(files)
         tree.add(directory, files)
         rel = directory.relative_to(base)
@@ -106,7 +106,7 @@ def detect_stack(root: Path) -> StackInventory:
     return StackInventory(kind=_kind(list(roots)), roots=roots, files_total=files_total)
 
 
-def _walk(base: Path) -> Iterable[tuple[Path, list[Path]]]:
+def walk_files(base: Path) -> Iterable[tuple[Path, list[Path]]]:
     """Yield each directory with its regular files, never following links."""
     for dirpath, dirnames, filenames in os.walk(base):  # followlinks is False by default
         directory = Path(dirpath)
@@ -152,7 +152,7 @@ def _is_playbook(path: Path) -> bool:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         return False
-    if text.lstrip().startswith(_VAULT_HEADER):
+    if text.lstrip().startswith(_VAULT_HEADER) or not _may_be_playbook(text):
         return False
     try:
         data: Any = load_yaml(text)
@@ -163,6 +163,17 @@ def _is_playbook(path: Path) -> bool:
         and bool(data)
         and all(isinstance(play, dict) and _is_play(play) for play in data)
     )
+
+
+def _may_be_playbook(text: str) -> bool:
+    """Whether loading the YAML is worth it: a playbook is a list that names hosts or imports."""
+    if "hosts" not in text and "import_playbook" not in text:
+        return False
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line and not line.startswith(("#", "%")) and line != "---":
+            return line.startswith(("-", "[", "&", "!"))
+    return False
 
 
 def _is_play(play: dict[Any, Any]) -> bool:

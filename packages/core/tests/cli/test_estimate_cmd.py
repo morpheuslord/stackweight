@@ -137,7 +137,7 @@ def test_warnings_for_unused_usage_and_missing_provider(snapshot: Path, tmp_path
 def test_parse_options_ignored_for_parsed_stack(snapshot: Path) -> None:
     result = run(str(PARSED), "--prices", str(snapshot), "--var", "x=1")
     assert result.exit_code == 0
-    assert "warning: --var-file, --var, --workspace and --extra-var" in result.stderr
+    assert "warning: --var-file, --var, --workspace, --extra-var and --cluster" in result.stderr
 
 
 @pytest.mark.parametrize(

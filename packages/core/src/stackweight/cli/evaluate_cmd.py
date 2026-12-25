@@ -21,7 +21,14 @@ import typer
 from stackweight.benchmarks.source import BenchmarkLoadError, LibraryBenchmarks
 from stackweight.cli.estimate_table import money
 from stackweight.cli.evaluate_table import DEFAULT_TOP, percent, render_evaluation
-from stackweight.cli.parse_cmd import ExtraVars, VarFiles, Vars, Workspace, parse_options
+from stackweight.cli.parse_cmd import (
+    ClusterSettings,
+    ExtraVars,
+    VarFiles,
+    Vars,
+    Workspace,
+    parse_options,
+)
 from stackweight.cli.progress_line import ProgressLine, Quiet
 from stackweight.cli.stack_inputs import (
     EXIT_ERROR,
@@ -251,11 +258,12 @@ def evaluate_cmd(
     var: Vars = None,
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
+    cluster: ClusterSettings = None,
     quiet: Quiet = False,
 ) -> None:
     """Evaluate cost, load and bottlenecks of a stack under one scenario."""
-    options = parse_options(var_file, var, workspace, extra_var)
-    flags_given = bool(var_file or var or extra_var) or workspace != "default"
+    options = parse_options(var_file, var, workspace, extra_var, cluster)
+    flags_given = bool(var_file or var or extra_var or cluster) or workspace != "default"
     files = _Files(prices, definitions, scenario, usage, adjustments, benchmarks, catalog)
     try:
         chosen, evaluation = _run(

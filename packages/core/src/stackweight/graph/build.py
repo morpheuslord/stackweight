@@ -11,8 +11,10 @@
    that attribute, read from the target's ``placement_from`` attribute or, when the target
    has none, from the target's own placement. Chains (instance to subnet group to subnets)
    resolve over several passes;
-4. adds the derived resources and edges of the catalog's expansion rules;
-5. adds a node for each service outside the stack that the application's settings name
+4. joins Kubernetes objects to their cluster and adds what its cloud creates for them
+   (:mod:`stackweight.kubernetes.bind`);
+5. adds the derived resources and edges of the catalog's expansion rules;
+6. adds a node for each service outside the stack that the application's settings name
    (:mod:`stackweight.graph.outside`), and finds the gateway each resource's traffic to the
    internet goes through (:mod:`stackweight.graph.gateways`).
 
@@ -33,6 +35,7 @@ from stackweight.catalog.schema import EdgeRule
 from stackweight.graph.gateways import internet_gateways
 from stackweight.graph.outside import outside_hosts
 from stackweight.graph.platforms import complete_platform
+from stackweight.kubernetes.bind import bind_clusters
 from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Resource
@@ -128,12 +131,17 @@ def build_graph(stack: ParsedStack, catalog: Catalog) -> StackGraph:
     rule_edges = _rule_edges(stack.edges, resources, catalog)
     edges.extend(rule_edges)
     _resolve_placement(resources, rule_edges, catalog)
+    hosts: dict[str, str] = {}
+    bound = bind_clusters(resources, edges, lambda r: apply_defaults(r, catalog))
+    if bound is not None:
+        resources, hosts = bound.resources, bound.hosts
+        edges.extend(bound.edges)
     ordered = [resources[a] for a in sorted(resources)]
     derived, derived_edges = apply_expansions(ordered, catalog, _zones_by_region(ordered))
     for resource in derived:
         resources[resource.address] = resource
     edges.extend(derived_edges)
-    services, calls = outside_hosts(ordered, stack.edges)
+    services, calls = outside_hosts(ordered, edges)
     for service in services:
         resources[service.address] = service
     edges.extend(calls)
@@ -142,11 +150,14 @@ def build_graph(stack: ParsedStack, catalog: Catalog) -> StackGraph:
     zonal = sorted(
         t for t in types if any(r.kind is EdgeKind.PLACEMENT for r in catalog.edge_rules(t))
     )
+    gateways = internet_gateways(resources, stack.edges)
+    # Pods leave the cluster through the gateway of the nodes they run on.
+    gateways |= {a: gateways[host] for a, host in sorted(hosts.items()) if host in gateways}
     return StackGraph(
         resources={a: resources[a] for a in sorted(resources)},
         edges=[unique[k] for k in sorted(unique)],
         zonal_types=zonal,
-        gateways=internet_gateways(resources, stack.edges),
+        gateways=gateways,
     )
 
 

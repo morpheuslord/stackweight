@@ -2519,6 +2519,45 @@ export interface components {
             target: number;
         };
         /**
+         * ClusterFit
+         * @description The pods of one cluster on its nodes.
+         *
+         *     Attributes:
+         *         address: The cluster.
+         *         pools: Its node pools.
+         *         workloads: Its workloads, dearest first.
+         *         unused_usd: The nodes' cost that no workload asks for: room left over, what the
+         *             system keeps and the cloud's own pods.
+         *         waiting: Pods without a node.
+         *         notes: Assumptions behind the figures.
+         */
+        ClusterFit: {
+            /** Address */
+            address: string;
+            /**
+             * Pools
+             * @default []
+             */
+            pools: components["schemas"]["PoolFit"][];
+            /**
+             * Workloads
+             * @default []
+             */
+            workloads: components["schemas"]["WorkloadFit"][];
+            /** Unused Usd */
+            unused_usd?: string | null;
+            /**
+             * Waiting
+             * @default []
+             */
+            waiting: components["schemas"]["WaitingPods"][];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+        };
+        /**
          * Commitment
          * @description A savings plan or reserved capacity that covers part of a provider's compute.
          *
@@ -2987,6 +3026,9 @@ export interface components {
          *             endpoint), with the saving; not in the totals.
          *         month: The month of the stack's life priced: stored data is its starting figure plus
          *             that many months of growth.
+         *         clusters: For stacks with Kubernetes workloads: how many nodes the pods need, how full
+         *             the nodes are and each workload's share of their cost. The shares are part of the
+         *             line items, not on top of them. Left out of JSON when there is no cluster.
          *         viewers: Where the users are, as shares per edge geography, when a definition set or
          *             scenario says; ``None`` when they are near the stack's region.
          */
@@ -3030,6 +3072,8 @@ export interface components {
             viewers?: {
                 [key: string]: number;
             } | null;
+            /** Clusters */
+            clusters?: components["schemas"]["ClusterFit"][];
         };
         /**
          * EvaluationOut
@@ -3997,6 +4041,59 @@ export interface components {
             paths: number;
         };
         /**
+         * PoolFit
+         * @description A node pool and how full its nodes are.
+         *
+         *     Attributes:
+         *         address: The resource that declares the pool and carries its cost.
+         *         machine: The machine type; ``None`` when it is not known.
+         *         nodes: Nodes on average over the month; ``None`` when it cannot be worked out.
+         *         nodes_lowest: Nodes in the quietest hour of the day.
+         *         nodes_highest: Nodes in the busiest hour of the day.
+         *         limit: Most nodes the pool can have; ``None`` for no limit.
+         *         sized_by_pods: Whether the pods decide the count, not the code.
+         *         node_cpu: Cores one node leaves for pods.
+         *         node_memory_gib: Memory one node leaves for pods.
+         *         node_pods: Most pods on one node.
+         *         cpu_share: Share of the nodes' cores that pods ask for.
+         *         memory_share: Share of the nodes' memory that pods ask for.
+         *         monthly_usd: What the nodes cost; ``None`` when unpriced.
+         *         reason: Why the count is not known, or what it assumes.
+         */
+        PoolFit: {
+            /** Address */
+            address: string;
+            /** Machine */
+            machine?: string | null;
+            /** Nodes */
+            nodes?: number | null;
+            /** Nodes Lowest */
+            nodes_lowest?: number | null;
+            /** Nodes Highest */
+            nodes_highest?: number | null;
+            /** Limit */
+            limit?: number | null;
+            /**
+             * Sized By Pods
+             * @default false
+             */
+            sized_by_pods: boolean;
+            /** Node Cpu */
+            node_cpu?: number | null;
+            /** Node Memory Gib */
+            node_memory_gib?: number | null;
+            /** Node Pods */
+            node_pods?: number | null;
+            /** Cpu Share */
+            cpu_share?: number | null;
+            /** Memory Share */
+            memory_share?: number | null;
+            /** Monthly Usd */
+            monthly_usd?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
          * PriceRowOut
          * @description One price row.
          */
@@ -4332,7 +4429,7 @@ export interface components {
             estimated_bytes: number;
         };
         /** @enum {string} */
-        ProviderName: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash" | "rediscloud" | "snowflake" | "databricks" | "outside";
+        ProviderName: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash" | "rediscloud" | "snowflake" | "databricks" | "kubernetes" | "outside";
         /**
          * ProviderStatusOut
          * @description The prices one provider is answered from, and the latest load attempt.
@@ -5588,6 +5685,18 @@ export interface components {
             trace_id?: string | null;
         };
         /**
+         * WaitingPods
+         * @description Pods that find no node in the busiest hour, and why.
+         */
+        WaitingPods: {
+            /** Address */
+            address: string;
+            /** Pods */
+            pods: number;
+            /** Reason */
+            reason: string;
+        };
+        /**
          * WhoAmIOut
          * @description The project the calling agent key acts on, and what it may do there.
          */
@@ -5613,6 +5722,39 @@ export interface components {
             expires_at: string;
             /** Scopes */
             scopes: components["schemas"]["AgentKeyScope"][];
+        };
+        /**
+         * WorkloadFit
+         * @description A workload and its share of the cluster.
+         *
+         *     Attributes:
+         *         address: The workload.
+         *         pods: Pods on average over the month.
+         *         cpu: Cores all its pods ask for.
+         *         memory_gib: Memory all its pods ask for.
+         *         runs_on: The pools its pods are on, or the resource its pods are billed as.
+         *         monthly_usd: Its share of the nodes' cost by what it asks for, or the bill of its
+         *             pods. It is part of the pools' cost, not on top of it; ``None`` when unknown.
+         *         note: What the pod count assumes or leaves out.
+         */
+        WorkloadFit: {
+            /** Address */
+            address: string;
+            /** Pods */
+            pods: number;
+            /** Cpu */
+            cpu: number;
+            /** Memory Gib */
+            memory_gib: number;
+            /**
+             * Runs On
+             * @default []
+             */
+            runs_on: string[];
+            /** Monthly Usd */
+            monthly_usd?: string | null;
+            /** Note */
+            note?: string | null;
         };
         _NonNegative: number;
         /**

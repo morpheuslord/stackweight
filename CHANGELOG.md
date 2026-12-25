@@ -9,6 +9,24 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+### Added
+
+- Kubernetes manifests: `stackweight parse`, `estimate` and `evaluate` read YAML and JSON
+  objects, fill in LimitRange defaults, and link Services to pods, Ingresses to Services and
+  applications to the Services and databases their settings name. Values of Secrets are never
+  kept.
+- Pods are packed onto the nodes of an EKS, AKS or GKE cluster by what they ask for, with each
+  cloud's published reservations and limits, DaemonSets, node selectors, taints, spread rules
+  and autoscalers. The estimate shows how full each node pool is and each workload's share of
+  its cost. Nodes are counted once.
+- Load balancers and disks that a cluster creates for Services, Ingresses, Gateways and volume
+  claims are priced. Pods on EKS Fargate and GKE Autopilot are priced one by one.
+- `--cluster` says what manifests run on when the stack has no cluster. Without it the nodes
+  are unknown, with a setting to fill in, and never $0.
+- Objects declared through Terraform's Kubernetes provider are read the same way.
+- Addresses such as `shop-db.c9akciq32.ap-south-1.rds.amazonaws.com` in an application's
+  settings link it to the database, cache or bucket in the stack that has that name.
+
 ### Changed
 
 - The parsed stack format is 1.1: it names every format found in a stack in `frameworks`, and
