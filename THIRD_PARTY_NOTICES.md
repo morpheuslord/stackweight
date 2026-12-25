@@ -26,6 +26,14 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
+## AWS Serverless Application Model
+
+`packages/core/src/stackweight/parsers/cloudformation/sam_policies.yaml` holds the policy
+templates of the AWS Serverless Application Model
+(<https://github.com/aws/serverless-application-model>, `policy_templates.json`), shortened to
+their statements. It is licensed under the Apache License 2.0, whose text is above. Copyright
+Amazon.com, Inc. or its affiliates.
+
 ## Dependencies under copyleft licences
 
 Stackweight's own code is Apache-2.0. Most runtime dependencies use permissive licences (MIT,

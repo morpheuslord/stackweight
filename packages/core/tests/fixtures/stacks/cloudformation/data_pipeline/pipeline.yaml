@@ -1,0 +1,193 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Click events in, reports out: Kinesis and Firehose fill a data lake, Glue tidies it every
+  night, Athena and Redshift Serverless answer questions, OpenSearch holds the last week.
+
+Parameters:
+  Shards: {Type: Number, Default: 4}
+  WarehouseCapacity: {Type: Number, Default: 8}
+  AlertPhone: {Type: String, NoEcho: true, Default: "+440000000000"}
+
+Resources:
+  Lake:
+    Type: AWS::S3::Bucket
+    Properties:
+      IntelligentTieringConfigurations:
+        - Id: old
+          Status: Enabled
+          Tierings: [{AccessTier: ARCHIVE_ACCESS, Days: 180}]
+      LifecycleConfiguration:
+        Rules:
+          - {Id: raw, Prefix: raw/, Status: Enabled, ExpirationInDays: 365, Transitions: [{StorageClass: GLACIER_IR, TransitionInDays: 90}]}
+          - {Id: uploads, Status: Enabled, AbortIncompleteMultipartUpload: {DaysAfterInitiation: 3}}
+  Results:
+    Type: AWS::S3::Bucket
+    Properties: {LifecycleConfiguration: {Rules: [{Id: short, Status: Enabled, ExpirationInDays: 14}]}}
+
+  Clicks:
+    Type: AWS::Kinesis::Stream
+    Properties:
+      ShardCount: !Ref Shards
+      RetentionPeriodHours: 48
+      StreamEncryption: {EncryptionType: KMS, KeyId: alias/aws/kinesis}
+  CleanRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/service-role/AWSLambdaKinesisExecutionRole]
+      Policies:
+        - PolicyName: write
+          PolicyDocument:
+            Statement:
+              - {Effect: Allow, Action: es:ESHttpPost, Resource: !Sub "${Recent.Arn}/*"}
+              - {Effect: Allow, Action: sqs:SendMessage, Resource: !GetAtt BadClicks.Arn}
+  Clean:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: java21
+      Handler: com.example.Clean
+      MemorySize: 1024
+      Timeout: 60
+      Role: !GetAtt CleanRole.Arn
+      Code: {S3Bucket: artifacts-example, S3Key: clean.jar}
+      SnapStart: {ApplyOn: PublishedVersions}
+      Environment: {Variables: {SEARCH: !GetAtt Recent.DomainEndpoint}}
+  CleanFromClicks:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt Clicks.Arn
+      FunctionName: !Ref Clean
+      StartingPosition: LATEST
+      BatchSize: 500
+      ParallelizationFactor: 2
+      DestinationConfig: {OnFailure: {Destination: !GetAtt BadClicks.Arn}}
+  BadClicks: {Type: AWS::SQS::Queue}
+  DeliveryRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement: [{Effect: Allow, Principal: {Service: firehose.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: deliver
+          PolicyDocument:
+            Statement:
+              - {Effect: Allow, Action: ["kinesis:GetRecords", "kinesis:GetShardIterator"], Resource: !GetAtt Clicks.Arn}
+              - {Effect: Allow, Action: "s3:PutObject", Resource: !Sub "arn:aws:s3:::${Lake}/raw/*"}
+  Delivery:
+    Type: AWS::KinesisFirehose::DeliveryStream
+    Properties:
+      DeliveryStreamType: KinesisStreamAsSource
+      KinesisStreamSourceConfiguration: {KinesisStreamARN: !GetAtt Clicks.Arn, RoleARN: !GetAtt DeliveryRole.Arn}
+      ExtendedS3DestinationConfiguration:
+        BucketARN: !GetAtt Lake.Arn
+        RoleARN: !GetAtt DeliveryRole.Arn
+        Prefix: raw/!{timestamp:yyyy/MM/dd}/
+        ErrorOutputPrefix: failed/
+        BufferingHints: {IntervalInSeconds: 300, SizeInMBs: 128}
+        DataFormatConversionConfiguration:
+          Enabled: true
+          InputFormatConfiguration: {Deserializer: {OpenXJsonSerDe: {}}}
+          OutputFormatConfiguration: {Serializer: {ParquetSerDe: {}}}
+          SchemaConfiguration: {DatabaseName: !Ref Catalogue, TableName: clicks, RoleARN: !GetAtt DeliveryRole.Arn}
+
+  Catalogue:
+    Type: AWS::Glue::Database
+    Properties: {CatalogId: !Ref "AWS::AccountId", DatabaseInput: {Name: lake}}
+  GlueRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement: [{Effect: Allow, Principal: {Service: glue.amazonaws.com}, Action: sts:AssumeRole}]
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/service-role/AWSGlueServiceRole]
+  Crawler:
+    Type: AWS::Glue::Crawler
+    Properties:
+      DatabaseName: !Ref Catalogue
+      Role: !Ref GlueRole
+      Schedule: {ScheduleExpression: cron(0 1 * * ? *)}
+      Targets: {S3Targets: [{Path: !Sub "s3://${Lake}/raw/"}]}
+  Tidy:
+    Type: AWS::Glue::Job
+    Properties:
+      Role: !Ref GlueRole
+      GlueVersion: "5.0"
+      WorkerType: G.1X
+      NumberOfWorkers: 10
+      ExecutionClass: FLEX
+      Timeout: 120
+      Command: {Name: glueetl, PythonVersion: "3", ScriptLocation: !Sub "s3://${Lake}/scripts/tidy.py"}
+  Nightly:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineType: STANDARD
+      RoleArn: !GetAtt NightlyRole.Arn
+      DefinitionString: !Sub |
+        {
+          "StartAt": "Tidy",
+          "States": {
+            "Tidy": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::glue:startJobRun.sync",
+              "Parameters": {"JobName": "${Tidy}"},
+              "End": true
+            }
+          }
+        }
+  NightlyRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement: [{Effect: Allow, Principal: {Service: [states.amazonaws.com, scheduler.amazonaws.com]}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: run
+          PolicyDocument:
+            Statement: [{Effect: Allow, Action: [glue:StartJobRun, glue:GetJobRun], Resource: "*"}]
+  NightlySchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      ScheduleExpression: cron(30 2 * * ? *)
+      ScheduleExpressionTimezone: Europe/London
+      FlexibleTimeWindow: {Mode: "OFF"}
+      Target: {Arn: !Ref Nightly, RoleArn: !GetAtt NightlyRole.Arn}
+
+  Questions:
+    Type: AWS::Athena::WorkGroup
+    Properties:
+      Name: analysts
+      WorkGroupConfiguration:
+        BytesScannedCutoffPerQuery: 1099511627776
+        ResultConfiguration: {OutputLocation: !Sub "s3://${Results}/"}
+  WarehouseData: {Type: AWS::RedshiftServerless::Namespace, Properties: {NamespaceName: reports, DbName: reports}}
+  Warehouse:
+    Type: AWS::RedshiftServerless::Workgroup
+    Properties: {WorkgroupName: reports, NamespaceName: !Ref WarehouseData, BaseCapacity: !Ref WarehouseCapacity}
+  Recent:
+    Type: AWS::OpenSearchService::Domain
+    Properties:
+      EngineVersion: OpenSearch_2.17
+      ClusterConfig:
+        InstanceType: r7g.large.search
+        InstanceCount: 3
+        ZoneAwarenessEnabled: true
+        ZoneAwarenessConfig: {AvailabilityZoneCount: 3}
+        DedicatedMasterEnabled: true
+        DedicatedMasterType: m7g.large.search
+        DedicatedMasterCount: 3
+      EBSOptions: {EBSEnabled: true, VolumeType: gp3, VolumeSize: 200}
+      EncryptionAtRestOptions: {Enabled: true}
+      NodeToNodeEncryptionOptions: {Enabled: true}
+
+  Alerts: {Type: AWS::SNS::Topic, Properties: {Subscription: [{Protocol: sms, Endpoint: !Ref AlertPhone}]}}
+  LateClicks:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/Kinesis
+      MetricName: GetRecords.IteratorAgeMilliseconds
+      Dimensions: [{Name: StreamName, Value: !Ref Clicks}]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 10
+      Threshold: 600000
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions: [!Ref Alerts]

@@ -54,6 +54,16 @@ came before it are summed up in its entry.
 - Load balancer rule evaluations are counted from the stack's listener rules.
 - A Terraform `google_compute_image` data source gives its family's operating system and licence,
   and the functions `basename` and `dirname` are read.
+- CloudFormation templates in YAML and JSON are read like a Terraform stack: parameters,
+  parameter files, conditions, mappings, every function, nested stacks, stack sets, exports and
+  imports. More than 300 AWS types are mapped, and a type that is not is shown as not priced.
+- AWS SAM templates are expanded without running anything: functions, APIs, events, policies,
+  aliases, tables, state machines and nested applications.
+- CDK apps are read from the `cdk.out` that `cdk synth` writes, with every stage and nested
+  stack, and addresses that follow the constructs in the app's code.
+- `--var` and `--var-file` take template parameters, and a region that a template leaves open is
+  one unknown that is filled in for the whole stack.
+- Guides for CloudFormation and SAM and for the CDK in the documentation, with worked examples.
 
 ### Changed
 
@@ -85,6 +95,8 @@ came before it are summed up in its entry.
   volumes, SQL Server and Oracle databases, DynamoDB Infrequent Access, Gateway Load Balancers,
   Secrets Manager calls and KMS requests with elliptic curve or large RSA keys used the wrong price.
 - MSK Express brokers, provisioned throughput and tiered storage are priced.
+- An instance takes its root volume and operating system from its launch template, and an ECS service
+  the default capacity providers of its cluster.
 - Attributes set to `null`, numbers and flags written as text, and blocks with one unknown argument
   no longer leave a resource without a price.
 

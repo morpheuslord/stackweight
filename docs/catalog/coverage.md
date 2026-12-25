@@ -7,7 +7,7 @@ Do not edit it by hand.
 
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
-| AWS | 254 | 1249 | 18 | 3 |
+| AWS | 254 | 1250 | 18 | 3 |
 | Azure | 154 | 833 | 6 | 6 |
 | Google Cloud | 90 | 937 | 5 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
@@ -928,6 +928,7 @@ Free types (no charge of their own):
 - `aws_lambda_permission`
 - `aws_lambda_resource_policy`
 - `aws_lambda_runtime_management_config`
+- `aws_lambda_version`
 - `aws_lb_cookie_stickiness_policy`
 - `aws_lb_listener`
 - `aws_lb_listener_certificate`

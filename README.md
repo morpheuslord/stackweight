@@ -59,7 +59,7 @@ stackweight estimate ./my-terraform --prices aws.jsonl.gz
 
 - **Safe ingestion.** A zip extractor that rejects path traversal, symlinks, encrypted
   entries, nested archives and zip bombs (entry count, streamed size and compression ratio
-  limits), and a stack detector that finds Terraform roots, Ansible roots and mixed stacks.
+  limits), and a stack detector that finds the roots of each format and mixed stacks.
 - **Safe YAML loading.** An alias-limited loader that refuses billion-laughs documents and
   Python object tags, and turns Ansible Vault values into explicit unknowns.
 - **Terraform parsing.** `.tf`, `.tf.json` and override files; variables with Terraform's
@@ -76,9 +76,14 @@ stackweight estimate ./my-terraform --prices aws.jsonl.gz
   `azure.azcollection` and `google.cloud` map to the same resource types as Terraform; loops,
   `when` conditions, `state: absent` and instance counts are handled, and other tasks count
   as configuration tasks.
-- **`stackweight parse`.** Parses a directory or a zip holding Terraform, Ansible or both
-  into one `ParsedStack` file, with Ansible addresses under an `ansible.` prefix so they
-  never collide with Terraform ones.
+- **CloudFormation, SAM and CDK parsing.** YAML and JSON templates with parameters, conditions,
+  mappings and functions; nested stacks, stack sets, exports and imports; SAM resources
+  expanded with their events and policies; and the `cdk.out` that `cdk synth` writes, stages
+  included. More than 300 AWS types map to the same resource types as Terraform. No macro and
+  no app code is run.
+- **`stackweight parse`.** Parses a directory or a zip holding any of these formats, or
+  several, into one `ParsedStack` file. Addresses of each format have their own prefix, so
+  they never collide.
 - **Catalog.** Cost models, provider defaults, derived resources (database standbys, load
   balancer nodes, root volumes), edge rules and hidden-cost rules such as public IPv4
   addresses, load balancer capacity units and NAT data processing, for AWS, Azure and
@@ -186,14 +191,16 @@ uv run stackweight --version
 uv run stackweight schema export parsed_stack.schema.json
 ```
 
-Parse a stack (a directory or a zip; Terraform, Ansible or both) into `ParsedStack` JSON:
+Parse a stack (a directory or a zip, of any format above) into `ParsedStack` JSON:
 
 ```sh
 uv run stackweight parse packages/core/tests/fixtures/stacks/terraform/aws_dating_app --out stack.json
 ```
 
 The same command takes an Ansible project, such as
-`packages/core/tests/fixtures/stacks/ansible/aws_dating_app`.
+`packages/core/tests/fixtures/stacks/ansible/aws_dating_app`, a CloudFormation or SAM template
+([guide](docs/getting-started/cloudformation.md)) or a CDK app
+([guide](docs/getting-started/cdk.md)).
 
 Estimate the parsed stack's monthly cost. The test fixtures include made-up prices for it
 (every SKU starts with `FIXTURE-`), so this runs without network access:

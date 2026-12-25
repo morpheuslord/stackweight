@@ -404,3 +404,19 @@ def test_ten_thousand_evaluations_under_200_ms() -> None:
             expr.evaluate(activation)
         best = min(best, time.perf_counter() - start)
     assert best < 0.2, f"10,000 evaluations took {best * 1000:.1f} ms"
+
+
+def test_a_reference_to_a_new_resource_is_set() -> None:
+    expr = compile_expression("!has(attrs.source) || attrs.days > 0")
+    source = Unknown.of("known after apply: aws_db_instance.primary")
+    assert expr.evaluate({"attrs": {"source": source, "days": 0}}) is False
+    assert expr.evaluate({"attrs": {"days": 0}}) is True
+
+
+def test_has_still_waits_for_what_may_be_unset() -> None:
+    source = Unknown.of("no value for variable source")
+    assert compile_expression("has(attrs.source)").evaluate({"attrs": {"source": source}}) == source
+    after = Unknown.of("known after apply: a.b")
+    assert compile_expression("has(attrs.a.b)").evaluate({"attrs": {"a": after}}) == after
+    read = compile_expression("has(attrs.a) && attrs.a == 'x'")
+    assert read.evaluate({"attrs": {"a": after}}) == after

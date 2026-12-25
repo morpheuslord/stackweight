@@ -152,7 +152,7 @@ def _is_playbook(path: Path) -> bool:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         return False
-    if text.lstrip().startswith(_VAULT_HEADER):
+    if text.lstrip().startswith(_VAULT_HEADER) or not _may_be_list(text):
         return False
     try:
         data: Any = load_yaml(text)
@@ -163,6 +163,20 @@ def _is_playbook(path: Path) -> bool:
         and bool(data)
         and all(isinstance(play, dict) and _is_play(play) for play in data)
     )
+
+
+def _may_be_list(text: str) -> bool:
+    """Whether a YAML document can be a list, from its first line that says anything.
+
+    Large templates of other frameworks are mappings, and reading one as YAML takes seconds.
+    """
+    for line in text.splitlines():
+        start = line.lstrip()
+        if start and not start.startswith(("#", "%", "---", "\ufeff")):
+            return start.startswith(("-", "[", "&", "!"))
+        if start.startswith("---") and start.strip("- \t"):
+            return True
+    return True
 
 
 def _is_play(play: dict[Any, Any]) -> bool:

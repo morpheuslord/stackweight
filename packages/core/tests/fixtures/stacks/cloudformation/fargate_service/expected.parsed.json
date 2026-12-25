@@ -1,0 +1,2243 @@
+{
+ "created_at": "2026-12-01T00:00:00Z",
+ "deployments": [],
+ "edges": [
+  {
+   "attribute": "resource_id",
+   "from": "cloudformation.aws_appautoscaling_policy.ApiScaling",
+   "kind": "reference",
+   "to": "cloudformation.aws_appautoscaling_target.ApiScalingTarget"
+  },
+  {
+   "attribute": "resource_id",
+   "from": "cloudformation.aws_appautoscaling_target.ApiScalingTarget",
+   "kind": "reference",
+   "to": "cloudformation.aws_ecs_cluster.Cluster"
+  },
+  {
+   "attribute": "resource_id",
+   "from": "cloudformation.aws_appautoscaling_target.ApiScalingTarget",
+   "kind": "reference",
+   "to": "cloudformation.aws_ecs_service.ApiService"
+  },
+  {
+   "attribute": "cluster",
+   "from": "cloudformation.aws_ecs_service.ApiService",
+   "kind": "reference",
+   "to": "cloudformation.aws_ecs_cluster.Cluster"
+  },
+  {
+   "attribute": "task_definition",
+   "from": "cloudformation.aws_ecs_service.ApiService",
+   "kind": "reference",
+   "to": "cloudformation.aws_ecs_task_definition.ApiTask"
+  },
+  {
+   "attribute": "load_balancer",
+   "from": "cloudformation.aws_ecs_service.ApiService",
+   "kind": "reference",
+   "to": "cloudformation.aws_lb_target_group.ApiTargets"
+  },
+  {
+   "attribute": "network_configuration",
+   "from": "cloudformation.aws_ecs_service.ApiService",
+   "kind": "reference",
+   "to": "cloudformation.aws_security_group.TaskGroup"
+  },
+  {
+   "attribute": "cluster",
+   "from": "cloudformation.aws_ecs_service.WorkerService",
+   "kind": "reference",
+   "to": "cloudformation.aws_ecs_cluster.Cluster"
+  },
+  {
+   "attribute": "task_definition",
+   "from": "cloudformation.aws_ecs_service.WorkerService",
+   "kind": "reference",
+   "to": "cloudformation.aws_ecs_task_definition.WorkerTask"
+  },
+  {
+   "attribute": "network_configuration",
+   "from": "cloudformation.aws_ecs_service.WorkerService",
+   "kind": "reference",
+   "to": "cloudformation.aws_security_group.TaskGroup"
+  },
+  {
+   "attribute": "container_definitions",
+   "from": "cloudformation.aws_ecs_task_definition.ApiTask",
+   "kind": "reference",
+   "to": "cloudformation.aws_cloudwatch_log_group.ApiLogs"
+  },
+  {
+   "attribute": "container_definitions",
+   "from": "cloudformation.aws_ecs_task_definition.ApiTask",
+   "kind": "reference",
+   "to": "cloudformation.aws_dynamodb_table.Orders"
+  },
+  {
+   "attribute": "container_definitions",
+   "from": "cloudformation.aws_ecs_task_definition.ApiTask",
+   "kind": "reference",
+   "to": "cloudformation.aws_ecr_repository.Images"
+  },
+  {
+   "attribute": "execution_role_arn",
+   "from": "cloudformation.aws_ecs_task_definition.ApiTask",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.ExecutionRole"
+  },
+  {
+   "attribute": "task_role_arn",
+   "from": "cloudformation.aws_ecs_task_definition.ApiTask",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.TaskRole"
+  },
+  {
+   "attribute": "container_definitions",
+   "from": "cloudformation.aws_ecs_task_definition.ApiTask",
+   "kind": "reference",
+   "to": "cloudformation.aws_secretsmanager_secret.SigningKey"
+  },
+  {
+   "attribute": "container_definitions",
+   "from": "cloudformation.aws_ecs_task_definition.ApiTask",
+   "kind": "reference",
+   "to": "cloudformation.aws_sqs_queue.Work"
+  },
+  {
+   "attribute": "container_definitions",
+   "from": "cloudformation.aws_ecs_task_definition.ApiTask",
+   "kind": "reference",
+   "to": "cloudformation.aws_ssm_parameter.ApiKey"
+  },
+  {
+   "attribute": "container_definitions",
+   "from": "cloudformation.aws_ecs_task_definition.WorkerTask",
+   "kind": "reference",
+   "to": "cloudformation.aws_cloudwatch_log_group.WorkerLogs"
+  },
+  {
+   "attribute": "container_definitions",
+   "from": "cloudformation.aws_ecs_task_definition.WorkerTask",
+   "kind": "reference",
+   "to": "cloudformation.aws_ecr_repository.Images"
+  },
+  {
+   "attribute": "execution_role_arn",
+   "from": "cloudformation.aws_ecs_task_definition.WorkerTask",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.ExecutionRole"
+  },
+  {
+   "attribute": "task_role_arn",
+   "from": "cloudformation.aws_ecs_task_definition.WorkerTask",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.TaskRole"
+  },
+  {
+   "attribute": "container_definitions",
+   "from": "cloudformation.aws_ecs_task_definition.WorkerTask",
+   "kind": "reference",
+   "to": "cloudformation.aws_sqs_queue.Work"
+  },
+  {
+   "attribute": "inline_policy",
+   "from": "cloudformation.aws_iam_role.ExecutionRole",
+   "kind": "reference",
+   "to": "cloudformation.aws_secretsmanager_secret.SigningKey"
+  },
+  {
+   "attribute": "inline_policy",
+   "from": "cloudformation.aws_iam_role.ExecutionRole",
+   "kind": "reference",
+   "to": "cloudformation.aws_ssm_parameter.ApiKey"
+  },
+  {
+   "attribute": "inline_policy",
+   "from": "cloudformation.aws_iam_role.TaskRole",
+   "kind": "reference",
+   "to": "cloudformation.aws_dynamodb_table.Orders"
+  },
+  {
+   "attribute": "inline_policy",
+   "from": "cloudformation.aws_iam_role.TaskRole",
+   "kind": "reference",
+   "to": "cloudformation.aws_sqs_queue.Work"
+  },
+  {
+   "attribute": "security_groups",
+   "from": "cloudformation.aws_lb.LoadBalancer",
+   "kind": "reference",
+   "to": "cloudformation.aws_security_group.LoadBalancerGroup"
+  },
+  {
+   "attribute": "load_balancer_arn",
+   "from": "cloudformation.aws_lb_listener.Listener",
+   "kind": "reference",
+   "to": "cloudformation.aws_lb.LoadBalancer"
+  },
+  {
+   "attribute": "listener_arn",
+   "from": "cloudformation.aws_lb_listener_rule.ApiRule",
+   "kind": "reference",
+   "to": "cloudformation.aws_lb_listener.Listener"
+  },
+  {
+   "attribute": "action",
+   "from": "cloudformation.aws_lb_listener_rule.ApiRule",
+   "kind": "reference",
+   "to": "cloudformation.aws_lb_target_group.ApiTargets"
+  },
+  {
+   "attribute": "ingress",
+   "from": "cloudformation.aws_security_group.TaskGroup",
+   "kind": "reference",
+   "to": "cloudformation.aws_security_group.LoadBalancerGroup"
+  },
+  {
+   "attribute": "redrive_policy",
+   "from": "cloudformation.aws_sqs_queue.Work",
+   "kind": "reference",
+   "to": "cloudformation.aws_sqs_queue.DeadWork"
+  }
+ ],
+ "frameworks": [
+  "cloudformation"
+ ],
+ "inventory": {
+  "config_tasks": 0,
+  "files_parsed": 1,
+  "files_skipped": 0,
+  "files_total": 1
+ },
+ "overlaps": [],
+ "resources": [
+  {
+   "address": "cloudformation.aws_appautoscaling_policy.ApiScaling",
+   "attributes": {
+    "policy_name": {
+     "origin": {
+      "file": "service.json",
+      "line": 246
+     },
+     "reason": null,
+     "source": "code",
+     "value": "cpu"
+    },
+    "policy_type": {
+     "origin": {
+      "file": "service.json",
+      "line": 246
+     },
+     "reason": null,
+     "source": "code",
+     "value": "TargetTrackingScaling"
+    },
+    "resource_id": {
+     "origin": {
+      "file": "service.json",
+      "line": 246
+     },
+     "reason": "known after apply: cloudformation.aws_appautoscaling_target.ApiScalingTarget",
+     "source": "unknown",
+     "value": "${cloudformation.aws_appautoscaling_target.ApiScalingTarget.id}"
+    },
+    "target_tracking_scaling_policy_configuration": {
+     "origin": {
+      "file": "service.json",
+      "line": 246
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "predefined_metric_specification": [
+        {
+         "predefined_metric_type": "ECSServiceAverageCPUUtilization"
+        }
+       ],
+       "target_value": 60
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ApiScaling",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 246
+   },
+   "type": "aws_appautoscaling_policy"
+  },
+  {
+   "address": "cloudformation.aws_appautoscaling_target.ApiScalingTarget",
+   "attributes": {
+    "max_capacity": {
+     "origin": {
+      "file": "service.json",
+      "line": 235
+     },
+     "reason": null,
+     "source": "code",
+     "value": 12
+    },
+    "min_capacity": {
+     "origin": {
+      "file": "service.json",
+      "line": 235
+     },
+     "reason": null,
+     "source": "default",
+     "value": 3
+    },
+    "resource_id": {
+     "origin": {
+      "file": "service.json",
+      "line": 235
+     },
+     "reason": "known after apply: cloudformation.aws_ecs_cluster.Cluster; known after apply: cloudformation.aws_ecs_service.ApiService",
+     "source": "unknown",
+     "value": "service/${cloudformation.aws_ecs_cluster.Cluster.id}/${cloudformation.aws_ecs_service.ApiService.name}"
+    },
+    "role_arn": {
+     "origin": {
+      "file": "service.json",
+      "line": 235
+     },
+     "reason": "known after apply: the account id",
+     "source": "unknown",
+     "value": "arn:aws:iam::${aws.account_id}:role/aws-service-role/ecs.application-autoscaling.amazonaws.com/AWSServiceRoleForApplicationAutoScaling_ECSService"
+    },
+    "scalable_dimension": {
+     "origin": {
+      "file": "service.json",
+      "line": 235
+     },
+     "reason": null,
+     "source": "code",
+     "value": "ecs:service:DesiredCount"
+    },
+    "service_namespace": {
+     "origin": {
+      "file": "service.json",
+      "line": 235
+     },
+     "reason": null,
+     "source": "code",
+     "value": "ecs"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ApiScalingTarget",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 235
+   },
+   "type": "aws_appautoscaling_target"
+  },
+  {
+   "address": "cloudformation.aws_cloudwatch_log_group.ApiLogs",
+   "attributes": {
+    "name": {
+     "origin": {
+      "file": "service.json",
+      "line": 30
+     },
+     "reason": "known after apply: the stack name",
+     "source": "unknown",
+     "value": "/ecs/${aws.stack_name}/api"
+    },
+    "retention_in_days": {
+     "origin": {
+      "file": "service.json",
+      "line": 30
+     },
+     "reason": null,
+     "source": "code",
+     "value": 30
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ApiLogs",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 30
+   },
+   "type": "aws_cloudwatch_log_group"
+  },
+  {
+   "address": "cloudformation.aws_cloudwatch_log_group.WorkerLogs",
+   "attributes": {
+    "log_group_class": {
+     "origin": {
+      "file": "service.json",
+      "line": 34
+     },
+     "reason": null,
+     "source": "code",
+     "value": "INFREQUENT_ACCESS"
+    },
+    "retention_in_days": {
+     "origin": {
+      "file": "service.json",
+      "line": 34
+     },
+     "reason": null,
+     "source": "code",
+     "value": 7
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "WorkerLogs",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 34
+   },
+   "type": "aws_cloudwatch_log_group"
+  },
+  {
+   "address": "cloudformation.aws_dynamodb_table.Orders",
+   "attributes": {
+    "attribute_definitions": {
+     "origin": {
+      "file": "service.json",
+      "line": 309
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "attribute_name": "customer",
+       "attribute_type": "S"
+      },
+      {
+       "attribute_name": "placed",
+       "attribute_type": "S"
+      },
+      {
+       "attribute_name": "state",
+       "attribute_type": "S"
+      }
+     ]
+    },
+    "billing_mode": {
+     "origin": {
+      "file": "service.json",
+      "line": 309
+     },
+     "reason": null,
+     "source": "code",
+     "value": "PROVISIONED"
+    },
+    "global_secondary_index": {
+     "origin": {
+      "file": "service.json",
+      "line": 309
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "name": "state",
+       "projection_type": "KEYS_ONLY",
+       "read_capacity": 10,
+       "write_capacity": 25
+      }
+     ]
+    },
+    "key_schema": {
+     "origin": {
+      "file": "service.json",
+      "line": 309
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "attribute_name": "customer",
+       "key_type": "HASH"
+      },
+      {
+       "attribute_name": "placed",
+       "key_type": "RANGE"
+      }
+     ]
+    },
+    "point_in_time_recovery": {
+     "origin": {
+      "file": "service.json",
+      "line": 309
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "enabled": true
+      }
+     ]
+    },
+    "read_capacity": {
+     "origin": {
+      "file": "service.json",
+      "line": 309
+     },
+     "reason": null,
+     "source": "code",
+     "value": 50
+    },
+    "write_capacity": {
+     "origin": {
+      "file": "service.json",
+      "line": 309
+     },
+     "reason": null,
+     "source": "code",
+     "value": 25
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Orders",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 309
+   },
+   "type": "aws_dynamodb_table"
+  },
+  {
+   "address": "cloudformation.aws_ecr_repository.Images",
+   "attributes": {
+    "image_scanning_configuration": {
+     "origin": {
+      "file": "service.json",
+      "line": 14
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "scan_on_push": true
+      }
+     ]
+    },
+    "lifecycle_policy": {
+     "origin": {
+      "file": "service.json",
+      "line": 14
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "lifecycle_policy_text": "{\"rules\":[{\"rulePriority\":1,\"selection\":{\"tagStatus\":\"any\",\"countType\":\"imageCountMoreThan\",\"countNumber\":20},\"action\":{\"type\":\"expire\"}}]}"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Images",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 14
+   },
+   "type": "aws_ecr_repository"
+  },
+  {
+   "address": "cloudformation.aws_ecs_cluster.Cluster",
+   "attributes": {
+    "capacity_providers": {
+     "origin": {
+      "file": "service.json",
+      "line": 23
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "FARGATE",
+      "FARGATE_SPOT"
+     ]
+    },
+    "setting": {
+     "origin": {
+      "file": "service.json",
+      "line": 23
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "name": "containerInsights",
+       "value": "enabled"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Cluster",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 23
+   },
+   "type": "aws_ecs_cluster"
+  },
+  {
+   "address": "cloudformation.aws_ecs_service.ApiService",
+   "attributes": {
+    "cluster": {
+     "origin": {
+      "file": "service.json",
+      "line": 210
+     },
+     "reason": "known after apply: cloudformation.aws_ecs_cluster.Cluster",
+     "source": "unknown",
+     "value": "${cloudformation.aws_ecs_cluster.Cluster.id}"
+    },
+    "deployment_configuration": {
+     "origin": {
+      "file": "service.json",
+      "line": 210
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "deployment_circuit_breaker": [
+        {
+         "enable": true,
+         "rollback": true
+        }
+       ],
+       "maximum_percent": 200,
+       "minimum_healthy_percent": 100
+      }
+     ]
+    },
+    "desired_count": {
+     "origin": {
+      "file": "service.json",
+      "line": 210
+     },
+     "reason": null,
+     "source": "default",
+     "value": 3
+    },
+    "launch_type": {
+     "origin": {
+      "file": "service.json",
+      "line": 210
+     },
+     "reason": null,
+     "source": "code",
+     "value": "FARGATE"
+    },
+    "load_balancer": {
+     "origin": {
+      "file": "service.json",
+      "line": 210
+     },
+     "reason": "known after apply: cloudformation.aws_lb_target_group.ApiTargets",
+     "source": "unknown",
+     "value": [
+      {
+       "container_name": "api",
+       "container_port": 3000,
+       "target_group_arn": "${cloudformation.aws_lb_target_group.ApiTargets.id}"
+      }
+     ]
+    },
+    "network_configuration": {
+     "origin": {
+      "file": "service.json",
+      "line": 210
+     },
+     "reason": "known after apply: cloudformation.aws_security_group.TaskGroup; parameter PrivateSubnets has no value",
+     "source": "unknown",
+     "value": [
+      {
+       "assign_public_ip": false,
+       "security_groups": [
+        "${cloudformation.aws_security_group.TaskGroup.id}"
+       ],
+       "subnets": "${param.PrivateSubnets}"
+      }
+     ]
+    },
+    "task_definition": {
+     "origin": {
+      "file": "service.json",
+      "line": 210
+     },
+     "reason": "known after apply: cloudformation.aws_ecs_task_definition.ApiTask",
+     "source": "unknown",
+     "value": "${cloudformation.aws_ecs_task_definition.ApiTask.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ApiService",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "service.json",
+      "line": 210
+     },
+     "reason": "parameter PrivateSubnets has no value",
+     "source": "unknown",
+     "value": "${param.PrivateSubnets}"
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 210
+   },
+   "type": "aws_ecs_service"
+  },
+  {
+   "address": "cloudformation.aws_ecs_service.WorkerService",
+   "attributes": {
+    "capacity_provider_strategy": {
+     "origin": {
+      "file": "service.json",
+      "line": 285
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "capacity_provider": "FARGATE_SPOT",
+       "weight": 1
+      }
+     ]
+    },
+    "cluster": {
+     "origin": {
+      "file": "service.json",
+      "line": 285
+     },
+     "reason": "known after apply: cloudformation.aws_ecs_cluster.Cluster",
+     "source": "unknown",
+     "value": "${cloudformation.aws_ecs_cluster.Cluster.id}"
+    },
+    "desired_count": {
+     "origin": null,
+     "reason": null,
+     "source": "default",
+     "value": 1
+    },
+    "launch_type": {
+     "origin": {
+      "file": "service.json",
+      "line": 285
+     },
+     "reason": null,
+     "source": "code",
+     "value": "FARGATE"
+    },
+    "network_configuration": {
+     "origin": {
+      "file": "service.json",
+      "line": 285
+     },
+     "reason": "known after apply: cloudformation.aws_security_group.TaskGroup; parameter PrivateSubnets has no value",
+     "source": "unknown",
+     "value": [
+      {
+       "security_groups": [
+        "${cloudformation.aws_security_group.TaskGroup.id}"
+       ],
+       "subnets": "${param.PrivateSubnets}"
+      }
+     ]
+    },
+    "task_definition": {
+     "origin": {
+      "file": "service.json",
+      "line": 285
+     },
+     "reason": "known after apply: cloudformation.aws_ecs_task_definition.WorkerTask",
+     "source": "unknown",
+     "value": "${cloudformation.aws_ecs_task_definition.WorkerTask.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "WorkerService",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "service.json",
+      "line": 285
+     },
+     "reason": "parameter PrivateSubnets has no value",
+     "source": "unknown",
+     "value": "${param.PrivateSubnets}"
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 285
+   },
+   "type": "aws_ecs_service"
+  },
+  {
+   "address": "cloudformation.aws_ecs_task_definition.ApiTask",
+   "attributes": {
+    "container_definitions": {
+     "origin": {
+      "file": "service.json",
+      "line": 106
+     },
+     "reason": "known after apply: AWS::Region, which the template leaves open; known after apply: cloudformation.aws_cloudwatch_log_group.ApiLogs; known after apply: cloudformation.aws_dynamodb_table.Orders; known after apply: cloudformation.aws_ecr_repository.Images; known after apply: cloudformation.aws_secretsmanager_secret.SigningKey; known after apply: cloudformation.aws_sqs_queue.Work; known after apply: cloudformation.aws_ssm_parameter.ApiKey",
+     "source": "unknown",
+     "value": "[{\"name\":\"api\",\"image\":\"${cloudformation.aws_ecr_repository.Images.repository_uri}:2026-11-30\",\"essential\":true,\"portMappings\":[{\"containerPort\":3000,\"name\":\"http\",\"appProtocol\":\"http\"}],\"environment\":[{\"name\":\"TABLE\",\"value\":\"${cloudformation.aws_dynamodb_table.Orders.id}\"},{\"name\":\"QUEUE\",\"value\":\"${cloudformation.aws_sqs_queue.Work.id}\"}],\"secrets\":[{\"name\":\"API_KEY\",\"valueFrom\":\"${cloudformation.aws_ssm_parameter.ApiKey.id}\"},{\"name\":\"SIGNING_KEY\",\"valueFrom\":\"${cloudformation.aws_secretsmanager_secret.SigningKey.id}\"}],\"logConfiguration\":{\"logDriver\":\"awslogs\",\"options\":{\"awslogs-group\":\"${cloudformation.aws_cloudwatch_log_group.ApiLogs.id}\",\"awslogs-region\":\"${aws.region}\",\"awslogs-stream-prefix\":\"api\"}}},{\"name\":\"metrics\",\"image\":\"public.ecr.aws/aws-observability/aws-otel-collector:v0.43.1\",\"essential\":false,\"cpu\":64,\"memoryReservation\":128,\"logConfiguration\":{\"logDriver\":\"awslogs\",\"options\":{\"awslogs-group\":\"${cloudformation.aws_cloudwatch_log_group.ApiLogs.id}\",\"awslogs-region\":\"${aws.region}\",\"awslogs-stream-prefix\":\"metrics\"}}}]"
+    },
+    "cpu": {
+     "origin": {
+      "file": "service.json",
+      "line": 106
+     },
+     "reason": null,
+     "source": "default",
+     "value": "1024"
+    },
+    "ephemeral_storage": {
+     "origin": {
+      "file": "service.json",
+      "line": 106
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "size_in_gib": 40
+      }
+     ]
+    },
+    "execution_role_arn": {
+     "origin": {
+      "file": "service.json",
+      "line": 106
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.ExecutionRole",
+     "source": "unknown",
+     "value": "${cloudformation.aws_iam_role.ExecutionRole.arn}"
+    },
+    "family": {
+     "origin": {
+      "file": "service.json",
+      "line": 106
+     },
+     "reason": "known after apply: the stack name",
+     "source": "unknown",
+     "value": "${aws.stack_name}-api"
+    },
+    "memory": {
+     "origin": {
+      "file": "service.json",
+      "line": 106
+     },
+     "reason": null,
+     "source": "default",
+     "value": "2048"
+    },
+    "network_mode": {
+     "origin": {
+      "file": "service.json",
+      "line": 106
+     },
+     "reason": null,
+     "source": "code",
+     "value": "awsvpc"
+    },
+    "requires_compatibilities": {
+     "origin": {
+      "file": "service.json",
+      "line": 106
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "FARGATE"
+     ]
+    },
+    "runtime_platform": {
+     "origin": {
+      "file": "service.json",
+      "line": 106
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "cpu_architecture": "ARM64",
+       "operating_system_family": "LINUX"
+      }
+     ]
+    },
+    "task_role_arn": {
+     "origin": {
+      "file": "service.json",
+      "line": 106
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.TaskRole",
+     "source": "unknown",
+     "value": "${cloudformation.aws_iam_role.TaskRole.arn}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ApiTask",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 106
+   },
+   "type": "aws_ecs_task_definition"
+  },
+  {
+   "address": "cloudformation.aws_ecs_task_definition.WorkerTask",
+   "attributes": {
+    "container_definitions": {
+     "origin": {
+      "file": "service.json",
+      "line": 258
+     },
+     "reason": "known after apply: AWS::Region, which the template leaves open; known after apply: cloudformation.aws_cloudwatch_log_group.WorkerLogs; known after apply: cloudformation.aws_ecr_repository.Images; known after apply: cloudformation.aws_sqs_queue.Work",
+     "source": "unknown",
+     "value": "[{\"name\":\"worker\",\"image\":\"${cloudformation.aws_ecr_repository.Images.repository_uri}:2026-11-30\",\"command\":[\"node\",\"worker.js\"],\"environment\":[{\"name\":\"QUEUE\",\"value\":\"${cloudformation.aws_sqs_queue.Work.id}\"}],\"logConfiguration\":{\"logDriver\":\"awslogs\",\"options\":{\"awslogs-group\":\"${cloudformation.aws_cloudwatch_log_group.WorkerLogs.id}\",\"awslogs-region\":\"${aws.region}\",\"awslogs-stream-prefix\":\"worker\"}}}]"
+    },
+    "cpu": {
+     "origin": {
+      "file": "service.json",
+      "line": 258
+     },
+     "reason": null,
+     "source": "code",
+     "value": "512"
+    },
+    "execution_role_arn": {
+     "origin": {
+      "file": "service.json",
+      "line": 258
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.ExecutionRole",
+     "source": "unknown",
+     "value": "${cloudformation.aws_iam_role.ExecutionRole.id}"
+    },
+    "memory": {
+     "origin": {
+      "file": "service.json",
+      "line": 258
+     },
+     "reason": null,
+     "source": "code",
+     "value": "1024"
+    },
+    "network_mode": {
+     "origin": {
+      "file": "service.json",
+      "line": 258
+     },
+     "reason": null,
+     "source": "code",
+     "value": "awsvpc"
+    },
+    "requires_compatibilities": {
+     "origin": {
+      "file": "service.json",
+      "line": 258
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "FARGATE"
+     ]
+    },
+    "task_role_arn": {
+     "origin": {
+      "file": "service.json",
+      "line": 258
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.TaskRole",
+     "source": "unknown",
+     "value": "${cloudformation.aws_iam_role.TaskRole.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "WorkerTask",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 258
+   },
+   "type": "aws_ecs_task_definition"
+  },
+  {
+   "address": "cloudformation.aws_iam_role.ExecutionRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "service.json",
+      "line": 38
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ecs-tasks.amazonaws.com\"},\"Action\":\"sts:AssumeRole\"}]}"
+    },
+    "inline_policy": {
+     "origin": {
+      "file": "service.json",
+      "line": 38
+     },
+     "reason": "known after apply: AWS::Region, which the template leaves open; known after apply: cloudformation.aws_secretsmanager_secret.SigningKey; known after apply: cloudformation.aws_ssm_parameter.ApiKey; known after apply: the account id",
+     "source": "unknown",
+     "value": [
+      {
+       "name": "settings",
+       "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"ssm:GetParameters\",\"Resource\":\"arn:aws:ssm:${aws.region}:${aws.account_id}:parameter${cloudformation.aws_ssm_parameter.ApiKey.id}\"},{\"Effect\":\"Allow\",\"Action\":\"secretsmanager:GetSecretValue\",\"Resource\":\"${cloudformation.aws_secretsmanager_secret.SigningKey.id}\"}]}"
+      }
+     ]
+    },
+    "managed_policy_arns": {
+     "origin": {
+      "file": "service.json",
+      "line": 38
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ExecutionRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 38
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cloudformation.aws_iam_role.TaskRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "service.json",
+      "line": 64
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":[\"ecs-tasks.amazonaws.com\"]},\"Action\":[\"sts:AssumeRole\"]}]}"
+    },
+    "inline_policy": {
+     "origin": {
+      "file": "service.json",
+      "line": 64
+     },
+     "reason": "known after apply: cloudformation.aws_dynamodb_table.Orders; known after apply: cloudformation.aws_sqs_queue.Work",
+     "source": "unknown",
+     "value": [
+      {
+       "name": "data",
+       "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"dynamodb:GetItem\",\"dynamodb:PutItem\",\"dynamodb:Query\"],\"Resource\":[\"${cloudformation.aws_dynamodb_table.Orders.arn}\",\"${cloudformation.aws_dynamodb_table.Orders.arn}/index/*\"]},{\"Effect\":\"Allow\",\"Action\":[\"sqs:SendMessage\",\"sqs:ReceiveMessage\",\"sqs:DeleteMessage\"],\"Resource\":\"${cloudformation.aws_sqs_queue.Work.arn}\"}]}"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "TaskRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 64
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cloudformation.aws_lb.LoadBalancer",
+   "attributes": {
+    "security_groups": {
+     "origin": {
+      "file": "service.json",
+      "line": 177
+     },
+     "reason": "known after apply: cloudformation.aws_security_group.LoadBalancerGroup",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.aws_security_group.LoadBalancerGroup.id}"
+     ]
+    },
+    "subnets": {
+     "origin": {
+      "file": "service.json",
+      "line": 177
+     },
+     "reason": "parameter PublicSubnets has no value",
+     "source": "unknown",
+     "value": "${param.PublicSubnets}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "LoadBalancer",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "service.json",
+      "line": 177
+     },
+     "reason": "parameter PublicSubnets has no value",
+     "source": "unknown",
+     "value": "${param.PublicSubnets}"
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 177
+   },
+   "type": "aws_lb"
+  },
+  {
+   "address": "cloudformation.aws_lb_listener.Listener",
+   "attributes": {
+    "default_action": {
+     "origin": {
+      "file": "service.json",
+      "line": 185
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "type": "fixed-response"
+      }
+     ]
+    },
+    "load_balancer_arn": {
+     "origin": {
+      "file": "service.json",
+      "line": 185
+     },
+     "reason": "known after apply: cloudformation.aws_lb.LoadBalancer",
+     "source": "unknown",
+     "value": "${cloudformation.aws_lb.LoadBalancer.id}"
+    },
+    "port": {
+     "origin": {
+      "file": "service.json",
+      "line": 185
+     },
+     "reason": null,
+     "source": "code",
+     "value": 80
+    },
+    "protocol": {
+     "origin": {
+      "file": "service.json",
+      "line": 185
+     },
+     "reason": null,
+     "source": "code",
+     "value": "HTTP"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Listener",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 185
+   },
+   "type": "aws_lb_listener"
+  },
+  {
+   "address": "cloudformation.aws_lb_listener_rule.ApiRule",
+   "attributes": {
+    "action": {
+     "origin": {
+      "file": "service.json",
+      "line": 196
+     },
+     "reason": "known after apply: cloudformation.aws_lb_target_group.ApiTargets",
+     "source": "unknown",
+     "value": [
+      {
+       "forward": [
+        {
+         "target_group": [
+          {
+           "arn": "${cloudformation.aws_lb_target_group.ApiTargets.id}",
+           "weight": 1
+          }
+         ]
+        }
+       ],
+       "type": "forward"
+      }
+     ]
+    },
+    "condition": {
+     "origin": {
+      "file": "service.json",
+      "line": 196
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "field": "path-pattern",
+       "path_pattern": [
+        {
+         "values": [
+          "/api/*"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "listener_arn": {
+     "origin": {
+      "file": "service.json",
+      "line": 196
+     },
+     "reason": "known after apply: cloudformation.aws_lb_listener.Listener",
+     "source": "unknown",
+     "value": "${cloudformation.aws_lb_listener.Listener.id}"
+    },
+    "priority": {
+     "origin": {
+      "file": "service.json",
+      "line": 196
+     },
+     "reason": null,
+     "source": "code",
+     "value": 10
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ApiRule",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 196
+   },
+   "type": "aws_lb_listener_rule"
+  },
+  {
+   "address": "cloudformation.aws_lb_target_group.ApiTargets",
+   "attributes": {
+    "port": {
+     "origin": {
+      "file": "service.json",
+      "line": 181
+     },
+     "reason": null,
+     "source": "code",
+     "value": 3000
+    },
+    "protocol": {
+     "origin": {
+      "file": "service.json",
+      "line": 181
+     },
+     "reason": null,
+     "source": "code",
+     "value": "HTTP"
+    },
+    "target_type": {
+     "origin": {
+      "file": "service.json",
+      "line": 181
+     },
+     "reason": null,
+     "source": "code",
+     "value": "ip"
+    },
+    "vpc_id": {
+     "origin": {
+      "file": "service.json",
+      "line": 181
+     },
+     "reason": "parameter VpcId has no value",
+     "source": "unknown",
+     "value": "${param.VpcId}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ApiTargets",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "service.json",
+      "line": 181
+     },
+     "reason": "parameter VpcId has no value",
+     "source": "unknown",
+     "value": "${param.VpcId}"
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 181
+   },
+   "type": "aws_lb_target_group"
+  },
+  {
+   "address": "cloudformation.aws_secretsmanager_secret.SigningKey",
+   "attributes": {},
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "SigningKey",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 102
+   },
+   "type": "aws_secretsmanager_secret"
+  },
+  {
+   "address": "cloudformation.aws_security_group.LoadBalancerGroup",
+   "attributes": {
+    "description": {
+     "origin": {
+      "file": "service.json",
+      "line": 159
+     },
+     "reason": null,
+     "source": "code",
+     "value": "Web to the load balancer"
+    },
+    "ingress": {
+     "origin": {
+      "file": "service.json",
+      "line": 159
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "cidr_blocks": [
+        "0.0.0.0/0"
+       ],
+       "from_port": 80,
+       "protocol": "tcp",
+       "to_port": 80
+      }
+     ]
+    },
+    "vpc_id": {
+     "origin": {
+      "file": "service.json",
+      "line": 159
+     },
+     "reason": "parameter VpcId has no value",
+     "source": "unknown",
+     "value": "${param.VpcId}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "LoadBalancerGroup",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "service.json",
+      "line": 159
+     },
+     "reason": "parameter VpcId has no value",
+     "source": "unknown",
+     "value": "${param.VpcId}"
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 159
+   },
+   "type": "aws_security_group"
+  },
+  {
+   "address": "cloudformation.aws_security_group.TaskGroup",
+   "attributes": {
+    "description": {
+     "origin": {
+      "file": "service.json",
+      "line": 167
+     },
+     "reason": null,
+     "source": "code",
+     "value": "The load balancer to the tasks"
+    },
+    "ingress": {
+     "origin": {
+      "file": "service.json",
+      "line": 167
+     },
+     "reason": "known after apply: cloudformation.aws_security_group.LoadBalancerGroup",
+     "source": "unknown",
+     "value": [
+      {
+       "from_port": 3000,
+       "protocol": "tcp",
+       "security_groups": "${cloudformation.aws_security_group.LoadBalancerGroup.id}",
+       "to_port": 3000
+      }
+     ]
+    },
+    "vpc_id": {
+     "origin": {
+      "file": "service.json",
+      "line": 167
+     },
+     "reason": "parameter VpcId has no value",
+     "source": "unknown",
+     "value": "${param.VpcId}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "TaskGroup",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "service.json",
+      "line": 167
+     },
+     "reason": "parameter VpcId has no value",
+     "source": "unknown",
+     "value": "${param.VpcId}"
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 167
+   },
+   "type": "aws_security_group"
+  },
+  {
+   "address": "cloudformation.aws_sqs_queue.DeadWork",
+   "attributes": {
+    "message_retention_seconds": {
+     "origin": {
+      "file": "service.json",
+      "line": 301
+     },
+     "reason": null,
+     "source": "code",
+     "value": 1209600
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "DeadWork",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 301
+   },
+   "type": "aws_sqs_queue"
+  },
+  {
+   "address": "cloudformation.aws_sqs_queue.Work",
+   "attributes": {
+    "redrive_policy": {
+     "origin": {
+      "file": "service.json",
+      "line": 302
+     },
+     "reason": "known after apply: cloudformation.aws_sqs_queue.DeadWork",
+     "source": "unknown",
+     "value": "{\"deadLetterTargetArn\":\"${cloudformation.aws_sqs_queue.DeadWork.arn}\",\"maxReceiveCount\":3}"
+    },
+    "visibility_timeout_seconds": {
+     "origin": {
+      "file": "service.json",
+      "line": 302
+     },
+     "reason": null,
+     "source": "code",
+     "value": 300
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Work",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 302
+   },
+   "type": "aws_sqs_queue"
+  },
+  {
+   "address": "cloudformation.aws_ssm_parameter.ApiKey",
+   "attributes": {
+    "tier": {
+     "origin": {
+      "file": "service.json",
+      "line": 98
+     },
+     "reason": null,
+     "source": "code",
+     "value": "Advanced"
+    },
+    "type": {
+     "origin": {
+      "file": "service.json",
+      "line": 98
+     },
+     "reason": null,
+     "source": "code",
+     "value": "String"
+    },
+    "value": {
+     "origin": {
+      "file": "service.json",
+      "line": 98
+     },
+     "reason": null,
+     "source": "code",
+     "value": "set after the first deployment"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ApiKey",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": "the template does not name its region; give AWS::Region to price it",
+     "source": "unknown",
+     "value": null
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "service.json",
+    "line": 98
+   },
+   "type": "aws_ssm_parameter"
+  }
+ ],
+ "schema_version": "1.1",
+ "stack_kind": "cloudformation",
+ "tool_version": "test",
+ "unknowns": [
+  {
+   "address": null,
+   "attribute": null,
+   "depends_on_vars": [
+    "PrivateSubnets"
+   ],
+   "fillable": true,
+   "reason": "parameter PrivateSubnets has no value",
+   "variable": "PrivateSubnets"
+  },
+  {
+   "address": null,
+   "attribute": null,
+   "depends_on_vars": [
+    "PublicSubnets"
+   ],
+   "fillable": true,
+   "reason": "parameter PublicSubnets has no value",
+   "variable": "PublicSubnets"
+  },
+  {
+   "address": null,
+   "attribute": null,
+   "depends_on_vars": [
+    "VpcId"
+   ],
+   "fillable": true,
+   "reason": "parameter VpcId has no value",
+   "variable": "VpcId"
+  },
+  {
+   "address": null,
+   "attribute": "placement.region",
+   "depends_on_vars": [
+    "AWS::Region"
+   ],
+   "fillable": true,
+   "reason": "the template does not name its region; give AWS::Region to price it",
+   "variable": "AWS::Region"
+  },
+  {
+   "address": "cloudformation.aws_ecs_service.ApiService",
+   "attribute": "network_configuration",
+   "depends_on_vars": [
+    "PrivateSubnets"
+   ],
+   "fillable": true,
+   "reason": "known after apply: cloudformation.aws_security_group.TaskGroup; parameter PrivateSubnets has no value",
+   "variable": null
+  },
+  {
+   "address": "cloudformation.aws_ecs_service.WorkerService",
+   "attribute": "network_configuration",
+   "depends_on_vars": [
+    "PrivateSubnets"
+   ],
+   "fillable": true,
+   "reason": "known after apply: cloudformation.aws_security_group.TaskGroup; parameter PrivateSubnets has no value",
+   "variable": null
+  },
+  {
+   "address": "cloudformation.aws_lb.LoadBalancer",
+   "attribute": "subnets",
+   "depends_on_vars": [
+    "PublicSubnets"
+   ],
+   "fillable": true,
+   "reason": "parameter PublicSubnets has no value",
+   "variable": "PublicSubnets"
+  },
+  {
+   "address": "cloudformation.aws_lb_target_group.ApiTargets",
+   "attribute": "vpc_id",
+   "depends_on_vars": [
+    "VpcId"
+   ],
+   "fillable": true,
+   "reason": "parameter VpcId has no value",
+   "variable": "VpcId"
+  },
+  {
+   "address": "cloudformation.aws_security_group.LoadBalancerGroup",
+   "attribute": "vpc_id",
+   "depends_on_vars": [
+    "VpcId"
+   ],
+   "fillable": true,
+   "reason": "parameter VpcId has no value",
+   "variable": "VpcId"
+  },
+  {
+   "address": "cloudformation.aws_security_group.TaskGroup",
+   "attribute": "vpc_id",
+   "depends_on_vars": [
+    "VpcId"
+   ],
+   "fillable": true,
+   "reason": "parameter VpcId has no value",
+   "variable": "VpcId"
+  }
+ ],
+ "warnings": []
+}

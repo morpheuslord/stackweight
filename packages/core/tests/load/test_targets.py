@@ -109,3 +109,17 @@ def test_selector_derived_names_the_derived_nodes() -> None:
     nodes = SelectorDef(type="aws_lb", derived="node")
     assert resolve_target(nodes, DERIVED) == ['aws_lb.edge#node["a"]', 'aws_lb.edge#node["b"]']
     assert target_key(nodes) == "{type=aws_lb, derived=node}"
+
+
+def test_a_tag_known_only_once_deployed_leaves_the_others_readable() -> None:
+    tags = AttrValue(
+        value={"role": "api", "Name": "${aws.stack_name}-api"},
+        source=Source.UNKNOWN,
+        reason="known after apply: the stack name",
+    )
+    api = res("cloudformation.aws_instance.Api", "aws_instance")
+    api = api.model_copy(update={"attributes": {"tags": tags}})
+    resources = {api.address: api}
+    wanted = SelectorDef(type="aws_instance", tags={"role": "api"})
+    assert resolve_target(wanted, resources) == [api.address]
+    assert resolve_target(SelectorDef(type="aws_instance", tags={"role": "db"}), resources) == []

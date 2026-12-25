@@ -1,0 +1,4015 @@
+{
+ "created_at": "2026-12-01T00:00:00Z",
+ "deployments": [],
+ "edges": [
+  {
+   "attribute": "rest_api_id",
+   "from": "cdk.aws_api_gateway_deployment.Beta/Shop/Api/Deployment",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Beta/Shop/Api"
+  },
+  {
+   "attribute": "rest_api_id",
+   "from": "cdk.aws_api_gateway_deployment.Prod/Shop/Api/Deployment",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Prod/Shop/Api"
+  },
+  {
+   "attribute": "resource_id",
+   "from": "cdk.aws_api_gateway_integration.Beta/Shop/Api/Default/orders/GET",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_resource.Beta/Shop/Api/Default/orders"
+  },
+  {
+   "attribute": "rest_api_id",
+   "from": "cdk.aws_api_gateway_integration.Beta/Shop/Api/Default/orders/GET",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Beta/Shop/Api"
+  },
+  {
+   "attribute": "uri",
+   "from": "cdk.aws_api_gateway_integration.Beta/Shop/Api/Default/orders/GET",
+   "kind": "reference",
+   "to": "cdk.aws_lambda_function.Beta/Shop/Handler"
+  },
+  {
+   "attribute": "resource_id",
+   "from": "cdk.aws_api_gateway_integration.Beta/Shop/Api/Default/orders/POST",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_resource.Beta/Shop/Api/Default/orders"
+  },
+  {
+   "attribute": "rest_api_id",
+   "from": "cdk.aws_api_gateway_integration.Beta/Shop/Api/Default/orders/POST",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Beta/Shop/Api"
+  },
+  {
+   "attribute": "uri",
+   "from": "cdk.aws_api_gateway_integration.Beta/Shop/Api/Default/orders/POST",
+   "kind": "reference",
+   "to": "cdk.aws_lambda_function.Beta/Shop/Handler"
+  },
+  {
+   "attribute": "resource_id",
+   "from": "cdk.aws_api_gateway_integration.Prod/Shop/Api/Default/orders/GET",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_resource.Prod/Shop/Api/Default/orders"
+  },
+  {
+   "attribute": "rest_api_id",
+   "from": "cdk.aws_api_gateway_integration.Prod/Shop/Api/Default/orders/GET",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Prod/Shop/Api"
+  },
+  {
+   "attribute": "uri",
+   "from": "cdk.aws_api_gateway_integration.Prod/Shop/Api/Default/orders/GET",
+   "kind": "reference",
+   "to": "cdk.aws_lambda_function.Prod/Shop/Handler"
+  },
+  {
+   "attribute": "resource_id",
+   "from": "cdk.aws_api_gateway_integration.Prod/Shop/Api/Default/orders/POST",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_resource.Prod/Shop/Api/Default/orders"
+  },
+  {
+   "attribute": "rest_api_id",
+   "from": "cdk.aws_api_gateway_integration.Prod/Shop/Api/Default/orders/POST",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Prod/Shop/Api"
+  },
+  {
+   "attribute": "uri",
+   "from": "cdk.aws_api_gateway_integration.Prod/Shop/Api/Default/orders/POST",
+   "kind": "reference",
+   "to": "cdk.aws_lambda_function.Prod/Shop/Handler"
+  },
+  {
+   "attribute": "resource_id",
+   "from": "cdk.aws_api_gateway_method.Beta/Shop/Api/Default/orders/GET",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_resource.Beta/Shop/Api/Default/orders"
+  },
+  {
+   "attribute": "rest_api_id",
+   "from": "cdk.aws_api_gateway_method.Beta/Shop/Api/Default/orders/GET",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Beta/Shop/Api"
+  },
+  {
+   "attribute": "integration",
+   "from": "cdk.aws_api_gateway_method.Beta/Shop/Api/Default/orders/GET",
+   "kind": "reference",
+   "to": "cdk.aws_lambda_function.Beta/Shop/Handler"
+  },
+  {
+   "attribute": "resource_id",
+   "from": "cdk.aws_api_gateway_method.Beta/Shop/Api/Default/orders/POST",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_resource.Beta/Shop/Api/Default/orders"
+  },
+  {
+   "attribute": "rest_api_id",
+   "from": "cdk.aws_api_gateway_method.Beta/Shop/Api/Default/orders/POST",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Beta/Shop/Api"
+  },
+  {
+   "attribute": "integration",
+   "from": "cdk.aws_api_gateway_method.Beta/Shop/Api/Default/orders/POST",
+   "kind": "reference",
+   "to": "cdk.aws_lambda_function.Beta/Shop/Handler"
+  },
+  {
+   "attribute": "resource_id",
+   "from": "cdk.aws_api_gateway_method.Prod/Shop/Api/Default/orders/GET",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_resource.Prod/Shop/Api/Default/orders"
+  },
+  {
+   "attribute": "rest_api_id",
+   "from": "cdk.aws_api_gateway_method.Prod/Shop/Api/Default/orders/GET",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Prod/Shop/Api"
+  },
+  {
+   "attribute": "integration",
+   "from": "cdk.aws_api_gateway_method.Prod/Shop/Api/Default/orders/GET",
+   "kind": "reference",
+   "to": "cdk.aws_lambda_function.Prod/Shop/Handler"
+  },
+  {
+   "attribute": "resource_id",
+   "from": "cdk.aws_api_gateway_method.Prod/Shop/Api/Default/orders/POST",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_resource.Prod/Shop/Api/Default/orders"
+  },
+  {
+   "attribute": "rest_api_id",
+   "from": "cdk.aws_api_gateway_method.Prod/Shop/Api/Default/orders/POST",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Prod/Shop/Api"
+  },
+  {
+   "attribute": "integration",
+   "from": "cdk.aws_api_gateway_method.Prod/Shop/Api/Default/orders/POST",
+   "kind": "reference",
+   "to": "cdk.aws_lambda_function.Prod/Shop/Handler"
+  },
+  {
+   "attribute": "parent_id",
+   "from": "cdk.aws_api_gateway_resource.Beta/Shop/Api/Default/orders",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Beta/Shop/Api"
+  },
+  {
+   "attribute": "rest_api_id",
+   "from": "cdk.aws_api_gateway_resource.Beta/Shop/Api/Default/orders",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Beta/Shop/Api"
+  },
+  {
+   "attribute": "parent_id",
+   "from": "cdk.aws_api_gateway_resource.Prod/Shop/Api/Default/orders",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Prod/Shop/Api"
+  },
+  {
+   "attribute": "rest_api_id",
+   "from": "cdk.aws_api_gateway_resource.Prod/Shop/Api/Default/orders",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Prod/Shop/Api"
+  },
+  {
+   "attribute": "deployment_id",
+   "from": "cdk.aws_api_gateway_stage.Beta/Shop/Api/DeploymentStage.live",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_deployment.Beta/Shop/Api/Deployment"
+  },
+  {
+   "attribute": "rest_api_id",
+   "from": "cdk.aws_api_gateway_stage.Beta/Shop/Api/DeploymentStage.live",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Beta/Shop/Api"
+  },
+  {
+   "attribute": "deployment_id",
+   "from": "cdk.aws_api_gateway_stage.Prod/Shop/Api/DeploymentStage.live",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_deployment.Prod/Shop/Api/Deployment"
+  },
+  {
+   "attribute": "rest_api_id",
+   "from": "cdk.aws_api_gateway_stage.Prod/Shop/Api/DeploymentStage.live",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Prod/Shop/Api"
+  },
+  {
+   "attribute": "rule",
+   "from": "cdk.aws_cloudwatch_event_target.Beta/Shop/Reports/Nightly[0]",
+   "kind": "reference",
+   "to": "cdk.aws_cloudwatch_event_rule.Beta/Shop/Reports/Nightly"
+  },
+  {
+   "attribute": "arn",
+   "from": "cdk.aws_cloudwatch_event_target.Beta/Shop/Reports/Nightly[0]",
+   "kind": "reference",
+   "to": "cdk.aws_sqs_queue.Beta/Shop/Reports/Queue"
+  },
+  {
+   "attribute": "rule",
+   "from": "cdk.aws_cloudwatch_event_target.Prod/Shop/Reports/Nightly[0]",
+   "kind": "reference",
+   "to": "cdk.aws_cloudwatch_event_rule.Prod/Shop/Reports/Nightly"
+  },
+  {
+   "attribute": "arn",
+   "from": "cdk.aws_cloudwatch_event_target.Prod/Shop/Reports/Nightly[0]",
+   "kind": "reference",
+   "to": "cdk.aws_sqs_queue.Prod/Shop/Reports/Queue"
+  },
+  {
+   "attribute": "policy",
+   "from": "cdk.aws_iam_policy.Beta/Shop/Reports/Reader",
+   "kind": "reference",
+   "to": "cdk.aws_dynamodb_table.Beta/Shop/Orders"
+  },
+  {
+   "attribute": "policy",
+   "from": "cdk.aws_iam_policy.Prod/Shop/Reports/Reader",
+   "kind": "reference",
+   "to": "cdk.aws_dynamodb_table.Prod/Shop/Orders"
+  },
+  {
+   "attribute": "policy",
+   "from": "cdk.aws_iam_role_policy.Beta/Shop/Handler/ServiceRole/DefaultPolicy",
+   "kind": "reference",
+   "to": "cdk.aws_dynamodb_table.Beta/Shop/Orders"
+  },
+  {
+   "attribute": "role",
+   "from": "cdk.aws_iam_role_policy.Beta/Shop/Handler/ServiceRole/DefaultPolicy",
+   "kind": "reference",
+   "to": "cdk.aws_iam_role.Beta/Shop/Handler/ServiceRole"
+  },
+  {
+   "attribute": "policy",
+   "from": "cdk.aws_iam_role_policy.Prod/Shop/Handler/ServiceRole/DefaultPolicy",
+   "kind": "reference",
+   "to": "cdk.aws_dynamodb_table.Prod/Shop/Orders"
+  },
+  {
+   "attribute": "role",
+   "from": "cdk.aws_iam_role_policy.Prod/Shop/Handler/ServiceRole/DefaultPolicy",
+   "kind": "reference",
+   "to": "cdk.aws_iam_role.Prod/Shop/Handler/ServiceRole"
+  },
+  {
+   "attribute": "function_name",
+   "from": "cdk.aws_lambda_alias.Prod/Shop/Handler/AliasLive",
+   "kind": "reference",
+   "to": "cdk.aws_lambda_function.Prod/Shop/Handler"
+  },
+  {
+   "attribute": "function_version",
+   "from": "cdk.aws_lambda_alias.Prod/Shop/Handler/AliasLive",
+   "kind": "reference",
+   "to": "cdk.aws_lambda_version.Prod/Shop/Handler/CurrentVersion"
+  },
+  {
+   "attribute": "environment",
+   "from": "cdk.aws_lambda_function.Beta/Shop/Handler",
+   "kind": "reference",
+   "to": "cdk.aws_dynamodb_table.Beta/Shop/Orders"
+  },
+  {
+   "attribute": "role",
+   "from": "cdk.aws_lambda_function.Beta/Shop/Handler",
+   "kind": "reference",
+   "to": "cdk.aws_iam_role.Beta/Shop/Handler/ServiceRole"
+  },
+  {
+   "attribute": "role",
+   "from": "cdk.aws_lambda_function.Beta/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a",
+   "kind": "reference",
+   "to": "cdk.aws_iam_role.Beta/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole"
+  },
+  {
+   "attribute": "environment",
+   "from": "cdk.aws_lambda_function.Prod/Shop/Handler",
+   "kind": "reference",
+   "to": "cdk.aws_dynamodb_table.Prod/Shop/Orders"
+  },
+  {
+   "attribute": "role",
+   "from": "cdk.aws_lambda_function.Prod/Shop/Handler",
+   "kind": "reference",
+   "to": "cdk.aws_iam_role.Prod/Shop/Handler/ServiceRole"
+  },
+  {
+   "attribute": "role",
+   "from": "cdk.aws_lambda_function.Prod/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a",
+   "kind": "reference",
+   "to": "cdk.aws_iam_role.Prod/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole"
+  },
+  {
+   "attribute": "source_arn",
+   "from": "cdk.aws_lambda_permission.Beta/Shop/Api/Default/orders/GET/ApiPermission.GET..orders",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Beta/Shop/Api"
+  },
+  {
+   "attribute": "function_name",
+   "from": "cdk.aws_lambda_permission.Beta/Shop/Api/Default/orders/GET/ApiPermission.GET..orders",
+   "kind": "reference",
+   "to": "cdk.aws_lambda_function.Beta/Shop/Handler"
+  },
+  {
+   "attribute": "source_arn",
+   "from": "cdk.aws_lambda_permission.Beta/Shop/Api/Default/orders/POST/ApiPermission.POST..orders",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Beta/Shop/Api"
+  },
+  {
+   "attribute": "function_name",
+   "from": "cdk.aws_lambda_permission.Beta/Shop/Api/Default/orders/POST/ApiPermission.POST..orders",
+   "kind": "reference",
+   "to": "cdk.aws_lambda_function.Beta/Shop/Handler"
+  },
+  {
+   "attribute": "source_arn",
+   "from": "cdk.aws_lambda_permission.Prod/Shop/Api/Default/orders/GET/ApiPermission.GET..orders",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Prod/Shop/Api"
+  },
+  {
+   "attribute": "function_name",
+   "from": "cdk.aws_lambda_permission.Prod/Shop/Api/Default/orders/GET/ApiPermission.GET..orders",
+   "kind": "reference",
+   "to": "cdk.aws_lambda_function.Prod/Shop/Handler"
+  },
+  {
+   "attribute": "source_arn",
+   "from": "cdk.aws_lambda_permission.Prod/Shop/Api/Default/orders/POST/ApiPermission.POST..orders",
+   "kind": "reference",
+   "to": "cdk.aws_api_gateway_rest_api.Prod/Shop/Api"
+  },
+  {
+   "attribute": "function_name",
+   "from": "cdk.aws_lambda_permission.Prod/Shop/Api/Default/orders/POST/ApiPermission.POST..orders",
+   "kind": "reference",
+   "to": "cdk.aws_lambda_function.Prod/Shop/Handler"
+  },
+  {
+   "attribute": "function_name",
+   "from": "cdk.aws_lambda_provisioned_concurrency_config.Prod/Shop/Handler/AliasLive",
+   "kind": "reference",
+   "to": "cdk.aws_lambda_function.Prod/Shop/Handler"
+  },
+  {
+   "attribute": "function_name",
+   "from": "cdk.aws_lambda_version.Beta/Shop/Handler/CurrentVersion",
+   "kind": "reference",
+   "to": "cdk.aws_lambda_function.Beta/Shop/Handler"
+  },
+  {
+   "attribute": "function_name",
+   "from": "cdk.aws_lambda_version.Prod/Shop/Handler/CurrentVersion",
+   "kind": "reference",
+   "to": "cdk.aws_lambda_function.Prod/Shop/Handler"
+  }
+ ],
+ "frameworks": [
+  "cdk"
+ ],
+ "inventory": {
+  "config_tasks": 0,
+  "files_parsed": 10,
+  "files_skipped": 3,
+  "files_total": 13
+ },
+ "overlaps": [],
+ "resources": [
+  {
+   "address": "cdk.aws_api_gateway_deployment.Beta/Shop/Api/Deployment",
+   "attributes": {
+    "description": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 432
+     },
+     "reason": null,
+     "source": "code",
+     "value": "Automatically created by the RestApi construct"
+    },
+    "rest_api_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 432
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Beta/Shop/Api",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_rest_api.Beta/Shop/Api.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Api/Deployment",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+    "line": 432
+   },
+   "type": "aws_api_gateway_deployment"
+  },
+  {
+   "address": "cdk.aws_api_gateway_deployment.Prod/Shop/Api/Deployment",
+   "attributes": {
+    "description": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 453
+     },
+     "reason": null,
+     "source": "code",
+     "value": "Automatically created by the RestApi construct"
+    },
+    "rest_api_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 453
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Prod/Shop/Api",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_rest_api.Prod/Shop/Api.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Api/Deployment",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 453
+   },
+   "type": "aws_api_gateway_deployment"
+  },
+  {
+   "address": "cdk.aws_api_gateway_integration.Beta/Shop/Api/Default/orders/GET",
+   "attributes": {
+    "http_method": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 290
+     },
+     "reason": null,
+     "source": "code",
+     "value": "GET"
+    },
+    "resource_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 290
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_resource.Beta/Shop/Api/Default/orders",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_resource.Beta/Shop/Api/Default/orders.id}"
+    },
+    "rest_api_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 290
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Beta/Shop/Api",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_rest_api.Beta/Shop/Api.id}"
+    },
+    "type": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 290
+     },
+     "reason": null,
+     "source": "code",
+     "value": "AWS_PROXY"
+    },
+    "uri": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 290
+     },
+     "reason": "known after apply: cdk.aws_lambda_function.Beta/Shop/Handler",
+     "source": "unknown",
+     "value": "arn:aws:apigateway:eu-west-1:lambda:path/2015-03-31/functions/${cdk.aws_lambda_function.Beta/Shop/Handler.arn}/invocations"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Api/Default/orders/GET",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+    "line": 290
+   },
+   "type": "aws_api_gateway_integration"
+  },
+  {
+   "address": "cdk.aws_api_gateway_integration.Beta/Shop/Api/Default/orders/POST",
+   "attributes": {
+    "http_method": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 361
+     },
+     "reason": null,
+     "source": "code",
+     "value": "POST"
+    },
+    "resource_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 361
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_resource.Beta/Shop/Api/Default/orders",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_resource.Beta/Shop/Api/Default/orders.id}"
+    },
+    "rest_api_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 361
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Beta/Shop/Api",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_rest_api.Beta/Shop/Api.id}"
+    },
+    "type": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 361
+     },
+     "reason": null,
+     "source": "code",
+     "value": "AWS_PROXY"
+    },
+    "uri": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 361
+     },
+     "reason": "known after apply: cdk.aws_lambda_function.Beta/Shop/Handler",
+     "source": "unknown",
+     "value": "arn:aws:apigateway:eu-west-1:lambda:path/2015-03-31/functions/${cdk.aws_lambda_function.Beta/Shop/Handler.arn}/invocations"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Api/Default/orders/POST",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+    "line": 361
+   },
+   "type": "aws_api_gateway_integration"
+  },
+  {
+   "address": "cdk.aws_api_gateway_integration.Prod/Shop/Api/Default/orders/GET",
+   "attributes": {
+    "http_method": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 311
+     },
+     "reason": null,
+     "source": "code",
+     "value": "GET"
+    },
+    "resource_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 311
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_resource.Prod/Shop/Api/Default/orders",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_resource.Prod/Shop/Api/Default/orders.id}"
+    },
+    "rest_api_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 311
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Prod/Shop/Api",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_rest_api.Prod/Shop/Api.id}"
+    },
+    "type": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 311
+     },
+     "reason": null,
+     "source": "code",
+     "value": "AWS_PROXY"
+    },
+    "uri": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 311
+     },
+     "reason": "known after apply: cdk.aws_lambda_function.Prod/Shop/Handler",
+     "source": "unknown",
+     "value": "arn:aws:apigateway:eu-central-1:lambda:path/2015-03-31/functions/${cdk.aws_lambda_function.Prod/Shop/Handler.arn}/invocations"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Api/Default/orders/GET",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 311
+   },
+   "type": "aws_api_gateway_integration"
+  },
+  {
+   "address": "cdk.aws_api_gateway_integration.Prod/Shop/Api/Default/orders/POST",
+   "attributes": {
+    "http_method": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 382
+     },
+     "reason": null,
+     "source": "code",
+     "value": "POST"
+    },
+    "resource_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 382
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_resource.Prod/Shop/Api/Default/orders",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_resource.Prod/Shop/Api/Default/orders.id}"
+    },
+    "rest_api_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 382
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Prod/Shop/Api",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_rest_api.Prod/Shop/Api.id}"
+    },
+    "type": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 382
+     },
+     "reason": null,
+     "source": "code",
+     "value": "AWS_PROXY"
+    },
+    "uri": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 382
+     },
+     "reason": "known after apply: cdk.aws_lambda_function.Prod/Shop/Handler",
+     "source": "unknown",
+     "value": "arn:aws:apigateway:eu-central-1:lambda:path/2015-03-31/functions/${cdk.aws_lambda_function.Prod/Shop/Handler.arn}/invocations"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Api/Default/orders/POST",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 382
+   },
+   "type": "aws_api_gateway_integration"
+  },
+  {
+   "address": "cdk.aws_api_gateway_method.Beta/Shop/Api/Default/orders/GET",
+   "attributes": {
+    "authorization": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 290
+     },
+     "reason": null,
+     "source": "code",
+     "value": "AWS_IAM"
+    },
+    "http_method": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 290
+     },
+     "reason": null,
+     "source": "code",
+     "value": "GET"
+    },
+    "integration": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 290
+     },
+     "reason": "known after apply: cdk.aws_lambda_function.Beta/Shop/Handler",
+     "source": "unknown",
+     "value": [
+      {
+       "integration_http_method": "POST",
+       "type": "AWS_PROXY",
+       "uri": "arn:aws:apigateway:eu-west-1:lambda:path/2015-03-31/functions/${cdk.aws_lambda_function.Beta/Shop/Handler.arn}/invocations"
+      }
+     ]
+    },
+    "resource_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 290
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_resource.Beta/Shop/Api/Default/orders",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_resource.Beta/Shop/Api/Default/orders.id}"
+    },
+    "rest_api_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 290
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Beta/Shop/Api",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_rest_api.Beta/Shop/Api.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Api/Default/orders/GET",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+    "line": 290
+   },
+   "type": "aws_api_gateway_method"
+  },
+  {
+   "address": "cdk.aws_api_gateway_method.Beta/Shop/Api/Default/orders/POST",
+   "attributes": {
+    "authorization": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 361
+     },
+     "reason": null,
+     "source": "code",
+     "value": "AWS_IAM"
+    },
+    "http_method": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 361
+     },
+     "reason": null,
+     "source": "code",
+     "value": "POST"
+    },
+    "integration": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 361
+     },
+     "reason": "known after apply: cdk.aws_lambda_function.Beta/Shop/Handler",
+     "source": "unknown",
+     "value": [
+      {
+       "integration_http_method": "POST",
+       "type": "AWS_PROXY",
+       "uri": "arn:aws:apigateway:eu-west-1:lambda:path/2015-03-31/functions/${cdk.aws_lambda_function.Beta/Shop/Handler.arn}/invocations"
+      }
+     ]
+    },
+    "resource_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 361
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_resource.Beta/Shop/Api/Default/orders",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_resource.Beta/Shop/Api/Default/orders.id}"
+    },
+    "rest_api_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 361
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Beta/Shop/Api",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_rest_api.Beta/Shop/Api.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Api/Default/orders/POST",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+    "line": 361
+   },
+   "type": "aws_api_gateway_method"
+  },
+  {
+   "address": "cdk.aws_api_gateway_method.Prod/Shop/Api/Default/orders/GET",
+   "attributes": {
+    "authorization": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 311
+     },
+     "reason": null,
+     "source": "code",
+     "value": "AWS_IAM"
+    },
+    "http_method": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 311
+     },
+     "reason": null,
+     "source": "code",
+     "value": "GET"
+    },
+    "integration": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 311
+     },
+     "reason": "known after apply: cdk.aws_lambda_function.Prod/Shop/Handler",
+     "source": "unknown",
+     "value": [
+      {
+       "integration_http_method": "POST",
+       "type": "AWS_PROXY",
+       "uri": "arn:aws:apigateway:eu-central-1:lambda:path/2015-03-31/functions/${cdk.aws_lambda_function.Prod/Shop/Handler.arn}/invocations"
+      }
+     ]
+    },
+    "resource_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 311
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_resource.Prod/Shop/Api/Default/orders",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_resource.Prod/Shop/Api/Default/orders.id}"
+    },
+    "rest_api_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 311
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Prod/Shop/Api",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_rest_api.Prod/Shop/Api.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Api/Default/orders/GET",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 311
+   },
+   "type": "aws_api_gateway_method"
+  },
+  {
+   "address": "cdk.aws_api_gateway_method.Prod/Shop/Api/Default/orders/POST",
+   "attributes": {
+    "authorization": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 382
+     },
+     "reason": null,
+     "source": "code",
+     "value": "AWS_IAM"
+    },
+    "http_method": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 382
+     },
+     "reason": null,
+     "source": "code",
+     "value": "POST"
+    },
+    "integration": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 382
+     },
+     "reason": "known after apply: cdk.aws_lambda_function.Prod/Shop/Handler",
+     "source": "unknown",
+     "value": [
+      {
+       "integration_http_method": "POST",
+       "type": "AWS_PROXY",
+       "uri": "arn:aws:apigateway:eu-central-1:lambda:path/2015-03-31/functions/${cdk.aws_lambda_function.Prod/Shop/Handler.arn}/invocations"
+      }
+     ]
+    },
+    "resource_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 382
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_resource.Prod/Shop/Api/Default/orders",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_resource.Prod/Shop/Api/Default/orders.id}"
+    },
+    "rest_api_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 382
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Prod/Shop/Api",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_rest_api.Prod/Shop/Api.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Api/Default/orders/POST",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 382
+   },
+   "type": "aws_api_gateway_method"
+  },
+  {
+   "address": "cdk.aws_api_gateway_resource.Beta/Shop/Api/Default/orders",
+   "attributes": {
+    "parent_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 272
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Beta/Shop/Api",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_rest_api.Beta/Shop/Api.root_resource_id}"
+    },
+    "path_part": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 272
+     },
+     "reason": null,
+     "source": "code",
+     "value": "orders"
+    },
+    "rest_api_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 272
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Beta/Shop/Api",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_rest_api.Beta/Shop/Api.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Api/Default/orders",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+    "line": 272
+   },
+   "type": "aws_api_gateway_resource"
+  },
+  {
+   "address": "cdk.aws_api_gateway_resource.Prod/Shop/Api/Default/orders",
+   "attributes": {
+    "parent_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 293
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Prod/Shop/Api",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_rest_api.Prod/Shop/Api.root_resource_id}"
+    },
+    "path_part": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 293
+     },
+     "reason": null,
+     "source": "code",
+     "value": "orders"
+    },
+    "rest_api_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 293
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Prod/Shop/Api",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_rest_api.Prod/Shop/Api.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Api/Default/orders",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 293
+   },
+   "type": "aws_api_gateway_resource"
+  },
+  {
+   "address": "cdk.aws_api_gateway_rest_api.Beta/Shop/Api",
+   "attributes": {
+    "endpoint_configuration": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 258
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "types": [
+        "REGIONAL"
+       ]
+      }
+     ]
+    },
+    "name": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 258
+     },
+     "reason": null,
+     "source": "code",
+     "value": "orders"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Api",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+    "line": 258
+   },
+   "type": "aws_api_gateway_rest_api"
+  },
+  {
+   "address": "cdk.aws_api_gateway_rest_api.Prod/Shop/Api",
+   "attributes": {
+    "endpoint_configuration": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 279
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "types": [
+        "REGIONAL"
+       ]
+      }
+     ]
+    },
+    "name": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 279
+     },
+     "reason": null,
+     "source": "code",
+     "value": "orders"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Api",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 279
+   },
+   "type": "aws_api_gateway_rest_api"
+  },
+  {
+   "address": "cdk.aws_api_gateway_stage.Beta/Shop/Api/DeploymentStage.live",
+   "attributes": {
+    "cache_cluster_enabled": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 448
+     },
+     "reason": null,
+     "source": "code",
+     "value": false
+    },
+    "deployment_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 448
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_deployment.Beta/Shop/Api/Deployment",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_deployment.Beta/Shop/Api/Deployment.id}"
+    },
+    "rest_api_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 448
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Beta/Shop/Api",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_rest_api.Beta/Shop/Api.id}"
+    },
+    "stage_name": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 448
+     },
+     "reason": null,
+     "source": "code",
+     "value": "live"
+    },
+    "tracing_enabled": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 448
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Api/DeploymentStage.live",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+    "line": 448
+   },
+   "type": "aws_api_gateway_stage"
+  },
+  {
+   "address": "cdk.aws_api_gateway_stage.Prod/Shop/Api/DeploymentStage.live",
+   "attributes": {
+    "cache_cluster_enabled": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 469
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "cache_cluster_size": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 469
+     },
+     "reason": null,
+     "source": "code",
+     "value": "0.5"
+    },
+    "deployment_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 469
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_deployment.Prod/Shop/Api/Deployment",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_deployment.Prod/Shop/Api/Deployment.id}"
+    },
+    "rest_api_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 469
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Prod/Shop/Api",
+     "source": "unknown",
+     "value": "${cdk.aws_api_gateway_rest_api.Prod/Shop/Api.id}"
+    },
+    "stage_name": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 469
+     },
+     "reason": null,
+     "source": "code",
+     "value": "live"
+    },
+    "tracing_enabled": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 469
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Api/DeploymentStage.live",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 469
+   },
+   "type": "aws_api_gateway_stage"
+  },
+  {
+   "address": "cdk.aws_cloudwatch_event_rule.Beta/Shop/Reports/Nightly",
+   "attributes": {
+    "schedule_expression": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47Reports.nested.template.json",
+      "line": 32
+     },
+     "reason": null,
+     "source": "code",
+     "value": "cron(0 3 * * ? *)"
+    },
+    "state": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47Reports.nested.template.json",
+      "line": 32
+     },
+     "reason": null,
+     "source": "code",
+     "value": "ENABLED"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Reports/Nightly",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47Reports.nested.template.json",
+    "line": 32
+   },
+   "type": "aws_cloudwatch_event_rule"
+  },
+  {
+   "address": "cdk.aws_cloudwatch_event_rule.Prod/Shop/Reports/Nightly",
+   "attributes": {
+    "schedule_expression": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42Reports.nested.template.json",
+      "line": 32
+     },
+     "reason": null,
+     "source": "code",
+     "value": "cron(0 3 * * ? *)"
+    },
+    "state": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42Reports.nested.template.json",
+      "line": 32
+     },
+     "reason": null,
+     "source": "code",
+     "value": "ENABLED"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Reports/Nightly",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42Reports.nested.template.json",
+    "line": 32
+   },
+   "type": "aws_cloudwatch_event_rule"
+  },
+  {
+   "address": "cdk.aws_cloudwatch_event_target.Beta/Shop/Reports/Nightly[0]",
+   "attributes": {
+    "arn": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47Reports.nested.template.json",
+      "line": 32
+     },
+     "reason": "known after apply: cdk.aws_sqs_queue.Beta/Shop/Reports/Queue",
+     "source": "unknown",
+     "value": "${cdk.aws_sqs_queue.Beta/Shop/Reports/Queue.arn}"
+    },
+    "rule": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47Reports.nested.template.json",
+      "line": 32
+     },
+     "reason": "known after apply: cdk.aws_cloudwatch_event_rule.Beta/Shop/Reports/Nightly",
+     "source": "unknown",
+     "value": null
+    },
+    "target_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47Reports.nested.template.json",
+      "line": 32
+     },
+     "reason": null,
+     "source": "code",
+     "value": "Target0"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Reports/Nightly",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47Reports.nested.template.json",
+    "line": 32
+   },
+   "type": "aws_cloudwatch_event_target"
+  },
+  {
+   "address": "cdk.aws_cloudwatch_event_target.Prod/Shop/Reports/Nightly[0]",
+   "attributes": {
+    "arn": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42Reports.nested.template.json",
+      "line": 32
+     },
+     "reason": "known after apply: cdk.aws_sqs_queue.Prod/Shop/Reports/Queue",
+     "source": "unknown",
+     "value": "${cdk.aws_sqs_queue.Prod/Shop/Reports/Queue.arn}"
+    },
+    "rule": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42Reports.nested.template.json",
+      "line": 32
+     },
+     "reason": "known after apply: cdk.aws_cloudwatch_event_rule.Prod/Shop/Reports/Nightly",
+     "source": "unknown",
+     "value": null
+    },
+    "target_id": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42Reports.nested.template.json",
+      "line": 32
+     },
+     "reason": null,
+     "source": "code",
+     "value": "Target0"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Reports/Nightly",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42Reports.nested.template.json",
+    "line": 32
+   },
+   "type": "aws_cloudwatch_event_target"
+  },
+  {
+   "address": "cdk.aws_dynamodb_table.Beta/Shop/Orders",
+   "attributes": {
+    "attribute_definitions": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 3
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "attribute_name": "pk",
+       "attribute_type": "S"
+      },
+      {
+       "attribute_name": "sk",
+       "attribute_type": "S"
+      }
+     ]
+    },
+    "billing_mode": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 3
+     },
+     "reason": null,
+     "source": "code",
+     "value": "PAY_PER_REQUEST"
+    },
+    "key_schema": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 3
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "attribute_name": "pk",
+       "key_type": "HASH"
+      },
+      {
+       "attribute_name": "sk",
+       "key_type": "RANGE"
+      }
+     ]
+    },
+    "point_in_time_recovery": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 3
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "enabled": true
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Orders",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+    "line": 3
+   },
+   "type": "aws_dynamodb_table"
+  },
+  {
+   "address": "cdk.aws_dynamodb_table.Prod/Shop/Orders",
+   "attributes": {
+    "attribute_definitions": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 3
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "attribute_name": "pk",
+       "attribute_type": "S"
+      },
+      {
+       "attribute_name": "sk",
+       "attribute_type": "S"
+      }
+     ]
+    },
+    "billing_mode": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 3
+     },
+     "reason": null,
+     "source": "code",
+     "value": "PAY_PER_REQUEST"
+    },
+    "key_schema": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 3
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "attribute_name": "pk",
+       "key_type": "HASH"
+      },
+      {
+       "attribute_name": "sk",
+       "key_type": "RANGE"
+      }
+     ]
+    },
+    "point_in_time_recovery": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 3
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "enabled": true
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Orders",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 3
+   },
+   "type": "aws_dynamodb_table"
+  },
+  {
+   "address": "cdk.aws_iam_policy.Beta/Shop/Reports/Reader",
+   "attributes": {
+    "description": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47Reports.nested.template.json",
+      "line": 53
+     },
+     "reason": null,
+     "source": "code",
+     "value": ""
+    },
+    "path": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47Reports.nested.template.json",
+      "line": 53
+     },
+     "reason": null,
+     "source": "code",
+     "value": "/"
+    },
+    "policy": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47Reports.nested.template.json",
+      "line": 53
+     },
+     "reason": "known after apply: cdk.aws_dynamodb_table.Beta/Shop/Orders",
+     "source": "unknown",
+     "value": "{\"Statement\":[{\"Action\":\"dynamodb:Scan\",\"Effect\":\"Allow\",\"Resource\":\"${cdk.aws_dynamodb_table.Beta/Shop/Orders.arn}\"}],\"Version\":\"2012-10-17\"}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Reports/Reader",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47Reports.nested.template.json",
+    "line": 53
+   },
+   "type": "aws_iam_policy"
+  },
+  {
+   "address": "cdk.aws_iam_policy.Prod/Shop/Reports/Reader",
+   "attributes": {
+    "description": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42Reports.nested.template.json",
+      "line": 53
+     },
+     "reason": null,
+     "source": "code",
+     "value": ""
+    },
+    "path": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42Reports.nested.template.json",
+      "line": 53
+     },
+     "reason": null,
+     "source": "code",
+     "value": "/"
+    },
+    "policy": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42Reports.nested.template.json",
+      "line": 53
+     },
+     "reason": "known after apply: cdk.aws_dynamodb_table.Prod/Shop/Orders",
+     "source": "unknown",
+     "value": "{\"Statement\":[{\"Action\":\"dynamodb:Scan\",\"Effect\":\"Allow\",\"Resource\":\"${cdk.aws_dynamodb_table.Prod/Shop/Orders.arn}\"}],\"Version\":\"2012-10-17\"}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Reports/Reader",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42Reports.nested.template.json",
+    "line": 53
+   },
+   "type": "aws_iam_policy"
+  },
+  {
+   "address": "cdk.aws_iam_role.Beta/Shop/Handler/ServiceRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 42
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"lambda.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}"
+    },
+    "managed_policy_arns": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 42
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Handler/ServiceRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+    "line": 42
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cdk.aws_iam_role.Beta/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 203
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"lambda.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}"
+    },
+    "managed_policy_arns": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 203
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+    "line": 203
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cdk.aws_iam_role.Prod/Shop/Handler/ServiceRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 42
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"lambda.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}"
+    },
+    "managed_policy_arns": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 42
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Handler/ServiceRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 42
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cdk.aws_iam_role.Prod/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 224
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"lambda.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}"
+    },
+    "managed_policy_arns": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 224
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 224
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cdk.aws_iam_role_policy.Beta/Shop/Handler/ServiceRole/DefaultPolicy",
+   "attributes": {
+    "name": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 76
+     },
+     "reason": null,
+     "source": "code",
+     "value": "ShopHandlerServiceRoleDefaultPolicyA4F15B96"
+    },
+    "policy": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 76
+     },
+     "reason": "known after apply: cdk.aws_dynamodb_table.Beta/Shop/Orders",
+     "source": "unknown",
+     "value": "{\"Statement\":[{\"Action\":[\"dynamodb:BatchGetItem\",\"dynamodb:GetItem\",\"dynamodb:PutItem\",\"dynamodb:Query\",\"dynamodb:UpdateItem\"],\"Effect\":\"Allow\",\"Resource\":[\"${cdk.aws_dynamodb_table.Beta/Shop/Orders.arn}\",\"${cdk.aws_dynamodb_table.Beta/Shop/Orders.arn}/index/*\"]}],\"Version\":\"2012-10-17\"}"
+    },
+    "role": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 76
+     },
+     "reason": "known after apply: cdk.aws_iam_role.Beta/Shop/Handler/ServiceRole",
+     "source": "unknown",
+     "value": [
+      "${cdk.aws_iam_role.Beta/Shop/Handler/ServiceRole.id}"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Handler/ServiceRole/DefaultPolicy",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+    "line": 76
+   },
+   "type": "aws_iam_role_policy"
+  },
+  {
+   "address": "cdk.aws_iam_role_policy.Prod/Shop/Handler/ServiceRole/DefaultPolicy",
+   "attributes": {
+    "name": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 76
+     },
+     "reason": null,
+     "source": "code",
+     "value": "ShopHandlerServiceRoleDefaultPolicy8C3DF035"
+    },
+    "policy": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 76
+     },
+     "reason": "known after apply: cdk.aws_dynamodb_table.Prod/Shop/Orders",
+     "source": "unknown",
+     "value": "{\"Statement\":[{\"Action\":[\"dynamodb:BatchGetItem\",\"dynamodb:GetItem\",\"dynamodb:PutItem\",\"dynamodb:Query\",\"dynamodb:UpdateItem\"],\"Effect\":\"Allow\",\"Resource\":[\"${cdk.aws_dynamodb_table.Prod/Shop/Orders.arn}\",\"${cdk.aws_dynamodb_table.Prod/Shop/Orders.arn}/index/*\"]}],\"Version\":\"2012-10-17\"}"
+    },
+    "role": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 76
+     },
+     "reason": "known after apply: cdk.aws_iam_role.Prod/Shop/Handler/ServiceRole",
+     "source": "unknown",
+     "value": [
+      "${cdk.aws_iam_role.Prod/Shop/Handler/ServiceRole.id}"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Handler/ServiceRole/DefaultPolicy",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 76
+   },
+   "type": "aws_iam_role_policy"
+  },
+  {
+   "address": "cdk.aws_lambda_alias.Prod/Shop/Handler/AliasLive",
+   "attributes": {
+    "function_name": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 177
+     },
+     "reason": "known after apply: cdk.aws_lambda_function.Prod/Shop/Handler",
+     "source": "unknown",
+     "value": "${cdk.aws_lambda_function.Prod/Shop/Handler.id}"
+    },
+    "function_version": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 177
+     },
+     "reason": "known after apply: cdk.aws_lambda_version.Prod/Shop/Handler/CurrentVersion",
+     "source": "unknown",
+     "value": "${cdk.aws_lambda_version.Prod/Shop/Handler/CurrentVersion.version}"
+    },
+    "name": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 177
+     },
+     "reason": null,
+     "source": "code",
+     "value": "live"
+    },
+    "provisioned_concurrency_config": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 177
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "provisioned_concurrent_executions": 10
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Handler/AliasLive",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 177
+   },
+   "type": "aws_lambda_alias"
+  },
+  {
+   "address": "cdk.aws_lambda_function.Beta/Shop/Handler",
+   "attributes": {
+    "architectures": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 127
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arm64"
+     ]
+    },
+    "environment": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 127
+     },
+     "reason": "known after apply: cdk.aws_dynamodb_table.Beta/Shop/Orders",
+     "source": "unknown",
+     "value": [
+      {
+       "variables": {
+        "TABLE": "${cdk.aws_dynamodb_table.Beta/Shop/Orders.id}"
+       }
+      }
+     ]
+    },
+    "handler": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 127
+     },
+     "reason": null,
+     "source": "code",
+     "value": "index.handler"
+    },
+    "memory_size": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 127
+     },
+     "reason": null,
+     "source": "code",
+     "value": 512
+    },
+    "role": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 127
+     },
+     "reason": "known after apply: cdk.aws_iam_role.Beta/Shop/Handler/ServiceRole",
+     "source": "unknown",
+     "value": "${cdk.aws_iam_role.Beta/Shop/Handler/ServiceRole.arn}"
+    },
+    "runtime": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 127
+     },
+     "reason": null,
+     "source": "code",
+     "value": "nodejs22.x"
+    },
+    "s3_bucket": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 127
+     },
+     "reason": null,
+     "source": "code",
+     "value": "cdk-hnb659fds-assets-111122223333-eu-west-1"
+    },
+    "timeout": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 127
+     },
+     "reason": null,
+     "source": "code",
+     "value": 10
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Handler",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+    "line": 127
+   },
+   "type": "aws_lambda_function"
+  },
+  {
+   "address": "cdk.aws_lambda_function.Beta/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a",
+   "attributes": {
+    "handler": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 237
+     },
+     "reason": null,
+     "source": "code",
+     "value": "index.handler"
+    },
+    "role": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 237
+     },
+     "reason": "known after apply: cdk.aws_iam_role.Beta/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole",
+     "source": "unknown",
+     "value": "${cdk.aws_iam_role.Beta/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole.arn}"
+    },
+    "runtime": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 237
+     },
+     "reason": null,
+     "source": "code",
+     "value": "nodejs22.x"
+    },
+    "s3_bucket": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 237
+     },
+     "reason": null,
+     "source": "code",
+     "value": "cdk-hnb659fds-assets-111122223333-eu-west-1"
+    },
+    "timeout": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 237
+     },
+     "reason": null,
+     "source": "code",
+     "value": 900
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+    "line": 237
+   },
+   "type": "aws_lambda_function"
+  },
+  {
+   "address": "cdk.aws_lambda_function.Prod/Shop/Handler",
+   "attributes": {
+    "architectures": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 127
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arm64"
+     ]
+    },
+    "environment": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 127
+     },
+     "reason": "known after apply: cdk.aws_dynamodb_table.Prod/Shop/Orders",
+     "source": "unknown",
+     "value": [
+      {
+       "variables": {
+        "TABLE": "${cdk.aws_dynamodb_table.Prod/Shop/Orders.id}"
+       }
+      }
+     ]
+    },
+    "handler": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 127
+     },
+     "reason": null,
+     "source": "code",
+     "value": "index.handler"
+    },
+    "memory_size": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 127
+     },
+     "reason": null,
+     "source": "code",
+     "value": 1024
+    },
+    "role": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 127
+     },
+     "reason": "known after apply: cdk.aws_iam_role.Prod/Shop/Handler/ServiceRole",
+     "source": "unknown",
+     "value": "${cdk.aws_iam_role.Prod/Shop/Handler/ServiceRole.arn}"
+    },
+    "runtime": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 127
+     },
+     "reason": null,
+     "source": "code",
+     "value": "nodejs22.x"
+    },
+    "s3_bucket": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 127
+     },
+     "reason": null,
+     "source": "code",
+     "value": "cdk-hnb659fds-assets-111122223333-eu-central-1"
+    },
+    "timeout": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 127
+     },
+     "reason": null,
+     "source": "code",
+     "value": 10
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Handler",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 127
+   },
+   "type": "aws_lambda_function"
+  },
+  {
+   "address": "cdk.aws_lambda_function.Prod/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a",
+   "attributes": {
+    "handler": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 258
+     },
+     "reason": null,
+     "source": "code",
+     "value": "index.handler"
+    },
+    "role": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 258
+     },
+     "reason": "known after apply: cdk.aws_iam_role.Prod/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole",
+     "source": "unknown",
+     "value": "${cdk.aws_iam_role.Prod/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole.arn}"
+    },
+    "runtime": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 258
+     },
+     "reason": null,
+     "source": "code",
+     "value": "nodejs22.x"
+    },
+    "s3_bucket": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 258
+     },
+     "reason": null,
+     "source": "code",
+     "value": "cdk-hnb659fds-assets-111122223333-eu-central-1"
+    },
+    "timeout": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 258
+     },
+     "reason": null,
+     "source": "code",
+     "value": 900
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 258
+   },
+   "type": "aws_lambda_function"
+  },
+  {
+   "address": "cdk.aws_lambda_permission.Beta/Shop/Api/Default/orders/GET/ApiPermission.GET..orders",
+   "attributes": {
+    "action": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 329
+     },
+     "reason": null,
+     "source": "code",
+     "value": "lambda:InvokeFunction"
+    },
+    "function_name": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 329
+     },
+     "reason": "known after apply: cdk.aws_lambda_function.Beta/Shop/Handler",
+     "source": "unknown",
+     "value": "${cdk.aws_lambda_function.Beta/Shop/Handler.arn}"
+    },
+    "principal": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 329
+     },
+     "reason": null,
+     "source": "code",
+     "value": "apigateway.amazonaws.com"
+    },
+    "source_arn": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 329
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Beta/Shop/Api",
+     "source": "unknown",
+     "value": "arn:aws:execute-api:eu-west-1:111122223333:${cdk.aws_api_gateway_rest_api.Beta/Shop/Api.id}/*/GET/orders"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Api/Default/orders/GET/ApiPermission.GET..orders",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+    "line": 329
+   },
+   "type": "aws_lambda_permission"
+  },
+  {
+   "address": "cdk.aws_lambda_permission.Beta/Shop/Api/Default/orders/POST/ApiPermission.POST..orders",
+   "attributes": {
+    "action": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 400
+     },
+     "reason": null,
+     "source": "code",
+     "value": "lambda:InvokeFunction"
+    },
+    "function_name": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 400
+     },
+     "reason": "known after apply: cdk.aws_lambda_function.Beta/Shop/Handler",
+     "source": "unknown",
+     "value": "${cdk.aws_lambda_function.Beta/Shop/Handler.arn}"
+    },
+    "principal": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 400
+     },
+     "reason": null,
+     "source": "code",
+     "value": "apigateway.amazonaws.com"
+    },
+    "source_arn": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 400
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Beta/Shop/Api",
+     "source": "unknown",
+     "value": "arn:aws:execute-api:eu-west-1:111122223333:${cdk.aws_api_gateway_rest_api.Beta/Shop/Api.id}/*/POST/orders"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Api/Default/orders/POST/ApiPermission.POST..orders",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+    "line": 400
+   },
+   "type": "aws_lambda_permission"
+  },
+  {
+   "address": "cdk.aws_lambda_permission.Prod/Shop/Api/Default/orders/GET/ApiPermission.GET..orders",
+   "attributes": {
+    "action": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 350
+     },
+     "reason": null,
+     "source": "code",
+     "value": "lambda:InvokeFunction"
+    },
+    "function_name": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 350
+     },
+     "reason": "known after apply: cdk.aws_lambda_function.Prod/Shop/Handler",
+     "source": "unknown",
+     "value": "${cdk.aws_lambda_function.Prod/Shop/Handler.arn}"
+    },
+    "principal": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 350
+     },
+     "reason": null,
+     "source": "code",
+     "value": "apigateway.amazonaws.com"
+    },
+    "source_arn": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 350
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Prod/Shop/Api",
+     "source": "unknown",
+     "value": "arn:aws:execute-api:eu-central-1:111122223333:${cdk.aws_api_gateway_rest_api.Prod/Shop/Api.id}/*/GET/orders"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Api/Default/orders/GET/ApiPermission.GET..orders",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 350
+   },
+   "type": "aws_lambda_permission"
+  },
+  {
+   "address": "cdk.aws_lambda_permission.Prod/Shop/Api/Default/orders/POST/ApiPermission.POST..orders",
+   "attributes": {
+    "action": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 421
+     },
+     "reason": null,
+     "source": "code",
+     "value": "lambda:InvokeFunction"
+    },
+    "function_name": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 421
+     },
+     "reason": "known after apply: cdk.aws_lambda_function.Prod/Shop/Handler",
+     "source": "unknown",
+     "value": "${cdk.aws_lambda_function.Prod/Shop/Handler.arn}"
+    },
+    "principal": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 421
+     },
+     "reason": null,
+     "source": "code",
+     "value": "apigateway.amazonaws.com"
+    },
+    "source_arn": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 421
+     },
+     "reason": "known after apply: cdk.aws_api_gateway_rest_api.Prod/Shop/Api",
+     "source": "unknown",
+     "value": "arn:aws:execute-api:eu-central-1:111122223333:${cdk.aws_api_gateway_rest_api.Prod/Shop/Api.id}/*/POST/orders"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Api/Default/orders/POST/ApiPermission.POST..orders",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 421
+   },
+   "type": "aws_lambda_permission"
+  },
+  {
+   "address": "cdk.aws_lambda_provisioned_concurrency_config.Prod/Shop/Handler/AliasLive",
+   "attributes": {
+    "function_name": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 177
+     },
+     "reason": "known after apply: cdk.aws_lambda_function.Prod/Shop/Handler",
+     "source": "unknown",
+     "value": "${cdk.aws_lambda_function.Prod/Shop/Handler.id}"
+    },
+    "provisioned_concurrent_executions": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 177
+     },
+     "reason": null,
+     "source": "code",
+     "value": 10
+    },
+    "qualifier": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 177
+     },
+     "reason": null,
+     "source": "code",
+     "value": "live"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Handler/AliasLive",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 177
+   },
+   "type": "aws_lambda_provisioned_concurrency_config"
+  },
+  {
+   "address": "cdk.aws_lambda_version.Beta/Shop/Handler/CurrentVersion",
+   "attributes": {
+    "function_name": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+      "line": 166
+     },
+     "reason": "known after apply: cdk.aws_lambda_function.Beta/Shop/Handler",
+     "source": "unknown",
+     "value": "${cdk.aws_lambda_function.Beta/Shop/Handler.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Handler/CurrentVersion",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47.template.json",
+    "line": 166
+   },
+   "type": "aws_lambda_version"
+  },
+  {
+   "address": "cdk.aws_lambda_version.Prod/Shop/Handler/CurrentVersion",
+   "attributes": {
+    "function_name": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+      "line": 166
+     },
+     "reason": "known after apply: cdk.aws_lambda_function.Prod/Shop/Handler",
+     "source": "unknown",
+     "value": "${cdk.aws_lambda_function.Prod/Shop/Handler.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Handler/CurrentVersion",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42.template.json",
+    "line": 166
+   },
+   "type": "aws_lambda_version"
+  },
+  {
+   "address": "cdk.aws_s3_bucket.Beta/Shop/Reports/Bucket",
+   "attributes": {
+    "lifecycle_rule": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47Reports.nested.template.json",
+      "line": 14
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "enabled": true,
+       "expiration_days": 400
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Reports/Bucket",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47Reports.nested.template.json",
+    "line": 14
+   },
+   "type": "aws_s3_bucket"
+  },
+  {
+   "address": "cdk.aws_s3_bucket.Prod/Shop/Reports/Bucket",
+   "attributes": {
+    "lifecycle_rule": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42Reports.nested.template.json",
+      "line": 14
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "enabled": true,
+       "expiration_days": 400
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Reports/Bucket",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42Reports.nested.template.json",
+    "line": 14
+   },
+   "type": "aws_s3_bucket"
+  },
+  {
+   "address": "cdk.aws_sqs_queue.Beta/Shop/Reports/Queue",
+   "attributes": {
+    "visibility_timeout_seconds": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/BetaShopBD300C47Reports.nested.template.json",
+      "line": 3
+     },
+     "reason": null,
+     "source": "code",
+     "value": 300
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Beta/Shop/Reports/Queue",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Beta/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Beta/BetaShopBD300C47Reports.nested.template.json",
+    "line": 3
+   },
+   "type": "aws_sqs_queue"
+  },
+  {
+   "address": "cdk.aws_sqs_queue.Prod/Shop/Reports/Queue",
+   "attributes": {
+    "visibility_timeout_seconds": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/ProdShop82526E42Reports.nested.template.json",
+      "line": 3
+     },
+     "reason": null,
+     "source": "code",
+     "value": 300
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Prod/Shop/Reports/Queue",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "cdk.out/assembly-Prod/manifest.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cdk.out/assembly-Prod/ProdShop82526E42Reports.nested.template.json",
+    "line": 3
+   },
+   "type": "aws_sqs_queue"
+  }
+ ],
+ "schema_version": "1.1",
+ "stack_kind": "cdk",
+ "tool_version": "test",
+ "unknowns": [],
+ "warnings": []
+}

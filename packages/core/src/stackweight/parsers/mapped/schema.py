@@ -16,8 +16,9 @@ Attributes:
           ami: [ImageId, LaunchTemplate.ImageId]       # the first path that is set
           tenancy: {value: default}                    # a constant, shown as a default
           storage_type: {from: Class, values: {STANDARD: standard}, otherwise: as_is}
+          allocated_storage: {from: Size, as: number}  # "20" to 20; also bool, text, list, json
           tags: {tags: Tags}                           # [{Key, Value}] to a map
-          root_block_device: {hook: root_volume}       # a Python function for the odd ones
+          root_block_device: {hook: root_volume, reads: [BlockDeviceMappings]}  # a function
           credit_specification: {object: {cpu_credits: CreditSpecification.CPUCredits}}
           ebs_block_device: {each: BlockDeviceMappings, object: {volume_size: Ebs.VolumeSize}}
         references:
@@ -25,6 +26,8 @@ Attributes:
         placement: {zone: [AvailabilityZone], subnet: [SubnetId]}
         children:
           - {type: aws_lb_target_group_attachment, each: Targets, link: target_group_arn}
+
+        rest: true                    # keep every other property, its name in snake case
 
 A path is written ``A.B.0.C``. ``*`` takes every item of a list. Paths are relative to the
 resource's properties, or to the item inside ``each``. ``.`` is the item itself, and a path
@@ -65,6 +68,20 @@ class Lookup(_Spec):
     otherwise: Literal["as_is", "drop", "unknown"] = "as_is"
 
 
+class Cast(_Spec):
+    """A value read as one kind, for formats that also write numbers and flags as text.
+
+    ``text`` writes a number or flag as text, ``list`` makes a single value a list of one, and
+    ``json`` writes a document as JSON text, as Terraform keeps policies. Text that is not of
+    the kind is an unknown value with a reason. ``default`` is the provider's documented value
+    for a property that is not set, for the formats whose default is not Terraform's.
+    """
+
+    source: Path | list[Path] = Field(alias="from")
+    kind: Literal["number", "bool", "text", "list", "json"] = Field(alias="as")
+    default: JSONValue = None
+
+
 class Tags(_Spec):
     """A list of key and value pairs turned into a map; a map stays as it is."""
 
@@ -74,9 +91,14 @@ class Tags(_Spec):
 
 
 class Hook(_Spec):
-    """A named Python function for a shape that the other forms cannot express."""
+    """A named Python function for a shape that the other forms cannot express.
+
+    ``reads`` lists the paths the function reads: the first says which parameter the value
+    came from, and all of them are checked against the provider's property names.
+    """
 
     hook: str
+    reads: list[Path] = Field(default_factory=list)
 
 
 class Nested(_Spec):
@@ -91,7 +113,7 @@ class Nested(_Spec):
 
 
 type AttrSpec = Annotated[
-    str | list[str] | Constant | Lookup | Tags | Hook | Nested,
+    str | list[str] | Constant | Lookup | Cast | Tags | Hook | Nested,
     Field(union_mode="left_to_right"),
 ]
 
@@ -114,10 +136,11 @@ class PlacementSpec(_Spec):
 
 
 class TypeChoice(_Spec):
-    """Another canonical type for some values of a property."""
+    """Another canonical type for some values of a property, or whenever it is ``present``."""
 
     path: Path
-    values: dict[str, str]
+    values: dict[str, str] = Field(default_factory=dict)
+    present: str | None = None
 
 
 class ChildSpec(_Spec):
@@ -145,6 +168,12 @@ class TypeSpec(_Spec):
     children: list[ChildSpec] = Field(default_factory=list)
     count: Path | None = None
     """A property that repeats the resource, such as a pool's fixed node count."""
+    rest: bool = False
+    """Keep the top-level properties no attribute reads, under their names in snake case.
+
+    For types without a cost model, whose settings are still worth showing and linking.
+    Properties that may hold a secret are left out.
+    """
 
 
 class MappingFile(_Spec):
@@ -154,6 +183,8 @@ class MappingFile(_Spec):
     provider: ProviderName
     docs: str
     types: dict[str, TypeSpec]
+    rest: bool = False
+    """Set :attr:`TypeSpec.rest` for every type of the file."""
     free: list[str] = Field(default_factory=list)
     """Source types that carry no charge and have no canonical type worth keeping."""
 

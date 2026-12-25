@@ -1,0 +1,5197 @@
+{
+ "created_at": "2026-12-01T00:00:00Z",
+ "deployments": [],
+ "edges": [
+  {
+   "attribute": "launch_template",
+   "from": "cloudformation.aws_autoscaling_group.ServerFleet",
+   "kind": "reference",
+   "to": "cloudformation.aws_launch_template.ServerTemplate"
+  },
+  {
+   "attribute": "target_group_arns",
+   "from": "cloudformation.aws_autoscaling_group.ServerFleet",
+   "kind": "reference",
+   "to": "cloudformation.aws_lb_target_group.Servers"
+  },
+  {
+   "attribute": "vpc_zone_identifier",
+   "from": "cloudformation.aws_autoscaling_group.ServerFleet",
+   "kind": "reference",
+   "to": "cloudformation.aws_subnet.ServerSubnet1"
+  },
+  {
+   "attribute": "vpc_zone_identifier",
+   "from": "cloudformation.aws_autoscaling_group.ServerFleet",
+   "kind": "reference",
+   "to": "cloudformation.aws_subnet.ServerSubnet2"
+  },
+  {
+   "attribute": "autoscaling_group_name",
+   "from": "cloudformation.aws_autoscaling_policy.ServerScaling",
+   "kind": "reference",
+   "to": "cloudformation.aws_autoscaling_group.ServerFleet"
+  },
+  {
+   "attribute": "dimensions",
+   "from": "cloudformation.aws_cloudwatch_metric_alarm.DatabaseAlarm",
+   "kind": "reference",
+   "to": "cloudformation.aws_rds_cluster.Database"
+  },
+  {
+   "attribute": "alarm_actions",
+   "from": "cloudformation.aws_cloudwatch_metric_alarm.DatabaseAlarm",
+   "kind": "reference",
+   "to": "cloudformation.aws_sns_topic.Alarms"
+  },
+  {
+   "attribute": "dimensions",
+   "from": "cloudformation.aws_cloudwatch_metric_alarm.ErrorsAlarm",
+   "kind": "reference",
+   "to": "cloudformation.aws_lb.LoadBalancer"
+  },
+  {
+   "attribute": "alarm_actions",
+   "from": "cloudformation.aws_cloudwatch_metric_alarm.ErrorsAlarm",
+   "kind": "reference",
+   "to": "cloudformation.aws_sns_topic.Alarms"
+  },
+  {
+   "attribute": "subnet_ids",
+   "from": "cloudformation.aws_db_subnet_group.DatabaseSubnets",
+   "kind": "reference",
+   "to": "cloudformation.aws_subnet.DataSubnet1"
+  },
+  {
+   "attribute": "subnet_ids",
+   "from": "cloudformation.aws_db_subnet_group.DatabaseSubnets",
+   "kind": "reference",
+   "to": "cloudformation.aws_subnet.DataSubnet2"
+  },
+  {
+   "attribute": "subnet_group_name",
+   "from": "cloudformation.aws_elasticache_replication_group.Cache",
+   "kind": "reference",
+   "to": "cloudformation.aws_elasticache_subnet_group.CacheSubnets"
+  },
+  {
+   "attribute": "security_group_ids",
+   "from": "cloudformation.aws_elasticache_replication_group.Cache",
+   "kind": "reference",
+   "to": "cloudformation.aws_security_group.DataGroup"
+  },
+  {
+   "attribute": "subnet_ids",
+   "from": "cloudformation.aws_elasticache_subnet_group.CacheSubnets",
+   "kind": "reference",
+   "to": "cloudformation.aws_subnet.DataSubnet1"
+  },
+  {
+   "attribute": "subnet_ids",
+   "from": "cloudformation.aws_elasticache_subnet_group.CacheSubnets",
+   "kind": "reference",
+   "to": "cloudformation.aws_subnet.DataSubnet2"
+  },
+  {
+   "attribute": "log_destination",
+   "from": "cloudformation.aws_flow_log.FlowLog",
+   "kind": "reference",
+   "to": "cloudformation.aws_cloudwatch_log_group.FlowLogGroup"
+  },
+  {
+   "attribute": "iam_role_arn",
+   "from": "cloudformation.aws_flow_log.FlowLog",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.FlowLogRole"
+  },
+  {
+   "attribute": "resource_id",
+   "from": "cloudformation.aws_flow_log.FlowLog",
+   "kind": "reference",
+   "to": "cloudformation.aws_vpc.Vpc"
+  },
+  {
+   "attribute": "role",
+   "from": "cloudformation.aws_iam_instance_profile.ServerProfile",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.ServerRole"
+  },
+  {
+   "attribute": "inline_policy",
+   "from": "cloudformation.aws_iam_role.FlowLogRole",
+   "kind": "reference",
+   "to": "cloudformation.aws_cloudwatch_log_group.FlowLogGroup"
+  },
+  {
+   "attribute": "role",
+   "from": "cloudformation.aws_iam_role_policy.ServerPolicy",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.ServerRole"
+  },
+  {
+   "attribute": "policy",
+   "from": "cloudformation.aws_iam_role_policy.ServerPolicy",
+   "kind": "reference",
+   "to": "cloudformation.aws_s3_bucket.MediaBucket"
+  },
+  {
+   "attribute": "policy",
+   "from": "cloudformation.aws_iam_role_policy.ServerPolicy",
+   "kind": "reference",
+   "to": "cloudformation.aws_secretsmanager_secret.DatabaseSecret"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.aws_internet_gateway.InternetGateway",
+   "kind": "reference",
+   "to": "cloudformation.aws_vpc.Vpc"
+  },
+  {
+   "attribute": "user_data",
+   "from": "cloudformation.aws_launch_template.ServerTemplate",
+   "kind": "reference",
+   "to": "cloudformation.aws_elasticache_replication_group.Cache"
+  },
+  {
+   "attribute": "iam_instance_profile",
+   "from": "cloudformation.aws_launch_template.ServerTemplate",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_instance_profile.ServerProfile"
+  },
+  {
+   "attribute": "user_data",
+   "from": "cloudformation.aws_launch_template.ServerTemplate",
+   "kind": "reference",
+   "to": "cloudformation.aws_rds_cluster.Database"
+  },
+  {
+   "attribute": "user_data",
+   "from": "cloudformation.aws_launch_template.ServerTemplate",
+   "kind": "reference",
+   "to": "cloudformation.aws_s3_bucket.MediaBucket"
+  },
+  {
+   "attribute": "vpc_security_group_ids",
+   "from": "cloudformation.aws_launch_template.ServerTemplate",
+   "kind": "reference",
+   "to": "cloudformation.aws_security_group.ServerGroup"
+  },
+  {
+   "attribute": "load_balancer_attributes",
+   "from": "cloudformation.aws_lb.LoadBalancer",
+   "kind": "reference",
+   "to": "cloudformation.aws_s3_bucket.LogsBucket"
+  },
+  {
+   "attribute": "security_groups",
+   "from": "cloudformation.aws_lb.LoadBalancer",
+   "kind": "reference",
+   "to": "cloudformation.aws_security_group.LoadBalancerGroup"
+  },
+  {
+   "attribute": "subnets",
+   "from": "cloudformation.aws_lb.LoadBalancer",
+   "kind": "reference",
+   "to": "cloudformation.aws_subnet.PublicSubnet1"
+  },
+  {
+   "attribute": "subnets",
+   "from": "cloudformation.aws_lb.LoadBalancer",
+   "kind": "reference",
+   "to": "cloudformation.aws_subnet.PublicSubnet2"
+  },
+  {
+   "attribute": "load_balancer_arn",
+   "from": "cloudformation.aws_lb_listener.HttpListener",
+   "kind": "reference",
+   "to": "cloudformation.aws_lb.LoadBalancer"
+  },
+  {
+   "attribute": "load_balancer_arn",
+   "from": "cloudformation.aws_lb_listener.HttpsListener",
+   "kind": "reference",
+   "to": "cloudformation.aws_lb.LoadBalancer"
+  },
+  {
+   "attribute": "default_action",
+   "from": "cloudformation.aws_lb_listener.HttpsListener",
+   "kind": "reference",
+   "to": "cloudformation.aws_lb_target_group.Servers"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.aws_lb_target_group.Servers",
+   "kind": "reference",
+   "to": "cloudformation.aws_vpc.Vpc"
+  },
+  {
+   "attribute": "allocation_id",
+   "from": "cloudformation.aws_nat_gateway.NatGateway1",
+   "kind": "reference",
+   "to": "cloudformation.aws_eip.NatAddress1"
+  },
+  {
+   "attribute": "subnet_id",
+   "from": "cloudformation.aws_nat_gateway.NatGateway1",
+   "kind": "reference",
+   "to": "cloudformation.aws_subnet.PublicSubnet1"
+  },
+  {
+   "attribute": "allocation_id",
+   "from": "cloudformation.aws_nat_gateway.NatGateway2",
+   "kind": "reference",
+   "to": "cloudformation.aws_eip.NatAddress2"
+  },
+  {
+   "attribute": "subnet_id",
+   "from": "cloudformation.aws_nat_gateway.NatGateway2",
+   "kind": "reference",
+   "to": "cloudformation.aws_subnet.PublicSubnet2"
+  },
+  {
+   "attribute": "db_subnet_group_name",
+   "from": "cloudformation.aws_rds_cluster.Database",
+   "kind": "reference",
+   "to": "cloudformation.aws_db_subnet_group.DatabaseSubnets"
+  },
+  {
+   "attribute": "master_username",
+   "from": "cloudformation.aws_rds_cluster.Database",
+   "kind": "reference",
+   "to": "cloudformation.aws_secretsmanager_secret.DatabaseSecret"
+  },
+  {
+   "attribute": "vpc_security_group_ids",
+   "from": "cloudformation.aws_rds_cluster.Database",
+   "kind": "reference",
+   "to": "cloudformation.aws_security_group.DataGroup"
+  },
+  {
+   "attribute": "cluster_identifier",
+   "from": "cloudformation.aws_rds_cluster_instance.DatabaseReader",
+   "kind": "reference",
+   "to": "cloudformation.aws_rds_cluster.Database"
+  },
+  {
+   "attribute": "cluster_identifier",
+   "from": "cloudformation.aws_rds_cluster_instance.DatabaseWriter",
+   "kind": "reference",
+   "to": "cloudformation.aws_rds_cluster.Database"
+  },
+  {
+   "attribute": "gateway_id",
+   "from": "cloudformation.aws_route.PublicDefaultRoute",
+   "kind": "reference",
+   "to": "cloudformation.aws_internet_gateway.InternetGateway"
+  },
+  {
+   "attribute": "route_table_id",
+   "from": "cloudformation.aws_route.PublicDefaultRoute",
+   "kind": "reference",
+   "to": "cloudformation.aws_route_table.PublicRoutes"
+  },
+  {
+   "attribute": "nat_gateway_id",
+   "from": "cloudformation.aws_route.ServerDefaultRoute1",
+   "kind": "reference",
+   "to": "cloudformation.aws_nat_gateway.NatGateway1"
+  },
+  {
+   "attribute": "route_table_id",
+   "from": "cloudformation.aws_route.ServerDefaultRoute1",
+   "kind": "reference",
+   "to": "cloudformation.aws_route_table.ServerRoutes1"
+  },
+  {
+   "attribute": "nat_gateway_id",
+   "from": "cloudformation.aws_route.ServerDefaultRoute2",
+   "kind": "reference",
+   "to": "cloudformation.aws_nat_gateway.NatGateway2"
+  },
+  {
+   "attribute": "route_table_id",
+   "from": "cloudformation.aws_route.ServerDefaultRoute2",
+   "kind": "reference",
+   "to": "cloudformation.aws_route_table.ServerRoutes2"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.aws_route_table.PublicRoutes",
+   "kind": "reference",
+   "to": "cloudformation.aws_vpc.Vpc"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.aws_route_table.ServerRoutes1",
+   "kind": "reference",
+   "to": "cloudformation.aws_vpc.Vpc"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.aws_route_table.ServerRoutes2",
+   "kind": "reference",
+   "to": "cloudformation.aws_vpc.Vpc"
+  },
+  {
+   "attribute": "route_table_id",
+   "from": "cloudformation.aws_route_table_association.PublicRoutesSubnet1",
+   "kind": "reference",
+   "to": "cloudformation.aws_route_table.PublicRoutes"
+  },
+  {
+   "attribute": "subnet_id",
+   "from": "cloudformation.aws_route_table_association.PublicRoutesSubnet1",
+   "kind": "reference",
+   "to": "cloudformation.aws_subnet.PublicSubnet1"
+  },
+  {
+   "attribute": "route_table_id",
+   "from": "cloudformation.aws_route_table_association.PublicRoutesSubnet2",
+   "kind": "reference",
+   "to": "cloudformation.aws_route_table.PublicRoutes"
+  },
+  {
+   "attribute": "subnet_id",
+   "from": "cloudformation.aws_route_table_association.PublicRoutesSubnet2",
+   "kind": "reference",
+   "to": "cloudformation.aws_subnet.PublicSubnet2"
+  },
+  {
+   "attribute": "route_table_id",
+   "from": "cloudformation.aws_route_table_association.ServerRoutes1Subnet1",
+   "kind": "reference",
+   "to": "cloudformation.aws_route_table.ServerRoutes1"
+  },
+  {
+   "attribute": "subnet_id",
+   "from": "cloudformation.aws_route_table_association.ServerRoutes1Subnet1",
+   "kind": "reference",
+   "to": "cloudformation.aws_subnet.ServerSubnet1"
+  },
+  {
+   "attribute": "route_table_id",
+   "from": "cloudformation.aws_route_table_association.ServerRoutes2Subnet2",
+   "kind": "reference",
+   "to": "cloudformation.aws_route_table.ServerRoutes2"
+  },
+  {
+   "attribute": "subnet_id",
+   "from": "cloudformation.aws_route_table_association.ServerRoutes2Subnet2",
+   "kind": "reference",
+   "to": "cloudformation.aws_subnet.ServerSubnet2"
+  },
+  {
+   "attribute": "bucket",
+   "from": "cloudformation.aws_s3_bucket_public_access_block.MediaBucket",
+   "kind": "reference",
+   "to": "cloudformation.aws_s3_bucket.MediaBucket"
+  },
+  {
+   "attribute": "ingress",
+   "from": "cloudformation.aws_security_group.DataGroup",
+   "kind": "reference",
+   "to": "cloudformation.aws_security_group.ServerGroup"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.aws_security_group.DataGroup",
+   "kind": "reference",
+   "to": "cloudformation.aws_vpc.Vpc"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.aws_security_group.LoadBalancerGroup",
+   "kind": "reference",
+   "to": "cloudformation.aws_vpc.Vpc"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.aws_security_group.ServerGroup",
+   "kind": "reference",
+   "to": "cloudformation.aws_vpc.Vpc"
+  },
+  {
+   "attribute": "source_security_group_id",
+   "from": "cloudformation.aws_security_group_rule.ServerGroupFromLoadBalancer",
+   "kind": "reference",
+   "to": "cloudformation.aws_security_group.LoadBalancerGroup"
+  },
+  {
+   "attribute": "security_group_id",
+   "from": "cloudformation.aws_security_group_rule.ServerGroupFromLoadBalancer",
+   "kind": "reference",
+   "to": "cloudformation.aws_security_group.ServerGroup"
+  },
+  {
+   "attribute": "topic_arn",
+   "from": "cloudformation.aws_sns_topic_subscription.AlarmsByEmail",
+   "kind": "reference",
+   "to": "cloudformation.aws_sns_topic.Alarms"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.aws_subnet.DataSubnet1",
+   "kind": "reference",
+   "to": "cloudformation.aws_vpc.Vpc"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.aws_subnet.DataSubnet2",
+   "kind": "reference",
+   "to": "cloudformation.aws_vpc.Vpc"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.aws_subnet.PublicSubnet1",
+   "kind": "reference",
+   "to": "cloudformation.aws_vpc.Vpc"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.aws_subnet.PublicSubnet2",
+   "kind": "reference",
+   "to": "cloudformation.aws_vpc.Vpc"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.aws_subnet.ServerSubnet1",
+   "kind": "reference",
+   "to": "cloudformation.aws_vpc.Vpc"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.aws_subnet.ServerSubnet2",
+   "kind": "reference",
+   "to": "cloudformation.aws_vpc.Vpc"
+  },
+  {
+   "attribute": "route_table_ids",
+   "from": "cloudformation.aws_vpc_endpoint.StorageEndpoint",
+   "kind": "reference",
+   "to": "cloudformation.aws_route_table.ServerRoutes1"
+  },
+  {
+   "attribute": "route_table_ids",
+   "from": "cloudformation.aws_vpc_endpoint.StorageEndpoint",
+   "kind": "reference",
+   "to": "cloudformation.aws_route_table.ServerRoutes2"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.aws_vpc_endpoint.StorageEndpoint",
+   "kind": "reference",
+   "to": "cloudformation.aws_vpc.Vpc"
+  },
+  {
+   "attribute": "resource_arn",
+   "from": "cloudformation.aws_wafv2_web_acl_association.FirewallAssociation",
+   "kind": "reference",
+   "to": "cloudformation.aws_lb.LoadBalancer"
+  },
+  {
+   "attribute": "web_acl_arn",
+   "from": "cloudformation.aws_wafv2_web_acl_association.FirewallAssociation",
+   "kind": "reference",
+   "to": "cloudformation.aws_wafv2_web_acl.Firewall"
+  }
+ ],
+ "frameworks": [
+  "cloudformation"
+ ],
+ "inventory": {
+  "config_tasks": 0,
+  "files_parsed": 2,
+  "files_skipped": 0,
+  "files_total": 2
+ },
+ "overlaps": [],
+ "resources": [
+  {
+   "address": "cloudformation.aws_autoscaling_group.ServerFleet",
+   "attributes": {
+    "desired_capacity": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 368
+     },
+     "reason": null,
+     "source": "default",
+     "value": 2
+    },
+    "health_check_grace_period": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 368
+     },
+     "reason": null,
+     "source": "code",
+     "value": 120
+    },
+    "health_check_type": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 368
+     },
+     "reason": null,
+     "source": "code",
+     "value": "ELB"
+    },
+    "launch_template": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 368
+     },
+     "reason": "known after apply: cloudformation.aws_launch_template.ServerTemplate",
+     "source": "unknown",
+     "value": [
+      {
+       "id": "${cloudformation.aws_launch_template.ServerTemplate.id}",
+       "version": "${cloudformation.aws_launch_template.ServerTemplate.latest_version_number}"
+      }
+     ]
+    },
+    "max_size": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 368
+     },
+     "reason": null,
+     "source": "default",
+     "value": 8
+    },
+    "min_size": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 368
+     },
+     "reason": null,
+     "source": "default",
+     "value": 2
+    },
+    "tags": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 368
+     },
+     "reason": null,
+     "source": "code",
+     "value": {
+      "role": "web"
+     }
+    },
+    "target_group_arns": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 368
+     },
+     "reason": "known after apply: cloudformation.aws_lb_target_group.Servers",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.aws_lb_target_group.Servers.id}"
+     ]
+    },
+    "vpc_zone_identifier": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 368
+     },
+     "reason": "known after apply: cloudformation.aws_subnet.ServerSubnet1; known after apply: cloudformation.aws_subnet.ServerSubnet2",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.aws_subnet.ServerSubnet1.id}",
+      "${cloudformation.aws_subnet.ServerSubnet2.id}"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ServerFleet",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 97
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 368
+     },
+     "reason": null,
+     "source": "derived",
+     "value": [
+      "cloudformation.aws_subnet.ServerSubnet1",
+      "cloudformation.aws_subnet.ServerSubnet2"
+     ]
+    },
+    "zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 97
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "derived",
+     "value": [
+      "eu-west-1a",
+      "eu-west-1b"
+     ]
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 368
+   },
+   "type": "aws_autoscaling_group"
+  },
+  {
+   "address": "cloudformation.aws_autoscaling_policy.ServerScaling",
+   "attributes": {
+    "autoscaling_group_name": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 387
+     },
+     "reason": "known after apply: cloudformation.aws_autoscaling_group.ServerFleet",
+     "source": "unknown",
+     "value": "${cloudformation.aws_autoscaling_group.ServerFleet.id}"
+    },
+    "policy_type": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 387
+     },
+     "reason": null,
+     "source": "code",
+     "value": "TargetTrackingScaling"
+    },
+    "target_tracking_configuration": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 387
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "predefined_metric_specification": [
+        {
+         "predefined_metric_type": "ASGAverageCPUUtilization"
+        }
+       ],
+       "target_value": 55
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ServerScaling",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 387
+   },
+   "type": "aws_autoscaling_policy"
+  },
+  {
+   "address": "cloudformation.aws_cloudwatch_log_group.FlowLogGroup",
+   "attributes": {
+    "retention_in_days": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 193
+     },
+     "reason": null,
+     "source": "code",
+     "value": 14
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "FlowLogGroup",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 193
+   },
+   "type": "aws_cloudwatch_log_group"
+  },
+  {
+   "address": "cloudformation.aws_cloudwatch_metric_alarm.DatabaseAlarm",
+   "attributes": {
+    "alarm_actions": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 500
+     },
+     "reason": "known after apply: cloudformation.aws_sns_topic.Alarms",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.aws_sns_topic.Alarms.id}"
+     ]
+    },
+    "comparison_operator": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 500
+     },
+     "reason": null,
+     "source": "code",
+     "value": "GreaterThanThreshold"
+    },
+    "dimensions": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 500
+     },
+     "reason": "known after apply: cloudformation.aws_rds_cluster.Database",
+     "source": "unknown",
+     "value": [
+      {
+       "name": "DBClusterIdentifier",
+       "value": "${cloudformation.aws_rds_cluster.Database.id}"
+      }
+     ]
+    },
+    "evaluation_periods": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 500
+     },
+     "reason": null,
+     "source": "code",
+     "value": 6
+    },
+    "metric_name": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 500
+     },
+     "reason": null,
+     "source": "code",
+     "value": "CPUUtilization"
+    },
+    "namespace": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 500
+     },
+     "reason": null,
+     "source": "code",
+     "value": "AWS/RDS"
+    },
+    "period": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 500
+     },
+     "reason": null,
+     "source": "code",
+     "value": 10
+    },
+    "statistic": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 500
+     },
+     "reason": null,
+     "source": "code",
+     "value": "Average"
+    },
+    "threshold": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 500
+     },
+     "reason": null,
+     "source": "code",
+     "value": 80
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "DatabaseAlarm",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 500
+   },
+   "type": "aws_cloudwatch_metric_alarm"
+  },
+  {
+   "address": "cloudformation.aws_cloudwatch_metric_alarm.ErrorsAlarm",
+   "attributes": {
+    "alarm_actions": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 486
+     },
+     "reason": "known after apply: cloudformation.aws_sns_topic.Alarms",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.aws_sns_topic.Alarms.id}"
+     ]
+    },
+    "alarm_description": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 486
+     },
+     "reason": null,
+     "source": "code",
+     "value": "The servers answer with errors"
+    },
+    "comparison_operator": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 486
+     },
+     "reason": null,
+     "source": "code",
+     "value": "GreaterThanThreshold"
+    },
+    "dimensions": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 486
+     },
+     "reason": "known after apply: cloudformation.aws_lb.LoadBalancer",
+     "source": "unknown",
+     "value": [
+      {
+       "name": "LoadBalancer",
+       "value": "${cloudformation.aws_lb.LoadBalancer.load_balancer_full_name}"
+      }
+     ]
+    },
+    "evaluation_periods": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 486
+     },
+     "reason": null,
+     "source": "code",
+     "value": 5
+    },
+    "metric_name": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 486
+     },
+     "reason": null,
+     "source": "code",
+     "value": "HTTPCode_Target_5XX_Count"
+    },
+    "namespace": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 486
+     },
+     "reason": null,
+     "source": "code",
+     "value": "AWS/ApplicationELB"
+    },
+    "period": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 486
+     },
+     "reason": null,
+     "source": "code",
+     "value": 60
+    },
+    "statistic": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 486
+     },
+     "reason": null,
+     "source": "code",
+     "value": "Sum"
+    },
+    "threshold": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 486
+     },
+     "reason": null,
+     "source": "code",
+     "value": 25
+    },
+    "treat_missing_data": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 486
+     },
+     "reason": null,
+     "source": "code",
+     "value": "notBreaching"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ErrorsAlarm",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 486
+   },
+   "type": "aws_cloudwatch_metric_alarm"
+  },
+  {
+   "address": "cloudformation.aws_db_subnet_group.DatabaseSubnets",
+   "attributes": {
+    "description": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 404
+     },
+     "reason": null,
+     "source": "code",
+     "value": "Subnets with no way out"
+    },
+    "subnet_ids": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 404
+     },
+     "reason": "known after apply: cloudformation.aws_subnet.DataSubnet1; known after apply: cloudformation.aws_subnet.DataSubnet2",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.aws_subnet.DataSubnet1.id}",
+      "${cloudformation.aws_subnet.DataSubnet2.id}"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "DatabaseSubnets",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 111
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 404
+     },
+     "reason": null,
+     "source": "derived",
+     "value": [
+      "cloudformation.aws_subnet.DataSubnet1",
+      "cloudformation.aws_subnet.DataSubnet2"
+     ]
+    },
+    "zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 111
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "derived",
+     "value": [
+      "eu-west-1a",
+      "eu-west-1b"
+     ]
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 404
+   },
+   "type": "aws_db_subnet_group"
+  },
+  {
+   "address": "cloudformation.aws_eip.NatAddress1",
+   "attributes": {
+    "domain": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 126
+     },
+     "reason": null,
+     "source": "code",
+     "value": "vpc"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "NatAddress1",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 126
+   },
+   "type": "aws_eip"
+  },
+  {
+   "address": "cloudformation.aws_eip.NatAddress2",
+   "attributes": {
+    "domain": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 135
+     },
+     "reason": null,
+     "source": "code",
+     "value": "vpc"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "NatAddress2",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 135
+   },
+   "type": "aws_eip"
+  },
+  {
+   "address": "cloudformation.aws_elasticache_replication_group.Cache",
+   "attributes": {
+    "at_rest_encryption_enabled": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 442
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "automatic_failover_enabled": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 442
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "engine": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 442
+     },
+     "reason": null,
+     "source": "code",
+     "value": "valkey"
+    },
+    "engine_version": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 442
+     },
+     "reason": null,
+     "source": "code",
+     "value": "8.0"
+    },
+    "multi_az_enabled": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 442
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "node_type": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 442
+     },
+     "reason": null,
+     "source": "code",
+     "value": "cache.m7g.large"
+    },
+    "num_cache_clusters": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 442
+     },
+     "reason": null,
+     "source": "code",
+     "value": 2
+    },
+    "replication_group_description": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 442
+     },
+     "reason": null,
+     "source": "code",
+     "value": "Sessions and page fragments"
+    },
+    "security_group_ids": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 442
+     },
+     "reason": "known after apply: cloudformation.aws_security_group.DataGroup",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.aws_security_group.DataGroup.id}"
+     ]
+    },
+    "subnet_group_name": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 442
+     },
+     "reason": "known after apply: cloudformation.aws_elasticache_subnet_group.CacheSubnets",
+     "source": "unknown",
+     "value": "${cloudformation.aws_elasticache_subnet_group.CacheSubnets.id}"
+    },
+    "transit_encryption_enabled": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 442
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Cache",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 442
+   },
+   "type": "aws_elasticache_replication_group"
+  },
+  {
+   "address": "cloudformation.aws_elasticache_subnet_group.CacheSubnets",
+   "attributes": {
+    "description": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 437
+     },
+     "reason": null,
+     "source": "code",
+     "value": "Subnets with no way out"
+    },
+    "subnet_ids": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 437
+     },
+     "reason": "known after apply: cloudformation.aws_subnet.DataSubnet1; known after apply: cloudformation.aws_subnet.DataSubnet2",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.aws_subnet.DataSubnet1.id}",
+      "${cloudformation.aws_subnet.DataSubnet2.id}"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "CacheSubnets",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 111
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 437
+     },
+     "reason": null,
+     "source": "derived",
+     "value": [
+      "cloudformation.aws_subnet.DataSubnet1",
+      "cloudformation.aws_subnet.DataSubnet2"
+     ]
+    },
+    "zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 111
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "derived",
+     "value": [
+      "eu-west-1a",
+      "eu-west-1b"
+     ]
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 437
+   },
+   "type": "aws_elasticache_subnet_group"
+  },
+  {
+   "address": "cloudformation.aws_flow_log.FlowLog",
+   "attributes": {
+    "iam_role_arn": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 213
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.FlowLogRole",
+     "source": "unknown",
+     "value": "${cloudformation.aws_iam_role.FlowLogRole.arn}"
+    },
+    "log_destination": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 213
+     },
+     "reason": "known after apply: cloudformation.aws_cloudwatch_log_group.FlowLogGroup",
+     "source": "unknown",
+     "value": "${cloudformation.aws_cloudwatch_log_group.FlowLogGroup.id}"
+    },
+    "resource_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 213
+     },
+     "reason": "known after apply: cloudformation.aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.aws_vpc.Vpc.id}"
+    },
+    "resource_type": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 213
+     },
+     "reason": null,
+     "source": "code",
+     "value": "VPC"
+    },
+    "traffic_type": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 213
+     },
+     "reason": null,
+     "source": "code",
+     "value": "REJECT"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "FlowLog",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 213
+   },
+   "type": "aws_flow_log"
+  },
+  {
+   "address": "cloudformation.aws_iam_instance_profile.ServerProfile",
+   "attributes": {
+    "role": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 338
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.ServerRole",
+     "source": "unknown",
+     "value": "${cloudformation.aws_iam_role.ServerRole.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ServerProfile",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 338
+   },
+   "type": "aws_iam_instance_profile"
+  },
+  {
+   "address": "cloudformation.aws_iam_role.FlowLogRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 196
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"vpc-flow-logs.amazonaws.com\"},\"Action\":\"sts:AssumeRole\"}]}"
+    },
+    "inline_policy": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 196
+     },
+     "reason": "known after apply: cloudformation.aws_cloudwatch_log_group.FlowLogGroup",
+     "source": "unknown",
+     "value": [
+      {
+       "name": "write",
+       "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"logs:CreateLogStream\",\"logs:PutLogEvents\"],\"Resource\":\"${cloudformation.aws_cloudwatch_log_group.FlowLogGroup.arn}\"}]}"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "FlowLogRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 196
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cloudformation.aws_iam_role.ServerRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 315
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ec2.amazonaws.com\"},\"Action\":\"sts:AssumeRole\"}]}"
+    },
+    "managed_policy_arns": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 315
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ServerRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 315
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cloudformation.aws_iam_role_policy.ServerPolicy",
+   "attributes": {
+    "name": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 324
+     },
+     "reason": null,
+     "source": "code",
+     "value": "application"
+    },
+    "policy": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 324
+     },
+     "reason": "known after apply: cloudformation.aws_s3_bucket.MediaBucket; known after apply: cloudformation.aws_secretsmanager_secret.DatabaseSecret",
+     "source": "unknown",
+     "value": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"s3:GetObject\",\"s3:PutObject\"],\"Resource\":\"${cloudformation.aws_s3_bucket.MediaBucket.arn}/*\"},{\"Effect\":\"Allow\",\"Action\":\"secretsmanager:GetSecretValue\",\"Resource\":\"${cloudformation.aws_secretsmanager_secret.DatabaseSecret.id}\"}]}"
+    },
+    "role": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 324
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.ServerRole",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.aws_iam_role.ServerRole.id}"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ServerPolicy",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 324
+   },
+   "type": "aws_iam_role_policy"
+  },
+  {
+   "address": "cloudformation.aws_internet_gateway.InternetGateway",
+   "attributes": {
+    "vpc_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 73
+     },
+     "reason": "known after apply: cloudformation.aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "InternetGateway",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 73
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 73
+   },
+   "type": "aws_internet_gateway"
+  },
+  {
+   "address": "cloudformation.aws_launch_template.ServerTemplate",
+   "attributes": {
+    "block_device_mappings": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 341
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "device_name": "/dev/xvda",
+       "ebs": [
+        {
+         "volume_size": 40,
+         "volume_type": "gp3"
+        }
+       ]
+      }
+     ]
+    },
+    "iam_instance_profile": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 341
+     },
+     "reason": "known after apply: cloudformation.aws_iam_instance_profile.ServerProfile",
+     "source": "unknown",
+     "value": [
+      {
+       "arn": "${cloudformation.aws_iam_instance_profile.ServerProfile.arn}"
+      }
+     ]
+    },
+    "image_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 341
+     },
+     "reason": "known after apply: Parameter Store's /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64",
+     "source": "unknown",
+     "value": "${resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64}"
+    },
+    "instance_type": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 341
+     },
+     "reason": null,
+     "source": "code",
+     "value": "m7g.large"
+    },
+    "monitoring": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 341
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "enabled": true
+      }
+     ]
+    },
+    "tags": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 341
+     },
+     "reason": "known after apply: the stack name",
+     "source": "unknown",
+     "value": {
+      "Name": "${aws.stack_name}-server"
+     }
+    },
+    "user_data": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 341
+     },
+     "reason": "known after apply: cloudformation.aws_elasticache_replication_group.Cache; known after apply: cloudformation.aws_rds_cluster.Database; known after apply: cloudformation.aws_s3_bucket.MediaBucket; known after apply: the stack name",
+     "source": "unknown",
+     "value": "#!/bin/bash\ndnf install -y amazon-cloudwatch-agent\ncat > /etc/app.env <<EOF\nDATABASE=${cloudformation.aws_rds_cluster.Database.endpoint_address}\nCACHE=${cloudformation.aws_elasticache_replication_group.Cache.primary_end_point_address}\nBUCKET=${cloudformation.aws_s3_bucket.MediaBucket.id}\nEOF\nsystemctl enable --now app\n/opt/aws/bin/cfn-signal -e $? --stack ${aws.stack_name} --resource ServerFleet --region eu-west-1\n"
+    },
+    "vpc_security_group_ids": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 341
+     },
+     "reason": "known after apply: cloudformation.aws_security_group.ServerGroup",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.aws_security_group.ServerGroup.id}"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ServerTemplate",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 341
+   },
+   "type": "aws_launch_template"
+  },
+  {
+   "address": "cloudformation.aws_lb.LoadBalancer",
+   "attributes": {
+    "internal": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 253
+     },
+     "reason": null,
+     "source": "code",
+     "value": false
+    },
+    "load_balancer_attributes": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 253
+     },
+     "reason": "known after apply: cloudformation.aws_s3_bucket.LogsBucket",
+     "source": "unknown",
+     "value": [
+      {
+       "key": "idle_timeout.timeout_seconds",
+       "value": "60"
+      },
+      {
+       "key": "access_logs.s3.enabled",
+       "value": "true"
+      },
+      {
+       "key": "access_logs.s3.bucket",
+       "value": "${cloudformation.aws_s3_bucket.LogsBucket.id}"
+      }
+     ]
+    },
+    "security_groups": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 253
+     },
+     "reason": "known after apply: cloudformation.aws_security_group.LoadBalancerGroup",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.aws_security_group.LoadBalancerGroup.id}"
+     ]
+    },
+    "subnets": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 253
+     },
+     "reason": "known after apply: cloudformation.aws_subnet.PublicSubnet1; known after apply: cloudformation.aws_subnet.PublicSubnet2",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.aws_subnet.PublicSubnet1.id}",
+      "${cloudformation.aws_subnet.PublicSubnet2.id}"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "LoadBalancer",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 81
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 253
+     },
+     "reason": null,
+     "source": "derived",
+     "value": [
+      "cloudformation.aws_subnet.PublicSubnet1",
+      "cloudformation.aws_subnet.PublicSubnet2"
+     ]
+    },
+    "zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 81
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "derived",
+     "value": [
+      "eu-west-1a",
+      "eu-west-1b"
+     ]
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 253
+   },
+   "type": "aws_lb"
+  },
+  {
+   "address": "cloudformation.aws_lb_listener.HttpListener",
+   "attributes": {
+    "default_action": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 272
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "type": "redirect"
+      }
+     ]
+    },
+    "load_balancer_arn": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 272
+     },
+     "reason": "known after apply: cloudformation.aws_lb.LoadBalancer",
+     "source": "unknown",
+     "value": "${cloudformation.aws_lb.LoadBalancer.id}"
+    },
+    "port": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 272
+     },
+     "reason": null,
+     "source": "code",
+     "value": 80
+    },
+    "protocol": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 272
+     },
+     "reason": null,
+     "source": "code",
+     "value": "HTTP"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "HttpListener",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 272
+   },
+   "type": "aws_lb_listener"
+  },
+  {
+   "address": "cloudformation.aws_lb_listener.HttpsListener",
+   "attributes": {
+    "certificate_arn": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 281
+     },
+     "reason": null,
+     "source": "code",
+     "value": "arn:aws:acm:eu-west-1:111122223333:certificate/1b2c3d4e-0000-4111-8222-abcdefabcdef"
+    },
+    "default_action": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 281
+     },
+     "reason": "known after apply: cloudformation.aws_lb_target_group.Servers",
+     "source": "unknown",
+     "value": [
+      {
+       "target_group_arn": "${cloudformation.aws_lb_target_group.Servers.id}",
+       "type": "forward"
+      }
+     ]
+    },
+    "load_balancer_arn": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 281
+     },
+     "reason": "known after apply: cloudformation.aws_lb.LoadBalancer",
+     "source": "unknown",
+     "value": "${cloudformation.aws_lb.LoadBalancer.id}"
+    },
+    "port": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 281
+     },
+     "reason": null,
+     "source": "code",
+     "value": 443
+    },
+    "protocol": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 281
+     },
+     "reason": null,
+     "source": "code",
+     "value": "HTTPS"
+    },
+    "ssl_policy": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 281
+     },
+     "reason": null,
+     "source": "code",
+     "value": "ELBSecurityPolicy-TLS13-1-2-2021-06"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "HttpsListener",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 281
+   },
+   "type": "aws_lb_listener"
+  },
+  {
+   "address": "cloudformation.aws_lb_target_group.Servers",
+   "attributes": {
+    "health_check": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 263
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "path": "/health"
+      }
+     ]
+    },
+    "port": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 263
+     },
+     "reason": null,
+     "source": "code",
+     "value": 8080
+    },
+    "protocol": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 263
+     },
+     "reason": null,
+     "source": "code",
+     "value": "HTTP"
+    },
+    "target_group_attributes": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 263
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "key": "deregistration_delay.timeout_seconds",
+       "value": "30"
+      }
+     ]
+    },
+    "vpc_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 263
+     },
+     "reason": "known after apply: cloudformation.aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Servers",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 263
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 263
+   },
+   "type": "aws_lb_target_group"
+  },
+  {
+   "address": "cloudformation.aws_nat_gateway.NatGateway1",
+   "attributes": {
+    "allocation_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 130
+     },
+     "reason": "known after apply: cloudformation.aws_eip.NatAddress1",
+     "source": "unknown",
+     "value": "${cloudformation.aws_eip.NatAddress1.allocation_id}"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 130
+     },
+     "reason": "known after apply: cloudformation.aws_subnet.PublicSubnet1",
+     "source": "unknown",
+     "value": "${cloudformation.aws_subnet.PublicSubnet1.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "NatGateway1",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 81
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 130
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_subnet.PublicSubnet1"
+    },
+    "zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 81
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "derived",
+     "value": "eu-west-1a"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 130
+   },
+   "type": "aws_nat_gateway"
+  },
+  {
+   "address": "cloudformation.aws_nat_gateway.NatGateway2",
+   "attributes": {
+    "allocation_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 140
+     },
+     "reason": "known after apply: cloudformation.aws_eip.NatAddress2",
+     "source": "unknown",
+     "value": "${cloudformation.aws_eip.NatAddress2.allocation_id}"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 140
+     },
+     "reason": "known after apply: cloudformation.aws_subnet.PublicSubnet2",
+     "source": "unknown",
+     "value": "${cloudformation.aws_subnet.PublicSubnet2.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "NatGateway2",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 89
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 140
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_subnet.PublicSubnet2"
+    },
+    "zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 89
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "derived",
+     "value": "eu-west-1b"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 140
+   },
+   "type": "aws_nat_gateway"
+  },
+  {
+   "address": "cloudformation.aws_rds_cluster.Database",
+   "attributes": {
+    "backup_retention_period": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 409
+     },
+     "reason": null,
+     "source": "code",
+     "value": 14
+    },
+    "database_name": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 409
+     },
+     "reason": null,
+     "source": "code",
+     "value": "app"
+    },
+    "db_subnet_group_name": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 409
+     },
+     "reason": "known after apply: cloudformation.aws_db_subnet_group.DatabaseSubnets",
+     "source": "unknown",
+     "value": "${cloudformation.aws_db_subnet_group.DatabaseSubnets.id}"
+    },
+    "engine": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 409
+     },
+     "reason": null,
+     "source": "code",
+     "value": "aurora-postgresql"
+    },
+    "engine_version": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 409
+     },
+     "reason": null,
+     "source": "code",
+     "value": "16.6"
+    },
+    "master_username": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 409
+     },
+     "reason": "known after apply: cloudformation.aws_secretsmanager_secret.DatabaseSecret",
+     "source": "unknown",
+     "value": "{{resolve:secretsmanager:${cloudformation.aws_secretsmanager_secret.DatabaseSecret.id}:SecretString:username}}"
+    },
+    "storage_encrypted": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 409
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "vpc_security_group_ids": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 409
+     },
+     "reason": "known after apply: cloudformation.aws_security_group.DataGroup",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.aws_security_group.DataGroup.id}"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Database",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 409
+   },
+   "type": "aws_rds_cluster"
+  },
+  {
+   "address": "cloudformation.aws_rds_cluster_instance.DatabaseReader",
+   "attributes": {
+    "cluster_identifier": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 430
+     },
+     "reason": "known after apply: cloudformation.aws_rds_cluster.Database",
+     "source": "unknown",
+     "value": "${cloudformation.aws_rds_cluster.Database.id}"
+    },
+    "engine": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 430
+     },
+     "reason": null,
+     "source": "code",
+     "value": "aurora-postgresql"
+    },
+    "instance_class": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 430
+     },
+     "reason": null,
+     "source": "default",
+     "value": "db.r7g.large"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "DatabaseReader",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 430
+   },
+   "type": "aws_rds_cluster_instance"
+  },
+  {
+   "address": "cloudformation.aws_rds_cluster_instance.DatabaseWriter",
+   "attributes": {
+    "cluster_identifier": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 423
+     },
+     "reason": "known after apply: cloudformation.aws_rds_cluster.Database",
+     "source": "unknown",
+     "value": "${cloudformation.aws_rds_cluster.Database.id}"
+    },
+    "engine": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 423
+     },
+     "reason": null,
+     "source": "code",
+     "value": "aurora-postgresql"
+    },
+    "instance_class": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 423
+     },
+     "reason": null,
+     "source": "default",
+     "value": "db.r7g.large"
+    },
+    "performance_insights_enabled": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 423
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "DatabaseWriter",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 423
+   },
+   "type": "aws_rds_cluster_instance"
+  },
+  {
+   "address": "cloudformation.aws_route.PublicDefaultRoute",
+   "attributes": {
+    "destination_cidr_block": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 149
+     },
+     "reason": null,
+     "source": "code",
+     "value": "0.0.0.0/0"
+    },
+    "gateway_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 149
+     },
+     "reason": "known after apply: cloudformation.aws_internet_gateway.InternetGateway",
+     "source": "unknown",
+     "value": "${cloudformation.aws_internet_gateway.InternetGateway.id}"
+    },
+    "route_table_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 149
+     },
+     "reason": "known after apply: cloudformation.aws_route_table.PublicRoutes",
+     "source": "unknown",
+     "value": "${cloudformation.aws_route_table.PublicRoutes.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "PublicDefaultRoute",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 149
+   },
+   "type": "aws_route"
+  },
+  {
+   "address": "cloudformation.aws_route.ServerDefaultRoute1",
+   "attributes": {
+    "destination_cidr_block": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 165
+     },
+     "reason": null,
+     "source": "code",
+     "value": "0.0.0.0/0"
+    },
+    "nat_gateway_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 165
+     },
+     "reason": "known after apply: cloudformation.aws_nat_gateway.NatGateway1",
+     "source": "unknown",
+     "value": "${cloudformation.aws_nat_gateway.NatGateway1.id}"
+    },
+    "route_table_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 165
+     },
+     "reason": "known after apply: cloudformation.aws_route_table.ServerRoutes1",
+     "source": "unknown",
+     "value": "${cloudformation.aws_route_table.ServerRoutes1.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ServerDefaultRoute1",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 165
+   },
+   "type": "aws_route"
+  },
+  {
+   "address": "cloudformation.aws_route.ServerDefaultRoute2",
+   "attributes": {
+    "destination_cidr_block": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 177
+     },
+     "reason": null,
+     "source": "code",
+     "value": "0.0.0.0/0"
+    },
+    "nat_gateway_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 177
+     },
+     "reason": "known after apply: cloudformation.aws_nat_gateway.NatGateway2",
+     "source": "unknown",
+     "value": "${cloudformation.aws_nat_gateway.NatGateway2.id}"
+    },
+    "route_table_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 177
+     },
+     "reason": "known after apply: cloudformation.aws_route_table.ServerRoutes2",
+     "source": "unknown",
+     "value": "${cloudformation.aws_route_table.ServerRoutes2.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ServerDefaultRoute2",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 177
+   },
+   "type": "aws_route"
+  },
+  {
+   "address": "cloudformation.aws_route_table.PublicRoutes",
+   "attributes": {
+    "vpc_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 146
+     },
+     "reason": "known after apply: cloudformation.aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "PublicRoutes",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 146
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 146
+   },
+   "type": "aws_route_table"
+  },
+  {
+   "address": "cloudformation.aws_route_table.ServerRoutes1",
+   "attributes": {
+    "vpc_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 162
+     },
+     "reason": "known after apply: cloudformation.aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ServerRoutes1",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 162
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 162
+   },
+   "type": "aws_route_table"
+  },
+  {
+   "address": "cloudformation.aws_route_table.ServerRoutes2",
+   "attributes": {
+    "vpc_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 174
+     },
+     "reason": "known after apply: cloudformation.aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ServerRoutes2",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 174
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 174
+   },
+   "type": "aws_route_table"
+  },
+  {
+   "address": "cloudformation.aws_route_table_association.PublicRoutesSubnet1",
+   "attributes": {
+    "route_table_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 156
+     },
+     "reason": "known after apply: cloudformation.aws_route_table.PublicRoutes",
+     "source": "unknown",
+     "value": "${cloudformation.aws_route_table.PublicRoutes.id}"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 156
+     },
+     "reason": "known after apply: cloudformation.aws_subnet.PublicSubnet1",
+     "source": "unknown",
+     "value": "${cloudformation.aws_subnet.PublicSubnet1.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "PublicRoutesSubnet1",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 81
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 156
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_subnet.PublicSubnet1"
+    },
+    "zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 81
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "derived",
+     "value": "eu-west-1a"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 156
+   },
+   "type": "aws_route_table_association"
+  },
+  {
+   "address": "cloudformation.aws_route_table_association.PublicRoutesSubnet2",
+   "attributes": {
+    "route_table_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 159
+     },
+     "reason": "known after apply: cloudformation.aws_route_table.PublicRoutes",
+     "source": "unknown",
+     "value": "${cloudformation.aws_route_table.PublicRoutes.id}"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 159
+     },
+     "reason": "known after apply: cloudformation.aws_subnet.PublicSubnet2",
+     "source": "unknown",
+     "value": "${cloudformation.aws_subnet.PublicSubnet2.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "PublicRoutesSubnet2",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 89
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 159
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_subnet.PublicSubnet2"
+    },
+    "zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 89
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "derived",
+     "value": "eu-west-1b"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 159
+   },
+   "type": "aws_route_table_association"
+  },
+  {
+   "address": "cloudformation.aws_route_table_association.ServerRoutes1Subnet1",
+   "attributes": {
+    "route_table_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 171
+     },
+     "reason": "known after apply: cloudformation.aws_route_table.ServerRoutes1",
+     "source": "unknown",
+     "value": "${cloudformation.aws_route_table.ServerRoutes1.id}"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 171
+     },
+     "reason": "known after apply: cloudformation.aws_subnet.ServerSubnet1",
+     "source": "unknown",
+     "value": "${cloudformation.aws_subnet.ServerSubnet1.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ServerRoutes1Subnet1",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 97
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 171
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_subnet.ServerSubnet1"
+    },
+    "zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 97
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "derived",
+     "value": "eu-west-1a"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 171
+   },
+   "type": "aws_route_table_association"
+  },
+  {
+   "address": "cloudformation.aws_route_table_association.ServerRoutes2Subnet2",
+   "attributes": {
+    "route_table_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 183
+     },
+     "reason": "known after apply: cloudformation.aws_route_table.ServerRoutes2",
+     "source": "unknown",
+     "value": "${cloudformation.aws_route_table.ServerRoutes2.id}"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 183
+     },
+     "reason": "known after apply: cloudformation.aws_subnet.ServerSubnet2",
+     "source": "unknown",
+     "value": "${cloudformation.aws_subnet.ServerSubnet2.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ServerRoutes2Subnet2",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 104
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 183
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_subnet.ServerSubnet2"
+    },
+    "zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 104
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "derived",
+     "value": "eu-west-1b"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 183
+   },
+   "type": "aws_route_table_association"
+  },
+  {
+   "address": "cloudformation.aws_s3_bucket.LogsBucket",
+   "attributes": {
+    "lifecycle_rule": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 474
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "enabled": true,
+       "expiration_days": 90,
+       "id": "expire"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "LogsBucket",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 474
+   },
+   "type": "aws_s3_bucket"
+  },
+  {
+   "address": "cloudformation.aws_s3_bucket.MediaBucket",
+   "attributes": {
+    "lifecycle_rule": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 457
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "enabled": true,
+       "id": "old",
+       "transition": [
+        {
+         "days": 60,
+         "storage_class": "STANDARD_IA"
+        }
+       ]
+      }
+     ]
+    },
+    "public_access_block_configuration": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 457
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "block_public_acls": true,
+       "block_public_policy": true,
+       "ignore_public_acls": true,
+       "restrict_public_buckets": true
+      }
+     ]
+    },
+    "versioning": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 457
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "enabled": true
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "MediaBucket",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 457
+   },
+   "type": "aws_s3_bucket"
+  },
+  {
+   "address": "cloudformation.aws_s3_bucket_public_access_block.MediaBucket",
+   "attributes": {
+    "block_public_acls": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 457
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "block_public_policy": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 457
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "bucket": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 457
+     },
+     "reason": "known after apply: cloudformation.aws_s3_bucket.MediaBucket",
+     "source": "unknown",
+     "value": null
+    },
+    "ignore_public_acls": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 457
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "restrict_public_buckets": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 457
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "MediaBucket",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 457
+   },
+   "type": "aws_s3_bucket_public_access_block"
+  },
+  {
+   "address": "cloudformation.aws_secretsmanager_secret.DatabaseSecret",
+   "attributes": {},
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "DatabaseSecret",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 396
+   },
+   "type": "aws_secretsmanager_secret"
+  },
+  {
+   "address": "cloudformation.aws_security_group.DataGroup",
+   "attributes": {
+    "description": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 244
+     },
+     "reason": null,
+     "source": "code",
+     "value": "The servers to the database and the cache"
+    },
+    "ingress": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 244
+     },
+     "reason": "known after apply: cloudformation.aws_security_group.ServerGroup",
+     "source": "unknown",
+     "value": [
+      {
+       "from_port": 5432,
+       "protocol": "tcp",
+       "security_groups": "${cloudformation.aws_security_group.ServerGroup.id}",
+       "to_port": 5432
+      },
+      {
+       "from_port": 6379,
+       "protocol": "tcp",
+       "security_groups": "${cloudformation.aws_security_group.ServerGroup.id}",
+       "to_port": 6379
+      }
+     ]
+    },
+    "vpc_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 244
+     },
+     "reason": "known after apply: cloudformation.aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "DataGroup",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 244
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 244
+   },
+   "type": "aws_security_group"
+  },
+  {
+   "address": "cloudformation.aws_security_group.LoadBalancerGroup",
+   "attributes": {
+    "description": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 222
+     },
+     "reason": null,
+     "source": "code",
+     "value": "Web to the load balancer"
+    },
+    "ingress": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 222
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "cidr_blocks": [
+        "0.0.0.0/0"
+       ],
+       "from_port": 80,
+       "protocol": "tcp",
+       "to_port": 80
+      },
+      {
+       "cidr_blocks": [
+        "0.0.0.0/0"
+       ],
+       "from_port": 443,
+       "protocol": "tcp",
+       "to_port": 443
+      },
+      {
+       "from_port": 443,
+       "ipv6_cidr_blocks": [
+        "::/0"
+       ],
+       "protocol": "tcp",
+       "to_port": 443
+      }
+     ]
+    },
+    "vpc_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 222
+     },
+     "reason": "known after apply: cloudformation.aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "LoadBalancerGroup",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 222
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 222
+   },
+   "type": "aws_security_group"
+  },
+  {
+   "address": "cloudformation.aws_security_group.ServerGroup",
+   "attributes": {
+    "description": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 231
+     },
+     "reason": null,
+     "source": "code",
+     "value": "The load balancer to the servers"
+    },
+    "vpc_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 231
+     },
+     "reason": "known after apply: cloudformation.aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ServerGroup",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 231
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 231
+   },
+   "type": "aws_security_group"
+  },
+  {
+   "address": "cloudformation.aws_security_group_rule.ServerGroupFromLoadBalancer",
+   "attributes": {
+    "from_port": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 236
+     },
+     "reason": null,
+     "source": "code",
+     "value": 8080
+    },
+    "protocol": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 236
+     },
+     "reason": null,
+     "source": "code",
+     "value": "tcp"
+    },
+    "security_group_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 236
+     },
+     "reason": "known after apply: cloudformation.aws_security_group.ServerGroup",
+     "source": "unknown",
+     "value": "${cloudformation.aws_security_group.ServerGroup.id}"
+    },
+    "source_security_group_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 236
+     },
+     "reason": "known after apply: cloudformation.aws_security_group.LoadBalancerGroup",
+     "source": "unknown",
+     "value": "${cloudformation.aws_security_group.LoadBalancerGroup.id}"
+    },
+    "to_port": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 236
+     },
+     "reason": null,
+     "source": "code",
+     "value": 8080
+    },
+    "type": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 236
+     },
+     "reason": null,
+     "source": "default",
+     "value": "ingress"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ServerGroupFromLoadBalancer",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 236
+   },
+   "type": "aws_security_group_rule"
+  },
+  {
+   "address": "cloudformation.aws_sns_topic.Alarms",
+   "attributes": {},
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Alarms",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 480
+   },
+   "type": "aws_sns_topic"
+  },
+  {
+   "address": "cloudformation.aws_sns_topic_subscription.AlarmsByEmail",
+   "attributes": {
+    "endpoint": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 482
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "oncall@example.com"
+    },
+    "protocol": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 482
+     },
+     "reason": null,
+     "source": "code",
+     "value": "email"
+    },
+    "topic_arn": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 482
+     },
+     "reason": "known after apply: cloudformation.aws_sns_topic.Alarms",
+     "source": "unknown",
+     "value": "${cloudformation.aws_sns_topic.Alarms.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "AlarmsByEmail",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 482
+   },
+   "type": "aws_sns_topic_subscription"
+  },
+  {
+   "address": "cloudformation.aws_subnet.DataSubnet1",
+   "attributes": {
+    "availability_zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 111
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "assumed",
+     "value": "eu-west-1a"
+    },
+    "cidr_block": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 111
+     },
+     "reason": null,
+     "source": "code",
+     "value": "10.60.64.0/20"
+    },
+    "tags": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 111
+     },
+     "reason": null,
+     "source": "code",
+     "value": {
+      "tier": "data"
+     }
+    },
+    "vpc_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 111
+     },
+     "reason": "known after apply: cloudformation.aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "DataSubnet1",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 111
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 111
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "assumed",
+     "value": "eu-west-1a"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 111
+   },
+   "type": "aws_subnet"
+  },
+  {
+   "address": "cloudformation.aws_subnet.DataSubnet2",
+   "attributes": {
+    "availability_zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 118
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "assumed",
+     "value": "eu-west-1b"
+    },
+    "cidr_block": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 118
+     },
+     "reason": null,
+     "source": "code",
+     "value": "10.60.80.0/20"
+    },
+    "tags": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 118
+     },
+     "reason": null,
+     "source": "code",
+     "value": {
+      "tier": "data"
+     }
+    },
+    "vpc_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 118
+     },
+     "reason": "known after apply: cloudformation.aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "DataSubnet2",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 118
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 118
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "assumed",
+     "value": "eu-west-1b"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 118
+   },
+   "type": "aws_subnet"
+  },
+  {
+   "address": "cloudformation.aws_subnet.PublicSubnet1",
+   "attributes": {
+    "availability_zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 81
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "assumed",
+     "value": "eu-west-1a"
+    },
+    "cidr_block": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 81
+     },
+     "reason": null,
+     "source": "code",
+     "value": "10.60.0.0/20"
+    },
+    "map_public_ip_on_launch": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 81
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "tags": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 81
+     },
+     "reason": null,
+     "source": "code",
+     "value": {
+      "tier": "public"
+     }
+    },
+    "vpc_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 81
+     },
+     "reason": "known after apply: cloudformation.aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "PublicSubnet1",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 81
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 81
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "assumed",
+     "value": "eu-west-1a"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 81
+   },
+   "type": "aws_subnet"
+  },
+  {
+   "address": "cloudformation.aws_subnet.PublicSubnet2",
+   "attributes": {
+    "availability_zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 89
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "assumed",
+     "value": "eu-west-1b"
+    },
+    "cidr_block": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 89
+     },
+     "reason": null,
+     "source": "code",
+     "value": "10.60.16.0/20"
+    },
+    "map_public_ip_on_launch": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 89
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "tags": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 89
+     },
+     "reason": null,
+     "source": "code",
+     "value": {
+      "tier": "public"
+     }
+    },
+    "vpc_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 89
+     },
+     "reason": "known after apply: cloudformation.aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "PublicSubnet2",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 89
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 89
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "assumed",
+     "value": "eu-west-1b"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 89
+   },
+   "type": "aws_subnet"
+  },
+  {
+   "address": "cloudformation.aws_subnet.ServerSubnet1",
+   "attributes": {
+    "availability_zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 97
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "assumed",
+     "value": "eu-west-1a"
+    },
+    "cidr_block": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 97
+     },
+     "reason": null,
+     "source": "code",
+     "value": "10.60.32.0/20"
+    },
+    "tags": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 97
+     },
+     "reason": null,
+     "source": "code",
+     "value": {
+      "tier": "servers"
+     }
+    },
+    "vpc_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 97
+     },
+     "reason": "known after apply: cloudformation.aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ServerSubnet1",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 97
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 97
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "assumed",
+     "value": "eu-west-1a"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 97
+   },
+   "type": "aws_subnet"
+  },
+  {
+   "address": "cloudformation.aws_subnet.ServerSubnet2",
+   "attributes": {
+    "availability_zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 104
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "assumed",
+     "value": "eu-west-1b"
+    },
+    "cidr_block": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 104
+     },
+     "reason": null,
+     "source": "code",
+     "value": "10.60.48.0/20"
+    },
+    "tags": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 104
+     },
+     "reason": null,
+     "source": "code",
+     "value": {
+      "tier": "servers"
+     }
+    },
+    "vpc_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 104
+     },
+     "reason": "known after apply: cloudformation.aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ServerSubnet2",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 104
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 104
+     },
+     "reason": "Fn::GetAZs gives the zones of the account that deploys; eu-west-1a, eu-west-1b and eu-west-1c assumed",
+     "source": "assumed",
+     "value": "eu-west-1b"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 104
+   },
+   "type": "aws_subnet"
+  },
+  {
+   "address": "cloudformation.aws_vpc.Vpc",
+   "attributes": {
+    "cidr_block": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 64
+     },
+     "reason": null,
+     "source": "default",
+     "value": "10.60.0.0/16"
+    },
+    "enable_dns_hostnames": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 64
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "enable_dns_support": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 64
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "tags": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 64
+     },
+     "reason": "known after apply: the stack name",
+     "source": "unknown",
+     "value": {
+      "Name": "${aws.stack_name}-vpc",
+      "environment": "production"
+     }
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Vpc",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 64
+   },
+   "type": "aws_vpc"
+  },
+  {
+   "address": "cloudformation.aws_vpc_endpoint.StorageEndpoint",
+   "attributes": {
+    "route_table_ids": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 186
+     },
+     "reason": "known after apply: cloudformation.aws_route_table.ServerRoutes1; known after apply: cloudformation.aws_route_table.ServerRoutes2",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.aws_route_table.ServerRoutes1.id}",
+      "${cloudformation.aws_route_table.ServerRoutes2.id}"
+     ]
+    },
+    "service_name": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 186
+     },
+     "reason": null,
+     "source": "code",
+     "value": "com.amazonaws.eu-west-1.s3"
+    },
+    "vpc_endpoint_type": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 186
+     },
+     "reason": null,
+     "source": "code",
+     "value": "Gateway"
+    },
+    "vpc_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 186
+     },
+     "reason": "known after apply: cloudformation.aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "StorageEndpoint",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 186
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 186
+   },
+   "type": "aws_vpc_endpoint"
+  },
+  {
+   "address": "cloudformation.aws_wafv2_web_acl.Firewall",
+   "attributes": {
+    "default_action": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 290
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "allow": [
+        {}
+       ]
+      }
+     ]
+    },
+    "rule": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 290
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "managed_rule_group": [
+        {
+         "name": "AWSManagedRulesCommonRuleSet",
+         "vendor_name": "AWS"
+        }
+       ],
+       "name": "common",
+       "priority": 1
+      },
+      {
+       "name": "rate",
+       "priority": 2
+      }
+     ]
+    },
+    "scope": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 290
+     },
+     "reason": null,
+     "source": "code",
+     "value": "REGIONAL"
+    },
+    "visibility_config": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 290
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "cloud_watch_metrics_enabled": true,
+       "metric_name": "web",
+       "sampled_requests_enabled": true
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Firewall",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 290
+   },
+   "type": "aws_wafv2_web_acl"
+  },
+  {
+   "address": "cloudformation.aws_wafv2_web_acl_association.FirewallAssociation",
+   "attributes": {
+    "resource_arn": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 308
+     },
+     "reason": "known after apply: cloudformation.aws_lb.LoadBalancer",
+     "source": "unknown",
+     "value": "${cloudformation.aws_lb.LoadBalancer.id}"
+    },
+    "web_acl_arn": {
+     "origin": {
+      "file": "web-app.yaml",
+      "line": 308
+     },
+     "reason": "known after apply: cloudformation.aws_wafv2_web_acl.Firewall",
+     "source": "unknown",
+     "value": "${cloudformation.aws_wafv2_web_acl.Firewall.arn}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "FirewallAssociation",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "web-app.parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-west-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "web-app.yaml",
+    "line": 308
+   },
+   "type": "aws_wafv2_web_acl_association"
+  }
+ ],
+ "schema_version": "1.1",
+ "stack_kind": "cloudformation",
+ "tool_version": "test",
+ "unknowns": [],
+ "warnings": []
+}

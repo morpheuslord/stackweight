@@ -1,0 +1,2631 @@
+{
+ "created_at": "2026-12-01T00:00:00Z",
+ "deployments": [],
+ "edges": [
+  {
+   "attribute": "body",
+   "from": "cloudformation.aws_apigatewayv2_api.Api",
+   "kind": "reference",
+   "to": "cloudformation.aws_lambda_alias.ListPhotosAliaslive"
+  },
+  {
+   "attribute": "body",
+   "from": "cloudformation.aws_apigatewayv2_api.Api",
+   "kind": "reference",
+   "to": "cloudformation.aws_lambda_function.AddPhoto"
+  },
+  {
+   "attribute": "api_id",
+   "from": "cloudformation.aws_apigatewayv2_stage.ApiStage",
+   "kind": "reference",
+   "to": "cloudformation.aws_apigatewayv2_api.Api"
+  },
+  {
+   "attribute": "access_log_settings",
+   "from": "cloudformation.aws_apigatewayv2_stage.ApiStage",
+   "kind": "reference",
+   "to": "cloudformation.aws_cloudwatch_log_group.ApiLogs"
+  },
+  {
+   "attribute": "rule",
+   "from": "cloudformation.aws_cloudwatch_event_target.NightlyReportNight[0]",
+   "kind": "reference",
+   "to": "cloudformation.aws_cloudwatch_event_rule.NightlyReportNight"
+  },
+  {
+   "attribute": "arn",
+   "from": "cloudformation.aws_cloudwatch_event_target.NightlyReportNight[0]",
+   "kind": "reference",
+   "to": "cloudformation.aws_lambda_function.NightlyReport"
+  },
+  {
+   "attribute": "inline_policy",
+   "from": "cloudformation.aws_iam_role.AddPhotoRole",
+   "kind": "reference",
+   "to": "cloudformation.aws_dynamodb_table.Photos"
+  },
+  {
+   "attribute": "inline_policy",
+   "from": "cloudformation.aws_iam_role.AddPhotoRole",
+   "kind": "reference",
+   "to": "cloudformation.aws_sfn_state_machine.PrintOrder"
+  },
+  {
+   "attribute": "inline_policy",
+   "from": "cloudformation.aws_iam_role.FollowChangesRole",
+   "kind": "reference",
+   "to": "cloudformation.aws_sns_topic.NewPhotos"
+  },
+  {
+   "attribute": "inline_policy",
+   "from": "cloudformation.aws_iam_role.ListPhotosRole",
+   "kind": "reference",
+   "to": "cloudformation.aws_dynamodb_table.Photos"
+  },
+  {
+   "attribute": "inline_policy",
+   "from": "cloudformation.aws_iam_role.MakeThumbnailRole",
+   "kind": "reference",
+   "to": "cloudformation.aws_dynamodb_table.Photos"
+  },
+  {
+   "attribute": "inline_policy",
+   "from": "cloudformation.aws_iam_role.MakeThumbnailRole",
+   "kind": "reference",
+   "to": "cloudformation.aws_s3_bucket.Thumbnails"
+  },
+  {
+   "attribute": "inline_policy",
+   "from": "cloudformation.aws_iam_role.NightlyReportRole",
+   "kind": "reference",
+   "to": "cloudformation.aws_dynamodb_table.Photos"
+  },
+  {
+   "attribute": "inline_policy",
+   "from": "cloudformation.aws_iam_role.PrintOrderRole",
+   "kind": "reference",
+   "to": "cloudformation.aws_sqs_queue.PrintJobs"
+  },
+  {
+   "attribute": "function_name",
+   "from": "cloudformation.aws_lambda_alias.ListPhotosAliaslive",
+   "kind": "reference",
+   "to": "cloudformation.aws_lambda_function.ListPhotos"
+  },
+  {
+   "attribute": "function_version",
+   "from": "cloudformation.aws_lambda_alias.ListPhotosAliaslive",
+   "kind": "reference",
+   "to": "cloudformation.aws_lambda_version.ListPhotosVersion"
+  },
+  {
+   "attribute": "event_source_arn",
+   "from": "cloudformation.aws_lambda_event_source_mapping.FollowChangesStream",
+   "kind": "reference",
+   "to": "cloudformation.aws_dynamodb_table.Photos"
+  },
+  {
+   "attribute": "function_name",
+   "from": "cloudformation.aws_lambda_event_source_mapping.FollowChangesStream",
+   "kind": "reference",
+   "to": "cloudformation.aws_lambda_function.FollowChanges"
+  },
+  {
+   "attribute": "environment",
+   "from": "cloudformation.aws_lambda_function.AddPhoto",
+   "kind": "reference",
+   "to": "cloudformation.aws_dynamodb_table.Photos"
+  },
+  {
+   "attribute": "role",
+   "from": "cloudformation.aws_lambda_function.AddPhoto",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.AddPhotoRole"
+  },
+  {
+   "attribute": "environment",
+   "from": "cloudformation.aws_lambda_function.FollowChanges",
+   "kind": "reference",
+   "to": "cloudformation.aws_dynamodb_table.Photos"
+  },
+  {
+   "attribute": "role",
+   "from": "cloudformation.aws_lambda_function.FollowChanges",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.FollowChangesRole"
+  },
+  {
+   "attribute": "environment",
+   "from": "cloudformation.aws_lambda_function.ListPhotos",
+   "kind": "reference",
+   "to": "cloudformation.aws_dynamodb_table.Photos"
+  },
+  {
+   "attribute": "role",
+   "from": "cloudformation.aws_lambda_function.ListPhotos",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.ListPhotosRole"
+  },
+  {
+   "attribute": "environment",
+   "from": "cloudformation.aws_lambda_function.MakeThumbnail",
+   "kind": "reference",
+   "to": "cloudformation.aws_dynamodb_table.Photos"
+  },
+  {
+   "attribute": "role",
+   "from": "cloudformation.aws_lambda_function.MakeThumbnail",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.MakeThumbnailRole"
+  },
+  {
+   "attribute": "layers",
+   "from": "cloudformation.aws_lambda_function.MakeThumbnail",
+   "kind": "reference",
+   "to": "cloudformation.aws_lambda_layer_version.ImageTools"
+  },
+  {
+   "attribute": "dead_letter_config",
+   "from": "cloudformation.aws_lambda_function.MakeThumbnail",
+   "kind": "reference",
+   "to": "cloudformation.aws_sqs_queue.FailedUploads"
+  },
+  {
+   "attribute": "environment",
+   "from": "cloudformation.aws_lambda_function.NightlyReport",
+   "kind": "reference",
+   "to": "cloudformation.aws_dynamodb_table.Photos"
+  },
+  {
+   "attribute": "role",
+   "from": "cloudformation.aws_lambda_function.NightlyReport",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.NightlyReportRole"
+  },
+  {
+   "attribute": "function_name",
+   "from": "cloudformation.aws_lambda_provisioned_concurrency_config.ListPhotosAliaslive",
+   "kind": "reference",
+   "to": "cloudformation.aws_lambda_function.ListPhotos"
+  },
+  {
+   "attribute": "function_name",
+   "from": "cloudformation.aws_lambda_version.ListPhotosVersion",
+   "kind": "reference",
+   "to": "cloudformation.aws_lambda_function.ListPhotos"
+  },
+  {
+   "attribute": "notification",
+   "from": "cloudformation.aws_s3_bucket.Uploads",
+   "kind": "reference",
+   "to": "cloudformation.aws_lambda_function.MakeThumbnail"
+  },
+  {
+   "attribute": "role_arn",
+   "from": "cloudformation.aws_sfn_state_machine.PrintOrder",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.PrintOrderRole"
+  }
+ ],
+ "frameworks": [
+  "cloudformation"
+ ],
+ "inventory": {
+  "config_tasks": 0,
+  "files_parsed": 2,
+  "files_skipped": 0,
+  "files_total": 2
+ },
+ "overlaps": [],
+ "resources": [
+  {
+   "address": "cloudformation.aws_apigatewayv2_api.Api",
+   "attributes": {
+    "body": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 30
+     },
+     "reason": "known after apply: cloudformation.aws_lambda_alias.ListPhotosAliaslive; known after apply: cloudformation.aws_lambda_function.AddPhoto",
+     "source": "unknown",
+     "value": "{\"openapi\":\"3.0.1\",\"paths\":{\"/photos\":{\"get\":{\"x-amazon-apigateway-integration\":{\"uri\":\"arn:aws:apigateway:eu-central-1:lambda:path/2015-03-31/functions/${cloudformation.aws_lambda_alias.ListPhotosAliaslive.id}/invocations\",\"type\":\"aws_proxy\",\"httpMethod\":\"POST\"}},\"post\":{\"x-amazon-apigateway-integration\":{\"uri\":\"arn:aws:apigateway:eu-central-1:lambda:path/2015-03-31/functions/${cloudformation.aws_lambda_function.AddPhoto.arn}/invocations\",\"type\":\"aws_proxy\",\"httpMethod\":\"POST\"}}},\"/photos/{id}\":{\"get\":{\"x-amazon-apigateway-integration\":{\"uri\":\"arn:aws:apigateway:eu-central-1:lambda:path/2015-03-31/functions/${cloudformation.aws_lambda_alias.ListPhotosAliaslive.id}/invocations\",\"type\":\"aws_proxy\",\"httpMethod\":\"POST\"}}}}}"
+    },
+    "protocol_type": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 30
+     },
+     "reason": null,
+     "source": "code",
+     "value": "HTTP"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Api",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 30
+   },
+   "type": "aws_apigatewayv2_api"
+  },
+  {
+   "address": "cloudformation.aws_apigatewayv2_stage.ApiStage",
+   "attributes": {
+    "access_log_settings": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 30
+     },
+     "reason": "known after apply: cloudformation.aws_cloudwatch_log_group.ApiLogs",
+     "source": "unknown",
+     "value": [
+      {
+       "destination_arn": "${cloudformation.aws_cloudwatch_log_group.ApiLogs.arn}"
+      }
+     ]
+    },
+    "api_id": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 30
+     },
+     "reason": "known after apply: cloudformation.aws_apigatewayv2_api.Api",
+     "source": "unknown",
+     "value": "${cloudformation.aws_apigatewayv2_api.Api.id}"
+    },
+    "auto_deploy": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 30
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "name": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 30
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "live"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ApiStage",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 30
+   },
+   "type": "aws_apigatewayv2_stage"
+  },
+  {
+   "address": "cloudformation.aws_cloudwatch_event_rule.NightlyReportNight",
+   "attributes": {
+    "schedule_expression": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 118
+     },
+     "reason": null,
+     "source": "code",
+     "value": "cron(0 2 * * ? *)"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "NightlyReportNight",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 118
+   },
+   "type": "aws_cloudwatch_event_rule"
+  },
+  {
+   "address": "cloudformation.aws_cloudwatch_event_target.NightlyReportNight[0]",
+   "attributes": {
+    "arn": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 118
+     },
+     "reason": "known after apply: cloudformation.aws_lambda_function.NightlyReport",
+     "source": "unknown",
+     "value": "${cloudformation.aws_lambda_function.NightlyReport.arn}"
+    },
+    "rule": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 118
+     },
+     "reason": "known after apply: cloudformation.aws_cloudwatch_event_rule.NightlyReportNight",
+     "source": "unknown",
+     "value": null
+    },
+    "target_id": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 118
+     },
+     "reason": null,
+     "source": "code",
+     "value": "NightlyReportNightTarget"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "NightlyReportNight",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 118
+   },
+   "type": "aws_cloudwatch_event_target"
+  },
+  {
+   "address": "cloudformation.aws_cloudwatch_log_group.ApiLogs",
+   "attributes": {
+    "retention_in_days": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 45
+     },
+     "reason": null,
+     "source": "variable",
+     "value": 30
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ApiLogs",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 45
+   },
+   "type": "aws_cloudwatch_log_group"
+  },
+  {
+   "address": "cloudformation.aws_cognito_user_pool.Users",
+   "attributes": {
+    "policies": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 48
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {}
+     ]
+    },
+    "username_attributes": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 48
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "email"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Users",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 48
+   },
+   "type": "aws_cognito_user_pool"
+  },
+  {
+   "address": "cloudformation.aws_dynamodb_table.Photos",
+   "attributes": {
+    "attribute_definitions": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 149
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "attribute_name": "owner",
+       "attribute_type": "S"
+      },
+      {
+       "attribute_name": "taken",
+       "attribute_type": "S"
+      }
+     ]
+    },
+    "billing_mode": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 149
+     },
+     "reason": null,
+     "source": "code",
+     "value": "PAY_PER_REQUEST"
+    },
+    "key_schema": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 149
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "attribute_name": "owner",
+       "key_type": "HASH"
+      },
+      {
+       "attribute_name": "taken",
+       "key_type": "RANGE"
+      }
+     ]
+    },
+    "stream_enabled": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 149
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "stream_view_type": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 149
+     },
+     "reason": null,
+     "source": "code",
+     "value": "NEW_AND_OLD_IMAGES"
+    },
+    "time_to_live_specification": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 149
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "attribute_name": "expires",
+       "enabled": true
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Photos",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 149
+   },
+   "type": "aws_dynamodb_table"
+  },
+  {
+   "address": "cloudformation.aws_iam_role.AddPhotoRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 69
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":[\"lambda.amazonaws.com\"]},\"Action\":[\"sts:AssumeRole\"]}]}"
+    },
+    "inline_policy": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 69
+     },
+     "reason": "known after apply: cloudformation.aws_dynamodb_table.Photos; known after apply: cloudformation.aws_sfn_state_machine.PrintOrder; known after apply: the account id",
+     "source": "unknown",
+     "value": [
+      {
+       "name": "AddPhotoRolePolicy0",
+       "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"dynamodb:GetItem\",\"dynamodb:DeleteItem\",\"dynamodb:PutItem\",\"dynamodb:Scan\",\"dynamodb:Query\",\"dynamodb:UpdateItem\",\"dynamodb:BatchWriteItem\",\"dynamodb:BatchGetItem\",\"dynamodb:DescribeTable\",\"dynamodb:ConditionCheckItem\"],\"Resource\":[\"arn:aws:dynamodb:eu-central-1:${aws.account_id}:table/${cloudformation.aws_dynamodb_table.Photos.id}\",\"arn:aws:dynamodb:eu-central-1:${aws.account_id}:table/${cloudformation.aws_dynamodb_table.Photos.id}/index/*\"]}]}"
+      },
+      {
+       "name": "AddPhotoRolePolicy1",
+       "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"s3:GetObject\",\"s3:ListBucket\",\"s3:GetBucketLocation\",\"s3:GetObjectVersion\",\"s3:PutObject\",\"s3:PutObjectAcl\",\"s3:GetLifecycleConfiguration\",\"s3:PutLifecycleConfiguration\",\"s3:DeleteObject\"],\"Resource\":[\"arn:aws:s3:::photos-uploads\",\"arn:aws:s3:::photos-uploads/*\"]}]}"
+      },
+      {
+       "name": "AddPhotoRolePolicy2",
+       "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"states:StartExecution\"],\"Resource\":[\"arn:aws:states:eu-central-1:${aws.account_id}:stateMachine:${cloudformation.aws_sfn_state_machine.PrintOrder.name}\"]}]}"
+      }
+     ]
+    },
+    "managed_policy_arns": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 69
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
+      "arn:aws:iam::aws:policy/AWSXrayWriteOnlyAccess"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "AddPhotoRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 69
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cloudformation.aws_iam_role.FollowChangesRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 104
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":[\"lambda.amazonaws.com\"]},\"Action\":[\"sts:AssumeRole\"]}]}"
+    },
+    "inline_policy": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 104
+     },
+     "reason": "known after apply: cloudformation.aws_sns_topic.NewPhotos; known after apply: the account id",
+     "source": "unknown",
+     "value": [
+      {
+       "name": "FollowChangesRolePolicy0",
+       "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"sns:Publish\"],\"Resource\":[\"arn:aws:sns:eu-central-1:${aws.account_id}:${cloudformation.aws_sns_topic.NewPhotos.topic_name}\"]}]}"
+      }
+     ]
+    },
+    "managed_policy_arns": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 104
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
+      "arn:aws:iam::aws:policy/AWSXrayWriteOnlyAccess"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "FollowChangesRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 104
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cloudformation.aws_iam_role.ListPhotosRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":[\"lambda.amazonaws.com\"]},\"Action\":[\"sts:AssumeRole\"]}]}"
+    },
+    "inline_policy": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": "known after apply: cloudformation.aws_dynamodb_table.Photos; known after apply: the account id",
+     "source": "unknown",
+     "value": [
+      {
+       "name": "ListPhotosRolePolicy0",
+       "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"dynamodb:GetItem\",\"dynamodb:Scan\",\"dynamodb:Query\",\"dynamodb:BatchGetItem\",\"dynamodb:DescribeTable\"],\"Resource\":[\"arn:aws:dynamodb:eu-central-1:${aws.account_id}:table/${cloudformation.aws_dynamodb_table.Photos.id}\",\"arn:aws:dynamodb:eu-central-1:${aws.account_id}:table/${cloudformation.aws_dynamodb_table.Photos.id}/index/*\"]}]}"
+      }
+     ]
+    },
+    "managed_policy_arns": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
+      "arn:aws:iam::aws:policy/AWSXrayWriteOnlyAccess"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ListPhotosRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 57
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cloudformation.aws_iam_role.MakeThumbnailRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 82
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":[\"lambda.amazonaws.com\"]},\"Action\":[\"sts:AssumeRole\"]}]}"
+    },
+    "inline_policy": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 82
+     },
+     "reason": "known after apply: cloudformation.aws_dynamodb_table.Photos; known after apply: cloudformation.aws_s3_bucket.Thumbnails; known after apply: the account id",
+     "source": "unknown",
+     "value": [
+      {
+       "name": "MakeThumbnailRolePolicy0",
+       "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"s3:GetObject\",\"s3:ListBucket\",\"s3:GetBucketLocation\",\"s3:GetObjectVersion\",\"s3:GetLifecycleConfiguration\"],\"Resource\":[\"arn:aws:s3:::photos-uploads\",\"arn:aws:s3:::photos-uploads/*\"]}]}"
+      },
+      {
+       "name": "MakeThumbnailRolePolicy1",
+       "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"s3:PutObject\",\"s3:PutObjectAcl\",\"s3:PutLifecycleConfiguration\"],\"Resource\":[\"arn:aws:s3:::${cloudformation.aws_s3_bucket.Thumbnails.id}\",\"arn:aws:s3:::${cloudformation.aws_s3_bucket.Thumbnails.id}/*\"]}]}"
+      },
+      {
+       "name": "MakeThumbnailRolePolicy2",
+       "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"dynamodb:PutItem\",\"dynamodb:UpdateItem\",\"dynamodb:BatchWriteItem\"],\"Resource\":[\"arn:aws:dynamodb:eu-central-1:${aws.account_id}:table/${cloudformation.aws_dynamodb_table.Photos.id}\",\"arn:aws:dynamodb:eu-central-1:${aws.account_id}:table/${cloudformation.aws_dynamodb_table.Photos.id}/index/*\"]}]}"
+      }
+     ]
+    },
+    "managed_policy_arns": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 82
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
+      "arn:aws:iam::aws:policy/AWSXrayWriteOnlyAccess"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "MakeThumbnailRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 82
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cloudformation.aws_iam_role.NightlyReportRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 118
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":[\"lambda.amazonaws.com\"]},\"Action\":[\"sts:AssumeRole\"]}]}"
+    },
+    "inline_policy": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 118
+     },
+     "reason": "known after apply: cloudformation.aws_dynamodb_table.Photos; known after apply: the account id",
+     "source": "unknown",
+     "value": [
+      {
+       "name": "NightlyReportRolePolicy0",
+       "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"dynamodb:GetItem\",\"dynamodb:Scan\",\"dynamodb:Query\",\"dynamodb:BatchGetItem\",\"dynamodb:DescribeTable\"],\"Resource\":[\"arn:aws:dynamodb:eu-central-1:${aws.account_id}:table/${cloudformation.aws_dynamodb_table.Photos.id}\",\"arn:aws:dynamodb:eu-central-1:${aws.account_id}:table/${cloudformation.aws_dynamodb_table.Photos.id}/index/*\"]}]}"
+      }
+     ]
+    },
+    "managed_policy_arns": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 118
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
+      "arn:aws:iam::aws:policy/AWSXrayWriteOnlyAccess"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "NightlyReportRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 118
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cloudformation.aws_iam_role.PrintOrderRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 137
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":[\"states.amazonaws.com\"]},\"Action\":[\"sts:AssumeRole\"]}]}"
+    },
+    "inline_policy": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 137
+     },
+     "reason": "known after apply: cloudformation.aws_sqs_queue.PrintJobs; known after apply: the account id",
+     "source": "unknown",
+     "value": [
+      {
+       "name": "PrintOrderRolePolicy0",
+       "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"sqs:SendMessage*\"],\"Resource\":[\"arn:aws:sqs:eu-central-1:${aws.account_id}:${cloudformation.aws_sqs_queue.PrintJobs.queue_name}\"]}]}"
+      }
+     ]
+    },
+    "managed_policy_arns": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 137
+     },
+     "reason": null,
+     "source": "code",
+     "value": []
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "PrintOrderRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 137
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cloudformation.aws_lambda_alias.ListPhotosAliaslive",
+   "attributes": {
+    "function_name": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": "known after apply: cloudformation.aws_lambda_function.ListPhotos",
+     "source": "unknown",
+     "value": "${cloudformation.aws_lambda_function.ListPhotos.id}"
+    },
+    "function_version": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": "known after apply: cloudformation.aws_lambda_version.ListPhotosVersion",
+     "source": "unknown",
+     "value": "${cloudformation.aws_lambda_version.ListPhotosVersion.version}"
+    },
+    "name": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": null,
+     "source": "code",
+     "value": "live"
+    },
+    "provisioned_concurrency_config": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "provisioned_concurrent_executions": 5
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ListPhotosAliaslive",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 57
+   },
+   "type": "aws_lambda_alias"
+  },
+  {
+   "address": "cloudformation.aws_lambda_event_source_mapping.FollowChangesStream",
+   "attributes": {
+    "batch_size": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 104
+     },
+     "reason": null,
+     "source": "code",
+     "value": 100
+    },
+    "event_source_arn": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 104
+     },
+     "reason": "known after apply: cloudformation.aws_dynamodb_table.Photos",
+     "source": "unknown",
+     "value": "${cloudformation.aws_dynamodb_table.Photos.stream_arn}"
+    },
+    "function_name": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 104
+     },
+     "reason": "known after apply: cloudformation.aws_lambda_function.FollowChanges",
+     "source": "unknown",
+     "value": "${cloudformation.aws_lambda_function.FollowChanges.arn}"
+    },
+    "maximum_retry_attempts": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 104
+     },
+     "reason": null,
+     "source": "code",
+     "value": 3
+    },
+    "starting_position": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 104
+     },
+     "reason": null,
+     "source": "code",
+     "value": "TRIM_HORIZON"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "FollowChangesStream",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 104
+   },
+   "type": "aws_lambda_event_source_mapping"
+  },
+  {
+   "address": "cloudformation.aws_lambda_function.AddPhoto",
+   "attributes": {
+    "architectures": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 69
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arm64"
+     ]
+    },
+    "environment": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 69
+     },
+     "reason": "known after apply: cloudformation.aws_dynamodb_table.Photos",
+     "source": "unknown",
+     "value": [
+      {
+       "variables": {
+        "BUCKET": "photos-uploads",
+        "STAGE": "live",
+        "TABLE_NAME": "${cloudformation.aws_dynamodb_table.Photos.id}"
+       }
+      }
+     ]
+    },
+    "handler": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 69
+     },
+     "reason": null,
+     "source": "code",
+     "value": "app.handler"
+    },
+    "memory_size": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 69
+     },
+     "reason": null,
+     "source": "code",
+     "value": 512
+    },
+    "role": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 69
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.AddPhotoRole",
+     "source": "unknown",
+     "value": "${cloudformation.aws_iam_role.AddPhotoRole.arn}"
+    },
+    "runtime": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 69
+     },
+     "reason": null,
+     "source": "code",
+     "value": "python3.13"
+    },
+    "timeout": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 69
+     },
+     "reason": null,
+     "source": "code",
+     "value": 15
+    },
+    "tracing_config": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 69
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "mode": "Active"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "AddPhoto",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 69
+   },
+   "type": "aws_lambda_function"
+  },
+  {
+   "address": "cloudformation.aws_lambda_function.FollowChanges",
+   "attributes": {
+    "architectures": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 104
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arm64"
+     ]
+    },
+    "environment": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 104
+     },
+     "reason": "known after apply: cloudformation.aws_dynamodb_table.Photos",
+     "source": "unknown",
+     "value": [
+      {
+       "variables": {
+        "STAGE": "live",
+        "TABLE_NAME": "${cloudformation.aws_dynamodb_table.Photos.id}"
+       }
+      }
+     ]
+    },
+    "handler": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 104
+     },
+     "reason": null,
+     "source": "code",
+     "value": "app.handler"
+    },
+    "memory_size": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 104
+     },
+     "reason": null,
+     "source": "code",
+     "value": 512
+    },
+    "role": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 104
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.FollowChangesRole",
+     "source": "unknown",
+     "value": "${cloudformation.aws_iam_role.FollowChangesRole.arn}"
+    },
+    "runtime": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 104
+     },
+     "reason": null,
+     "source": "code",
+     "value": "python3.13"
+    },
+    "timeout": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 104
+     },
+     "reason": null,
+     "source": "code",
+     "value": 15
+    },
+    "tracing_config": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 104
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "mode": "Active"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "FollowChanges",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 104
+   },
+   "type": "aws_lambda_function"
+  },
+  {
+   "address": "cloudformation.aws_lambda_function.ListPhotos",
+   "attributes": {
+    "architectures": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arm64"
+     ]
+    },
+    "environment": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": "known after apply: cloudformation.aws_dynamodb_table.Photos",
+     "source": "unknown",
+     "value": [
+      {
+       "variables": {
+        "STAGE": "live",
+        "TABLE_NAME": "${cloudformation.aws_dynamodb_table.Photos.id}"
+       }
+      }
+     ]
+    },
+    "handler": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": null,
+     "source": "code",
+     "value": "app.handler"
+    },
+    "memory_size": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": null,
+     "source": "code",
+     "value": 512
+    },
+    "role": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.ListPhotosRole",
+     "source": "unknown",
+     "value": "${cloudformation.aws_iam_role.ListPhotosRole.arn}"
+    },
+    "runtime": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": null,
+     "source": "code",
+     "value": "python3.13"
+    },
+    "timeout": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": null,
+     "source": "code",
+     "value": 15
+    },
+    "tracing_config": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "mode": "Active"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ListPhotos",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 57
+   },
+   "type": "aws_lambda_function"
+  },
+  {
+   "address": "cloudformation.aws_lambda_function.MakeThumbnail",
+   "attributes": {
+    "architectures": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 82
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arm64"
+     ]
+    },
+    "dead_letter_config": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 82
+     },
+     "reason": "known after apply: cloudformation.aws_sqs_queue.FailedUploads",
+     "source": "unknown",
+     "value": [
+      {
+       "target_arn": "${cloudformation.aws_sqs_queue.FailedUploads.arn}"
+      }
+     ]
+    },
+    "environment": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 82
+     },
+     "reason": "known after apply: cloudformation.aws_dynamodb_table.Photos",
+     "source": "unknown",
+     "value": [
+      {
+       "variables": {
+        "STAGE": "live",
+        "TABLE_NAME": "${cloudformation.aws_dynamodb_table.Photos.id}"
+       }
+      }
+     ]
+    },
+    "ephemeral_storage": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 82
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "size": 2048
+      }
+     ]
+    },
+    "handler": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 82
+     },
+     "reason": null,
+     "source": "code",
+     "value": "app.handler"
+    },
+    "layers": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 82
+     },
+     "reason": "known after apply: cloudformation.aws_lambda_layer_version.ImageTools",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.aws_lambda_layer_version.ImageTools.id}"
+     ]
+    },
+    "memory_size": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 82
+     },
+     "reason": null,
+     "source": "code",
+     "value": 2048
+    },
+    "reserved_concurrent_executions": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 82
+     },
+     "reason": null,
+     "source": "code",
+     "value": 20
+    },
+    "role": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 82
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.MakeThumbnailRole",
+     "source": "unknown",
+     "value": "${cloudformation.aws_iam_role.MakeThumbnailRole.arn}"
+    },
+    "runtime": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 82
+     },
+     "reason": null,
+     "source": "code",
+     "value": "python3.13"
+    },
+    "timeout": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 82
+     },
+     "reason": null,
+     "source": "code",
+     "value": 60
+    },
+    "tracing_config": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 82
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "mode": "Active"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "MakeThumbnail",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 82
+   },
+   "type": "aws_lambda_function"
+  },
+  {
+   "address": "cloudformation.aws_lambda_function.NightlyReport",
+   "attributes": {
+    "architectures": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 118
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arm64"
+     ]
+    },
+    "environment": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 118
+     },
+     "reason": "known after apply: cloudformation.aws_dynamodb_table.Photos",
+     "source": "unknown",
+     "value": [
+      {
+       "variables": {
+        "STAGE": "live",
+        "TABLE_NAME": "${cloudformation.aws_dynamodb_table.Photos.id}"
+       }
+      }
+     ]
+    },
+    "handler": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 118
+     },
+     "reason": null,
+     "source": "code",
+     "value": "index.handler"
+    },
+    "memory_size": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 118
+     },
+     "reason": null,
+     "source": "code",
+     "value": 512
+    },
+    "role": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 118
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.NightlyReportRole",
+     "source": "unknown",
+     "value": "${cloudformation.aws_iam_role.NightlyReportRole.arn}"
+    },
+    "runtime": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 118
+     },
+     "reason": null,
+     "source": "code",
+     "value": "python3.13"
+    },
+    "timeout": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 118
+     },
+     "reason": null,
+     "source": "code",
+     "value": 600
+    },
+    "tracing_config": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 118
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "mode": "Active"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "NightlyReport",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 118
+   },
+   "type": "aws_lambda_function"
+  },
+  {
+   "address": "cloudformation.aws_lambda_layer_version.ImageTools",
+   "attributes": {
+    "compatible_runtimes": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 130
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "python3.13"
+     ]
+    },
+    "content": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 130
+     },
+     "reason": null,
+     "source": "code",
+     "value": "layers/images/"
+    },
+    "layer_name": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 130
+     },
+     "reason": null,
+     "source": "code",
+     "value": "ImageTools"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ImageTools",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 130
+   },
+   "type": "aws_lambda_layer_version"
+  },
+  {
+   "address": "cloudformation.aws_lambda_provisioned_concurrency_config.ListPhotosAliaslive",
+   "attributes": {
+    "function_name": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": "known after apply: cloudformation.aws_lambda_function.ListPhotos",
+     "source": "unknown",
+     "value": "${cloudformation.aws_lambda_function.ListPhotos.id}"
+    },
+    "provisioned_concurrent_executions": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": null,
+     "source": "code",
+     "value": 5
+    },
+    "qualifier": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": null,
+     "source": "code",
+     "value": "live"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ListPhotosAliaslive",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 57
+   },
+   "type": "aws_lambda_provisioned_concurrency_config"
+  },
+  {
+   "address": "cloudformation.aws_lambda_version.ListPhotosVersion",
+   "attributes": {
+    "function_name": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 57
+     },
+     "reason": "known after apply: cloudformation.aws_lambda_function.ListPhotos",
+     "source": "unknown",
+     "value": "${cloudformation.aws_lambda_function.ListPhotos.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ListPhotosVersion",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 57
+   },
+   "type": "aws_lambda_version"
+  },
+  {
+   "address": "cloudformation.aws_s3_bucket.Thumbnails",
+   "attributes": {},
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Thumbnails",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 162
+   },
+   "type": "aws_s3_bucket"
+  },
+  {
+   "address": "cloudformation.aws_s3_bucket.Uploads",
+   "attributes": {
+    "bucket": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 159
+     },
+     "reason": null,
+     "source": "code",
+     "value": "photos-uploads"
+    },
+    "notification": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 159
+     },
+     "reason": "known after apply: cloudformation.aws_lambda_function.MakeThumbnail",
+     "source": "unknown",
+     "value": [
+      {
+       "lambda_function": [
+        {
+         "events": [
+          "s3:ObjectCreated:*"
+         ],
+         "lambda_function_arn": "${cloudformation.aws_lambda_function.MakeThumbnail.arn}"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Uploads",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 159
+   },
+   "type": "aws_s3_bucket"
+  },
+  {
+   "address": "cloudformation.aws_sfn_state_machine.PrintOrder",
+   "attributes": {
+    "definition": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 137
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"StartAt\":\"Charge\",\"States\":{\"Charge\":{\"Type\":\"Task\",\"Resource\":\"arn:aws:states:::sqs:sendMessage\",\"Next\":\"Wait\"},\"Wait\":{\"Type\":\"Wait\",\"Seconds\":3600,\"Next\":\"Done\"},\"Done\":{\"Type\":\"Succeed\"}}}"
+    },
+    "role_arn": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 137
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.PrintOrderRole",
+     "source": "unknown",
+     "value": "${cloudformation.aws_iam_role.PrintOrderRole.arn}"
+    },
+    "type": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 137
+     },
+     "reason": null,
+     "source": "code",
+     "value": "STANDARD"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "PrintOrder",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 137
+   },
+   "type": "aws_sfn_state_machine"
+  },
+  {
+   "address": "cloudformation.aws_sns_topic.NewPhotos",
+   "attributes": {},
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "NewPhotos",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 163
+   },
+   "type": "aws_sns_topic"
+  },
+  {
+   "address": "cloudformation.aws_sqs_queue.FailedUploads",
+   "attributes": {},
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "FailedUploads",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 165
+   },
+   "type": "aws_sqs_queue"
+  },
+  {
+   "address": "cloudformation.aws_sqs_queue.PrintJobs",
+   "attributes": {},
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "PrintJobs",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "samconfig.toml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "eu-central-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "template.yaml",
+    "line": 164
+   },
+   "type": "aws_sqs_queue"
+  }
+ ],
+ "schema_version": "1.1",
+ "stack_kind": "cloudformation",
+ "tool_version": "test",
+ "unknowns": [],
+ "warnings": []
+}

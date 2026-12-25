@@ -66,8 +66,9 @@ def _tags_match(resource: Resource, wanted: Mapping[str, str]) -> bool:
     if not wanted:
         return True
     tags = resource.attributes.get("tags")
-    if tags is None or tags.is_unknown or not isinstance(tags.value, dict):
+    if tags is None or not isinstance(tags.value, dict):
         return False
+    # One tag built from a value known only once deployed leaves the others readable.
     return all(tags.value.get(key) == value for key, value in wanted.items())
 
 

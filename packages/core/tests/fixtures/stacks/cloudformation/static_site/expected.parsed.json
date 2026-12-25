@@ -1,0 +1,1089 @@
+{
+ "created_at": "2026-12-01T00:00:00Z",
+ "deployments": [],
+ "edges": [
+  {
+   "attribute": "domain_validation_options",
+   "from": "cloudformation.aws_acm_certificate.Certificate",
+   "kind": "reference",
+   "to": "cloudformation.aws_route53_zone.Zone"
+  },
+  {
+   "attribute": "viewer_certificate",
+   "from": "cloudformation.aws_cloudfront_distribution.Cdn",
+   "kind": "reference",
+   "to": "cloudformation.aws_acm_certificate.Certificate"
+  },
+  {
+   "attribute": "default_cache_behavior",
+   "from": "cloudformation.aws_cloudfront_distribution.Cdn",
+   "kind": "reference",
+   "to": "cloudformation.aws_cloudfront_function.AddIndex"
+  },
+  {
+   "attribute": "origin",
+   "from": "cloudformation.aws_cloudfront_distribution.Cdn",
+   "kind": "reference",
+   "to": "cloudformation.aws_cloudfront_origin_access_control.OriginAccess"
+  },
+  {
+   "attribute": "origin",
+   "from": "cloudformation.aws_cloudfront_distribution.Cdn",
+   "kind": "reference",
+   "to": "cloudformation.aws_s3_bucket.Content"
+  },
+  {
+   "attribute": "logging_config",
+   "from": "cloudformation.aws_cloudfront_distribution.Cdn",
+   "kind": "reference",
+   "to": "cloudformation.aws_s3_bucket.Logs"
+  },
+  {
+   "attribute": "alias",
+   "from": "cloudformation.aws_route53_record.Records[0]",
+   "kind": "reference",
+   "to": "cloudformation.aws_cloudfront_distribution.Cdn"
+  },
+  {
+   "attribute": "zone_id",
+   "from": "cloudformation.aws_route53_record.Records[0]",
+   "kind": "reference",
+   "to": "cloudformation.aws_route53_zone.Zone"
+  },
+  {
+   "attribute": "alias",
+   "from": "cloudformation.aws_route53_record.Records[1]",
+   "kind": "reference",
+   "to": "cloudformation.aws_cloudfront_distribution.Cdn"
+  },
+  {
+   "attribute": "zone_id",
+   "from": "cloudformation.aws_route53_record.Records[1]",
+   "kind": "reference",
+   "to": "cloudformation.aws_route53_zone.Zone"
+  },
+  {
+   "attribute": "zone_id",
+   "from": "cloudformation.aws_route53_record.Records[2]",
+   "kind": "reference",
+   "to": "cloudformation.aws_route53_zone.Zone"
+  },
+  {
+   "attribute": "policy",
+   "from": "cloudformation.aws_s3_bucket_policy.ContentPolicy",
+   "kind": "reference",
+   "to": "cloudformation.aws_cloudfront_distribution.Cdn"
+  },
+  {
+   "attribute": "bucket",
+   "from": "cloudformation.aws_s3_bucket_policy.ContentPolicy",
+   "kind": "reference",
+   "to": "cloudformation.aws_s3_bucket.Content"
+  },
+  {
+   "attribute": "policy",
+   "from": "cloudformation.aws_s3_bucket_policy.ContentPolicy",
+   "kind": "reference",
+   "to": "cloudformation.aws_s3_bucket.Content"
+  }
+ ],
+ "frameworks": [
+  "cloudformation"
+ ],
+ "inventory": {
+  "config_tasks": 0,
+  "files_parsed": 2,
+  "files_skipped": 0,
+  "files_total": 2
+ },
+ "overlaps": [],
+ "resources": [
+  {
+   "address": "cloudformation.aws_acm_certificate.Certificate",
+   "attributes": {
+    "domain_name": {
+     "origin": {
+      "file": "site.template",
+      "line": 18
+     },
+     "reason": null,
+     "source": "default",
+     "value": "www.example.org"
+    },
+    "domain_validation_options": {
+     "origin": {
+      "file": "site.template",
+      "line": 18
+     },
+     "reason": "known after apply: cloudformation.aws_route53_zone.Zone",
+     "source": "unknown",
+     "value": [
+      {
+       "domain_name": "www.example.org",
+       "hosted_zone_id": "${cloudformation.aws_route53_zone.Zone.id}"
+      }
+     ]
+    },
+    "subject_alternative_names": {
+     "origin": {
+      "file": "site.template",
+      "line": 18
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "example.org"
+     ]
+    },
+    "validation_method": {
+     "origin": {
+      "file": "site.template",
+      "line": 18
+     },
+     "reason": null,
+     "source": "code",
+     "value": "DNS"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Certificate",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "site.parameters.yaml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-east-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "site.template",
+    "line": 18
+   },
+   "type": "aws_acm_certificate"
+  },
+  {
+   "address": "cloudformation.aws_cloudfront_distribution.Cdn",
+   "attributes": {
+    "aliases": {
+     "origin": {
+      "file": "site.template",
+      "line": 85
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "www.example.org",
+      "example.org"
+     ]
+    },
+    "default_cache_behavior": {
+     "origin": {
+      "file": "site.template",
+      "line": 85
+     },
+     "reason": "known after apply: cloudformation.aws_cloudfront_function.AddIndex",
+     "source": "unknown",
+     "value": [
+      {
+       "cache_policy_id": "658327ea-f89d-4fab-a63d-7e88639e58f6",
+       "function_association": [
+        {
+         "event_type": "viewer-request",
+         "function_arn": "${cloudformation.aws_cloudfront_function.AddIndex.function_metadata_function_arn}"
+        }
+       ],
+       "target_origin_id": "content",
+       "viewer_protocol_policy": "redirect-to-https"
+      }
+     ]
+    },
+    "enabled": {
+     "origin": {
+      "file": "site.template",
+      "line": 85
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "http_version": {
+     "origin": {
+      "file": "site.template",
+      "line": 85
+     },
+     "reason": null,
+     "source": "code",
+     "value": "http2and3"
+    },
+    "logging_config": {
+     "origin": {
+      "file": "site.template",
+      "line": 85
+     },
+     "reason": "known after apply: cloudformation.aws_s3_bucket.Logs",
+     "source": "unknown",
+     "value": [
+      {
+       "bucket": "${cloudformation.aws_s3_bucket.Logs.domain_name}",
+       "prefix": "cdn/"
+      }
+     ]
+    },
+    "origin": {
+     "origin": {
+      "file": "site.template",
+      "line": 85
+     },
+     "reason": "known after apply: cloudformation.aws_cloudfront_origin_access_control.OriginAccess; known after apply: cloudformation.aws_s3_bucket.Content",
+     "source": "unknown",
+     "value": [
+      {
+       "domain_name": "${cloudformation.aws_s3_bucket.Content.regional_domain_name}",
+       "origin_access_control_id": "${cloudformation.aws_cloudfront_origin_access_control.OriginAccess.id}",
+       "origin_id": "content",
+       "s3_origin_config": [
+        {
+         "origin_access_identity": ""
+        }
+       ]
+      }
+     ]
+    },
+    "price_class": {
+     "origin": {
+      "file": "site.template",
+      "line": 85
+     },
+     "reason": null,
+     "source": "code",
+     "value": "PriceClass_100"
+    },
+    "viewer_certificate": {
+     "origin": {
+      "file": "site.template",
+      "line": 85
+     },
+     "reason": "known after apply: cloudformation.aws_acm_certificate.Certificate",
+     "source": "unknown",
+     "value": [
+      {
+       "acm_certificate_arn": "${cloudformation.aws_acm_certificate.Certificate.id}",
+       "ssl_support_method": "sni-only"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Cdn",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "site.parameters.yaml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-east-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "site.template",
+    "line": 85
+   },
+   "type": "aws_cloudfront_distribution"
+  },
+  {
+   "address": "cloudformation.aws_cloudfront_function.AddIndex",
+   "attributes": {
+    "auto_publish": {
+     "origin": {
+      "file": "site.template",
+      "line": 59
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "function_code": {
+     "origin": {
+      "file": "site.template",
+      "line": 59
+     },
+     "reason": null,
+     "source": "code",
+     "value": "function handler(event) {\n  var request = event.request;\n  if (request.uri.endsWith(\"/\")) { request.uri += \"index.html\"; }\n  return request;\n}\n"
+    },
+    "function_config": {
+     "origin": {
+      "file": "site.template",
+      "line": 59
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "comment": "Serve index.html for a folder",
+       "runtime": "cloudfront-js-2.0"
+      }
+     ]
+    },
+    "name": {
+     "origin": {
+      "file": "site.template",
+      "line": 59
+     },
+     "reason": null,
+     "source": "code",
+     "value": "add-index"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "AddIndex",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "site.parameters.yaml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-east-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "site.template",
+    "line": 59
+   },
+   "type": "aws_cloudfront_function"
+  },
+  {
+   "address": "cloudformation.aws_cloudfront_origin_access_control.OriginAccess",
+   "attributes": {
+    "name": {
+     "origin": {
+      "file": "site.template",
+      "line": 51
+     },
+     "reason": "known after apply: the stack name",
+     "source": "unknown",
+     "value": "${aws.stack_name}-content"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "OriginAccess",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "site.parameters.yaml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-east-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "site.template",
+    "line": 51
+   },
+   "type": "aws_cloudfront_origin_access_control"
+  },
+  {
+   "address": "cloudformation.aws_route53_health_check.UpCheck",
+   "attributes": {
+    "fqdn": {
+     "origin": {
+      "file": "site.template",
+      "line": 121
+     },
+     "reason": null,
+     "source": "code",
+     "value": "www.example.org"
+    },
+    "request_interval": {
+     "origin": {
+      "file": "site.template",
+      "line": 121
+     },
+     "reason": null,
+     "source": "code",
+     "value": 30
+    },
+    "type": {
+     "origin": {
+      "file": "site.template",
+      "line": 121
+     },
+     "reason": null,
+     "source": "code",
+     "value": "HTTPS"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "UpCheck",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "site.parameters.yaml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-east-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "site.template",
+    "line": 121
+   },
+   "type": "aws_route53_health_check"
+  },
+  {
+   "address": "cloudformation.aws_route53_record.Records[0]",
+   "attributes": {
+    "alias": {
+     "origin": {
+      "file": "site.template",
+      "line": 113
+     },
+     "reason": "known after apply: cloudformation.aws_cloudfront_distribution.Cdn",
+     "source": "unknown",
+     "value": [
+      {
+       "name": "${cloudformation.aws_cloudfront_distribution.Cdn.domain_name}",
+       "zone_id": "Z2FDTNDATAQYW2"
+      }
+     ]
+    },
+    "name": {
+     "origin": {
+      "file": "site.template",
+      "line": 113
+     },
+     "reason": null,
+     "source": "code",
+     "value": "www.example.org"
+    },
+    "type": {
+     "origin": {
+      "file": "site.template",
+      "line": 113
+     },
+     "reason": null,
+     "source": "code",
+     "value": "A"
+    },
+    "zone_id": {
+     "origin": {
+      "file": "site.template",
+      "line": 113
+     },
+     "reason": "known after apply: cloudformation.aws_route53_zone.Zone",
+     "source": "unknown",
+     "value": "${cloudformation.aws_route53_zone.Zone.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Records[0]",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "site.parameters.yaml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-east-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "site.template",
+    "line": 113
+   },
+   "type": "aws_route53_record"
+  },
+  {
+   "address": "cloudformation.aws_route53_record.Records[1]",
+   "attributes": {
+    "alias": {
+     "origin": {
+      "file": "site.template",
+      "line": 113
+     },
+     "reason": "known after apply: cloudformation.aws_cloudfront_distribution.Cdn",
+     "source": "unknown",
+     "value": [
+      {
+       "name": "${cloudformation.aws_cloudfront_distribution.Cdn.domain_name}",
+       "zone_id": "Z2FDTNDATAQYW2"
+      }
+     ]
+    },
+    "name": {
+     "origin": {
+      "file": "site.template",
+      "line": 113
+     },
+     "reason": null,
+     "source": "code",
+     "value": "www.example.org"
+    },
+    "type": {
+     "origin": {
+      "file": "site.template",
+      "line": 113
+     },
+     "reason": null,
+     "source": "code",
+     "value": "AAAA"
+    },
+    "zone_id": {
+     "origin": {
+      "file": "site.template",
+      "line": 113
+     },
+     "reason": "known after apply: cloudformation.aws_route53_zone.Zone",
+     "source": "unknown",
+     "value": "${cloudformation.aws_route53_zone.Zone.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Records[1]",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "site.parameters.yaml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-east-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "site.template",
+    "line": 113
+   },
+   "type": "aws_route53_record"
+  },
+  {
+   "address": "cloudformation.aws_route53_record.Records[2]",
+   "attributes": {
+    "name": {
+     "origin": {
+      "file": "site.template",
+      "line": 113
+     },
+     "reason": null,
+     "source": "code",
+     "value": "example.org"
+    },
+    "records": {
+     "origin": {
+      "file": "site.template",
+      "line": 113
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "10 mail.example.org"
+     ]
+    },
+    "ttl": {
+     "origin": {
+      "file": "site.template",
+      "line": 113
+     },
+     "reason": null,
+     "source": "code",
+     "value": 3600
+    },
+    "type": {
+     "origin": {
+      "file": "site.template",
+      "line": 113
+     },
+     "reason": null,
+     "source": "code",
+     "value": "MX"
+    },
+    "zone_id": {
+     "origin": {
+      "file": "site.template",
+      "line": 113
+     },
+     "reason": "known after apply: cloudformation.aws_route53_zone.Zone",
+     "source": "unknown",
+     "value": "${cloudformation.aws_route53_zone.Zone.id}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Records[2]",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "site.parameters.yaml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-east-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "site.template",
+    "line": 113
+   },
+   "type": "aws_route53_record"
+  },
+  {
+   "address": "cloudformation.aws_route53_zone.Zone",
+   "attributes": {
+    "name": {
+     "origin": {
+      "file": "site.template",
+      "line": 15
+     },
+     "reason": null,
+     "source": "default",
+     "value": "example.org"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Zone",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "site.parameters.yaml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-east-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "site.template",
+    "line": 15
+   },
+   "type": "aws_route53_zone"
+  },
+  {
+   "address": "cloudformation.aws_s3_bucket.Content",
+   "attributes": {
+    "server_side_encryption_configuration": {
+     "origin": {
+      "file": "site.template",
+      "line": 25
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "sse_algorithm": "AES256"
+      }
+     ]
+    },
+    "versioning": {
+     "origin": {
+      "file": "site.template",
+      "line": 25
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "enabled": true
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Content",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "site.parameters.yaml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-east-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "site.template",
+    "line": 25
+   },
+   "type": "aws_s3_bucket"
+  },
+  {
+   "address": "cloudformation.aws_s3_bucket.Logs",
+   "attributes": {
+    "lifecycle_rule": {
+     "origin": {
+      "file": "site.template",
+      "line": 46
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "enabled": true,
+       "expiration_days": 30,
+       "id": "expire"
+      }
+     ]
+    },
+    "ownership_controls": {
+     "origin": {
+      "file": "site.template",
+      "line": 46
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "rules": [
+        {
+         "object_ownership": "BucketOwnerPreferred"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Logs",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "site.parameters.yaml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-east-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "site.template",
+    "line": 46
+   },
+   "type": "aws_s3_bucket"
+  },
+  {
+   "address": "cloudformation.aws_s3_bucket_policy.ContentPolicy",
+   "attributes": {
+    "bucket": {
+     "origin": {
+      "file": "site.template",
+      "line": 32
+     },
+     "reason": "known after apply: cloudformation.aws_s3_bucket.Content",
+     "source": "unknown",
+     "value": "${cloudformation.aws_s3_bucket.Content.id}"
+    },
+    "policy": {
+     "origin": {
+      "file": "site.template",
+      "line": 32
+     },
+     "reason": "known after apply: cloudformation.aws_cloudfront_distribution.Cdn; known after apply: cloudformation.aws_s3_bucket.Content; known after apply: the account id",
+     "source": "unknown",
+     "value": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"cloudfront.amazonaws.com\"},\"Action\":\"s3:GetObject\",\"Resource\":\"${cloudformation.aws_s3_bucket.Content.arn}/*\",\"Condition\":{\"StringEquals\":{\"AWS:SourceArn\":\"arn:aws:cloudfront::${aws.account_id}:distribution/${cloudformation.aws_cloudfront_distribution.Cdn.id}\"}}}]}"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ContentPolicy",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "site.parameters.yaml",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-east-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "site.template",
+    "line": 32
+   },
+   "type": "aws_s3_bucket_policy"
+  }
+ ],
+ "schema_version": "1.1",
+ "stack_kind": "cloudformation",
+ "tool_version": "test",
+ "unknowns": [],
+ "warnings": []
+}

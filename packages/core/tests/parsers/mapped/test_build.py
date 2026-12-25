@@ -6,15 +6,19 @@ from pydantic import ValidationError
 from stackweight.models.graph import EdgeKind
 from stackweight.models.values import AttrValue, Origin, Source, Unknown
 from stackweight.parsers.mapped.build import (
+    Assumed,
     Built,
     Declared,
+    Documented,
     MappedBuilder,
     Mappings,
     after_apply,
     is_absent,
     read_path,
+    snake_case,
+    type_paths,
 )
-from stackweight.parsers.mapped.schema import MappingFile
+from stackweight.parsers.mapped.schema import MappingFile, TypeSpec
 
 ORIGIN = Origin(file="template.yaml", line=3)
 REGION = AttrValue(value="eu-west-1", source=Source.CODE, origin=ORIGIN)
@@ -289,3 +293,144 @@ def test_read_path() -> None:
 def test_mapping_file_rejects_unknown_keys() -> None:
     with pytest.raises(ValidationError):
         MappingFile.model_validate({"format": "x", "provider": "aws", "docs": DOCS, "typos": {}})
+
+
+# Values written as text, properties kept by name, and what a hook may return
+
+LOOSE = MappingFile.model_validate(
+    {
+        "format": "test",
+        "provider": "aws",
+        "docs": DOCS,
+        "rest": True,
+        "types": {
+            "Loose": {
+                "docs": DOCS,
+                "type": "aws_thing",
+                "type_choice": {"path": "Express", "present": "aws_express_thing"},
+                "attributes": {
+                    "size": {"from": "Size", "as": "number"},
+                    "count_of": {"from": "CountOf", "as": "number", "default": 1},
+                    "public": {"from": "Public", "as": "bool"},
+                    "version": {"from": "Version", "as": "text"},
+                    "groups": {"from": ["Groups", "Group"], "as": "list"},
+                    "policy": {"from": "Policy", "as": "json"},
+                    "zone": {"hook": "zone", "reads": ["Zone"]},
+                    "mode": {"hook": "mode"},
+                    "disks": {"each": "Disks", "object": {"size": "Ebs.Size", "owner": "^Name"}},
+                },
+                "children": [
+                    {"type": "aws_part", "each": "Parts", "attributes": {"port": "Port"}},
+                ],
+            }
+        },
+    }
+)
+
+
+def loose(**properties: Any) -> Built:
+    hooks = {
+        "zone": lambda props: Assumed(f"{props.get('Zone', 'a')}", "the first zone"),
+        "mode": lambda props: Documented("standard"),
+    }
+    return MappedBuilder(Mappings([LOOSE]), hooks=hooks).build(
+        [declared("x", "Loose", properties, prefix="nested.")]
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "attribute", "written", "read"),
+    [
+        ("Size", "size", "20", 20),
+        ("Size", "size", " 2.50 ", 2.5),
+        ("Size", "size", 7, 7),
+        ("Public", "public", "True", True),
+        ("Public", "public", False, False),
+        ("Version", "version", 16, "16"),
+        ("Group", "groups", "one", ["one"]),
+        ("Groups", "groups", ["one", "two"], ["one", "two"]),
+        ("Policy", "policy", {"Version": 1, "Statement": []}, '{"Version":1,"Statement":[]}'),
+        ("Policy", "policy", '{"a": 1}', '{"a": 1}'),
+    ],
+)
+def test_text_is_read_as_what_it_stands_for(
+    name: str, attribute: str, written: object, read: object
+) -> None:
+    found = loose(**{name: written}).resources["nested.aws_thing.x"].attributes[attribute]
+    assert (found.value, found.source) == (read, Source.CODE)
+
+
+@pytest.mark.parametrize(
+    ("name", "attribute", "written", "reason"),
+    [
+        ("Size", "size", "big", "'big' is not a number"),
+        ("Size", "size", "nan", "'nan' is not a number"),
+        ("Size", "size", True, "'True' is not a number"),
+        ("Public", "public", "maybe", "'maybe' is neither true nor false"),
+    ],
+)
+def test_text_of_another_kind_is_unknown(
+    name: str, attribute: str, written: object, reason: str
+) -> None:
+    found = loose(**{name: written}).resources["nested.aws_thing.x"].attributes[attribute]
+    assert found.is_unknown
+    assert found.reason == reason
+
+
+def test_a_document_with_an_unknown_part_keeps_its_text() -> None:
+    bucket = Unknown(frozenset({"known after apply: b"}), text="${b.arn}")
+    found = loose(Policy={"Resource": bucket}).resources["nested.aws_thing.x"].attributes["policy"]
+    assert found.is_unknown
+    assert found.value == '{"Resource":"${b.arn}"}'
+
+
+def test_defaults_and_assumptions_say_what_they_are() -> None:
+    attributes = loose(Zone="b").resources["nested.aws_thing.x"].attributes
+    assert (attributes["count_of"].value, attributes["count_of"].source) == (1, Source.DEFAULT)
+    assert (attributes["mode"].value, attributes["mode"].source) == ("standard", Source.DEFAULT)
+    zone = attributes["zone"]
+    assert (zone.value, zone.source, zone.reason) == ("b", Source.ASSUMED, "the first zone")
+
+
+def test_other_properties_are_kept_without_secrets() -> None:
+    properties = {
+        "DBClusterArn": "arn",
+        "KmsKey": "alias/a",
+        "MasterUserPassword": "p1",
+        "ApiKey": "p2",
+        "Inner": {"SomeValue": 1, "AccessKey": "p3", "List": [{"AToken": "p4", "B": 2}]},
+        "Parts": [{"Port": 1}],
+    }
+    built = loose(**properties)
+    attributes = values(built, "nested.aws_thing.x")
+    assert attributes["db_cluster_arn"] == "arn"
+    assert attributes["kms_key"] == "alias/a"
+    assert attributes["inner"] == [{"some_value": 1, "list": [{"b": 2}]}]
+    assert "parts" not in attributes
+    assert not {"p1", "p2", "p3", "p4"} & set(str(attributes).replace("'", " ").split())
+    assert "nested.aws_part.x[0]" in built.resources
+
+
+def test_a_type_chosen_by_what_is_set() -> None:
+    assert list(loose(Express={}).resources) == ["nested.aws_express_thing.x"]
+
+
+def test_every_path_a_mapping_reads() -> None:
+    spec: TypeSpec = LOOSE.types["Loose"]
+    assert set(type_paths(spec)) == {
+        *("Size", "CountOf", "Public", "Version", "Groups", "Group", "Policy", "Zone", "Express"),
+        *("Disks", "Disks.*.Ebs.Size", "Name", "Parts", "Parts.*.Port"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("name", "snake"),
+    [
+        ("DBClusterArn", "db_cluster_arn"),
+        ("VpcId", "vpc_id"),
+        ("EC2SecurityGroups", "ec_2_security_groups"),
+        ("name", "name"),
+    ],
+)
+def test_snake_case(name: str, snake: str) -> None:
+    assert snake_case(name) == snake

@@ -10,9 +10,12 @@ from __future__ import annotations
 
 import functools
 import importlib.resources
+import json
+import math
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Final
+from typing import Any, Final, Protocol
 
 from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import UnknownRecord
@@ -22,6 +25,7 @@ from stackweight.parsers.ansible.linking import Linker
 from stackweight.parsers.ansible.module_build import PendingReference
 from stackweight.parsers.mapped.schema import (
     AttrSpec,
+    Cast,
     ChildSpec,
     Constant,
     Hook,
@@ -42,6 +46,10 @@ MAX_INSTANCES: Final = 10_000
 """Most resources one declaration may repeat to; more becomes one placeholder."""
 
 _ABSENT: Final = object()
+_SECRET: Final = re.compile(
+    r"passw|passphrase|secret|token|credential|(private|auth|api|access|shared|license)_?key", re.I
+)
+_WORD: Final = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
 _NOT_SET: Final = "not set"
 
 type HookFunction = Callable[[Mapping[str, Any]], Any]
@@ -51,6 +59,27 @@ type HookFunction = Callable[[Mapping[str, Any]], Any]
 def after_apply(address: str, attribute: str = "id") -> Unknown:
     """Return the value of ``address.attribute``, which exists only after deployment."""
     return Unknown(frozenset({f"{AFTER_APPLY}{address}"}), text=f"${{{address}.{attribute}}}")
+
+
+class Assumed(str):
+    """Text that is a stated assumption, such as the name of an account's first zone."""
+
+    __slots__ = ("reason",)
+
+    reason: str
+
+    def __new__(cls, text: str, reason: str) -> Assumed:
+        """Mark ``text`` as assumed because of ``reason``."""
+        made = super().__new__(cls, text)
+        made.reason = reason
+        return made
+
+
+@dataclass(frozen=True, slots=True)
+class Documented:
+    """A value the provider documents for a property that is not set, for a hook to return."""
+
+    value: JSONValue
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +97,8 @@ class Declared:
             parameter's name.
         default_paths: Top-level properties whose value is a parameter's default.
         missing: Parameters with no value that each top-level property depends on.
+        prefix: What its address starts with after the builder's own prefix, for the
+            declarations of a nested template or another root.
     """
 
     key: str
@@ -79,6 +110,7 @@ class Declared:
     variable_paths: Mapping[str, str] = field(default_factory=dict)
     default_paths: frozenset[str] = frozenset()
     missing: Mapping[str, Sequence[str]] = field(default_factory=dict)
+    prefix: str = ""
 
 
 @dataclass(slots=True)
@@ -107,6 +139,8 @@ class Mappings:
                 if key in self._types:
                     msg = f"{name} is mapped twice"
                     raise ValueError(msg)
+                if file.rest and not spec.rest:
+                    spec = spec.model_copy(update={"rest": True})
                 self._types[key] = (file.provider, spec)
 
     def _key(self, name: str) -> str:
@@ -124,6 +158,10 @@ class Mappings:
         """Every mapped source type, sorted."""
         return sorted(self._types)
 
+    def free_types(self) -> list[str]:
+        """Every source type listed as free, sorted."""
+        return sorted(self._free)
+
 
 def load_mappings(name: str, *, fold_case: bool = False) -> Mappings:
     """Load ``catalog/data/<name>/*.yaml`` from the package."""
@@ -133,12 +171,24 @@ def load_mappings(name: str, *, fold_case: bool = False) -> Mappings:
     return Mappings(parsed, fold_case=fold_case)
 
 
+class MappingSource(Protocol):
+    """Where the builder looks types up; :class:`Mappings` is one."""
+
+    def get(self, source_type: str) -> tuple[ProviderName, TypeSpec] | None:
+        """Return the provider and mapping of a type, or ``None``."""
+        ...
+
+    def is_free(self, source_type: str) -> bool:
+        """Whether a type is known to carry no charge and is not kept."""
+        ...
+
+
 class MappedBuilder:
     """Builds canonical resources, links and unknown records from declarations."""
 
     def __init__(
         self,
-        mappings: Mappings,
+        mappings: MappingSource,
         *,
         prefix: str = "",
         hooks: Mapping[str, HookFunction] | None = None,
@@ -148,17 +198,19 @@ class MappedBuilder:
         self.prefix = prefix
         self.hooks = dict(hooks or {})
 
-    def address(self, key: str, source_type: str, properties: Mapping[str, Any]) -> str | None:
+    def address(
+        self, key: str, source_type: str, properties: Mapping[str, Any], prefix: str = ""
+    ) -> str | None:
         """Return the address a declaration will get, or ``None`` when its type is unmapped.
 
         Call it for every declaration first, so references can be written as
         :func:`after_apply` values before anything is built. ``properties`` matters only for
-        types whose mapping has a ``type_choice``.
+        types whose mapping has a ``type_choice``. ``prefix`` is the declaration's own.
         """
         found = self.mappings.get(source_type)
         if found is None:
             return None
-        return f"{self.prefix}{_type_of(found[1], properties)}.{key}"
+        return f"{self.prefix}{prefix}{_type_of(found[1], properties)}.{key}"
 
     def build(self, declared: Sequence[Declared]) -> Built:
         """Build every declaration, then link them and fill in placement."""
@@ -192,7 +244,7 @@ class _One:
         pending: list[PendingReference],
     ) -> None:
         self.hooks = builder.hooks
-        self.prefix = builder.prefix
+        self.prefix = builder.prefix + item.prefix
         self.item = item
         self.provider = provider
         self.spec = spec
@@ -251,9 +303,13 @@ class _One:
         specs: Mapping[str, AttrSpec] | None = None,
     ) -> Resource:
         attributes: dict[str, AttrValue] = {}
-        for attribute, spec in (self.spec.attributes if specs is None else specs).items():
+        wanted = self._own_attributes() if specs is None else specs
+        for attribute, spec in wanted.items():
             value = self._resolve(spec, scope)
             if value is _ABSENT or value is None:
+                continue
+            if isinstance(value, Documented):
+                attributes[attribute] = AttrValue(value=value.value, source=Source.DEFAULT)
                 continue
             attributes[attribute] = self._value(value, spec, within)
             unknown = _find_unknown(value)
@@ -273,9 +329,24 @@ class _One:
         self.out.resources[address] = resource
         return resource
 
+    def _own_attributes(self) -> Mapping[str, AttrSpec]:
+        """Return the mapped attributes and, with ``rest``, the other properties by name."""
+        if not self.spec.rest:
+            return self.spec.attributes
+        read = {p.split(".", 1)[0] for s in self.spec.attributes.values() for p in spec_paths(s)}
+        read |= {c.each.split(".", 1)[0] for c in self.spec.children if c.each is not None}
+        others = {
+            snake_case(name): _Rest(name)
+            for name in self.root
+            if name not in read and not _SECRET.search(name)
+        }
+        return {**others, **self.spec.attributes}
+
     def _child(self, child: ChildSpec, parent: Resource) -> None:
-        if child.when is not None and self._read(child.when, self.root) in (_ABSENT, None, False):
-            return
+        if child.when is not None:
+            wanted = self._read(child.when, self.root)
+            if wanted in (_ABSENT, None, False) or str(wanted).lower() == "false":
+                return
         base = f"{self.prefix}{child.type}.{self.item.key}"
         if parent.address.endswith("]"):
             base += parent.address[parent.address.rindex("[") :]
@@ -341,12 +412,19 @@ class _One:
 
     def _resolve(self, spec: AttrSpec, scope: Any) -> Any:  # noqa: ANN401
         match spec:
+            case _Rest():
+                return snake_keys(self._read(str(spec), scope))
             case str() | list():
                 return self._first(spec, scope)
             case Constant():
                 return spec.value
             case Lookup():
                 return self._lookup(spec, scope)
+            case Cast():
+                found = self._first(spec.source, scope)
+                if found is _ABSENT and spec.default is not None:
+                    return Documented(spec.default)
+                return cast_value(found, spec.kind)
             case Tags():
                 return _tag_map(self._read(spec.tags, scope), spec)
             case Hook():
@@ -382,7 +460,7 @@ class _One:
             if isinstance(item, Unknown):
                 blocks.append(item)
                 continue
-            block = {k: self._resolve(v, item) for k, v in spec.attributes.items()}
+            block = {k: _undefault(self._resolve(v, item)) for k, v in spec.attributes.items()}
             block = {k: v for k, v in block.items() if v is not _ABSENT and v is not None}
             if block:
                 blocks.append(block)
@@ -395,6 +473,11 @@ class _One:
         if unknown is not None:
             return AttrValue(
                 value=plain, source=Source.UNKNOWN, reason=unknown.reason_text(), origin=origin
+            )
+        assumed = _find_assumed(value)
+        if assumed is not None:
+            return AttrValue(
+                value=plain, source=Source.ASSUMED, reason=assumed.reason, origin=origin
             )
         head = within or _first_path(spec).split(".", 1)[0].lstrip("^")
         source = Source.CODE
@@ -468,10 +551,98 @@ def _type_of(spec: TypeSpec, properties: Mapping[str, Any]) -> str:
     choice = spec.type_choice
     if choice is not None:
         value = read_path(properties, choice.path)
+        if choice.present is not None and value is not _ABSENT and value is not None:
+            return choice.present
         if isinstance(value, str | bool | int):
             key = str(value).lower() if isinstance(value, bool) else str(value)
             return choice.values.get(key, spec.type)
     return spec.type
+
+
+def _undefault(value: Any) -> Any:  # noqa: ANN401
+    return value.value if isinstance(value, Documented) else value
+
+
+class _Rest(str):
+    """The path of a property kept by :attr:`~.schema.TypeSpec.rest`."""
+
+    __slots__ = ()
+
+
+def snake_case(name: str) -> str:
+    """Return a property name as Terraform writes it: ``DBClusterArn`` is ``db_cluster_arn``."""
+    return "_".join(w.lower() for w in _WORD.findall(name))
+
+
+def snake_keys(value: Any) -> Any:  # noqa: ANN401
+    """Return a property with every name in it in snake case and objects as blocks."""
+    if isinstance(value, Mapping):
+        return [_snake_block(value)]
+    return [_snake_inner(v) for v in value] if isinstance(value, list) else value
+
+
+def _snake_block(value: Mapping[str, Any]) -> dict[str, Any]:
+    return {snake_case(k): snake_keys(v) for k, v in value.items() if not _SECRET.search(k)}
+
+
+def _snake_inner(value: Any) -> Any:  # noqa: ANN401
+    return _snake_block(value) if isinstance(value, Mapping) else snake_keys(value)
+
+
+def cast_value(value: Any, kind: str) -> Any:  # noqa: ANN401
+    """Read ``value`` as ``number``, ``bool``, ``text``, ``list`` or ``json`` text.
+
+    An unknown and a value that is not set stay as they are.
+    """
+    if value is _ABSENT or value is None or isinstance(value, Unknown):
+        return value
+    match kind:
+        case "number":
+            return _number(value)
+        case "bool":
+            return _flag(value)
+        case "text":
+            return str(value).lower() if isinstance(value, bool) else str(value)
+        case "list":
+            return value if isinstance(value, list) else [value]
+        case _:
+            text = value if isinstance(value, str) else _json_text(value)
+            unknown = _find_unknown(value)
+            return text if unknown is None else Unknown(unknown.reasons, text=text)
+
+
+def _json_text(value: Any) -> str:  # noqa: ANN401
+    return json.dumps(_strip_unknown(value), separators=(",", ":"), ensure_ascii=False)
+
+
+def _number(value: Any) -> Any:  # noqa: ANN401
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return value
+    text = str(value).strip()
+    try:
+        return int(text)
+    except ValueError:
+        pass
+    try:
+        found = float(text)
+    except ValueError:
+        found = float("nan")
+    if not math.isfinite(found):
+        return _misread(f"{text[:80]!r} is not a number")
+    return int(found) if found.is_integer() else found
+
+
+def _flag(value: Any) -> Any:  # noqa: ANN401
+    if isinstance(value, bool):
+        return value
+    text = str(value).strip().lower()
+    if text in ("true", "false"):
+        return text == "true"
+    return _misread(f"{text[:80]!r} is neither true nor false")
+
+
+def _misread(reason: str) -> Unknown:
+    return Unknown(frozenset({reason}), text="${unknown}")
 
 
 def _tag_map(value: Any, spec: Tags) -> Any:  # noqa: ANN401
@@ -489,8 +660,10 @@ def _first_path(spec: AttrSpec) -> str:
             return spec
         case list():
             return spec[0] if spec else ""
-        case Lookup():
+        case Lookup() | Cast():
             return spec.source if isinstance(spec.source, str) else spec.source[0]
+        case Hook():
+            return spec.reads[0] if spec.reads else ""
         case Tags():
             return spec.tags
         case Nested():
@@ -499,6 +672,53 @@ def _first_path(spec: AttrSpec) -> str:
             return next((_first_path(s) for s in spec.attributes.values()), "")
         case _:
             return ""
+
+
+def spec_paths(spec: AttrSpec) -> list[str]:
+    """Return every path a mapping reads; paths inside ``each`` are written ``Items.*.Name``."""
+    match spec:
+        case str():
+            return [spec]
+        case list():
+            return list(spec)
+        case Lookup() | Cast():
+            return [spec.source] if isinstance(spec.source, str) else list(spec.source)
+        case Tags():
+            return [spec.tags]
+        case Hook():
+            return list(spec.reads)
+        case Nested():
+            inner = [p for s in spec.attributes.values() for p in spec_paths(s)]
+            if spec.each is None:
+                return inner
+            within = f"{spec.each}.*"
+            return [spec.each, *(within if p == "." else _joined(within, p) for p in inner)]
+        case _:
+            return []
+
+
+def type_paths(spec: TypeSpec) -> list[str]:
+    """Return every path the mapping of a type reads, those of its children included."""
+    out = [*spec.name_from, *(p for s in spec.attributes.values() for p in spec_paths(s))]
+    out += [r.path for r in spec.references]
+    place = spec.placement
+    out += [*place.region, *place.zone, *place.network, *place.subnet]
+    out += [p for p in (spec.count, spec.type_choice and spec.type_choice.path) if p]
+    for child in spec.children:
+        within = f"{child.each}.*" if child.each else ""
+        inner = [p for s in child.attributes.values() for p in spec_paths(s)]
+        inner += [r.path for r in child.references]
+        out += [p for p in (child.each, child.when) if p]
+        for path in inner:
+            if path == ".":
+                out.append(within)
+            else:
+                out.append(_joined(within, path) if within else path.removeprefix("^"))
+    return out
+
+
+def _joined(within: str, path: str) -> str:
+    return path[1:] if path.startswith("^") else f"{within}.{path}"
 
 
 def _find_unknown(value: Any) -> Unknown | None:  # noqa: ANN401
@@ -513,6 +733,15 @@ def _find_unknown(value: Any) -> Unknown | None:  # noqa: ANN401
     return functools.reduce(Unknown.merge, found) if found else None
 
 
+def _find_assumed(value: Any) -> Assumed | None:  # noqa: ANN401
+    if isinstance(value, Assumed):
+        return value
+    children = value.values() if isinstance(value, Mapping) else value
+    if not isinstance(value, Mapping | list):
+        return None
+    return next((a for a in map(_find_assumed, children) if a is not None), None)
+
+
 def _strip_unknown(value: Any) -> JSONValue:  # noqa: ANN401
     """Write a value as JSON: an unknown becomes its text when it has one, or ``null``."""
     if isinstance(value, Unknown):
@@ -521,7 +750,7 @@ def _strip_unknown(value: Any) -> JSONValue:  # noqa: ANN401
         return {str(k): _strip_unknown(v) for k, v in value.items()}
     if isinstance(value, list | tuple):
         return [_strip_unknown(v) for v in value]
-    if value is None or isinstance(value, bool | int | float | str):
+    if value is None or isinstance(value, bool | int | float):
         return value
     return str(value)
 

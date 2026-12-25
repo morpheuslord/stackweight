@@ -1271,3 +1271,5 @@ types:
   - aws_xray_indexing_rule
   - aws_xray_resource_policy
   - aws_xray_trace_segment_destination
+  # CloudFormation declares versions; Terraform publishes them from the function.
+  - aws_lambda_version

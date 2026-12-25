@@ -22,6 +22,9 @@ describe("providers", () => {
     expect(providerOfType("vercel_project")).toBe("vercel");
     expect(providerOfType("random_pet")).toBeNull();
     expect(providerOfAddress('module.net.aws_lb.edge["a"]')).toBe("aws");
+    expect(providerOfAddress("infra/prod:aws_lb.edge")).toBe("aws");
+    expect(providerOfAddress("cloudformation.net/vpc.yaml:aws_vpc.Main")).toBe("aws");
+    expect(providerOfAddress("cdk.aws_instance.Shop/Api/Server0")).toBe("aws");
     expect(providerOfAddress("adjustment.mongodbatlas")).toBe("mongodbatlas");
     expect(providerOfAddress("adjustment.other")).toBeNull();
     expect(providerOfAddress("service.payments")).toBe("outside");

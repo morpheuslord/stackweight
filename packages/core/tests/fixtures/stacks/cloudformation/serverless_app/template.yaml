@@ -1,0 +1,169 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  Photo sharing without servers: an HTTP API, a function that makes thumbnails of uploads, a
+  nightly report, an order flow and a table with a stream.
+
+Parameters:
+  Stage:
+    Type: String
+    Default: live
+  LogDays:
+    Type: Number
+    Default: 14
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Architectures: [arm64]
+    MemorySize: 512
+    Timeout: 15
+    Tracing: Active
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref Photos
+        STAGE: !Ref Stage
+  HttpApi:
+    CorsConfiguration: {AllowOrigins: ["https://photos.example.com"], AllowMethods: [GET, POST]}
+
+Resources:
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref Stage
+      AccessLogSettings:
+        DestinationArn: !GetAtt ApiLogs.Arn
+        Format: '{"requestId":"$context.requestId","status":"$context.status"}'
+      Auth:
+        DefaultAuthorizer: Users
+        Authorizers:
+          Users:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${Users}
+              audience: [!Ref WebClient]
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: !Ref LogDays}
+  Users:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UsernameAttributes: [email]
+      Policies: {PasswordPolicy: {MinimumLength: 12}}
+  WebClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties: {UserPoolId: !Ref Users, ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]}
+
+  ListPhotos:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/list/
+      Handler: app.handler
+      AutoPublishAlias: live
+      ProvisionedConcurrencyConfig: {ProvisionedConcurrentExecutions: 5}
+      Policies:
+        - DynamoDBReadPolicy: {TableName: !Ref Photos}
+      Events:
+        All: {Type: HttpApi, Properties: {ApiId: !Ref Api, Path: /photos, Method: GET}}
+        One: {Type: HttpApi, Properties: {ApiId: !Ref Api, Path: "/photos/{id}", Method: GET}}
+  AddPhoto:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/add/
+      Handler: app.handler
+      Environment:
+        Variables: {BUCKET: !Sub "${AWS::StackName}-uploads"}
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref Photos}
+        - S3CrudPolicy: {BucketName: !Sub "${AWS::StackName}-uploads"}
+        - StepFunctionsExecutionPolicy: {StateMachineName: !GetAtt PrintOrder.Name}
+      Events:
+        Post: {Type: HttpApi, Properties: {ApiId: !Ref Api, Path: /photos, Method: POST}}
+  MakeThumbnail:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/thumbnail/
+      Handler: app.handler
+      MemorySize: 2048
+      Timeout: 60
+      EphemeralStorage: {Size: 2048}
+      ReservedConcurrentExecutions: 20
+      Layers: [!Ref ImageTools]
+      DeadLetterQueue: {Type: SQS, TargetArn: !GetAtt FailedUploads.Arn}
+      Policies:
+        - S3ReadPolicy: {BucketName: !Sub "${AWS::StackName}-uploads"}
+        - S3WritePolicy: {BucketName: !Ref Thumbnails}
+        - DynamoDBWritePolicy: {TableName: !Ref Photos}
+      Events:
+        Uploaded:
+          Type: S3
+          Properties:
+            Bucket: !Ref Uploads
+            Events: s3:ObjectCreated:*
+            Filter: {S3Key: {Rules: [{Name: suffix, Value: .jpg}]}}
+  FollowChanges:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/changes/
+      Handler: app.handler
+      Policies: [SNSPublishMessagePolicy: {TopicName: !GetAtt NewPhotos.TopicName}]
+      Events:
+        Stream:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt Photos.StreamArn
+            StartingPosition: TRIM_HORIZON
+            BatchSize: 100
+            MaximumRetryAttempts: 3
+  NightlyReport:
+    Type: AWS::Serverless::Function
+    Properties:
+      InlineCode: |
+        def handler(event, context):
+            return "done"
+      Handler: index.handler
+      Timeout: 600
+      Policies: [DynamoDBReadPolicy: {TableName: !Ref Photos}]
+      Events:
+        Night: {Type: Schedule, Properties: {Schedule: cron(0 2 * * ? *), Enabled: true}}
+
+  ImageTools:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      ContentUri: layers/images/
+      CompatibleRuntimes: [python3.13]
+      CompatibleArchitectures: [arm64]
+      RetentionPolicy: Delete
+  PrintOrder:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: STANDARD
+      Definition:
+        StartAt: Charge
+        States:
+          Charge: {Type: Task, Resource: "arn:aws:states:::sqs:sendMessage", Next: Wait}
+          Wait: {Type: Wait, Seconds: 3600, Next: Done}
+          Done: {Type: Succeed}
+      Policies: [SQSSendMessagePolicy: {QueueName: !GetAtt PrintJobs.QueueName}]
+
+  Photos:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      KeySchema: [{AttributeName: owner, KeyType: HASH}, {AttributeName: taken, KeyType: RANGE}]
+      AttributeDefinitions:
+        - {AttributeName: owner, AttributeType: S}
+        - {AttributeName: taken, AttributeType: S}
+      StreamSpecification: {StreamViewType: NEW_AND_OLD_IMAGES}
+      TimeToLiveSpecification: {AttributeName: expires, Enabled: true}
+  Uploads:
+    Type: AWS::S3::Bucket
+    Properties: {BucketName: !Sub "${AWS::StackName}-uploads"}
+  Thumbnails: {Type: AWS::S3::Bucket}
+  NewPhotos: {Type: AWS::SNS::Topic}
+  PrintJobs: {Type: AWS::SQS::Queue}
+  FailedUploads: {Type: AWS::SQS::Queue}
+
+Outputs:
+  ApiUrl:
+    Value: !Sub https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}/${Stage}

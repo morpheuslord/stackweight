@@ -1,0 +1,64 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Who may connect to what. Data stores only take the API and the workers.
+
+Parameters:
+  Name:
+    Type: String
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+
+Resources:
+  LoadBalancerGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub ${Name}-alb
+      GroupDescription: Viewers to the load balancer
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+      SecurityGroupEgress: &anywhere
+        - {IpProtocol: "-1", FromPort: 0, ToPort: 0, CidrIp: 0.0.0.0/0}
+  ApiGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub ${Name}-api
+      GroupDescription: The load balancer to the API
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 8000
+          ToPort: 8000
+          SourceSecurityGroupId: !Ref LoadBalancerGroup
+      SecurityGroupEgress: *anywhere
+  WorkerGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub ${Name}-worker
+      GroupDescription: Workers take no connections
+      VpcId: !Ref VpcId
+      SecurityGroupEgress: *anywhere
+  CacheGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub ${Name}-cache
+      GroupDescription: The API and the workers to the cache
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 6379, ToPort: 6379, SourceSecurityGroupId: !Ref ApiGroup}
+        - {IpProtocol: tcp, FromPort: 6379, ToPort: 6379, SourceSecurityGroupId: !Ref WorkerGroup}
+  DatabaseGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub ${Name}-db
+      GroupDescription: The API and the workers to the database
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref ApiGroup}
+        - {IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref WorkerGroup}
+
+Outputs:
+  LoadBalancerGroup: {Value: !Ref LoadBalancerGroup}
+  ApiGroup: {Value: !Ref ApiGroup}
+  WorkerGroup: {Value: !Ref WorkerGroup}
+  CacheGroup: {Value: !Ref CacheGroup}
+  DatabaseGroup: {Value: !Ref DatabaseGroup}

@@ -18,6 +18,8 @@ from stackweight.models.resource import Resource
 
 STACKS = Path(__file__).parents[1] / "fixtures" / "stacks"
 ALL_FIXTURE_STACKS = sorted(STACKS.glob("**/expected.parsed.json"))
+WITHOUT_PRICE = STACKS.parent / "cloudformation" / "types_without_price.txt"
+"""Types the mapping files give that no cost model covers yet. They show as not priced."""
 
 SPEC_HIDDEN_RULE_IDS = {
     "aws.public_ipv4",
@@ -138,9 +140,11 @@ def test_builtin_catalog_has_no_issues(catalog: Catalog) -> None:
 @pytest.mark.parametrize("fixture", ALL_FIXTURE_STACKS, ids=lambda p: p.parent.name)
 def test_fixture_types_covered(fixture: Path, catalog: Catalog) -> None:
     # Data sources never carry a charge, so only managed resources need a cost model or a
-    # free listing.
+    # free listing, or an entry in the list of what is known to be missing.
     types = {r.type for r in load_stack(fixture).resources if r.mode == "managed"}
-    assert {t for t in types if not (catalog.cost_model(t) or catalog.is_free(t))} == set()
+    listed = set(WITHOUT_PRICE.read_text(encoding="utf-8").splitlines())
+    missing = {t for t in types if not (catalog.cost_model(t) or catalog.is_free(t))}
+    assert missing - listed == set()
 
 
 def test_assumed_zone_names_belong_to_their_region(catalog: Catalog) -> None:

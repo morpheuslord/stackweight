@@ -1,0 +1,338 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "An API on Fargate behind a load balancer, in a network that another stack made. A second service on Spot works through a queue.",
+  "Parameters": {
+    "VpcId": {"Type": "AWS::EC2::VPC::Id"},
+    "PublicSubnets": {"Type": "List<AWS::EC2::Subnet::Id>"},
+    "PrivateSubnets": {"Type": "List<AWS::EC2::Subnet::Id>"},
+    "ImageTag": {"Type": "String", "Default": "2026-11-30"},
+    "Cpu": {"Type": "Number", "Default": 1024, "AllowedValues": [256, 512, 1024, 2048, 4096]},
+    "Memory": {"Type": "Number", "Default": 2048},
+    "Tasks": {"Type": "Number", "Default": 3}
+  },
+  "Resources": {
+    "Images": {
+      "Type": "AWS::ECR::Repository",
+      "Properties": {
+        "ImageScanningConfiguration": {"ScanOnPush": true},
+        "LifecyclePolicy": {
+          "LifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"selection\":{\"tagStatus\":\"any\",\"countType\":\"imageCountMoreThan\",\"countNumber\":20},\"action\":{\"type\":\"expire\"}}]}"
+        }
+      }
+    },
+    "Cluster": {
+      "Type": "AWS::ECS::Cluster",
+      "Properties": {
+        "CapacityProviders": ["FARGATE", "FARGATE_SPOT"],
+        "ClusterSettings": [{"Name": "containerInsights", "Value": "enabled"}]
+      }
+    },
+    "ApiLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {"LogGroupName": {"Fn::Sub": "/ecs/${AWS::StackName}/api"}, "RetentionInDays": 30}
+    },
+    "WorkerLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {"RetentionInDays": 7, "LogGroupClass": "INFREQUENT_ACCESS"}
+    },
+    "ExecutionRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {"Effect": "Allow", "Principal": {"Service": "ecs-tasks.amazonaws.com"}, "Action": "sts:AssumeRole"}
+          ]
+        },
+        "ManagedPolicyArns": [
+          "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+        ],
+        "Policies": [
+          {
+            "PolicyName": "settings",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {"Effect": "Allow", "Action": "ssm:GetParameters", "Resource": {"Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${ApiKey}"}},
+                {"Effect": "Allow", "Action": "secretsmanager:GetSecretValue", "Resource": {"Ref": "SigningKey"}}
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "TaskRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {"Effect": "Allow", "Principal": {"Service": ["ecs-tasks.amazonaws.com"]}, "Action": ["sts:AssumeRole"]}
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "data",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"],
+                  "Resource": [
+                    {"Fn::GetAtt": ["Orders", "Arn"]},
+                    {"Fn::Join": ["/", [{"Fn::GetAtt": ["Orders", "Arn"]}, "index", "*"]]}
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": ["sqs:SendMessage", "sqs:ReceiveMessage", "sqs:DeleteMessage"],
+                  "Resource": {"Fn::GetAtt": ["Work", "Arn"]}
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "ApiKey": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {"Type": "String", "Tier": "Advanced", "Value": "set after the first deployment"}
+    },
+    "SigningKey": {
+      "Type": "AWS::SecretsManager::Secret",
+      "Properties": {"GenerateSecretString": {"PasswordLength": 64}}
+    },
+    "ApiTask": {
+      "Type": "AWS::ECS::TaskDefinition",
+      "Properties": {
+        "Family": {"Fn::Sub": "${AWS::StackName}-api"},
+        "Cpu": {"Ref": "Cpu"},
+        "Memory": {"Ref": "Memory"},
+        "NetworkMode": "awsvpc",
+        "RequiresCompatibilities": ["FARGATE"],
+        "RuntimePlatform": {"CpuArchitecture": "ARM64", "OperatingSystemFamily": "LINUX"},
+        "EphemeralStorage": {"SizeInGiB": 40},
+        "ExecutionRoleArn": {"Fn::GetAtt": ["ExecutionRole", "Arn"]},
+        "TaskRoleArn": {"Fn::GetAtt": ["TaskRole", "Arn"]},
+        "ContainerDefinitions": [
+          {
+            "Name": "api",
+            "Image": {"Fn::Sub": "${Images.RepositoryUri}:${ImageTag}"},
+            "Essential": true,
+            "PortMappings": [{"ContainerPort": 3000, "Name": "http", "AppProtocol": "http"}],
+            "Environment": [
+              {"Name": "TABLE", "Value": {"Ref": "Orders"}},
+              {"Name": "QUEUE", "Value": {"Ref": "Work"}}
+            ],
+            "Secrets": [
+              {"Name": "API_KEY", "ValueFrom": {"Ref": "ApiKey"}},
+              {"Name": "SIGNING_KEY", "ValueFrom": {"Ref": "SigningKey"}}
+            ],
+            "LogConfiguration": {
+              "LogDriver": "awslogs",
+              "Options": {
+                "awslogs-group": {"Ref": "ApiLogs"},
+                "awslogs-region": {"Ref": "AWS::Region"},
+                "awslogs-stream-prefix": "api"
+              }
+            }
+          },
+          {
+            "Name": "metrics",
+            "Image": "public.ecr.aws/aws-observability/aws-otel-collector:v0.43.1",
+            "Essential": false,
+            "Cpu": 64,
+            "MemoryReservation": 128,
+            "LogConfiguration": {
+              "LogDriver": "awslogs",
+              "Options": {
+                "awslogs-group": {"Ref": "ApiLogs"},
+                "awslogs-region": {"Ref": "AWS::Region"},
+                "awslogs-stream-prefix": "metrics"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "LoadBalancerGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "Web to the load balancer",
+        "VpcId": {"Ref": "VpcId"},
+        "SecurityGroupIngress": [{"IpProtocol": "tcp", "FromPort": 80, "ToPort": 80, "CidrIp": "0.0.0.0/0"}]
+      }
+    },
+    "TaskGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "The load balancer to the tasks",
+        "VpcId": {"Ref": "VpcId"},
+        "SecurityGroupIngress": [
+          {"IpProtocol": "tcp", "FromPort": 3000, "ToPort": 3000, "SourceSecurityGroupId": {"Ref": "LoadBalancerGroup"}}
+        ]
+      }
+    },
+    "LoadBalancer": {
+      "Type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+      "Properties": {"Subnets": {"Ref": "PublicSubnets"}, "SecurityGroups": [{"Ref": "LoadBalancerGroup"}]}
+    },
+    "ApiTargets": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {"Port": 3000, "Protocol": "HTTP", "TargetType": "ip", "VpcId": {"Ref": "VpcId"}}
+    },
+    "Listener": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "LoadBalancerArn": {"Ref": "LoadBalancer"},
+        "Port": 80,
+        "Protocol": "HTTP",
+        "DefaultActions": [
+          {"Type": "fixed-response", "FixedResponseConfig": {"StatusCode": "404", "ContentType": "text/plain"}}
+        ]
+      }
+    },
+    "ApiRule": {
+      "Type": "AWS::ElasticLoadBalancingV2::ListenerRule",
+      "Properties": {
+        "ListenerArn": {"Ref": "Listener"},
+        "Priority": 10,
+        "Conditions": [{"Field": "path-pattern", "PathPatternConfig": {"Values": ["/api/*"]}}],
+        "Actions": [
+          {
+            "Type": "forward",
+            "ForwardConfig": {"TargetGroups": [{"TargetGroupArn": {"Ref": "ApiTargets"}, "Weight": 1}]}
+          }
+        ]
+      }
+    },
+    "ApiService": {
+      "Type": "AWS::ECS::Service",
+      "DependsOn": "ApiRule",
+      "Properties": {
+        "Cluster": {"Ref": "Cluster"},
+        "TaskDefinition": {"Ref": "ApiTask"},
+        "LaunchType": "FARGATE",
+        "DesiredCount": {"Ref": "Tasks"},
+        "DeploymentConfiguration": {
+          "MinimumHealthyPercent": 100,
+          "MaximumPercent": 200,
+          "DeploymentCircuitBreaker": {"Enable": true, "Rollback": true}
+        },
+        "LoadBalancers": [
+          {"ContainerName": "api", "ContainerPort": 3000, "TargetGroupArn": {"Ref": "ApiTargets"}}
+        ],
+        "NetworkConfiguration": {
+          "AwsvpcConfiguration": {
+            "AssignPublicIp": "DISABLED",
+            "SecurityGroups": [{"Ref": "TaskGroup"}],
+            "Subnets": {"Ref": "PrivateSubnets"}
+          }
+        }
+      }
+    },
+    "ApiScalingTarget": {
+      "Type": "AWS::ApplicationAutoScaling::ScalableTarget",
+      "Properties": {
+        "ServiceNamespace": "ecs",
+        "ScalableDimension": "ecs:service:DesiredCount",
+        "ResourceId": {"Fn::Sub": "service/${Cluster}/${ApiService.Name}"},
+        "MinCapacity": {"Ref": "Tasks"},
+        "MaxCapacity": 12,
+        "RoleARN": {"Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/aws-service-role/ecs.application-autoscaling.amazonaws.com/AWSServiceRoleForApplicationAutoScaling_ECSService"}
+      }
+    },
+    "ApiScaling": {
+      "Type": "AWS::ApplicationAutoScaling::ScalingPolicy",
+      "Properties": {
+        "PolicyName": "cpu",
+        "PolicyType": "TargetTrackingScaling",
+        "ScalingTargetId": {"Ref": "ApiScalingTarget"},
+        "TargetTrackingScalingPolicyConfiguration": {
+          "PredefinedMetricSpecification": {"PredefinedMetricType": "ECSServiceAverageCPUUtilization"},
+          "TargetValue": 60
+        }
+      }
+    },
+    "WorkerTask": {
+      "Type": "AWS::ECS::TaskDefinition",
+      "Properties": {
+        "Cpu": "0.5 vCPU",
+        "Memory": "1 GB",
+        "NetworkMode": "awsvpc",
+        "RequiresCompatibilities": ["FARGATE"],
+        "ExecutionRoleArn": {"Ref": "ExecutionRole"},
+        "TaskRoleArn": {"Ref": "TaskRole"},
+        "ContainerDefinitions": [
+          {
+            "Name": "worker",
+            "Image": {"Fn::Join": [":", [{"Fn::GetAtt": ["Images", "RepositoryUri"]}, {"Ref": "ImageTag"}]]},
+            "Command": ["node", "worker.js"],
+            "Environment": [{"Name": "QUEUE", "Value": {"Ref": "Work"}}],
+            "LogConfiguration": {
+              "LogDriver": "awslogs",
+              "Options": {
+                "awslogs-group": {"Ref": "WorkerLogs"},
+                "awslogs-region": {"Ref": "AWS::Region"},
+                "awslogs-stream-prefix": "worker"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "WorkerService": {
+      "Type": "AWS::ECS::Service",
+      "Properties": {
+        "Cluster": {"Ref": "Cluster"},
+        "TaskDefinition": {"Ref": "WorkerTask"},
+        "CapacityProviderStrategy": [
+          {"CapacityProvider": "FARGATE_SPOT", "Weight": 1}
+        ],
+        "NetworkConfiguration": {
+          "AwsvpcConfiguration": {
+            "SecurityGroups": [{"Ref": "TaskGroup"}],
+            "Subnets": {"Ref": "PrivateSubnets"}
+          }
+        }
+      }
+    },
+    "DeadWork": {"Type": "AWS::SQS::Queue", "Properties": {"MessageRetentionPeriod": 1209600}},
+    "Work": {
+      "Type": "AWS::SQS::Queue",
+      "Properties": {
+        "VisibilityTimeout": 300,
+        "RedrivePolicy": {"deadLetterTargetArn": {"Fn::GetAtt": ["DeadWork", "Arn"]}, "maxReceiveCount": 3}
+      }
+    },
+    "Orders": {
+      "Type": "AWS::DynamoDB::Table",
+      "Properties": {
+        "BillingMode": "PROVISIONED",
+        "ProvisionedThroughput": {"ReadCapacityUnits": "50", "WriteCapacityUnits": "25"},
+        "KeySchema": [
+          {"AttributeName": "customer", "KeyType": "HASH"},
+          {"AttributeName": "placed", "KeyType": "RANGE"}
+        ],
+        "AttributeDefinitions": [
+          {"AttributeName": "customer", "AttributeType": "S"},
+          {"AttributeName": "placed", "AttributeType": "S"},
+          {"AttributeName": "state", "AttributeType": "S"}
+        ],
+        "GlobalSecondaryIndexes": [
+          {
+            "IndexName": "state",
+            "KeySchema": [{"AttributeName": "state", "KeyType": "HASH"}],
+            "Projection": {"ProjectionType": "KEYS_ONLY"},
+            "ProvisionedThroughput": {"ReadCapacityUnits": 10, "WriteCapacityUnits": 25}
+          }
+        ],
+        "PointInTimeRecoverySpecification": {"PointInTimeRecoveryEnabled": true}
+      }
+    }
+  },
+  "Outputs": {
+    "Url": {"Value": {"Fn::Sub": "http://${LoadBalancer.DNSName}/api/"}}
+  }
+}

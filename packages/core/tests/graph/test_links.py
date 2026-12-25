@@ -1,10 +1,11 @@
 """Attributes taken from the resources a resource refers to (``catalog/data/*/links.yaml``)."""
 
+import pytest
 from support.resources import make_resource, ref, stack_of
 
 from stackweight.catalog import Catalog
 from stackweight.graph.build import build_graph
-from stackweight.models.values import AttrValue, Source, Unknown
+from stackweight.models.values import AttrValue, JSONValue, Source, Unknown
 
 CATALOG = Catalog.load_builtin()
 
@@ -69,6 +70,46 @@ def test_a_block_taken_from_a_template_keeps_what_is_known_of_it() -> None:
     assert got.value == card
     assert got.is_unknown
     assert got.reason == "known after apply on google_compute_instance_template.t"
+
+
+@pytest.mark.parametrize(
+    ("ebs", "block"),
+    [
+        ({"volume_size": 40, "volume_type": "gp3"}, {"volume_size": 40, "volume_type": "gp3"}),
+        ({"volume_size": 40}, {"volume_size": 40}),
+        ({"volume_type": "io2"}, {"volume_type": "io2"}),
+        ({"encrypted": True}, None),
+    ],
+)
+def test_an_instance_takes_the_root_volume_and_system_of_its_template(
+    ebs: dict[str, JSONValue], block: dict[str, JSONValue] | None
+) -> None:
+    disks: JSONValue = [{"virtual_name": "ephemeral0"}, {"ebs": [ebs]}]
+    template = make_resource(
+        "aws_launch_template.t", {"operating_system": "Windows", "block_device_mappings": disks}
+    )
+    server = make_resource("aws_instance.a", {"instance_type": "m7i.large"})
+    edges = [ref(server.address, template.address, "launch_template")]
+    graph = build_graph(stack_of([template, server], edges), CATALOG)
+    found = graph.resources[server.address].attributes
+    assert found["operating_system"].value == "Windows"
+    root = found.get("root_block_device")
+    assert (root.value if root else None) == ([block] if block else None)
+
+
+@pytest.mark.parametrize(
+    ("providers", "launch_type"),
+    [(["FARGATE", "FARGATE_SPOT"], "FARGATE"), (["FARGATE", "own-machines"], "EC2")],
+)
+def test_a_service_runs_on_its_clusters_default_providers(
+    providers: list[str], launch_type: str
+) -> None:
+    strategy: JSONValue = [{"capacity_provider": p} for p in providers]
+    cluster = make_resource("aws_ecs_cluster.c", {"default_capacity_provider_strategy": strategy})
+    service = make_resource("aws_ecs_service.s", {"desired_count": 1})
+    edges = [ref(service.address, cluster.address, "cluster")]
+    graph = build_graph(stack_of([cluster, service], edges), CATALOG)
+    assert graph.resources[service.address].attributes["launch_type"].value == launch_type
 
 
 def test_a_forwarding_rule_knows_what_it_points_at() -> None:

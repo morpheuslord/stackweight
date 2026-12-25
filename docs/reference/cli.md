@@ -89,22 +89,30 @@ Exit code 0 on success, 1 when a schema file cannot be read, 2 for a malformed o
 stackweight parse PATH --out FILE [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]...
 ```
 
-Parses a Terraform stack, an Ansible project, or a stack holding both, and writes the
-result as [`ParsedStack`](parsed-stack.md) JSON. Nothing in the stack is run: Terraform is
-evaluated by Stackweight's own HCL evaluator and Ansible templates by a sandboxed Jinja
-environment with no lookups.
+Parses a stack and writes the result as [`ParsedStack`](parsed-stack.md) JSON. The stack may hold
+one format or several, and the format of each part is found from the files:
+
+| Format | Found by | Guide |
+|---|---|---|
+| Terraform | `.tf` and `.tf.json` files | [Terraform](../getting-started/terraform.md) |
+| Ansible | Playbooks | [Ansible](../getting-started/ansible.md) |
+| CloudFormation and SAM | YAML or JSON files with `AWSTemplateFormatVersion` or resources of an AWS type | [CloudFormation](../getting-started/cloudformation.md) |
+| AWS CDK | `cdk.json`, or a `cdk.out` folder | [CDK](../getting-started/cdk.md) |
+
+Nothing in the stack is run. Terraform and CloudFormation are evaluated by Stackweight's own
+evaluators, Ansible templates by a sandboxed Jinja environment with no lookups, and a CDK app is
+read from the `cdk.out` that `cdk synth` wrote.
 
 | Argument or option | Required | Meaning |
 |---|---|---|
 | `PATH` | yes | A stack directory or a `.zip` archive. A zip is checked and extracted into a temporary directory that is removed afterwards |
 | `--out FILE` | yes | File to write the JSON to. Its directory must exist; an existing file is replaced |
-| `--var-file F` | no | Terraform variable file. A path that exists from the current directory is used as given; otherwise it is looked up from each Terraform root inside the stack and must stay inside it. Repeat for several files, applied in order |
-| `--var KEY=VALUE` | no | Terraform variable that wins over every file. A value starting with `[` or `{` is read as JSON; anything else is a string |
+| `--var-file F` | no | Terraform variable file (`.tfvars`, `.tfvars.json`), or a parameter file for CloudFormation, SAM and CDK (`.json`, `.yaml`, `samconfig.toml`). A path that exists from the current directory is used as given; otherwise it is looked up from each root inside the stack and must stay inside it. Repeat for several files, applied in order |
+| `--var KEY=VALUE` | no | Terraform variable or template parameter that wins over every file. `AWS::Region`, `AWS::AccountId` and `AWS::StackName` can be given too. In a stack of several formats, each takes the names it knows. A value starting with `[` or `{` is read as JSON; anything else is a string |
 | `--workspace W` | no | Value of `terraform.workspace`; default `default` |
 | `--extra-var KEY=VALUE` | no | Ansible extra var that wins over every other Ansible variable. Values are read the same way as `--var` |
 
-Every Terraform root and every Ansible root in the stack is parsed and merged into one
-graph. `stack_kind` is the format that was read (`terraform`, `ansible` and so on), or `mixed` for
+Every root in the stack is parsed and merged into one graph. `stack_kind` is the format that was read (`terraform`, `ansible` and so on), or `mixed` for
 more than one, and `frameworks` lists them all. Addresses never collide:
 
 - a stack with one Terraform root keeps Terraform's addresses (`aws_instance.api[0]`);
@@ -113,10 +121,17 @@ more than one, and `frameworks` lists them all. Addresses never collide:
 - Ansible addresses start with `ansible.` and follow
   `ansible.<playbook>.<task>.<type>[<index>]`, for example
   `ansible.site.create_subnets.aws_subnet[2]`; with several Ansible roots the root's path
-  and a colon follow the prefix (`ansible.deploy/aws:site.create_vpc.aws_vpc`).
+  and a colon follow the prefix (`ansible.deploy/aws:site.create_vpc.aws_vpc`);
+- CloudFormation and SAM addresses start with `cloudformation.` and hold the logical id
+  (`cloudformation.aws_instance.Web`), with the nested stacks before the type
+  (`cloudformation.App.aws_instance.Web`); with several templates the template's path and a
+  colon follow the prefix (`cloudformation.app.yaml:aws_instance.Web`);
+- CDK addresses start with `cdk.` and hold the construct's path
+  (`cdk.aws_instance.ShopApp/Api/Server0`); with several apps the app's path and a colon
+  follow the prefix.
 
 Problems inside the stack do not stop the parse. Syntax errors, unreadable or
-vault-encrypted files, unmapped cloud modules and skipped archive entries become
+vault-encrypted files, unmapped cloud modules and types, and skipped archive entries become
 `warnings`; values that cannot be known become `unknowns`, and the ones a variable or extra
 var can fill are marked `fillable`.
 
@@ -126,7 +141,7 @@ Output: the JSON file, and a line such as
 | Exit code | When |
 |---|---|
 | 0 | The file was written |
-| 1 | No Terraform or Ansible files were found, the zip was rejected (the reason is printed, for example `archive rejected: path_traversal`), `PATH` is a file that is not a zip, or the output could not be written |
+| 1 | No infrastructure code was found, the zip was rejected (the reason is printed, for example `archive rejected: path_traversal`), `PATH` is a file that is not a zip, or the output could not be written |
 | 2 | Usage error: `PATH` does not exist, `--out` is missing, an assignment has no `=` or holds invalid JSON, or an absolute `--var-file` does not exist |
 
 ## `stackweight access`
@@ -267,7 +282,7 @@ not priced), and a usage entry whose address is not in the stack.
 | Exit code | When |
 |---|---|
 | 0 | The estimate was written |
-| 1 | The stack cannot be read (no Terraform or Ansible files, a rejected zip, a file that is neither a zip nor a `ParsedStack`), a snapshot is damaged or two snapshots are for one provider, the usage or adjustments file is not valid, the catalog has problems, or the output cannot be written |
+| 1 | The stack cannot be read (no infrastructure code, a rejected zip, a file that is neither a zip nor a `ParsedStack`), a snapshot is damaged or two snapshots are for one provider, the usage or adjustments file is not valid, the catalog has problems, or the output cannot be written |
 | 2 | Usage error: `PATH` or a `--prices` file does not exist, `--prices` is missing, or `--format` is not `table` or `json` |
 
 ## `stackweight evaluate`

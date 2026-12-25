@@ -1,0 +1,276 @@
+# Amazon ECS, EKS and ECR; App Runner and AWS Batch.
+format: cloudformation
+provider: aws
+docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-template-resource-type-ref.html
+rest: true
+types:
+  AWS::ECS::Cluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ecs-cluster.html
+    type: aws_ecs_cluster
+    name_from: [ClusterName]
+    attributes:
+      name: ClusterName
+      capacity_providers: CapacityProviders
+      default_capacity_provider_strategy:
+        each: DefaultCapacityProviderStrategy
+        object:
+          capacity_provider: CapacityProvider
+          weight: {from: Weight, as: number}
+          base: {from: Base, as: number}
+      setting: {each: ClusterSettings, object: {name: Name, value: Value}}
+      tags: {tags: Tags}
+  AWS::ECS::ClusterCapacityProviderAssociations:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ecs-clustercapacityproviderassociations.html
+    type: aws_ecs_cluster_capacity_providers
+    attributes:
+      cluster_name: Cluster
+      capacity_providers: CapacityProviders
+      default_capacity_provider_strategy:
+        each: DefaultCapacityProviderStrategy
+        object:
+          capacity_provider: CapacityProvider
+          weight: {from: Weight, as: number}
+          base: {from: Base, as: number}
+  AWS::ECS::CapacityProvider:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ecs-capacityprovider.html
+    type: aws_ecs_capacity_provider
+    name_from: [Name]
+    attributes:
+      name: Name
+      auto_scaling_group_provider:
+        object: {auto_scaling_group_arn: AutoScalingGroupProvider.AutoScalingGroupArn}
+      tags: {tags: Tags}
+  AWS::ECS::Service:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ecs-service.html
+    type: aws_ecs_service
+    name_from: [ServiceName]
+    attributes:
+      name: ServiceName
+      cluster: Cluster
+      task_definition: TaskDefinition
+      # AWS starts one task when the count is not set; a daemon runs one on each instance.
+      desired_count: {hook: desired_count, reads: [DesiredCount, SchedulingStrategy]}
+      scheduling_strategy: SchedulingStrategy
+      launch_type: {hook: launch_type, reads: [LaunchType, CapacityProviderStrategy]}
+      platform_version: PlatformVersion
+      capacity_provider_strategy:
+        each: CapacityProviderStrategy
+        object:
+          capacity_provider: CapacityProvider
+          weight: {from: Weight, as: number}
+          base: {from: Base, as: number}
+      network_configuration:
+        object:
+          subnets: NetworkConfiguration.AwsvpcConfiguration.Subnets
+          security_groups: NetworkConfiguration.AwsvpcConfiguration.SecurityGroups
+          assign_public_ip:
+            from: NetworkConfiguration.AwsvpcConfiguration.AssignPublicIp
+            values: {ENABLED: true, DISABLED: false}
+      load_balancer:
+        each: LoadBalancers
+        object:
+          target_group_arn: TargetGroupArn
+          elb_name: LoadBalancerName
+          container_name: ContainerName
+          container_port: {from: ContainerPort, as: number}
+      tags: {tags: Tags}
+    placement: {subnet: [NetworkConfiguration.AwsvpcConfiguration.Subnets]}
+  AWS::ECS::TaskDefinition:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ecs-taskdefinition.html
+    type: aws_ecs_task_definition
+    name_from: [Family]
+    attributes:
+      family: Family
+      cpu: {hook: task_cpu, reads: [Cpu]}
+      memory: {hook: task_memory, reads: [Memory]}
+      network_mode: NetworkMode
+      requires_compatibilities: RequiresCompatibilities
+      runtime_platform:
+        object:
+          cpu_architecture: RuntimePlatform.CpuArchitecture
+          operating_system_family: RuntimePlatform.OperatingSystemFamily
+      ephemeral_storage: {object: {size_in_gib: {from: EphemeralStorage.SizeInGiB, as: number}}}
+      task_role_arn: TaskRoleArn
+      execution_role_arn: ExecutionRoleArn
+      container_definitions: {hook: container_definitions, reads: [ContainerDefinitions]}
+      volume:
+        each: Volumes
+        object:
+          name: Name
+          efs_volume_configuration: {object: {file_system_id: EFSVolumeConfiguration.FilesystemId}}
+      tags: {tags: Tags}
+  AWS::EKS::Cluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-eks-cluster.html
+    type: aws_eks_cluster
+    name_from: [Name]
+    attributes:
+      name: Name
+      version: {from: Version, as: text}
+      role_arn: RoleArn
+      vpc_config:
+        object:
+          subnet_ids: ResourcesVpcConfig.SubnetIds
+          security_group_ids: ResourcesVpcConfig.SecurityGroupIds
+          endpoint_public_access: {from: ResourcesVpcConfig.EndpointPublicAccess, as: bool}
+          endpoint_private_access: {from: ResourcesVpcConfig.EndpointPrivateAccess, as: bool}
+      compute_config: {object: {enabled: {from: ComputeConfig.Enabled, as: bool}}}
+      upgrade_policy: {object: {support_type: UpgradePolicy.SupportType}}
+      tags: {tags: Tags}
+    placement: {subnet: [ResourcesVpcConfig.SubnetIds]}
+  AWS::EKS::Nodegroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-eks-nodegroup.html
+    type: aws_eks_node_group
+    name_from: [NodegroupName]
+    attributes:
+      node_group_name: NodegroupName
+      cluster_name: ClusterName
+      node_role_arn: NodeRole
+      subnet_ids: Subnets
+      instance_types: InstanceTypes
+      capacity_type: CapacityType
+      ami_type: AmiType
+      disk_size: {from: DiskSize, as: number}
+      scaling_config:
+        object:
+          min_size: {from: ScalingConfig.MinSize, as: number}
+          max_size: {from: ScalingConfig.MaxSize, as: number}
+          desired_size: {from: ScalingConfig.DesiredSize, as: number}
+      launch_template: {object: {id: LaunchTemplate.Id, name: LaunchTemplate.Name}}
+      tags: Tags
+    placement: {subnet: [Subnets]}
+    references:
+      - {path: ClusterName, type: aws_eks_cluster, attribute: cluster_name}
+  AWS::EKS::FargateProfile:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-eks-fargateprofile.html
+    type: aws_eks_fargate_profile
+    attributes:
+      cluster_name: ClusterName
+      pod_execution_role_arn: PodExecutionRoleArn
+      subnet_ids: Subnets
+    placement: {subnet: [Subnets]}
+    references:
+      - {path: ClusterName, type: aws_eks_cluster, attribute: cluster_name}
+  AWS::EKS::Addon:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-eks-addon.html
+    type: aws_eks_addon
+    attributes:
+      cluster_name: ClusterName
+      addon_name: AddonName
+      addon_version: AddonVersion
+      service_account_role_arn: ServiceAccountRoleArn
+    references:
+      - {path: ClusterName, type: aws_eks_cluster, attribute: cluster_name}
+  AWS::ECR::Repository:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ecr-repository.html
+    type: aws_ecr_repository
+    name_from: [RepositoryName]
+    attributes:
+      name: RepositoryName
+      image_scanning_configuration:
+        object: {scan_on_push: {from: ImageScanningConfiguration.ScanOnPush, as: bool}}
+      tags: {tags: Tags}
+  AWS::ECR::PublicRepository:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ecr-publicrepository.html
+    type: aws_ecrpublic_repository
+    name_from: [RepositoryName]
+    attributes: {repository_name: RepositoryName}
+  AWS::AppRunner::Service:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apprunner-service.html
+    type: aws_apprunner_service
+    name_from: [ServiceName]
+    attributes:
+      service_name: ServiceName
+      source_configuration: {hook: apprunner_source, reads: [SourceConfiguration]}
+      instance_configuration:
+        object:
+          cpu: {from: InstanceConfiguration.Cpu, as: text}
+          memory: {from: InstanceConfiguration.Memory, as: text}
+          instance_role_arn: InstanceConfiguration.InstanceRoleArn
+      auto_scaling_configuration_arn: AutoScalingConfigurationArn
+      network_configuration:
+        object:
+          egress_configuration:
+            object:
+              egress_type: NetworkConfiguration.EgressConfiguration.EgressType
+              vpc_connector_arn: NetworkConfiguration.EgressConfiguration.VpcConnectorArn
+      tags: {tags: Tags}
+  AWS::AppRunner::VpcConnector:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apprunner-vpcconnector.html
+    type: aws_apprunner_vpc_connector
+    attributes: {subnets: Subnets, security_groups: SecurityGroups}
+    placement: {subnet: [Subnets]}
+  AWS::AppRunner::AutoScalingConfiguration:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apprunner-autoscalingconfiguration.html
+    type: aws_apprunner_auto_scaling_configuration_version
+    attributes:
+      min_size: {from: MinSize, as: number}
+      max_size: {from: MaxSize, as: number}
+      max_concurrency: {from: MaxConcurrency, as: number}
+  AWS::Batch::ComputeEnvironment:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-batch-computeenvironment.html
+    type: aws_batch_compute_environment
+    name_from: [ComputeEnvironmentName]
+    attributes:
+      compute_environment_name: ComputeEnvironmentName
+      type: Type
+      state: State
+      compute_resources:
+        object:
+          type: ComputeResources.Type
+          instance_type: ComputeResources.InstanceTypes
+          min_vcpus: {from: ComputeResources.MinvCpus, as: number}
+          max_vcpus: {from: ComputeResources.MaxvCpus, as: number}
+          desired_vcpus: {from: ComputeResources.DesiredvCpus, as: number}
+          subnets: ComputeResources.Subnets
+          security_group_ids: ComputeResources.SecurityGroupIds
+          instance_role: ComputeResources.InstanceRole
+      service_role: ServiceRole
+      tags: Tags
+    placement: {subnet: [ComputeResources.Subnets]}
+  AWS::Batch::JobQueue:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-batch-jobqueue.html
+    type: aws_batch_job_queue
+    name_from: [JobQueueName]
+    attributes:
+      name: JobQueueName
+      compute_environment_order:
+        each: ComputeEnvironmentOrder
+        object: {compute_environment: ComputeEnvironment, order: {from: Order, as: number}}
+  AWS::Batch::JobDefinition:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-batch-jobdefinition.html
+    type: aws_batch_job_definition
+    name_from: [JobDefinitionName]
+    attributes:
+      name: JobDefinitionName
+      type: Type
+      platform_capabilities: PlatformCapabilities
+      container_properties: {hook: batch_container, reads: [ContainerProperties]}
+  AWS::EKS::Capability:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-eks-capability.html
+    type: aws_eks_capability
+    name_from: [CapabilityName]
+    attributes:
+      capability_name: CapabilityName
+      cluster_name: ClusterName
+      type: Type
+  AWS::ECS::TaskSet:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ecs-taskset.html
+    type: aws_ecs_task_set
+    attributes:
+      service: Service
+      cluster: Cluster
+      task_definition: TaskDefinition
+      launch_type: LaunchType
+      scale: {object: {unit: Scale.Unit, value: {from: Scale.Value, as: number}}}
+
+free:
+  - AWS::ECR::PullThroughCacheRule
+  - AWS::ECR::RegistryPolicy
+  - AWS::ECR::RegistryScanningConfiguration
+  - AWS::ECR::ReplicationConfiguration
+  - AWS::ECR::RepositoryCreationTemplate
+  - AWS::ECS::PrimaryTaskSet
+  - AWS::EKS::AccessEntry
+  - AWS::EKS::IdentityProviderConfig
+  - AWS::EKS::PodIdentityAssociation
+  - AWS::Batch::SchedulingPolicy

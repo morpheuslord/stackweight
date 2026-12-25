@@ -1,0 +1,194 @@
+# IAM, KMS, Secrets Manager, Systems Manager and the security services.
+format: cloudformation
+provider: aws
+docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-template-resource-type-ref.html
+rest: true
+types:
+  AWS::IAM::Role:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-iam-role.html
+    type: aws_iam_role
+    name_from: [RoleName]
+    attributes:
+      name: RoleName
+      assume_role_policy: {from: AssumeRolePolicyDocument, as: json}
+      managed_policy_arns: ManagedPolicyArns
+      inline_policy: {each: Policies, object: {name: PolicyName, policy: {from: PolicyDocument, as: json}}}
+      tags: {tags: Tags}
+  AWS::IAM::Policy:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-iam-policy.html
+    type: aws_iam_role_policy
+    attributes:
+      name: PolicyName
+      role: Roles
+      policy: {from: PolicyDocument, as: json}
+    references:
+      - {path: Roles, type: aws_iam_role, attribute: role}
+  AWS::IAM::RolePolicy:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-iam-rolepolicy.html
+    type: aws_iam_role_policy
+    attributes:
+      name: PolicyName
+      role: RoleName
+      policy: {from: PolicyDocument, as: json}
+    references:
+      - {path: RoleName, type: aws_iam_role, attribute: role}
+  AWS::IAM::ManagedPolicy:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-iam-managedpolicy.html
+    type: aws_iam_policy
+    name_from: [ManagedPolicyName]
+    attributes:
+      name: ManagedPolicyName
+      policy: {from: PolicyDocument, as: json}
+    children:
+      - type: aws_iam_policy_attachment
+        when: Roles
+        link: policy_arn
+        attributes: {roles: Roles}
+        references:
+          - {path: Roles, type: aws_iam_role, attribute: roles}
+  AWS::IAM::InstanceProfile:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-iam-instanceprofile.html
+    type: aws_iam_instance_profile
+    name_from: [InstanceProfileName]
+    attributes: {name: InstanceProfileName, role: Roles.0}
+    references:
+      - {path: Roles, type: aws_iam_role, attribute: role}
+  AWS::IAM::User:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-properties-iam-user.html
+    type: aws_iam_user
+    name_from: [UserName]
+    attributes: {name: UserName}
+  AWS::IAM::Group:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-properties-iam-group.html
+    type: aws_iam_group
+    name_from: [GroupName]
+    attributes: {name: GroupName}
+  AWS::IAM::OIDCProvider:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-iam-oidcprovider.html
+    type: aws_iam_openid_connect_provider
+    attributes: {url: Url, client_id_list: ClientIdList}
+  AWS::KMS::Key:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-kms-key.html
+    type: aws_kms_key
+    attributes:
+      description: Description
+      key_spec: KeySpec
+      multi_region: {from: MultiRegion, as: bool}
+      enable_key_rotation: {from: EnableKeyRotation, as: bool}
+      tags: {tags: Tags}
+  AWS::KMS::ReplicaKey:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-kms-replicakey.html
+    type: aws_kms_replica_key
+    attributes: {primary_key_arn: PrimaryKeyArn}
+  AWS::KMS::Alias:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-kms-alias.html
+    type: aws_kms_alias
+    name_from: [AliasName]
+    attributes: {name: AliasName, target_key_id: TargetKeyId}
+  AWS::SecretsManager::Secret:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-secretsmanager-secret.html
+    type: aws_secretsmanager_secret
+    name_from: [Name]
+    attributes:
+      name: Name
+      kms_key_id: KmsKeyId
+      replica: {each: ReplicaRegions, object: {region: Region}}
+      tags: {tags: Tags}
+  AWS::SSM::Parameter:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ssm-parameter.html
+    type: aws_ssm_parameter
+    name_from: [Name]
+    attributes: {name: Name, type: Type, tier: Tier, tags: Tags}
+  AWS::CloudHSM::Cluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cloudhsm-cluster.html
+    type: aws_cloudhsm_v2_cluster
+  AWS::GuardDuty::Detector:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-guardduty-detector.html
+    type: aws_guardduty_detector
+    attributes: {enable: {from: Enable, as: bool}}
+    children:
+      - type: aws_guardduty_detector_feature
+        each: Features
+        link: detector_id
+        attributes: {name: Name, status: Status}
+  AWS::SecurityHub::Hub:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-securityhub-hub.html
+    type: aws_securityhub_account
+  AWS::Macie::Session:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-macie-session.html
+    type: aws_macie2_account
+    attributes: {status: Status}
+  AWS::DirectoryService::MicrosoftAD:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-directoryservice-microsoftad.html
+    type: aws_directory_service_directory
+    name_from: [Name]
+    attributes:
+      name: Name
+      type: {value: MicrosoftAD}
+      edition: Edition
+      vpc_settings: {object: {vpc_id: VpcSettings.VpcId, subnet_ids: VpcSettings.SubnetIds}}
+    placement: {network: [VpcSettings.VpcId], subnet: [VpcSettings.SubnetIds]}
+  AWS::DirectoryService::SimpleAD:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-directoryservice-simplead.html
+    type: aws_directory_service_directory
+    name_from: [Name]
+    attributes:
+      name: Name
+      type: {value: SimpleAD}
+      size: Size
+      vpc_settings: {object: {vpc_id: VpcSettings.VpcId, subnet_ids: VpcSettings.SubnetIds}}
+    placement: {network: [VpcSettings.VpcId], subnet: [VpcSettings.SubnetIds]}
+  AWS::Detective::Graph:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-detective-graph.html
+    type: aws_detective_graph
+    attributes:
+      tags: {tags: Tags}
+  AWS::FMS::Policy:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-fms-policy.html
+    type: aws_fms_policy
+    name_from: [PolicyName]
+    attributes:
+      name: PolicyName
+      resource_type: ResourceType
+  AWS::SecurityLake::DataLake:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-securitylake-datalake.html
+    type: aws_securitylake_data_lake
+    attributes:
+      meta_store_manager_role_arn: MetaStoreManagerRoleArn
+  AWS::VerifiedPermissions::PolicyStore:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-verifiedpermissions-policystore.html
+    type: aws_verifiedpermissions_policy_store
+    attributes:
+      description: Description
+
+  AWS::AccessAnalyzer::Analyzer:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-accessanalyzer-analyzer.html
+    type: aws_accessanalyzer_analyzer
+    name_from: [AnalyzerName]
+    attributes: {analyzer_name: AnalyzerName, type: Type, tags: {tags: Tags}}
+  AWS::PaymentCryptography::Key:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-paymentcryptography-key.html
+    type: aws_paymentcryptography_key
+    attributes: {enabled: {from: Enabled, as: bool}, exportable: {from: Exportable, as: bool}, tags: {tags: Tags}}
+free:
+  - AWS::IAM::AccessKey
+  - AWS::IAM::GroupPolicy
+  - AWS::IAM::SAMLProvider
+  - AWS::IAM::ServerCertificate
+  - AWS::IAM::ServiceLinkedRole
+  - AWS::IAM::UserPolicy
+  - AWS::IAM::UserToGroupAddition
+  - AWS::IAM::VirtualMFADevice
+  - AWS::RAM::Permission
+  - AWS::RAM::ResourceShare
+  - AWS::SecretsManager::ResourcePolicy
+  - AWS::SecretsManager::RotationSchedule
+  - AWS::SecretsManager::SecretTargetAttachment
+  - AWS::SSM::Association
+  - AWS::SSM::Document
+  - AWS::SSM::MaintenanceWindow
+  - AWS::SSM::MaintenanceWindowTarget
+  - AWS::SSM::MaintenanceWindowTask
+  - AWS::SSM::PatchBaseline
+  - AWS::SSM::ResourceDataSync
+  - AWS::SSM::ResourcePolicy

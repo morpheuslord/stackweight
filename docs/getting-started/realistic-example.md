@@ -1,16 +1,18 @@
 # A realistic example: a shop's traffic route
 
-The repository holds one mid-size web shop on AWS (ap-south-1) written twice, in Terraform
-and in Ansible, with one load definition that fits both. It shows a whole traffic route,
+The repository holds one mid-size web shop on AWS (ap-south-1) written four times, in Terraform,
+Ansible, CloudFormation and the AWS CDK, with one load definition that fits all of them. It shows a whole traffic route,
 from the viewer to the database and out to third-party services, and prices every part of
-it from the load. The files are test fixtures, so a test keeps both versions in step:
+it from the load. The files are test fixtures, so tests keep the versions in step:
 
 | What | Where |
 |---|---|
 | Terraform stack | `packages/core/tests/fixtures/stacks/terraform/aws_realistic` |
 | Ansible stack (`amazon.aws`, `community.aws`) | `packages/core/tests/fixtures/stacks/ansible/aws_realistic` |
+| CloudFormation template | `packages/core/tests/fixtures/stacks/cloudformation/aws_realistic` |
+| CDK app (synthesised) | `packages/core/tests/fixtures/stacks/cdk/aws_realistic` |
 | Load definition | `packages/core/tests/fixtures/definitions/aws_realistic.yaml` |
-| Parity test | `packages/core/tests/parsers/test_ansible_terraform_parity.py` |
+| Parity tests | `packages/core/tests/parsers/test_ansible_terraform_parity.py`, `packages/core/tests/parsers/test_cloudformation_terraform_parity.py` |
 
 ## The stack
 
@@ -56,14 +58,14 @@ $ uv run stackweight evaluate packages/core/tests/fixtures/stacks/terraform/aws_
     --definitions packages/core/tests/fixtures/definitions/aws_realistic.yaml
 ```
 
-Run the same command with the Ansible directory: the totals, bottlenecks and load flow are
-the same. In the web app, zip either directory, upload it as a scan, add the definition file
+Run the same command with one of the other directories: the totals, bottlenecks and load flow
+are the same. In the web app, zip any of the directories, upload it as a scan, add the definition file
 on the definitions screen and open the Load flow view.
 
 ## What to expect
 
-With the made-up fixture prices in the repository and the definition, both versions cost
-2,643.45 USD per month (1,255.07 without the definition, when the usage-priced parts stay
+With the made-up fixture prices in the repository and the definition, every version costs
+2,652.83 USD per month (1,255.47 without the definition, when the usage-priced parts stay
 unpriced). With the AWS list prices of December 2026 for ap-south-1 the figure is about
 2,630 USD per month, most of it CloudFront data out (about 8.7 TB), the database pair and
 the API servers. Every line item is priced; only the load balancer's connection figures and

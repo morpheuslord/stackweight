@@ -14,12 +14,12 @@
   attribute: root_volume_size
   via: [launch_template, mixed_instances_policy]
   target: aws_launch_template
-  value: "attrs.block_device_mappings[0].ebs[0].volume_size"
+  value: "attrs.block_device_mappings.filter(b, has(b.ebs))[0].ebs[0].volume_size"
 - type: aws_autoscaling_group
   attribute: root_volume_type
   via: [launch_template, mixed_instances_policy]
   target: aws_launch_template
-  value: "attrs.block_device_mappings[0].ebs[0].volume_type"
+  value: "attrs.block_device_mappings.filter(b, has(b.ebs))[0].ebs[0].volume_type"
 - type: aws_autoscaling_group
   attribute: root_volume_size
   via: [launch_configuration]
@@ -54,12 +54,12 @@
   attribute: disk_size
   via: [launch_template]
   target: aws_launch_template
-  value: "attrs.block_device_mappings[0].ebs[0].volume_size"
+  value: "attrs.block_device_mappings.filter(b, has(b.ebs))[0].ebs[0].volume_size"
 - type: aws_eks_node_group
   attribute: disk_volume_type
   via: [launch_template]
   target: aws_launch_template
-  value: "attrs.block_device_mappings[0].ebs[0].volume_type"
+  value: "attrs.block_device_mappings.filter(b, has(b.ebs))[0].ebs[0].volume_type"
 - type: aws_ecs_service
   attribute: task_vcpu
   via: [task_definition]
@@ -180,3 +180,41 @@
   via: [cluster_identifier]
   target: aws_docdb_cluster
   value: "attrs.engine_version"
+- type: aws_autoscaling_group
+  attribute: operating_system
+  via: [launch_template, mixed_instances_policy]
+  target: aws_launch_template
+  value: "attrs.operating_system"
+- type: aws_autoscaling_group
+  attribute: operating_system
+  via: [launch_configuration]
+  target: aws_launch_configuration
+  value: "attrs.operating_system"
+- type: aws_instance
+  attribute: operating_system
+  via: [launch_template]
+  target: aws_launch_template
+  value: "attrs.operating_system"
+# The parts of the root volume the template sets.
+- type: aws_instance
+  attribute: root_block_device
+  via: [launch_template]
+  target: aws_launch_template
+  value: >-
+    !has(attrs.block_device_mappings.filter(b, has(b.ebs))[0].ebs[0].volume_type)
+    ? [{'volume_size': attrs.block_device_mappings.filter(b, has(b.ebs))[0].ebs[0].volume_size}]
+    : !has(attrs.block_device_mappings.filter(b, has(b.ebs))[0].ebs[0].volume_size)
+    ? [{'volume_type': attrs.block_device_mappings.filter(b, has(b.ebs))[0].ebs[0].volume_type}]
+    : [{'volume_size': attrs.block_device_mappings.filter(b, has(b.ebs))[0].ebs[0].volume_size,
+    'volume_type': attrs.block_device_mappings.filter(b, has(b.ebs))[0].ebs[0].volume_type}]
+- type: aws_db_instance
+  attribute: engine_version
+  via: [replicate_source_db]
+  target: aws_db_instance
+  value: "attrs.engine_version"
+# A service that names no launch type runs on its cluster's default capacity provider.
+- type: aws_ecs_service
+  attribute: launch_type
+  via: [cluster]
+  target: aws_ecs_cluster
+  value: "attrs.default_capacity_provider_strategy.all(s, s.capacity_provider.startsWith('FARGATE')) ? 'FARGATE' : 'EC2'"

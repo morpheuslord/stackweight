@@ -1,0 +1,21 @@
+{
+ "version": "tree-0.1",
+ "tree": {
+  "id": "App",
+  "path": "",
+  "children": {
+   "ShopNetwork": {
+    "id": "ShopNetwork",
+    "path": "ShopNetwork"
+   },
+   "ShopData": {
+    "id": "ShopData",
+    "path": "ShopData"
+   },
+   "ShopApp": {
+    "id": "ShopApp",
+    "path": "ShopApp"
+   }
+  }
+ }
+}

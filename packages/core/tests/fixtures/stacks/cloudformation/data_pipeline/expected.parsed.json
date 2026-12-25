@@ -1,0 +1,2117 @@
+{
+ "created_at": "2026-12-01T00:00:00Z",
+ "deployments": [],
+ "edges": [
+  {
+   "attribute": "configuration",
+   "from": "cloudformation.aws_athena_workgroup.Questions",
+   "kind": "reference",
+   "to": "cloudformation.aws_s3_bucket.Results"
+  },
+  {
+   "attribute": "dimensions",
+   "from": "cloudformation.aws_cloudwatch_metric_alarm.LateClicks",
+   "kind": "reference",
+   "to": "cloudformation.aws_kinesis_stream.Clicks"
+  },
+  {
+   "attribute": "alarm_actions",
+   "from": "cloudformation.aws_cloudwatch_metric_alarm.LateClicks",
+   "kind": "reference",
+   "to": "cloudformation.aws_sns_topic.Alerts"
+  },
+  {
+   "attribute": "database_name",
+   "from": "cloudformation.aws_glue_crawler.Crawler",
+   "kind": "reference",
+   "to": "cloudformation.aws_glue_catalog_database.Catalogue"
+  },
+  {
+   "attribute": "role",
+   "from": "cloudformation.aws_glue_crawler.Crawler",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.GlueRole"
+  },
+  {
+   "attribute": "s3_target",
+   "from": "cloudformation.aws_glue_crawler.Crawler",
+   "kind": "reference",
+   "to": "cloudformation.aws_s3_bucket.Lake"
+  },
+  {
+   "attribute": "role_arn",
+   "from": "cloudformation.aws_glue_job.Tidy",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.GlueRole"
+  },
+  {
+   "attribute": "command",
+   "from": "cloudformation.aws_glue_job.Tidy",
+   "kind": "reference",
+   "to": "cloudformation.aws_s3_bucket.Lake"
+  },
+  {
+   "attribute": "inline_policy",
+   "from": "cloudformation.aws_iam_role.CleanRole",
+   "kind": "reference",
+   "to": "cloudformation.aws_opensearch_domain.Recent"
+  },
+  {
+   "attribute": "inline_policy",
+   "from": "cloudformation.aws_iam_role.CleanRole",
+   "kind": "reference",
+   "to": "cloudformation.aws_sqs_queue.BadClicks"
+  },
+  {
+   "attribute": "inline_policy",
+   "from": "cloudformation.aws_iam_role.DeliveryRole",
+   "kind": "reference",
+   "to": "cloudformation.aws_kinesis_stream.Clicks"
+  },
+  {
+   "attribute": "inline_policy",
+   "from": "cloudformation.aws_iam_role.DeliveryRole",
+   "kind": "reference",
+   "to": "cloudformation.aws_s3_bucket.Lake"
+  },
+  {
+   "attribute": "extended_s3_configuration",
+   "from": "cloudformation.aws_kinesis_firehose_delivery_stream.Delivery",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.DeliveryRole"
+  },
+  {
+   "attribute": "kinesis_source_configuration",
+   "from": "cloudformation.aws_kinesis_firehose_delivery_stream.Delivery",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.DeliveryRole"
+  },
+  {
+   "attribute": "kinesis_source_configuration",
+   "from": "cloudformation.aws_kinesis_firehose_delivery_stream.Delivery",
+   "kind": "reference",
+   "to": "cloudformation.aws_kinesis_stream.Clicks"
+  },
+  {
+   "attribute": "extended_s3_configuration",
+   "from": "cloudformation.aws_kinesis_firehose_delivery_stream.Delivery",
+   "kind": "reference",
+   "to": "cloudformation.aws_s3_bucket.Lake"
+  },
+  {
+   "attribute": "event_source_arn",
+   "from": "cloudformation.aws_lambda_event_source_mapping.CleanFromClicks",
+   "kind": "reference",
+   "to": "cloudformation.aws_kinesis_stream.Clicks"
+  },
+  {
+   "attribute": "function_name",
+   "from": "cloudformation.aws_lambda_event_source_mapping.CleanFromClicks",
+   "kind": "reference",
+   "to": "cloudformation.aws_lambda_function.Clean"
+  },
+  {
+   "attribute": "destination_config",
+   "from": "cloudformation.aws_lambda_event_source_mapping.CleanFromClicks",
+   "kind": "reference",
+   "to": "cloudformation.aws_sqs_queue.BadClicks"
+  },
+  {
+   "attribute": "role",
+   "from": "cloudformation.aws_lambda_function.Clean",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.CleanRole"
+  },
+  {
+   "attribute": "environment",
+   "from": "cloudformation.aws_lambda_function.Clean",
+   "kind": "reference",
+   "to": "cloudformation.aws_opensearch_domain.Recent"
+  },
+  {
+   "attribute": "namespace_name",
+   "from": "cloudformation.aws_redshiftserverless_workgroup.Warehouse",
+   "kind": "reference",
+   "to": "cloudformation.aws_redshiftserverless_namespace.WarehouseData"
+  },
+  {
+   "attribute": "bucket",
+   "from": "cloudformation.aws_s3_bucket_intelligent_tiering_configuration.Lake[0]",
+   "kind": "reference",
+   "to": "cloudformation.aws_s3_bucket.Lake"
+  },
+  {
+   "attribute": "target",
+   "from": "cloudformation.aws_scheduler_schedule.NightlySchedule",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.NightlyRole"
+  },
+  {
+   "attribute": "target",
+   "from": "cloudformation.aws_scheduler_schedule.NightlySchedule",
+   "kind": "reference",
+   "to": "cloudformation.aws_sfn_state_machine.Nightly"
+  },
+  {
+   "attribute": "definition",
+   "from": "cloudformation.aws_sfn_state_machine.Nightly",
+   "kind": "reference",
+   "to": "cloudformation.aws_glue_job.Tidy"
+  },
+  {
+   "attribute": "role_arn",
+   "from": "cloudformation.aws_sfn_state_machine.Nightly",
+   "kind": "reference",
+   "to": "cloudformation.aws_iam_role.NightlyRole"
+  },
+  {
+   "attribute": "topic_arn",
+   "from": "cloudformation.aws_sns_topic_subscription.Alerts[0]",
+   "kind": "reference",
+   "to": "cloudformation.aws_sns_topic.Alerts"
+  }
+ ],
+ "frameworks": [
+  "cloudformation"
+ ],
+ "inventory": {
+  "config_tasks": 0,
+  "files_parsed": 2,
+  "files_skipped": 0,
+  "files_total": 2
+ },
+ "overlaps": [],
+ "resources": [
+  {
+   "address": "cloudformation.aws_athena_workgroup.Questions",
+   "attributes": {
+    "configuration": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 154
+     },
+     "reason": "known after apply: cloudformation.aws_s3_bucket.Results",
+     "source": "unknown",
+     "value": [
+      {
+       "bytes_scanned_cutoff_per_query": 1099511627776,
+       "result_configuration": [
+        {
+         "output_location": "s3://${cloudformation.aws_s3_bucket.Results.id}/"
+        }
+       ]
+      }
+     ]
+    },
+    "name": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 154
+     },
+     "reason": null,
+     "source": "code",
+     "value": "analysts"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Questions",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 154
+   },
+   "type": "aws_athena_workgroup"
+  },
+  {
+   "address": "cloudformation.aws_cloudwatch_metric_alarm.LateClicks",
+   "attributes": {
+    "alarm_actions": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 182
+     },
+     "reason": "known after apply: cloudformation.aws_sns_topic.Alerts",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.aws_sns_topic.Alerts.id}"
+     ]
+    },
+    "comparison_operator": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 182
+     },
+     "reason": null,
+     "source": "code",
+     "value": "GreaterThanThreshold"
+    },
+    "dimensions": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 182
+     },
+     "reason": "known after apply: cloudformation.aws_kinesis_stream.Clicks",
+     "source": "unknown",
+     "value": [
+      {
+       "name": "StreamName",
+       "value": "${cloudformation.aws_kinesis_stream.Clicks.id}"
+      }
+     ]
+    },
+    "evaluation_periods": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 182
+     },
+     "reason": null,
+     "source": "code",
+     "value": 10
+    },
+    "metric_name": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 182
+     },
+     "reason": null,
+     "source": "code",
+     "value": "GetRecords.IteratorAgeMilliseconds"
+    },
+    "namespace": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 182
+     },
+     "reason": null,
+     "source": "code",
+     "value": "AWS/Kinesis"
+    },
+    "period": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 182
+     },
+     "reason": null,
+     "source": "code",
+     "value": 60
+    },
+    "statistic": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 182
+     },
+     "reason": null,
+     "source": "code",
+     "value": "Maximum"
+    },
+    "threshold": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 182
+     },
+     "reason": null,
+     "source": "code",
+     "value": 600000
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "LateClicks",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 182
+   },
+   "type": "aws_cloudwatch_metric_alarm"
+  },
+  {
+   "address": "cloudformation.aws_glue_catalog_database.Catalogue",
+   "attributes": {
+    "catalog_id": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 94
+     },
+     "reason": "known after apply: the account id",
+     "source": "unknown",
+     "value": "${aws.account_id}"
+    },
+    "name": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 94
+     },
+     "reason": null,
+     "source": "code",
+     "value": "lake"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Catalogue",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 94
+   },
+   "type": "aws_glue_catalog_database"
+  },
+  {
+   "address": "cloudformation.aws_glue_crawler.Crawler",
+   "attributes": {
+    "database_name": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 103
+     },
+     "reason": "known after apply: cloudformation.aws_glue_catalog_database.Catalogue",
+     "source": "unknown",
+     "value": "${cloudformation.aws_glue_catalog_database.Catalogue.id}"
+    },
+    "role": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 103
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.GlueRole",
+     "source": "unknown",
+     "value": "${cloudformation.aws_iam_role.GlueRole.id}"
+    },
+    "s3_target": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 103
+     },
+     "reason": "known after apply: cloudformation.aws_s3_bucket.Lake",
+     "source": "unknown",
+     "value": [
+      {
+       "path": "s3://${cloudformation.aws_s3_bucket.Lake.id}/raw/"
+      }
+     ]
+    },
+    "schedule": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 103
+     },
+     "reason": null,
+     "source": "code",
+     "value": "cron(0 1 * * ? *)"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Crawler",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 103
+   },
+   "type": "aws_glue_crawler"
+  },
+  {
+   "address": "cloudformation.aws_glue_job.Tidy",
+   "attributes": {
+    "command": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 110
+     },
+     "reason": "known after apply: cloudformation.aws_s3_bucket.Lake",
+     "source": "unknown",
+     "value": [
+      {
+       "name": "glueetl",
+       "script_location": "s3://${cloudformation.aws_s3_bucket.Lake.id}/scripts/tidy.py"
+      }
+     ]
+    },
+    "execution_class": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 110
+     },
+     "reason": null,
+     "source": "code",
+     "value": "FLEX"
+    },
+    "glue_version": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 110
+     },
+     "reason": null,
+     "source": "code",
+     "value": "5.0"
+    },
+    "number_of_workers": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 110
+     },
+     "reason": null,
+     "source": "code",
+     "value": 10
+    },
+    "role_arn": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 110
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.GlueRole",
+     "source": "unknown",
+     "value": "${cloudformation.aws_iam_role.GlueRole.id}"
+    },
+    "timeout": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 110
+     },
+     "reason": null,
+     "source": "code",
+     "value": 120
+    },
+    "worker_type": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 110
+     },
+     "reason": null,
+     "source": "code",
+     "value": "G.1X"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Tidy",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 110
+   },
+   "type": "aws_glue_job"
+  },
+  {
+   "address": "cloudformation.aws_iam_role.CleanRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 33
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"lambda.amazonaws.com\"},\"Action\":\"sts:AssumeRole\"}]}"
+    },
+    "inline_policy": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 33
+     },
+     "reason": "known after apply: cloudformation.aws_opensearch_domain.Recent; known after apply: cloudformation.aws_sqs_queue.BadClicks",
+     "source": "unknown",
+     "value": [
+      {
+       "name": "write",
+       "policy": "{\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"es:ESHttpPost\",\"Resource\":\"${cloudformation.aws_opensearch_domain.Recent.arn}/*\"},{\"Effect\":\"Allow\",\"Action\":\"sqs:SendMessage\",\"Resource\":\"${cloudformation.aws_sqs_queue.BadClicks.arn}\"}]}"
+      }
+     ]
+    },
+    "managed_policy_arns": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 33
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arn:aws:iam::aws:policy/service-role/AWSLambdaKinesisExecutionRole"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "CleanRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 33
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cloudformation.aws_iam_role.DeliveryRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 66
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"firehose.amazonaws.com\"},\"Action\":\"sts:AssumeRole\"}]}"
+    },
+    "inline_policy": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 66
+     },
+     "reason": "known after apply: cloudformation.aws_kinesis_stream.Clicks; known after apply: cloudformation.aws_s3_bucket.Lake",
+     "source": "unknown",
+     "value": [
+      {
+       "name": "deliver",
+       "policy": "{\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"kinesis:GetRecords\",\"kinesis:GetShardIterator\"],\"Resource\":\"${cloudformation.aws_kinesis_stream.Clicks.arn}\"},{\"Effect\":\"Allow\",\"Action\":\"s3:PutObject\",\"Resource\":\"arn:aws:s3:::${cloudformation.aws_s3_bucket.Lake.id}/raw/*\"}]}"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "DeliveryRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 66
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cloudformation.aws_iam_role.GlueRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 97
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"glue.amazonaws.com\"},\"Action\":\"sts:AssumeRole\"}]}"
+    },
+    "managed_policy_arns": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 97
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arn:aws:iam::aws:policy/service-role/AWSGlueServiceRole"
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "GlueRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 97
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cloudformation.aws_iam_role.NightlyRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 137
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":[\"states.amazonaws.com\",\"scheduler.amazonaws.com\"]},\"Action\":\"sts:AssumeRole\"}]}"
+    },
+    "inline_policy": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 137
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "name": "run",
+       "policy": "{\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"glue:StartJobRun\",\"glue:GetJobRun\"],\"Resource\":\"*\"}]}"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "NightlyRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 137
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cloudformation.aws_kinesis_firehose_delivery_stream.Delivery",
+   "attributes": {
+    "delivery_stream_type": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 77
+     },
+     "reason": null,
+     "source": "code",
+     "value": "KinesisStreamAsSource"
+    },
+    "destination": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 77
+     },
+     "reason": null,
+     "source": "code",
+     "value": "extended_s3"
+    },
+    "extended_s3_configuration": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 77
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.DeliveryRole; known after apply: cloudformation.aws_s3_bucket.Lake",
+     "source": "unknown",
+     "value": [
+      {
+       "bucket_arn": "${cloudformation.aws_s3_bucket.Lake.arn}",
+       "data_format_conversion_configuration": [
+        {
+         "enabled": true
+        }
+       ],
+       "role_arn": "${cloudformation.aws_iam_role.DeliveryRole.arn}"
+      }
+     ]
+    },
+    "kinesis_source_configuration": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 77
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.DeliveryRole; known after apply: cloudformation.aws_kinesis_stream.Clicks",
+     "source": "unknown",
+     "value": [
+      {
+       "kinesis_stream_arn": "${cloudformation.aws_kinesis_stream.Clicks.arn}",
+       "role_arn": "${cloudformation.aws_iam_role.DeliveryRole.arn}"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Delivery",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 77
+   },
+   "type": "aws_kinesis_firehose_delivery_stream"
+  },
+  {
+   "address": "cloudformation.aws_kinesis_stream.Clicks",
+   "attributes": {
+    "retention_period": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 27
+     },
+     "reason": null,
+     "source": "code",
+     "value": 48
+    },
+    "shard_count": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 27
+     },
+     "reason": null,
+     "source": "default",
+     "value": 4
+    },
+    "stream_encryption": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 27
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "encryption_type": "KMS",
+       "key_id": "alias/aws/kinesis"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Clicks",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 27
+   },
+   "type": "aws_kinesis_stream"
+  },
+  {
+   "address": "cloudformation.aws_lambda_event_source_mapping.CleanFromClicks",
+   "attributes": {
+    "batch_size": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 56
+     },
+     "reason": null,
+     "source": "code",
+     "value": 500
+    },
+    "destination_config": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 56
+     },
+     "reason": "known after apply: cloudformation.aws_sqs_queue.BadClicks",
+     "source": "unknown",
+     "value": [
+      {
+       "on_failure": [
+        {
+         "destination": "${cloudformation.aws_sqs_queue.BadClicks.arn}"
+        }
+       ]
+      }
+     ]
+    },
+    "event_source_arn": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 56
+     },
+     "reason": "known after apply: cloudformation.aws_kinesis_stream.Clicks",
+     "source": "unknown",
+     "value": "${cloudformation.aws_kinesis_stream.Clicks.arn}"
+    },
+    "function_name": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 56
+     },
+     "reason": "known after apply: cloudformation.aws_lambda_function.Clean",
+     "source": "unknown",
+     "value": "${cloudformation.aws_lambda_function.Clean.id}"
+    },
+    "parallelization_factor": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 56
+     },
+     "reason": null,
+     "source": "code",
+     "value": 2
+    },
+    "starting_position": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 56
+     },
+     "reason": null,
+     "source": "code",
+     "value": "LATEST"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "CleanFromClicks",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 56
+   },
+   "type": "aws_lambda_event_source_mapping"
+  },
+  {
+   "address": "cloudformation.aws_lambda_function.Clean",
+   "attributes": {
+    "environment": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 45
+     },
+     "reason": "known after apply: cloudformation.aws_opensearch_domain.Recent",
+     "source": "unknown",
+     "value": [
+      {
+       "variables": {
+        "SEARCH": "${cloudformation.aws_opensearch_domain.Recent.domain_endpoint}"
+       }
+      }
+     ]
+    },
+    "handler": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 45
+     },
+     "reason": null,
+     "source": "code",
+     "value": "com.example.Clean"
+    },
+    "memory_size": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 45
+     },
+     "reason": null,
+     "source": "code",
+     "value": 1024
+    },
+    "role": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 45
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.CleanRole",
+     "source": "unknown",
+     "value": "${cloudformation.aws_iam_role.CleanRole.arn}"
+    },
+    "runtime": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 45
+     },
+     "reason": null,
+     "source": "code",
+     "value": "java21"
+    },
+    "s3_bucket": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 45
+     },
+     "reason": null,
+     "source": "code",
+     "value": "artifacts-example"
+    },
+    "snap_start": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 45
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "apply_on": "PublishedVersions"
+      }
+     ]
+    },
+    "timeout": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 45
+     },
+     "reason": null,
+     "source": "code",
+     "value": 60
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Clean",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 45
+   },
+   "type": "aws_lambda_function"
+  },
+  {
+   "address": "cloudformation.aws_opensearch_domain.Recent",
+   "attributes": {
+    "cluster_config": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 165
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "dedicated_master_count": 3,
+       "dedicated_master_enabled": true,
+       "dedicated_master_type": "m7g.large.search",
+       "instance_count": 3,
+       "instance_type": "r7g.large.search",
+       "zone_awareness_enabled": true
+      }
+     ]
+    },
+    "ebs_options": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 165
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "ebs_enabled": true,
+       "volume_size": 200,
+       "volume_type": "gp3"
+      }
+     ]
+    },
+    "encryption_at_rest_options": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 165
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "enabled": true
+      }
+     ]
+    },
+    "engine_version": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 165
+     },
+     "reason": null,
+     "source": "code",
+     "value": "OpenSearch_2.17"
+    },
+    "node_to_node_encryption_options": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 165
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "enabled": true
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Recent",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 165
+   },
+   "type": "aws_opensearch_domain"
+  },
+  {
+   "address": "cloudformation.aws_redshiftserverless_namespace.WarehouseData",
+   "attributes": {
+    "db_name": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 161
+     },
+     "reason": null,
+     "source": "code",
+     "value": "reports"
+    },
+    "namespace_name": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 161
+     },
+     "reason": null,
+     "source": "code",
+     "value": "reports"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "WarehouseData",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 161
+   },
+   "type": "aws_redshiftserverless_namespace"
+  },
+  {
+   "address": "cloudformation.aws_redshiftserverless_workgroup.Warehouse",
+   "attributes": {
+    "base_capacity": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 162
+     },
+     "reason": null,
+     "source": "default",
+     "value": 8
+    },
+    "namespace_name": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 162
+     },
+     "reason": "known after apply: cloudformation.aws_redshiftserverless_namespace.WarehouseData",
+     "source": "unknown",
+     "value": "${cloudformation.aws_redshiftserverless_namespace.WarehouseData.id}"
+    },
+    "workgroup_name": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 162
+     },
+     "reason": null,
+     "source": "code",
+     "value": "reports"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Warehouse",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 162
+   },
+   "type": "aws_redshiftserverless_workgroup"
+  },
+  {
+   "address": "cloudformation.aws_s3_bucket.Lake",
+   "attributes": {
+    "lifecycle_rule": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 12
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "enabled": true,
+       "expiration_days": 365,
+       "id": "raw",
+       "prefix": "raw/",
+       "transition": [
+        {
+         "days": 90,
+         "storage_class": "GLACIER_IR"
+        }
+       ]
+      },
+      {
+       "enabled": true,
+       "id": "uploads"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Lake",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 12
+   },
+   "type": "aws_s3_bucket"
+  },
+  {
+   "address": "cloudformation.aws_s3_bucket.Results",
+   "attributes": {
+    "lifecycle_rule": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 23
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "enabled": true,
+       "expiration_days": 14,
+       "id": "short"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Results",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 23
+   },
+   "type": "aws_s3_bucket"
+  },
+  {
+   "address": "cloudformation.aws_s3_bucket_intelligent_tiering_configuration.Lake[0]",
+   "attributes": {
+    "bucket": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 12
+     },
+     "reason": "known after apply: cloudformation.aws_s3_bucket.Lake",
+     "source": "unknown",
+     "value": null
+    },
+    "name": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 12
+     },
+     "reason": null,
+     "source": "code",
+     "value": "old"
+    },
+    "status": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 12
+     },
+     "reason": null,
+     "source": "code",
+     "value": "Enabled"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Lake",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 12
+   },
+   "type": "aws_s3_bucket_intelligent_tiering_configuration"
+  },
+  {
+   "address": "cloudformation.aws_scheduler_schedule.NightlySchedule",
+   "attributes": {
+    "flexible_time_window": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 146
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "mode": "OFF"
+      }
+     ]
+    },
+    "schedule_expression": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 146
+     },
+     "reason": null,
+     "source": "code",
+     "value": "cron(30 2 * * ? *)"
+    },
+    "schedule_expression_timezone": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 146
+     },
+     "reason": null,
+     "source": "code",
+     "value": "Europe/London"
+    },
+    "target": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 146
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.NightlyRole; known after apply: cloudformation.aws_sfn_state_machine.Nightly",
+     "source": "unknown",
+     "value": [
+      {
+       "arn": "${cloudformation.aws_sfn_state_machine.Nightly.id}",
+       "role_arn": "${cloudformation.aws_iam_role.NightlyRole.arn}"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "NightlySchedule",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 146
+   },
+   "type": "aws_scheduler_schedule"
+  },
+  {
+   "address": "cloudformation.aws_sfn_state_machine.Nightly",
+   "attributes": {
+    "definition": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 120
+     },
+     "reason": "known after apply: cloudformation.aws_glue_job.Tidy",
+     "source": "unknown",
+     "value": "{\n  \"StartAt\": \"Tidy\",\n  \"States\": {\n    \"Tidy\": {\n      \"Type\": \"Task\",\n      \"Resource\": \"arn:aws:states:::glue:startJobRun.sync\",\n      \"Parameters\": {\"JobName\": \"${cloudformation.aws_glue_job.Tidy.id}\"},\n      \"End\": true\n    }\n  }\n}\n"
+    },
+    "role_arn": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 120
+     },
+     "reason": "known after apply: cloudformation.aws_iam_role.NightlyRole",
+     "source": "unknown",
+     "value": "${cloudformation.aws_iam_role.NightlyRole.arn}"
+    },
+    "type": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 120
+     },
+     "reason": null,
+     "source": "code",
+     "value": "STANDARD"
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Nightly",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 120
+   },
+   "type": "aws_sfn_state_machine"
+  },
+  {
+   "address": "cloudformation.aws_sns_topic.Alerts",
+   "attributes": {},
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Alerts",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 181
+   },
+   "type": "aws_sns_topic"
+  },
+  {
+   "address": "cloudformation.aws_sns_topic_subscription.Alerts[0]",
+   "attributes": {
+    "endpoint": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 181
+     },
+     "reason": null,
+     "source": "code",
+     "value": "***"
+    },
+    "protocol": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 181
+     },
+     "reason": null,
+     "source": "code",
+     "value": "sms"
+    },
+    "topic_arn": {
+     "origin": {
+      "file": "pipeline.yaml",
+      "line": 181
+     },
+     "reason": "known after apply: cloudformation.aws_sns_topic.Alerts",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Alerts",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 181
+   },
+   "type": "aws_sns_topic_subscription"
+  },
+  {
+   "address": "cloudformation.aws_sqs_queue.BadClicks",
+   "attributes": {},
+   "conditional": false,
+   "deployment": null,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "BadClicks",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": {
+      "file": "parameters.json",
+      "line": null
+     },
+     "reason": null,
+     "source": "variable",
+     "value": "us-west-2"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "pipeline.yaml",
+    "line": 65
+   },
+   "type": "aws_sqs_queue"
+  }
+ ],
+ "schema_version": "1.1",
+ "stack_kind": "cloudformation",
+ "tool_version": "test",
+ "unknowns": [],
+ "warnings": []
+}

@@ -1,0 +1,15 @@
+# Terraform types the mappings give that have no cost model yet, so they show as not priced.
+# Each was checked against the resource pages of the Terraform AWS provider (website/docs/r).
+aws_bedrock_guardrail
+aws_bedrockagent_knowledge_base
+aws_cloud9_environment_ec2
+aws_codebuild_fleet
+aws_gamelift_fleet
+aws_glue_dev_endpoint
+aws_kinesis_analytics_application
+aws_location_place_index
+aws_media_convert_queue
+aws_medialive_channel
+aws_msk_replicator
+aws_neptunegraph_graph
+aws_route53_resolver_query_log_config

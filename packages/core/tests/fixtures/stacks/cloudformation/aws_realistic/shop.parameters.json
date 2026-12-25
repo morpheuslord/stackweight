@@ -1,0 +1,7 @@
+[
+  {"ParameterKey": "AWS::Region", "ParameterValue": "ap-south-1"},
+  {
+    "ParameterKey": "CertificateArn",
+    "ParameterValue": "arn:aws:acm:ap-south-1:111122223333:certificate/0f1e2d3c-4b5a-6978-8091-a2b3c4d5e6f7"
+  }
+]

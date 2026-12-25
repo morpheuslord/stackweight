@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -63,4 +64,21 @@ class RootParser(Protocol):
         self, root_dir: Path, stack_root: Path, options: ParseOptions
     ) -> RootParse:
         """Parse the root in ``root_dir`` of the stack extracted to ``stack_root``."""
+        ...
+
+
+@runtime_checkable
+class GroupParser(Protocol):
+    """A parser whose roots are deployed side by side and may refer to each other."""
+
+    def parse_roots(
+        self, roots: Sequence[tuple[Path, str]], stack_root: Path, options: ParseOptions
+    ) -> RootParse:
+        """Parse every root at once.
+
+        Args:
+            roots: Each root and what every address in it starts with.
+            stack_root: The stack root; nothing outside it is read.
+            options: Variable files, already resolved to files that may be read, and values.
+        """
         ...

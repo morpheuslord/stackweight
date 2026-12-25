@@ -1,0 +1,589 @@
+# Amazon RDS and Aurora, DynamoDB, ElastiCache, MemoryDB, DocumentDB, Neptune, Redshift and
+# OpenSearch Service.
+format: cloudformation
+provider: aws
+docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-template-resource-type-ref.html
+rest: true
+types:
+  AWS::RDS::DBInstance:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-rds-dbinstance.html
+    type: aws_db_instance
+    # An instance with a cluster is a member of it: Aurora's or a Multi-AZ cluster's.
+    type_choice: {path: DBClusterIdentifier, present: aws_rds_cluster_instance}
+    name_from: [DBInstanceIdentifier]
+    attributes:
+      identifier: DBInstanceIdentifier
+      cluster_identifier: DBClusterIdentifier
+      instance_class: DBInstanceClass
+      engine: {hook: rds_engine, reads: [Engine]}
+      engine_version: {from: EngineVersion, as: text}
+      allocated_storage: {from: AllocatedStorage, as: number}
+      max_allocated_storage: {from: MaxAllocatedStorage, as: number}
+      storage_type: {hook: rds_storage_type, reads: [StorageType, Iops, SourceDBInstanceIdentifier, DBSnapshotIdentifier, DBClusterIdentifier, RestoreTime, UseLatestRestorableTime]}
+      iops: {from: Iops, as: number}
+      storage_throughput: {from: StorageThroughput, as: number}
+      multi_az: {from: MultiAZ, as: bool}
+      license_model: LicenseModel
+      backup_retention_period: {from: BackupRetentionPeriod, as: number}
+      replicate_source_db: SourceDBInstanceIdentifier
+      snapshot_identifier: DBSnapshotIdentifier
+      db_subnet_group_name: DBSubnetGroupName
+      vpc_security_group_ids: VPCSecurityGroups
+      publicly_accessible: {from: PubliclyAccessible, as: bool}
+      manage_master_user_password: {from: ManageMasterUserPassword, as: bool}
+      performance_insights_enabled: {from: EnablePerformanceInsights, as: bool}
+      performance_insights_retention_period: {from: PerformanceInsightsRetentionPeriod, as: number}
+      monitoring_interval: {from: MonitoringInterval, as: number}
+      engine_lifecycle_support: EngineLifecycleSupport
+      tags: {tags: Tags}
+    placement: {zone: [AvailabilityZone]}
+    references:
+      - {path: DBSubnetGroupName, type: aws_db_subnet_group, attribute: db_subnet_group_name}
+      - {path: SourceDBInstanceIdentifier, type: aws_db_instance, attribute: replicate_source_db}
+      - {path: DBClusterIdentifier, type: aws_rds_cluster, attribute: cluster_identifier}
+  AWS::RDS::DBCluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-rds-dbcluster.html
+    type: aws_rds_cluster
+    name_from: [DBClusterIdentifier]
+    attributes:
+      cluster_identifier: DBClusterIdentifier
+      engine: {hook: rds_engine, reads: [Engine]}
+      engine_mode: EngineMode
+      engine_version: {from: EngineVersion, as: text}
+      storage_type: StorageType
+      allocated_storage: {from: AllocatedStorage, as: number}
+      iops: {from: Iops, as: number}
+      db_cluster_instance_class: DBClusterInstanceClass
+      backup_retention_period: {from: BackupRetentionPeriod, as: number}
+      db_subnet_group_name: DBSubnetGroupName
+      vpc_security_group_ids: VpcSecurityGroupIds
+      manage_master_user_password: {from: ManageMasterUserPassword, as: bool}
+      serverlessv2_scaling_configuration:
+        object:
+          min_capacity: {from: ServerlessV2ScalingConfiguration.MinCapacity, as: number}
+          max_capacity: {from: ServerlessV2ScalingConfiguration.MaxCapacity, as: number}
+      scaling_configuration:
+        object:
+          min_capacity: {from: ScalingConfiguration.MinCapacity, as: number}
+          max_capacity: {from: ScalingConfiguration.MaxCapacity, as: number}
+      backtrack_window: {from: BacktrackWindow, as: number}
+      global_cluster_identifier: GlobalClusterIdentifier
+      tags: {tags: Tags}
+    placement: {zone: [AvailabilityZones]}
+    references:
+      - {path: DBSubnetGroupName, type: aws_db_subnet_group, attribute: db_subnet_group_name}
+  AWS::RDS::GlobalCluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-rds-globalcluster.html
+    type: aws_rds_global_cluster
+    attributes: {global_cluster_identifier: GlobalClusterIdentifier, engine: Engine}
+  AWS::RDS::DBSubnetGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-rds-dbsubnetgroup.html
+    type: aws_db_subnet_group
+    name_from: [DBSubnetGroupName]
+    attributes:
+      name: DBSubnetGroupName
+      description: DBSubnetGroupDescription
+      subnet_ids: SubnetIds
+      tags: {tags: Tags}
+    placement: {subnet: [SubnetIds]}
+  AWS::RDS::DBParameterGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-rds-dbparametergroup.html
+    type: aws_db_parameter_group
+    name_from: [DBParameterGroupName]
+    attributes: {name: DBParameterGroupName, family: Family}
+  AWS::RDS::DBClusterParameterGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-rds-dbclusterparametergroup.html
+    type: aws_rds_cluster_parameter_group
+    name_from: [DBClusterParameterGroupName]
+    attributes: {name: DBClusterParameterGroupName, family: Family}
+  AWS::RDS::OptionGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-rds-optiongroup.html
+    type: aws_db_option_group
+    name_from: [OptionGroupName]
+    attributes: {name: OptionGroupName, engine_name: EngineName}
+  AWS::RDS::DBProxy:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-rds-dbproxy.html
+    type: aws_db_proxy
+    name_from: [DBProxyName]
+    attributes:
+      name: DBProxyName
+      engine_family: EngineFamily
+      role_arn: RoleArn
+      vpc_subnet_ids: VpcSubnetIds
+      vpc_security_group_ids: VpcSecurityGroupIds
+    placement: {subnet: [VpcSubnetIds]}
+  AWS::RDS::DBProxyTargetGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-rds-dbproxytargetgroup.html
+    type: aws_db_proxy_target
+    attributes:
+      db_proxy_name: DBProxyName
+      db_instance_identifier: DBInstanceIdentifiers
+      db_cluster_identifier: DBClusterIdentifiers
+  AWS::DynamoDB::Table:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-dynamodb-table.html
+    type: aws_dynamodb_table
+    name_from: [TableName]
+    attributes:
+      name: TableName
+      billing_mode: BillingMode
+      read_capacity: {from: ProvisionedThroughput.ReadCapacityUnits, as: number}
+      write_capacity: {from: ProvisionedThroughput.WriteCapacityUnits, as: number}
+      table_class: TableClass
+      global_secondary_index:
+        each: GlobalSecondaryIndexes
+        object:
+          name: IndexName
+          projection_type: Projection.ProjectionType
+          read_capacity: {from: ProvisionedThroughput.ReadCapacityUnits, as: number}
+          write_capacity: {from: ProvisionedThroughput.WriteCapacityUnits, as: number}
+      stream_enabled: {hook: stream_enabled, reads: [StreamSpecification]}
+      stream_view_type: StreamSpecification.StreamViewType
+      point_in_time_recovery:
+        object: {enabled: {from: PointInTimeRecoverySpecification.PointInTimeRecoveryEnabled, as: bool}}
+      server_side_encryption:
+        object:
+          enabled: {from: SSESpecification.SSEEnabled, as: bool}
+          kms_key_arn: SSESpecification.KMSMasterKeyId
+      tags: {tags: Tags}
+    children:
+      - type: aws_dynamodb_contributor_insights
+        when: ContributorInsightsSpecification.Enabled
+        link: table_name
+  AWS::DynamoDB::GlobalTable:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-dynamodb-globaltable.html
+    type: aws_dynamodb_table
+    name_from: [TableName]
+    attributes:
+      name: TableName
+      billing_mode: BillingMode
+      # Capacity of a global table follows its scaling settings; the least is what is always on.
+      read_capacity:
+        from:
+          - Replicas.0.ReadProvisionedThroughputSettings.ReadCapacityUnits
+          - Replicas.0.ReadProvisionedThroughputSettings.ReadCapacityAutoScalingSettings.MinCapacity
+        as: number
+      write_capacity:
+        from: WriteProvisionedThroughputSettings.WriteCapacityAutoScalingSettings.MinCapacity
+        as: number
+      table_class: Replicas.0.TableClass
+      # The table's own region is taken out again once the region is known.
+      replica: {each: Replicas, object: {region_name: Region}}
+      global_secondary_index:
+        each: GlobalSecondaryIndexes
+        object: {name: IndexName, projection_type: Projection.ProjectionType}
+      point_in_time_recovery:
+        object:
+          enabled:
+            from: Replicas.0.PointInTimeRecoverySpecification.PointInTimeRecoveryEnabled
+            as: bool
+      stream_enabled: {hook: stream_enabled, reads: [StreamSpecification]}
+  AWS::DAX::Cluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-dax-cluster.html
+    type: aws_dax_cluster
+    name_from: [ClusterName]
+    attributes:
+      cluster_name: ClusterName
+      node_type: NodeType
+      replication_factor: {from: ReplicationFactor, as: number}
+      iam_role_arn: IAMRoleARN
+      subnet_group_name: SubnetGroupName
+      security_group_ids: SecurityGroupIds
+  AWS::ElastiCache::CacheCluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-properties-elasticache-cache-cluster.html
+    type: aws_elasticache_cluster
+    name_from: [ClusterName]
+    attributes:
+      cluster_id: ClusterName
+      engine: Engine
+      engine_version: {from: EngineVersion, as: text}
+      node_type: CacheNodeType
+      num_cache_nodes: {from: NumCacheNodes, as: number}
+      snapshot_retention_limit: {from: SnapshotRetentionLimit, as: number}
+      subnet_group_name: CacheSubnetGroupName
+      security_group_ids: VpcSecurityGroupIds
+      tags: {tags: Tags}
+    placement: {zone: [PreferredAvailabilityZone]}
+    references:
+      - {path: CacheSubnetGroupName, type: aws_elasticache_subnet_group, attribute: subnet_group_name}
+  AWS::ElastiCache::ReplicationGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-elasticache-replicationgroup.html
+    type: aws_elasticache_replication_group
+    name_from: [ReplicationGroupId]
+    attributes:
+      replication_group_id: ReplicationGroupId
+      engine: Engine
+      engine_version: {from: EngineVersion, as: text}
+      node_type: CacheNodeType
+      num_cache_clusters: {from: NumCacheClusters, as: number}
+      num_node_groups: {hook: node_groups, reads: [NumNodeGroups, NodeGroupConfiguration]}
+      replicas_per_node_group: {hook: node_group_replicas, reads: [ReplicasPerNodeGroup, NodeGroupConfiguration]}
+      automatic_failover_enabled: {from: AutomaticFailoverEnabled, as: bool}
+      multi_az_enabled: {from: MultiAZEnabled, as: bool}
+      data_tiering_enabled: {from: DataTieringEnabled, as: bool}
+      snapshot_retention_limit: {from: SnapshotRetentionLimit, as: number}
+      subnet_group_name: CacheSubnetGroupName
+      security_group_ids: SecurityGroupIds
+      tags: {tags: Tags}
+    placement: {zone: [PreferredCacheClusterAZs]}
+    references:
+      - {path: CacheSubnetGroupName, type: aws_elasticache_subnet_group, attribute: subnet_group_name}
+  AWS::ElastiCache::ServerlessCache:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-elasticache-serverlesscache.html
+    type: aws_elasticache_serverless_cache
+    name_from: [ServerlessCacheName]
+    attributes:
+      name: ServerlessCacheName
+      engine: Engine
+      subnet_ids: SubnetIds
+      security_group_ids: SecurityGroupIds
+      tags: {tags: Tags}
+    placement: {subnet: [SubnetIds]}
+  AWS::ElastiCache::SubnetGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-elasticache-subnetgroup.html
+    type: aws_elasticache_subnet_group
+    name_from: [CacheSubnetGroupName]
+    attributes: {name: CacheSubnetGroupName, description: Description, subnet_ids: SubnetIds}
+    placement: {subnet: [SubnetIds]}
+  AWS::ElastiCache::ParameterGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-properties-elasticache-parameter-group.html
+    type: aws_elasticache_parameter_group
+    attributes: {family: CacheParameterGroupFamily}
+  AWS::ElastiCache::GlobalReplicationGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-elasticache-globalreplicationgroup.html
+    type: aws_elasticache_global_replication_group
+    attributes:
+      global_replication_group_id_suffix: GlobalReplicationGroupIdSuffix
+      cache_node_type: CacheNodeType
+  AWS::MemoryDB::Cluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-memorydb-cluster.html
+    type: aws_memorydb_cluster
+    name_from: [ClusterName]
+    attributes:
+      name: ClusterName
+      node_type: NodeType
+      engine: Engine
+      num_shards: {from: NumShards, as: number, default: 1}
+      num_replicas_per_shard: {from: NumReplicasPerShard, as: number, default: 1}
+      snapshot_retention_limit: {from: SnapshotRetentionLimit, as: number}
+      subnet_group_name: SubnetGroupName
+      security_group_ids: SecurityGroupIds
+      tags: {tags: Tags}
+    references:
+      - {path: SubnetGroupName, type: aws_memorydb_subnet_group, attribute: subnet_group_name}
+  AWS::MemoryDB::SubnetGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-memorydb-subnetgroup.html
+    type: aws_memorydb_subnet_group
+    name_from: [SubnetGroupName]
+    attributes: {name: SubnetGroupName, subnet_ids: SubnetIds}
+    placement: {subnet: [SubnetIds]}
+  AWS::DocDB::DBCluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-docdb-dbcluster.html
+    type: aws_docdb_cluster
+    name_from: [DBClusterIdentifier]
+    attributes:
+      cluster_identifier: DBClusterIdentifier
+      engine_version: {from: EngineVersion, as: text}
+      storage_type: StorageType
+      backup_retention_period: {from: BackupRetentionPeriod, as: number}
+      serverless_v2_scaling_configuration:
+        object:
+          min_capacity: {from: ServerlessV2ScalingConfiguration.MinCapacity, as: number}
+          max_capacity: {from: ServerlessV2ScalingConfiguration.MaxCapacity, as: number}
+      db_subnet_group_name: DBSubnetGroupName
+      vpc_security_group_ids: VpcSecurityGroupIds
+      tags: {tags: Tags}
+    references:
+      - {path: DBSubnetGroupName, type: aws_docdb_subnet_group, attribute: db_subnet_group_name}
+  AWS::DocDB::DBInstance:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-docdb-dbinstance.html
+    type: aws_docdb_cluster_instance
+    name_from: [DBInstanceIdentifier]
+    attributes:
+      identifier: DBInstanceIdentifier
+      cluster_identifier: DBClusterIdentifier
+      instance_class: DBInstanceClass
+      tags: {tags: Tags}
+    placement: {zone: [AvailabilityZone]}
+    references:
+      - {path: DBClusterIdentifier, type: aws_docdb_cluster, attribute: cluster_identifier}
+  AWS::DocDB::DBSubnetGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-docdb-dbsubnetgroup.html
+    type: aws_docdb_subnet_group
+    name_from: [DBSubnetGroupName]
+    attributes: {name: DBSubnetGroupName, subnet_ids: SubnetIds}
+    placement: {subnet: [SubnetIds]}
+  AWS::DocDBElastic::Cluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-docdbelastic-cluster.html
+    type: aws_docdbelastic_cluster
+    name_from: [ClusterName]
+    attributes:
+      name: ClusterName
+      shard_capacity: {from: ShardCapacity, as: number}
+      shard_count: {from: ShardCount, as: number}
+      subnet_ids: SubnetIds
+      vpc_security_group_ids: VpcSecurityGroupIds
+    placement: {subnet: [SubnetIds]}
+  AWS::Neptune::DBCluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-neptune-dbcluster.html
+    type: aws_neptune_cluster
+    name_from: [DBClusterIdentifier]
+    attributes:
+      cluster_identifier: DBClusterIdentifier
+      engine_version: {from: EngineVersion, as: text}
+      backup_retention_period: {from: BackupRetentionPeriod, as: number}
+      neptune_subnet_group_name: DBSubnetGroupName
+      vpc_security_group_ids: VpcSecurityGroupIds
+      serverless_v2_scaling_configuration:
+        object:
+          min_capacity: {from: ServerlessScalingConfiguration.MinCapacity, as: number}
+          max_capacity: {from: ServerlessScalingConfiguration.MaxCapacity, as: number}
+      tags: {tags: Tags}
+    references:
+      - {path: DBSubnetGroupName, type: aws_neptune_subnet_group, attribute: neptune_subnet_group_name}
+  AWS::Neptune::DBInstance:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-neptune-dbinstance.html
+    type: aws_neptune_cluster_instance
+    name_from: [DBInstanceIdentifier]
+    attributes:
+      identifier: DBInstanceIdentifier
+      cluster_identifier: DBClusterIdentifier
+      instance_class: DBInstanceClass
+      tags: {tags: Tags}
+    placement: {zone: [AvailabilityZone]}
+    references:
+      - {path: DBClusterIdentifier, type: aws_neptune_cluster, attribute: cluster_identifier}
+  AWS::Neptune::DBSubnetGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-neptune-dbsubnetgroup.html
+    type: aws_neptune_subnet_group
+    name_from: [DBSubnetGroupName]
+    attributes: {name: DBSubnetGroupName, subnet_ids: SubnetIds}
+    placement: {subnet: [SubnetIds]}
+  AWS::NeptuneGraph::Graph:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-neptunegraph-graph.html
+    type: aws_neptunegraph_graph
+    name_from: [GraphName]
+    attributes:
+      graph_name: GraphName
+      provisioned_memory: {from: ProvisionedMemory, as: number}
+      replica_count: {from: ReplicaCount, as: number}
+  AWS::Redshift::Cluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-redshift-cluster.html
+    type: aws_redshift_cluster
+    name_from: [ClusterIdentifier]
+    attributes:
+      cluster_identifier: ClusterIdentifier
+      node_type: NodeType
+      cluster_type: ClusterType
+      number_of_nodes: {from: NumberOfNodes, as: number, default: 1}
+      multi_az: {from: MultiAZ, as: bool}
+      publicly_accessible: {from: PubliclyAccessible, as: bool}
+      cluster_subnet_group_name: ClusterSubnetGroupName
+      vpc_security_group_ids: VpcSecurityGroupIds
+      iam_roles: IamRoles
+      automated_snapshot_retention_period: {from: AutomatedSnapshotRetentionPeriod, as: number}
+      tags: {tags: Tags}
+    placement: {zone: [AvailabilityZone]}
+    references:
+      - {path: ClusterSubnetGroupName, type: aws_redshift_subnet_group, attribute: cluster_subnet_group_name}
+  AWS::Redshift::ClusterSubnetGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-redshift-clustersubnetgroup.html
+    type: aws_redshift_subnet_group
+    attributes: {subnet_ids: SubnetIds, description: Description}
+    placement: {subnet: [SubnetIds]}
+  AWS::Redshift::ClusterParameterGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-redshift-clusterparametergroup.html
+    type: aws_redshift_parameter_group
+    attributes: {family: ParameterGroupFamily}
+  AWS::RedshiftServerless::Namespace:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-redshiftserverless-namespace.html
+    type: aws_redshiftserverless_namespace
+    name_from: [NamespaceName]
+    attributes: {namespace_name: NamespaceName, iam_roles: IamRoles, tags: {tags: Tags}}
+  AWS::RedshiftServerless::Workgroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-redshiftserverless-workgroup.html
+    type: aws_redshiftserverless_workgroup
+    name_from: [WorkgroupName]
+    attributes:
+      workgroup_name: WorkgroupName
+      namespace_name: NamespaceName
+      base_capacity: {from: BaseCapacity, as: number}
+      max_capacity: {from: MaxCapacity, as: number}
+      publicly_accessible: {from: PubliclyAccessible, as: bool}
+      subnet_ids: SubnetIds
+      security_group_ids: SecurityGroupIds
+      tags: {tags: Tags}
+    placement: {subnet: [SubnetIds]}
+    references:
+      - {path: NamespaceName, type: aws_redshiftserverless_namespace, attribute: namespace_name}
+  AWS::OpenSearchService::Domain:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-opensearchservice-domain.html
+    type: aws_opensearch_domain
+    name_from: [DomainName]
+    attributes:
+      domain_name: DomainName
+      engine_version: EngineVersion
+      cluster_config:
+        object:
+          instance_type: ClusterConfig.InstanceType
+          instance_count: {from: ClusterConfig.InstanceCount, as: number}
+          dedicated_master_enabled: {from: ClusterConfig.DedicatedMasterEnabled, as: bool}
+          dedicated_master_type: ClusterConfig.DedicatedMasterType
+          dedicated_master_count: {from: ClusterConfig.DedicatedMasterCount, as: number}
+          zone_awareness_enabled: {from: ClusterConfig.ZoneAwarenessEnabled, as: bool}
+          warm_enabled: {from: ClusterConfig.WarmEnabled, as: bool}
+          warm_type: ClusterConfig.WarmType
+          warm_count: {from: ClusterConfig.WarmCount, as: number}
+      ebs_options:
+        object:
+          ebs_enabled: {from: EBSOptions.EBSEnabled, as: bool}
+          volume_type: EBSOptions.VolumeType
+          volume_size: {from: EBSOptions.VolumeSize, as: number}
+          iops: {from: EBSOptions.Iops, as: number}
+          throughput: {from: EBSOptions.Throughput, as: number}
+      vpc_options:
+        object: {subnet_ids: VPCOptions.SubnetIds, security_group_ids: VPCOptions.SecurityGroupIds}
+      access_policies: {from: AccessPolicies, as: json}
+      tags: {tags: Tags}
+    placement: {subnet: [VPCOptions.SubnetIds]}
+  AWS::Elasticsearch::Domain:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-elasticsearch-domain.html
+    type: aws_elasticsearch_domain
+    name_from: [DomainName]
+    attributes:
+      domain_name: DomainName
+      elasticsearch_version: {from: ElasticsearchVersion, as: text}
+      cluster_config:
+        object:
+          instance_type: ElasticsearchClusterConfig.InstanceType
+          instance_count: {from: ElasticsearchClusterConfig.InstanceCount, as: number}
+          dedicated_master_enabled: {from: ElasticsearchClusterConfig.DedicatedMasterEnabled, as: bool}
+          dedicated_master_type: ElasticsearchClusterConfig.DedicatedMasterType
+          dedicated_master_count: {from: ElasticsearchClusterConfig.DedicatedMasterCount, as: number}
+          zone_awareness_enabled: {from: ElasticsearchClusterConfig.ZoneAwarenessEnabled, as: bool}
+          warm_enabled: {from: ElasticsearchClusterConfig.WarmEnabled, as: bool}
+          warm_type: ElasticsearchClusterConfig.WarmType
+          warm_count: {from: ElasticsearchClusterConfig.WarmCount, as: number}
+      ebs_options:
+        object:
+          ebs_enabled: {from: EBSOptions.EBSEnabled, as: bool}
+          volume_type: EBSOptions.VolumeType
+          volume_size: {from: EBSOptions.VolumeSize, as: number}
+          iops: {from: EBSOptions.Iops, as: number}
+      vpc_options:
+        object: {subnet_ids: VPCOptions.SubnetIds, security_group_ids: VPCOptions.SecurityGroupIds}
+      tags: {tags: Tags}
+    placement: {subnet: [VPCOptions.SubnetIds]}
+  AWS::OpenSearchServerless::Collection:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-opensearchserverless-collection.html
+    type: aws_opensearchserverless_collection
+    name_from: [Name]
+    attributes: {name: Name, type: Type, standby_replicas: StandbyReplicas}
+  AWS::Timestream::Database:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-timestream-database.html
+    type: aws_timestreamwrite_database
+    name_from: [DatabaseName]
+    attributes: {database_name: DatabaseName}
+  AWS::Timestream::Table:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-timestream-table.html
+    type: aws_timestreamwrite_table
+    name_from: [TableName]
+    attributes: {table_name: TableName, database_name: DatabaseName}
+  AWS::Cassandra::Keyspace:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cassandra-keyspace.html
+    type: aws_keyspaces_keyspace
+    name_from: [KeyspaceName]
+    attributes: {name: KeyspaceName}
+  AWS::Cassandra::Table:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cassandra-table.html
+    type: aws_keyspaces_table
+    name_from: [TableName]
+    attributes:
+      keyspace_name: KeyspaceName
+      table_name: TableName
+      capacity_specification:
+        object:
+          throughput_mode: {from: BillingMode.Mode, values: {ON_DEMAND: PAY_PER_REQUEST, PROVISIONED: PROVISIONED}}
+          read_capacity_units: {from: BillingMode.ProvisionedThroughput.ReadCapacityUnits, as: number}
+          write_capacity_units: {from: BillingMode.ProvisionedThroughput.WriteCapacityUnits, as: number}
+      point_in_time_recovery:
+        object: {status: {hook: keyspaces_recovery, reads: [PointInTimeRecoveryEnabled]}}
+  AWS::DSQL::Cluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-dsql-cluster.html
+    type: aws_dsql_cluster
+    attributes: {tags: {tags: Tags}}
+  AWS::RDS::DBProxyEndpoint:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-rds-dbproxyendpoint.html
+    type: aws_db_proxy_endpoint
+    name_from: [DBProxyEndpointName]
+    attributes:
+      db_proxy_endpoint_name: DBProxyEndpointName
+      db_proxy_name: DBProxyName
+      target_role: TargetRole
+      vpc_subnet_ids: VpcSubnetIds
+    placement: {subnet: [VpcSubnetIds]}
+  AWS::DMS::ReplicationConfig:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-dms-replicationconfig.html
+    type: aws_dms_replication_config
+    name_from: [ReplicationConfigIdentifier]
+    attributes:
+      replication_config_identifier: ReplicationConfigIdentifier
+      replication_type: ReplicationType
+      source_endpoint_arn: SourceEndpointArn
+      target_endpoint_arn: TargetEndpointArn
+      compute_config:
+        object:
+          min_capacity_units: {from: ComputeConfig.MinCapacityUnits, as: number}
+          max_capacity_units: {from: ComputeConfig.MaxCapacityUnits, as: number}
+          multi_az: {from: ComputeConfig.MultiAZ, as: bool}
+  AWS::OpenSearchServerless::VpcEndpoint:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-opensearchserverless-vpcendpoint.html
+    type: aws_opensearchserverless_vpc_endpoint
+    name_from: [Name]
+    attributes:
+      name: Name
+      vpc_id: VpcId
+      subnet_ids: SubnetIds
+    placement: {network: [VpcId], subnet: [SubnetIds]}
+  AWS::Timestream::InfluxDBInstance:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-timestream-influxdbinstance.html
+    type: aws_timestreaminfluxdb_db_instance
+    name_from: [Name]
+    attributes:
+      name: Name
+      db_instance_type: DbInstanceType
+      db_storage_type: DbStorageType
+      deployment_type: DeploymentType
+      allocated_storage: {from: AllocatedStorage, as: number}
+      vpc_subnet_ids: VpcSubnetIds
+    placement: {subnet: [VpcSubnetIds]}
+
+  AWS::MemoryDB::Snapshot:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-memorydb-snapshot.html
+    type: aws_memorydb_snapshot
+    name_from: [SnapshotName]
+    attributes: {name: SnapshotName, cluster_name: ClusterName, tags: {tags: Tags}}
+    references:
+      - {path: ClusterName, type: aws_memorydb_cluster, attribute: cluster_name}
+free:
+  - AWS::DAX::ParameterGroup
+  - AWS::DAX::SubnetGroup
+  - AWS::DocDB::DBClusterParameterGroup
+  - AWS::DocDB::EventSubscription
+  - AWS::ElastiCache::SecurityGroup
+  - AWS::ElastiCache::SecurityGroupIngress
+  - AWS::ElastiCache::User
+  - AWS::ElastiCache::UserGroup
+  - AWS::MemoryDB::ACL
+  - AWS::MemoryDB::ParameterGroup
+  - AWS::MemoryDB::User
+  - AWS::Neptune::DBClusterParameterGroup
+  - AWS::Neptune::DBParameterGroup
+  - AWS::OpenSearchServerless::AccessPolicy
+  - AWS::OpenSearchServerless::LifecyclePolicy
+  - AWS::OpenSearchServerless::SecurityConfig
+  - AWS::OpenSearchServerless::SecurityPolicy
+  - AWS::RDS::DBSecurityGroup
+  - AWS::RDS::DBSecurityGroupIngress
+  - AWS::RDS::EventSubscription
+  - AWS::Redshift::ClusterSecurityGroup
+  - AWS::Redshift::ClusterSecurityGroupIngress

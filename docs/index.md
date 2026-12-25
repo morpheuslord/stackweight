@@ -29,7 +29,11 @@ runs on your own hardware.
 - A Terraform parser that evaluates variables, locals, expressions, `count`, `for_each`,
   `dynamic` blocks and local or vendored modules without running Terraform, and an Ansible
   parser that reads playbooks, roles and inventories with Ansible's variable precedence
-  and sandboxed templates. Values neither can know become explicit unknowns with a reason.
+  and sandboxed templates.
+- A [CloudFormation and SAM](getting-started/cloudformation.md) parser that evaluates
+  parameters, conditions and functions and follows nested stacks, and a
+  [CDK](getting-started/cdk.md) parser that reads what `cdk synth` writes.
+- Values that no parser can know become explicit unknowns with a reason.
 - A `ParsedStack` resource graph with a published JSON Schema.
 - A catalog of cost models, defaults, derived resources and hidden-cost rules for AWS, Azure
   and Google Cloud, price snapshots fetched from the providers' public price lists, and

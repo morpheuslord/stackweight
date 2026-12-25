@@ -1,0 +1,81 @@
+{
+ "Resources": {
+  "ShopReportsQueueA0E73080": {
+   "Type": "AWS::SQS::Queue",
+   "Properties": {
+    "VisibilityTimeout": 300
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "Beta/Shop/Reports/Queue/Resource"
+   }
+  },
+  "ShopReportsBucket82BFFBF5": {
+   "Type": "AWS::S3::Bucket",
+   "Properties": {
+    "LifecycleConfiguration": {
+     "Rules": [
+      {
+       "ExpirationInDays": 400,
+       "Status": "Enabled"
+      }
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "Beta/Shop/Reports/Bucket/Resource"
+   }
+  },
+  "ShopReportsNightlyE0DDDCC9": {
+   "Type": "AWS::Events::Rule",
+   "Properties": {
+    "ScheduleExpression": "cron(0 3 * * ? *)",
+    "State": "ENABLED",
+    "Targets": [
+     {
+      "Arn": {
+       "Fn::GetAtt": [
+        "ShopReportsQueueA0E73080",
+        "Arn"
+       ]
+      },
+      "Id": "Target0"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "Beta/Shop/Reports/Nightly/Resource"
+   }
+  },
+  "ShopReportsReader28B6D740": {
+   "Type": "AWS::IAM::ManagedPolicy",
+   "Properties": {
+    "Description": "",
+    "Path": "/",
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "dynamodb:Scan",
+       "Effect": "Allow",
+       "Resource": {
+        "Ref": "referencetoShopOrdersArn"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Beta/Shop/Reports/Reader/Resource"
+   }
+  }
+ },
+ "Parameters": {
+  "referencetoShopOrdersArn": {
+   "Type": "String"
+  }
+ }
+}

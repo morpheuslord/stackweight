@@ -1,0 +1,19 @@
+{
+ "version": "48.0.0",
+ "artifacts": {
+  "assembly-Beta": {
+   "type": "cdk:cloud-assembly",
+   "properties": {
+    "directoryName": "assembly-Beta",
+    "displayName": "Beta"
+   }
+  },
+  "assembly-Prod": {
+   "type": "cdk:cloud-assembly",
+   "properties": {
+    "directoryName": "assembly-Prod",
+    "displayName": "Prod"
+   }
+  }
+ }
+}

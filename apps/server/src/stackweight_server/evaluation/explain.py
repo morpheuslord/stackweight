@@ -121,7 +121,8 @@ def provider_of(address: str) -> str | None:
     """
     if address.startswith(SERVICE_PREFIX):
         return OUTSIDE
-    for part in address.split("."):
+    # The place of a root comes before a colon: "infra/network.yaml:aws_vpc.Main".
+    for part in re.split(r"[.:]", address):
         provider = provider_of_type(part)
         if provider is not None:
             return provider
