@@ -57,6 +57,7 @@ Changing the password, a reset and disabling the account end remembered sessions
 | `EVALUATION_CACHE_MINUTES` | `60` | How long the result of an unsaved evaluation (a workspace edit, or the load sweep the charts ask for) is kept in Redis, compressed, by its input hash, so asking again answers at once (0 to 10080; `0` keeps nothing). The input hash covers the active price snapshots, so a new price download is never answered from the cache. |
 | `EVENTS_RETENTION_HOURS` | `24` | How long the last progress event of a scan is kept in Redis for clients that connect late (1 to 720). |
 | `AGENT_SUBMISSIONS_PER_HOUR` | `30` | Scans one agent key may submit per hour. Further submissions get 429 with `Retry-After`. |
+| `CHANGES_PER_HOUR` | `120` | New comparisons one caller may start per hour, previews of merges and comparisons of load versions included. Reading a finished one is free. Further ones get 429 with `Retry-After`. |
 
 ## Pricing
 

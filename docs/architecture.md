@@ -28,6 +28,32 @@ On `main` today, steps 1 to 4 run in the server for zip uploads and agent submis
 the estimate engine only; the load engine runs through the Python API. The web app shows
 step 5 on sample data.
 
+## History
+
+A project's scans form a history like that of a version control system.
+
+- `branches` names lines of scans, and `scan_parents` links each scan to the one before it (two for a
+  merge). A scan joins its branch when its stack is accepted, with the branch's row locked, so two
+  that arrive together follow one another. One that cannot be read never joins.
+- `content_id` is a hash of the stack, the load definition, the parents, the message, the author and
+  the time. Its first 7 characters are the short id.
+- `scan_tags` names versions; `live` marks the one that runs for real.
+- `scans.total_usd` and `holds_users` stay as they were worked out for that version. When prices,
+  Stackweight, the load definition or the deployment settings change, jobs evaluate only the scans
+  people watch again (the newest of each open branch and the live one), and `history_events` records
+  what moved.
+- `scan_changes` holds comparisons under a hash of both evaluations, the mode, the deployment
+  settings and the engine. Nothing ever has to be invalidated: another input is another key. The
+  `compare_scan` job compares each new scan with the one before, `compute_change` works out the pairs
+  somebody asks for.
+- `deployment_settings` holds what people decided about the deployments. It is applied when a scan is
+  evaluated and is part of the evaluation's input hash; stored stacks are never rewritten.
+- The arithmetic is in the core package (`stackweight.history`), which the command line uses too. The
+  server calls it through one module, `stackweight_server.history.engine`.
+
+Upgrading from 1.0.1 puts the existing scans on `main` in number order. The `refresh_history` job,
+queued when the scheduler starts, then compares the newest 500 of them.
+
 ## Design rules
 
 - Nothing from a stack is executed. Expressions are evaluated by Stackweight's own

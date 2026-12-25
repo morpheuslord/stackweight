@@ -278,3 +278,15 @@ async def test_a_deleted_scan_leaves_the_line_in_one_piece(app: FastAPI, repo: R
         assert (await http.delete(f"/api/v1/scans/{third['id']}")).status_code == 204
     branches = await repo.get("branches")
     assert branches[0]["head"]["id"] == first["id"]
+
+
+async def test_only_a_maintainer_lets_pushes_carry_code(repo: Repo) -> None:
+    body = {"settings": {"accept_agent_code": True}}
+    path = f"/api/v1/projects/{repo.project.id}"
+    for actor in (repo.world.viewer, repo.world.editor):
+        assert (await repo.send("PATCH", path, body, actor)).status_code == 403
+    async with repo.agent() as http:
+        assert (await http.patch(path, json=body)).status_code == 403
+    assert (await repo.get(path))["settings"]["accept_agent_code"] is False
+    changed = await repo.send("PATCH", path, body, repo.world.maintainer)
+    assert changed.json()["settings"]["accept_agent_code"] is True

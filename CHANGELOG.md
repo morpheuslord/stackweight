@@ -11,6 +11,24 @@ came before it are summed up in its entry.
 
 ### Added
 
+- Scans are versions of a project, as in git. Each has a message, a short id, an author and the scan
+  it follows. The API has the history with what moved the price in between (a price pull, a load
+  definition, an upgrade), branches, merges with conflicts settled per deployment, tags with a `live`
+  mark, and earlier versions brought back as new ones. Scans of older releases become the line `main`.
+- Comparisons of any two versions: every cause of a price difference in steps that add up to the last
+  digit, the changed lines with what each one costs, both sides on one diagram, and the life of one
+  resource. They are worked out by the worker once and kept.
+- Deployments over the API: what each part of a system costs and uses of the others, which one owns
+  what several declare, data between clouds, and test copies with a total of their own.
+- `GET /scans/{scan_id}/flow` follows one action through every deployment and cloud.
+- Load definitions have messages, and the API shows what changed between two versions, which scans
+  used them and what they did to the price and to the users held.
+- Pushes in format 2 carry a whole system, its load definition, a message and the branch at once,
+  are refused when somebody else was faster, and can be sent again safely. Code can come along only
+  when a maintainer turned that on (`accept_agent_code`).
+- Signing in from a machine with a short code gives it a personal key that works on every project the
+  person may use, within its scopes. New key scope and permission `history.write`.
+- `CHANGES_PER_HOUR` limits new comparisons per caller.
 - Load over time. `stackweight load` plays a day, a week, a spike, a ramp, a launch or your own
   figures (`--csv`) through the stack step by step: autoscaling of Auto Scaling groups, ECS,
   Kubernetes, managed instance groups, scale sets and App Service plans with their metric delays
