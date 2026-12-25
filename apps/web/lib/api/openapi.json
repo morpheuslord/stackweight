@@ -13685,6 +13685,14 @@
             "title": "Unpriced",
             "default": []
           },
+          "partly_priced": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Partly Priced",
+            "default": []
+          },
           "frameworks": {
             "items": {
               "$ref": "#/components/schemas/Framework"
@@ -17420,6 +17428,16 @@
               }
             ],
             "title": "Waited Ms"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionLatency"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "over": {
             "items": {
@@ -23785,6 +23803,17 @@
               }
             ],
             "title": "Holds Users"
+          },
+          "needs_users": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs Users"
           },
           "counts": {
             "$ref": "#/components/schemas/ScanCounts"

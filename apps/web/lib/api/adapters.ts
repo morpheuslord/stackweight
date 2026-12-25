@@ -127,6 +127,7 @@ export function toPlace(s: ScanOut): ScanPlace {
       (s.source === "agent" ? { name: "Agent", kind: "agent" } : { name: "Upload", kind: "user" }),
     deployments: s.deployments.map(toDeployment),
     holds_users: s.holds_users ?? null,
+    needs_users: s.needs_users ?? null,
     // The counts of changes are empty until the scan is compared with the one before it.
     counts:
       c.added === null || c.added === undefined

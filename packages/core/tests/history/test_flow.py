@@ -201,3 +201,15 @@ def test_inputs(tmp_path: Path) -> None:
         ("users", "Users", 1000),
     ]
     assert Flow.model_validate_json(found.model_dump_json()) == found
+
+
+def test_the_answer_at_the_peak_comes_with_the_flow(
+    shop_run: tuple[ParsedStack, Evaluation],
+) -> None:
+    stack, evaluation = shop_run
+    assert evaluation.load is not None
+    peak = {one.action: one for one in evaluation.load.latency if one.load == "peak"}
+    found = flow(evaluation, stack=stack)
+    assert found.answer == peak[found.action]
+    # At another rate the queues are other ones, and these figures would be wrong.
+    assert flow(evaluation, stack=stack, scale=2).answer is None

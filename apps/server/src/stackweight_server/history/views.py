@@ -14,6 +14,7 @@ from stackweight.history.model import Capacity, Change, Limit, ResourceVersion, 
 from stackweight.models.graph import EdgeKind
 from stackweight.models.parsed_stack import Framework
 from stackweight.models.resource import ProviderName, Resource
+from stackweight.timeline.steady import ActionLatency
 
 MAX_DEPLOYMENTS: Final = 200
 """Most deployments the settings of one project may name."""
@@ -342,6 +343,9 @@ class FlowOut(BaseModel):
     """Everything it sets off together, a second."""
     waited_ms: float | None
     """How long whoever started it waits when nothing queues; null when it is not said."""
+    answer: ActionLatency | None = None
+    """How long its answers take at the peak, queues included; null when nobody waits for it, and
+    when the flow is asked for at another ``scale``."""
     over: list[str]
     """Ids of the hops over their limit, the fullest first."""
     unpriced: list[str]

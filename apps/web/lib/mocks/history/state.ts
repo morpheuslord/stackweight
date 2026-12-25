@@ -761,6 +761,7 @@ export function sharePhoto(attempt: FlowTry = { scale: 1, inputs: {} }): Request
       .map((h) => h.id),
     notes: [],
     waited_ms: 48,
+    answer: null,
     unpriced: [],
   };
 }

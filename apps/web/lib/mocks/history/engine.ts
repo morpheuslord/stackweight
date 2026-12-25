@@ -642,6 +642,7 @@ export function toSummary(s: MockScan): ScanSummary {
     author: { name: s.by, kind: s.via === "agent" ? "agent" : "user" },
     deployments: deploymentsOf(s.n),
     holds_users: users,
+    needs_users: users === null ? null : 1000,
     counts: { added: s.plus, changed: s.mod, removed: s.minus, resources: s.count },
     base_framework: s.kind,
   };

@@ -3,6 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import type { Evaluation, GraphView, RequestPath, RequestStep } from "@/lib/api/types";
+import { atPeak } from "@/components/load/Between";
 import { checksBetween, worst } from "@/lib/access";
 import { cn } from "@/lib/cn";
 import { groupName, spanOf, stepAnswer, stepName, ticks, type Tick } from "@/lib/diagram/requests";
@@ -183,6 +184,9 @@ function Drawing({
 }) {
   const span = spanOf(request);
   const marks = ticks(span);
+  const peak = atPeak(
+    evaluation.load.latency?.find((l) => l.action === request.action && l.load === "peak"),
+  );
   const waiting = Math.max(0, request.handler_ms - request.compute_ms);
   return (
     <article aria-label={`${title(request.action)} request`} className="min-w-[660px] px-5 py-4">
@@ -197,9 +201,10 @@ function Drawing({
       <p className="mt-1 mb-4 max-w-[75ch] text-caption text-ink-2">
         {pace(request.per_second)} on average.{" "}
         {request.inside ? "It starts inside the stack. " : ""}
-        {duration(request.handler_ms)} from arrival to reply: {duration(request.compute_ms)} of CPU
-        work and {duration(waiting)} waiting for answers. It brings back{" "}
-        {dataSize(request.pulled_bytes)} and sends out {dataSize(request.pushed_bytes)}.
+        {duration(request.handler_ms)} from arrival to reply when nothing queues:{" "}
+        {duration(request.compute_ms)} of CPU work and {duration(waiting)} waiting for answers. It
+        brings back {dataSize(request.pulled_bytes)} and sends out {dataSize(request.pushed_bytes)}.
+        {peak ? ` ${peak}.` : ""}
       </p>
       <WayIn request={request} view={view} evaluation={evaluation} onSelect={onSelect} />
       <table className="mt-4 w-full table-fixed text-caption">

@@ -17,6 +17,7 @@ export const lone = (
   author: { name: scan.created_by, kind: scan.source === "agent" ? "agent" : "user" },
   deployments: [],
   holds_users: null,
+  needs_users: null,
   counts: null,
   base_framework: "terraform",
 });

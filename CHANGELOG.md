@@ -204,6 +204,8 @@ came before it are summed up in its entry.
 - `--fail-if` ends a build with exit code 5 when a change passes a limit, such as `cost>+10%`, `cost>2500` or
   `users<1000`. `stackweight compare`, `scan` and `push` have it. `scan --ci` and `push --ci` never ask and
   print JSON, and `--markdown FILE` writes a comment for the pull request.
+- The Requests view and the request flow say how long answers take at the peak, with the range
+  where something is more than 85% busy. So do the slowest answers over time.
 
 ### Changed
 

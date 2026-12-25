@@ -312,6 +312,7 @@ const toFlow = (f: Schema<"FlowOut">): RequestFlow => ({
   over: f.over,
   notes: f.notes,
   waited_ms: f.waited_ms,
+  answer: f.answer ?? null,
   unpriced: f.unpriced,
 });
 

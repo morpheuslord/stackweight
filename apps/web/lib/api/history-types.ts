@@ -5,6 +5,7 @@
  * Written by hand from the server's API description. Money is a number here: the server sends
  * decimal text, and lib/api/history-source.ts reads it. A missing price stays null, never 0.
  */
+import type { Schema } from "./paths";
 import type { Framework, GraphView, JSONValue, Provider, ScanSummary } from "./types";
 
 /** Why a step moved the price; `packages/core/src/stackweight/history/model.py` explains each. */
@@ -53,6 +54,8 @@ export interface ScanPlace {
   deployments: Deployment[];
   /** Users it can hold before the first limit is reached; null without a load definition. */
   holds_users: number | null;
+  /** Users its own load asked for, whatever the load says today. */
+  needs_users: number | null;
   counts: ScanCounts | null;
   base_framework: Framework | null;
 }
@@ -237,7 +240,10 @@ export interface ChangeSide {
   /** Share of the resources that have a price, 0 to 1. */
   coverage: number;
   resources: number;
+  /** What has no price, and what has a part without one. */
   unpriced: string[];
+  /** Those of `unpriced` that are priced but for a part. */
+  partly_priced?: string[];
   frameworks: Framework[];
 }
 
@@ -502,6 +508,8 @@ export interface RequestFlow {
   notes: string[];
   /** How long whoever starts it waits while nothing queues; null when nobody does. */
   waited_ms: number | null;
+  /** How long its answers take at the peak; null when the flow is tried at another rate. */
+  answer: Schema<"ActionLatency"> | null;
   /** Labels of what has a part without a price, so the total is at least what it says. */
   unpriced: string[];
 }

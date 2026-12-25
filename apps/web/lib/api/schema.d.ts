@@ -3443,6 +3443,11 @@ export interface components {
              */
             unpriced: string[];
             /**
+             * Partly Priced
+             * @default []
+             */
+            partly_priced: string[];
+            /**
              * Frameworks
              * @default []
              */
@@ -5112,6 +5117,7 @@ export interface components {
             calls_per_s: number;
             /** Waited Ms */
             waited_ms: number | null;
+            answer?: components["schemas"]["ActionLatency"] | null;
             /** Over */
             over: string[];
             /** Unpriced */
@@ -7919,6 +7925,8 @@ export interface components {
             unpriced: number;
             /** Holds Users */
             holds_users: number | null;
+            /** Needs Users */
+            needs_users?: number | null;
             counts: components["schemas"]["ScanCounts"];
         };
         /**
