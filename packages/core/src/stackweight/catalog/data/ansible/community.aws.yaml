@@ -118,3 +118,36 @@ modules:
     skip_when: {state: [absent]}
     placement:
       region: [region, aws_region, ec2_region]
+  community.aws.eks_cluster:
+    docs: https://docs.ansible.com/ansible/latest/collections/community/aws/eks_cluster_module.html
+    type: aws_eks_cluster
+    name_from: [name]
+    attributes:
+      name: name
+      version: version
+      role_arn: role_arn
+      vpc_config: "{{ [{'subnet_ids': args.subnets | default([]), 'security_group_ids': args.security_groups | default([])}] }}"
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+      subnet: [subnets]
+  community.aws.eks_nodegroup:
+    docs: https://docs.ansible.com/ansible/latest/collections/community/aws/eks_nodegroup_module.html
+    type: aws_eks_node_group
+    name_from: [name]
+    attributes:
+      node_group_name: name
+      cluster_name: cluster_name
+      node_role_arn: node_role
+      subnet_ids: subnets
+      instance_types: instance_types
+      ami_type: ami_type
+      capacity_type: capacity_type
+      disk_size: disk_size
+      scaling_config: "{{ [args.scaling_config] if args.scaling_config is defined else omit }}"
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+      subnet: [subnets]
+    references:
+      - {arg: cluster_name, type: aws_eks_cluster}

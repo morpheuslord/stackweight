@@ -262,6 +262,8 @@ came before it are summed up in its entry.
   `tag` blocks of an Auto Scaling group, `default_tags` and `default_labels` of a Terraform
   provider, and tags and labels in Ansible's Azure and Google Cloud tasks. Such a selector matched
   nothing.
+- Ansible playbooks that make an EKS cluster and its node groups (`community.aws.eks_cluster`,
+  `community.aws.eks_nodegroup`) are read. The nodes were missing and the pods had no cluster.
 - Every table says how many charges have no price although the rest of their resource has one, and
   `stackweight evaluate` lists them, as `estimate` does. It said that everything had a price.
 - AWS prices in every region. All 36 regions with a public price list were checked against
