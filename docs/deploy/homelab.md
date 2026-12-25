@@ -241,10 +241,12 @@ button, the failure reason of a pull that did not work, and a search over the ro
 The refreshes then fail and the last active prices stay in use. Get a snapshot file on a machine that
 has access: download `stackweight-prices-aws-X.Y.Z.jsonl.gz` or the Azure one from a
 [release](https://github.com/morpheuslord/stackweight/releases), or make one with the command line for
-the services and regions you use:
+the services and regions you use
+([which services to name](../getting-started/estimate.md#which-services-to-name)):
 
 ```sh
-stackweight prices fetch aws --region eu-west-1 --out aws.jsonl.gz
+stackweight prices fetch aws --region eu-west-1 --out aws.jsonl.gz \
+  --service AmazonEC2 --service AmazonRDS --service AmazonS3 --service AmazonVPC --service AWSDataTransfer
 ```
 
 Import it under **Instance administration**, **Prices**, **Import a snapshot file**. The pricing worker

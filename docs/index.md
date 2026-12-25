@@ -92,8 +92,10 @@ from the code becomes an unknown with a reason, never a guess and never zero.
   the result.
 - [Explain results with AI](getting-started/ai-explanations.md): optional, and off until you switch it
   on.
-- [Access control](rbac.md), [email](deploy/email.md), and
-  [backups and upgrades](deploy/backups-and-upgrades.md).
+- [Your own test results as capacity figures](getting-started/web.md#benchmarks), from k6, JMeter,
+  pgbench or sysbench.
+- [Access control](rbac.md), [single sign-on](deploy/homelab.md#single-sign-on),
+  [email](deploy/email.md), and [backups and upgrades](deploy/backups-and-upgrades.md).
 
 ## Look things up
 
