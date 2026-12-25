@@ -99,6 +99,7 @@ def upgrade() -> None:
     sa.Column('decided_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('approved', sa.Boolean(), nullable=True),
     sa.Column('user_id', sa.Uuid(), nullable=True),
+    sa.Column('key_days', sa.Integer(), nullable=True),
     sa.Column('used_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('id', sa.Uuid(), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
@@ -226,6 +227,7 @@ def upgrade() -> None:
     op.add_column('definition_set_versions', sa.Column('created_by_agent_key_id', sa.Uuid(), nullable=True))
     op.add_column('definition_set_versions', sa.Column('message', sa.String(length=500), nullable=True))
     op.add_column('definition_set_versions', sa.Column('branch_id', sa.Uuid(), nullable=True))
+    op.add_column('definition_set_versions', sa.Column('shared', sa.Boolean(), server_default=sa.text('true'), nullable=False))
     op.create_index(op.f('ix_definition_set_versions_branch_id'), 'definition_set_versions', ['branch_id'], unique=False)
     op.create_foreign_key(op.f('fk_definition_set_versions_created_by_agent_key_id_agent_keys'), 'definition_set_versions', 'agent_keys', ['created_by_agent_key_id'], ['id'], ondelete='SET NULL')
     op.create_foreign_key(op.f('fk_definition_set_versions_branch_id_branches'), 'definition_set_versions', 'branches', ['branch_id'], ['id'], ondelete='SET NULL')
@@ -284,6 +286,7 @@ def downgrade() -> None:
     op.drop_constraint(op.f('fk_definition_set_versions_branch_id_branches'), 'definition_set_versions', type_='foreignkey')
     op.drop_constraint(op.f('fk_definition_set_versions_created_by_agent_key_id_agent_keys'), 'definition_set_versions', type_='foreignkey')
     op.drop_index(op.f('ix_definition_set_versions_branch_id'), table_name='definition_set_versions')
+    op.drop_column('definition_set_versions', 'shared')
     op.drop_column('definition_set_versions', 'branch_id')
     op.drop_column('definition_set_versions', 'message')
     op.drop_column('definition_set_versions', 'created_by_agent_key_id')

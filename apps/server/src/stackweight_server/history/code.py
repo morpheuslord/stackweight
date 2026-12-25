@@ -35,7 +35,8 @@ type _Place = tuple[str, Literal["+", "-"], int]
 # -- the lines people wrote --------------------------------------------------------------------
 
 
-def _hunks(before: list[str], after: list[str]) -> tuple[list[CodeHunk], bool]:
+def hunks_of(before: list[str], after: list[str]) -> tuple[list[CodeHunk], bool]:
+    """Return the lines that differ with some around them, and whether some were left out."""
     matcher = difflib.SequenceMatcher(None, before, after, autojunk=len(before) > MOST_LINES)
     out: list[CodeHunk] = []
     shown = 0
@@ -74,7 +75,7 @@ def lines_of_files(
         old, new = before.get(path), after.get(path)
         if old == new:
             continue
-        hunks, cut = _hunks((old or "").splitlines(), (new or "").splitlines())
+        hunks, cut = hunks_of((old or "").splitlines(), (new or "").splitlines())
         files.append(CodeFile(path=path, status=_status(old, new), hunks=hunks, truncated=cut))
         if len(files) == MOST_FILES:
             break

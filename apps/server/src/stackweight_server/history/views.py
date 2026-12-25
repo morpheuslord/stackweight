@@ -223,10 +223,11 @@ class OverlapOut(BaseModel):
 class CloudCrossing(BaseModel):
     """Data that goes from one cloud to another."""
 
-    source: str
-    target: str
+    source: ProviderName
+    target: ProviderName
     gb_per_month: float
     adds_ms: float | None
+    """The round trip between them; null when a region is not known."""
     usd: Decimal | None
     """What it costs a month; null when a price is missing."""
 
@@ -254,7 +255,8 @@ class CopyOut(BaseModel):
     name: str
     framework: Framework
     copy_of: str | None
-    total_usd: Decimal
+    total_usd: Decimal | None
+    """Null when no part of it has a price."""
     coverage: float
     resources: int
     capacity: Capacity | None

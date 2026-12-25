@@ -53,7 +53,13 @@ from stackweight_server.repositories.scans import ScanRepository
 from stackweight_server.repositories.summaries import ScanFigures, SummaryRepository
 from stackweight_server.services.context import ServiceContext
 from stackweight_server.services.ingest import accept_stack, flag_unknown_types
-from stackweight_server.services.pushes import PushTarget, place, pushed_load, with_fields
+from stackweight_server.services.pushes import (
+    PushTarget,
+    place,
+    pushed_load,
+    start_evaluation,
+    with_fields,
+)
 
 SCAN_NOT_FOUND = "The scan does not exist or you cannot see it."
 FILE_NOT_FOUND = "The scan has no such file."
@@ -258,12 +264,9 @@ class ScanService:
         finally:
             if code is not None:
                 remove_quietly(code)
-        await self.ctx.services.events.publish(
-            scan.id, ScanEvent(stage="evaluating", message="Estimating the baseline")
-        )
-        await asyncio.to_thread(
-            self.ctx.services.jobs.evaluate_scenario, baseline.id, with_sweep=True
-        )
+        await start_evaluation(self.ctx, scan, baseline)
+        if bundle.load_yaml is not None:
+            await asyncio.to_thread(self.ctx.services.jobs.refresh_project, project_id)
         return scan
 
     async def _sent_before(self, project_id: uuid.UUID, digest: str) -> Scan | None:

@@ -140,6 +140,10 @@ class Authorizer:
             return _NONE
         return (await self._org_access(principal, org_id)).permissions
 
+    async def mfa_blocked(self, principal: Principal, org_id: uuid.UUID) -> bool:
+        """Whether an organisation is closed to a person until they set up a second factor."""
+        return (await self._org_access(principal, org_id)).mfa_blocked
+
     async def may_create_projects(self, principal: Principal, org_id: uuid.UUID) -> bool:
         """Whether the caller may create a project in an organisation.
 

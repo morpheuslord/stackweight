@@ -27,9 +27,12 @@ from sqlalchemy.orm import defer
 
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.history.model import Change, Step
+from stackweight.load.definitions import CompiledDefinitions
+from stackweight.models.parsed_stack import ParsedStack
 from stackweight_server.db.base import new_id
 from stackweight_server.db.models import (
     ChangeRecord,
+    DefinitionSetVersion,
     EvaluationRecord,
     ParsedStackRecord,
     Scan,
@@ -39,6 +42,7 @@ from stackweight_server.evaluation.evaluator import (
     EvaluationInputError,
     EvaluationInputs,
     RecordedVersion,
+    compiled_definitions,
     input_hash,
 )
 from stackweight_server.evaluation.inputs import evaluation_inputs, system_settings
@@ -179,6 +183,21 @@ class Comparisons:
         record = await ScenarioRepository(self.db).baseline_for_scan(scan.id)
         return record.definition_set_version_id if record is not None else None
 
+    async def pinned_load(self, scan: Scan) -> str | None:
+        """Return the load definition a scan was pushed with on a branch, if it was."""
+        version_id = await self._pushed_with(scan)
+        version = (
+            await self.db.get(DefinitionSetVersion, version_id) if version_id is not None else None
+        )
+        return version.source_yaml if version is not None else None
+
+    async def compiled_load(self, scan: Scan, spec: ScenarioSpec) -> CompiledDefinitions | None:
+        """Return the load definition a scan is looked at with today, compiled."""
+        inputs = await evaluation_inputs(self.db, scan, spec)
+        if inputs.definitions_source is None:
+            return None
+        return await asyncio.to_thread(compiled_definitions, inputs.definitions_source)
+
     async def _today(self, scan: Scan, load_version: uuid.UUID | None) -> str:
         """Return a hash of a scan under the present prices, load and settings."""
         setup = await self._setup(scan, load_version)
@@ -253,6 +272,20 @@ class Comparisons:
         return Pair(
             await self._loaded(before, await self._setup(before, load)),
             await self._loaded(after, await self._setup(after, load)),
+        )
+
+    async def what_if(self, scan: Scan, stack: ParsedStack, load_yaml: str | None) -> Pair:
+        """Return a scan and another system in its place, both with today's prices.
+
+        For showing what a merge would do before it is saved.
+        """
+        load = await self._pushed_with(scan)
+        setup = await self._setup(scan, load)
+        inputs = replace(setup.inputs, definitions_source=load_yaml)
+        after = await self.runner.arranged(stack, inputs)
+        return Pair(
+            await self._loaded(scan, setup),
+            RecordedVersion(after, setup.scenario, setup.adjustments, inputs),
         )
 
     async def find(self, key: str) -> ChangeRecord | None:

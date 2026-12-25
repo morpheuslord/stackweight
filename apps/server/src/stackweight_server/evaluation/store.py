@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import hashlib
 import logging
 import time
 import uuid
@@ -442,6 +443,43 @@ class Evaluations:
             existing, scenario_id, digest, output, snapshots, duration_ms, inputs
         )
         return Evaluated(output, digest, duration_ms, record, False, sweepable)
+
+    async def evaluate_copies(
+        self, scan: Scan, spec: ScenarioSpec
+    ) -> dict[str, tuple[ParsedStack, EvaluationOutput]]:
+        """Evaluate each test or staging copy of a scan as a system of its own.
+
+        Copies are not in the scan's own estimate. Their results are kept in the cache like
+        those of unsaved evaluations, never in the database.
+        """
+        stack_id, stack = await self.stack_of(scan)
+        spec = await self.with_project_defaults(scan, spec)
+        inputs = await evaluation_inputs(self.db, scan, spec)
+        stack = await self.arranged(stack, inputs)
+        names = engine.copies(stack)
+        if not names:
+            return {}
+        adjustments = await self.adjustments_for(scan, spec)
+        providers = {r.provider for r in stack.resources}
+        digest = input_hash(
+            stack_id=stack_id,
+            scenario=spec,
+            adjustments=adjustments,
+            snapshot_ids=await asyncio.to_thread(self.evaluator.snapshot_ids, providers),
+            engine_id=self.evaluator.engine_id,
+            inputs=inputs,
+        )
+        out: dict[str, tuple[ParsedStack, EvaluationOutput]] = {}
+        for name in names:
+            system = await asyncio.to_thread(engine.copy_stack, stack, name)
+            key = hashlib.sha256(f"{digest}|copy|{name}".encode()).hexdigest()
+            output = await self.cache.get(key) if self.cache is not None else None
+            if output is None:
+                output = await self._engine(system, spec, adjustments, inputs, False, None)
+                if self.cache is not None:
+                    await self.cache.put(key, output)
+            out[name] = system, output
+        return out
 
     async def _store(
         self,

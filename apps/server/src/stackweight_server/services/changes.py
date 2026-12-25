@@ -50,6 +50,21 @@ class FoundChange:
     change: Change
 
 
+async def limit_comparisons(ctx: ServiceContext) -> None:
+    """Count one comparison against the caller's hour.
+
+    Raises:
+        TooManyRequestsProblem: The caller asked for more than ``CHANGES_PER_HOUR``.
+    """
+    limiter = ctx.services.rate_limiter
+    key = f"changes:{progress_owner(ctx.principal)}"
+    if not await limiter.hit(key, ctx.services.settings.changes_per_hour, _HOUR):
+        raise TooManyRequestsProblem(
+            "You have asked for many comparisons. Try again later.",
+            headers={"Retry-After": str(await limiter.retry_after(key))},
+        )
+
+
 class ChangeService:
     """Comparison endpoints. Every method checks permissions first.
 
@@ -97,7 +112,7 @@ class ChangeService:
             last = await self.ctx.services.events.last_of(change_stream(key))
             progress = last.progress if last is not None and last.progress is not None else 0.0
             return PendingChange(key, progress)
-        await self._limit()
+        await limit_comparisons(self.ctx)
         record = await self.work.reserve(key, old, new, same_inputs=same_inputs)
         record.status = ChangeStatus.QUEUED
         record.updated_at = datetime.now(UTC)
@@ -112,15 +127,6 @@ class ChangeService:
     def _again(record: ChangeRecord) -> bool:
         age = datetime.now(UTC) - record.updated_at
         return age > (_RETRY if record.status is ChangeStatus.FAILED else _STUCK)
-
-    async def _limit(self) -> None:
-        limiter = self.ctx.services.rate_limiter
-        key = f"changes:{progress_owner(self.ctx.principal)}"
-        if not await limiter.hit(key, self.ctx.services.settings.changes_per_hour, _HOUR):
-            raise TooManyRequestsProblem(
-                "You have asked for many comparisons. Try again later.",
-                headers={"Retry-After": str(await limiter.retry_after(key))},
-            )
 
     async def events(self, project_id: uuid.UUID, job: str) -> AsyncIterator[ScanEvent]:
         """Return a comparison's progress, the last event first.

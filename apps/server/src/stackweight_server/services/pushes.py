@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -10,10 +11,17 @@ from typing import Final
 from sqlalchemy.exc import IntegrityError
 
 from stackweight.load.definitions import DefinitionError, compile_definitions
-from stackweight_server.db.models import Branch, DefinitionSetVersion, Project
+from stackweight_server.db.models import (
+    Branch,
+    DefinitionSetVersion,
+    Project,
+    Scan,
+    ScenarioRecord,
+)
 from stackweight_server.db.models.enums import BranchState
 from stackweight_server.evaluation.inputs import definition_version
 from stackweight_server.history.refs import check_name, resolve
+from stackweight_server.jobs.events import ScanEvent
 from stackweight_server.problems import (
     ConflictProblem,
     NotFoundProblem,
@@ -154,10 +162,29 @@ def branch_taken(name: str) -> ConflictProblem:
     )
 
 
+async def load_on(
+    ctx: ServiceContext, project: Project, branch: Branch
+) -> DefinitionSetVersion | None:
+    """Return the load version a branch uses: its own newest one, or else the project's."""
+    if not branch.protected:
+        own = await DefinitionRepository(ctx.db).latest_on_branch(project.id, branch.id)
+        if own is not None:
+            return own
+    return await definition_version(ctx.db, project, None)
+
+
+async def start_evaluation(ctx: ServiceContext, scan: Scan, baseline: ScenarioRecord) -> None:
+    """Queue the first evaluation of an accepted scan, once it is committed."""
+    await ctx.services.events.publish(
+        scan.id, ScanEvent(stage="evaluating", message="Estimating the baseline")
+    )
+    await asyncio.to_thread(ctx.services.jobs.evaluate_scenario, baseline.id, with_sweep=True)
+
+
 async def pushed_load(
     ctx: ServiceContext, project: Project, branch: Branch, load_yaml: str, message: str | None
 ) -> DefinitionSetVersion:
-    """Return the load version a pushed definition is: the one in use, or a new one.
+    """Return the load version a definition is on a branch: the one in use, or a new one.
 
     A definition that is what the branch uses already makes no version. A new one pushed on the
     first branch counts for the whole project; one pushed on another branch counts there until
@@ -174,13 +201,11 @@ async def pushed_load(
             extra={"code": "payload_too_large", "limit_bytes": limit},
         )
     repo = DefinitionRepository(ctx.db)
-    now = await definition_version(ctx.db, project, None)
-    if not branch.protected:
-        now = await repo.latest_on_branch(project.id, branch.id) or now
+    now = await load_on(ctx, project, branch)
     if now is not None and now.source_yaml == load_yaml:
         return now
     try:
-        compiled = compile_definitions(load_yaml)
+        compiled = await asyncio.to_thread(compile_definitions, load_yaml)
     except DefinitionError as exc:
         raise UnprocessableProblem(
             "The load definition has errors.",

@@ -89,6 +89,15 @@ class HistoryRepository:
         branch = found.scalar_one_or_none()
         return branch or await self.add_branch(project_id, MAIN_BRANCH, protected=True)
 
+    async def newest(self, project_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, str]:
+        """Return the short id of the newest scan on each project's first branch."""
+        found = await self.session.execute(
+            select(Branch.project_id, Scan.content_id)
+            .join(Scan, Scan.id == Branch.head_scan_id)
+            .where(Branch.project_id.in_(project_ids), Branch.protected.is_(True))
+        )
+        return {project_id: str(content)[:7] for project_id, content in found.all() if content}
+
     async def lock(self, branch_id: uuid.UUID) -> Branch | None:
         """Return a branch and keep others from moving it until this transaction ends."""
         found = await self.session.execute(
