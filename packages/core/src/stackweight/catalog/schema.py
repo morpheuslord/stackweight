@@ -635,6 +635,7 @@ class FreeAllowance(_Model):
             ``resource`` (once per resource).
         per_hour: The provider gives ``amount`` in every hour, so the month's amount follows
             the hours of the month.
+        not_in: Region prefixes the allowance does not hold in, such as ``us-gov-``.
         enabled_by: The setting that turns the allowance on, for one an account has to choose;
             ``None`` for an allowance everybody gets.
         source: The provider page that states the allowance.
@@ -649,6 +650,7 @@ class FreeAllowance(_Model):
     amount: Decimal = Field(gt=0)
     scope: Literal["account", "region", "resource"]
     per_hour: bool = False
+    not_in: list[str] = []
     enabled_by: AllowanceSwitch | None = None
     source: HttpUrl
     checked: date

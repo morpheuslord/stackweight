@@ -439,3 +439,28 @@ def test_meter_listed_twice_at_one_price_is_one_price():
     picked = select_price(twice, PriceSelector(service="s", filters={}))
     assert picked is not None
     assert [t.usd_per_unit for t in picked.tiers] == [Decimal("0.27")]
+
+
+def test_a_capacity_block_is_not_the_on_demand_price() -> None:
+    """AWS files machines paid in advance next to the on-demand ones, at the licence's price."""
+    rows = [
+        point("block", "1.84", instanceType="p5.48xlarge", operation="RunInstances:0010:CB"),
+        point("machine", "56.88", instanceType="p5.48xlarge", operation="RunInstances:0010"),
+    ]
+    sel = PriceSelector(service="AmazonEC2", filters={"instanceType": "p5.48xlarge"})
+    picked = select_price(rows, sel)
+    assert picked is not None
+    assert (picked.tiers[0].sku, picked.alternatives) == ("machine", [])
+    assert select_price(rows[:1], sel) is None
+
+
+def test_a_gp3a_volume_starts_at_the_standard_rate() -> None:
+    rows = [
+        point(
+            "over500", "0.06", volumeApiName="gp3a", usagetype="EBS:VolumeConsumedUsage.gp3a.tier2"
+        ),
+        point("first500", "0.08", volumeApiName="gp3a", usagetype="EBS:VolumeConsumedUsage.gp3a"),
+    ]
+    picked = select_price(rows, PriceSelector(service="s", filters={"volumeApiName": "gp3a"}))
+    assert picked is not None
+    assert picked.tiers[0].sku == "first500"

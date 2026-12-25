@@ -175,7 +175,7 @@
         service: AmazonEC2
         filters:
           productFamily: Load Balancer-Application
-          usagetype_suffix: LCUUsage
+          usagetype_name: LCUUsage
     - id: network_lcu
       unit: NLCU-hour
       unit_bytes: 1073741824
@@ -187,7 +187,7 @@
         service: AmazonEC2
         filters:
           productFamily: Load Balancer-Network
-          usagetype_suffix: LCUUsage
+          usagetype_name: LCUUsage
     - id: gateway_lcu
       unit: GLCU-hour
       unit_bytes: 1073741824

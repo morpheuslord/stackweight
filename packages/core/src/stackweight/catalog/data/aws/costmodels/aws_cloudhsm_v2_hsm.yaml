@@ -11,4 +11,4 @@ components:
     price:
       service: CloudHSM
       filters:
-        usagetype_name: CloudHSMv2Usage
+        usagetype_contains: CloudHSMv2Usage

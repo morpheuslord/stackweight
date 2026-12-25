@@ -45,7 +45,7 @@ Coverage: 97% of resources (7 priced, 3 with assumptions, 26 free, 1 not priced,
 Could save 8.00 USD per month: CloudFront Pro flat-rate plan for aws_cloudfront_distribution.media (15.00 instead of 23.00; not in the total)
 Not priced:
   module.logs.aws_cloudwatch_log_group.this["alb"]: unknown_input: usage figure log_bytes_ingested_per_month is not set for module.logs.aws_cloudwatch_log_group.this["alb"]
-  aws_db_instance.main (aws.rds_managed_secret): price_not_found: AWSSecretsManager {productFamily=Secret, usagetype_suffix=AWSSecretsManager-Secrets} in eu-west-1
+  aws_db_instance.main (aws.rds_managed_secret): price_not_found: AWSSecretsManager {productFamily=Secret} in eu-west-1
 Prices: aws aws-20261225T100949Z-f31ed8416e6f
 ```
 

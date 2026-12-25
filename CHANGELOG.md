@@ -208,6 +208,14 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- AWS prices in every region. All 36 regions with a public price list were checked against
+  `us-east-1`: load balancers had no price in 13 of the newer regions, Secrets Manager had none in
+  Singapore and none for its calls in Ireland, and AppSync connections cost nothing in five
+  regions. GPU machines with a paid Linux took the price of a Capacity Block, 97% too low.
+  GovCloud no longer gets free allowances it does not have.
+- China's regions of AWS and Azure say that their prices are in a list of their own, instead of
+  showing an address or a zone at the price of the rest of the world.
+- `gp3a` volumes are priced by size step, IOPS and throughput.
 - Azure managed disks were priced as one disk operation (a P10 at 0.91 dollars a month instead of
   19.71), Azure SQL Database general purpose about six times too high, and load balancers, NAT
   gateways, Front Door, DNS, Application Gateway, Cosmos DB, Synapse and PostgreSQL storage with the

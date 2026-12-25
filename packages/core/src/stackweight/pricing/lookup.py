@@ -21,6 +21,8 @@ __all__ = ["GLOBAL_FALLBACK", "find_price"]
 GLOBAL_FALLBACK: Final = frozenset({"gcp"})
 """Providers whose price lists file placeless prices apart from the regions."""
 
+_LOAD_BALANCERS: Final = "Load Balancer"
+
 
 def find_price(
     prices: PriceSource, query: PriceQuery, selector: PriceSelector
@@ -37,9 +39,17 @@ def find_price(
         :data:`GLOBAL_FALLBACK`, the global list has one.
     """
     found = select_price(prices.find(query), selector)
+    if found is None and _filed_apart(query):
+        found = select_price(prices.find(query.model_copy(update={"service": "AWSELB"})), selector)
     if found is not None:
         return found, query.region
     if query.provider not in GLOBAL_FALLBACK or selector.region is not None:
         return None
     found = select_price(prices.find(query.model_copy(update={"region": GLOBAL_REGION})), selector)
     return None if found is None else (found, GLOBAL_REGION)
+
+
+def _filed_apart(query: PriceQuery) -> bool:
+    """Whether ``query`` asks the EC2 price list for a load balancer's price."""
+    family = query.filters.get("productFamily", "")
+    return query.service == "AmazonEC2" and family.startswith(_LOAD_BALANCERS)

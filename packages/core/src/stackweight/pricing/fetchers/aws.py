@@ -37,6 +37,10 @@ Prices outside any region (a Route 53 hosted zone, a web ACL on CloudFront, a Gl
 sit in the same ``aws-other`` region file of their service. It is small and always read, even
 when only some regions are asked for, because a stack in any region needs it.
 
+A few prices under a ten-millionth of a dollar are rounded to $0 in some regions' files while
+their description keeps the figure (``USD8.0E-8 per Minutes`` for AppSync connections in Cape
+Town). Those rows take the price from the description.
+
 Savings Plans offer files are not read yet; AWS savings plan prices are therefore not in
 snapshots built by this fetcher.
 """
@@ -106,6 +110,7 @@ _KEY_OVERRIDES: Final = {
     "Volume API Name": "volumeApiName",
 }
 _WORD: Final = re.compile(r"[0-9A-Za-z]+")
+_STATED: Final = re.compile(r"USD([0-9.]+E-[0-9]+) per ")
 
 
 def attribute_key(column: str) -> str:
@@ -303,13 +308,15 @@ def _row(
         attributes["rateCode"] = cell("RateCode")
     ending = cell("EndingRange")
     try:
+        price = Decimal(cell("PricePerUnit"))
+        stated = _STATED.match(cell("PriceDescription")) if price == 0 else None
         return PriceRow(
             provider="aws",
             service=service,
             sku=f"{cell('SKU')}.{cell('OfferTermCode')}",
             region=region,
             unit=cell("Unit"),
-            usd_per_unit=Decimal(cell("PricePerUnit")),
+            usd_per_unit=price if stated is None else Decimal(stated.group(1)),
             tier_start=Decimal(cell("StartingRange") or 0),
             tier_end=None if ending in ("", "Inf") else Decimal(ending),
             term=term,

@@ -438,6 +438,7 @@ def _matches(pc: PricedComponent, provider: str, allowance: FreeAllowance) -> bo
         pc.provider == provider
         and pc.service == allowance.service
         and pc.item.unit == allowance.unit
+        and not (pc.region or "").startswith(tuple(allowance.not_in))
         and filters_match(pc.tiers[0].attributes, allowance.filters)
     )
 
