@@ -256,6 +256,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- A request that enters at a resource the code no longer has puts no traffic on the others. What
+  they send was billed as data to the internet.
 - A load definition with a key given twice gets a warning that names the key and the line that
   counts, `value: true` is no number any more, and a rate that no system can get is refused. That
   one ended in figures without end.

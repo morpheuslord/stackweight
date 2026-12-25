@@ -360,6 +360,7 @@ class _Starts:
         self.state = state
         self.homes: dict[tuple[int, ...], tuple[dict[str, float], set[str]]] = {}
         self.runs_on: dict[str, dict[str, float]] = {}
+        self.nowhere: dict[str, str | None] = {}
 
     def of(self, action: str, op: str, first: list[str], makes_requests: bool) -> dict[str, float]:
         """Return the start distribution of ``action``'s units of ``op``."""
@@ -376,15 +377,17 @@ class _Starts:
         return home
 
     def missing(self, action: str) -> str | None:
-        """Return what the action runs on when the stack has no such thing, else None.
+        """Return what the action runs on or enters at when the stack has no such thing.
 
-        Nobody does that work then, so it puts no load and no traffic on anything.
+        Nobody does that work then, so it puts no load and no traffic on anything. None when
+        all is there.
         """
-        doc = self.defs.doc.actions
-        target = doc[action].runs_on if action in doc else None
-        if target is None or self.resolver.resolve(target):
-            return None
-        return target_key(target)
+        if action not in self.nowhere:
+            doc = self.defs.doc.actions.get(action)
+            named = [doc.runs_on, doc.request.at if doc.request else None] if doc else []
+            gone = [t for t in named if t is not None and not self.resolver.resolve(t)]
+            self.nowhere[action] = target_key(gone[0]) if gone else None
+        return self.nowhere[action]
 
     def _home(self, action: str) -> tuple[dict[str, float], set[str]]:
         relations = [(i, r) for i, r in self.api_relations if r.applies_to(action, self.api_named)]
