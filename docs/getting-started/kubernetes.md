@@ -29,6 +29,7 @@ nothing is downloaded. The values of Secrets are never kept.
 - [Helm](#helm)
 - [Load on pods](#load-on-pods)
 - [What stays unknown](#what-stays-unknown)
+- [Warnings](#warnings)
 - [Where the figures come from](#where-the-figures-come-from)
 
 ## Try it
@@ -45,6 +46,14 @@ stackweight prices fetch aws --region ap-south-1 \
 
 `AmazonECS` holds the prices of Fargate, which EKS uses too. For AKS fetch `azure`, and for GKE
 `gcp`, as [Estimate monthly cost](estimate.md) shows.
+
+Without a network, use the price rows in the repository. They are the ones the shop needs, copied
+from the same list, and give the same figures:
+
+```sh
+stackweight prices import packages/core/tests/fixtures/pricing/snapshots/aws_kubernetes.rows.jsonl \
+  --out aws.jsonl.gz --source "rows of the AWS price list"
+```
 
 ```sh
 stackweight estimate packages/core/tests/fixtures/stacks/kubernetes/shop --prices aws.jsonl.gz
@@ -138,9 +147,38 @@ stackweight estimate ./manifests --prices aws.jsonl.gz \
 | `node_type` | The nodes' machine type, such as `m7i.large`, `Standard_D4s_v5` or `e2-standard-4`. `fargate` (EKS) and `autopilot` (GKE) bill each pod instead of nodes. For a cluster of the stack that declares no nodes, this alone is enough |
 | `nodes` | A fixed number of nodes. Without it there are as many as the pods need |
 | `min_nodes`, `max_nodes` | The fewest and the most nodes an autoscaler keeps |
-| `control_planes` | Self-managed only: machines that run the control plane. One without it |
+| `control_planes` | Self-managed only: machines that run the control plane, 9 at most. One without it |
 | `node_cpu`, `node_memory_gib`, `node_monthly_usd` | `cloud=own` only: the cores and memory of one of your machines, and what it costs a month |
 | `cluster` | With several clusters in the stack, the address of the one to use |
+
+`parse`, `estimate`, `evaluate`, `access` and `agent scan` take the option. `load` and `compare` do
+not: [parse first](#manifests-without-a-cluster) and give them the result.
+
+**One store on every service.** `clouds/base` holds the manifests of a small store and no cluster.
+The repository has price rows for one region of each cloud, so this works without a network:
+
+```sh
+for cloud in aws azure gcp; do
+  stackweight prices import \
+    packages/core/tests/fixtures/pricing/snapshots/${cloud}_kubernetes.rows.jsonl \
+    --out $cloud-rows.jsonl.gz --source "price rows of the repository"
+done
+stackweight estimate packages/core/tests/fixtures/stacks/kubernetes/clouds/base \
+  --prices azure-rows.jsonl.gz --cluster service=aks,region=eastus,node_type=Standard_D2s_v5
+```
+
+| `--cluster` | `--prices` | USD a month |
+|---|---|---|
+| `service=eks,region=ap-south-1,node_type=m7i.large` | `aws-rows.jsonl.gz` | 313.64 |
+| `service=eks,region=ap-south-1,node_type=fargate` | `aws-rows.jsonl.gz` | 305.54 |
+| `service=aks,region=eastus,node_type=Standard_D2s_v5` | `azure-rows.jsonl.gz` | 293.67 |
+| `service=gke,region=us-central1,node_type=e2-standard-2` | `gcp-rows.jsonl.gz` | 252.96 |
+| `service=gke,region=us-central1,node_type=autopilot` | `gcp-rows.jsonl.gz` | 153.66 |
+| `service=self-managed,cloud=aws,region=ap-south-1,node_type=m7i.large` | `aws-rows.jsonl.gz` | 316.96, without the disk of the cache |
+| `cloud=own,node_cpu=4,node_memory_gib=16,node_monthly_usd=30` | any | 90.00 |
+
+The regions differ, so the table shows what to write and is no ranking of the clouds. Autopilot is
+low because Google gives every account the fee of one such cluster.
 
 **Several directories, several clouds.** A stack can hold a production overlay for one cloud and
 a staging overlay for another. Each overlay, chart or set of manifests is a deployment of its
@@ -153,8 +191,11 @@ stackweight estimate ./deploy --prices aws.jsonl.gz --prices gcp.jsonl.gz \
 ```
 
 With several clusters in the stack's own Terraform, name the one each directory uses:
-`--cluster "overlays/staging:cluster=google_container_cluster.staging"`. Objects that can only
-belong to one cloud go to that cloud's cluster by themselves.
+`--cluster "overlays/staging:cluster=google_container_cluster.staging"`. When the Terraform is in
+several directories too, the address starts with its directory, as in
+`cluster=terraform/staging:google_container_cluster.staging`. Without the setting, the estimate lists
+the addresses to choose from. Objects that can only belong to one cloud go to that cloud's cluster by
+themselves.
 
 **In a scenario**, and in the web app's scan page, the same settings are the attributes of
 `kubernetes.kubernetes_cluster.cluster`. A scenario file for `stackweight evaluate`:
@@ -389,9 +430,11 @@ Cost follows the load too. The pods and nodes of the estimate are those of the a
 by hour when the definitions have a `time_profile`, and `--sweep` shows the bill from 0.1 to 5
 times today's load.
 
-**A whole day.** `stackweight load` plays a day, a spike or your own figures through the cluster
-minute by minute. Autoscalers add pods every 15 seconds, a pod without room waits for a node, a
-new node takes minutes to join, and a node that nobody needs goes away after ten:
+### A whole day
+
+`stackweight load` plays a day, a spike or your own figures through the cluster minute by minute.
+Autoscalers add pods every 15 seconds, a pod without room waits for a node, a new node takes minutes
+to join, and a node that nobody needs goes away after ten:
 
 ```sh
 stackweight load packages/core/tests/fixtures/stacks/kubernetes/shop --prices aws.jsonl.gz \
@@ -407,13 +450,119 @@ hour had. When pods wait because a pool may not grow, the finding is about the p
 `at its maximum of 5 nodes, and from 17:58 for 4.3 h the pods need up to 7, so some wait`. More
 is in [Load over time](load.md#load-over-time).
 
-**Autoscalers.** A HorizontalPodAutoscaler or a KEDA `ScaledObject` is followed on CPU, memory and
-metrics counted in requests (a name with `request`, `http`, `rps` or `qps`). Any other metric,
-such as the length of a queue, cannot be read from the load: the workload stays at its minimum and
-the note says so.
+### Manifests without a cluster
 
-**Without definitions** you can give the figures yourself in the `--usage` file. They are for the
-whole workload, all pods together:
+Manifests, overlays and charts say nothing about their cluster, and `stackweight load` has no
+`--cluster`. Parse them once with it, and give the result to `load`. This is the store from above
+with its EKS overlay. Save the definition as `store-load.yaml`:
+
+```yaml title="store-load.yaml"
+version: 1
+drivers:
+  shoppers: {kind: count, value: 3000}
+  pages: {kind: rate, value: 1, per: shoppers, every: minute}
+  peak_factor: {kind: count, value: 2}
+
+actions:
+  browse:
+    rate: "drivers.shoppers * drivers.pages"
+    request:
+      path: [kubernetes.kubernetes_ingress.store/store]
+      at: kubernetes.kubernetes_deployment.store/frontend
+      reply: 15KB
+      steps:
+        - {do: call, to: kubernetes.kubernetes_service.store/catalog, receive: 6KB, wait: 10ms}
+        - {do: compute, to: kubernetes.kubernetes_deployment.store/catalog, time: 5ms}
+        - {do: compute, time: 12ms}
+```
+
+```sh
+stackweight parse packages/core/tests/fixtures/stacks/kubernetes/clouds/overlays/eks \
+  --out store.json --cluster service=eks,region=ap-south-1,node_type=m7i.large
+stackweight load store.json --prices aws.jsonl.gz --definitions store-load.yaml \
+  --profile spike:to=5,rise=2m,hold=30m
+```
+
+```text
+...
+Response time in ms, steady load:
+ACTION  LOAD     PER S  IDLE  MEAN   P50  P95  P99
+browse  average     50  27.0  43.5  36.5  103  145
+browse  peak       100  27.0  73.8  55.8  201  304
+
+Limits (2 of 2, the first to be full on top):
+RESOURCE                                         LIMIT  AVERAGE   PEAK  HOLDS UNTIL
+kubernetes.kubernetes_deployment.store/catalog   CPU      31.2%  62.5%         3.2x
+kubernetes.kubernetes_deployment.store/frontend  CPU      30.0%  30.0%          25x
+Holds until: the multiple of the average load at which it is full, with every
+instance its scaling may add.
+
+Profile: spike, 1.6 h in steps of 4 s, peak 5x the average at 00:32
+Requests: 693,000, 176,640 failed (25.5%)
+Breaks first: kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 224% at the worst. Nothing adds instances.
+
+...
+What happens:
+  00:31  BREAKS  kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 224% at the worst. Nothing adds instances.
+                 try: kubernetes.kubernetes_deployment.store/catalog: run 7 instances instead of 2, 79.24 USD more per month: holds
+  00:31  BREAKS  kubernetes.kubernetes_deployment.store/frontend: CPU is over capacity from 00:31 for 4 s, needing 103% at the worst. Scaling reacts 4 s later and a new instance needs another 30 s to serve.
+  00:32  BREAKS  browse: up to 55% of requests fail from 00:32 for 35 min.
+
+What holds together, 79.24 USD more per month:
+  1. kubernetes.kubernetes_deployment.store/catalog: run 7 instances instead of 2, 79.24 USD more per month
+  2. kubernetes.kubernetes_deployment.store/frontend: keep at least 8 instances ready before the rise (a scheduled action), 0.00 USD more per month
+
+Cost of this time: 2.03 USD, 0.86 USD more than at the usual load
+Without a profile: 528.09 USD per month
+  kubernetes.kubernetes_cluster.cluster#nodes: 4.38 on average
+  kubernetes.kubernetes_deployment.store/catalog: 2 on average
+  kubernetes.kubernetes_deployment.store/frontend: 11.3 on average
+...
+```
+
+`frontend` has an autoscaler and grows with the traffic. `catalog` has two pods and none, so it is
+the one that breaks, long before the nodes are full. A scenario with `attribute_fills`, as
+[above](#say-what-the-pods-run-on), does the same for `load` with `--scenario`.
+
+To compare two clusters for the same pods and the same load, parse once for each:
+
+```sh
+stackweight parse packages/core/tests/fixtures/stacks/kubernetes/clouds/overlays/eks \
+  --out fargate.json --cluster service=eks,region=ap-south-1,node_type=fargate
+stackweight compare store.json fargate.json --prices aws.jsonl.gz --load store-load.yaml
+```
+
+```text
+$1.36 a month more ($528 to $529, 0%)
+The largest saving is cluster (-$238).
+
+A MONTH  WHAT                                       WHY                                     WHERE
+-237.72  cluster made smaller                       node_type: m7i.large to fargate
+ +37.87  checkout deployment runs for longer        Vcpu hours: 0 to 730 vCPU-hour a month  base/services.yaml:79
+ +37.87  frontend deployment runs for longer        Vcpu hours: 0 to 730 vCPU-hour a month  base/services.yaml:1
+ +22.33  ads deployment runs for longer             Vcpu hours: 0 to 365 vCPU-hour a month  base/services.yaml:226
+ +22.33  recommendation deployment runs for longer  Vcpu hours: 0 to 365 vCPU-hour a month  base/services.yaml:201
+     ...
+  +1.36  together
+
+Load, baseline:
+  Still holds 4,800 users.
+  Would break first: catalog deployment, CPU, 62% full with 3,000 users at the peak.
+...
+```
+
+Two versions of the manifests are compared in the same way, see [Compare two versions](compare.md).
+
+### Autoscalers
+
+A HorizontalPodAutoscaler or a KEDA `ScaledObject` is followed on CPU, memory and metrics counted in
+requests (a name with `request`, `http`, `rps` or `qps`). Any other metric, such as the length of a
+queue, cannot be read from the load: the workload stays at its minimum and the note says so.
+
+### Figures without a definition
+
+You can also give the figures yourself in the `--usage` file of `estimate` or `evaluate`. They are for
+the whole workload, all pods together:
 
 ```yaml
 kubernetes.kubernetes_deployment.shop/web: {cpu_ms_per_s: 1800, requests_per_s: 200}
@@ -448,6 +597,29 @@ Nothing that could not be read is shown as $0. It is listed with what to do abou
 
 The estimate names the clusters' own pods (network, DNS, metrics) as an assumption, since the
 clouds do not list them in one place.
+
+## Warnings
+
+A file that cannot be read never stops the scan. What it leaves out is said on standard error, with
+the file and line where there is one, five at most. All of them are in the file that
+`stackweight parse` writes:
+
+```sh
+stackweight parse ./manifests --out parsed.json
+jq -r '.warnings[] | "\(.code): \(.message)"' parsed.json
+```
+
+| Code | Meaning |
+|---|---|
+| `kubernetes_document`, `kubernetes_object` | A YAML document or an object in it is not valid, so it was not read |
+| `kubernetes_no_request` | Workloads ask for no CPU or no memory. The scheduler sets nothing aside for them, so the number of nodes leaves them out. Add `requests` |
+| `kubernetes_replaced` | The same object is there twice. The last one counts |
+| `kubernetes_same_workloads` | Directories declare the same workloads and each is counted. Scan one of them if they are copies |
+| `kubernetes_custom_resource` | An operator decides what runs for this object. It is listed under `Not priced` |
+| `kubernetes_too_many` | One deployment has more than 50,000 objects. The rest is left out |
+| `kustomize`, `kustomize_unused_file` | A base, patch or plugin was not used, or a file that no kustomization names was left out |
+| `helm`, `helm_dependency` | A template could not be evaluated, or a subchart is not in `charts/` |
+| `helm_values` | Other values files are there, or one cannot be read. Give the one you deploy with `--var-file` |
 
 ## Where the figures come from
 
