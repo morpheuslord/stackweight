@@ -3,6 +3,7 @@
 aws_acmpca_certificate_authority
 aws_amplify_app
 aws_api_gateway_domain_name
+aws_api_gateway_stage
 aws_api_gateway_vpc_link
 aws_apigatewayv2_domain_name
 aws_apigatewayv2_vpc_link
@@ -17,6 +18,7 @@ aws_appsync_api_cache
 aws_appsync_datasource
 aws_appsync_graphql_api
 aws_autoscaling_schedule
+aws_backup_plan
 aws_backup_selection
 aws_backup_vault
 aws_batch_compute_environment
@@ -65,6 +67,7 @@ aws_db_proxy_endpoint
 aws_db_proxy_target
 aws_detective_graph
 aws_directory_service_directory
+aws_dlm_lifecycle_policy
 aws_dms_replication_config
 aws_dms_replication_instance
 aws_dms_replication_task
@@ -92,6 +95,7 @@ aws_ecs_capacity_provider
 aws_ecs_cluster_capacity_providers
 aws_ecs_task_set
 aws_efs_access_point
+aws_efs_mount_target
 aws_efs_replication_configuration
 aws_eip_association
 aws_eks_capability
@@ -105,6 +109,7 @@ aws_elb
 aws_emr_cluster
 aws_emr_instance_group
 aws_emrcontainers_virtual_cluster
+aws_flow_log
 aws_fms_policy
 aws_fsx_lustre_file_system
 aws_fsx_ontap_file_system

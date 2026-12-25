@@ -162,11 +162,9 @@ NOT_IN_TERRAFORM: Final = {
 
 
 def known_types() -> set[str]:
-    """Return the AWS types the catalog prices, lists as free or has edges and rules for."""
-    known = {t for t in Catalog.load_builtin().known_types() if t.startswith("aws_")}
-    for path in (DATA / "aws").rglob("*.yaml"):
-        known.update(re.findall(r"\baws_[a-z0-9_]+\b", path.read_text(encoding="utf-8")))
-    return known
+    """Return the types the catalog prices or lists as free."""
+    catalog = Catalog.load_builtin()
+    return {t for t in canonical_types() if catalog.cost_model(t) or catalog.is_free(t)}
 
 
 def canonical_types() -> set[str]:
