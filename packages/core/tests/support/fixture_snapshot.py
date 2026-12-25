@@ -68,3 +68,19 @@ def realistic_snapshot(directory: Path) -> Path:
         created_at=CREATED_AT,
     )
     return path
+
+
+PHOTO_SHOP = FIXTURES / "systems" / "photo_shop"
+
+
+def photo_shop_snapshots(directory: Path) -> list[Path]:
+    """Write the made-up prices of the photo shop's two clouds into ``directory``."""
+    out = []
+    for provider in ("aws", "azure"):
+        rows = FIXTURES / "pricing" / "snapshots" / f"photo_shop_{provider}.rows.jsonl"
+        path = directory / f"{provider}-photo-shop.jsonl.gz"
+        write_snapshot(
+            read_row_lines(rows), path, provider=provider, source=SOURCE, created_at=CREATED_AT
+        )
+        out.append(path)
+    return out

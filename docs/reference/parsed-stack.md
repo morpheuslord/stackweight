@@ -12,6 +12,11 @@ never contains file contents.
 | `tool_version` | string | Stackweight version that produced it |
 | `stack_kind` | `terraform`, `ansible`, `cloudformation`, `cdk`, `arm`, `bicep`, `kubernetes` or `mixed` | What was parsed; `mixed` is more than one format |
 | `frameworks` | list of the formats above | Every format found in the stack |
+| `deployments` | list of Deployment | The parts of the system that are deployed by themselves |
+| `links` | list of DeploymentLink | What one deployment uses of another |
+| `overlaps` | list of Overlap | Things two deployments declare; each is counted once |
+| `outputs` | list of StackOutput | Values a root offers to others: `name`, `value`, `targets`, `deployment` |
+| `states` | list of StateStore | Where each Terraform root keeps its state (`store`), and which data source reads one (`read_by`). Names only, never credentials |
 | `created_at` | UTC timestamp | When it was produced |
 | `resources` | list of Resource | Every resource instance |
 | `edges` | list of Edge | Relationships between resources |
@@ -33,6 +38,25 @@ Unknown fields are rejected when a `ParsedStack` is read.
 | `conditional` | True when a condition decides whether the resource exists |
 | `derived_from` | Parent address for resources implied by another one |
 | `source_ref` | File and line of the block |
+| `deployment` | The deployment that declares it, when there are several |
+
+## Deployment, DeploymentLink and Overlap
+
+A system can have [several deployments](../getting-started/deployments.md), in any mix of formats
+and clouds.
+
+| Field of a Deployment | Meaning |
+|---|---|
+| `name`, `root`, `framework` | Its name in the system, the folder or file it was read from, and its format |
+| `providers` | The clouds its resources are on, the largest first |
+| `platform` | What a Kubernetes deployment runs on: `eks`, `aks`, `gke` or `self_managed`, when known |
+| `role` | `live`, or `copy` for a test or staging copy, which is never added to the live total |
+| `copy_of` | The deployment a copy stands for; `null` for the whole system |
+| `kept_from` | The version it was carried over from, when it could not be read this time |
+
+A DeploymentLink has `source`, `target`, the `attribute` that names the target, and the `reason`. An
+Overlap has the `address` that counts, the `others` that declare the same thing, the `reason`, and
+`decided`: whether a person chose the owner.
 
 ## AttrValue
 

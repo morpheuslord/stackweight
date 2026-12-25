@@ -7,6 +7,7 @@ from pathlib import Path
 from textwrap import dedent
 
 import pytest
+from support.fixture_snapshot import PHOTO_SHOP
 from support.history import assert_adds_up, shop_evaluator, version
 
 from stackweight.history.explain import explain
@@ -20,6 +21,7 @@ from stackweight.history.system import (
     copies,
     copy_stack,
     live_stack,
+    short_names,
     suggest_copies,
 )
 from stackweight.models.parsed_stack import ParsedStack
@@ -459,3 +461,14 @@ def test_a_kept_deployment_says_which_version_it_is_from(tmp_path: Path) -> None
     stack = parse(tmp_path, {"main.tf": BASE})
     kept = assemble([Part("base", ".", stack, kept_from="3c7af05")], SystemSettings(), lambda: AT)
     assert kept.deployments[0].kept_from == "3c7af05"
+
+
+def test_a_name_without_its_deployment_means_the_first_that_has_it() -> None:
+    stack = parse_stack(PHOTO_SHOP, ParseOptions())
+    names = short_names(stack)
+    assert names["aws_s3_bucket.media"] == "infra:aws_s3_bucket.media"
+    assert names["aws_lambda_function.resize"] == "photos:aws_lambda_function.resize"
+    turned = short_names(arrange(stack, SystemSettings(order=["staging"])))
+    assert turned["aws_s3_bucket.media"] == "staging:aws_s3_bucket.media"
+    copy = SystemSettings(order=["staging"], roles={"staging": "copy"})
+    assert short_names(arrange(stack, copy))["aws_s3_bucket.media"] == "infra:aws_s3_bucket.media"

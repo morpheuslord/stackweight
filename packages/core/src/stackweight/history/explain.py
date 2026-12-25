@@ -22,7 +22,7 @@ from stackweight.history.capacity import capacity_of, users_of
 from stackweight.history.definition_diff import (
     changed_units,
     only_unit,
-    said,
+    said_load,
     scenario_changes,
     take_unit,
     unit_title,
@@ -305,7 +305,7 @@ class _Explainer:
         if not _same_scenario(scenario, self.new.scenario):
             there = self._measure(start, self.new.scenario, definitions)
             changes = scenario_changes(scenario, self.new.scenario)
-            why = "; ".join(said(c) for c in changes[:3]) or "The scenario has other settings"
+            why = said_load(changes) or "The scenario has other settings"
             leg = Leg("load", here, there, title="Scenario", why=why, attributes=changes)
             self.legs.append(leg)
             here = there
@@ -322,7 +322,7 @@ class _Explainer:
         a, b = definition_data(start), definition_data(end)
         units = changed_units(a, b)
         whole = yaml_changes(a, b)
-        one = [("Load definition", "; ".join(said(c) for c in whole[:3]), end, whole)]
+        one = [("Load definition", said_load(whole), end, whole)]
         if len(units) <= 1 or len(units) > _MOST_LOAD_KEYS:
             return one
         out = []
@@ -333,8 +333,8 @@ class _Explainer:
                 compiled = end if i == len(units) - 1 else compile_data(a)
             except DefinitionError:
                 return one  # two keys that only fit together
-            why = "; ".join(said(c) for c in changes[:3])
-            out.append((unit_title(unit), why, compiled, changes))
+            why = said_load(changes)
+            out.append((unit_title(unit, changes), why, compiled, changes))
         return out
 
     # -- edits ---------------------------------------------------------------------------------

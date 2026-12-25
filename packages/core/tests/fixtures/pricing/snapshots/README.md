@@ -29,3 +29,7 @@ engines). `test_live_aws_rows.py` checks that every lookup selects exactly one o
 real AWS on-demand rows too, from the live ap-south-1 offer files of 2026-12-23 and 2026-12-24:
 data transfer, the data lake services with their look-alike rows, and the rows the
 `outside_app` stack uses. The tests that read them check each amount by hand.
+
+`photo_shop_aws.rows.jsonl` and `photo_shop_azure.rows.jsonl` hold made-up prices for the
+`systems/photo_shop` example: one system of four deployments on two clouds, used by the guides
+on deployments, comparing and the request flow.

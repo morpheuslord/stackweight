@@ -9,12 +9,24 @@ from typing import Final
 
 from stackweight.history.measure import State
 from stackweight.history.model import Capacity, Limit, LoadFix
+from stackweight.history.system import live_stack
+from stackweight.history.words import labels_of
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.drivers import LoadInputs
 from stackweight.load.schema import PEAK_FACTOR_DRIVER
+from stackweight.models.parsed_stack import ParsedStack
+from stackweight.scenario.evaluator import Evaluation
+from stackweight.scenario.model import Scenario
 from stackweight.timeline.steady import LimitUse
 
-__all__ = ["capacity_of", "fix_of", "full_at_peak", "holds_users", "users_of"]
+__all__ = [
+    "capacity_of",
+    "evaluation_capacity",
+    "fix_of",
+    "full_at_peak",
+    "holds_users",
+    "users_of",
+]
 
 _MOVED: Final = 0.01
 """A limit moved when its use at peak changed by more than one point in a hundred of itself."""
@@ -118,6 +130,36 @@ def capacity_of(
         limits=limits,
         hours_over=hours,
     )
+
+
+def evaluation_capacity(
+    evaluation: Evaluation,
+    definitions: CompiledDefinitions | None,
+    scenario: Scenario,
+    stack: ParsedStack | None = None,
+) -> Capacity | None:
+    """Return what an evaluated system holds, or None without a load.
+
+    Args:
+        evaluation: The evaluation.
+        definitions: The load definition it was made with, for the users.
+        scenario: The scenario it was made with.
+        stack: For the short names of resources.
+    """
+    if evaluation.load is None:
+        return None
+    state = State(
+        total=Decimal(0),
+        costs={},
+        lines={},
+        unpriced={},
+        limits={(u.address, u.limit): u for u in evaluation.load.limits},
+        peak=evaluation.load.routing.peak_factor,
+    )
+    inputs = scenario.load_inputs
+    profile = inputs.time_profile or (definitions.doc.time_profile if definitions else None)
+    labels = labels_of(live_stack(stack).resources) if stack is not None else {}
+    return capacity_of(state, users_of(definitions, inputs), profile, labels)
 
 
 def _still_there(address: str, state: State) -> bool:

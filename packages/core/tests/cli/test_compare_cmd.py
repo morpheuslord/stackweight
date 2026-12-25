@@ -1,0 +1,144 @@
+"""``stackweight compare``, and the live and copy totals of the other commands."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from support.fixture_snapshot import PHOTO_SHOP, photo_shop_snapshots
+from typer.testing import CliRunner, Result
+
+from stackweight.cli.app import app
+from stackweight.history.model import Change
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.registry import parse_stack
+
+LOAD = PHOTO_SHOP / "load.yaml"
+
+
+@pytest.fixture(scope="module")
+def prices(tmp_path_factory: pytest.TempPathFactory) -> list[str]:
+    files = photo_shop_snapshots(tmp_path_factory.mktemp("prices"))
+    return [text for path in files for text in ("--prices", str(path))]
+
+
+@pytest.fixture(scope="module")
+def after(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The same system with a third API server."""
+    root = tmp_path_factory.mktemp("after") / "shop"
+    shutil.copytree(PHOTO_SHOP, root)
+    main = root / "infra" / "main.tf"
+    text = main.read_text(encoding="utf-8").replace("count         = 2", "count         = 3")
+    main.write_text(text, encoding="utf-8")
+    return root
+
+
+def run(*args: str | Path) -> Result:
+    return CliRunner().invoke(app, [str(a) for a in args])
+
+
+def test_the_table_shows_the_causes_and_the_load(prices: list[str], after: Path) -> None:
+    done = run("compare", PHOTO_SHOP, after, "--load", LOAD, "--copy", "staging", *prices)
+    assert done.exit_code == 0, done.output
+    out = done.stdout
+    assert "a month more (" in out.splitlines()[0]
+    assert "api-3 added [base]" in out
+    assert "together" in out
+    assert "Would break first: api, CPU" in out
+    assert "api-3 added: helps. api, CPU" in out
+
+
+def test_json_adds_up(prices: list[str], after: Path) -> None:
+    done = run("compare", PHOTO_SHOP, after, "--load", LOAD, "--format", "json", *prices)
+    assert done.exit_code == 0, done.output
+    change = Change.model_validate_json(done.stdout)
+    total = sum((s.usd for s in change.steps if s.usd is not None), Decimal(0))
+    assert total == change.delta_usd
+    assert "staging counts as part of the live system" in done.stderr
+    assert "--copy staging" in done.stderr
+
+
+def test_a_saved_scan_and_another_load(prices: list[str], tmp_path: Path) -> None:
+    saved = tmp_path / "scan.json"
+    saved.write_text(parse_stack(PHOTO_SHOP, ParseOptions()).model_dump_json(), encoding="utf-8")
+    more = tmp_path / "more.yaml"
+    text = LOAD.read_text(encoding="utf-8").replace("value: 200000", "value: 400000")
+    more.write_text(text, encoding="utf-8")
+    done = run(
+        *("compare", saved, PHOTO_SHOP, "--load", LOAD, "--load-after", more),
+        *("--copy", "staging", "--format", "markdown", "--title", "Photo shop", *prices),
+    )
+    assert done.exit_code == 0, done.output
+    assert done.stdout.startswith("### Photo shop: $")
+    assert "users: 200,000 to 400,000" in done.stdout
+
+
+def test_what_cannot_be_read_is_said(prices: list[str], tmp_path: Path) -> None:
+    broken = tmp_path / "x.json"
+    broken.write_text("{}", encoding="utf-8")
+    done = run("compare", broken, PHOTO_SHOP, *prices)
+    assert done.exit_code == 1
+    assert "is not a stack directory" in done.stderr
+
+
+@pytest.mark.parametrize("command", ["estimate", "evaluate", "load"])
+def test_live_total_then_each_copy(command: str, prices: list[str]) -> None:
+    given = [] if command == "estimate" else ["--definitions", LOAD]
+    done = run(command, PHOTO_SHOP, "--copy", "staging", *given, *prices)
+    assert done.exit_code == 0, done.output
+    out = done.stdout
+    assert "Deployments of the live system:" in out
+    assert "  base (Terraform): " in out
+    assert "Copy staging (Terraform): " in out
+    assert "(not in the total)" in out
+    assert "note:" not in done.stderr
+    as_json = run(command, PHOTO_SHOP, "--copy", "staging", "--format", "json", *given, *prices)
+    data = json.loads(as_json.stdout)
+    (copy,) = data["copies"]
+    assert (copy["name"], copy["copy_of"]) == ("staging", None)
+    if command != "load":
+        found = copy if command == "estimate" else copy["estimate"]
+        assert f"{float(found['totals']['total_usd']):.2f} USD per month" in out
+
+
+def test_a_deployment_kept_somewhere_else(prices: list[str], tmp_path: Path) -> None:
+    for name in ("infra", "photos"):
+        shutil.copytree(PHOTO_SHOP / name, tmp_path / name)
+    done = run(
+        *("estimate", tmp_path / "infra", "--with", f"thumbs={tmp_path / 'photos'}"),
+        *("--with", PHOTO_SHOP / "staging", "--copy", "staging", *prices),
+    )
+    assert done.exit_code == 0, done.output
+    assert "thumbs (Terraform)" in done.stdout
+    assert "Copy staging" in done.stdout
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        (["--copy", "nothing"], "no deployment has that name (there are: base, archive"),
+        (["--with", "x=/nowhere"], "there is no /nowhere"),
+    ],
+)
+def test_a_wrong_name_is_said(extra: list[str], message: str, prices: list[str]) -> None:
+    done = run("estimate", PHOTO_SHOP, *extra, *prices)
+    assert done.exit_code == 1
+    assert message in " ".join(done.stderr.split())
+
+
+def test_an_action_followed_through_the_system(prices: list[str]) -> None:
+    given = [PHOTO_SHOP, "--copy", "staging", "--definitions", LOAD, *prices]
+    done = run("load", *given, "--follow", "share_photo", "--times", "2")
+    assert done.exit_code == 0, done.output
+    lines = done.stdout.splitlines()
+    assert lines[0].startswith("Share photo at 2 times today's rate: 27.8 a second at the peak")
+    crossing = next(line for line in lines if "AWS ap-south-1 to Azure centralindia" in line)
+    assert "4.1 ms" in crossing
+    as_json = run("load", *given, "--follow", "share_photo", "--format", "json")
+    assert json.loads(as_json.stdout)["flow"]["action"] == "share_photo"
+    wrong = run("load", *given, "--follow", "nothing")
+    assert wrong.exit_code == 1
+    assert "there are: view_photo, share_photo, resize_photo" in " ".join(wrong.stderr.split())

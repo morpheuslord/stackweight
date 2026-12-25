@@ -1,0 +1,89 @@
+# Comparison format
+
+The JSON of [`stackweight compare --format json`](cli.md#stackweight-compare), of the comparison
+endpoint of the server, and of a [request flow](#request-flow). Money is US dollars a month, written
+as decimal text with every digit it has, such as `"211.186232833333181111200000"`. Add the figures as
+decimals, not as floating point numbers, and they match exactly.
+
+## Change
+
+| Field | Meaning |
+|---|---|
+| `before`, `after` | The two versions: `total_usd`, `coverage` (the share of the resources that have a price, 0 to 1), `resources`, `unpriced` (names of what has a part without a price) and `frameworks` |
+| `delta_usd` | `after` less `before` |
+| `same_inputs` | True when both sides were priced with the later side's prices and load, so only edits in the code are left |
+| `steps` | The causes, in the order they were applied. Their `usd` add up to `delta_usd` exactly |
+| `resources` | Every resource that differs |
+| `deployments` | The deployments of either side: `name`, `status`, `framework_before`, `framework_after`, `before_usd`, `after_usd` |
+| `scenes` | The load of both sides; empty without a load definition |
+| `match` | How resources were paired: `matched`, `renamed` (matched under another address), `only_before`, `only_after` |
+| `summary` | Two or three plain sentences |
+| `grouped` | True when a step may stand for several edits, because there were too many to price one by one |
+
+### Step
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique in the comparison, such as `s3` |
+| `kind` | `add`, `remove` or `change`: an edit in the code. `follow`: nobody edited it, it moved because of the edit in `caused_by`. `load`: the load definition or the scenario. `price`: the provider's price list. `priced`: a cost that was always there and has a price for the first time |
+| `address` | The resource, the first one when `count` is more than 1, or `null` for a charge of the whole account |
+| `label`, `title`, `why` | Its short name, what happened, and the reason in one line |
+| `usd` | What the step adds, negative for a saving, `null` when it has no price |
+| `attributes` | The settings that were edited: `name`, `before`, `after`, `file`, `line` |
+| `file`, `line`, `deployment` | Where it is declared |
+| `count` | How many like resources the step stands for |
+
+### Resource
+
+`address`, `before_address` (set when it was matched under another one), `label`, `type`, `provider`,
+`deployment`, `status` (`added`, `removed`, `changed`, or `follows` when only its cost moved),
+`before_usd`, `after_usd`, `attributes`, and `steps`, the ids of the steps on it.
+
+### Scene
+
+One scenario, looked at on both sides. `name`, then `before` and `after`, each with:
+
+| Field | Meaning |
+|---|---|
+| `users` | Users the load definition asks for: the count driver named for people |
+| `holds_users` | Users it holds at the peak before the first limit is reached; `null` when no limit is known |
+| `first` | The limit that is full first |
+| `limits` | Every limit, the fullest first |
+| `hours_over` | Hours of the day over a limit, when the load has a `time_profile` |
+
+A limit has `address`, `label`, `dimension`, `title`, `used` (1 is full, and it can be more), `demand`,
+`capacity` and `unit`.
+
+`fixes` says what each edit did to the load: the `step` it belongs to, `title`, `why`, `address`,
+`label`, `helps`, the limits that moved in `before` and `after`, `holds_before`, `holds_after` and `usd`.
+
+## Request flow
+
+`flow` in the output of `stackweight load --follow ACTION --format json`:
+
+| Field | Meaning |
+|---|---|
+| `action`, `title`, `actions` | The action, its name in words, and every action there is |
+| `scale` | How many times today's rate it is worked out for |
+| `per_s` | How often the action happens at the peak |
+| `inputs` | The drivers its rate reads: `name`, `title`, `value`, `default`, `unit` |
+| `hops` | Everything it sets off, each after the hop that set it off |
+| `total_usd` | What the hops cost together |
+| `calls_per_s` | Everything it sets off, a second, at the peak |
+| `waited_ms` | How long the answer takes when nothing queues |
+| `over` | Ids of the hops over their limit, the fullest first |
+| `unpriced`, `notes` | What has a part without a price, and what to know about the figures |
+
+A hop:
+
+| Field | Meaning |
+|---|---|
+| `id`, `parent`, `level` | Its place in the flow; `parent` is `null` for the first |
+| `kind` | `resource`, or `crossing` for the way to another region or cloud |
+| `action` | The action it belongs to |
+| `address`, `addresses`, `label`, `deployment`, `provider` | What it uses. Like resources are one hop |
+| `calls`, `per_s` | How often for one event of the action, and a second at the peak |
+| `detail` | What is done, in a few words |
+| `used`, `own_used`, `limit` | Use of its fullest limit with everything counted, the part of that this hop brings, and the limit |
+| `adds_ms`, `waits` | Its time, and whether whoever started the action waits for it |
+| `usd`, `fixed` | Its part of the bill, `null` when not known, and whether it costs the same however busy it is |

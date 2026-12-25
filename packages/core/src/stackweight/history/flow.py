@@ -20,6 +20,7 @@ from stackweight.history.capacity import label_for
 from stackweight.history.flow_limits import Limits, stem
 from stackweight.history.flow_walk import MOST_HOPS, Node, Walker
 from stackweight.history.model import Limit, Money
+from stackweight.history.system import live_stack
 from stackweight.history.words import labels_of
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.drivers import LoadInputs
@@ -207,8 +208,9 @@ def flow(
     walker.first = walker.rates.get(chosen, 0.0)
     walker.walk(chosen, 1.0, None, waits=True)
     walker.price_crossings()
-    labels = labels_of(stack.resources) if stack is not None else {}
-    declared = {r.address: r for r in stack.resources} if stack is not None else {}
+    resources = live_stack(stack).resources if stack is not None else []
+    labels = labels_of(resources)
+    declared = {r.address: r for r in resources}
     hops = _finish(evaluation, load, walker, scale, labels, declared)
     notes = _notes(walker, load, scale)
     request = walker.requests.get(chosen)
