@@ -1,0 +1,28 @@
+# aws_accessanalyzer_analyzer: finding access from outside an account is free. An analyzer of
+# unused access is charged for every IAM role and user it looks at, and one of internal access
+# for every resource, each month.
+type: aws_accessanalyzer_analyzer
+provider: aws
+references:
+  - https://aws.amazon.com/iam/access-analyzer/pricing/
+components:
+  - id: unused_access
+    unit: identity-month
+    quantity: "usage.monitored_identities"
+    usage_keys: [monitored_identities]
+    when: "has(attrs.type) && attrs.type.endsWith('UNUSED_ACCESS')"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSIAMAccessAnalyzer
+      filters:
+        usagetype_name: AccessFinding-Monitored-IAM-Resources
+  - id: internal_access
+    unit: resource-month
+    quantity: "usage.monitored_resources"
+    usage_keys: [monitored_resources]
+    when: "has(attrs.type) && attrs.type.endsWith('INTERNAL_ACCESS')"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSIAMAccessAnalyzer
+      filters:
+        usagetype_name: AccessFinding-Monitored-AWS-Resources

@@ -103,8 +103,16 @@ def component_references(component: CostComponent) -> frozenset[str]:
     return frozenset(refs)
 
 
+_NUMBER: Final = re.compile(r"[0-9]{1,15}([.][0-9]{1,15})?")
+
+
 def to_quantity(value: object) -> Decimal | None:
-    """Return a CEL result as a non-negative finite ``Decimal``, or ``None`` when it is not one."""
+    """Return a CEL result as a non-negative finite ``Decimal``, or ``None`` when it is not one.
+
+    A quantity read straight from the code can be a number written as text (``disk_size = "100"``).
+    """
+    if isinstance(value, str) and _NUMBER.fullmatch(value):
+        value = float(value)
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
     if isinstance(value, float) and not math.isfinite(value):

@@ -18,7 +18,7 @@ passes ``kms_key_id = null`` on when its caller gives none. Such keys are left o
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Final
 
 __all__ = [
     "placement_values",
@@ -58,6 +58,9 @@ def _known_parts(value: JSONValue, reason: Unknown) -> Any:  # noqa: ANN401
     return reason if isinstance(value, str) and "${" in value else value
 
 
+_FLAGS: Final = {"true": True, "false": False}
+
+
 def plain_attributes(attributes: Mapping[str, AttrValue]) -> dict[str, Any]:
     """Return attribute values by name with dotted defaults merged into their blocks.
 
@@ -79,7 +82,12 @@ def plain_attributes(attributes: Mapping[str, AttrValue]) -> dict[str, Any]:
 
 
 def _without_nulls(value: Any) -> Any:  # noqa: ANN401
-    """Return ``value`` without the keys of its blocks that are null."""
+    """Return ``value`` without the keys of its blocks that are null.
+
+    ``"true"`` and ``"false"`` written as text become what they mean, as in the provider's tool.
+    """
+    if isinstance(value, str):
+        return _FLAGS.get(value, value)
     if isinstance(value, dict):
         return {k: _without_nulls(v) for k, v in value.items() if v is not None}
     if isinstance(value, list):

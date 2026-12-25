@@ -295,3 +295,11 @@
   description: Operations of the service in a month.
 - key: messages_per_month
   description: Messages in a month.
+- key: monitored_identities
+  description: IAM roles and users the analyzer looks at.
+- key: monitored_resources
+  description: Resources the service watches, on average over the month.
+- key: read_bytes_per_month
+  description: Bytes read each month.
+- key: runs_per_month
+  description: Times it runs in a month.

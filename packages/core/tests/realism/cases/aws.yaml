@@ -723,3 +723,23 @@
     aws_eks_cluster.c: {version: '1.33'}
   adjustments: {month_hours: 720}
   expect: {total: '432'}
+
+- id: access-analyzer-unused
+  source: https://aws.amazon.com/iam/access-analyzer/pricing/
+  read: '2026-12-24'
+  says: '70 roles and users at $0.20: $14 a month'
+  stack:
+    aws_accessanalyzer_analyzer.a: {type: ACCOUNT_UNUSED_ACCESS}
+  usage:
+    aws_accessanalyzer_analyzer.a: {monitored_identities: 70}
+  expect: {total: '14'}
+
+- id: access-analyzer-internal
+  source: https://aws.amazon.com/iam/access-analyzer/pricing/
+  read: '2026-12-24'
+  says: '3 buckets and 5 tables at $9.00: $72 a month'
+  stack:
+    aws_accessanalyzer_analyzer.a: {type: ACCOUNT_INTERNAL_ACCESS}
+  usage:
+    aws_accessanalyzer_analyzer.a: {monitored_resources: 8}
+  expect: {total: '72'}

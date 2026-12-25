@@ -78,8 +78,8 @@
 - type: aws_rds_cluster
   attribute: engine
   value: "aurora-mysql"
-  source: default
-  when: "false"
+  source: assumed
+  reason: no engine is written in the code; older providers took Aurora MySQL then
   reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/rds_cluster
 - type: aws_fsx_windows_file_system
   attribute: deployment_type

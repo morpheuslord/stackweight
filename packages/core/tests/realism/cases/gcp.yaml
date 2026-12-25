@@ -804,3 +804,31 @@
   stack:
     google_redis_instance.r: {tier: BASIC, memory_size_gb: 1}
   expect: {total: '35.77'}
+
+- id: cloud-sql-server-licence
+  source: https://cloud.google.com/sql/pricing
+  read: '2026-12-24'
+  says: 'a SQL Server Standard instance with 2 vCPUs pays for four licences at $0.13: $379.60 a month
+    on top'
+  stack:
+    google_sql_database_instance.d:
+      database_version: SQLSERVER_2022_STANDARD
+      settings:
+      - {tier: db-custom-2-7680}
+  expect:
+    total: '379.60'
+    only: [sql_server_licence]
+
+- id: cloud-sql-server-enterprise
+  source: https://cloud.google.com/sql/pricing
+  read: '2026-12-24'
+  says: '8 vCPUs of SQL Server Enterprise at $0.47, one licence for both machines of a regional instance:
+    $2,744.80 a month on top'
+  stack:
+    google_sql_database_instance.d:
+      database_version: SQLSERVER_2022_ENTERPRISE
+      settings:
+      - {tier: db-custom-8-32768, availability_type: REGIONAL}
+  expect:
+    total: '2744.80'
+    only: [sql_server_licence]

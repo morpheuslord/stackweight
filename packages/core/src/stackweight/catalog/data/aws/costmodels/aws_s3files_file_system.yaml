@@ -1,0 +1,37 @@
+# aws_s3files_file_system: the data kept on the file system's fast storage, and what is read from
+# and written to it. The objects behind it are priced on their bucket.
+type: aws_s3files_file_system
+provider: aws
+references:
+  - https://aws.amazon.com/s3/pricing/
+components:
+  - id: fast_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: Files-TimedStorage-ByteHrs
+  - id: data_read
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.read_bytes_per_month / unit_bytes"
+    usage_keys: [read_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: Files-Read
+  - id: data_written
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.write_bytes_per_month / unit_bytes"
+    usage_keys: [write_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: Files-Write

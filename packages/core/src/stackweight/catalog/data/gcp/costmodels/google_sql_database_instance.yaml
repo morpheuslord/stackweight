@@ -83,12 +83,18 @@ components:
       service: Cloud SQL
       filters:
         description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : 'MySQL'}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - Extended support ${attrs.settings[0].tier.replace('db-', '')} v${attrs.database_version.capture('([0-9]+_?[0-9]*)$').replace('_', '')} in"
-gaps:
+  # Each vCPU needs a licence and an instance at least four; a standby needs none of its own. The
+  # price of machines with more than four vCPUs is the one for a single vCPU.
   - id: sql_server_licence
-    when: "attrs.database_version.startsWith('SQLSERVER') && !attrs.database_version.contains('EXPRESS')"
-    reason: >-
-      the SQL Server licence is billed by vCPU (at least four) on top of the instance; add it
-      under services in the load definitions with the price from the Cloud SQL page
+    unit: vCPU-hour
+    quantity: "month_hours * (spec.vcpu > 4 ? double(spec.vcpu) : 4.0)"
+    when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && attrs.database_version.startsWith('SQLSERVER') && !attrs.database_version.contains('EXPRESS')"
+    price:
+      service: Compute Engine
+      region: global
+      filters:
+        description_prefix: "Licensing Fee for ${attrs.database_version.contains('2017') ? 'CloudSQL SQL Server 2017 ' : 'SQL Server ' + attrs.database_version.part('_', 1) + ' '}${attrs.database_version.contains('ENTERPRISE') ? 'Enterprise' : attrs.database_version.contains('STANDARD') ? 'Standard' : 'Web'}${attrs.database_version.contains('2017') ? '' : ' for Cloud SQL'} on VM with more than 4 VCPU"
+gaps:
   - id: data_cache
     when: "has(attrs.settings[0].data_cache_config) && size(attrs.settings[0].data_cache_config) > 0 && has(attrs.settings[0].data_cache_config[0].data_cache_enabled) && attrs.settings[0].data_cache_config[0].data_cache_enabled == true"
     reason: >-

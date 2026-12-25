@@ -9,7 +9,7 @@ components:
   - id: rule_hours
     unit: hour
     quantity: "month_hours"
-    when: "!(has(attrs.target) && (attrs.target.contains('serviceAttachments') || attrs.target in ['all-apis', 'vpc-sc'])) && (has(attrs.load_balancing_scheme) ? attrs.load_balancing_scheme : 'EXTERNAL') != 'INTERNAL_MANAGED'"
+    when: "attrs.target_kind != 'endpoint' && (has(attrs.load_balancing_scheme) ? attrs.load_balancing_scheme : 'EXTERNAL') != 'INTERNAL_MANAGED'"
     bundle:
       charged: 730
       covers: 3650
@@ -25,7 +25,7 @@ components:
     unit_bytes: 1073741824
     quantity: "usage.bytes_processed_per_month / unit_bytes"
     usage_keys: [bytes_processed_per_month]
-    when: "!(has(attrs.target) && (attrs.target.contains('serviceAttachments') || attrs.target in ['all-apis', 'vpc-sc']))"
+    when: "attrs.target_kind != 'endpoint'"
     price:
       service: Networking
       filters:
@@ -33,7 +33,7 @@ components:
   - id: proxy_instance_hours
     unit: hour
     quantity: "month_hours * 3"
-    when: "!(has(attrs.target) && (attrs.target.contains('serviceAttachments') || attrs.target in ['all-apis', 'vpc-sc'])) && (has(attrs.load_balancing_scheme) ? attrs.load_balancing_scheme : 'EXTERNAL') == 'INTERNAL_MANAGED'"
+    when: "attrs.target_kind != 'endpoint' && (has(attrs.load_balancing_scheme) ? attrs.load_balancing_scheme : 'EXTERNAL') == 'INTERNAL_MANAGED'"
     price:
       service: Networking
       filters:
@@ -41,7 +41,7 @@ components:
   - id: endpoint_hours
     unit: hour
     quantity: "month_hours"
-    when: "(has(attrs.target) && (attrs.target.contains('serviceAttachments') || attrs.target in ['all-apis', 'vpc-sc']))"
+    when: "attrs.target_kind == 'endpoint'"
     price:
       service: Networking
       filters:

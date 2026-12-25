@@ -13,6 +13,14 @@ def test_plain_value_strips_provenance_and_keeps_unknown_reason() -> None:
     assert plain_value(AttrValue.unknown("not set")) == Unknown.of("not set")
 
 
+def test_flags_written_as_text_are_flags() -> None:
+    attrs = {"monitoring": code("true"), "disks": code([{"encrypted": "false", "name": "truest"}])}
+    assert plain_attributes(attrs) == {
+        "monitoring": True,
+        "disks": [{"encrypted": False, "name": "truest"}],
+    }
+
+
 def test_dotted_defaults_merge_into_first_block() -> None:
     attrs = {
         "root_block_device": code([{"volume_size": 30}, {"volume_size": 5}]),

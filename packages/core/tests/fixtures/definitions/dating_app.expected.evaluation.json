@@ -71,12 +71,12 @@
         "excluded": 0,
         "free": 26,
         "priced": 4,
-        "priced_with_assumptions": 1,
-        "unpriced": 6
+        "priced_with_assumptions": 4,
+        "unpriced": 3
       },
-      "score": 0.8378378378378378,
+      "score": 0.918918918918919,
       "unpriced_reasons": {
-        "unknown_input": 6
+        "unknown_input": 3
       }
     },
     "display": null,
@@ -323,19 +323,21 @@
         "input_sources": {
           "instance_type": "variable",
           "operating_system": "assumed",
-          "usage.cpu_credit_vcpu_hours_per_month": "usage"
+          "usage.cpu_credit_vcpu_hours_per_month": "assumed"
         },
         "label": null,
-        "monthly_usd": null,
-        "price_skus": [],
-        "priced": false,
-        "quantity": null,
-        "reason": "unknown_input: usage figure cpu_credit_vcpu_hours_per_month is not set for aws_instance.api[0]",
+        "monthly_usd": "0",
+        "price_skus": [
+          "FIXTURE-EC2-CPUCREDITS-T3"
+        ],
+        "priced": true,
+        "quantity": "0",
+        "reason": null,
         "rule_id": null,
-        "snapshot_id": null,
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "tier_pool": null,
         "unit": "vCPU-hour",
-        "unit_price_usd": null
+        "unit_price_usd": "0.0500"
       },
       {
         "address": "aws_instance.api[0]",
@@ -476,19 +478,21 @@
         "input_sources": {
           "instance_type": "variable",
           "operating_system": "assumed",
-          "usage.cpu_credit_vcpu_hours_per_month": "usage"
+          "usage.cpu_credit_vcpu_hours_per_month": "assumed"
         },
         "label": null,
-        "monthly_usd": null,
-        "price_skus": [],
-        "priced": false,
-        "quantity": null,
-        "reason": "unknown_input: usage figure cpu_credit_vcpu_hours_per_month is not set for aws_instance.api[1]",
+        "monthly_usd": "0",
+        "price_skus": [
+          "FIXTURE-EC2-CPUCREDITS-T3"
+        ],
+        "priced": true,
+        "quantity": "0",
+        "reason": null,
         "rule_id": null,
-        "snapshot_id": null,
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "tier_pool": null,
         "unit": "vCPU-hour",
-        "unit_price_usd": null
+        "unit_price_usd": "0.0500"
       },
       {
         "address": "aws_instance.api[1]",
@@ -656,19 +660,21 @@
         "input_sources": {
           "instance_type": "variable",
           "operating_system": "assumed",
-          "usage.cpu_credit_vcpu_hours_per_month": "usage"
+          "usage.cpu_credit_vcpu_hours_per_month": "assumed"
         },
         "label": null,
-        "monthly_usd": null,
-        "price_skus": [],
-        "priced": false,
-        "quantity": null,
-        "reason": "unknown_input: usage figure cpu_credit_vcpu_hours_per_month is not set for aws_instance.api[2]",
+        "monthly_usd": "0",
+        "price_skus": [
+          "FIXTURE-EC2-CPUCREDITS-T3"
+        ],
+        "priced": true,
+        "quantity": "0",
+        "reason": null,
         "rule_id": null,
-        "snapshot_id": null,
+        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "tier_pool": null,
         "unit": "vCPU-hour",
-        "unit_price_usd": null
+        "unit_price_usd": "0.0500"
       },
       {
         "address": "aws_instance.api[2]",
@@ -1031,11 +1037,8 @@
       "aws_cloudfront_origin_access_control.media": "free: the catalog lists aws_cloudfront_origin_access_control as free",
       "aws_db_instance.main#standby": "cost carried by parent aws_db_instance.main",
       "aws_db_subnet_group.main": "free: the catalog lists aws_db_subnet_group as free",
-      "aws_instance.api[0]": "unknown_input: usage figure cpu_credit_vcpu_hours_per_month is not set for aws_instance.api[0]",
       "aws_instance.api[0]#root_volume": "cost carried by parent aws_instance.api[0]",
-      "aws_instance.api[1]": "unknown_input: usage figure cpu_credit_vcpu_hours_per_month is not set for aws_instance.api[1]",
       "aws_instance.api[1]#root_volume": "cost carried by parent aws_instance.api[1]",
-      "aws_instance.api[2]": "unknown_input: usage figure cpu_credit_vcpu_hours_per_month is not set for aws_instance.api[2]",
       "aws_instance.api[2]#root_volume": "cost carried by parent aws_instance.api[2]",
       "aws_internet_gateway.main": "free: the catalog lists aws_internet_gateway as free",
       "aws_lb.api#node[\"eu-west-1a\"]": "cost carried by parent aws_lb.api",
@@ -1068,11 +1071,11 @@
       "aws_db_instance.main#standby": "free",
       "aws_db_subnet_group.main": "free",
       "aws_eip.nat": "priced",
-      "aws_instance.api[0]": "unpriced",
+      "aws_instance.api[0]": "priced_with_assumptions",
       "aws_instance.api[0]#root_volume": "free",
-      "aws_instance.api[1]": "unpriced",
+      "aws_instance.api[1]": "priced_with_assumptions",
       "aws_instance.api[1]#root_volume": "free",
-      "aws_instance.api[2]": "unpriced",
+      "aws_instance.api[2]": "priced_with_assumptions",
       "aws_instance.api[2]#root_volume": "free",
       "aws_internet_gateway.main": "free",
       "aws_lb.api": "priced",

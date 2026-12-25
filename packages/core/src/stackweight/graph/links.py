@@ -13,6 +13,7 @@ unknown with that reason.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Final
@@ -98,7 +99,17 @@ def _targets(
     return [t for name in rule.via for t in references.get((address, name), ())]
 
 
+_WHOLE_ATTRIBUTE: Final = re.compile(r"attrs\.([A-Za-z_][A-Za-z0-9_]*)")
+
+
 def _value(rule: LinkRule, target: Resource) -> AttrValue | None:
+    whole = _WHOLE_ATTRIBUTE.fullmatch(rule.value)
+    if whole is not None:
+        found = target.attributes.get(whole.group(1))
+        # A block with one part that is not known keeps the parts that are.
+        if found is not None and found.is_unknown and found.value is not None:
+            reason = f"{found.reason} on {target.address}"
+            return found.model_copy(update={"reason": reason})
     try:
         value = cached_expression(rule.value).evaluate(
             {"attrs": plain_attributes(target.attributes)}

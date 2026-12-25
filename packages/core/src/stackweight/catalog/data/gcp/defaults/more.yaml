@@ -132,3 +132,49 @@
   source: assumed
   reason: the machine type is not in the code; e2-standard-2 assumed
   reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/cloudbuild_worker_pool
+# Whether a rule is the front of a load balancer or an endpoint of Private Service Connect: they
+# have different prices. A target that is not known is taken for a load balancer's.
+- type: google_compute_forwarding_rule
+  attribute: target_kind
+  value: endpoint
+  source: default
+  when: "has(attrs.target) && (attrs.target.contains('serviceAttachments') || attrs.target in ['all-apis', 'vpc-sc'])"
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_forwarding_rule
+- type: google_compute_forwarding_rule
+  attribute: target_kind
+  value: balancer
+  source: default
+  when: "!(has(attrs.target) && (attrs.target.contains('serviceAttachments') || attrs.target in ['all-apis', 'vpc-sc']))"
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_forwarding_rule
+- type: google_compute_forwarding_rule
+  attribute: target_kind
+  value: balancer
+  source: assumed
+  reason: the target is not known; most forwarding rules are the front of a load balancer
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_forwarding_rule
+# Whether a rule is the front of a load balancer or an endpoint of Private Service Connect: they
+# have different prices. A target that is not known is taken for a load balancer's.
+- type: google_compute_global_forwarding_rule
+  attribute: target_kind
+  value: endpoint
+  source: default
+  when: "has(attrs.target) && (attrs.target.contains('serviceAttachments') || attrs.target in ['all-apis', 'vpc-sc'])"
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_global_forwarding_rule
+- type: google_compute_global_forwarding_rule
+  attribute: target_kind
+  value: balancer
+  source: default
+  when: "!(has(attrs.target) && (attrs.target.contains('serviceAttachments') || attrs.target in ['all-apis', 'vpc-sc']))"
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_global_forwarding_rule
+- type: google_compute_global_forwarding_rule
+  attribute: target_kind
+  value: balancer
+  source: assumed
+  reason: the target is not known; most forwarding rules are the front of a load balancer
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_global_forwarding_rule
+- type: google_container_cluster
+  attribute: location
+  value: provider-zone
+  source: assumed
+  reason: no region or zone is written, so the cluster goes to the provider's zone; a cluster in one zone is assumed
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/container_cluster

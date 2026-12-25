@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any, Final, Protocol
 
 from stackweight.expr.analysis import CostModel, check_functions, promote_numbers, references
@@ -38,6 +39,7 @@ from stackweight.models.values import JSONValue, Unknown
 _WORD: Final = re.compile(r"\b\w+\b(?!\s*\()")  # every name but those of functions
 _STAND_IN: Final = "\x00unknown"
 """What an unknown field inside a value reads as in the second evaluation."""
+_NUMBER: Final = re.compile(r"-?[0-9]{1,15}([.][0-9]{1,15})?")
 _MAX_KEPT_ITEMS: Final = 32
 _MAX_KEPT_RESULTS: Final = 256
 
@@ -142,7 +144,13 @@ class CelExpression:
                 f"the limit is {limits.max_list_size}",
             )
         if prepared.inner is None:
-            return self._run(prepared)
+            try:
+                return self._run(prepared)
+            except ExpressionError as error:
+                written_as_text = _numbers_in_text(prepared.data)
+                if "o matching overload" not in str(error) or written_as_text is None:
+                    raise
+                return self._run(replace(prepared, data=written_as_text))
         if prepared.inner_keys & self._words:
             return prepared.inner
         try:
@@ -171,6 +179,30 @@ class CelExpression:
                 self._results.clear()
             self._results[key] = result
         return result
+
+
+def _numbers_in_text(data: dict[str, Any]) -> dict[str, Any] | None:
+    """Return ``data`` with its texts that are numbers as numbers, or ``None`` without any.
+
+    Code may write ``period = "300"``; the provider's tool reads it as a number. It is tried only
+    when an expression could not work with the text, because a version such as ``1.30`` must stay
+    one.
+    """
+    changed = False
+
+    def read(value: Any) -> Any:  # noqa: ANN401
+        nonlocal changed
+        if isinstance(value, str) and _NUMBER.fullmatch(value):
+            changed = True
+            return float(value)
+        if isinstance(value, dict):
+            return {k: read(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [read(v) for v in value]
+        return value
+
+    out = read(data)
+    return out if changed else None
 
 
 def compile_expression(source: str, limits: ExprLimits = DEFAULT_LIMITS) -> Expression:

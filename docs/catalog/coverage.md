@@ -7,9 +7,9 @@ Do not edit it by hand.
 
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
-| AWS | 231 | 1238 | 18 | 3 |
+| AWS | 233 | 1239 | 18 | 3 |
 | Azure | 154 | 833 | 6 | 6 |
-| Google Cloud | 87 | 937 | 5 | 2 |
+| Google Cloud | 90 | 937 | 5 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
 | Vercel | 2 | 27 | 0 | 0 |
 | Netlify | 1 | 10 | 0 | 0 |
@@ -26,6 +26,7 @@ Do not edit it by hand.
 
 | Type | Priced parts | Based on Infracost |
 |---|---|---|
+| `aws_accessanalyzer_analyzer` | `unused_access` (usage), `internal_access` (usage) | no |
 | `aws_acmpca_certificate_authority` | `authority` (fixed), `certificates` (usage) | no |
 | `aws_amplify_app` | `build_minutes` (usage), `storage` (usage), `data_served` (usage), `ssr_requests` (usage), `ssr_duration` (usage) | no |
 | `aws_api_gateway_rest_api` | `requests` (usage) | yes |
@@ -209,6 +210,7 @@ Do not edit it by hand.
 | `aws_s3_bucket_metric` | `custom_metrics` (fixed) | no |
 | `aws_s3_bucket_replication_configuration` | `replicated_put_requests` (usage), `replication_time_control` (usage) | no |
 | `aws_s3_directory_bucket` | `storage` (usage), `put_requests` (usage), `get_requests` (usage), `data_uploaded` (usage), `data_retrieved` (usage) | no |
+| `aws_s3files_file_system` | `fast_storage` (usage), `data_read` (usage), `data_written` (usage) | no |
 | `aws_s3tables_table_bucket` | `storage` (usage), `put_requests` (usage), `get_requests` (usage), `monitored_objects` (usage) | no |
 | `aws_s3vectors_vector_bucket` | `storage` (usage), `puts` (usage), `queries` (usage) | no |
 | `aws_sagemaker_app` | `instance_hours` (usage) | no |
@@ -1203,6 +1205,7 @@ Free types (no charge of their own):
 - `aws_s3control_multi_region_access_point_routes`
 - `aws_s3control_object_lambda_access_point_policy`
 - `aws_s3files_file_system_policy`
+- `aws_s3files_mount_target`
 - `aws_s3files_synchronization_configuration`
 - `aws_s3tables_namespace`
 - `aws_s3tables_table`
@@ -2568,6 +2571,9 @@ Free types (no charge of their own):
 | `google_memcache_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed) | no |
 | `google_memorystore_instance` | `node_hours` (fixed) | no |
 | `google_network_connectivity_spoke` | `spoke_hours` (fixed) | no |
+| `google_network_management_connectivity_test` | `runs` (usage) | no |
+| `google_network_services_edge_cache_origin` |  | no |
+| `google_network_services_edge_cache_service` |  | no |
 | `google_privateca_ca_pool` | `certificates` (usage) | no |
 | `google_privateca_certificate_authority` | `authority` (fixed) | no |
 | `google_pubsub_subscription` | `delivery_throughput` (usage), `retained_messages` (usage) | no |
@@ -2578,7 +2584,7 @@ Free types (no charge of their own):
 | `google_secret_manager_secret` | `active_versions` (usage), `access_operations` (usage) | yes |
 | `google_sourcerepo_repository` | `users` (usage) | no |
 | `google_spanner_instance` | `compute` (fixed), `storage` (usage) | no |
-| `google_sql_database_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed), `instance_hours` (fixed), `storage` (fixed), `backups` (usage), `extended_support` (fixed), `extended_support_shared_core` (fixed) | yes |
+| `google_sql_database_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed), `instance_hours` (fixed), `storage` (fixed), `backups` (usage), `extended_support` (fixed), `extended_support_shared_core` (fixed), `sql_server_licence` (fixed) | yes |
 | `google_storage_bucket` | `storage` (usage), `class_a_operations` (usage), `class_b_operations` (usage), `retrieval` (usage) | yes |
 | `google_vertex_ai_endpoint` |  | no |
 | `google_vertex_ai_index_endpoint_deployed_index` | `serving_hours` (fixed) | no |
@@ -4373,6 +4379,7 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `google_memcache_instance` | `memory_hours` | Cloud Memorystore for Memcached | description_prefix = Custom RAM M${attrs.node_config[0].memory_size_mb <= 4096 ? '1' : '2'} |
 | `google_memorystore_instance` | `node_hours` | Cloud Memorystore | description_prefix = ${tables.node[has(attrs.node_type) ? attrs.node_type : 'HIGHMEM_MEDIUM']} Node |
 | `google_network_connectivity_spoke` | `spoke_hours` | Networking | description_prefix = Networking Network Connectivity Center Spoke Hours ${has(attrs.linked_vpn_tunnels) ? 'VPN spoke' : (has(attrs.linked_interconnect_attachments) ? 'Interconnect Spoke' : (has(attrs.linked_router_appliance_instances) ? 'Router Appliance Spoke' : 'VPC Network Spoke'))} |
+| `google_network_management_connectivity_test` | `runs` | Networking | description = Network Intelligence Center Connectivity Tests Runs |
 | `google_privateca_ca_pool` | `certificates` | Certificate Authority Service | description = Issued Certificate Count (${attrs.tier == 'DEVOPS' ? 'DevOps' : 'Enterprise'}) |
 | `google_privateca_certificate_authority` | `authority` | Certificate Authority Service | description = Monthly Active CA (${attrs.tier == 'DEVOPS' ? 'DevOps' : 'Enterprise'}) |
 | `google_pubsub_subscription` | `delivery_throughput` | Cloud Pub/Sub | description = ${has(attrs.bigquery_config) && size(attrs.bigquery_config) > 0 ? 'Message Delivery to BigQuery' : (has(attrs.cloud_storage_config) && size(attrs.cloud_storage_config) > 0 ? 'Message Delivery to Google Cloud Storage' : 'Message Delivery Basic')} |
@@ -4396,6 +4403,7 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `google_sql_database_instance` | `backups` | Cloud SQL | description_prefix = Cloud SQL: Backups in |
 | `google_sql_database_instance` | `extended_support` | Cloud SQL | description_prefix = Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') \|\| attrs.settings[0].tier.startsWith('db-c4a')) ? 'Enterprise Plus ' : ''}Extended support vCPU v${attrs.database_version.capture('([0-9]+_?[0-9]*)$').replace('_', '')} in |
 | `google_sql_database_instance` | `extended_support_shared_core` | Cloud SQL | description_prefix = Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : 'MySQL'}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - Extended support ${attrs.settings[0].tier.replace('db-', '')} v${attrs.database_version.capture('([0-9]+_?[0-9]*)$').replace('_', '')} in |
+| `google_sql_database_instance` | `sql_server_licence` | Compute Engine | description_prefix = Licensing Fee for ${attrs.database_version.contains('2017') ? 'CloudSQL SQL Server 2017 ' : 'SQL Server ' + attrs.database_version.part('_', 1) + ' '}${attrs.database_version.contains('ENTERPRISE') ? 'Enterprise' : attrs.database_version.contains('STANDARD') ? 'Standard' : 'Web'}${attrs.database_version.contains('2017') ? '' : ' for Cloud SQL'} on VM with more than 4 VCPU |
 | `google_storage_bucket` | `storage` | Cloud Storage | description_contains = ${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-region' : ((attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] \|\| (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Dual-region' : 'Storage')}; description_not_contains = ${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] \|\| (attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] \|\| (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Early Delete' : 'ual-region'}; description_prefix = ${tables.class[attrs.storage_class]} Storage |
 | `google_storage_bucket` | `class_a_operations` | Cloud Storage | description = ${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-Region' : ((attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] \|\| (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Dual-Region' : 'Regional')} ${tables.class[attrs.storage_class]} Class A Operations |
 | `google_storage_bucket` | `class_b_operations` | Cloud Storage | description = ${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-Region' : ((attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] \|\| (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Dual-Region' : 'Regional')} ${tables.class[attrs.storage_class]} Class B Operations |

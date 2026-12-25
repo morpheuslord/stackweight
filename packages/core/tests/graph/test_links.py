@@ -55,3 +55,31 @@ def test_unknown_on_the_target_stays_unknown_with_its_reason() -> None:
     engine = graph.resources["aws_db_instance.copy"].attributes["engine"]
     assert isinstance(engine.value, Unknown) or engine.source is Source.UNKNOWN
     assert "aws_db_instance.main" in (engine.reason or "")
+
+
+def test_a_block_taken_from_a_template_keeps_what_is_known_of_it() -> None:
+    card = [{"network": "${google_compute_network.main.id}", "access_config": [{}]}]
+    partly = AttrValue(value=card, source=Source.UNKNOWN, reason="known after apply")
+    template = make_resource("google_compute_instance_template.t", {"network_interface": partly})
+    group = make_resource("google_compute_instance_group_manager.g", {"target_size": 2})
+    graph = build_graph(
+        stack_of([template, group], [ref(group.address, template.address, "version")]), CATALOG
+    )
+    got = graph.resources[group.address].attributes["network_interface"]
+    assert got.value == card
+    assert got.is_unknown
+    assert got.reason == "known after apply on google_compute_instance_template.t"
+
+
+def test_a_forwarding_rule_knows_what_it_points_at() -> None:
+    later = AttrValue.unknown("known after apply")
+    targets = {
+        "google_compute_target_http_proxy.web": ("balancer", Source.DERIVED),
+        "google_compute_service_attachment.db": ("endpoint", Source.DERIVED),
+        "google_compute_network.odd": ("balancer", Source.ASSUMED),
+    }
+    for address, (kind, source) in targets.items():
+        rule = make_resource("google_compute_forwarding_rule.r", {"target": later})
+        stack = stack_of([rule, make_resource(address, {})], [ref(rule.address, address, "target")])
+        got = build_graph(stack, CATALOG).resources[rule.address].attributes["target_kind"]
+        assert (got.value, got.source) == (kind, source)
