@@ -514,6 +514,43 @@ test("a terminal signs in with the code somebody types here", async ({ page }) =
     .toBe(401);
 });
 
+test("a maintainer lets a terminal change the project, and takes that back", async ({ page }) => {
+  const terminal = await request.newContext({ baseURL: STACK_URL, ignoreHTTPSErrors: true });
+  contexts.push(terminal);
+  const started = await terminal.post("/api/v1/auth/device", {
+    data: { client_name: "stackweight on ops-laptop", allow_changes: true },
+  });
+  const { device_code, user_code } = (await started.json()) as Record<string, string>;
+
+  await signIn(page, "maintainer");
+  await page.goto("/activate");
+  await page.getByLabel("Code").fill(user_code ?? "");
+  await page.getByRole("button", { name: "Continue" }).click();
+  const box = page.getByRole("checkbox", { name: /Also let it change projects/ });
+  await expect(box).not.toBeChecked();
+  await box.press("Space");
+  await expect(box).toBeChecked();
+  await page.getByRole("button", { name: "Allow", exact: true }).click();
+  await expect(page.getByText("Your terminal is signed in")).toBeVisible();
+
+  const got = await terminal.post("/api/v1/auth/device/token", { data: { device_code } });
+  const { key } = (await got.json()) as { key: string };
+  const change = async () =>
+    (
+      await terminal.patch(`/api/v1/projects/${projectId}`, {
+        headers: { Authorization: `Bearer ${key}` },
+        data: { settings: { accept_agent_code: false } },
+      })
+    ).status();
+  expect(await change()).toBe(200);
+
+  await page.goto(`${base}/access`);
+  await page
+    .getByRole("button", { name: "Stop stackweight on ops-laptop from changing projects" })
+    .click();
+  await expect.poll(change).toBe(403);
+});
+
 test("a viewer sees no control that changes something, and the server refuses it", async ({
   page,
 }) => {

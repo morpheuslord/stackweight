@@ -317,7 +317,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                     className="relative h-5 font-mono text-[11px] whitespace-nowrap text-ink-3"
                   >
                     <span className="absolute left-[1.5%]">drivers</span>
-                    <span className="absolute left-[43%]">actions</span>
+                    <span className="absolute left-[43%] max-sm:hidden">actions</span>
                     <span className="absolute right-0">resources, load at peak</span>
                   </div>
                   <div className="min-h-0 flex-1">

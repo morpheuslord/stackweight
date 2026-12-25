@@ -153,7 +153,7 @@ export function FlowScreen({ org, slug }: { org: string; slug: string }) {
                     {f.waited_ms === null
                       ? ""
                       : `. Whoever starts it waits ${ms(f.waited_ms)} when nothing queues`}
-                    {f.answer ? `. ${atPeak(f.answer) ?? ""}` : ""}
+                    {f.answer ? `. ${atPeak(f.answer) ?? ""}` : ""}.
                   </span>
                   <b
                     className="hx-num"

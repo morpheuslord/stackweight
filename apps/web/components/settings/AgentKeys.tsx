@@ -293,7 +293,7 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
                     <td className="font-mono text-[12px]">{k.prefix}…</td>
                     <td>
                       <ul
-                        className="flex flex-wrap gap-1"
+                        className="flex min-w-[180px] flex-wrap gap-1 py-2"
                         aria-label={`${k.name} ${describeScopes(k.scopes)}`}
                       >
                         {SCOPES.filter((s) => k.scopes.includes(s.id)).map((s) => (
