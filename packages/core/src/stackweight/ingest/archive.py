@@ -49,6 +49,7 @@ ALLOWED_SUFFIXES: frozenset[str] = frozenset(
         ".bicep",
         ".bicepparam",
         ".tpl",
+        ".toml",
     }
 )
 """File name endings the parsers read. Matched case-insensitively."""

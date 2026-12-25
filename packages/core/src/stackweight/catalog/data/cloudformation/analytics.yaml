@@ -1,0 +1,225 @@
+# AWS Glue, Athena, EMR, Lake Formation, QuickSight and managed Apache Flink and Airflow.
+format: cloudformation
+provider: aws
+docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-template-resource-type-ref.html
+rest: true
+types:
+  AWS::Glue::Database:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-glue-database.html
+    type: aws_glue_catalog_database
+    name_from: [DatabaseInput.Name]
+    attributes: {name: DatabaseInput.Name, catalog_id: CatalogId, location_uri: DatabaseInput.LocationUri}
+  AWS::Glue::Table:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-glue-table.html
+    type: aws_glue_catalog_table
+    name_from: [TableInput.Name]
+    attributes:
+      name: TableInput.Name
+      database_name: DatabaseName
+      storage_descriptor: {object: {location: TableInput.StorageDescriptor.Location}}
+    references:
+      - {path: DatabaseName, type: aws_glue_catalog_database, attribute: database_name}
+  AWS::Glue::Job:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-glue-job.html
+    type: aws_glue_job
+    name_from: [Name]
+    attributes:
+      name: Name
+      role_arn: Role
+      glue_version: {from: GlueVersion, as: text}
+      worker_type: WorkerType
+      number_of_workers: {from: NumberOfWorkers, as: number}
+      max_capacity: {from: [MaxCapacity, AllocatedCapacity], as: number}
+      execution_class: ExecutionClass
+      command: {object: {name: Command.Name, script_location: Command.ScriptLocation}}
+      tags: Tags
+  AWS::Glue::Crawler:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-glue-crawler.html
+    type: aws_glue_crawler
+    name_from: [Name]
+    attributes:
+      name: Name
+      role: Role
+      database_name: DatabaseName
+      schedule: Schedule.ScheduleExpression
+      s3_target: {each: Targets.S3Targets, object: {path: Path}}
+    references:
+      - {path: DatabaseName, type: aws_glue_catalog_database, attribute: database_name}
+  AWS::Glue::Trigger:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-glue-trigger.html
+    type: aws_glue_trigger
+    name_from: [Name]
+    attributes:
+      name: Name
+      type: Type
+      schedule: Schedule
+      actions: {each: Actions, object: {job_name: JobName, crawler_name: CrawlerName}}
+  AWS::Glue::Workflow:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-glue-workflow.html
+    type: aws_glue_workflow
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::Glue::SecurityConfiguration:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-glue-securityconfiguration.html
+    type: aws_glue_security_configuration
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::Glue::DevEndpoint:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-glue-devendpoint.html
+    type: aws_glue_dev_endpoint
+    name_from: [EndpointName]
+    attributes: {name: EndpointName}
+  AWS::Athena::WorkGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-athena-workgroup.html
+    type: aws_athena_workgroup
+    name_from: [Name]
+    attributes:
+      name: Name
+      configuration:
+        object:
+          bytes_scanned_cutoff_per_query: {from: WorkGroupConfiguration.BytesScannedCutoffPerQuery, as: number}
+          result_configuration:
+            object: {output_location: WorkGroupConfiguration.ResultConfiguration.OutputLocation}
+      tags: {tags: Tags}
+  AWS::Athena::CapacityReservation:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-athena-capacityreservation.html
+    type: aws_athena_capacity_reservation
+    name_from: [Name]
+    attributes: {name: Name, target_dpus: {from: TargetDpus, as: number}}
+  AWS::Athena::NamedQuery:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-athena-namedquery.html
+    type: aws_athena_named_query
+    name_from: [Name]
+    attributes: {name: Name, database: Database, workgroup: WorkGroup}
+  AWS::Athena::PreparedStatement:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-athena-preparedstatement.html
+    type: aws_athena_prepared_statement
+    attributes: {name: StatementName, workgroup: WorkGroup}
+  AWS::EMR::Cluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-elasticmapreduce-cluster.html
+    type: aws_emr_cluster
+    name_from: [Name]
+    attributes:
+      name: Name
+      release_label: ReleaseLabel
+      service_role: ServiceRole
+      job_flow_role: JobFlowRole
+      master_instance_group:
+        object:
+          instance_type: Instances.MasterInstanceGroup.InstanceType
+          instance_count: {from: Instances.MasterInstanceGroup.InstanceCount, as: number}
+      core_instance_group:
+        object:
+          instance_type: Instances.CoreInstanceGroup.InstanceType
+          instance_count: {from: Instances.CoreInstanceGroup.InstanceCount, as: number}
+      ec2_attributes: {object: {subnet_id: Instances.Ec2SubnetId}}
+      tags: {tags: Tags}
+    placement: {subnet: [Instances.Ec2SubnetId]}
+  AWS::EMR::InstanceGroupConfig:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-emr-instancegroupconfig.html
+    type: aws_emr_instance_group
+    attributes:
+      cluster_id: JobFlowId
+      instance_type: InstanceType
+      instance_count: {from: InstanceCount, as: number}
+  AWS::EMRServerless::Application:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-emrserverless-application.html
+    type: aws_emrserverless_application
+    name_from: [Name]
+    attributes:
+      name: Name
+      type: Type
+      release_label: ReleaseLabel
+      architecture: Architecture
+      tags: {tags: Tags}
+  AWS::EMRContainers::VirtualCluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-emrcontainers-virtualcluster.html
+    type: aws_emrcontainers_virtual_cluster
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::LakeFormation::Resource:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lakeformation-resource.html
+    type: aws_lakeformation_resource
+    attributes: {arn: ResourceArn, role_arn: RoleArn}
+  AWS::LakeFormation::Permissions:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lakeformation-permissions.html
+    type: aws_lakeformation_permissions
+    attributes: {principal: DataLakePrincipal.DataLakePrincipalIdentifier}
+  AWS::LakeFormation::PrincipalPermissions:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lakeformation-principalpermissions.html
+    type: aws_lakeformation_permissions
+    attributes: {principal: Principal.DataLakePrincipalIdentifier}
+  AWS::KinesisAnalyticsV2::Application:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-kinesisanalyticsv2-application.html
+    type: aws_kinesisanalyticsv2_application
+    name_from: [ApplicationName]
+    attributes:
+      name: ApplicationName
+      runtime_environment: RuntimeEnvironment
+      service_execution_role: ServiceExecutionRole
+  AWS::KinesisAnalytics::Application:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-kinesisanalytics-application.html
+    type: aws_kinesis_analytics_application
+    name_from: [ApplicationName]
+    attributes: {name: ApplicationName}
+  AWS::MWAA::Environment:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-mwaa-environment.html
+    type: aws_mwaa_environment
+    name_from: [Name]
+    attributes:
+      name: Name
+      environment_class: EnvironmentClass
+      max_workers: {from: MaxWorkers, as: number}
+      min_workers: {from: MinWorkers, as: number}
+      schedulers: {from: Schedulers, as: number}
+      execution_role_arn: ExecutionRoleArn
+      source_bucket_arn: SourceBucketArn
+      network_configuration:
+        object:
+          subnet_ids: NetworkConfiguration.SubnetIds
+          security_group_ids: NetworkConfiguration.SecurityGroupIds
+    placement: {subnet: [NetworkConfiguration.SubnetIds]}
+  AWS::DMS::ReplicationInstance:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-dms-replicationinstance.html
+    type: aws_dms_replication_instance
+    name_from: [ReplicationInstanceIdentifier]
+    attributes:
+      replication_instance_id: ReplicationInstanceIdentifier
+      replication_instance_class: ReplicationInstanceClass
+      allocated_storage: {from: AllocatedStorage, as: number}
+      multi_az: {from: MultiAZ, as: bool}
+      vpc_security_group_ids: VpcSecurityGroupIds
+      replication_subnet_group_id: ReplicationSubnetGroupIdentifier
+      tags: {tags: Tags}
+    placement: {zone: [AvailabilityZone]}
+  AWS::DMS::ReplicationTask:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-dms-replicationtask.html
+    type: aws_dms_replication_task
+    attributes:
+      replication_instance_arn: ReplicationInstanceArn
+      source_endpoint_arn: SourceEndpointArn
+      target_endpoint_arn: TargetEndpointArn
+      migration_type: MigrationType
+free:
+  - AWS::Athena::DataCatalog
+  - AWS::DMS::Certificate
+  - AWS::DMS::Endpoint
+  - AWS::DMS::EventSubscription
+  - AWS::DMS::ReplicationSubnetGroup
+  - AWS::EMR::SecurityConfiguration
+  - AWS::EMR::Step
+  - AWS::Glue::Classifier
+  - AWS::Glue::Connection
+  - AWS::Glue::DataCatalogEncryptionSettings
+  - AWS::Glue::Partition
+  - AWS::Glue::Registry
+  - AWS::Glue::Schema
+  - AWS::Glue::SchemaVersion
+  - AWS::Glue::SchemaVersionMetadata
+  - AWS::KinesisAnalyticsV2::ApplicationCloudWatchLoggingOption
+  - AWS::KinesisAnalyticsV2::ApplicationOutput
+  - AWS::KinesisAnalyticsV2::ApplicationReferenceDataSource
+  - AWS::LakeFormation::DataCellsFilter
+  - AWS::LakeFormation::DataLakeSettings
+  - AWS::LakeFormation::Tag
+  - AWS::LakeFormation::TagAssociation

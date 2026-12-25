@@ -1,0 +1,157 @@
+# CloudWatch, CloudWatch Logs, CloudTrail, AWS Config and the CloudFormation service itself.
+format: cloudformation
+provider: aws
+docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-template-resource-type-ref.html
+rest: true
+types:
+  AWS::Logs::LogGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-logs-loggroup.html
+    type: aws_cloudwatch_log_group
+    name_from: [LogGroupName]
+    attributes:
+      name: LogGroupName
+      retention_in_days: {from: RetentionInDays, as: number}
+      log_group_class: LogGroupClass
+      kms_key_id: KmsKeyId
+      tags: {tags: Tags}
+  AWS::Logs::LogStream:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-logs-logstream.html
+    type: aws_cloudwatch_log_stream
+    name_from: [LogStreamName]
+    attributes: {name: LogStreamName, log_group_name: LogGroupName}
+  AWS::Logs::MetricFilter:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-logs-metricfilter.html
+    type: aws_cloudwatch_log_metric_filter
+    attributes: {name: FilterName, log_group_name: LogGroupName, pattern: FilterPattern}
+  AWS::Logs::SubscriptionFilter:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-logs-subscriptionfilter.html
+    type: aws_cloudwatch_log_subscription_filter
+    attributes:
+      name: FilterName
+      log_group_name: LogGroupName
+      destination_arn: DestinationArn
+  AWS::CloudWatch::Alarm:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cloudwatch-alarm.html
+    type: aws_cloudwatch_metric_alarm
+    name_from: [AlarmName]
+    attributes:
+      alarm_name: AlarmName
+      metric_name: MetricName
+      namespace: Namespace
+      period: {from: Period, as: number}
+      evaluation_periods: {from: EvaluationPeriods, as: number}
+      threshold: {from: Threshold, as: number}
+      alarm_actions: AlarmActions
+      metric_query:
+        each: Metrics
+        object:
+          id: Id
+          expression: Expression
+          period: {from: [Period, MetricStat.Period], as: number}
+          metric:
+            object:
+              metric_name: MetricStat.Metric.MetricName
+              namespace: MetricStat.Metric.Namespace
+              period: {from: MetricStat.Period, as: number}
+              stat: MetricStat.Stat
+      tags: {tags: Tags}
+  AWS::CloudWatch::CompositeAlarm:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cloudwatch-compositealarm.html
+    type: aws_cloudwatch_composite_alarm
+    name_from: [AlarmName]
+    attributes: {alarm_name: AlarmName, alarm_rule: AlarmRule, alarm_actions: AlarmActions}
+  AWS::CloudWatch::Dashboard:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cloudwatch-dashboard.html
+    type: aws_cloudwatch_dashboard
+    name_from: [DashboardName]
+    attributes: {dashboard_name: DashboardName}
+  AWS::CloudWatch::AnomalyDetector:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cloudwatch-anomalydetector.html
+    type: aws_cloudwatch_metric_anomaly_detector
+  AWS::CloudWatch::MetricStream:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cloudwatch-metricstream.html
+    type: aws_cloudwatch_metric_stream
+    name_from: [Name]
+    attributes: {name: Name, firehose_arn: FirehoseArn, role_arn: RoleArn}
+  AWS::CloudTrail::Trail:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cloudtrail-trail.html
+    type: aws_cloudtrail
+    name_from: [TrailName]
+    attributes:
+      name: TrailName
+      s3_bucket_name: S3BucketName
+      cloud_watch_logs_group_arn: CloudWatchLogsLogGroupArn
+      is_multi_region_trail: {from: IsMultiRegionTrail, as: bool}
+      event_selector:
+        each: EventSelectors
+        object:
+          read_write_type: ReadWriteType
+          include_management_events: {from: IncludeManagementEvents, as: bool}
+          data_resource: {each: DataResources, object: {type: Type, values: Values}}
+      tags: {tags: Tags}
+  AWS::Config::ConfigurationRecorder:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-config-configurationrecorder.html
+    type: aws_config_configuration_recorder
+    name_from: [Name]
+    attributes: {name: Name, role_arn: RoleARN}
+  AWS::Config::ConfigRule:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-config-configrule.html
+    type: aws_config_config_rule
+    name_from: [ConfigRuleName]
+    attributes: {name: ConfigRuleName}
+  AWS::Synthetics::Canary:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-synthetics-canary.html
+    type: aws_synthetics_canary
+    name_from: [Name]
+    attributes:
+      name: Name
+      schedule: {object: {expression: Schedule.Expression}}
+      artifact_s3_location: ArtifactS3Location
+  AWS::APS::Workspace:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-aps-workspace.html
+    type: aws_prometheus_workspace
+    name_from: [Alias]
+    attributes: {alias: Alias}
+  AWS::Grafana::Workspace:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-grafana-workspace.html
+    type: aws_grafana_workspace
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::RUM::AppMonitor:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-rum-appmonitor.html
+    type: aws_rum_app_monitor
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::XRay::SamplingRule:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-xray-samplingrule.html
+    type: aws_xray_sampling_rule
+free:
+  - AWS::ApplicationInsights::Application
+  - AWS::CDK::Metadata
+  - AWS::CloudFormation::CustomResource
+  - AWS::CloudFormation::HookDefaultVersion
+  - AWS::CloudFormation::HookTypeConfig
+  - AWS::CloudFormation::HookVersion
+  - AWS::CloudFormation::Macro
+  - AWS::CloudFormation::ModuleDefaultVersion
+  - AWS::CloudFormation::ModuleVersion
+  - AWS::CloudFormation::PublicTypeVersion
+  - AWS::CloudFormation::Publisher
+  - AWS::CloudFormation::ResourceDefaultVersion
+  - AWS::CloudFormation::ResourceVersion
+  - AWS::CloudFormation::Stack
+  - AWS::CloudFormation::StackSet
+  - AWS::CloudFormation::TypeActivation
+  - AWS::CloudFormation::WaitCondition
+  - AWS::CloudFormation::WaitConditionHandle
+  - AWS::CloudTrail::ResourcePolicy
+  - AWS::Config::AggregationAuthorization
+  - AWS::Config::ConfigurationAggregator
+  - AWS::Config::DeliveryChannel
+  - AWS::Logs::AccountPolicy
+  - AWS::Logs::Destination
+  - AWS::Logs::QueryDefinition
+  - AWS::Logs::ResourcePolicy
+  - AWS::ResourceGroups::Group
+  - AWS::XRay::Group
+  - AWS::XRay::ResourcePolicy

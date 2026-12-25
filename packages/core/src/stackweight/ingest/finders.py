@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Final
 
+from stackweight.ingest.cloudformation import cdk_roots, template_roots
 from stackweight.models.parsed_stack import Framework
 
 __all__ = ["FINDERS", "MAX_TEMPLATE_BYTES", "Finder", "Tree"]
@@ -60,5 +61,8 @@ class Tree:
 
 type Finder = Callable[[Tree], list[Path]]
 
-FINDERS: Final[tuple[tuple[Framework, Finder], ...]] = ()
+FINDERS: Final[tuple[tuple[Framework, Finder], ...]] = (
+    ("cdk", cdk_roots),
+    ("cloudformation", template_roots),
+)
 """Each framework's finder, in the order they run."""

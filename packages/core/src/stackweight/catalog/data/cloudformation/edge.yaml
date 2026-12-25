@@ -1,0 +1,255 @@
+# Amazon CloudFront, Route 53, AWS WAF, Certificate Manager and Global Accelerator.
+format: cloudformation
+provider: aws
+docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-template-resource-type-ref.html
+rest: true
+types:
+  AWS::CloudFront::Distribution:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cloudfront-distribution.html
+    type: aws_cloudfront_distribution
+    attributes:
+      enabled: {from: DistributionConfig.Enabled, as: bool}
+      aliases: DistributionConfig.Aliases
+      price_class: DistributionConfig.PriceClass
+      http_version: DistributionConfig.HttpVersion
+      web_acl_id: DistributionConfig.WebACLId
+      origin:
+        each: DistributionConfig.Origins
+        object:
+          origin_id: Id
+          domain_name: DomainName
+          origin_path: OriginPath
+          origin_access_control_id: OriginAccessControlId
+          origin_shield:
+            object:
+              enabled: {from: OriginShield.Enabled, as: bool}
+              origin_shield_region: OriginShield.OriginShieldRegion
+          s3_origin_config: {object: {origin_access_identity: S3OriginConfig.OriginAccessIdentity}}
+          custom_origin_config:
+            object:
+              http_port: {from: CustomOriginConfig.HTTPPort, as: number}
+              https_port: {from: CustomOriginConfig.HTTPSPort, as: number}
+              origin_protocol_policy: CustomOriginConfig.OriginProtocolPolicy
+              origin_ssl_protocols: CustomOriginConfig.OriginSSLProtocols
+          vpc_origin_config: {object: {vpc_origin_id: VpcOriginConfig.VpcOriginId}}
+      default_cache_behavior:
+        object:
+          target_origin_id: DistributionConfig.DefaultCacheBehavior.TargetOriginId
+          viewer_protocol_policy: DistributionConfig.DefaultCacheBehavior.ViewerProtocolPolicy
+          allowed_methods: DistributionConfig.DefaultCacheBehavior.AllowedMethods
+          cached_methods: DistributionConfig.DefaultCacheBehavior.CachedMethods
+          cache_policy_id: DistributionConfig.DefaultCacheBehavior.CachePolicyId
+          lambda_function_association:
+            each: DistributionConfig.DefaultCacheBehavior.LambdaFunctionAssociations
+            object: {event_type: EventType, lambda_arn: LambdaFunctionARN}
+          function_association:
+            each: DistributionConfig.DefaultCacheBehavior.FunctionAssociations
+            object: {event_type: EventType, function_arn: FunctionARN}
+      ordered_cache_behavior:
+        each: DistributionConfig.CacheBehaviors
+        object:
+          path_pattern: PathPattern
+          target_origin_id: TargetOriginId
+          viewer_protocol_policy: ViewerProtocolPolicy
+          allowed_methods: AllowedMethods
+          cached_methods: CachedMethods
+          cache_policy_id: CachePolicyId
+          lambda_function_association:
+            each: LambdaFunctionAssociations
+            object: {event_type: EventType, lambda_arn: LambdaFunctionARN}
+          function_association:
+            each: FunctionAssociations
+            object: {event_type: EventType, function_arn: FunctionARN}
+      logging_config: {object: {bucket: DistributionConfig.Logging.Bucket, prefix: DistributionConfig.Logging.Prefix}}
+      viewer_certificate:
+        object:
+          acm_certificate_arn: DistributionConfig.ViewerCertificate.AcmCertificateArn
+          ssl_support_method: DistributionConfig.ViewerCertificate.SslSupportMethod
+          cloudfront_default_certificate:
+            {from: DistributionConfig.ViewerCertificate.CloudFrontDefaultCertificate, as: bool}
+      tags: {tags: Tags}
+  AWS::CloudFront::OriginAccessControl:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cloudfront-originaccesscontrol.html
+    type: aws_cloudfront_origin_access_control
+    attributes: {name: OriginAccessControlConfig.Name}
+  AWS::CloudFront::CloudFrontOriginAccessIdentity:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cloudfront-cloudfrontoriginaccessidentity.html
+    type: aws_cloudfront_origin_access_identity
+    attributes: {comment: CloudFrontOriginAccessIdentityConfig.Comment}
+  AWS::CloudFront::Function:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cloudfront-function.html
+    type: aws_cloudfront_function
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::Route53::HostedZone:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-route53-hostedzone.html
+    type: aws_route53_zone
+    name_from: [Name]
+    attributes:
+      name: Name
+      vpc: {each: VPCs, object: {vpc_id: VPCId, vpc_region: VPCRegion}}
+      tags: {tags: HostedZoneTags}
+  AWS::Route53::RecordSet:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-properties-route53-recordset.html
+    type: aws_route53_record
+    name_from: [Name]
+    attributes:
+      zone_id: [HostedZoneId, HostedZoneName]
+      name: Name
+      type: Type
+      ttl: {from: TTL, as: number}
+      records: ResourceRecords
+      alias: {object: {name: AliasTarget.DNSName, zone_id: AliasTarget.HostedZoneId}}
+      health_check_id: HealthCheckId
+    references:
+      - {path: HostedZoneName, type: aws_route53_zone, attribute: zone_id}
+  AWS::Route53::RecordSetGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-route53-recordsetgroup.html
+    # Each of its records becomes a resource of its own before this mapping is used.
+    type: aws_route53_record
+  AWS::Route53::HealthCheck:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-route53-healthcheck.html
+    type: aws_route53_health_check
+    attributes:
+      type: HealthCheckConfig.Type
+      fqdn: HealthCheckConfig.FullyQualifiedDomainName
+      request_interval: {from: HealthCheckConfig.RequestInterval, as: number}
+      measure_latency: {from: HealthCheckConfig.MeasureLatency, as: bool}
+      tags: {tags: HealthCheckTags}
+  AWS::Route53Resolver::ResolverEndpoint:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-route53resolver-resolverendpoint.html
+    type: aws_route53_resolver_endpoint
+    name_from: [Name]
+    attributes:
+      name: Name
+      direction: Direction
+      ip_address: {each: IpAddresses, object: {subnet_id: SubnetId, ip: Ip}}
+      security_group_ids: SecurityGroupIds
+    placement: {subnet: ["IpAddresses.*.SubnetId"]}
+  AWS::Route53Resolver::FirewallRuleGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-route53resolver-firewallrulegroup.html
+    type: aws_route53_resolver_firewall_rule_group
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::Route53Resolver::ResolverQueryLoggingConfig:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-route53resolver-resolverqueryloggingconfig.html
+    type: aws_route53_resolver_query_log_config
+    name_from: [Name]
+    attributes: {name: Name, destination_arn: DestinationArn}
+  AWS::WAFv2::WebACL:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-wafv2-webacl.html
+    type: aws_wafv2_web_acl
+    name_from: [Name]
+    attributes:
+      name: Name
+      scope: Scope
+      rule:
+        each: Rules
+        object:
+          name: Name
+          priority: {from: Priority, as: number}
+          managed_rule_group:
+            object:
+              vendor_name: Statement.ManagedRuleGroupStatement.VendorName
+              name: Statement.ManagedRuleGroupStatement.Name
+      tags: {tags: Tags}
+  AWS::WAFv2::WebACLAssociation:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-wafv2-webaclassociation.html
+    type: aws_wafv2_web_acl_association
+    attributes: {resource_arn: ResourceArn, web_acl_arn: WebACLArn}
+  AWS::WAFv2::RuleGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-wafv2-rulegroup.html
+    type: aws_wafv2_rule_group
+    name_from: [Name]
+    attributes: {name: Name, capacity: {from: Capacity, as: number}}
+  AWS::WAF::WebACL:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-waf-webacl.html
+    type: aws_waf_web_acl
+    name_from: [Name]
+    attributes: {name: Name, rules: Rules}
+  AWS::WAFRegional::WebACL:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-wafregional-webacl.html
+    type: aws_wafregional_web_acl
+    name_from: [Name]
+    attributes: {name: Name, rule: Rules}
+  AWS::CertificateManager::Certificate:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-certificatemanager-certificate.html
+    type: aws_acm_certificate
+    name_from: [DomainName]
+    attributes:
+      domain_name: DomainName
+      validation_method: ValidationMethod
+      subject_alternative_names: SubjectAlternativeNames
+      certificate_authority_arn: CertificateAuthorityArn
+      tags: {tags: Tags}
+  AWS::ACMPCA::CertificateAuthority:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-acmpca-certificateauthority.html
+    type: aws_acmpca_certificate_authority
+    attributes: {type: Type, usage_mode: UsageMode, tags: {tags: Tags}}
+  AWS::GlobalAccelerator::Accelerator:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-globalaccelerator-accelerator.html
+    type: aws_globalaccelerator_accelerator
+    name_from: [Name]
+    attributes: {name: Name, enabled: {from: Enabled, as: bool}, tags: {tags: Tags}}
+  AWS::GlobalAccelerator::Listener:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-globalaccelerator-listener.html
+    type: aws_globalaccelerator_listener
+    attributes: {accelerator_arn: AcceleratorArn, protocol: Protocol}
+  AWS::GlobalAccelerator::EndpointGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-globalaccelerator-endpointgroup.html
+    type: aws_globalaccelerator_endpoint_group
+    attributes:
+      listener_arn: ListenerArn
+      endpoint_group_region: EndpointGroupRegion
+      endpoint_configuration: {each: EndpointConfigurations, object: {endpoint_id: EndpointId}}
+  AWS::Shield::Protection:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-shield-protection.html
+    type: aws_shield_protection
+    attributes: {name: Name, resource_arn: ResourceArn}
+  AWS::ServiceDiscovery::PrivateDnsNamespace:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-servicediscovery-privatednsnamespace.html
+    type: aws_service_discovery_private_dns_namespace
+    name_from: [Name]
+    attributes: {name: Name, vpc: Vpc}
+  AWS::ServiceDiscovery::PublicDnsNamespace:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-servicediscovery-publicdnsnamespace.html
+    type: aws_service_discovery_public_dns_namespace
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::ServiceDiscovery::HttpNamespace:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-servicediscovery-httpnamespace.html
+    type: aws_service_discovery_http_namespace
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::ServiceDiscovery::Service:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-servicediscovery-service.html
+    type: aws_service_discovery_service
+    name_from: [Name]
+    attributes: {name: Name, namespace_id: [NamespaceId, DnsConfig.NamespaceId]}
+free:
+  - AWS::ACMPCA::Certificate
+  - AWS::ACMPCA::CertificateAuthorityActivation
+  - AWS::ACMPCA::Permission
+  - AWS::CertificateManager::Account
+  - AWS::CloudFront::CachePolicy
+  - AWS::CloudFront::ContinuousDeploymentPolicy
+  - AWS::CloudFront::KeyGroup
+  - AWS::CloudFront::KeyValueStore
+  - AWS::CloudFront::OriginRequestPolicy
+  - AWS::CloudFront::PublicKey
+  - AWS::CloudFront::ResponseHeadersPolicy
+  - AWS::CloudFront::VpcOrigin
+  - AWS::Route53::CidrCollection
+  - AWS::Route53::DNSSEC
+  - AWS::Route53::KeySigningKey
+  - AWS::Route53Resolver::FirewallDomainList
+  - AWS::Route53Resolver::FirewallRuleGroupAssociation
+  - AWS::Route53Resolver::ResolverConfig
+  - AWS::Route53Resolver::ResolverDNSSECConfig
+  - AWS::Route53Resolver::ResolverQueryLoggingConfigAssociation
+  - AWS::Route53Resolver::ResolverRule
+  - AWS::Route53Resolver::ResolverRuleAssociation
+  - AWS::ServiceDiscovery::Instance
+  - AWS::WAFv2::IPSet
+  - AWS::WAFv2::LoggingConfiguration
+  - AWS::WAFv2::RegexPatternSet

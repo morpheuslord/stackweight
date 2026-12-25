@@ -1,0 +1,88 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: The database and its replica, the cache, the uploads bucket and the job queues.
+
+Parameters:
+  Name:
+    Type: String
+  Subnets:
+    Type: List<AWS::EC2::Subnet::Id>
+  CacheGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+  DatabaseGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+
+Resources:
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupName: !Sub ${Name}-db
+      DBSubnetGroupDescription: Private subnets
+      SubnetIds: !Ref Subnets
+  # Writes go to the Multi-AZ primary; most reads go to the replica.
+  PrimaryDatabase:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: !Sub ${Name}-db-primary
+      Engine: postgres
+      EngineVersion: "16"
+      DBInstanceClass: db.m6i.large
+      AllocatedStorage: "200"
+      StorageType: gp3
+      MultiAZ: true
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      VPCSecurityGroups: [!Ref DatabaseGroup]
+      MasterUsername: app
+      ManageMasterUserPassword: true
+      BackupRetentionPeriod: 7
+      Tags: [{Key: role, Value: primary}]
+  ReadReplica:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      DBInstanceIdentifier: !Sub ${Name}-db-replica
+      SourceDBInstanceIdentifier: !Ref PrimaryDatabase
+      DBInstanceClass: db.m6i.large
+      VPCSecurityGroups: [!Ref DatabaseGroup]
+      Tags: [{Key: role, Value: replica}]
+
+  CacheSubnetGroup:
+    Type: AWS::ElastiCache::SubnetGroup
+    Properties:
+      CacheSubnetGroupName: !Sub ${Name}-cache
+      Description: Private subnets
+      SubnetIds: !Ref Subnets
+  Cache:
+    Type: AWS::ElastiCache::CacheCluster
+    Properties:
+      ClusterName: !Sub ${Name}-cache
+      Engine: redis
+      CacheNodeType: cache.m6g.large
+      NumCacheNodes: 1
+      CacheSubnetGroupName: !Ref CacheSubnetGroup
+      VpcSecurityGroupIds: [!Ref CacheGroup]
+
+  UploadsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub ${Name}-uploads-example
+
+  # Upload and order events for the workers, with a dead-letter queue.
+  JobsDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub ${Name}-jobs-dlq
+      MessageRetentionPeriod: 1209600
+      Tags: [{Key: role, Value: dead-letter}]
+  JobsQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub ${Name}-jobs
+      VisibilityTimeout: 120
+      ReceiveMessageWaitTimeSeconds: 20
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt JobsDeadLetterQueue.Arn
+        maxReceiveCount: 5
+      Tags: [{Key: role, Value: jobs}]
+
+Outputs:
+  UploadsDomain: {Value: !GetAtt UploadsBucket.RegionalDomainName}

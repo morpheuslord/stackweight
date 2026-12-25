@@ -1,0 +1,209 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "The aws_test_stack fixture as one JSON template: a small API behind a load balancer.",
+  "Resources": {
+    "Vpc": {
+      "Type": "AWS::EC2::VPC",
+      "Properties": {
+        "CidrBlock": "10.20.0.0/16",
+        "EnableDnsHostnames": true,
+        "Tags": [{"Key": "Name", "Value": "test-vpc"}]
+      }
+    },
+    "PublicSubnetA": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {"Ref": "Vpc"},
+        "CidrBlock": "10.20.1.0/24",
+        "AvailabilityZone": "ap-south-1a",
+        "MapPublicIpOnLaunch": true
+      }
+    },
+    "PublicSubnetB": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {"Ref": "Vpc"},
+        "CidrBlock": "10.20.2.0/24",
+        "AvailabilityZone": "ap-south-1b",
+        "MapPublicIpOnLaunch": "true"
+      }
+    },
+    "PrivateSubnetA": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {"Ref": "Vpc"},
+        "CidrBlock": "10.20.11.0/24",
+        "AvailabilityZone": "ap-south-1a"
+      }
+    },
+    "PrivateSubnetB": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {"Ref": "Vpc"},
+        "CidrBlock": "10.20.12.0/24",
+        "AvailabilityZone": "ap-south-1b"
+      }
+    },
+    "InternetGateway": {"Type": "AWS::EC2::InternetGateway"},
+    "GatewayAttachment": {
+      "Type": "AWS::EC2::VPCGatewayAttachment",
+      "Properties": {
+        "VpcId": {"Ref": "Vpc"},
+        "InternetGatewayId": {"Ref": "InternetGateway"}
+      }
+    },
+    "NatAddress": {
+      "Type": "AWS::EC2::EIP",
+      "DependsOn": "GatewayAttachment",
+      "Properties": {"Domain": "vpc"}
+    },
+    "NatGateway": {
+      "Type": "AWS::EC2::NatGateway",
+      "Properties": {
+        "AllocationId": {"Fn::GetAtt": ["NatAddress", "AllocationId"]},
+        "SubnetId": {"Ref": "PublicSubnetA"}
+      }
+    },
+    "AlbSecurityGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupName": "test-alb",
+        "GroupDescription": "Viewers to the load balancer",
+        "VpcId": {"Ref": "Vpc"},
+        "SecurityGroupIngress": [
+          {"IpProtocol": "tcp", "FromPort": 443, "ToPort": 443, "CidrIp": "0.0.0.0/0"}
+        ],
+        "SecurityGroupEgress": [
+          {"IpProtocol": "-1", "FromPort": 0, "ToPort": 0, "CidrIp": "0.0.0.0/0"}
+        ]
+      }
+    },
+    "ApiSecurityGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupName": "test-api",
+        "GroupDescription": "The load balancer to the API",
+        "VpcId": {"Ref": "Vpc"},
+        "SecurityGroupIngress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": "8000",
+            "ToPort": "8000",
+            "SourceSecurityGroupId": {"Fn::GetAtt": ["AlbSecurityGroup", "GroupId"]}
+          }
+        ],
+        "SecurityGroupEgress": [
+          {"IpProtocol": "-1", "FromPort": 0, "ToPort": 0, "CidrIp": "0.0.0.0/0"}
+        ]
+      }
+    },
+    "ApiInstance0": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "ImageId": "ami-0f58b397bc5c1f2e8",
+        "InstanceType": "t3.medium",
+        "SubnetId": {"Ref": "PrivateSubnetA"},
+        "SecurityGroupIds": [{"Ref": "ApiSecurityGroup"}],
+        "BlockDeviceMappings": [
+          {"DeviceName": "/dev/xvda", "Ebs": {"VolumeType": "gp3", "VolumeSize": 30}}
+        ],
+        "Tags": [{"Key": "Name", "Value": "api-0"}]
+      }
+    },
+    "ApiInstance1": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "ImageId": "ami-0f58b397bc5c1f2e8",
+        "InstanceType": "t3.medium",
+        "SubnetId": {"Ref": "PrivateSubnetB"},
+        "SecurityGroupIds": [{"Ref": "ApiSecurityGroup"}],
+        "BlockDeviceMappings": [
+          {"DeviceName": "/dev/xvda", "Ebs": {"VolumeType": "gp3", "VolumeSize": "30"}}
+        ],
+        "Tags": [{"Key": "Name", "Value": "api-1"}]
+      }
+    },
+    "ApiInstance2": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "ImageId": "ami-0f58b397bc5c1f2e8",
+        "InstanceType": "t3.medium",
+        "NetworkInterfaces": [
+          {
+            "DeviceIndex": "0",
+            "SubnetId": {"Ref": "PrivateSubnetA"},
+            "GroupSet": [{"Ref": "ApiSecurityGroup"}]
+          }
+        ],
+        "BlockDeviceMappings": [
+          {"DeviceName": "/dev/xvda", "Ebs": {"VolumeType": "gp3", "VolumeSize": 30}}
+        ],
+        "Tags": [{"Key": "Name", "Value": "api-2"}]
+      }
+    },
+    "EdgeLoadBalancer": {
+      "Type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+      "Properties": {
+        "Name": "test-edge",
+        "Subnets": [{"Ref": "PublicSubnetA"}, {"Ref": "PublicSubnetB"}],
+        "SecurityGroups": [{"Ref": "AlbSecurityGroup"}]
+      }
+    },
+    "ApiTargetGroup": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "Name": "test-api",
+        "Port": 8000,
+        "Protocol": "HTTP",
+        "VpcId": {"Ref": "Vpc"},
+        "Targets": [
+          {"Id": {"Ref": "ApiInstance0"}},
+          {"Id": {"Ref": "ApiInstance1"}},
+          {"Id": {"Ref": "ApiInstance2"}}
+        ]
+      }
+    },
+    "DbSubnetGroup": {
+      "Type": "AWS::RDS::DBSubnetGroup",
+      "Properties": {
+        "DBSubnetGroupName": "test-db",
+        "DBSubnetGroupDescription": "Private subnets",
+        "SubnetIds": [{"Ref": "PrivateSubnetA"}, {"Ref": "PrivateSubnetB"}]
+      }
+    },
+    "PrimaryDatabase": {
+      "Type": "AWS::RDS::DBInstance",
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "DBInstanceIdentifier": "test-db-primary",
+        "Engine": "postgres",
+        "EngineVersion": "16",
+        "DBInstanceClass": "db.t3.medium",
+        "AllocatedStorage": "100",
+        "MultiAZ": true,
+        "DBSubnetGroupName": {"Ref": "DbSubnetGroup"},
+        "MasterUsername": "app",
+        "ManageMasterUserPassword": true,
+        "BackupRetentionPeriod": 7
+      }
+    },
+    "Cache": {
+      "Type": "AWS::ElastiCache::CacheCluster",
+      "Properties": {
+        "ClusterName": "test-cache",
+        "Engine": "redis",
+        "CacheNodeType": "cache.t3.micro",
+        "NumCacheNodes": "1"
+      }
+    },
+    "UploadsBucket": {
+      "Type": "AWS::S3::Bucket",
+      "DeletionPolicy": "Retain",
+      "Properties": {"BucketName": "stackweight-test-uploads-example"}
+    },
+    "ApiLogGroup": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {"LogGroupName": "/test/api", "RetentionInDays": 30}
+    }
+  }
+}

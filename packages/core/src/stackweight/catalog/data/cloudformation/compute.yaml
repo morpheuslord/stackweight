@@ -1,0 +1,291 @@
+# Amazon EC2 instances, volumes, launch templates and Auto Scaling; load balancers.
+format: cloudformation
+provider: aws
+docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-template-resource-type-ref.html
+rest: true
+types:
+  AWS::EC2::Instance:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-properties-ec2-instance.html
+    type: aws_instance
+    attributes:
+      instance_type: InstanceType
+      ami: ImageId
+      operating_system: {hook: operating_system, reads: [ImageId]}
+      subnet_id: [SubnetId, NetworkInterfaces.0.SubnetId]
+      vpc_security_group_ids: [SecurityGroupIds, NetworkInterfaces.0.GroupSet]
+      security_groups: SecurityGroups
+      associate_public_ip_address: {from: NetworkInterfaces.0.AssociatePublicIpAddress, as: bool}
+      iam_instance_profile: IamInstanceProfile
+      launch_template: {object: {id: LaunchTemplate.LaunchTemplateId, name: LaunchTemplate.LaunchTemplateName}}
+      monitoring: {from: Monitoring, as: bool}
+      tenancy: Tenancy
+      credit_specification: {object: {cpu_credits: CreditSpecification.CPUCredits}}
+      root_block_device: {hook: root_volume, reads: ["BlockDeviceMappings"]}
+      ebs_block_device: {hook: extra_volumes, reads: ["BlockDeviceMappings"]}
+      user_data: UserData
+      tags: {tags: Tags}
+    placement:
+      zone: [AvailabilityZone]
+      subnet: [SubnetId, NetworkInterfaces.0.SubnetId]
+    children:
+      - type: aws_volume_attachment
+        each: Volumes
+        link: instance_id
+        attributes: {volume_id: VolumeId, device_name: Device}
+  AWS::EC2::LaunchTemplate:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-launchtemplate.html
+    type: aws_launch_template
+    name_from: [LaunchTemplateName]
+    attributes:
+      name: LaunchTemplateName
+      instance_type: LaunchTemplateData.InstanceType
+      image_id: LaunchTemplateData.ImageId
+      operating_system: {hook: template_operating_system, reads: [LaunchTemplateData.ImageId]}
+      vpc_security_group_ids: [LaunchTemplateData.SecurityGroupIds, LaunchTemplateData.NetworkInterfaces.0.Groups]
+      iam_instance_profile:
+        object:
+          name: LaunchTemplateData.IamInstanceProfile.Name
+          arn: LaunchTemplateData.IamInstanceProfile.Arn
+      monitoring: {object: {enabled: {from: LaunchTemplateData.Monitoring.Enabled, as: bool}}}
+      network_interfaces:
+        each: LaunchTemplateData.NetworkInterfaces
+        object:
+          associate_public_ip_address: {from: AssociatePublicIpAddress, as: bool}
+          subnet_id: SubnetId
+          security_groups: Groups
+      block_device_mappings:
+        each: LaunchTemplateData.BlockDeviceMappings
+        object:
+          device_name: DeviceName
+          ebs:
+            object:
+              volume_type: Ebs.VolumeType
+              volume_size: {from: Ebs.VolumeSize, as: number}
+              iops: {from: Ebs.Iops, as: number}
+              throughput: {from: Ebs.Throughput, as: number}
+      instance_market_options: {object: {market_type: LaunchTemplateData.InstanceMarketOptions.MarketType}}
+      credit_specification: {object: {cpu_credits: LaunchTemplateData.CreditSpecification.CpuCredits}}
+      user_data: LaunchTemplateData.UserData
+      tags: {hook: template_tags, reads: [LaunchTemplateData.TagSpecifications]}
+  AWS::AutoScaling::LaunchConfiguration:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-autoscaling-launchconfiguration.html
+    type: aws_launch_configuration
+    name_from: [LaunchConfigurationName]
+    attributes:
+      name: LaunchConfigurationName
+      instance_type: InstanceType
+      image_id: ImageId
+      operating_system: {hook: operating_system, reads: [ImageId]}
+      security_groups: SecurityGroups
+      iam_instance_profile: IamInstanceProfile
+      associate_public_ip_address: {from: AssociatePublicIpAddress, as: bool}
+      enable_monitoring: {from: InstanceMonitoring, as: bool}
+      spot_price: SpotPrice
+      root_block_device: {hook: root_volume, reads: [BlockDeviceMappings]}
+      ebs_block_device: {hook: extra_volumes, reads: [BlockDeviceMappings]}
+      user_data: UserData
+  AWS::AutoScaling::AutoScalingGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-properties-as-group.html
+    type: aws_autoscaling_group
+    name_from: [AutoScalingGroupName]
+    attributes:
+      name: AutoScalingGroupName
+      min_size: {from: MinSize, as: number}
+      max_size: {from: MaxSize, as: number}
+      desired_capacity: {from: DesiredCapacity, as: number}
+      vpc_zone_identifier: VPCZoneIdentifier
+      launch_configuration: LaunchConfigurationName
+      launch_template:
+        object:
+          id: LaunchTemplate.LaunchTemplateId
+          name: LaunchTemplate.LaunchTemplateName
+          version: {from: LaunchTemplate.Version, as: text}
+      mixed_instances_policy: {hook: mixed_instances, reads: [MixedInstancesPolicy]}
+      target_group_arns: TargetGroupARNs
+      load_balancers: LoadBalancerNames
+      tags: {tags: Tags}
+    placement: {zone: [AvailabilityZones], subnet: [VPCZoneIdentifier]}
+  AWS::AutoScaling::ScalingPolicy:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-autoscaling-scalingpolicy.html
+    type: aws_autoscaling_policy
+    attributes:
+      autoscaling_group_name: AutoScalingGroupName
+      policy_type: PolicyType
+  AWS::AutoScaling::ScheduledAction:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-autoscaling-scheduledaction.html
+    type: aws_autoscaling_schedule
+    attributes:
+      autoscaling_group_name: AutoScalingGroupName
+      min_size: {from: MinSize, as: number}
+      max_size: {from: MaxSize, as: number}
+      desired_capacity: {from: DesiredCapacity, as: number}
+      recurrence: Recurrence
+  AWS::AutoScaling::WarmPool:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-autoscaling-warmpool.html
+    type: aws_autoscaling_warm_pool
+    attributes: {autoscaling_group_name: AutoScalingGroupName, min_size: {from: MinSize, as: number}}
+  AWS::EC2::Volume:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-volume.html
+    type: aws_ebs_volume
+    attributes:
+      size: {from: Size, as: number}
+      type: VolumeType
+      iops: {from: Iops, as: number}
+      throughput: {from: Throughput, as: number}
+      snapshot_id: SnapshotId
+      availability_zone: AvailabilityZone
+      encrypted: {from: Encrypted, as: bool}
+      tags: {tags: Tags}
+    placement: {zone: [AvailabilityZone]}
+  AWS::EC2::VolumeAttachment:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-volumeattachment.html
+    type: aws_volume_attachment
+    attributes: {instance_id: InstanceId, volume_id: VolumeId, device_name: Device}
+  AWS::EC2::KeyPair:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-keypair.html
+    type: aws_key_pair
+    name_from: [KeyName]
+    attributes: {key_name: KeyName}
+  AWS::EC2::PlacementGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-placementgroup.html
+    type: aws_placement_group
+    attributes: {strategy: Strategy}
+  AWS::EC2::Host:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-host.html
+    type: aws_ec2_host
+    attributes:
+      instance_type: InstanceType
+      instance_family: InstanceFamily
+      availability_zone: AvailabilityZone
+    placement: {zone: [AvailabilityZone]}
+  AWS::EC2::CapacityReservation:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-capacityreservation.html
+    type: aws_ec2_capacity_reservation
+    attributes:
+      instance_type: InstanceType
+      instance_count: {from: InstanceCount, as: number}
+      instance_platform: InstancePlatform
+      availability_zone: AvailabilityZone
+    placement: {zone: [AvailabilityZone]}
+  AWS::EC2::EC2Fleet:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-ec2fleet.html
+    type: aws_ec2_fleet
+    attributes:
+      total_target_capacity: {from: TargetCapacitySpecification.TotalTargetCapacity, as: number}
+  AWS::EC2::SpotFleet:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-spotfleet.html
+    type: aws_spot_fleet_request
+    attributes:
+      target_capacity: {from: SpotFleetRequestConfigData.TargetCapacity, as: number}
+      iam_fleet_role: SpotFleetRequestConfigData.IamFleetRole
+  AWS::ElasticLoadBalancingV2::LoadBalancer:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-elasticloadbalancingv2-loadbalancer.html
+    type: aws_lb
+    name_from: [Name]
+    attributes:
+      name: Name
+      load_balancer_type: Type
+      internal: {from: Scheme, values: {internal: true, internet-facing: false}, otherwise: unknown}
+      subnets: [Subnets, "SubnetMappings.*.SubnetId"]
+      security_groups: SecurityGroups
+      ip_address_type: IpAddressType
+      tags: {tags: Tags}
+    placement: {subnet: [Subnets, "SubnetMappings.*.SubnetId"]}
+  AWS::ElasticLoadBalancingV2::TargetGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-elasticloadbalancingv2-targetgroup.html
+    type: aws_lb_target_group
+    name_from: [Name]
+    attributes:
+      name: Name
+      port: {from: Port, as: number}
+      protocol: Protocol
+      target_type: TargetType
+      vpc_id: VpcId
+      health_check: {object: {path: HealthCheckPath, protocol: HealthCheckProtocol}}
+      tags: {tags: Tags}
+    placement: {network: [VpcId]}
+    children:
+      - type: aws_lb_target_group_attachment
+        each: Targets
+        link: target_group_arn
+        attributes: {target_id: Id, port: {from: Port, as: number}}
+  AWS::ElasticLoadBalancingV2::Listener:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-elasticloadbalancingv2-listener.html
+    type: aws_lb_listener
+    attributes:
+      load_balancer_arn: LoadBalancerArn
+      port: {from: Port, as: number}
+      protocol: Protocol
+      certificate_arn: Certificates.0.CertificateArn
+      default_action:
+        each: DefaultActions
+        object:
+          type: Type
+          target_group_arn: TargetGroupArn
+          forward:
+            object:
+              target_group:
+                each: ForwardConfig.TargetGroups
+                object: {arn: TargetGroupArn, weight: {from: Weight, as: number}}
+  AWS::ElasticLoadBalancingV2::ListenerRule:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-elasticloadbalancingv2-listenerrule.html
+    type: aws_lb_listener_rule
+    attributes:
+      listener_arn: ListenerArn
+      priority: {from: Priority, as: number}
+      action:
+        each: Actions
+        object:
+          type: Type
+          target_group_arn: TargetGroupArn
+          forward:
+            object:
+              target_group:
+                each: ForwardConfig.TargetGroups
+                object: {arn: TargetGroupArn, weight: {from: Weight, as: number}}
+      condition:
+        each: Conditions
+        object:
+          field: Field
+          path_pattern: {object: {values: [PathPatternConfig.Values, Values]}}
+          host_header: {object: {values: HostHeaderConfig.Values}}
+  AWS::ElasticLoadBalancing::LoadBalancer:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-properties-ec2-elb.html
+    type: aws_elb
+    name_from: [LoadBalancerName]
+    attributes:
+      name: LoadBalancerName
+      internal: {from: Scheme, values: {internal: true, internet-facing: false}, otherwise: unknown}
+      subnets: Subnets
+      security_groups: SecurityGroups
+      instances: Instances
+      listener:
+        each: Listeners
+        object:
+          lb_port: {from: LoadBalancerPort, as: number}
+          lb_protocol: Protocol
+          instance_port: {from: InstancePort, as: number}
+          instance_protocol: InstanceProtocol
+      tags: {tags: Tags}
+    placement: {zone: [AvailabilityZones], subnet: [Subnets]}
+  AWS::ApplicationAutoScaling::ScalableTarget:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-applicationautoscaling-scalabletarget.html
+    type: aws_appautoscaling_target
+    attributes:
+      min_capacity: {from: MinCapacity, as: number}
+      max_capacity: {from: MaxCapacity, as: number}
+      resource_id: ResourceId
+      scalable_dimension: ScalableDimension
+      service_namespace: ServiceNamespace
+  AWS::ApplicationAutoScaling::ScalingPolicy:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-applicationautoscaling-scalingpolicy.html
+    type: aws_appautoscaling_policy
+    attributes: {policy_type: PolicyType, resource_id: [ResourceId, ScalingTargetId]}
+free:
+  - AWS::AutoScaling::LifecycleHook
+  - AWS::AutoScalingPlans::ScalingPlan
+  - AWS::EC2::EnclaveCertificateIamRoleAssociation
+  - AWS::EC2::InstanceConnectEndpoint
+  - AWS::EC2::SnapshotBlockPublicAccess
+  - AWS::ElasticLoadBalancingV2::ListenerCertificate
+  - AWS::ElasticLoadBalancingV2::TrustStore

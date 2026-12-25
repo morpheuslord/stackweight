@@ -36,6 +36,8 @@ def dating_app_snapshot(directory: Path) -> Path:
 TEST_STACK_ROWS = FIXTURES / "pricing" / "snapshots" / "aws_test_stack.rows.jsonl"
 TEST_STACK_TERRAFORM = FIXTURES / "stacks" / "terraform" / "aws_test_stack"
 TEST_STACK_ANSIBLE = FIXTURES / "stacks" / "ansible" / "aws_test_stack"
+TEST_STACK_CLOUDFORMATION = FIXTURES / "stacks" / "cloudformation" / "aws_test_stack"
+TEST_STACK_CDK = FIXTURES / "stacks" / "cdk" / "aws_test_stack"
 
 
 def parity_snapshot(directory: Path) -> Path:
@@ -54,6 +56,8 @@ def parity_snapshot(directory: Path) -> Path:
 REALISTIC_ROWS = FIXTURES / "pricing" / "snapshots" / "aws_realistic.rows.jsonl"
 REALISTIC_TERRAFORM = FIXTURES / "stacks" / "terraform" / "aws_realistic"
 REALISTIC_ANSIBLE = FIXTURES / "stacks" / "ansible" / "aws_realistic"
+REALISTIC_CLOUDFORMATION = FIXTURES / "stacks" / "cloudformation" / "aws_realistic"
+REALISTIC_CDK = FIXTURES / "stacks" / "cdk" / "aws_realistic"
 REALISTIC_DEFINITIONS = FIXTURES / "definitions" / "aws_realistic.yaml"
 
 

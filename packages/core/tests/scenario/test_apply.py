@@ -8,6 +8,8 @@ from support.scenarios import make_stack, scenario_catalog, small_stack
 
 from stackweight.catalog import Catalog
 from stackweight.models.values import Source
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.registry import parse_stack
 from stackweight.scenario.apply import apply_scenario
 from stackweight.scenario.model import Scenario, ScenarioError
 
@@ -178,3 +180,13 @@ def test_stack_is_not_changed(catalog: Catalog) -> None:
     )
     apply_scenario(stack, s, catalog)
     assert stack.to_canonical_json() == before
+
+
+def test_one_answer_sets_the_region_of_the_whole_stack(catalog: Catalog, tmp_path: Path) -> None:
+    text = "Resources: {A: {Type: AWS::S3::Bucket}, B: {Type: AWS::SQS::Queue}}\n"
+    (tmp_path / "t.yaml").write_text(text, encoding="utf-8")
+    stack = parse_stack(tmp_path, ParseOptions())
+    s = Scenario(name="s", variable_fills={"AWS::Region": "eu-west-3"})
+    graph, _ = apply_scenario(stack, s, catalog)
+    regions = {r.placement.region.value for r in graph.resources.values()}
+    assert regions == {"eu-west-3"}

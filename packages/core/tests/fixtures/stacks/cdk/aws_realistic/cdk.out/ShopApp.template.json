@@ -1,0 +1,500 @@
+{
+ "Resources": {
+  "ApiServer0DA497E49": {
+   "Type": "AWS::EC2::Instance",
+   "Properties": {
+    "AvailabilityZone": "ap-south-1a",
+    "BlockDeviceMappings": [
+     {
+      "DeviceName": "/dev/xvda",
+      "Ebs": {
+       "VolumeSize": 30,
+       "VolumeType": "gp3"
+      }
+     }
+    ],
+    "ImageId": "ami-0f58b397bc5c1f2e8",
+    "InstanceType": "m6i.large",
+    "SecurityGroupIds": [
+     {
+      "Fn::ImportValue": "ShopNetwork:ExportsOutputFnGetAttApiGroup5DDEA094GroupIdC3FEB7E7"
+     }
+    ],
+    "SubnetId": {
+     "Fn::ImportValue": "ShopNetwork:ExportsOutputRefVpcPrivateSubnet1Subnet317E065F3196C6DD"
+    },
+    "Tags": [
+     {
+      "Key": "Name",
+      "Value": "shop-api-0"
+     },
+     {
+      "Key": "role",
+      "Value": "api"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopApp/Api/Server0/Resource"
+   }
+  },
+  "ApiServer193CB31D7": {
+   "Type": "AWS::EC2::Instance",
+   "Properties": {
+    "AvailabilityZone": "ap-south-1b",
+    "BlockDeviceMappings": [
+     {
+      "DeviceName": "/dev/xvda",
+      "Ebs": {
+       "VolumeSize": 30,
+       "VolumeType": "gp3"
+      }
+     }
+    ],
+    "ImageId": "ami-0f58b397bc5c1f2e8",
+    "InstanceType": "m6i.large",
+    "SecurityGroupIds": [
+     {
+      "Fn::ImportValue": "ShopNetwork:ExportsOutputFnGetAttApiGroup5DDEA094GroupIdC3FEB7E7"
+     }
+    ],
+    "SubnetId": {
+     "Fn::ImportValue": "ShopNetwork:ExportsOutputRefVpcPrivateSubnet2SubnetECE215447A6A71ED"
+    },
+    "Tags": [
+     {
+      "Key": "Name",
+      "Value": "shop-api-1"
+     },
+     {
+      "Key": "role",
+      "Value": "api"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopApp/Api/Server1/Resource"
+   }
+  },
+  "ApiServer23B05CC6D": {
+   "Type": "AWS::EC2::Instance",
+   "Properties": {
+    "AvailabilityZone": "ap-south-1a",
+    "BlockDeviceMappings": [
+     {
+      "DeviceName": "/dev/xvda",
+      "Ebs": {
+       "VolumeSize": 30,
+       "VolumeType": "gp3"
+      }
+     }
+    ],
+    "ImageId": "ami-0f58b397bc5c1f2e8",
+    "InstanceType": "m6i.large",
+    "SecurityGroupIds": [
+     {
+      "Fn::ImportValue": "ShopNetwork:ExportsOutputFnGetAttApiGroup5DDEA094GroupIdC3FEB7E7"
+     }
+    ],
+    "SubnetId": {
+     "Fn::ImportValue": "ShopNetwork:ExportsOutputRefVpcPrivateSubnet1Subnet317E065F3196C6DD"
+    },
+    "Tags": [
+     {
+      "Key": "Name",
+      "Value": "shop-api-2"
+     },
+     {
+      "Key": "role",
+      "Value": "api"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopApp/Api/Server2/Resource"
+   }
+  },
+  "ApiServer36F4DE7F6": {
+   "Type": "AWS::EC2::Instance",
+   "Properties": {
+    "AvailabilityZone": "ap-south-1b",
+    "BlockDeviceMappings": [
+     {
+      "DeviceName": "/dev/xvda",
+      "Ebs": {
+       "VolumeSize": 30,
+       "VolumeType": "gp3"
+      }
+     }
+    ],
+    "ImageId": "ami-0f58b397bc5c1f2e8",
+    "InstanceType": "m6i.large",
+    "SecurityGroupIds": [
+     {
+      "Fn::ImportValue": "ShopNetwork:ExportsOutputFnGetAttApiGroup5DDEA094GroupIdC3FEB7E7"
+     }
+    ],
+    "SubnetId": {
+     "Fn::ImportValue": "ShopNetwork:ExportsOutputRefVpcPrivateSubnet2SubnetECE215447A6A71ED"
+    },
+    "Tags": [
+     {
+      "Key": "Name",
+      "Value": "shop-api-3"
+     },
+     {
+      "Key": "role",
+      "Value": "api"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopApp/Api/Server3/Resource"
+   }
+  },
+  "ApiLogsAFB78E03": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": "/shop/api",
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "role",
+      "Value": "api"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "ShopApp/Api/Logs/Resource"
+   }
+  },
+  "WorkerServer08D3823B8": {
+   "Type": "AWS::EC2::Instance",
+   "Properties": {
+    "AvailabilityZone": "ap-south-1a",
+    "BlockDeviceMappings": [
+     {
+      "DeviceName": "/dev/xvda",
+      "Ebs": {
+       "VolumeSize": 50,
+       "VolumeType": "gp3"
+      }
+     }
+    ],
+    "ImageId": "ami-0f58b397bc5c1f2e8",
+    "InstanceType": "c6i.large",
+    "SecurityGroupIds": [
+     {
+      "Fn::ImportValue": "ShopNetwork:ExportsOutputFnGetAttWorkerGroup44E2D291GroupId7195D9A9"
+     }
+    ],
+    "SubnetId": {
+     "Fn::ImportValue": "ShopNetwork:ExportsOutputRefVpcPrivateSubnet1Subnet317E065F3196C6DD"
+    },
+    "Tags": [
+     {
+      "Key": "Name",
+      "Value": "shop-worker-0"
+     },
+     {
+      "Key": "role",
+      "Value": "worker"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopApp/Worker/Server0/Resource"
+   }
+  },
+  "WorkerServer1688BF885": {
+   "Type": "AWS::EC2::Instance",
+   "Properties": {
+    "AvailabilityZone": "ap-south-1b",
+    "BlockDeviceMappings": [
+     {
+      "DeviceName": "/dev/xvda",
+      "Ebs": {
+       "VolumeSize": 50,
+       "VolumeType": "gp3"
+      }
+     }
+    ],
+    "ImageId": "ami-0f58b397bc5c1f2e8",
+    "InstanceType": "c6i.large",
+    "SecurityGroupIds": [
+     {
+      "Fn::ImportValue": "ShopNetwork:ExportsOutputFnGetAttWorkerGroup44E2D291GroupId7195D9A9"
+     }
+    ],
+    "SubnetId": {
+     "Fn::ImportValue": "ShopNetwork:ExportsOutputRefVpcPrivateSubnet2SubnetECE215447A6A71ED"
+    },
+    "Tags": [
+     {
+      "Key": "Name",
+      "Value": "shop-worker-1"
+     },
+     {
+      "Key": "role",
+      "Value": "worker"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopApp/Worker/Server1/Resource"
+   }
+  },
+  "WorkerLogs03801320": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": "/shop/worker",
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "role",
+      "Value": "worker"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "ShopApp/Worker/Logs/Resource"
+   }
+  },
+  "Edge1EA7871A": {
+   "Type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+   "Properties": {
+    "LoadBalancerAttributes": [
+     {
+      "Key": "deletion_protection.enabled",
+      "Value": "false"
+     }
+    ],
+    "Name": "shop-edge",
+    "Scheme": "internet-facing",
+    "SecurityGroups": [
+     {
+      "Fn::ImportValue": "ShopNetwork:ExportsOutputFnGetAttLoadBalancerGroupABE66C62GroupId65648DA3"
+     }
+    ],
+    "Subnets": [
+     {
+      "Fn::ImportValue": "ShopNetwork:ExportsOutputRefVpcPublicSubnet1Subnet41C36916FBD24340"
+     },
+     {
+      "Fn::ImportValue": "ShopNetwork:ExportsOutputRefVpcPublicSubnet2SubnetA87AD1AD45FF83C0"
+     }
+    ],
+    "Type": "application"
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopApp/Edge/Resource"
+   }
+  },
+  "EdgeHttpsApiGroupB9370F7A": {
+   "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+   "Properties": {
+    "HealthCheckPath": "/healthz",
+    "HealthCheckProtocol": "HTTP",
+    "Name": "shop-api",
+    "Port": 8000,
+    "Protocol": "HTTP",
+    "TargetGroupAttributes": [
+     {
+      "Key": "stickiness.enabled",
+      "Value": "false"
+     }
+    ],
+    "TargetType": "instance",
+    "Targets": [
+     {
+      "Id": {
+       "Ref": "ApiServer0DA497E49"
+      },
+      "Port": 8000
+     },
+     {
+      "Id": {
+       "Ref": "ApiServer193CB31D7"
+      },
+      "Port": 8000
+     },
+     {
+      "Id": {
+       "Ref": "ApiServer23B05CC6D"
+      },
+      "Port": 8000
+     },
+     {
+      "Id": {
+       "Ref": "ApiServer36F4DE7F6"
+      },
+      "Port": 8000
+     }
+    ],
+    "VpcId": {
+     "Fn::ImportValue": "ShopNetwork:ExportsOutputRefVpcB4AF89388C90F634"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopApp/Edge/Https/ApiGroup/Resource"
+   }
+  },
+  "EdgeHttpsA8CB8FE9": {
+   "Type": "AWS::ElasticLoadBalancingV2::Listener",
+   "Properties": {
+    "Certificates": [
+     {
+      "CertificateArn": "arn:aws:acm:ap-south-1:111122223333:certificate/0f1e2d3c-4b5a-6978-8091-a2b3c4d5e6f7"
+     }
+    ],
+    "DefaultActions": [
+     {
+      "TargetGroupArn": {
+       "Ref": "EdgeHttpsApiGroupB9370F7A"
+      },
+      "Type": "forward"
+     }
+    ],
+    "LoadBalancerArn": {
+     "Ref": "Edge1EA7871A"
+    },
+    "Port": 443,
+    "Protocol": "HTTPS"
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopApp/Edge/Https/Resource"
+   }
+  },
+  "CdnE7B299F6": {
+   "Type": "AWS::CloudFront::Distribution",
+   "Properties": {
+    "DistributionConfig": {
+     "Aliases": [
+      "shop.example.com"
+     ],
+     "CacheBehaviors": [
+      {
+       "AllowedMethods": [
+        "GET",
+        "HEAD"
+       ],
+       "CachePolicyId": "658327ea-f89d-4fab-a63d-7e88639e58f6",
+       "CachedMethods": [
+        "GET",
+        "HEAD"
+       ],
+       "Compress": true,
+       "PathPattern": "/media/*",
+       "TargetOriginId": "ShopAppCdnOrigin2B6D9D8E1",
+       "ViewerProtocolPolicy": "redirect-to-https"
+      }
+     ],
+     "DefaultCacheBehavior": {
+      "AllowedMethods": [
+       "GET",
+       "HEAD",
+       "OPTIONS",
+       "PUT",
+       "PATCH",
+       "POST",
+       "DELETE"
+      ],
+      "CachePolicyId": "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
+      "CachedMethods": [
+       "GET",
+       "HEAD"
+      ],
+      "Compress": true,
+      "TargetOriginId": "ShopAppCdnOrigin1F3E5A7C9",
+      "ViewerProtocolPolicy": "redirect-to-https"
+     },
+     "Enabled": true,
+     "HttpVersion": "http2",
+     "IPV6Enabled": true,
+     "Origins": [
+      {
+       "CustomOriginConfig": {
+        "OriginProtocolPolicy": "https-only",
+        "OriginSSLProtocols": [
+         "TLSv1.2"
+        ]
+       },
+       "DomainName": {
+        "Fn::GetAtt": [
+         "Edge1EA7871A",
+         "DNSName"
+        ]
+       },
+       "Id": "ShopAppCdnOrigin1F3E5A7C9"
+      },
+      {
+       "DomainName": {
+        "Fn::ImportValue": "ShopData:ExportsOutputFnGetAttUploads148685A0RegionalDomainNameB8B5A10B"
+       },
+       "Id": "ShopAppCdnOrigin2B6D9D8E1",
+       "S3OriginConfig": {
+        "OriginAccessIdentity": ""
+       }
+      }
+     ],
+     "PriceClass": "PriceClass_200",
+     "ViewerCertificate": {
+      "AcmCertificateArn": "arn:aws:acm:us-east-1:111122223333:certificate/9a8b7c6d-5e4f-3a2b-1c0d-e9f8a7b6c5d4",
+      "MinimumProtocolVersion": "TLSv1.2_2021",
+      "SslSupportMethod": "sni-only"
+     }
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopApp/Cdn/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/zPSM9QzUEwsL9ZNTsnWzclM0qsOLklMztYBCqWWFOdXVydn5mUWl9TqAABK5yz9MAAAAA=="
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopApp/CDKMetadata/Default"
+   }
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

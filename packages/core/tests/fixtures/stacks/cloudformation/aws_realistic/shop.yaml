@@ -1,0 +1,178 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::LanguageExtensions
+Description: >-
+  A shop's traffic route: CloudFront in front of a load balancer and the uploads bucket, API
+  servers, queue workers, a cache and a Multi-AZ database with a read replica.
+
+Parameters:
+  Name:
+    Type: String
+    Default: shop
+  AmiId:
+    Type: AWS::EC2::Image::Id
+    Default: ami-0f58b397bc5c1f2e8
+  ApiInstanceType:
+    Type: String
+    Default: m6i.large
+    AllowedValues: [m6i.large, m6i.xlarge]
+  WorkerInstanceType:
+    Type: String
+    Default: c6i.large
+  CertificateArn:
+    Type: String
+
+Mappings:
+  Slots:
+    "0": {Zone: 0}
+    "1": {Zone: 1}
+    "2": {Zone: 0}
+    "3": {Zone: 1}
+
+Resources:
+  Network:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./templates/network.yaml
+      Parameters:
+        Name: !Ref Name
+  Security:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub https://s3.${AWS::Region}.amazonaws.com/shop-templates/templates/security.yaml
+      Parameters:
+        Name: !Ref Name
+        VpcId: !GetAtt Network.Outputs.VpcId
+  Data:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: templates/data.yaml
+      Parameters:
+        Name: !Ref Name
+        Subnets: !Join [",", [!GetAtt Network.Outputs.PrivateSubnetA, !GetAtt Network.Outputs.PrivateSubnetB]]
+        CacheGroup: !GetAtt Security.Outputs.CacheGroup
+        DatabaseGroup: !GetAtt Security.Outputs.DatabaseGroup
+
+  # API servers behind the load balancer. Even instances run in zone a, odd ones in zone b.
+  Fn::ForEach::ApiInstances:
+    - Index
+    - ["0", "1", "2", "3"]
+    - ApiInstance${Index}:
+        Type: AWS::EC2::Instance
+        Properties:
+          ImageId: !Ref AmiId
+          InstanceType: !Ref ApiInstanceType
+          SubnetId: !Select
+            - !FindInMap [Slots, !Ref Index, Zone]
+            - - !GetAtt Network.Outputs.PrivateSubnetA
+              - !GetAtt Network.Outputs.PrivateSubnetB
+          SecurityGroupIds: [!GetAtt Security.Outputs.ApiGroup]
+          BlockDeviceMappings:
+            - {DeviceName: /dev/xvda, Ebs: {VolumeType: gp3, VolumeSize: 30}}
+          Tags:
+            - {Key: Name, Value: !Sub "${Name}-api-${Index}"}
+            - {Key: role, Value: api}
+  # Queue workers that make thumbnails and handle order events.
+  Fn::ForEach::WorkerInstances:
+    - Index
+    - ["0", "1"]
+    - WorkerInstance${Index}:
+        Type: AWS::EC2::Instance
+        Properties:
+          ImageId: !Ref AmiId
+          InstanceType: !Ref WorkerInstanceType
+          SubnetId: !Select
+            - !FindInMap [Slots, !Ref Index, Zone]
+            - - !GetAtt Network.Outputs.PrivateSubnetA
+              - !GetAtt Network.Outputs.PrivateSubnetB
+          SecurityGroupIds: [!GetAtt Security.Outputs.WorkerGroup]
+          BlockDeviceMappings:
+            - {DeviceName: /dev/xvda, Ebs: {VolumeType: gp3, VolumeSize: 50}}
+          Tags:
+            - {Key: Name, Value: !Sub "${Name}-worker-${Index}"}
+            - {Key: role, Value: worker}
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /${Name}/api
+      RetentionInDays: 30
+      Tags: [{Key: role, Value: api}]
+  WorkerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /${Name}/worker
+      RetentionInDays: 30
+      Tags: [{Key: role, Value: worker}]
+
+  EdgeLoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Name: !Sub ${Name}-edge
+      Type: application
+      Scheme: internet-facing
+      Subnets:
+        - !GetAtt Network.Outputs.PublicSubnetA
+        - !GetAtt Network.Outputs.PublicSubnetB
+      SecurityGroups: [!GetAtt Security.Outputs.LoadBalancerGroup]
+  ApiTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: !Sub ${Name}-api
+      Port: 8000
+      Protocol: HTTP
+      VpcId: !GetAtt Network.Outputs.VpcId
+      HealthCheckPath: /healthz
+      HealthCheckProtocol: HTTP
+      Targets:
+        - Id: !Ref ApiInstance0
+        - Id: !Ref ApiInstance1
+        - Id: !Ref ApiInstance2
+        - Id: !Ref ApiInstance3
+  HttpsListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref EdgeLoadBalancer
+      Port: 443
+      Protocol: HTTPS
+      Certificates: [{CertificateArn: !Ref CertificateArn}]
+      DefaultActions:
+        - {Type: forward, TargetGroupArn: !Ref ApiTargetGroup}
+
+  # /media/* comes from the uploads bucket, every other path from the load balancer, uncached.
+  Cdn:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        PriceClass: PriceClass_200
+        Aliases: [shop.example.com]
+        Origins:
+          - Id: api
+            DomainName: !GetAtt EdgeLoadBalancer.DNSName
+            CustomOriginConfig:
+              HTTPPort: 80
+              HTTPSPort: 443
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+          - Id: media
+            DomainName: !GetAtt Data.Outputs.UploadsDomain
+        DefaultCacheBehavior:
+          TargetOriginId: api
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+          CachedMethods: [GET, HEAD]
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+        CacheBehaviors:
+          - PathPattern: /media/*
+            TargetOriginId: media
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            CachedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+        ViewerCertificate:
+          AcmCertificateArn: arn:aws:acm:us-east-1:111122223333:certificate/9a8b7c6d-5e4f-3a2b-1c0d-e9f8a7b6c5d4
+          SslSupportMethod: sni-only
+
+Outputs:
+  Address:
+    Value: !GetAtt Cdn.DomainName

@@ -1,0 +1,166 @@
+{
+ "version": "48.0.0",
+ "artifacts": {
+  "TestStack.assets": {
+   "type": "cdk:asset-manifest",
+   "properties": {
+    "file": "TestStack.assets.json",
+    "requiresBootstrapStackVersion": 6,
+    "bootstrapStackVersionSsmParameter": "/cdk-bootstrap/hnb659fds/version"
+   }
+  },
+  "TestStack": {
+   "type": "aws:cloudformation:stack",
+   "environment": "aws://111122223333/ap-south-1",
+   "properties": {
+    "templateFile": "TestStack.template.json",
+    "terminationProtection": false,
+    "validateOnSynth": false,
+    "stackTemplateAssetObjectUrl": "s3://cdk-hnb659fds-assets-111122223333-ap-south-1/4fc70dfb8d3869bb553d6703aa4aaf54139c5e9f35287c182b8946762ed866ee.json",
+    "requiresBootstrapStackVersion": 6,
+    "additionalDependencies": [
+     "TestStack.assets"
+    ],
+    "stackName": "TestStack"
+   },
+   "dependencies": [
+    "TestStack.assets"
+   ],
+   "metadata": {
+    "/TestStack/Vpc": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "Vpc1F0867E2"
+     }
+    ],
+    "/TestStack/Subnets/PublicA": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "SubnetsPublicAA1E9C8EE"
+     }
+    ],
+    "/TestStack/Subnets/PublicB": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "SubnetsPublicB9F71CBEF"
+     }
+    ],
+    "/TestStack/Subnets/PrivateA": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "SubnetsPrivateA11E60BC5"
+     }
+    ],
+    "/TestStack/Subnets/PrivateB": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "SubnetsPrivateB241B5B8D"
+     }
+    ],
+    "/TestStack/InternetGateway": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "InternetGatewayAE0CF117"
+     }
+    ],
+    "/TestStack/GatewayAttachment": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "GatewayAttachmentBF1D5802"
+     }
+    ],
+    "/TestStack/Nat/Address": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "NatAddressE15D6D4F"
+     }
+    ],
+    "/TestStack/Nat/Gateway": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "NatGateway713556A3"
+     }
+    ],
+    "/TestStack/EdgeGroup/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "EdgeGroupBC29E7C3"
+     }
+    ],
+    "/TestStack/ApiGroup/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "ApiGroup66F7098B"
+     }
+    ],
+    "/TestStack/Api/Server0/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "ApiServer0EC1E1CD9"
+     }
+    ],
+    "/TestStack/Api/Server1/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "ApiServer14759EAD6"
+     }
+    ],
+    "/TestStack/Api/Server2/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "ApiServer2629D1DD2"
+     }
+    ],
+    "/TestStack/Edge/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "EdgeD9876574"
+     }
+    ],
+    "/TestStack/Edge/ApiTargets": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "EdgeApiTargetsB7AA1465"
+     }
+    ],
+    "/TestStack/Database/SubnetGroup/Default": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "DatabaseSubnetGroupDefaultABCE0AC4"
+     }
+    ],
+    "/TestStack/Database/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "Database1EBED910"
+     }
+    ],
+    "/TestStack/Cache": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "Cache6A6B3E48"
+     }
+    ],
+    "/TestStack/Uploads/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "Uploads096148CB"
+     }
+    ],
+    "/TestStack/ApiLogs/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "ApiLogsD67EB653"
+     }
+    ]
+   },
+   "displayName": "TestStack"
+  },
+  "Tree": {
+   "type": "cdk:tree",
+   "properties": {
+    "file": "tree.json"
+   }
+  }
+ }
+}

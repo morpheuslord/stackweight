@@ -10,6 +10,9 @@ Addressing rule for stacks with more than one root:
   ``cloudformation.``). With several roots of one framework, the root's path and a colon
   follow that prefix (``ansible.deploy/aws:site.create_vpc.aws_vpc``).
 
+- A framework whose roots may refer to each other (CloudFormation stacks that import each
+  other's exports) is parsed in one go, with the same addresses.
+
 So addresses never collide, whatever mix of roots a stack holds. Edges and unknown records
 are renamed the same way.
 
@@ -44,7 +47,7 @@ from stackweight.models.parsed_stack import (
 )
 from stackweight.models.resource import Resource
 from stackweight.parsers.ansible.parser import AnsibleParser
-from stackweight.parsers.base import ParseOptions, RootParse, RootParser
+from stackweight.parsers.base import GroupParser, ParseOptions, RootParse, RootParser
 from stackweight.parsers.errors import StackNotFound
 from stackweight.parsers.terraform.parser import TerraformParser
 from stackweight.version import __version__
@@ -52,7 +55,10 @@ from stackweight.version import __version__
 ANSIBLE_PREFIX = "ansible."
 """Every Ansible address starts with this."""
 
-FRAMEWORK_PARSERS: Final[Mapping[Framework, str]] = {}
+FRAMEWORK_PARSERS: Final[Mapping[Framework, str]] = {
+    "cloudformation": "stackweight.parsers.cloudformation.parser:CloudFormationParser",
+    "cdk": "stackweight.parsers.cloudformation.cdk:CdkParser",
+}
 """Where the parser class of each framework besides Terraform and Ansible is, as
 ``module:Class``. A module is imported when a stack first needs it."""
 
@@ -157,7 +163,8 @@ class StackParser:
         parts.extend(self._ansible_parts(base, inventory, options, warnings))
         for framework, roots in inventory.roots.items():
             if framework not in ("terraform", "ansible"):
-                parts.extend(self._framework_parts(framework, base, roots, options))
+                own = _framework_options(base, roots, options, allow_external_var_files, warnings)
+                parts.extend(self._framework_parts(framework, base, roots, own))
         return _merge(inventory, parts, warnings, created_at)
 
     def _ansible_parts(
@@ -192,10 +199,17 @@ class StackParser:
             module, _, name = FRAMEWORK_PARSERS[framework].partition(":")
             parser = getattr(importlib.import_module(module), name)(clock=self.clock)
             self._parsers[framework] = parser
-        for root in roots:
+        prefixes = [
+            f"{framework}." if len(roots) == 1 else f"{framework}.{root.as_posix()}:"
+            for root in roots
+        ]
+        if isinstance(parser, GroupParser):
+            named = [(base / root, prefix) for root, prefix in zip(roots, prefixes, strict=True)]
+            yield parser.parse_roots(named, base, options)
+            return
+        for root, prefix in zip(roots, prefixes, strict=True):
             part = parser.parse_root_with_files(base / root, base, options)
-            infix = f"{framework}." if len(roots) == 1 else f"{framework}.{root.as_posix()}:"
-            yield RootParse(_rename(part.stack, _prefixer(infix)), part.files_parsed)
+            yield RootParse(_rename(part.stack, _prefixer(prefix)), part.files_parsed)
 
 
 def _known_frameworks() -> str:
@@ -272,6 +286,42 @@ def _terraform_options(
             )
         else:
             kept.append(resolved)
+    return options.model_copy(update={"var_files": kept})
+
+
+def _framework_options(
+    base: Path,
+    roots: list[Path],
+    options: ParseOptions,
+    allow_external: bool,
+    warnings: list[StackWarning],
+) -> ParseOptions:
+    """Keep the variable files the other frameworks may read, looked up from any root.
+
+    Terraform's own files (``.tfvars``) are left to Terraform.
+    """
+    folders = [d if (d := base / r).is_dir() else d.parent for r in roots]
+    kept: list[Path] = []
+    for given in options.var_files:
+        if given.name.endswith((".tfvars", ".tfvars.json")):
+            continue
+        if given.is_absolute():
+            found = [given.resolve()]
+        else:
+            found = [(f / given).resolve() for f in dict.fromkeys([*folders, base])]
+        inside = [
+            f for f in found if f.is_relative_to(base) or (given.is_absolute() and allow_external)
+        ]
+        existing = next((f for f in inside if f.is_file()), None)
+        if existing is not None:
+            kept.append(existing)
+            continue
+        code, what = (
+            ("var_file_missing", "was not found")
+            if inside
+            else ("var_file_outside_stack", "is outside the stack; not used")
+        )
+        warnings.append(StackWarning(code=code, message=f"variable file {given.as_posix()} {what}"))
     return options.model_copy(update={"var_files": kept})
 
 

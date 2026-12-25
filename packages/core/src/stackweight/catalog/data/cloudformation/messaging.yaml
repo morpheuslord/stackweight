@@ -1,0 +1,159 @@
+# Amazon SQS, SNS, Kinesis, Firehose, MSK, Amazon MQ and SES.
+format: cloudformation
+provider: aws
+docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-template-resource-type-ref.html
+rest: true
+types:
+  AWS::SQS::Queue:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sqs-queue.html
+    type: aws_sqs_queue
+    name_from: [QueueName]
+    attributes:
+      name: QueueName
+      fifo_queue: {from: FifoQueue, as: bool}
+      visibility_timeout_seconds: {from: VisibilityTimeout, as: number}
+      message_retention_seconds: {from: MessageRetentionPeriod, as: number}
+      receive_wait_time_seconds: {from: ReceiveMessageWaitTimeSeconds, as: number}
+      delay_seconds: {from: DelaySeconds, as: number}
+      kms_master_key_id: KmsMasterKeyId
+      redrive_policy: {from: RedrivePolicy, as: json}
+      tags: {tags: Tags}
+  AWS::SQS::QueuePolicy:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sqs-queuepolicy.html
+    type: aws_sqs_queue_policy
+    attributes: {queue_url: Queues, policy: {from: PolicyDocument, as: json}}
+  AWS::SQS::QueueInlinePolicy:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sqs-queueinlinepolicy.html
+    type: aws_sqs_queue_policy
+    attributes: {queue_url: Queue, policy: {from: PolicyDocument, as: json}}
+  AWS::SNS::Topic:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sns-topic.html
+    type: aws_sns_topic
+    name_from: [TopicName]
+    attributes:
+      name: TopicName
+      fifo_topic: {from: FifoTopic, as: bool}
+      kms_master_key_id: KmsMasterKeyId
+      tags: {tags: Tags}
+    children:
+      - type: aws_sns_topic_subscription
+        each: Subscription
+        link: topic_arn
+        attributes: {endpoint: Endpoint, protocol: Protocol}
+  AWS::SNS::Subscription:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sns-subscription.html
+    type: aws_sns_topic_subscription
+    attributes: {topic_arn: TopicArn, endpoint: Endpoint, protocol: Protocol}
+  AWS::Kinesis::Stream:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-kinesis-stream.html
+    type: aws_kinesis_stream
+    name_from: [Name]
+    attributes:
+      name: Name
+      shard_count: {from: ShardCount, as: number}
+      stream_mode_details: {object: {stream_mode: StreamModeDetails.StreamMode}}
+      retention_period: {from: RetentionPeriodHours, as: number}
+      tags: {tags: Tags}
+  AWS::Kinesis::StreamConsumer:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-kinesis-streamconsumer.html
+    type: aws_kinesis_stream_consumer
+    attributes: {name: ConsumerName, stream_arn: StreamARN}
+  AWS::KinesisFirehose::DeliveryStream:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-kinesisfirehose-deliverystream.html
+    type: aws_kinesis_firehose_delivery_stream
+    name_from: [DeliveryStreamName]
+    attributes:
+      name: DeliveryStreamName
+      destination: {hook: firehose_destination, reads: [ExtendedS3DestinationConfiguration, S3DestinationConfiguration, RedshiftDestinationConfiguration, AmazonopensearchserviceDestinationConfiguration, SplunkDestinationConfiguration, HttpEndpointDestinationConfiguration, SnowflakeDestinationConfiguration, IcebergDestinationConfiguration]}
+      kinesis_source_configuration:
+        object:
+          kinesis_stream_arn: KinesisStreamSourceConfiguration.KinesisStreamARN
+          role_arn: KinesisStreamSourceConfiguration.RoleARN
+      extended_s3_configuration:
+        object:
+          bucket_arn: [ExtendedS3DestinationConfiguration.BucketARN, S3DestinationConfiguration.BucketARN]
+          role_arn: [ExtendedS3DestinationConfiguration.RoleARN, S3DestinationConfiguration.RoleARN]
+          compression_format: [ExtendedS3DestinationConfiguration.CompressionFormat, S3DestinationConfiguration.CompressionFormat]
+          data_format_conversion_configuration: {hook: format_conversion, reads: [ExtendedS3DestinationConfiguration.DataFormatConversionConfiguration.Enabled]}
+          dynamic_partitioning_configuration: {hook: dynamic_partitioning, reads: [ExtendedS3DestinationConfiguration.DynamicPartitioningConfiguration.Enabled]}
+      tags: {tags: Tags}
+  AWS::MSK::Cluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-msk-cluster.html
+    type: aws_msk_cluster
+    name_from: [ClusterName]
+    attributes:
+      cluster_name: ClusterName
+      kafka_version: KafkaVersion
+      number_of_broker_nodes: {from: NumberOfBrokerNodes, as: number}
+      storage_mode: StorageMode
+      broker_node_group_info:
+        object:
+          instance_type: BrokerNodeGroupInfo.InstanceType
+          client_subnets: BrokerNodeGroupInfo.ClientSubnets
+          security_groups: BrokerNodeGroupInfo.SecurityGroups
+          storage_info:
+            object:
+              ebs_storage_info:
+                object:
+                  volume_size: {from: BrokerNodeGroupInfo.StorageInfo.EBSStorageInfo.VolumeSize, as: number}
+      tags: Tags
+    placement: {subnet: [BrokerNodeGroupInfo.ClientSubnets]}
+  AWS::MSK::ServerlessCluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-msk-serverlesscluster.html
+    type: aws_msk_serverless_cluster
+    name_from: [ClusterName]
+    attributes:
+      cluster_name: ClusterName
+      vpc_config: {each: VpcConfigs, object: {subnet_ids: SubnetIds, security_group_ids: SecurityGroups}}
+  AWS::MSK::Replicator:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-msk-replicator.html
+    type: aws_msk_replicator
+    name_from: [ReplicatorName]
+  AWS::KafkaConnect::Connector:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-kafkaconnect-connector.html
+    type: aws_mskconnect_connector
+    name_from: [ConnectorName]
+    attributes: {name: ConnectorName}
+  AWS::AmazonMQ::Broker:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-amazonmq-broker.html
+    type: aws_mq_broker
+    name_from: [BrokerName]
+    attributes:
+      broker_name: BrokerName
+      engine_type: EngineType
+      engine_version: {from: EngineVersion, as: text}
+      host_instance_type: HostInstanceType
+      deployment_mode: DeploymentMode
+      storage_type: StorageType
+      publicly_accessible: {from: PubliclyAccessible, as: bool}
+      subnet_ids: SubnetIds
+      security_groups: SecurityGroups
+      tags: {tags: Tags}
+    placement: {subnet: [SubnetIds]}
+  AWS::SES::EmailIdentity:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ses-emailidentity.html
+    type: aws_sesv2_email_identity
+    name_from: [EmailIdentity]
+    attributes: {email_identity: EmailIdentity}
+  AWS::SES::ConfigurationSet:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ses-configurationset.html
+    type: aws_sesv2_configuration_set
+    name_from: [Name]
+    attributes: {configuration_set_name: Name}
+free:
+  - AWS::AmazonMQ::Configuration
+  - AWS::AmazonMQ::ConfigurationAssociation
+  - AWS::Kinesis::ResourcePolicy
+  - AWS::KafkaConnect::CustomPlugin
+  - AWS::KafkaConnect::WorkerConfiguration
+  - AWS::MSK::BatchScramSecret
+  - AWS::MSK::ClusterPolicy
+  - AWS::MSK::Configuration
+  - AWS::MSK::VpcConnection
+  - AWS::SES::ConfigurationSetEventDestination
+  - AWS::SES::ReceiptFilter
+  - AWS::SES::ReceiptRule
+  - AWS::SES::ReceiptRuleSet
+  - AWS::SES::Template
+  - AWS::SNS::TopicInlinePolicy
+  - AWS::SNS::TopicPolicy

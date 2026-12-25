@@ -1,0 +1,617 @@
+{
+ "Resources": {
+  "VpcB4AF8938": {
+   "Type": "AWS::EC2::VPC",
+   "Properties": {
+    "CidrBlock": "10.40.0.0/16",
+    "EnableDnsHostnames": true,
+    "EnableDnsSupport": true,
+    "InstanceTenancy": "default",
+    "Tags": [
+     {
+      "Key": "Name",
+      "Value": "shop-vpc"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/Vpc/Resource"
+   }
+  },
+  "VpcPublicSubnet1Subnet41C36916": {
+   "Type": "AWS::EC2::Subnet",
+   "Properties": {
+    "AvailabilityZone": "ap-south-1a",
+    "CidrBlock": "10.40.0.0/24",
+    "MapPublicIpOnLaunch": true,
+    "Tags": [
+     {
+      "Key": "aws-cdk:subnet-name",
+      "Value": "PublicSubnet"
+     },
+     {
+      "Key": "aws-cdk:subnet-type",
+      "Value": "Public"
+     },
+     {
+      "Key": "Name",
+      "Value": "shop-public-a"
+     }
+    ],
+    "VpcId": {
+     "Ref": "VpcB4AF8938"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/Vpc/PublicSubnet1/Subnet"
+   }
+  },
+  "VpcPublicSubnet2SubnetA87AD1AD": {
+   "Type": "AWS::EC2::Subnet",
+   "Properties": {
+    "AvailabilityZone": "ap-south-1b",
+    "CidrBlock": "10.40.1.0/24",
+    "MapPublicIpOnLaunch": true,
+    "Tags": [
+     {
+      "Key": "aws-cdk:subnet-name",
+      "Value": "PublicSubnet"
+     },
+     {
+      "Key": "aws-cdk:subnet-type",
+      "Value": "Public"
+     },
+     {
+      "Key": "Name",
+      "Value": "shop-public-b"
+     }
+    ],
+    "VpcId": {
+     "Ref": "VpcB4AF8938"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/Vpc/PublicSubnet2/Subnet"
+   }
+  },
+  "VpcPrivateSubnet1Subnet317E065F": {
+   "Type": "AWS::EC2::Subnet",
+   "Properties": {
+    "AvailabilityZone": "ap-south-1a",
+    "CidrBlock": "10.40.10.0/24",
+    "Tags": [
+     {
+      "Key": "aws-cdk:subnet-name",
+      "Value": "PrivateSubnet"
+     },
+     {
+      "Key": "aws-cdk:subnet-type",
+      "Value": "Private"
+     },
+     {
+      "Key": "Name",
+      "Value": "shop-private-a"
+     }
+    ],
+    "VpcId": {
+     "Ref": "VpcB4AF8938"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/Vpc/PrivateSubnet1/Subnet"
+   }
+  },
+  "VpcPrivateSubnet2SubnetECE21544": {
+   "Type": "AWS::EC2::Subnet",
+   "Properties": {
+    "AvailabilityZone": "ap-south-1b",
+    "CidrBlock": "10.40.11.0/24",
+    "Tags": [
+     {
+      "Key": "aws-cdk:subnet-name",
+      "Value": "PrivateSubnet"
+     },
+     {
+      "Key": "aws-cdk:subnet-type",
+      "Value": "Private"
+     },
+     {
+      "Key": "Name",
+      "Value": "shop-private-b"
+     }
+    ],
+    "VpcId": {
+     "Ref": "VpcB4AF8938"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/Vpc/PrivateSubnet2/Subnet"
+   }
+  },
+  "VpcIGWC4476DCC": {
+   "Type": "AWS::EC2::InternetGateway",
+   "Properties": {
+    "Tags": [
+     {
+      "Key": "Name",
+      "Value": "shop-igw"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/Vpc/IGW"
+   }
+  },
+  "VpcVPCGW774765FF": {
+   "Type": "AWS::EC2::VPCGatewayAttachment",
+   "Properties": {
+    "InternetGatewayId": {
+     "Ref": "VpcIGWC4476DCC"
+    },
+    "VpcId": {
+     "Ref": "VpcB4AF8938"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/Vpc/VPCGW"
+   }
+  },
+  "VpcPublicSubnet1EIP4FA2E66E": {
+   "Type": "AWS::EC2::EIP",
+   "Properties": {
+    "Domain": "vpc"
+   },
+   "DependsOn": [
+    "VpcVPCGW774765FF"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/Vpc/PublicSubnet1/EIP"
+   }
+  },
+  "VpcPublicSubnet1NATGateway7F982886": {
+   "Type": "AWS::EC2::NatGateway",
+   "Properties": {
+    "AllocationId": {
+     "Fn::GetAtt": [
+      "VpcPublicSubnet1EIP4FA2E66E",
+      "AllocationId"
+     ]
+    },
+    "SubnetId": {
+     "Ref": "VpcPublicSubnet1Subnet41C36916"
+    },
+    "Tags": [
+     {
+      "Key": "Name",
+      "Value": "shop-nat"
+     }
+    ]
+   },
+   "DependsOn": [
+    "VpcVPCGW774765FF"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/Vpc/PublicSubnet1/NATGateway"
+   }
+  },
+  "VpcPublicRouteTable38F18B3C": {
+   "Type": "AWS::EC2::RouteTable",
+   "Properties": {
+    "Tags": [
+     {
+      "Key": "Name",
+      "Value": "shop-public"
+     }
+    ],
+    "VpcId": {
+     "Ref": "VpcB4AF8938"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/Vpc/PublicRouteTable"
+   }
+  },
+  "VpcPublicDefaultRoute687D6982": {
+   "Type": "AWS::EC2::Route",
+   "Properties": {
+    "DestinationCidrBlock": "0.0.0.0/0",
+    "GatewayId": {
+     "Ref": "VpcIGWC4476DCC"
+    },
+    "RouteTableId": {
+     "Ref": "VpcPublicRouteTable38F18B3C"
+    }
+   },
+   "DependsOn": [
+    "VpcVPCGW774765FF"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/Vpc/PublicDefaultRoute"
+   }
+  },
+  "VpcPublicSubnet1RouteTableAssociation994B7CFB": {
+   "Type": "AWS::EC2::SubnetRouteTableAssociation",
+   "Properties": {
+    "RouteTableId": {
+     "Ref": "VpcPublicRouteTable38F18B3C"
+    },
+    "SubnetId": {
+     "Ref": "VpcPublicSubnet1Subnet41C36916"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/Vpc/PublicSubnet1/RouteTableAssociation"
+   }
+  },
+  "VpcPublicSubnet2RouteTableAssociationE766AB61": {
+   "Type": "AWS::EC2::SubnetRouteTableAssociation",
+   "Properties": {
+    "RouteTableId": {
+     "Ref": "VpcPublicRouteTable38F18B3C"
+    },
+    "SubnetId": {
+     "Ref": "VpcPublicSubnet2SubnetA87AD1AD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/Vpc/PublicSubnet2/RouteTableAssociation"
+   }
+  },
+  "VpcPrivateRouteTableC5216BEF": {
+   "Type": "AWS::EC2::RouteTable",
+   "Properties": {
+    "Tags": [
+     {
+      "Key": "Name",
+      "Value": "shop-private"
+     }
+    ],
+    "VpcId": {
+     "Ref": "VpcB4AF8938"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/Vpc/PrivateRouteTable"
+   }
+  },
+  "VpcPrivateDefaultRoute63BA8B23": {
+   "Type": "AWS::EC2::Route",
+   "Properties": {
+    "DestinationCidrBlock": "0.0.0.0/0",
+    "NatGatewayId": {
+     "Ref": "VpcPublicSubnet1NATGateway7F982886"
+    },
+    "RouteTableId": {
+     "Ref": "VpcPrivateRouteTableC5216BEF"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/Vpc/PrivateDefaultRoute"
+   }
+  },
+  "VpcPrivateSubnet1RouteTableAssociationA599A08E": {
+   "Type": "AWS::EC2::SubnetRouteTableAssociation",
+   "Properties": {
+    "RouteTableId": {
+     "Ref": "VpcPrivateRouteTableC5216BEF"
+    },
+    "SubnetId": {
+     "Ref": "VpcPrivateSubnet1Subnet317E065F"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/Vpc/PrivateSubnet1/RouteTableAssociation"
+   }
+  },
+  "VpcPrivateSubnet2RouteTableAssociationB87118E8": {
+   "Type": "AWS::EC2::SubnetRouteTableAssociation",
+   "Properties": {
+    "RouteTableId": {
+     "Ref": "VpcPrivateRouteTableC5216BEF"
+    },
+    "SubnetId": {
+     "Ref": "VpcPrivateSubnet2SubnetECE21544"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/Vpc/PrivateSubnet2/RouteTableAssociation"
+   }
+  },
+  "LoadBalancerGroupABE66C62": {
+   "Type": "AWS::EC2::SecurityGroup",
+   "Properties": {
+    "GroupDescription": "Viewers to the load balancer",
+    "GroupName": "shop-alb",
+    "SecurityGroupEgress": [
+     {
+      "CidrIp": "0.0.0.0/0",
+      "Description": "Allow all outbound traffic by default",
+      "IpProtocol": "-1"
+     }
+    ],
+    "SecurityGroupIngress": [
+     {
+      "CidrIp": "0.0.0.0/0",
+      "Description": "from 0.0.0.0/0:443",
+      "FromPort": 443,
+      "IpProtocol": "tcp",
+      "ToPort": 443
+     }
+    ],
+    "VpcId": {
+     "Ref": "VpcB4AF8938"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/LoadBalancerGroup/Resource"
+   }
+  },
+  "ApiGroup5DDEA094": {
+   "Type": "AWS::EC2::SecurityGroup",
+   "Properties": {
+    "GroupDescription": "The load balancer to the API",
+    "GroupName": "shop-api",
+    "SecurityGroupEgress": [
+     {
+      "CidrIp": "0.0.0.0/0",
+      "Description": "Allow all outbound traffic by default",
+      "IpProtocol": "-1"
+     }
+    ],
+    "SecurityGroupIngress": [
+     {
+      "FromPort": 8000,
+      "IpProtocol": "tcp",
+      "SourceSecurityGroupId": {
+       "Fn::GetAtt": [
+        "LoadBalancerGroupABE66C62",
+        "GroupId"
+       ]
+      },
+      "ToPort": 8000
+     }
+    ],
+    "VpcId": {
+     "Ref": "VpcB4AF8938"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/ApiGroup/Resource"
+   }
+  },
+  "WorkerGroup44E2D291": {
+   "Type": "AWS::EC2::SecurityGroup",
+   "Properties": {
+    "GroupDescription": "Workers take no connections",
+    "GroupName": "shop-worker",
+    "SecurityGroupEgress": [
+     {
+      "CidrIp": "0.0.0.0/0",
+      "Description": "Allow all outbound traffic by default",
+      "IpProtocol": "-1"
+     }
+    ],
+    "VpcId": {
+     "Ref": "VpcB4AF8938"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/WorkerGroup/Resource"
+   }
+  },
+  "CacheGroup2132AB31": {
+   "Type": "AWS::EC2::SecurityGroup",
+   "Properties": {
+    "GroupDescription": "The API and the workers to the cache",
+    "GroupName": "shop-cache",
+    "SecurityGroupIngress": [
+     {
+      "FromPort": 6379,
+      "IpProtocol": "tcp",
+      "SourceSecurityGroupId": {
+       "Fn::GetAtt": [
+        "ApiGroup5DDEA094",
+        "GroupId"
+       ]
+      },
+      "ToPort": 6379
+     },
+     {
+      "FromPort": 6379,
+      "IpProtocol": "tcp",
+      "SourceSecurityGroupId": {
+       "Fn::GetAtt": [
+        "WorkerGroup44E2D291",
+        "GroupId"
+       ]
+      },
+      "ToPort": 6379
+     }
+    ],
+    "VpcId": {
+     "Ref": "VpcB4AF8938"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/CacheGroup/Resource"
+   }
+  },
+  "DatabaseGroup297B5206": {
+   "Type": "AWS::EC2::SecurityGroup",
+   "Properties": {
+    "GroupDescription": "The API and the workers to the database",
+    "GroupName": "shop-db",
+    "SecurityGroupIngress": [
+     {
+      "FromPort": 5432,
+      "IpProtocol": "tcp",
+      "SourceSecurityGroupId": {
+       "Fn::GetAtt": [
+        "ApiGroup5DDEA094",
+        "GroupId"
+       ]
+      },
+      "ToPort": 5432
+     },
+     {
+      "FromPort": 5432,
+      "IpProtocol": "tcp",
+      "SourceSecurityGroupId": {
+       "Fn::GetAtt": [
+        "WorkerGroup44E2D291",
+        "GroupId"
+       ]
+      },
+      "ToPort": 5432
+     }
+    ],
+    "VpcId": {
+     "Ref": "VpcB4AF8938"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/DatabaseGroup/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/zPSM9QzUEwsL9ZNTsnWzclM0qsOLklMztYBCqWWFOdXVydn5mUWl9TqAABK5yz9MAAAAA=="
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopNetwork/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "ExportsOutputRefVpcPrivateSubnet1Subnet317E065F3196C6DD": {
+   "Value": {
+    "Ref": "VpcPrivateSubnet1Subnet317E065F"
+   },
+   "Export": {
+    "Name": "ShopNetwork:ExportsOutputRefVpcPrivateSubnet1Subnet317E065F3196C6DD"
+   }
+  },
+  "ExportsOutputRefVpcPrivateSubnet2SubnetECE215447A6A71ED": {
+   "Value": {
+    "Ref": "VpcPrivateSubnet2SubnetECE21544"
+   },
+   "Export": {
+    "Name": "ShopNetwork:ExportsOutputRefVpcPrivateSubnet2SubnetECE215447A6A71ED"
+   }
+  },
+  "ExportsOutputFnGetAttDatabaseGroup297B5206GroupIdBC00D776": {
+   "Value": {
+    "Fn::GetAtt": [
+     "DatabaseGroup297B5206",
+     "GroupId"
+    ]
+   },
+   "Export": {
+    "Name": "ShopNetwork:ExportsOutputFnGetAttDatabaseGroup297B5206GroupIdBC00D776"
+   }
+  },
+  "ExportsOutputFnGetAttCacheGroup2132AB31GroupId901D5211": {
+   "Value": {
+    "Fn::GetAtt": [
+     "CacheGroup2132AB31",
+     "GroupId"
+    ]
+   },
+   "Export": {
+    "Name": "ShopNetwork:ExportsOutputFnGetAttCacheGroup2132AB31GroupId901D5211"
+   }
+  },
+  "ExportsOutputFnGetAttApiGroup5DDEA094GroupIdC3FEB7E7": {
+   "Value": {
+    "Fn::GetAtt": [
+     "ApiGroup5DDEA094",
+     "GroupId"
+    ]
+   },
+   "Export": {
+    "Name": "ShopNetwork:ExportsOutputFnGetAttApiGroup5DDEA094GroupIdC3FEB7E7"
+   }
+  },
+  "ExportsOutputFnGetAttWorkerGroup44E2D291GroupId7195D9A9": {
+   "Value": {
+    "Fn::GetAtt": [
+     "WorkerGroup44E2D291",
+     "GroupId"
+    ]
+   },
+   "Export": {
+    "Name": "ShopNetwork:ExportsOutputFnGetAttWorkerGroup44E2D291GroupId7195D9A9"
+   }
+  },
+  "ExportsOutputFnGetAttLoadBalancerGroupABE66C62GroupId65648DA3": {
+   "Value": {
+    "Fn::GetAtt": [
+     "LoadBalancerGroupABE66C62",
+     "GroupId"
+    ]
+   },
+   "Export": {
+    "Name": "ShopNetwork:ExportsOutputFnGetAttLoadBalancerGroupABE66C62GroupId65648DA3"
+   }
+  },
+  "ExportsOutputRefVpcPublicSubnet1Subnet41C36916FBD24340": {
+   "Value": {
+    "Ref": "VpcPublicSubnet1Subnet41C36916"
+   },
+   "Export": {
+    "Name": "ShopNetwork:ExportsOutputRefVpcPublicSubnet1Subnet41C36916FBD24340"
+   }
+  },
+  "ExportsOutputRefVpcPublicSubnet2SubnetA87AD1AD45FF83C0": {
+   "Value": {
+    "Ref": "VpcPublicSubnet2SubnetA87AD1AD"
+   },
+   "Export": {
+    "Name": "ShopNetwork:ExportsOutputRefVpcPublicSubnet2SubnetA87AD1AD45FF83C0"
+   }
+  },
+  "ExportsOutputRefVpcB4AF89388C90F634": {
+   "Value": {
+    "Ref": "VpcB4AF8938"
+   },
+   "Export": {
+    "Name": "ShopNetwork:ExportsOutputRefVpcB4AF89388C90F634"
+   }
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

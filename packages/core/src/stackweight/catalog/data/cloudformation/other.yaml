@@ -1,0 +1,234 @@
+# Developer tools, machine learning, IoT, media and the remaining services.
+format: cloudformation
+provider: aws
+docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-template-resource-type-ref.html
+rest: true
+types:
+  AWS::CodeBuild::Project:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-codebuild-project.html
+    type: aws_codebuild_project
+    name_from: [Name]
+    attributes:
+      name: Name
+      service_role: ServiceRole
+      environment:
+        object:
+          compute_type: Environment.ComputeType
+          image: Environment.Image
+          type: Environment.Type
+      vpc_config: {object: {vpc_id: VpcConfig.VpcId, subnets: VpcConfig.Subnets, security_group_ids: VpcConfig.SecurityGroupIds}}
+      tags: {tags: Tags}
+    placement: {network: [VpcConfig.VpcId], subnet: [VpcConfig.Subnets]}
+  AWS::CodeBuild::Fleet:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-codebuild-fleet.html
+    type: aws_codebuild_fleet
+    name_from: [Name]
+    attributes: {name: Name, base_capacity: {from: BaseCapacity, as: number}, compute_type: ComputeType}
+  AWS::CodePipeline::Pipeline:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-codepipeline-pipeline.html
+    type: aws_codepipeline
+    name_from: [Name]
+    attributes:
+      name: Name
+      pipeline_type: PipelineType
+      role_arn: RoleArn
+  AWS::CodeCommit::Repository:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-codecommit-repository.html
+    type: aws_codecommit_repository
+    name_from: [RepositoryName]
+    attributes: {repository_name: RepositoryName}
+  AWS::CodeArtifact::Repository:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-codeartifact-repository.html
+    type: aws_codeartifact_repository
+    name_from: [RepositoryName]
+    attributes: {repository: RepositoryName}
+  AWS::Cloud9::EnvironmentEC2:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cloud9-environmentec2.html
+    type: aws_cloud9_environment_ec2
+    name_from: [Name]
+    attributes: {name: Name, instance_type: InstanceType, subnet_id: SubnetId}
+    placement: {subnet: [SubnetId]}
+  AWS::ImageBuilder::ImagePipeline:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-imagebuilder-imagepipeline.html
+    type: aws_imagebuilder_image_pipeline
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::Amplify::App:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-amplify-app.html
+    type: aws_amplify_app
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::ElasticBeanstalk::Environment:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-elasticbeanstalk-environment.html
+    type: aws_elastic_beanstalk_environment
+    name_from: [EnvironmentName]
+    attributes:
+      name: EnvironmentName
+      application: ApplicationName
+      setting:
+        each: OptionSettings
+        object: {namespace: Namespace, name: OptionName, value: Value}
+  AWS::ElasticBeanstalk::Application:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-elasticbeanstalk-application.html
+    type: aws_elastic_beanstalk_application
+    name_from: [ApplicationName]
+    attributes: {name: ApplicationName}
+  AWS::SageMaker::NotebookInstance:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sagemaker-notebookinstance.html
+    type: aws_sagemaker_notebook_instance
+    name_from: [NotebookInstanceName]
+    attributes:
+      name: NotebookInstanceName
+      instance_type: InstanceType
+      volume_size: {from: VolumeSizeInGB, as: number}
+      role_arn: RoleArn
+      subnet_id: SubnetId
+      security_groups: SecurityGroupIds
+    placement: {subnet: [SubnetId]}
+  AWS::SageMaker::Model:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sagemaker-model.html
+    type: aws_sagemaker_model
+    name_from: [ModelName]
+    attributes: {name: ModelName, execution_role_arn: ExecutionRoleArn}
+  AWS::SageMaker::EndpointConfig:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sagemaker-endpointconfig.html
+    type: aws_sagemaker_endpoint_configuration
+    name_from: [EndpointConfigName]
+    attributes:
+      name: EndpointConfigName
+      production_variants:
+        each: ProductionVariants
+        object:
+          variant_name: VariantName
+          model_name: ModelName
+          instance_type: InstanceType
+          initial_instance_count: {from: InitialInstanceCount, as: number}
+          serverless_config:
+            object:
+              memory_size_in_mb: {from: ServerlessConfig.MemorySizeInMB, as: number}
+              max_concurrency: {from: ServerlessConfig.MaxConcurrency, as: number}
+  AWS::SageMaker::Endpoint:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sagemaker-endpoint.html
+    type: aws_sagemaker_endpoint
+    name_from: [EndpointName]
+    attributes: {name: EndpointName, endpoint_config_name: EndpointConfigName}
+  AWS::SageMaker::Domain:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sagemaker-domain.html
+    type: aws_sagemaker_domain
+    name_from: [DomainName]
+    attributes: {domain_name: DomainName, vpc_id: VpcId, subnet_ids: SubnetIds}
+    placement: {network: [VpcId], subnet: [SubnetIds]}
+  AWS::Bedrock::Agent:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-bedrock-agent.html
+    type: aws_bedrockagent_agent
+    name_from: [AgentName]
+    attributes: {agent_name: AgentName, foundation_model: FoundationModel}
+  AWS::Bedrock::KnowledgeBase:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-bedrock-knowledgebase.html
+    type: aws_bedrockagent_knowledge_base
+    name_from: [Name]
+    attributes: {name: Name, role_arn: RoleArn}
+  AWS::Bedrock::Guardrail:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-bedrock-guardrail.html
+    type: aws_bedrock_guardrail
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::IoT::TopicRule:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-iot-topicrule.html
+    type: aws_iot_topic_rule
+    name_from: [RuleName]
+    attributes: {name: RuleName}
+  AWS::IoT::Thing:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-iot-thing.html
+    type: aws_iot_thing
+    name_from: [ThingName]
+    attributes: {name: ThingName}
+  AWS::WorkSpaces::Workspace:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-workspaces-workspace.html
+    type: aws_workspaces_workspace
+    attributes:
+      bundle_id: BundleId
+      directory_id: DirectoryId
+      user_name: UserName
+  AWS::MediaConvert::Queue:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-mediaconvert-queue.html
+    type: aws_media_convert_queue
+    name_from: [Name]
+    attributes: {name: Name, pricing_plan: PricingPlan}
+  AWS::MediaLive::Channel:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-medialive-channel.html
+    type: aws_medialive_channel
+    name_from: [Name]
+    attributes: {name: Name, channel_class: ChannelClass}
+  AWS::GameLift::Fleet:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-gamelift-fleet.html
+    type: aws_gamelift_fleet
+    name_from: [Name]
+    attributes: {name: Name, ec2_instance_type: EC2InstanceType, fleet_type: FleetType}
+  AWS::Location::PlaceIndex:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-location-placeindex.html
+    type: aws_location_place_index
+    name_from: [IndexName]
+    attributes: {index_name: IndexName, data_source: DataSource}
+  AWS::Kendra::Index:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-kendra-index.html
+    type: aws_kendra_index
+    name_from: [Name]
+    attributes: {name: Name, edition: Edition}
+free:
+  - AWS::Amplify::Branch
+  - AWS::Amplify::Domain
+  - AWS::AppConfig::Application
+  - AWS::AppConfig::ConfigurationProfile
+  - AWS::AppConfig::Deployment
+  - AWS::AppConfig::DeploymentStrategy
+  - AWS::AppConfig::Environment
+  - AWS::AppConfig::Extension
+  - AWS::AppConfig::ExtensionAssociation
+  - AWS::AppConfig::HostedConfigurationVersion
+  - AWS::AppMesh::GatewayRoute
+  - AWS::AppMesh::Mesh
+  - AWS::AppMesh::Route
+  - AWS::AppMesh::VirtualGateway
+  - AWS::AppMesh::VirtualNode
+  - AWS::AppMesh::VirtualRouter
+  - AWS::AppMesh::VirtualService
+  - AWS::Budgets::Budget
+  - AWS::Chatbot::SlackChannelConfiguration
+  - AWS::CodeArtifact::Domain
+  - AWS::CodeBuild::ReportGroup
+  - AWS::CodeBuild::SourceCredential
+  - AWS::CodeDeploy::Application
+  - AWS::CodeDeploy::DeploymentConfig
+  - AWS::CodeDeploy::DeploymentGroup
+  - AWS::CodePipeline::CustomActionType
+  - AWS::CodePipeline::Webhook
+  - AWS::CodeStarConnections::Connection
+  - AWS::CodeStarNotifications::NotificationRule
+  - AWS::ElasticBeanstalk::ApplicationVersion
+  - AWS::ElasticBeanstalk::ConfigurationTemplate
+  - AWS::ImageBuilder::Component
+  - AWS::ImageBuilder::ContainerRecipe
+  - AWS::ImageBuilder::DistributionConfiguration
+  - AWS::ImageBuilder::ImageRecipe
+  - AWS::ImageBuilder::InfrastructureConfiguration
+  - AWS::ImageBuilder::LifecyclePolicy
+  - AWS::ImageBuilder::Workflow
+  - AWS::IoT::Policy
+  - AWS::IoT::PolicyPrincipalAttachment
+  - AWS::IoT::ThingPrincipalAttachment
+  - AWS::SageMaker::NotebookInstanceLifecycleConfig
+  - AWS::ServiceCatalog::AcceptedPortfolioShare
+  - AWS::ServiceCatalog::CloudFormationProduct
+  - AWS::ServiceCatalog::LaunchRoleConstraint
+  - AWS::ServiceCatalog::Portfolio
+  - AWS::ServiceCatalog::PortfolioPrincipalAssociation
+  - AWS::ServiceCatalog::PortfolioProductAssociation
+  - AWS::ServiceCatalog::PortfolioShare
+  - AWS::ServiceCatalog::TagOption
+  - AWS::ServiceCatalog::TagOptionAssociation
+  - AWS::ServiceCatalogAppRegistry::Application
+  - AWS::ServiceCatalogAppRegistry::AttributeGroup
+  - AWS::ServiceCatalogAppRegistry::AttributeGroupAssociation
+  - AWS::ServiceCatalogAppRegistry::ResourceAssociation
+  - AWS::Signer::SigningProfile

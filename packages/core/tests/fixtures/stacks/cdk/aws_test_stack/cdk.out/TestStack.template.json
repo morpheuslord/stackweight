@@ -1,0 +1,466 @@
+{
+ "Resources": {
+  "Vpc1F0867E2": {
+   "Type": "AWS::EC2::VPC",
+   "Properties": {
+    "CidrBlock": "10.20.0.0/16",
+    "EnableDnsHostnames": true,
+    "Tags": [
+     {
+      "Key": "Name",
+      "Value": "test-vpc"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/Vpc"
+   }
+  },
+  "SubnetsPublicAA1E9C8EE": {
+   "Type": "AWS::EC2::Subnet",
+   "Properties": {
+    "AvailabilityZone": "ap-south-1a",
+    "CidrBlock": "10.20.1.0/24",
+    "MapPublicIpOnLaunch": true,
+    "VpcId": {
+     "Ref": "Vpc1F0867E2"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/Subnets/PublicA"
+   }
+  },
+  "SubnetsPublicB9F71CBEF": {
+   "Type": "AWS::EC2::Subnet",
+   "Properties": {
+    "AvailabilityZone": "ap-south-1b",
+    "CidrBlock": "10.20.2.0/24",
+    "MapPublicIpOnLaunch": true,
+    "VpcId": {
+     "Ref": "Vpc1F0867E2"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/Subnets/PublicB"
+   }
+  },
+  "SubnetsPrivateA11E60BC5": {
+   "Type": "AWS::EC2::Subnet",
+   "Properties": {
+    "AvailabilityZone": "ap-south-1a",
+    "CidrBlock": "10.20.11.0/24",
+    "VpcId": {
+     "Ref": "Vpc1F0867E2"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/Subnets/PrivateA"
+   }
+  },
+  "SubnetsPrivateB241B5B8D": {
+   "Type": "AWS::EC2::Subnet",
+   "Properties": {
+    "AvailabilityZone": "ap-south-1b",
+    "CidrBlock": "10.20.12.0/24",
+    "VpcId": {
+     "Ref": "Vpc1F0867E2"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/Subnets/PrivateB"
+   }
+  },
+  "InternetGatewayAE0CF117": {
+   "Type": "AWS::EC2::InternetGateway",
+   "Metadata": {
+    "aws:cdk:path": "TestStack/InternetGateway"
+   }
+  },
+  "GatewayAttachmentBF1D5802": {
+   "Type": "AWS::EC2::VPCGatewayAttachment",
+   "Properties": {
+    "InternetGatewayId": {
+     "Ref": "InternetGatewayAE0CF117"
+    },
+    "VpcId": {
+     "Ref": "Vpc1F0867E2"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/GatewayAttachment"
+   }
+  },
+  "NatAddressE15D6D4F": {
+   "Type": "AWS::EC2::EIP",
+   "Properties": {
+    "Domain": "vpc"
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/Nat/Address"
+   }
+  },
+  "NatGateway713556A3": {
+   "Type": "AWS::EC2::NatGateway",
+   "Properties": {
+    "AllocationId": {
+     "Fn::GetAtt": [
+      "NatAddressE15D6D4F",
+      "AllocationId"
+     ]
+    },
+    "SubnetId": {
+     "Ref": "SubnetsPublicAA1E9C8EE"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/Nat/Gateway"
+   }
+  },
+  "EdgeGroupBC29E7C3": {
+   "Type": "AWS::EC2::SecurityGroup",
+   "Properties": {
+    "GroupDescription": "TestStack/EdgeGroup",
+    "GroupName": "test-alb",
+    "SecurityGroupEgress": [
+     {
+      "CidrIp": "0.0.0.0/0",
+      "Description": "Allow all outbound traffic by default",
+      "IpProtocol": "-1"
+     }
+    ],
+    "SecurityGroupIngress": [
+     {
+      "CidrIp": "0.0.0.0/0",
+      "FromPort": 443,
+      "IpProtocol": "tcp",
+      "ToPort": 443
+     }
+    ],
+    "VpcId": {
+     "Ref": "Vpc1F0867E2"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/EdgeGroup/Resource"
+   }
+  },
+  "ApiGroup66F7098B": {
+   "Type": "AWS::EC2::SecurityGroup",
+   "Properties": {
+    "GroupDescription": "TestStack/ApiGroup",
+    "GroupName": "test-api",
+    "SecurityGroupEgress": [
+     {
+      "CidrIp": "0.0.0.0/0",
+      "Description": "Allow all outbound traffic by default",
+      "IpProtocol": "-1"
+     }
+    ],
+    "VpcId": {
+     "Ref": "Vpc1F0867E2"
+    },
+    "SecurityGroupIngress": [
+     {
+      "FromPort": 8000,
+      "IpProtocol": "tcp",
+      "SourceSecurityGroupId": {
+       "Fn::GetAtt": [
+        "EdgeGroupBC29E7C3",
+        "GroupId"
+       ]
+      },
+      "ToPort": 8000
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/ApiGroup/Resource"
+   }
+  },
+  "ApiServer0EC1E1CD9": {
+   "Type": "AWS::EC2::Instance",
+   "Properties": {
+    "BlockDeviceMappings": [
+     {
+      "DeviceName": "/dev/xvda",
+      "Ebs": {
+       "VolumeSize": 30,
+       "VolumeType": "gp3"
+      }
+     }
+    ],
+    "ImageId": "ami-0f58b397bc5c1f2e8",
+    "InstanceType": "t3.medium",
+    "SecurityGroupIds": [
+     {
+      "Fn::GetAtt": [
+       "ApiGroup66F7098B",
+       "GroupId"
+      ]
+     }
+    ],
+    "SubnetId": {
+     "Ref": "SubnetsPrivateA11E60BC5"
+    },
+    "Tags": [
+     {
+      "Key": "Name",
+      "Value": "api-0"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/Api/Server0/Resource"
+   }
+  },
+  "ApiServer14759EAD6": {
+   "Type": "AWS::EC2::Instance",
+   "Properties": {
+    "BlockDeviceMappings": [
+     {
+      "DeviceName": "/dev/xvda",
+      "Ebs": {
+       "VolumeSize": 30,
+       "VolumeType": "gp3"
+      }
+     }
+    ],
+    "ImageId": "ami-0f58b397bc5c1f2e8",
+    "InstanceType": "t3.medium",
+    "SecurityGroupIds": [
+     {
+      "Fn::GetAtt": [
+       "ApiGroup66F7098B",
+       "GroupId"
+      ]
+     }
+    ],
+    "SubnetId": {
+     "Ref": "SubnetsPrivateB241B5B8D"
+    },
+    "Tags": [
+     {
+      "Key": "Name",
+      "Value": "api-1"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/Api/Server1/Resource"
+   }
+  },
+  "ApiServer2629D1DD2": {
+   "Type": "AWS::EC2::Instance",
+   "Properties": {
+    "BlockDeviceMappings": [
+     {
+      "DeviceName": "/dev/xvda",
+      "Ebs": {
+       "VolumeSize": 30,
+       "VolumeType": "gp3"
+      }
+     }
+    ],
+    "ImageId": "ami-0f58b397bc5c1f2e8",
+    "InstanceType": "t3.medium",
+    "SecurityGroupIds": [
+     {
+      "Fn::GetAtt": [
+       "ApiGroup66F7098B",
+       "GroupId"
+      ]
+     }
+    ],
+    "SubnetId": {
+     "Ref": "SubnetsPrivateA11E60BC5"
+    },
+    "Tags": [
+     {
+      "Key": "Name",
+      "Value": "api-2"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/Api/Server2/Resource"
+   }
+  },
+  "EdgeD9876574": {
+   "Type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+   "Properties": {
+    "Name": "test-edge",
+    "Scheme": "internet-facing",
+    "SecurityGroups": [
+     {
+      "Fn::GetAtt": [
+       "EdgeGroupBC29E7C3",
+       "GroupId"
+      ]
+     }
+    ],
+    "Subnets": [
+     {
+      "Ref": "SubnetsPublicAA1E9C8EE"
+     },
+     {
+      "Ref": "SubnetsPublicB9F71CBEF"
+     }
+    ],
+    "Type": "application"
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/Edge/Resource"
+   }
+  },
+  "EdgeApiTargetsB7AA1465": {
+   "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+   "Properties": {
+    "Name": "test-api",
+    "Port": 8000,
+    "Protocol": "HTTP",
+    "Targets": [
+     {
+      "Id": {
+       "Ref": "ApiServer0EC1E1CD9"
+      }
+     },
+     {
+      "Id": {
+       "Ref": "ApiServer14759EAD6"
+      }
+     },
+     {
+      "Id": {
+       "Ref": "ApiServer2629D1DD2"
+      }
+     }
+    ],
+    "VpcId": {
+     "Ref": "Vpc1F0867E2"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/Edge/ApiTargets"
+   }
+  },
+  "DatabaseSubnetGroupDefaultABCE0AC4": {
+   "Type": "AWS::RDS::DBSubnetGroup",
+   "Properties": {
+    "DBSubnetGroupDescription": "Subnet group for Database database",
+    "DBSubnetGroupName": "test-db",
+    "SubnetIds": [
+     {
+      "Ref": "SubnetsPrivateA11E60BC5"
+     },
+     {
+      "Ref": "SubnetsPrivateB241B5B8D"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/Database/SubnetGroup/Default"
+   }
+  },
+  "Database1EBED910": {
+   "Type": "AWS::RDS::DBInstance",
+   "Properties": {
+    "AllocatedStorage": "100",
+    "BackupRetentionPeriod": 7,
+    "CopyTagsToSnapshot": true,
+    "DBInstanceClass": "db.t3.medium",
+    "DBInstanceIdentifier": "test-db-primary",
+    "DBSubnetGroupName": {
+     "Ref": "DatabaseSubnetGroupDefaultABCE0AC4"
+    },
+    "Engine": "postgres",
+    "EngineVersion": "16",
+    "ManageMasterUserPassword": true,
+    "MasterUsername": "app",
+    "MultiAZ": true
+   },
+   "UpdateReplacePolicy": "Snapshot",
+   "DeletionPolicy": "Snapshot",
+   "Metadata": {
+    "aws:cdk:path": "TestStack/Database/Resource"
+   }
+  },
+  "Cache6A6B3E48": {
+   "Type": "AWS::ElastiCache::CacheCluster",
+   "Properties": {
+    "CacheNodeType": "cache.t3.micro",
+    "ClusterName": "test-cache",
+    "Engine": "redis",
+    "NumCacheNodes": 1
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/Cache"
+   }
+  },
+  "Uploads096148CB": {
+   "Type": "AWS::S3::Bucket",
+   "Properties": {
+    "BucketName": "stackweight-test-uploads-example"
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "TestStack/Uploads/Resource"
+   }
+  },
+  "ApiLogsD67EB653": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": "/test/api",
+    "RetentionInDays": 30
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "TestStack/ApiLogs/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/zPSM9QzUEwsL9ZNTsnWzclM0qsOLklMztYBCqWWFOdXVydn5mUWl9TqAABK5yz9MAAAAA=="
+   },
+   "Metadata": {
+    "aws:cdk:path": "TestStack/CDKMetadata/Default"
+   }
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

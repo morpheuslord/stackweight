@@ -1,0 +1,353 @@
+{
+ "version": "48.0.0",
+ "artifacts": {
+  "ShopNetwork.assets": {
+   "type": "cdk:asset-manifest",
+   "properties": {
+    "file": "ShopNetwork.assets.json",
+    "requiresBootstrapStackVersion": 6,
+    "bootstrapStackVersionSsmParameter": "/cdk-bootstrap/hnb659fds/version"
+   }
+  },
+  "ShopNetwork": {
+   "type": "aws:cloudformation:stack",
+   "environment": "aws://111122223333/ap-south-1",
+   "properties": {
+    "templateFile": "ShopNetwork.template.json",
+    "terminationProtection": false,
+    "validateOnSynth": false,
+    "stackTemplateAssetObjectUrl": "s3://cdk-hnb659fds-assets-111122223333-ap-south-1/d348b0be19f9504f569e7c5a199e95e6183eb0e2755f373477863f49bbaf130c.json",
+    "requiresBootstrapStackVersion": 6,
+    "additionalDependencies": [
+     "ShopNetwork.assets"
+    ],
+    "stackName": "ShopNetwork"
+   },
+   "dependencies": [
+    "ShopNetwork.assets"
+   ],
+   "metadata": {
+    "/ShopNetwork/Vpc/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "VpcB4AF8938"
+     }
+    ],
+    "/ShopNetwork/Vpc/PublicSubnet1/Subnet": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "VpcPublicSubnet1Subnet41C36916"
+     }
+    ],
+    "/ShopNetwork/Vpc/PublicSubnet2/Subnet": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "VpcPublicSubnet2SubnetA87AD1AD"
+     }
+    ],
+    "/ShopNetwork/Vpc/PrivateSubnet1/Subnet": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "VpcPrivateSubnet1Subnet317E065F"
+     }
+    ],
+    "/ShopNetwork/Vpc/PrivateSubnet2/Subnet": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "VpcPrivateSubnet2SubnetECE21544"
+     }
+    ],
+    "/ShopNetwork/Vpc/IGW": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "VpcIGWC4476DCC"
+     }
+    ],
+    "/ShopNetwork/Vpc/VPCGW": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "VpcVPCGW774765FF"
+     }
+    ],
+    "/ShopNetwork/Vpc/PublicSubnet1/EIP": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "VpcPublicSubnet1EIP4FA2E66E"
+     }
+    ],
+    "/ShopNetwork/Vpc/PublicSubnet1/NATGateway": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "VpcPublicSubnet1NATGateway7F982886"
+     }
+    ],
+    "/ShopNetwork/Vpc/PublicRouteTable": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "VpcPublicRouteTable38F18B3C"
+     }
+    ],
+    "/ShopNetwork/Vpc/PublicDefaultRoute": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "VpcPublicDefaultRoute687D6982"
+     }
+    ],
+    "/ShopNetwork/Vpc/PublicSubnet1/RouteTableAssociation": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "VpcPublicSubnet1RouteTableAssociation994B7CFB"
+     }
+    ],
+    "/ShopNetwork/Vpc/PublicSubnet2/RouteTableAssociation": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "VpcPublicSubnet2RouteTableAssociationE766AB61"
+     }
+    ],
+    "/ShopNetwork/Vpc/PrivateRouteTable": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "VpcPrivateRouteTableC5216BEF"
+     }
+    ],
+    "/ShopNetwork/Vpc/PrivateDefaultRoute": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "VpcPrivateDefaultRoute63BA8B23"
+     }
+    ],
+    "/ShopNetwork/Vpc/PrivateSubnet1/RouteTableAssociation": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "VpcPrivateSubnet1RouteTableAssociationA599A08E"
+     }
+    ],
+    "/ShopNetwork/Vpc/PrivateSubnet2/RouteTableAssociation": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "VpcPrivateSubnet2RouteTableAssociationB87118E8"
+     }
+    ],
+    "/ShopNetwork/LoadBalancerGroup/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "LoadBalancerGroupABE66C62"
+     }
+    ],
+    "/ShopNetwork/ApiGroup/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "ApiGroup5DDEA094"
+     }
+    ],
+    "/ShopNetwork/WorkerGroup/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "WorkerGroup44E2D291"
+     }
+    ],
+    "/ShopNetwork/CacheGroup/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "CacheGroup2132AB31"
+     }
+    ],
+    "/ShopNetwork/DatabaseGroup/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "DatabaseGroup297B5206"
+     }
+    ]
+   },
+   "displayName": "ShopNetwork"
+  },
+  "ShopData.assets": {
+   "type": "cdk:asset-manifest",
+   "properties": {
+    "file": "ShopData.assets.json",
+    "requiresBootstrapStackVersion": 6,
+    "bootstrapStackVersionSsmParameter": "/cdk-bootstrap/hnb659fds/version"
+   }
+  },
+  "ShopData": {
+   "type": "aws:cloudformation:stack",
+   "environment": "aws://111122223333/ap-south-1",
+   "properties": {
+    "templateFile": "ShopData.template.json",
+    "terminationProtection": false,
+    "validateOnSynth": false,
+    "stackTemplateAssetObjectUrl": "s3://cdk-hnb659fds-assets-111122223333-ap-south-1/8ed716633d8fa2f482e2696567f39cf4e48ce182e9434a996e242742bf57a2ea.json",
+    "requiresBootstrapStackVersion": 6,
+    "additionalDependencies": [
+     "ShopData.assets"
+    ],
+    "stackName": "ShopData"
+   },
+   "dependencies": [
+    "ShopNetwork",
+    "ShopData.assets"
+   ],
+   "metadata": {
+    "/ShopData/DatabaseSubnets/Default": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "DatabaseSubnetsDefaultB780B495"
+     }
+    ],
+    "/ShopData/Database/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "Database26A0214C"
+     }
+    ],
+    "/ShopData/Replica/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "ReplicaFE9653DB"
+     }
+    ],
+    "/ShopData/CacheSubnets": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "CacheSubnets394A1441"
+     }
+    ],
+    "/ShopData/Cache": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "Cache51C6CB3F"
+     }
+    ],
+    "/ShopData/Uploads/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "Uploads148685A0"
+     }
+    ],
+    "/ShopData/JobsDeadLetters/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "JobsDeadLetters1000B459"
+     }
+    ],
+    "/ShopData/Jobs/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "JobsEB3325BC"
+     }
+    ]
+   },
+   "displayName": "ShopData"
+  },
+  "ShopApp.assets": {
+   "type": "cdk:asset-manifest",
+   "properties": {
+    "file": "ShopApp.assets.json",
+    "requiresBootstrapStackVersion": 6,
+    "bootstrapStackVersionSsmParameter": "/cdk-bootstrap/hnb659fds/version"
+   }
+  },
+  "ShopApp": {
+   "type": "aws:cloudformation:stack",
+   "environment": "aws://111122223333/ap-south-1",
+   "properties": {
+    "templateFile": "ShopApp.template.json",
+    "terminationProtection": false,
+    "validateOnSynth": false,
+    "stackTemplateAssetObjectUrl": "s3://cdk-hnb659fds-assets-111122223333-ap-south-1/055b6a556c1f2aba5093daa166fc7c426a7be6ef413a62b6cc1ddda60d66225f.json",
+    "requiresBootstrapStackVersion": 6,
+    "additionalDependencies": [
+     "ShopApp.assets"
+    ],
+    "stackName": "ShopApp"
+   },
+   "dependencies": [
+    "ShopNetwork",
+    "ShopData",
+    "ShopApp.assets"
+   ],
+   "metadata": {
+    "/ShopApp/Api/Server0/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "ApiServer0DA497E49"
+     }
+    ],
+    "/ShopApp/Api/Server1/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "ApiServer193CB31D7"
+     }
+    ],
+    "/ShopApp/Api/Server2/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "ApiServer23B05CC6D"
+     }
+    ],
+    "/ShopApp/Api/Server3/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "ApiServer36F4DE7F6"
+     }
+    ],
+    "/ShopApp/Api/Logs/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "ApiLogsAFB78E03"
+     }
+    ],
+    "/ShopApp/Worker/Server0/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "WorkerServer08D3823B8"
+     }
+    ],
+    "/ShopApp/Worker/Server1/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "WorkerServer1688BF885"
+     }
+    ],
+    "/ShopApp/Worker/Logs/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "WorkerLogs03801320"
+     }
+    ],
+    "/ShopApp/Edge/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "Edge1EA7871A"
+     }
+    ],
+    "/ShopApp/Edge/Https/ApiGroup/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "EdgeHttpsApiGroupB9370F7A"
+     }
+    ],
+    "/ShopApp/Edge/Https/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "EdgeHttpsA8CB8FE9"
+     }
+    ],
+    "/ShopApp/Cdn/Resource": [
+     {
+      "type": "aws:cdk:logicalId",
+      "data": "CdnE7B299F6"
+     }
+    ]
+   },
+   "displayName": "ShopApp"
+  },
+  "Tree": {
+   "type": "cdk:tree",
+   "properties": {
+    "file": "tree.json"
+   }
+  }
+ }
+}

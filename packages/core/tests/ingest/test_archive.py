@@ -376,7 +376,7 @@ def test_allowed_suffixes_match_spec() -> None:
     assert (
         frozenset(
             {".tf", ".tf.json", ".tfvars", ".tfvars.json", ".yml", ".yaml", ".json", ".ini", ".cfg"}
-            | {".template", ".bicep", ".bicepparam", ".tpl"}
+            | {".template", ".bicep", ".bicepparam", ".tpl", ".toml"}
         )
         == ALLOWED_SUFFIXES
     )

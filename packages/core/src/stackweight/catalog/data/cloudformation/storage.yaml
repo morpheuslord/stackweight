@@ -1,0 +1,195 @@
+# Amazon S3, EFS and FSx; AWS Backup and Transfer Family.
+format: cloudformation
+provider: aws
+docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-template-resource-type-ref.html
+rest: true
+types:
+  AWS::S3::Bucket:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-properties-s3-bucket.html
+    type: aws_s3_bucket
+    name_from: [BucketName]
+    attributes:
+      bucket: BucketName
+      acl: AccessControl
+      website: {object: {index_document: WebsiteConfiguration.IndexDocument, error_document: WebsiteConfiguration.ErrorDocument}}
+      versioning: {hook: versioning, reads: [VersioningConfiguration]}
+      logging: {object: {target_bucket: LoggingConfiguration.DestinationBucketName, target_prefix: LoggingConfiguration.LogFilePrefix}}
+      lifecycle_rule:
+        each: LifecycleConfiguration.Rules
+        object:
+          id: Id
+          enabled: {from: Status, values: {Enabled: true, Disabled: false}}
+          prefix: Prefix
+          expiration_days: {from: ExpirationInDays, as: number}
+          transition:
+            each: Transitions
+            object: {days: {from: TransitionInDays, as: number}, storage_class: StorageClass}
+      server_side_encryption_configuration:
+        each: BucketEncryption.ServerSideEncryptionConfiguration
+        object:
+          sse_algorithm: ServerSideEncryptionByDefault.SSEAlgorithm
+          kms_master_key_id: ServerSideEncryptionByDefault.KMSMasterKeyID
+          bucket_key_enabled: {from: BucketKeyEnabled, as: bool}
+      replication_configuration:
+        object:
+          role: ReplicationConfiguration.Role
+          rules:
+            each: ReplicationConfiguration.Rules
+            object: {id: Id, status: Status, destination_bucket: Destination.Bucket}
+      notification:
+        object:
+          lambda_function:
+            each: NotificationConfiguration.LambdaConfigurations
+            object: {lambda_function_arn: Function, events: {from: Event, as: list}}
+          queue:
+            each: NotificationConfiguration.QueueConfigurations
+            object: {queue_arn: Queue, events: {from: Event, as: list}}
+          topic:
+            each: NotificationConfiguration.TopicConfigurations
+            object: {topic_arn: Topic, events: {from: Event, as: list}}
+      tags: {tags: Tags}
+    children:
+      - type: aws_s3_bucket_public_access_block
+        when: PublicAccessBlockConfiguration
+        link: bucket
+        attributes:
+          block_public_acls: {from: PublicAccessBlockConfiguration.BlockPublicAcls, as: bool}
+          block_public_policy: {from: PublicAccessBlockConfiguration.BlockPublicPolicy, as: bool}
+          ignore_public_acls: {from: PublicAccessBlockConfiguration.IgnorePublicAcls, as: bool}
+          restrict_public_buckets: {from: PublicAccessBlockConfiguration.RestrictPublicBuckets, as: bool}
+  AWS::S3::BucketPolicy:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-s3-bucketpolicy.html
+    type: aws_s3_bucket_policy
+    attributes: {bucket: Bucket, policy: {from: PolicyDocument, as: json}}
+    references:
+      - {path: Bucket, type: aws_s3_bucket, attribute: bucket}
+  AWS::S3Express::DirectoryBucket:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-s3express-directorybucket.html
+    type: aws_s3_directory_bucket
+    name_from: [BucketName]
+    attributes: {bucket: BucketName, data_redundancy: DataRedundancy}
+  AWS::S3Tables::TableBucket:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-s3tables-tablebucket.html
+    type: aws_s3tables_table_bucket
+    name_from: [TableBucketName]
+    attributes: {name: TableBucketName}
+  AWS::EFS::FileSystem:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-efs-filesystem.html
+    type: aws_efs_file_system
+    attributes:
+      throughput_mode: ThroughputMode
+      performance_mode: PerformanceMode
+      provisioned_throughput_in_mibps: {from: ProvisionedThroughputInMibps, as: number}
+      availability_zone_name: AvailabilityZoneName
+      encrypted: {from: Encrypted, as: bool}
+      lifecycle_policy:
+        each: LifecyclePolicies
+        object:
+          transition_to_ia: TransitionToIA
+          transition_to_archive: TransitionToArchive
+          transition_to_primary_storage_class: TransitionToPrimaryStorageClass
+      tags: {tags: FileSystemTags}
+    placement: {zone: [AvailabilityZoneName]}
+  AWS::EFS::MountTarget:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-efs-mounttarget.html
+    type: aws_efs_mount_target
+    attributes: {file_system_id: FileSystemId, subnet_id: SubnetId, security_groups: SecurityGroups}
+    placement: {subnet: [SubnetId]}
+  AWS::EFS::AccessPoint:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-efs-accesspoint.html
+    type: aws_efs_access_point
+    attributes: {file_system_id: FileSystemId}
+  AWS::FSx::FileSystem:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-fsx-filesystem.html
+    # Terraform has one type per kind of file system.
+    type: aws_fsx_lustre_file_system
+    type_choice:
+      path: FileSystemType
+      values:
+        LUSTRE: aws_fsx_lustre_file_system
+        WINDOWS: aws_fsx_windows_file_system
+        ONTAP: aws_fsx_ontap_file_system
+        OPENZFS: aws_fsx_openzfs_file_system
+    attributes:
+      storage_capacity: {from: StorageCapacity, as: number}
+      storage_type: StorageType
+      subnet_ids: SubnetIds
+      security_group_ids: SecurityGroupIds
+      deployment_type:
+        - LustreConfiguration.DeploymentType
+        - WindowsConfiguration.DeploymentType
+        - OntapConfiguration.DeploymentType
+        - OpenZFSConfiguration.DeploymentType
+      throughput_capacity:
+        from:
+          - WindowsConfiguration.ThroughputCapacity
+          - OntapConfiguration.ThroughputCapacity
+          - OpenZFSConfiguration.ThroughputCapacity
+        as: number
+      per_unit_storage_throughput: {from: LustreConfiguration.PerUnitStorageThroughput, as: number}
+      tags: {tags: Tags}
+    placement: {subnet: [SubnetIds]}
+  AWS::Backup::BackupVault:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-backup-backupvault.html
+    type: aws_backup_vault
+    name_from: [BackupVaultName]
+    attributes: {name: BackupVaultName, kms_key_arn: EncryptionKeyArn}
+  AWS::Backup::BackupPlan:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-backup-backupplan.html
+    type: aws_backup_plan
+    name_from: [BackupPlan.BackupPlanName]
+    attributes:
+      name: BackupPlan.BackupPlanName
+      rule:
+        each: BackupPlan.BackupPlanRule
+        object:
+          rule_name: RuleName
+          target_vault_name: TargetBackupVault
+          schedule: ScheduleExpression
+          lifecycle:
+            object:
+              delete_after: {from: Lifecycle.DeleteAfterDays, as: number}
+              cold_storage_after: {from: Lifecycle.MoveToColdStorageAfterDays, as: number}
+  AWS::Backup::BackupSelection:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-backup-backupselection.html
+    type: aws_backup_selection
+    attributes:
+      plan_id: BackupPlanId
+      name: BackupSelection.SelectionName
+      resources: BackupSelection.Resources
+      iam_role_arn: BackupSelection.IamRoleArn
+  AWS::DLM::LifecyclePolicy:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-dlm-lifecyclepolicy.html
+    type: aws_dlm_lifecycle_policy
+    attributes: {execution_role_arn: ExecutionRoleArn, state: State}
+  AWS::Transfer::Server:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-transfer-server.html
+    type: aws_transfer_server
+    attributes: {protocols: Protocols, endpoint_type: EndpointType, tags: {tags: Tags}}
+  AWS::DataSync::Task:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-datasync-task.html
+    type: aws_datasync_task
+    name_from: [Name]
+    attributes:
+      name: Name
+      source_location_arn: SourceLocationArn
+      destination_location_arn: DestinationLocationArn
+free:
+  - AWS::DataSync::Agent
+  - AWS::DataSync::LocationEFS
+  - AWS::DataSync::LocationFSxLustre
+  - AWS::DataSync::LocationFSxONTAP
+  - AWS::DataSync::LocationFSxOpenZFS
+  - AWS::DataSync::LocationFSxWindows
+  - AWS::DataSync::LocationNFS
+  - AWS::DataSync::LocationObjectStorage
+  - AWS::DataSync::LocationS3
+  - AWS::DataSync::LocationSMB
+  - AWS::S3::AccessPoint
+  - AWS::S3Express::AccessPoint
+  - AWS::S3Express::BucketPolicy
+  - AWS::S3Tables::Namespace
+  - AWS::S3Tables::Table
+  - AWS::S3Tables::TableBucketPolicy
+  - AWS::S3Tables::TablePolicy
+  - AWS::Transfer::User

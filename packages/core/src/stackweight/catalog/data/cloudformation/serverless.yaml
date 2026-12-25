@@ -1,0 +1,344 @@
+# AWS Lambda, API Gateway, Step Functions, EventBridge, AppSync and Cognito.
+format: cloudformation
+provider: aws
+docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-template-resource-type-ref.html
+rest: true
+types:
+  AWS::Lambda::Function:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lambda-function.html
+    type: aws_lambda_function
+    name_from: [FunctionName]
+    attributes:
+      function_name: FunctionName
+      memory_size: {from: MemorySize, as: number}
+      timeout: {from: Timeout, as: number}
+      architectures: Architectures
+      runtime: Runtime
+      package_type: PackageType
+      image_uri: Code.ImageUri
+      s3_bucket: Code.S3Bucket
+      role: Role
+      reserved_concurrent_executions: {from: ReservedConcurrentExecutions, as: number}
+      ephemeral_storage: {object: {size: {from: EphemeralStorage.Size, as: number}}}
+      environment: {object: {variables: Environment.Variables}}
+      vpc_config:
+        object: {subnet_ids: VpcConfig.SubnetIds, security_group_ids: VpcConfig.SecurityGroupIds}
+      dead_letter_config: {object: {target_arn: DeadLetterConfig.TargetArn}}
+      tracing_config: {object: {mode: TracingConfig.Mode}}
+      snap_start: {object: {apply_on: SnapStart.ApplyOn}}
+      layers: Layers
+      kms_key_arn: KmsKeyArn
+      logging_config: {object: {log_group: LoggingConfig.LogGroup, log_format: LoggingConfig.LogFormat}}
+      file_system_config: {each: FileSystemConfigs, object: {arn: Arn, local_mount_path: LocalMountPath}}
+      tags: {tags: Tags}
+    placement: {subnet: [VpcConfig.SubnetIds]}
+  AWS::Lambda::Alias:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lambda-alias.html
+    type: aws_lambda_alias
+    attributes: {name: Name, function_name: FunctionName, function_version: FunctionVersion}
+    children:
+      - type: aws_lambda_provisioned_concurrency_config
+        when: ProvisionedConcurrencyConfig.ProvisionedConcurrentExecutions
+        attributes:
+          function_name: FunctionName
+          qualifier: Name
+          provisioned_concurrent_executions:
+            {from: ProvisionedConcurrencyConfig.ProvisionedConcurrentExecutions, as: number}
+  AWS::Lambda::Version:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lambda-version.html
+    type: aws_lambda_version
+    attributes: {function_name: FunctionName}
+    children:
+      - type: aws_lambda_provisioned_concurrency_config
+        when: ProvisionedConcurrencyConfig.ProvisionedConcurrentExecutions
+        attributes:
+          function_name: FunctionName
+          provisioned_concurrent_executions:
+            {from: ProvisionedConcurrencyConfig.ProvisionedConcurrentExecutions, as: number}
+  AWS::Lambda::Url:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lambda-url.html
+    type: aws_lambda_function_url
+    attributes: {function_name: TargetFunctionArn, authorization_type: AuthType}
+  AWS::Lambda::Permission:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lambda-permission.html
+    type: aws_lambda_permission
+    attributes:
+      function_name: FunctionName
+      action: Action
+      principal: Principal
+      source_arn: SourceArn
+  AWS::Lambda::EventSourceMapping:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lambda-eventsourcemapping.html
+    type: aws_lambda_event_source_mapping
+    attributes:
+      event_source_arn: EventSourceArn
+      function_name: FunctionName
+      batch_size: {from: BatchSize, as: number}
+      enabled: {from: Enabled, as: bool}
+  AWS::Lambda::LayerVersion:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lambda-layerversion.html
+    type: aws_lambda_layer_version
+    name_from: [LayerName]
+    attributes: {layer_name: LayerName}
+  AWS::Lambda::CapacityProvider:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lambda-capacityprovider.html
+    type: aws_lambda_capacity_provider
+    name_from: [CapacityProviderName]
+    attributes: {name: CapacityProviderName}
+  AWS::ApiGateway::RestApi:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-restapi.html
+    type: aws_api_gateway_rest_api
+    name_from: [Name]
+    attributes:
+      name: Name
+      body: {from: Body, as: json}
+      endpoint_configuration:
+        object: {types: EndpointConfiguration.Types, vpc_endpoint_ids: EndpointConfiguration.VpcEndpointIds}
+      tags: {tags: Tags}
+  AWS::ApiGateway::Resource:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-resource.html
+    type: aws_api_gateway_resource
+    attributes: {rest_api_id: RestApiId, parent_id: ParentId, path_part: PathPart}
+  AWS::ApiGateway::Method:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-method.html
+    type: aws_api_gateway_method
+    attributes:
+      rest_api_id: RestApiId
+      resource_id: ResourceId
+      http_method: HttpMethod
+      authorization: AuthorizationType
+    children:
+      - type: aws_api_gateway_integration
+        when: Integration.Type
+        attributes:
+          rest_api_id: RestApiId
+          resource_id: ResourceId
+          http_method: HttpMethod
+          type: Integration.Type
+          uri: Integration.Uri
+          connection_id: Integration.ConnectionId
+  AWS::ApiGateway::Deployment:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-deployment.html
+    type: aws_api_gateway_deployment
+    attributes: {rest_api_id: RestApiId}
+    children:
+      - type: aws_api_gateway_stage
+        when: StageName
+        attributes:
+          rest_api_id: RestApiId
+          stage_name: StageName
+          cache_cluster_enabled: {from: StageDescription.CacheClusterEnabled, as: bool}
+          cache_cluster_size: {from: StageDescription.CacheClusterSize, as: text}
+          access_log_settings:
+            object: {destination_arn: StageDescription.AccessLogSetting.DestinationArn}
+  AWS::ApiGateway::Stage:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-stage.html
+    type: aws_api_gateway_stage
+    attributes:
+      rest_api_id: RestApiId
+      deployment_id: DeploymentId
+      stage_name: StageName
+      cache_cluster_enabled: {from: CacheClusterEnabled, as: bool}
+      cache_cluster_size: {from: CacheClusterSize, as: text}
+      access_log_settings: {object: {destination_arn: AccessLogSetting.DestinationArn}}
+      tags: {tags: Tags}
+  AWS::ApiGateway::DomainName:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-domainname.html
+    type: aws_api_gateway_domain_name
+    name_from: [DomainName]
+    attributes: {domain_name: DomainName, certificate_arn: [CertificateArn, RegionalCertificateArn]}
+  AWS::ApiGateway::VpcLink:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-vpclink.html
+    type: aws_api_gateway_vpc_link
+    attributes: {name: Name, target_arns: TargetArns}
+  AWS::ApiGatewayV2::Api:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigatewayv2-api.html
+    type: aws_apigatewayv2_api
+    name_from: [Name]
+    attributes:
+      name: Name
+      protocol_type: {from: ProtocolType, as: text, default: HTTP}
+      body: {from: Body, as: json}
+      target: Target
+      tags: Tags
+  AWS::ApiGatewayV2::Stage:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigatewayv2-stage.html
+    type: aws_apigatewayv2_stage
+    attributes:
+      api_id: ApiId
+      name: StageName
+      access_log_settings: {object: {destination_arn: AccessLogSettings.DestinationArn}}
+  AWS::ApiGatewayV2::Route:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigatewayv2-route.html
+    type: aws_apigatewayv2_route
+    attributes: {api_id: ApiId, route_key: RouteKey, target: Target}
+  AWS::ApiGatewayV2::Integration:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigatewayv2-integration.html
+    type: aws_apigatewayv2_integration
+    attributes:
+      api_id: ApiId
+      integration_type: IntegrationType
+      integration_uri: IntegrationUri
+      connection_id: ConnectionId
+  AWS::ApiGatewayV2::DomainName:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigatewayv2-domainname.html
+    type: aws_apigatewayv2_domain_name
+    name_from: [DomainName]
+    attributes: {domain_name: DomainName}
+  AWS::ApiGatewayV2::VpcLink:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigatewayv2-vpclink.html
+    type: aws_apigatewayv2_vpc_link
+    attributes: {name: Name, subnet_ids: SubnetIds, security_group_ids: SecurityGroupIds}
+    placement: {subnet: [SubnetIds]}
+  AWS::StepFunctions::StateMachine:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-stepfunctions-statemachine.html
+    type: aws_sfn_state_machine
+    name_from: [StateMachineName]
+    attributes:
+      name: StateMachineName
+      type: {from: StateMachineType, as: text, default: STANDARD}
+      role_arn: RoleArn
+      definition: {hook: state_machine_definition, reads: [Definition, DefinitionString, DefinitionSubstitutions]}
+      logging_configuration: {object: {level: LoggingConfiguration.Level}}
+      tags: {tags: Tags}
+  AWS::StepFunctions::Activity:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-stepfunctions-activity.html
+    type: aws_sfn_activity
+    name_from: [Name]
+  AWS::Events::EventBus:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-events-eventbus.html
+    type: aws_cloudwatch_event_bus
+    name_from: [Name]
+    attributes: {name: Name, tags: {tags: Tags}}
+  AWS::Events::Rule:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-events-rule.html
+    type: aws_cloudwatch_event_rule
+    name_from: [Name]
+    attributes:
+      name: Name
+      event_bus_name: EventBusName
+      schedule_expression: ScheduleExpression
+      event_pattern: {from: EventPattern, as: json}
+      state: State
+    children:
+      - type: aws_cloudwatch_event_target
+        each: Targets
+        link: rule
+        attributes: {arn: Arn, target_id: Id, role_arn: RoleArn}
+  AWS::Events::ApiDestination:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-events-apidestination.html
+    type: aws_cloudwatch_event_api_destination
+    name_from: [Name]
+    attributes: {name: Name, invocation_endpoint: InvocationEndpoint, connection_arn: ConnectionArn}
+  AWS::Events::Archive:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-events-archive.html
+    type: aws_cloudwatch_event_archive
+    attributes: {name: ArchiveName, event_source_arn: SourceArn}
+  AWS::Scheduler::Schedule:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-scheduler-schedule.html
+    type: aws_scheduler_schedule
+    name_from: [Name]
+    attributes:
+      name: Name
+      schedule_expression: ScheduleExpression
+      target: {object: {arn: Target.Arn, role_arn: Target.RoleArn}}
+  AWS::Pipes::Pipe:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-pipes-pipe.html
+    type: aws_pipes_pipe
+    name_from: [Name]
+    attributes: {name: Name, source: Source, target: Target, enrichment: Enrichment, role_arn: RoleArn}
+  AWS::AppSync::GraphQLApi:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-appsync-graphqlapi.html
+    type: aws_appsync_graphql_api
+    name_from: [Name]
+    attributes: {name: Name, authentication_type: AuthenticationType, tags: {tags: Tags}}
+  AWS::AppSync::Api:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-appsync-api.html
+    type: aws_appsync_api
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::AppSync::ApiCache:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-appsync-apicache.html
+    type: aws_appsync_api_cache
+    attributes: {api_id: ApiId, type: Type}
+  AWS::AppSync::DataSource:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-appsync-datasource.html
+    type: aws_appsync_datasource
+    attributes:
+      api_id: ApiId
+      name: Name
+      type: Type
+      service_role_arn: ServiceRoleArn
+      lambda_config: {object: {function_arn: LambdaConfig.LambdaFunctionArn}}
+      dynamodb_config: {object: {table_name: DynamoDBConfig.TableName}}
+      http_config: {object: {endpoint: HttpConfig.Endpoint}}
+  AWS::Cognito::UserPool:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cognito-userpool.html
+    type: aws_cognito_user_pool
+    name_from: [UserPoolName]
+    attributes:
+      name: UserPoolName
+      user_pool_tier: UserPoolTier
+      user_pool_add_ons: {object: {advanced_security_mode: UserPoolAddOns.AdvancedSecurityMode}}
+      lambda_config: LambdaConfig
+      tags: UserPoolTags
+  AWS::Cognito::IdentityPool:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cognito-identitypool.html
+    type: aws_cognito_identity_pool
+    name_from: [IdentityPoolName]
+    attributes: {identity_pool_name: IdentityPoolName}
+free:
+  - AWS::ApiGateway::Account
+  - AWS::ApiGateway::ApiKey
+  - AWS::ApiGateway::Authorizer
+  - AWS::ApiGateway::BasePathMapping
+  - AWS::ApiGateway::BasePathMappingV2
+  - AWS::ApiGateway::ClientCertificate
+  - AWS::ApiGateway::DocumentationPart
+  - AWS::ApiGateway::DocumentationVersion
+  - AWS::ApiGateway::DomainNameAccessAssociation
+  - AWS::ApiGateway::DomainNameV2
+  - AWS::ApiGateway::GatewayResponse
+  - AWS::ApiGateway::Model
+  - AWS::ApiGateway::RequestValidator
+  - AWS::ApiGateway::UsagePlan
+  - AWS::ApiGateway::UsagePlanKey
+  - AWS::ApiGatewayV2::ApiGatewayManagedOverrides
+  - AWS::ApiGatewayV2::ApiMapping
+  - AWS::ApiGatewayV2::Authorizer
+  - AWS::ApiGatewayV2::Deployment
+  - AWS::ApiGatewayV2::IntegrationResponse
+  - AWS::ApiGatewayV2::Model
+  - AWS::ApiGatewayV2::RouteResponse
+  - AWS::AppSync::ApiKey
+  - AWS::AppSync::ChannelNamespace
+  - AWS::AppSync::DomainName
+  - AWS::AppSync::DomainNameApiAssociation
+  - AWS::AppSync::FunctionConfiguration
+  - AWS::AppSync::GraphQLSchema
+  - AWS::AppSync::Resolver
+  - AWS::AppSync::SourceApiAssociation
+  - AWS::Cognito::IdentityPoolPrincipalTag
+  - AWS::Cognito::IdentityPoolRoleAttachment
+  - AWS::Cognito::ManagedLoginBranding
+  - AWS::Cognito::UserPoolClient
+  - AWS::Cognito::UserPoolDomain
+  - AWS::Cognito::UserPoolGroup
+  - AWS::Cognito::UserPoolIdentityProvider
+  - AWS::Cognito::UserPoolResourceServer
+  - AWS::Cognito::UserPoolRiskConfigurationAttachment
+  - AWS::Cognito::UserPoolUICustomizationAttachment
+  - AWS::Cognito::UserPoolUser
+  - AWS::Cognito::UserPoolUserToGroupAttachment
+  - AWS::Events::Connection
+  - AWS::Events::EventBusPolicy
+  - AWS::EventSchemas::Discoverer
+  - AWS::EventSchemas::Registry
+  - AWS::EventSchemas::RegistryPolicy
+  - AWS::EventSchemas::Schema
+  - AWS::Lambda::CodeSigningConfig
+  - AWS::Lambda::EventInvokeConfig
+  - AWS::Lambda::LayerVersionPermission
+  - AWS::Scheduler::ScheduleGroup
+  - AWS::StepFunctions::StateMachineAlias
+  - AWS::StepFunctions::StateMachineVersion

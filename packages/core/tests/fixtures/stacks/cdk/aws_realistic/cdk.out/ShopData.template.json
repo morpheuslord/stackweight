@@ -1,0 +1,247 @@
+{
+ "Resources": {
+  "DatabaseSubnetsDefaultB780B495": {
+   "Type": "AWS::RDS::DBSubnetGroup",
+   "Properties": {
+    "DBSubnetGroupDescription": "Private subnets",
+    "DBSubnetGroupName": "shop-db",
+    "SubnetIds": [
+     {
+      "Fn::ImportValue": "ShopNetwork:ExportsOutputRefVpcPrivateSubnet1Subnet317E065F3196C6DD"
+     },
+     {
+      "Fn::ImportValue": "ShopNetwork:ExportsOutputRefVpcPrivateSubnet2SubnetECE215447A6A71ED"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopData/DatabaseSubnets/Default"
+   }
+  },
+  "Database26A0214C": {
+   "Type": "AWS::RDS::DBInstance",
+   "Properties": {
+    "AllocatedStorage": "200",
+    "BackupRetentionPeriod": 7,
+    "CopyTagsToSnapshot": true,
+    "DBInstanceClass": "db.m6i.large",
+    "DBInstanceIdentifier": "shop-db-primary",
+    "DBSubnetGroupName": {
+     "Ref": "DatabaseSubnetsDefaultB780B495"
+    },
+    "Engine": "postgres",
+    "EngineVersion": "16",
+    "ManageMasterUserPassword": true,
+    "MasterUsername": "app",
+    "MultiAZ": true,
+    "StorageType": "gp3",
+    "Tags": [
+     {
+      "Key": "role",
+      "Value": "primary"
+     }
+    ],
+    "VPCSecurityGroups": [
+     {
+      "Fn::ImportValue": "ShopNetwork:ExportsOutputFnGetAttDatabaseGroup297B5206GroupIdBC00D776"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Snapshot",
+   "DeletionPolicy": "Snapshot",
+   "Metadata": {
+    "aws:cdk:path": "ShopData/Database/Resource"
+   }
+  },
+  "ReplicaFE9653DB": {
+   "Type": "AWS::RDS::DBInstance",
+   "Properties": {
+    "CopyTagsToSnapshot": true,
+    "DBInstanceClass": "db.m6i.large",
+    "DBInstanceIdentifier": "shop-db-replica",
+    "SourceDBInstanceIdentifier": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":rds:ap-south-1:111122223333:db:",
+       {
+        "Ref": "Database26A0214C"
+       }
+      ]
+     ]
+    },
+    "Tags": [
+     {
+      "Key": "role",
+      "Value": "replica"
+     }
+    ],
+    "VPCSecurityGroups": [
+     {
+      "Fn::ImportValue": "ShopNetwork:ExportsOutputFnGetAttDatabaseGroup297B5206GroupIdBC00D776"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "ShopData/Replica/Resource"
+   }
+  },
+  "CacheSubnets394A1441": {
+   "Type": "AWS::ElastiCache::SubnetGroup",
+   "Properties": {
+    "CacheSubnetGroupName": "shop-cache",
+    "Description": "Private subnets",
+    "SubnetIds": [
+     {
+      "Fn::ImportValue": "ShopNetwork:ExportsOutputRefVpcPrivateSubnet1Subnet317E065F3196C6DD"
+     },
+     {
+      "Fn::ImportValue": "ShopNetwork:ExportsOutputRefVpcPrivateSubnet2SubnetECE215447A6A71ED"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopData/CacheSubnets"
+   }
+  },
+  "Cache51C6CB3F": {
+   "Type": "AWS::ElastiCache::CacheCluster",
+   "Properties": {
+    "CacheNodeType": "cache.m6g.large",
+    "CacheSubnetGroupName": {
+     "Ref": "CacheSubnets394A1441"
+    },
+    "ClusterName": "shop-cache",
+    "Engine": "redis",
+    "NumCacheNodes": 1,
+    "VpcSecurityGroupIds": [
+     {
+      "Fn::ImportValue": "ShopNetwork:ExportsOutputFnGetAttCacheGroup2132AB31GroupId901D5211"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopData/Cache"
+   }
+  },
+  "Uploads148685A0": {
+   "Type": "AWS::S3::Bucket",
+   "Properties": {
+    "BucketName": "shop-uploads-example"
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "ShopData/Uploads/Resource"
+   }
+  },
+  "JobsDeadLetters1000B459": {
+   "Type": "AWS::SQS::Queue",
+   "Properties": {
+    "MessageRetentionPeriod": 1209600,
+    "QueueName": "shop-jobs-dlq",
+    "Tags": [
+     {
+      "Key": "role",
+      "Value": "dead-letter"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "ShopData/JobsDeadLetters/Resource"
+   }
+  },
+  "JobsEB3325BC": {
+   "Type": "AWS::SQS::Queue",
+   "Properties": {
+    "QueueName": "shop-jobs",
+    "ReceiveMessageWaitTimeSeconds": 20,
+    "RedrivePolicy": {
+     "deadLetterTargetArn": {
+      "Fn::GetAtt": [
+       "JobsDeadLetters1000B459",
+       "Arn"
+      ]
+     },
+     "maxReceiveCount": 5
+    },
+    "Tags": [
+     {
+      "Key": "role",
+      "Value": "jobs"
+     }
+    ],
+    "VisibilityTimeout": 120
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "ShopData/Jobs/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/zPSM9QzUEwsL9ZNTsnWzclM0qsOLklMztYBCqWWFOdXVydn5mUWl9TqAABK5yz9MAAAAA=="
+   },
+   "Metadata": {
+    "aws:cdk:path": "ShopData/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "ExportsOutputFnGetAttUploads148685A0RegionalDomainNameB8B5A10B": {
+   "Value": {
+    "Fn::GetAtt": [
+     "Uploads148685A0",
+     "RegionalDomainName"
+    ]
+   },
+   "Export": {
+    "Name": "ShopData:ExportsOutputFnGetAttUploads148685A0RegionalDomainNameB8B5A10B"
+   }
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,358 @@
+# Amazon VPC: networks, gateways, addresses, security groups and endpoints.
+format: cloudformation
+provider: aws
+docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-template-resource-type-ref.html
+rest: true
+types:
+  AWS::EC2::VPC:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-vpc.html
+    type: aws_vpc
+    name_from: [Tags.Name]
+    attributes:
+      cidr_block: CidrBlock
+      tags: {tags: Tags}
+  AWS::EC2::Subnet:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-subnet.html
+    type: aws_subnet
+    attributes:
+      vpc_id: VpcId
+      cidr_block: CidrBlock
+      availability_zone: AvailabilityZone
+      map_public_ip_on_launch: {from: MapPublicIpOnLaunch, as: bool}
+      tags: {tags: Tags}
+    placement: {zone: [AvailabilityZone], network: [VpcId]}
+  AWS::EC2::InternetGateway:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-internetgateway.html
+    type: aws_internet_gateway
+    attributes:
+      vpc_id: _VpcId
+      tags: {tags: Tags}
+    placement: {network: [_VpcId]}
+  AWS::EC2::VPCGatewayAttachment:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-vpc-gateway-attachment.html
+    type: aws_internet_gateway_attachment
+  AWS::EC2::EgressOnlyInternetGateway:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-egressonlyinternetgateway.html
+    type: aws_egress_only_internet_gateway
+    attributes: {vpc_id: VpcId}
+    placement: {network: [VpcId]}
+  AWS::EC2::NatGateway:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-natgateway.html
+    type: aws_nat_gateway
+    attributes:
+      allocation_id: AllocationId
+      subnet_id: SubnetId
+      connectivity_type: ConnectivityType
+      tags: {tags: Tags}
+    placement: {subnet: [SubnetId]}
+  AWS::EC2::EIP:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-eip.html
+    type: aws_eip
+    attributes:
+      domain: Domain
+      instance: InstanceId
+      tags: {tags: Tags}
+  AWS::EC2::EIPAssociation:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-eipassociation.html
+    type: aws_eip_association
+    attributes:
+      allocation_id: [AllocationId, EIP]
+      instance_id: InstanceId
+      network_interface_id: NetworkInterfaceId
+  AWS::EC2::RouteTable:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-routetable.html
+    type: aws_route_table
+    attributes:
+      vpc_id: VpcId
+      tags: {tags: Tags}
+    placement: {network: [VpcId]}
+  AWS::EC2::Route:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-route.html
+    type: aws_route
+    attributes:
+      route_table_id: RouteTableId
+      destination_cidr_block: DestinationCidrBlock
+      gateway_id: GatewayId
+      nat_gateway_id: NatGatewayId
+      transit_gateway_id: TransitGatewayId
+  AWS::EC2::SubnetRouteTableAssociation:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-subnetroutetableassociation.html
+    type: aws_route_table_association
+    attributes:
+      route_table_id: RouteTableId
+      subnet_id: SubnetId
+    placement: {subnet: [SubnetId]}
+  AWS::EC2::GatewayRouteTableAssociation:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-gatewayroutetableassociation.html
+    type: aws_route_table_association
+    attributes:
+      route_table_id: RouteTableId
+      gateway_id: GatewayId
+  AWS::EC2::NetworkAcl:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-networkacl.html
+    type: aws_network_acl
+    attributes:
+      vpc_id: VpcId
+      tags: {tags: Tags}
+    placement: {network: [VpcId]}
+  AWS::EC2::NetworkAclEntry:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-network-acl-entry.html
+    type: aws_network_acl_rule
+    attributes:
+      network_acl_id: NetworkAclId
+      rule_number: {from: RuleNumber, as: number}
+      egress: {from: Egress, as: bool}
+  AWS::EC2::SubnetNetworkAclAssociation:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-subnet-network-acl-assoc.html
+    type: aws_network_acl_association
+    attributes:
+      network_acl_id: NetworkAclId
+      subnet_id: SubnetId
+  AWS::EC2::DHCPOptions:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-dhcpoptions.html
+    type: aws_vpc_dhcp_options
+  AWS::EC2::VPCDHCPOptionsAssociation:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-vpcdhcpoptionsassociation.html
+    type: aws_vpc_dhcp_options_association
+    attributes: {vpc_id: VpcId, dhcp_options_id: DhcpOptionsId}
+  AWS::EC2::SecurityGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-properties-ec2-security-group.html
+    type: aws_security_group
+    name_from: [GroupName]
+    attributes:
+      name: GroupName
+      description: GroupDescription
+      vpc_id: VpcId
+      ingress:
+        each: SecurityGroupIngress
+        object:
+          from_port: {from: FromPort, as: number}
+          to_port: {from: ToPort, as: number}
+          protocol: {from: IpProtocol, as: text}
+          description: Description
+          cidr_blocks: {from: CidrIp, as: list}
+          ipv6_cidr_blocks: {from: CidrIpv6, as: list}
+          prefix_list_ids: {from: SourcePrefixListId, as: list}
+          security_groups: {from: [SourceSecurityGroupId, SourceSecurityGroupName], as: list}
+      egress:
+        each: SecurityGroupEgress
+        object:
+          from_port: {from: FromPort, as: number}
+          to_port: {from: ToPort, as: number}
+          protocol: {from: IpProtocol, as: text}
+          description: Description
+          cidr_blocks: {from: CidrIp, as: list}
+          ipv6_cidr_blocks: {from: CidrIpv6, as: list}
+          prefix_list_ids: {from: DestinationPrefixListId, as: list}
+          security_groups: {from: DestinationSecurityGroupId, as: list}
+      tags: {tags: Tags}
+    placement: {network: [VpcId]}
+  AWS::EC2::SecurityGroupIngress:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-properties-ec2-security-group-ingress.html
+    type: aws_security_group_rule
+    attributes:
+      type: {value: ingress}
+      security_group_id: [GroupId, GroupName]
+      from_port: {from: FromPort, as: number}
+      to_port: {from: ToPort, as: number}
+      protocol: {from: IpProtocol, as: text}
+      cidr_blocks: {from: CidrIp, as: list}
+      ipv6_cidr_blocks: {from: CidrIpv6, as: list}
+      prefix_list_ids: {from: SourcePrefixListId, as: list}
+      source_security_group_id: [SourceSecurityGroupId, SourceSecurityGroupName]
+  AWS::EC2::SecurityGroupEgress:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-security-group-egress.html
+    type: aws_security_group_rule
+    attributes:
+      type: {value: egress}
+      security_group_id: GroupId
+      from_port: {from: FromPort, as: number}
+      to_port: {from: ToPort, as: number}
+      protocol: {from: IpProtocol, as: text}
+      cidr_blocks: {from: CidrIp, as: list}
+      ipv6_cidr_blocks: {from: CidrIpv6, as: list}
+      prefix_list_ids: {from: DestinationPrefixListId, as: list}
+      source_security_group_id: DestinationSecurityGroupId
+  AWS::EC2::PrefixList:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-prefixlist.html
+    type: aws_ec2_managed_prefix_list
+    name_from: [PrefixListName]
+    attributes:
+      name: PrefixListName
+      entry: {each: Entries, object: {cidr: Cidr, description: Description}}
+      tags: {tags: Tags}
+  AWS::EC2::NetworkInterface:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-networkinterface.html
+    type: aws_network_interface
+    attributes:
+      subnet_id: SubnetId
+      security_groups: GroupSet
+      tags: {tags: Tags}
+    placement: {subnet: [SubnetId]}
+  AWS::EC2::VPCEndpoint:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-vpcendpoint.html
+    type: aws_vpc_endpoint
+    attributes:
+      vpc_id: VpcId
+      service_name: ServiceName
+      vpc_endpoint_type: VpcEndpointType
+      subnet_ids: SubnetIds
+      security_group_ids: SecurityGroupIds
+      route_table_ids: RouteTableIds
+      policy: {from: PolicyDocument, as: json}
+      tags: {tags: Tags}
+    placement: {network: [VpcId], subnet: [SubnetIds]}
+  AWS::EC2::VPCEndpointService:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-vpcendpointservice.html
+    type: aws_vpc_endpoint_service
+    attributes: {network_load_balancer_arns: NetworkLoadBalancerArns}
+  AWS::EC2::VPCPeeringConnection:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-vpcpeeringconnection.html
+    type: aws_vpc_peering_connection
+    attributes: {vpc_id: VpcId, peer_vpc_id: PeerVpcId, peer_region: PeerRegion, tags: {tags: Tags}}
+  AWS::EC2::TransitGateway:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-transitgateway.html
+    type: aws_ec2_transit_gateway
+    attributes: {tags: {tags: Tags}}
+  AWS::EC2::TransitGatewayAttachment:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-transitgatewayattachment.html
+    type: aws_ec2_transit_gateway_vpc_attachment
+    attributes:
+      transit_gateway_id: TransitGatewayId
+      vpc_id: VpcId
+      subnet_ids: SubnetIds
+      tags: {tags: Tags}
+    placement: {network: [VpcId], subnet: [SubnetIds]}
+  AWS::EC2::TransitGatewayVpcAttachment:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-transitgatewayvpcattachment.html
+    type: aws_ec2_transit_gateway_vpc_attachment
+    attributes:
+      transit_gateway_id: TransitGatewayId
+      vpc_id: VpcId
+      subnet_ids: SubnetIds
+      tags: {tags: Tags}
+    placement: {network: [VpcId], subnet: [SubnetIds]}
+  AWS::EC2::TransitGatewayRouteTable:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-transitgatewayroutetable.html
+    type: aws_ec2_transit_gateway_route_table
+    attributes: {transit_gateway_id: TransitGatewayId, tags: {tags: Tags}}
+  AWS::EC2::VPNGateway:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-vpngateway.html
+    type: aws_vpn_gateway
+    attributes:
+      vpc_id: _VpcId
+      tags: {tags: Tags}
+    placement: {network: [_VpcId]}
+  AWS::EC2::CustomerGateway:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-customergateway.html
+    type: aws_customer_gateway
+    attributes: {ip_address: IpAddress, tags: {tags: Tags}}
+  AWS::EC2::VPNConnection:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-vpnconnection.html
+    type: aws_vpn_connection
+    attributes:
+      transit_gateway_id: TransitGatewayId
+      vpn_gateway_id: VpnGatewayId
+      customer_gateway_id: CustomerGatewayId
+      type: Type
+      tags: {tags: Tags}
+  AWS::EC2::ClientVpnEndpoint:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-clientvpnendpoint.html
+    type: aws_ec2_client_vpn_endpoint
+    attributes: {vpc_id: VpcId, security_group_ids: SecurityGroupIds}
+    placement: {network: [VpcId]}
+  AWS::EC2::ClientVpnTargetNetworkAssociation:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-clientvpntargetnetworkassociation.html
+    type: aws_ec2_client_vpn_network_association
+    attributes: {client_vpn_endpoint_id: ClientVpnEndpointId, subnet_id: SubnetId}
+    placement: {subnet: [SubnetId]}
+  AWS::EC2::FlowLog:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-flowlog.html
+    type: aws_flow_log
+    attributes:
+      log_destination_type: LogDestinationType
+      log_destination: [LogDestination, LogGroupName]
+      traffic_type: TrafficType
+      resource_id: ResourceId
+      iam_role_arn: DeliverLogsPermissionArn
+      tags: {tags: Tags}
+  AWS::EC2::TrafficMirrorSession:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-trafficmirrorsession.html
+    type: aws_ec2_traffic_mirror_session
+    attributes: {network_interface_id: NetworkInterfaceId}
+  AWS::EC2::NetworkInsightsAnalysis:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-networkinsightsanalysis.html
+    type: aws_ec2_network_insights_analysis
+  AWS::EC2::IPAM:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-ipam.html
+    type: aws_vpc_ipam
+    attributes: {tier: Tier}
+  AWS::NetworkFirewall::Firewall:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-networkfirewall-firewall.html
+    type: aws_networkfirewall_firewall
+    name_from: [FirewallName]
+    attributes:
+      name: FirewallName
+      vpc_id: VpcId
+      firewall_policy_arn: FirewallPolicyArn
+      subnet_mapping: {each: SubnetMappings, object: {subnet_id: SubnetId}}
+      tags: {tags: Tags}
+    placement: {network: [VpcId], subnet: ["SubnetMappings.*.SubnetId"]}
+  AWS::NetworkFirewall::FirewallPolicy:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-networkfirewall-firewallpolicy.html
+    type: aws_networkfirewall_firewall_policy
+    name_from: [FirewallPolicyName]
+    attributes: {name: FirewallPolicyName}
+  AWS::NetworkFirewall::RuleGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-networkfirewall-rulegroup.html
+    type: aws_networkfirewall_rule_group
+    name_from: [RuleGroupName]
+    attributes: {name: RuleGroupName}
+  AWS::DirectConnect::Connection:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-directconnect-connection.html
+    type: aws_dx_connection
+    name_from: [ConnectionName]
+    attributes: {name: ConnectionName, bandwidth: Bandwidth, location: Location}
+  AWS::VpcLattice::Service:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-vpclattice-service.html
+    type: aws_vpclattice_service
+    name_from: [Name]
+  AWS::VpcLattice::ServiceNetwork:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-vpclattice-servicenetwork.html
+    type: aws_vpclattice_service_network
+    name_from: [Name]
+free:
+  - AWS::EC2::VPCCidrBlock
+  - AWS::EC2::SubnetCidrBlock
+  - AWS::EC2::CarrierGateway
+  - AWS::EC2::ClientVpnAuthorizationRule
+  - AWS::EC2::ClientVpnRoute
+  - AWS::EC2::IPAMAllocation
+  - AWS::EC2::IPAMPool
+  - AWS::EC2::IPAMPoolCidr
+  - AWS::EC2::IPAMScope
+  - AWS::EC2::LocalGatewayRoute
+  - AWS::EC2::NetworkInsightsPath
+  - AWS::EC2::NetworkInterfaceAttachment
+  - AWS::EC2::NetworkInterfacePermission
+  - AWS::EC2::SecurityGroupVpcAssociation
+  - AWS::EC2::TrafficMirrorFilter
+  - AWS::EC2::TrafficMirrorFilterRule
+  - AWS::EC2::TrafficMirrorTarget
+  - AWS::EC2::TransitGatewayRoute
+  - AWS::EC2::TransitGatewayRouteTableAssociation
+  - AWS::EC2::TransitGatewayRouteTablePropagation
+  - AWS::EC2::VPCBlockPublicAccessOptions
+  - AWS::EC2::VPCEndpointConnectionNotification
+  - AWS::EC2::VPCEndpointServicePermissions
+  - AWS::EC2::VPNConnectionRoute
+  - AWS::EC2::VPNGatewayRoutePropagation
+  - AWS::NetworkFirewall::LoggingConfiguration
+  - AWS::VpcLattice::AccessLogSubscription
+  - AWS::VpcLattice::AuthPolicy
+  - AWS::VpcLattice::Listener
+  - AWS::VpcLattice::ResourcePolicy
+  - AWS::VpcLattice::Rule
+  - AWS::VpcLattice::ServiceNetworkServiceAssociation
+  - AWS::VpcLattice::ServiceNetworkVpcAssociation
+  - AWS::VpcLattice::TargetGroup

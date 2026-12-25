@@ -1,0 +1,21 @@
+{
+ "version": "48.0.0",
+ "files": {
+  "d348b0be19f9504f569e7c5a199e95e6183eb0e2755f373477863f49bbaf130c": {
+   "displayName": "ShopNetwork Template",
+   "source": {
+    "path": "ShopNetwork.template.json",
+    "packaging": "file"
+   },
+   "destinations": {
+    "111122223333-ap-south-1": {
+     "bucketName": "cdk-hnb659fds-assets-111122223333-ap-south-1",
+     "objectKey": "d348b0be19f9504f569e7c5a199e95e6183eb0e2755f373477863f49bbaf130c.json",
+     "region": "ap-south-1",
+     "assumeRoleArn": "arn:${AWS::Partition}:iam::111122223333:role/cdk-hnb659fds-file-publishing-role-111122223333-ap-south-1"
+    }
+   }
+  }
+ },
+ "dockerImages": {}
+}
