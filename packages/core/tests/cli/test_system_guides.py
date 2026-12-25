@@ -49,7 +49,7 @@ def shown(*args: str) -> str:
 
 def test_deployments(prices: list[str]) -> None:
     out = shown("evaluate", str(PHOTO_SHOP), *prices, "--definitions", LOAD, "--copy", "staging")
-    assert out.startswith(blocks("deployments.md")[0])
+    assert out.startswith(blocks("deployments.md")[0].removesuffix("..."))
 
 
 def test_compare(prices: list[str], after: str) -> None:
@@ -64,6 +64,6 @@ def test_request_flow(prices: list[str]) -> None:
     first, more, *_ = blocks("request-flow.md")
     assert out == first
     grown = shown(*given, "--follow", "share_photo", "--times", "40").splitlines()
-    head, _, over = more.splitlines()
+    head, *rest = more.splitlines()
     assert head == grown[0]
-    assert over in grown
+    assert all(line in grown for line in rest if line != "...")

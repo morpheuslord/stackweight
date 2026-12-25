@@ -19,3 +19,5 @@ a73d62119074029248d2bed064064ca709910adb:packages/core/tests/fixtures/stacks/cdk
 a73d62119074029248d2bed064064ca709910adb:packages/core/tests/fixtures/stacks/cdk/staged_app/cdk.out/assembly-Prod/ProdShop82526E42.template.json:generic-api-key:266
 # Property names of an Azure storage table read as a LinkedIn id.
 942c6a5f20499626948517d75733d67537e27d2a:packages/core/tests/parsers/azure/schema_names.jsonl:linkedin-client-id:278
+# The fingerprint of the public key that signs the commits, in the output git prints.
+26d0b893bee5877a4d4df05b0d88c96ab76647b8:docs/verifying-releases.md:generic-api-key:181
