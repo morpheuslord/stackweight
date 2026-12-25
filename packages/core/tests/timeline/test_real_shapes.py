@@ -1,0 +1,55 @@
+"""The load model against a simulator for the shapes systems take in real life.
+
+:mod:`support.shapes` and :mod:`support.spikes` draw the systems, :mod:`support.shape_simulator`
+plays them. ``tools/realism/simulated.py`` does the same for hundreds of each and gave the table
+on the accuracy page; the tolerances here leave room for a few systems and short runs.
+"""
+
+from __future__ import annotations
+
+import statistics
+
+import pytest
+from support.comparing import Compared, compare, compare_spike, counted, counted_spike
+
+SEEDS = range(5000, 5004)
+
+
+def played(kind: str, requests: int = 8000) -> list[Compared]:
+    return [compare(counted(kind, seed, requests)) for seed in SEEDS]
+
+
+@pytest.mark.parametrize(
+    ("kind", "average"),
+    [
+        ("cache", 0.08),
+        ("workers", 0.10),
+        ("pool", 0.08),
+        ("fan_out", 0.05),
+        ("functions", 0.05),
+        ("pods", 0.12),
+        ("replicas", 0.08),
+        ("limited", 0.02),
+    ],
+)
+def test_a_shape_answers_as_fast_and_breaks_where_it_was_played(kind: str, average: float) -> None:
+    found = played(kind)
+    assert statistics.median(abs(t[0]) for c in found for t in c.times) <= average
+    assert statistics.median(abs(c.breaks or 0.0) for c in found) <= 0.05
+    assert sum(bool(c.first) for c in found) >= len(found) - 1, "the first limit is named right"
+
+
+def test_a_rate_limit_and_retries_fail_the_same_share() -> None:
+    assert all(abs(c.errors or 0.0) <= 0.02 for c in played("limited", 25_000))
+
+
+def test_functions_are_refused_by_chance_before_the_limit_is_full() -> None:
+    """At 1.35 times the limit a small one refuses more than the 26% that do not fit."""
+    assert all(abs(c.errors or 0.0) <= 0.04 for c in played("functions"))
+
+
+@pytest.mark.parametrize("kind", ["group", "autoscaled_pods", "backlog", "flushed"])
+def test_a_spike_ends_the_same_way(kind: str) -> None:
+    found = [compare_spike(counted_spike(kind, seed, runs=1)) for seed in list(SEEDS)[:2]]
+    assert all(c.spike["same"] for c in found), "both fail requests, or neither does"
+    assert all(abs(c.errors or 0.0) <= 0.03 for c in found)

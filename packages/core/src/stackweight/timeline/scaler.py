@@ -167,7 +167,8 @@ class Scaler:
         self._seconds += step
         if self._seconds + _SMALL >= self.rule.period:
             readings = max(1, round(self._seconds / self.rule.period))
-            value = self._sum / self._seconds
+            # The length of a queue is read off at that moment; the others are averages.
+            value = metric if self.rule.metric == "queue" else self._sum / self._seconds
             for _ in range(readings):
                 self._pending.append((now + self.rule.delay, value))
             self._sum = self._seconds = 0.0

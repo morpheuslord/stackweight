@@ -19,6 +19,7 @@ OFFICIAL = (
     "cloud.google.com",
     "github.com",
     "kubernetes.io",
+    "docs.kernel.org",
 )
 
 

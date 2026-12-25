@@ -7,13 +7,15 @@ service times that is the M/M/c queue, whose chance of waiting is Erlang's C for
 and ``Cs`` are the coefficients of variation of the gaps between arrivals and of the service
 time (Allen and Cunneen's approximation, exact for M/M/c and for M/G/1).
 
-Two orders of service are modelled:
+Three orders of service are modelled:
 
 - ``in_order``: first come, first served (a worker pool, a connection pool, a queue). Everyone
   waits the same time on average, however short their own work is;
 - ``shared``: the CPU is shared by every request in progress, as an operating system does it.
   A request is slowed in proportion to its own work, and the average does not depend on the
-  spread of the service times. How much it varies is in :mod:`stackweight.timeline.sharing`.
+  spread of the service times. How much it varies is in :mod:`stackweight.timeline.sharing`;
+- ``sliced``: a container with a CPU limit, which runs at full speed and then stands still
+  (:mod:`stackweight.timeline.sliced`).
 
 When demand passes capacity there is no steady state. :func:`settle` steps the number of
 requests in the system through time with the pointwise stationary fluid flow approximation
@@ -27,6 +29,7 @@ import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
+from itertools import pairwise
 from operator import mul
 from typing import Final, Literal
 
@@ -47,7 +50,7 @@ __all__ = [
     "wait_scv",
 ]
 
-type Order = Literal["in_order", "shared"]
+type Order = Literal["in_order", "shared", "sliced"]
 
 _GRID: Final = 2000
 """Utilisation steps the cached formulas are rounded to."""
@@ -298,19 +301,54 @@ _MOST_TOGETHER: Final = 96
 _CORRECTED_AT: Final = (1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256)
 
 
-def _own_weights(places: int, servers: int, time: float, others: float) -> list[float]:
+def _own_weights(
+    places: int, servers: int, time: float, others: float = 0.0, load: float = 0.0
+) -> list[float]:
     """Return the weights of 0 to ``places`` requests at one station.
 
-    With ``others`` requests of someone else there as well, ``j`` requests get their part of it.
+    Args:
+        places: Most requests there.
+        servers: The station's servers.
+        time: What a request needs.
+        others: Requests of someone else that are there on average whatever these do; the ones
+            here get their part of the servers.
+        load: The share of the servers that requests from outside need, which come at random.
     """
     own = [1.0]
-    if others <= 0:
-        for j in range(1, places + 1):
-            own.append(own[-1] * time / min(j, servers))
-        return own
+    crowded = _crowding(servers, min(load, 0.98)) if load > 0 and servers <= 128 else ()
+    beyond = 1 / (1 - min(load, 0.98)) if load > 0 else 1.0
     for j in range(1, places + 1):
-        own.append(own[-1] * time * (j + others) / (j * min(j + others, servers)))
+        slower = crowded[j - 1] if j <= len(crowded) else beyond
+        own.append(own[-1] * time / min(j, servers) * slower)
+    if others > 0:
+        part = 1.0
+        for j in range(1, places + 1):
+            part *= (j + others) * min(j, servers) / (j * min(j + others, servers))
+            own[j] *= part
     return own
+
+
+@lru_cache(maxsize=1024)
+def _crowding(servers: int, load: float) -> tuple[float, ...]:
+    """Return how much random work of others slows the 1st, 2nd ... request at a shared station.
+
+    With several kinds of requests the station has a product form (Baskett, Chandy, Muntz and
+    Palacios, 1975): ``j`` of one kind and ``k`` of another have the weight
+    ``(j + k)! / (j! k!) * a ** j * b ** k / prod(min(i, servers))``. The sum over ``k`` for ``j``
+    over that for ``j - 1`` is the answer; with every server busy it is ``1 / (1 - load)``.
+    """
+    offered = load * servers
+    sums: list[float] = []
+    for j in range(servers):
+        total = term = 1.0
+        k = 0
+        while term > 1e-12 * total:
+            k += 1
+            term *= (j + k) / k * offered / min(j + k, servers)
+            total += term
+        sums.append(total)
+    sums.append((1 - load) ** -(servers + 1))
+    return tuple(b / a for a, b in pairwise(sums))
 
 
 def _with_station(weights: list[float], own: list[float]) -> list[float]:
@@ -333,6 +371,7 @@ def _throughputs(
     waiting: float,
     spread: float = 1.0,
     others: tuple[float, ...] = (),
+    loads: tuple[float, ...] = (),
 ) -> tuple[float, ...]:
     """Return the requests finished per second with 1 to ``workers`` requests inside.
 
@@ -348,6 +387,7 @@ def _throughputs(
         spread: Squared coefficient of variation of the time at the first station when it
             serves in order; 1 when it shares its servers.
         others: Requests of someone else that are at each station on average.
+        loads: The share of each station that random requests from outside need.
     """
     # Scale all times by the total so the weights stay near one.
     scale = waiting + sum(t for _, t in stations)
@@ -355,17 +395,20 @@ def _throughputs(
         return tuple(1e12 for _ in range(workers))
     weights = _delay_weights(workers, waiting / scale)
     if spread != 1.0 and len(stations) + (waiting > 0) > 1:
-        return _uneven_throughputs(workers, stations, waiting, spread, others)
+        return _uneven_throughputs(workers, stations, waiting, spread, others, loads)
     for position, (servers, time) in enumerate(stations):
         there = others[position] if others else 0.0
-        if servers == 1 and there <= 0:  # the common case needs no double loop
+        load = loads[position] if loads else 0.0
+        if servers == 1 and there <= 0 and load <= 0:  # the common case needs no double loop
             ratio, running, mixed = time / scale, 0.0, []
             for value in weights:
                 running = running * ratio + value
                 mixed.append(running)
             weights = mixed
         else:
-            weights = _with_station(weights, _own_weights(workers, servers, time / scale, there))
+            weights = _with_station(
+                weights, _own_weights(workers, servers, time / scale, there, load)
+            )
     return tuple(
         weights[k - 1] / weights[k] / scale if weights[k] > 0 else 0.0
         for k in range(1, workers + 1)
@@ -378,10 +421,13 @@ def _uneven_throughputs(
     waiting: float,
     spread: float,
     others: tuple[float, ...],
+    loads: tuple[float, ...],
 ) -> tuple[float, ...]:
     """Return the rates when the work at the first station is not exponential."""
     (servers, time), *behind = stations
-    returning = _throughputs(workers, tuple(behind), waiting, 1.0, others[1:])
+    returning = _throughputs(workers, tuple(behind), waiting, 1.0, others[1:], loads[1:])
+    if loads and loads[0] > 0:  # in order, random work of others takes its share of the time
+        time /= 1 - min(loads[0], 0.98)
     out: list[float] = []
     levels = [k for k in _CORRECTED_AT if k < workers] + [workers]
     before, last = 0, 0.0
@@ -395,15 +441,21 @@ def _uneven_throughputs(
 
 @lru_cache(maxsize=2048)
 def _queue_inside(
-    places: int, stations: tuple[Server, ...], waiting: float, which: int
+    places: int,
+    stations: tuple[Server, ...],
+    waiting: float,
+    which: int,
+    loads: tuple[float, ...],
 ) -> tuple[tuple[float, ...], tuple[float, ...]]:
     """Return the rate and the requests at one station with 1 to ``places`` requests inside."""
     scale = waiting + sum(t for _, t in stations)
     weights = _delay_weights(places, waiting / scale)
     for position, (servers, time) in enumerate(stations):
         if position != which:
-            weights = _with_station(weights, _own_weights(places, servers, time / scale, 0.0))
-    own = _own_weights(places, stations[which][0], stations[which][1] / scale, 0.0)
+            own = _own_weights(places, servers, time / scale, 0.0, loads[position])
+            weights = _with_station(weights, own)
+    servers, time = stations[which]
+    own = _own_weights(places, servers, time / scale, 0.0, loads[which])
     counted = [j * w for j, w in enumerate(own)]
     whole, there = _with_station(weights, own), _with_station(weights, counted)
     rates = tuple(whole[k - 1] / whole[k] / scale for k in range(1, places + 1))
@@ -411,7 +463,12 @@ def _queue_inside(
 
 
 def crowd_behind(
-    places: int, stations: Sequence[Server], waiting: float, which: int, arriving: float
+    places: int,
+    stations: Sequence[Server],
+    waiting: float,
+    which: int,
+    arriving: float,
+    loads: Sequence[float] = (),
 ) -> float:
     """Return how many requests a whole group has at one service behind it, on average.
 
@@ -423,10 +480,11 @@ def crowd_behind(
         waiting: Time a request spends on plain waiting.
         which: The position of the service.
         arriving: Requests per second.
+        loads: The share of each station that other groups need.
     """
     followed = min(places, _MOST_TOGETHER)
     busy = tuple((n, _rounded(t)) for n, t in stations)
-    rates, there = _queue_inside(followed, busy, _rounded(waiting), which)
+    rates, there = _queue_inside(followed, busy, _rounded(waiting), which, _loads(loads, len(busy)))
     # Beyond the requests that are followed all go where the queue is.
     slope = there[-1] - there[-2] if followed > 1 else 0.0
     most = there[-1] + slope * (places - followed)
@@ -442,6 +500,11 @@ def crowd_behind(
     beyond = weight * use / (1 - use)
     farther = slope * min(1 / (1 - use), float(places - followed))
     return (found + beyond * (there[-1] + farther)) / (total + beyond)
+
+
+def _loads(given: Sequence[float], count: int) -> tuple[float, ...]:
+    """Round shares to 1%, one for each of ``count`` stations."""
+    return tuple(round(min(x, 0.98), 2) for x in given) if any(given) else (0.0,) * count
 
 
 def _rounded(value: float) -> float:
@@ -473,6 +536,7 @@ class Workers:
         waiting_s: float,
         spread: float = 1.0,
         others: Sequence[float] = (),
+        loads: Sequence[float] = (),
     ) -> Workers:
         """Build it from the time an average request needs at each station.
 
@@ -483,6 +547,7 @@ class Workers:
             spread: Squared coefficient of variation of the time at the first station, when it
                 serves in order.
             others: Requests of others that are at each station meanwhile.
+            loads: The share of each station that random requests from outside need.
         """
         busy = tuple((n, _rounded(t)) for n, t in stations if t > 0)
         waiting = _rounded(waiting_s)
@@ -491,9 +556,13 @@ class Workers:
         there: tuple[float, ...] = ()
         if any(others):
             there = tuple(_rounded(q) for q, (_, t) in zip(others, stations, strict=True) if t > 0)
+        taken: tuple[float, ...] = ()
+        if any(loads):
+            kept = [x for x, (_, t) in zip(loads, stations, strict=True) if t > 0]
+            taken = _loads(kept, len(kept))
         uneven = round(spread, 1) if stations and stations[0][1] > 0 else 1.0
         places = min(max(1, workers), _MOST_PLACES)
-        return Workers(_throughputs(places, busy, waiting, max(uneven, 0.1), there))
+        return Workers(_throughputs(places, busy, waiting, max(uneven, 0.1), there, taken))
 
     @property
     def full_rate(self) -> float:

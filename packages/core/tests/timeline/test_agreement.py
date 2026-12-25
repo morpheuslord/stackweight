@@ -325,6 +325,24 @@ def test_workers_with_a_connection_pool(
     assert run.series.served[0][-1] == pytest.approx(run.series.served[0][-2], rel=1e-3), "steady"
 
 
+def test_work_from_elsewhere_slows_the_requests_of_a_group_with_workers() -> None:
+    """Two CPUs that also do work for others, which takes none of the group's places."""
+    system = System(
+        {"a": Machines(1, 2, shared=True)},
+        [(0.5, [Work("a", 0.02)]), (0.5, [Work("a", 0.02)])],
+        lambda _: 75.0,
+        75,
+        1200,
+        skip=60,
+        seed=8,
+    )
+    model = model_of(system, 75.0, runtime={"a": {"concurrency": 200}})
+    # The second kind now belongs to nobody who holds a place.
+    model.actions[1].handler = -1
+    found = steady_latency(model, [a.rate for a in model.actions], "average")
+    assert found[0].mean_ms == pytest.approx(play(system).mean * 1000, rel=0.08)
+
+
 def test_a_group_that_stays_too_small_after_it_has_grown() -> None:
     """The backlog the first machines had when others joined does not slow new requests twice."""
     scaler = Autoscaler("a", 2, 4, 0.6, 60.0, 60.0, 3, 99, 60.0)

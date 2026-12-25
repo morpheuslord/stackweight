@@ -11323,6 +11323,55 @@
             "type": "boolean",
             "title": "Complete",
             "default": true
+          },
+          "certain": {
+            "type": "boolean",
+            "title": "Certain",
+            "default": true
+          },
+          "mean_low_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Low Ms"
+          },
+          "mean_high_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean High Ms"
+          },
+          "p95_low_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Low Ms"
+          },
+          "p95_high_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 High Ms"
           }
         },
         "additionalProperties": false,
@@ -11338,7 +11387,7 @@
           "p99_ms"
         ],
         "title": "ActionLatency",
-        "description": "How long an action takes at one level of load.\n\nAttributes:\n    action: The action.\n    load: ``average`` or ``peak``.\n    per_s: Events per second at that load.\n    idle_ms: The average when nothing else is running.\n    mean_ms: The average; None when some limit is over 100% and the time grows without\n        end.\n    p50_ms: Half of the requests are faster.\n    p95_ms: 95% are faster.\n    p99_ms: 99% are faster.\n    parts: Where the average comes from, in order.\n    limited_by: The limits over 100%, when there is no steady state.\n    complete: False when the definition does not say how long the action waits for other\n        services, so only CPU work and queueing are counted."
+        "description": "How long an action takes at one level of load.\n\nAttributes:\n    action: The action.\n    load: ``average`` or ``peak``.\n    per_s: Events per second at that load.\n    idle_ms: The average when nothing else is running.\n    mean_ms: The average; None when some limit is over 100% and the time grows without\n        end.\n    p50_ms: Half of the requests are faster.\n    p95_ms: 95% are faster.\n    p99_ms: 99% are faster.\n    parts: Where the average comes from, in order.\n    limited_by: The limits over 100%, when there is no steady state.\n    complete: False when the definition does not say how long the action waits for other\n        services, so only CPU work and queueing are counted.\n    certain: False when something on its way is more than 85% busy. Then the times depend on\n        chance, and the ``low`` and ``high`` ones say how far: eight of ten measurements of\n        ten minutes should be between them.\n    mean_low_ms: The low end of the average.\n    mean_high_ms: The high end of it.\n    p95_low_ms: The low end of the 95th percentile.\n    p95_high_ms: The high end of it."
       },
       "ActionSeries": {
         "properties": {
@@ -11406,6 +11455,34 @@
             },
             "type": "array",
             "title": "P99 Ms"
+          },
+          "p95_low_ms": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Low Ms"
+          },
+          "p95_high_ms": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 High Ms"
           }
         },
         "additionalProperties": false,
@@ -11422,7 +11499,7 @@
           "p99_ms"
         ],
         "title": "ActionSeries",
-        "description": "One action over time.\n\nAttributes:\n    action: The action.\n    external: Whether clients wait for it; False for work from a queue or a schedule.\n    offered_per_s: Events a second that clients or jobs start.\n    attempts_per_s: The same with every retry.\n    served_per_s: Events a second that succeed.\n    error_rate: Share of the events that fail after every retry.\n    mean_ms: Average response time.\n    p50_ms: Half of the requests are faster.\n    p95_ms: 95% are faster.\n    p99_ms: 99% are faster."
+        "description": "One action over time.\n\nAttributes:\n    action: The action.\n    external: Whether clients wait for it; False for work from a queue or a schedule.\n    offered_per_s: Events a second that clients or jobs start.\n    attempts_per_s: The same with every retry.\n    served_per_s: Events a second that succeed.\n    error_rate: Share of the events that fail after every retry.\n    mean_ms: Average response time.\n    p50_ms: Half of the requests are faster.\n    p95_ms: 95% are faster.\n    p99_ms: 99% are faster.\n    p95_low_ms: The low end of the 95th percentile, where something on the action's way is more\n        than 85% busy and chance decides; the same figure elsewhere. None when that never\n        happens.\n    p95_high_ms: The high end of it."
       },
       "Address": {
         "type": "string",

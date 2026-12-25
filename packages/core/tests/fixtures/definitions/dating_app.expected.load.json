@@ -104,14 +104,19 @@
   "latency": [
     {
       "action": "send_message",
+      "certain": true,
       "complete": true,
       "idle_ms": 40.0,
       "limited_by": [
         "aws_db_instance.main: query capacity"
       ],
       "load": "average",
+      "mean_high_ms": null,
+      "mean_low_ms": null,
       "mean_ms": null,
       "p50_ms": null,
+      "p95_high_ms": null,
+      "p95_low_ms": null,
       "p95_ms": null,
       "p99_ms": null,
       "parts": [],
@@ -119,6 +124,7 @@
     },
     {
       "action": "upload_image",
+      "certain": true,
       "complete": false,
       "idle_ms": 40.0,
       "limited_by": [
@@ -126,8 +132,12 @@
         "aws_db_instance.main: query capacity"
       ],
       "load": "average",
+      "mean_high_ms": null,
+      "mean_low_ms": null,
       "mean_ms": null,
       "p50_ms": null,
+      "p95_high_ms": null,
+      "p95_low_ms": null,
       "p95_ms": null,
       "p99_ms": null,
       "parts": [],
@@ -135,12 +145,17 @@
     },
     {
       "action": "view_image",
+      "certain": true,
       "complete": false,
       "idle_ms": 1e-06,
       "limited_by": [],
       "load": "average",
+      "mean_high_ms": null,
+      "mean_low_ms": null,
       "mean_ms": 0.0,
       "p50_ms": 0.0,
+      "p95_high_ms": null,
+      "p95_low_ms": null,
       "p95_ms": 0.0,
       "p99_ms": 0.0,
       "parts": [],
@@ -148,14 +163,19 @@
     },
     {
       "action": "send_message",
+      "certain": true,
       "complete": true,
       "idle_ms": 40.0,
       "limited_by": [
         "aws_db_instance.main: query capacity"
       ],
       "load": "peak",
+      "mean_high_ms": null,
+      "mean_low_ms": null,
       "mean_ms": null,
       "p50_ms": null,
+      "p95_high_ms": null,
+      "p95_low_ms": null,
       "p95_ms": null,
       "p99_ms": null,
       "parts": [],
@@ -163,6 +183,7 @@
     },
     {
       "action": "upload_image",
+      "certain": true,
       "complete": false,
       "idle_ms": 40.0,
       "limited_by": [
@@ -170,8 +191,12 @@
         "aws_db_instance.main: query capacity"
       ],
       "load": "peak",
+      "mean_high_ms": null,
+      "mean_low_ms": null,
       "mean_ms": null,
       "p50_ms": null,
+      "p95_high_ms": null,
+      "p95_low_ms": null,
       "p95_ms": null,
       "p99_ms": null,
       "parts": [],
@@ -179,12 +204,17 @@
     },
     {
       "action": "view_image",
+      "certain": true,
       "complete": false,
       "idle_ms": 1e-06,
       "limited_by": [],
       "load": "peak",
+      "mean_high_ms": null,
+      "mean_low_ms": null,
       "mean_ms": 0.0,
       "p50_ms": 0.0,
+      "p95_high_ms": null,
+      "p95_low_ms": null,
       "p95_ms": 0.0,
       "p99_ms": 0.0,
       "parts": [],

@@ -15,6 +15,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Final
 
+from stackweight.timeline.ahead import look_ahead
 from stackweight.timeline.distribution import gamma_share, time_quantiles
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.model import LoadModel, Pool
@@ -186,6 +187,22 @@ def _same(state: Sequence[float], before: Sequence[float]) -> bool:
     if state == before:
         return True
     return all(a == b or abs(a - b) <= 1e-10 * abs(b) for a, b in zip(state, before, strict=True))
+
+
+def _still_cold(since: float, step: float, warms_in: float) -> float:
+    """Return how empty a cache is during a step, 1 when nothing is in it.
+
+    The keys asked for most come back first, within seconds; the many that are asked for now and
+    then take the rest of the time. For keys whose popularity follows Zipf's law with an exponent
+    near 0.8, as Breslau and others (1999) measured for web pages, the misses fall with the square
+    root of the time, with 95% of the hits back after ``warms_in``.
+    """
+
+    def area(time: float) -> float:
+        root = 3 * math.sqrt(max(time, 0.0) / warms_in)
+        return -2 / 9 * warms_in * (root + 1) * math.exp(-root)
+
+    return min((area(since + step) - area(since)) / step, 1.0)
 
 
 class _Simulation:
@@ -377,8 +394,7 @@ class _Simulation:
         cold = self.cold_cache
         system.warmth = 0.0
         if cold is not None and now >= cold.at:
-            # Three time constants bring back 95% of the hits.
-            system.warmth = math.exp(-3 * (now - cold.at) / max(cold.warms_in, 1.0))
+            system.warmth = _still_cold(now - cold.at, step, max(cold.warms_in, 1.0))
             if system.warmth < 1e-3:
                 system.warmth = 0.0
         for p, pool in enumerate(self.model.pools):
@@ -612,6 +628,7 @@ def simulate(
     times = [n * step for n in range(count)]
     for n in range(count):
         run.advance(times[n], step, table[n], series)
+    look_ahead(model, series, step)
     return Run(
         step,
         times,

@@ -420,6 +420,14 @@ _ALL: Final[tuple[Fact, ...]] = (
         "depends on the image and the readiness probe; set ready_after",
     ),
     _doc(
+        "container.cpu_period_ms",
+        100,
+        "ms",
+        "Time in which a container may use its CPU limit before it is paused",
+        "https://docs.kernel.org/6.16/scheduler/sched-bwc.html",
+        "the Linux kernel's default period",
+    ),
+    _doc(
         "cluster_autoscaler.scan_s", 10, "s", "How often it looks for pods without a node", _EKS_CAS
     ),
     _doc(
