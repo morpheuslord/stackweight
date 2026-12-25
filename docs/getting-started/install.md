@@ -79,7 +79,10 @@ to be unknown and not counted as zero.
 2. **Fetch prices** for the services and the region you use. See
    [Estimate monthly cost](estimate.md).
 3. **Say what your users do** in a load definition. [Evaluate load and bottlenecks](load.md) starts with
-   a short one, and [Load definitions](../definitions.md) lists everything it can say.
+   a short one, and [Load definitions](../definitions.md) lists everything it can say. Or let
+   [`stackweight define`](define.md) ask you and write it.
+4. **Keep every version.** `stackweight init`, then `scan` and `push`, as in git. It needs no server.
+   See [Scan from your terminal](agent.md).
 
 ## The commands
 
@@ -94,6 +97,10 @@ to be unknown and not counted as zero.
 | `stackweight prices` | Fetches, imports and checks price files |
 | `stackweight schema` | Writes the JSON Schemas of the `ParsedStack` and the load definition file |
 | `stackweight catalog`, `stackweight benchmarks` | Check the cost catalog and the capacity library |
-| `stackweight agent` | Reads a stack here and sends only the result to a server |
+| `stackweight scan`, `push`, `status`, `log`, `diff`, `show`, `blame` | Read the whole project, keep versions of it and say what changed: [like git](agent.md) |
+| `stackweight branch`, `switch`, `merge`, `tag`, `undo`, `restore` | Try something apart, put it together, go back |
+| `stackweight define` | [Asks what the code can't tell](define.md) and writes the load file |
+| `stackweight login`, `logout`, `whoami`, `remote`, `clone`, `pull`, `fetch` | [Sign in](sign-in.md) and work with a server and a team |
+| `stackweight init`, `config`, `project`, `completion` | Set up a folder, its settings and your shell |
 
 The [command-line reference](../reference/cli.md) has every option.

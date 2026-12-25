@@ -34,6 +34,9 @@ busy day through the stack, and prices the month from that same load. It runs on
 | Know what breaks first, and when | [Evaluate load and bottlenecks](getting-started/load.md) |
 | See what a spike or a busy day does | [Load over time](getting-started/load.md#load-over-time) |
 | Describe what your users do | [Load definitions](definitions.md) |
+| Scan from your terminal, the way git works | [Scan from your terminal](getting-started/agent.md) |
+| Let it ask what the code can't say | [Fill in what the code can't tell](getting-started/define.md) |
+| Stop a costly change in a build | [In a build](getting-started/agent.md#in-a-build) |
 | Price a stack without a load | [Estimate monthly cost](getting-started/estimate.md) |
 | See a whole shop worked through | [A realistic example](getting-started/realistic-example.md) |
 | Run the web app for yourself or a team | [Docker Compose](deploy/homelab.md) or [Komodo](deploy/komodo.md) |
@@ -88,8 +91,10 @@ from the code becomes an unknown with a reason, never a guess and never zero.
   for load definitions, and a library of capacity figures.
 - [See what changed between scans](getting-started/history.md): every scan kept as a version, on
   branches you can compare and merge.
-- [Scan with the agent](getting-started/agent.md): parse on your machine or in a pipeline and send only
-  the result.
+- [Scan from your terminal](getting-started/agent.md): `scan`, `push`, `diff`, `log`, `branch` and `merge`,
+  on your machine alone or with a server, which gets only the result.
+- [Sign in from a terminal](getting-started/sign-in.md): in the browser, with a short code, or with a key
+  in a build.
 - [Explain results with AI](getting-started/ai-explanations.md): optional, and off until you switch it
   on.
 - [Your own test results as capacity figures](getting-started/web.md#benchmarks), from k6, JMeter,

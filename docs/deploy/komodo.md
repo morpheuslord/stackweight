@@ -180,7 +180,7 @@ service name. Its health check uses a metrics port on the host's loopback,
 `http://<host LAN IP>:<HTTP_PORT>`.
 
 Cloudflare refuses request bodies over the limit of its plan (100 MB on the free one). Upload larger
-zips over the LAN address, or [scan with the agent](../getting-started/agent.md), which sends only the
+zips over the LAN address, or [push from a terminal](../getting-started/agent.md), which sends only the
 result.
 
 ## Data folders and ownership

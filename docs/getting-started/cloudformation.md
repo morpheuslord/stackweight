@@ -353,11 +353,11 @@ When several files fit, none is used and a warning asks you to name one with `--
 file for one environment, such as `web-prod.json`, is never picked by itself.
 
 An upload in the web app has no command line. Put the parameter file into the zip under a name
-that fits. To compare environments, upload one zip for each, or send one scan for each with the
-[agent](agent.md):
+that fits. To compare environments, upload one zip for each. From your [terminal](agent.md), name the file. It is
+remembered for the next scan:
 
 ```sh
-stackweight agent scan ./shop --var-file production.json --var AWS::Region=eu-west-1
+stackweight scan --var-file production.json --var AWS::Region=eu-west-1
 ```
 
 A parameter file can have any of these shapes, in JSON or YAML:

@@ -151,8 +151,9 @@ stackweight estimate ./manifests --prices aws.jsonl.gz \
 | `node_cpu`, `node_memory_gib`, `node_monthly_usd` | `cloud=own` only: the cores and memory of one of your machines, and what it costs a month |
 | `cluster` | With several clusters in the stack, the address of the one to use |
 
-`parse`, `estimate`, `evaluate`, `access` and `agent scan` take the option. `load` and `compare` do
-not: [parse first](#manifests-without-a-cluster) and give them the result.
+`parse`, `estimate`, `evaluate`, `access`, `scan` and `push` take the option. `load` and `compare` do
+not: [parse first](#manifests-without-a-cluster) and give them the result. In a
+[project](agent.md), `stackweight define` asks once and remembers the answer.
 
 **One store on every service.** `clouds/base` holds the manifests of a small store and no cluster.
 The repository has price rows for one region of each cloud, so this works without a network:

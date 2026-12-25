@@ -153,6 +153,8 @@ A `wait` you give in the load definition is taken as measured, so nothing is add
 
 ## Next
 
+- [Scan from your terminal](agent.md): read all of them with one command, keep every version, and move one
+  to another framework on a branch
 - [Evaluate load and bottlenecks](load.md): response times, limits and what a spike does
 - [Compare two versions](compare.md)
 - [Follow a request](request-flow.md)

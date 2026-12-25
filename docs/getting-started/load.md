@@ -740,7 +740,8 @@ load-and-cost:
   [the result](../reference/load-model.md#the-result), and the exit codes in the
   [command-line reference](../reference/cli.md#stackweight-load).
 
-To keep every result on a server, with its history, use [the agent](agent.md) instead.
+To keep every result with its history, on your machine or on a server, use
+[`stackweight push`](agent.md) instead.
 
 ## Bottlenecks, unserved demand and blocked steps
 

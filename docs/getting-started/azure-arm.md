@@ -204,16 +204,16 @@ wrote parsed.json: 12 resources, 0 unknowns, 0 warnings
 
 `stackweight access web-arm` shows who can reach what.
 
-### In the web app and with the agent
+### In the web app and from your terminal
 
 Drop the zip on the project's upload page. Add a parameter file with the values you deploy with,
 because an upload has no command line. What is still open shows under the unknowns of the scan,
 where you can fill it in, `location` included.
 
-The agent takes the same options and sends only the result:
+The [commands that work like git](agent.md) take the same options and send only the result:
 
 ```sh
-stackweight agent scan web-arm --var-file prod.parameters.json --var location=westeurope
+stackweight scan --var-file prod.parameters.json --var location=westeurope
 ```
 
 ## Put a load on it

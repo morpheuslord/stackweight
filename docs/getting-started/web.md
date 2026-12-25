@@ -92,7 +92,7 @@ coverage, latest scan or name. A project without a scan says so.
 - **Latest scans**, with **Compare** and **See the history**.
 - **Upload a stack** scans a zip onto `main`. To write a message or pick a branch, use
   [New scan](history.md#new-scan) on the history instead.
-- **Agent** has the commands that scan from your machine, and the last time an agent called.
+- **Agent** has the commands to [scan from your terminal](agent.md), and the last time one called.
 
 ## The scan workspace
 

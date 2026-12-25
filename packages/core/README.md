@@ -49,7 +49,7 @@ your own hardware, and your code stays there.
 | What would fix it? | Changes that were played through the same load again, each with its price for a month and whether it holds. |
 | What does one tap set off? | One action followed from hop to hop through queues, functions and clouds, with the calls, the time and the cost of each. |
 | What does it cost? | Every resource priced from the providers' published prices for the load you described, hidden costs such as NAT processing and cross-zone traffic included. |
-| What did my change do? | Two versions compared: what each edit costs, and how many users the system holds before and after. |
+| What did my change do? | Every scan kept as a version, on branches. Any two compared: what each edit costs, and how many users the system holds before and after. |
 | Who can reach it? | The way in to every resource, from the stack's own rules, and the steps of a request that a rule would block. |
 
 What Stackweight cannot know, it shows as unknown and says why. An unknown is never counted as zero.
@@ -112,8 +112,8 @@ minutes, because the servers arrive too late. An average, or a price, would not 
 
 ### Your own stack
 
-Install the package (or keep using the clone with `uv run`; `load` and `compare` need 1.0.2 or
-newer) and fetch the published prices of the services you use:
+Install the package (or keep using the clone with `uv run`; `load`, `compare` and the commands that
+work like git need 1.0.2 or newer) and fetch the published prices of the services you use:
 
 ```sh
 pip install stackweight
@@ -158,8 +158,55 @@ bottlenecks](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-
 [Load definitions](https://github.com/morpheuslord/stackweight/blob/main/docs/definitions.md) lists everything the file can say. For the cost alone,
 `stackweight estimate ./infra --prices aws.jsonl.gz` needs no load file.
 
-`stackweight load --check` ends with an error when something breaks, and `stackweight compare
---format markdown` writes a comment for a pull request, so both fit in a pipeline.
+### Keep every version, like git
+
+`stackweight` also works like git, on your machine alone or with a server. One `scan` reads the base and every
+other deployment together, whatever each is written in and whichever cloud it is on, and says what
+your change does before anything is saved. Try it on the photo shop in the repository: servers on AWS, a
+function, an archive on Azure, and a staging copy.
+
+```sh
+cp -r $FIXTURES/systems/photo_shop shop
+for cloud in aws azure; do
+  uv run stackweight prices import $FIXTURES/pricing/snapshots/photo_shop_$cloud.rows.jsonl \
+    --out shop-$cloud.jsonl.gz --source "made-up prices"
+done
+cd shop
+uv run stackweight init
+mv load.yaml .stackweight/load                       # what its users do
+uv run stackweight define --copy staging --yes       # a test copy, with a total of its own
+uv run stackweight scan --prices ../shop-aws.jsonl.gz --prices ../shop-azure.jsonl.gz
+uv run stackweight push -m "The shop as it is"
+```
+
+Now add a third API server and ask what that does:
+
+```sh
+sed -i 's/count         = 2/count         = 3/' infra/main.tf
+uv run stackweight diff
+```
+
+```text
+base: changed. archive, photos, staging: same
+
+  + api-3              +$493   m6i.large server in ap-south-1
+  ↳ 2 api servers      −$418   because api-3 is new. Internet egress: 13,609 to 9,072 GB a month
+  ~ 1 smaller change     +$0
+
+  Price   $4,633 to $4,709    +$76
+  Holds   397,241 to 595,862 users
+```
+
+`push` records it, `log` lists every version, and `branch`, `merge`, `undo` and `blame` do what their names say.
+[Scan from your terminal](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/agent.md) is the guide. `stackweight define` asks what the code
+can't say, such as how many users there are, and [writes the load file](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/define.md) for you.
+
+### In a pipeline
+
+`stackweight scan --ci --fail-if "cost>+10%" --fail-if "users<100000" --markdown comment.md` ends the build when
+a change passes a limit, and writes the reasons for a pull request. `stackweight load --check` does the same when
+something breaks under load. [In a build](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/agent.md#in-a-build) has the files for GitHub Actions
+and GitLab.
 
 ## What it reads
 
@@ -222,15 +269,16 @@ docker compose exec server stackweight-server create-superadmin --email you@exam
 - [Behind your own reverse proxy](https://github.com/morpheuslord/stackweight/blob/main/docs/deploy/reverse-proxy.md)
 - [Backups and upgrades](https://github.com/morpheuslord/stackweight/blob/main/docs/deploy/backups-and-upgrades.md)
 
-Upload a zip, or scan from your own machine or pipeline: `stackweight agent scan` reads the code where
-it is and [sends only the result](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/agent.md) to your server.
+Upload a zip, or work from your terminal. `stackweight login` and `stackweight remote` connect a folder to your
+server, and `stackweight push` reads the code where it is and
+[sends only the result](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/agent.md#what-is-sent). Your team sees the same history.
 
 ## Safe with your code
 
 - Files are parsed, never executed. Uploads go through an extractor that refuses paths outside the
   archive, links and zip bombs, and the service that reads them has no route to the internet.
-- On your machine, `stackweight` goes online only to download price lists. The agent sends the
-  [parsed result](https://github.com/morpheuslord/stackweight/blob/main/docs/reference/parsed-stack.md), not your files, to the server you name. Passwords, keys
+- On your machine, `stackweight` goes online only to download price lists, or to talk to the server you connected.
+  A scan and a push send it the [parsed result](https://github.com/morpheuslord/stackweight/blob/main/docs/reference/parsed-stack.md), not your files. Passwords, keys
   and scripts in it are [replaced by `***`](https://github.com/morpheuslord/stackweight/blob/main/docs/reference/parsed-stack.md#what-is-hidden) first.
 - Every release is signed and comes with SBOMs: [verify a release](https://github.com/morpheuslord/stackweight/blob/main/docs/verifying-releases.md).
 

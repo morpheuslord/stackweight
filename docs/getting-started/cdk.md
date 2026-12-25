@@ -26,12 +26,13 @@ CloudFormation template for each stack and a manifest that says where each stack
 Run `cdk synth` again after you change the code. Stackweight reads the last result and cannot see
 that the code is newer.
 
-To send the result from your machine or from CI without uploading files, use the
-[agent](agent.md) after `cdk synth`:
+To keep versions on your machine, or to send the result to a server without uploading files, use the
+[commands that work like git](agent.md) after `cdk synth`:
 
 ```sh
 npx cdk synth
-stackweight agent scan .
+stackweight scan
+stackweight push -m "What changed"
 ```
 
 ## Try it
