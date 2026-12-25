@@ -91,7 +91,27 @@ def _agent() -> Target:
     return agent_app
 
 
+def _scan() -> Target:
+    from stackweight.cli.repo_scan import scan_cmd
+
+    return scan_cmd
+
+
+def _push() -> Target:
+    from stackweight.cli.repo_scan import push_cmd
+
+    return push_cmd
+
+
 COMMANDS: Final[dict[str, tuple[Callable[[], Target], str]]] = {
+    "scan": (
+        _scan,
+        "Read the base and every other deployment together, and show what changed.",
+    ),
+    "push": (
+        _push,
+        "Check every deployment and record them as one scan, here and on the server.",
+    ),
     "parse": (_parse, "Parse a stack into a ParsedStack JSON file."),
     "estimate": (_estimate, "Estimate the monthly cost of a stack from price snapshot files."),
     "evaluate": (

@@ -140,6 +140,7 @@ class StackParser:
         *,
         allow_external_var_files: bool = False,
         inventory: StackInventory | None = None,
+        settings: SystemSettings | None = None,
     ) -> ParsedStack:
         """Parse every root of every framework under ``root`` into one ``ParsedStack``.
 
@@ -150,6 +151,7 @@ class StackParser:
             allow_external_var_files: Accept absolute variable files outside ``root``. Only
                 set this for files a person named directly, never for uploaded options.
             inventory: What to parse, when it is already known; else ``root`` is searched.
+            settings: What people decided about the deployments, such as their names.
 
         Returns:
             The merged stack.
@@ -188,7 +190,7 @@ class StackParser:
         repeats = repeated_workloads(merged.resources)
         if repeats:
             merged = merged.model_copy(update={"warnings": [*merged.warnings, *repeats]})
-        merged = with_roots(merged, inventory.roots, SystemSettings())
+        merged = with_roots(merged, inventory.roots, settings or SystemSettings())
         return with_cluster_choice(merged, options.clusters)
 
     def _ansible_parts(
@@ -253,10 +255,15 @@ def parse_stack(
     *,
     allow_external_var_files: bool = False,
     inventory: StackInventory | None = None,
+    settings: SystemSettings | None = None,
 ) -> ParsedStack:
     """Parse ``root`` with the default parsers. See :meth:`StackParser.parse`."""
     return StackParser().parse(
-        root, options, allow_external_var_files=allow_external_var_files, inventory=inventory
+        root,
+        options,
+        allow_external_var_files=allow_external_var_files,
+        inventory=inventory,
+        settings=settings,
     )
 
 
