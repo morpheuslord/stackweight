@@ -3,12 +3,32 @@
 The JSON of [`stackweight compare --format json`](cli.md#stackweight-compare), of the comparison
 endpoint of the server, and of a [request flow](#request-flow). Money is US dollars a month, written
 as decimal text with every digit it has, such as `"211.186232833333181111200000"`. Add the figures as
-decimals, not as floating point numbers, and they match exactly.
+decimals, not as floating point numbers, and they match exactly. How to make and read a comparison is in
+[Compare two versions](../getting-started/compare.md).
+
+```sh
+stackweight compare before after --prices aws.jsonl.gz --load load.yaml --format json --out change.json
+jq '{delta_usd, summary, steps: [.steps[] | {title, why, usd}]}' change.json
+```
+
+```json
+{
+  "delta_usd": "78.8140000000000000000000",
+  "summary": "The largest rise is api-3 (+$79). The system now holds up to 160,000 users, up from 106,667.",
+  "steps": [
+    {
+      "title": "api-3 added",
+      "why": "m6i.large server in eu-west-1",
+      "usd": "78.8140000000"
+    }
+  ]
+}
+```
 
 ## Change
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `before`, `after` | The two versions: `total_usd`, `coverage` (the share of the resources that have a price, 0 to 1), `resources`, `unpriced` (names of what has a part without a price) and `frameworks` |
 | `delta_usd` | `after` less `before` |
 | `same_inputs` | True when both sides were priced with the later side's prices and load, so only edits in the code are left |
@@ -23,7 +43,7 @@ decimals, not as floating point numbers, and they match exactly.
 ### Step
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `id` | Unique in the comparison, such as `s3` |
 | `kind` | `add`, `remove` or `change`: an edit in the code. `follow`: nobody edited it, it moved because of the edit in `caused_by`. `load`: the load definition or the scenario. `price`: the provider's price list. `priced`: a cost that was always there and has a price for the first time |
 | `address` | The resource, the first one when `count` is more than 1, or `null` for a charge of the whole account |
@@ -44,11 +64,11 @@ decimals, not as floating point numbers, and they match exactly.
 One scenario, looked at on both sides. `name`, then `before` and `after`, each with:
 
 | Field | Meaning |
-|---|---|
-| `users` | Users the load definition asks for: the count driver named for people |
+| --- | --- |
+| `users` | Users the load definition asks for: the [count driver named for people](../definitions.md#drivers) |
 | `holds_users` | Users it holds at the peak before the first limit is reached; `null` when no limit is known |
 | `first` | The limit that is full first |
-| `limits` | Every limit, the fullest first |
+| `limits` | Every limit of which at least half a percent is used, the fullest first |
 | `hours_over` | Hours of the day over a limit, when the load has a `time_profile` |
 
 A limit has `address`, `label`, `dimension`, `title`, `used` (1 is full, and it can be more), `demand`,
@@ -59,10 +79,11 @@ A limit has `address`, `label`, `dimension`, `title`, `used` (1 is full, and it 
 
 ## Request flow
 
-`flow` in the output of `stackweight load --follow ACTION --format json`:
+`flow` in the output of `stackweight load --follow ACTION --format json`. See
+[Follow a request](../getting-started/request-flow.md) for how to use it:
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `action`, `title`, `actions` | The action, its name in words, and every action there is |
 | `scale` | How many times today's rate it is worked out for |
 | `per_s` | How often the action happens at the peak |
@@ -77,7 +98,7 @@ A limit has `address`, `label`, `dimension`, `title`, `used` (1 is full, and it 
 A hop:
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `id`, `parent`, `level` | Its place in the flow; `parent` is `null` for the first |
 | `kind` | `resource`, or `crossing` for the way to another region or cloud |
 | `action` | The action it belongs to |

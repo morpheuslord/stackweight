@@ -4,10 +4,11 @@ Few systems live in one folder. The network and the database may be Terraform, a
 CloudFormation, the archive on another cloud, and beside them stands a copy for testing.
 Stackweight reads them together: one command, one total, one load.
 
-This page uses the photo shop in `packages/core/tests/fixtures/systems/photo_shop`:
+This page uses the photo shop in the repository, in `packages/core/tests/fixtures/systems/photo_shop`. Run the
+commands from [a clone](install.md#from-a-clone):
 
 | Folder | What it holds | Cloud |
-|---|---|---|
+| --- | --- | --- |
 | `infra` | Two API servers, a database, the photo bucket and a queue | AWS |
 | `photos` | A function that makes small sizes, started by the queue of `infra` | AWS |
 | `archive` | A storage account with a second copy of every photo | Azure |
@@ -46,18 +47,24 @@ Deployments of the live system:
   photos (Terraform): 2224.13 USD per month (1 resource has a part not priced)
   not on one deployment: -14.43 USD per month
 Copy staging (Terraform): 2161.93 USD per month, with the live system's load; holds 198,620 users (not in the total)
+...
 ```
+
+`parse`, `estimate`, `load` and `compare` read such a folder in the same way.
 
 "Not on one deployment" is what belongs to the account: here the free allowances, which AWS gives
 once for everything.
 
-A deployment kept in another place is added with `--with`, as often as needed. A name in front is
-optional:
+A deployment kept in another place, a folder or a zip, is added with `--with`, as often as needed. A name
+in front is optional:
 
 ```sh
-uv run stackweight estimate infra --with photos=../photo-functions --with ../archive.zip \
+stackweight estimate infra --with photos=../photo-functions --with ../archive.zip \
   --prices aws.jsonl.gz --prices azure.jsonl.gz
 ```
+
+`estimate`, `evaluate` and `load` take `--with`. `parse` and `compare` don't, so put the deployments of a
+version into one folder for them.
 
 Names come from the folders. The first deployment is called `base`; when two folders have the same
 name, more of the path is used.
@@ -75,6 +82,8 @@ copy: it stays out of the total and out of the load, and gets a total of its own
 note: staging counts as part of the live system. Its folder staging is called staging. If it is a test copy, add --copy staging
 ```
 
+- A name that no deployment has ends with exit code 1 and a list of the names there are.
+
 `evaluate` and `load` put the whole load of the live system on a copy, so its total answers "what
 would this cost with real users" and its users "how many would it hold". `estimate` uses no load, so
 it shows what the copy costs when nobody uses it. The load definition need not name the copy's
@@ -90,7 +99,7 @@ Stackweight looks for what one deployment uses of another, and draws it as a lin
 cloud account. It reads:
 
 | How it is written | Example |
-|---|---|
+| --- | --- |
 | Terraform state | `data.terraform_remote_state.infra.outputs.queue_arn` |
 | A data source by name, id or tags | `data "aws_sqs_queue" "events" { name = "shop-events" }` |
 | A parameter that keeps a name | `data "aws_ssm_parameter" "queue" { name = "/shop/events-queue" }` |
@@ -99,6 +108,18 @@ cloud account. It reads:
 
 In the shop, the event source of `photos` reads the queue that `infra` declares, so a photo that is
 shared starts the function: see [Follow a request](request-flow.md).
+
+`stackweight parse` writes the links, each with its reason:
+
+```sh
+uv run stackweight parse $SHOP --out shop.json
+jq -c '.links[] | [.source, .target, .reason]' shop.json
+```
+
+```text
+["photos:aws_lambda_event_source_mapping.events","infra:aws_sqs_queue.events","both name the queue shop-events"]
+["photos:data.aws_sqs_queue.events","infra:aws_sqs_queue.events","both name the queue shop-events"]
+```
 
 A link that two resources could answer is not drawn, since a wrong one would move load to the wrong
 place.
@@ -109,7 +130,7 @@ When two deployments declare the same real thing, the same bucket name in the sa
 is counted once, for the first deployment that has it. Two things that only look alike (the same name
 in two accounts or two regions) count twice. The parsed stack lists each case under `overlaps` with
 the reason. In the web app a maintainer can give it another owner, or say that it is two things
-after all.
+after all: see [The same thing in two deployments](history.md#the-same-thing-in-two-deployments).
 
 ## Addresses, and the load definition
 
@@ -132,6 +153,7 @@ A `wait` you give in the load definition is taken as measured, so nothing is add
 
 ## Next
 
+- [Evaluate load and bottlenecks](load.md): response times, limits and what a spike does
 - [Compare two versions](compare.md)
 - [Follow a request](request-flow.md)
 - [Load definitions](../definitions.md)

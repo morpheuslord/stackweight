@@ -1,6 +1,7 @@
 # Performance
 
-How long Stackweight takes, how to measure it on your machine, and what makes a scan slow.
+How long Stackweight takes, how to measure it on your machine, and what makes a scan slow. If a command
+takes too long for you, start with [What makes a scan slow](#what-makes-a-scan-slow).
 
 All times are processor time: what the work costs, not how long it waits for other programs. They
 were measured on 25 December 2026 on a virtual machine with four cores of an Intel Xeon at
@@ -30,7 +31,9 @@ A price snapshot is read once per run of the command line:
 | AWS, the eight services of the realistic test stack in `ap-south-1` | 303,086 | 934 MB | 236 MB |
 | The same, with made-up Azure and Google Cloud lists | 483,086 | 1,282 MB | 314 MB |
 
-Reading takes about 20 seconds for a million rows, most of it to check every row. The Azure and
+Reading takes about 20 seconds for a million rows, most of it to check every row. For a small stack that is
+nearly all of the time a command takes: about 7 of the 10 seconds of `stackweight load` with the 400,000 rows of
+[the first example of the load guide](../getting-started/load.md#your-own-stack). The Azure and
 Google Cloud lists were made up for this test, with rows shaped like the real ones.
 
 The results are the same as before to the last digit: 150 stored results were compared, and
@@ -117,11 +120,13 @@ On a busy machine a budget can fail by a little. Run that test again by itself.
 - **Many flows.** Every pair of resources that exchange data is checked against the rules for
   transfer charges. A relation from 100 machines to 100 others is 10,000 pairs.
 - **A long load profile.** A day is played in steps of a minute and a week in longer ones. Groups
-  that scale and queues that fill change at every step and cost the most.
+  that scale and queues that fill change at every step and cost the most. A longer `step` in the
+  [load profile](../definitions.md#load-profile) makes it quicker and coarser.
 - **Large price snapshots, on the command line.** All of a snapshot is read and checked at
   every run. Fetch only the services and regions the stack uses:
   `stackweight prices fetch aws --service AmazonEC2 --region eu-west-1 --out aws.jsonl.gz`.
 - **Large Terraform code.** Reading the files takes longer than pricing them. Resources made with
-  `count`, `for_each` or modules are cheaper than the same number written out.
+  `count`, `for_each` or modules are cheaper than the same number written out. To run several commands on the
+  same code, read it once with `stackweight parse ./infra --out stack.json` and give them `stack.json`.
 - **The first evaluation of a process.** It loads the catalog and compiles its expressions, and on
   the server it reads its prices from the database. The next ones do not.

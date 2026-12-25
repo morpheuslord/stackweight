@@ -1025,6 +1025,7 @@ stays right when you change the machine's size.
 | The database is not among the limits | Give its CPU time as a `compute` step with `to:`, or [a measurement](#your-own-measurements) |
 | `warning: definitions services.mail.price: no price is given, so its cost shows as unknown` | A service without a price. Nothing is wrong, but the total leaves it out: see [Services](../definitions.md#services) |
 | `Not known, so not part of the simulation` | No capacity is known for this. Give a `limits` figure for a service, or a measurement |
+| Kubernetes workloads have no price or no nodes | The stack declares no cluster, and `load` and `compare` have no `--cluster` option. Write the stack to a file with `stackweight parse ./manifests --cluster ... --out stack.json` and give them that file: see [Say what the pods run on](kubernetes.md#say-what-the-pods-run-on) |
 | The total looks too low | `stackweight estimate` lists what is not priced and which figure is missing |
 
 Every option and exit code is in the command-line reference: [`load`](../reference/cli.md#stackweight-load),
@@ -1033,7 +1034,7 @@ Every option and exit code is in the command-line reference: [`load`](../referen
 ## In the web app
 
 The web app does the same with sliders and charts: see [Over time](web.md#over-time) and
-[Charts](web.md#charts). While it calculates it shows the same steps as the command line:
+[Charts](web.md#charts), and [Load over time](history.md#load-over-time) for how to use them. While it calculates it shows the same steps as the command line:
 
 - After an upload, the scan's card shows the server's step under "Evaluating" with its
   counts and time left, and the card's bar fills as the baseline is evaluated.

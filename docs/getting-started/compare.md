@@ -2,12 +2,22 @@
 
 `stackweight compare` answers three questions about a change: what does it cost, why, and what does
 the system hold afterwards. Give it two versions, each a folder, a zip or a scan saved with
-`stackweight parse`.
+`stackweight parse`. For your own stack that is:
+
+```sh
+stackweight compare before after --prices aws.jsonl.gz --load load.yaml
+```
+
+`before` and `after` are two folders with the same code, for instance the main branch and yours. Git can
+put the main branch beside your work with `git worktree add before main`. Without `--load` you get the
+costs only, and what depends on usage has no price: [Evaluate load and bottlenecks](load.md#your-own-stack)
+shows how to write the file.
 
 ## Try it
 
 The example is the photo shop of [Several deployments](deployments.md), with the same two price
-files. Make a second version with a third API server and a bigger function:
+files, imported there. Run the commands from [a clone](install.md#from-a-clone). They make a second version
+with a third API server and a bigger function:
 
 ```sh
 SHOP=packages/core/tests/fixtures/systems/photo_shop
@@ -66,17 +76,26 @@ and its neighbours say so. The last line then says how many have another address
 never matters.
 
 The load part shows how many users each version holds before a limit is reached, what is full first,
-and which edits helped or made it worse. It needs `--load`.
+and which edits helped or made it worse. It needs `--load`, and a count driver named for people, such as
+`users`: see [Drivers](../definitions.md#drivers).
+
+`STATUS` in the last table is `added`, `removed`, `changed`, or `follows` when nobody edited the resource
+and its cost moved because of another edit.
 
 ## A comment on a pull request
 
-`--format markdown` writes a short comment: the total, the largest causes, the load, and the rest
-folded away. Names from the code are escaped, so they cannot add links or mentions.
+`--format markdown` writes a short text for a comment: the total, the largest causes, the load, and the rest
+folded away. Names from the code are escaped, so they cannot add links or mentions. `--title` changes its
+heading.
 
 ```sh
-uv run stackweight compare main-branch pull-request --prices aws.jsonl.gz \
-  --load load.yaml --format markdown --title "Cost and load" --out comment.md
+uv run stackweight compare $SHOP after --prices aws.jsonl.gz --prices azure.jsonl.gz \
+  --load $SHOP/load.yaml --copy staging \
+  --format markdown --title "Cost and load" --out comment.md
 ```
+
+The command writes the file and posts nothing. [In a pipeline](load.md#in-a-pipeline) has complete files for
+GitHub Actions and GitLab CI that run it for every pull request.
 
 ```markdown
 ### Cost and load: $211 a month more ($4,633 to $4,844, 5%)
@@ -118,25 +137,66 @@ The largest rise is api-3 (+$493). The system now holds up to 595,862 users, up 
 
 ## Another load, other prices
 
-```sh
-# The same code with twice the users
-uv run stackweight compare $SHOP $SHOP --prices aws.jsonl.gz --prices azure.jsonl.gz \
-  --load load.yaml --load-after load-next-year.yaml
+The code can be the same on both sides. This asks what twice the users would cost, and whether the system
+holds them:
 
-# The same code at last month's and at this month's prices
-uv run stackweight compare $SHOP $SHOP --prices aws-november.jsonl.gz \
-  --prices-after aws-december.jsonl.gz
+```sh
+sed 's/value: 200000/value: 400000/' $SHOP/load.yaml > load-next-year.yaml
+
+uv run stackweight compare $SHOP $SHOP --prices aws.jsonl.gz --prices azure.jsonl.gz \
+  --load $SHOP/load.yaml --load-after load-next-year.yaml --copy staging
 ```
+
+```text
+$3,627 a month more ($4,633 to $8,260, 78%)
+The largest rise is resize (+$2,024).
+
+ A MONTH  WHAT                                     WHY                        WHERE
++2024.17  resize sends out more data [photos]      users: 200,000 to 400,000  photos/main.tf:10
++1132.71  2 api servers send out more data [base]  users: 200,000 to 400,000  infra/main.tf:6
+...
+Load, baseline:
+  Still holds 397,241 users.
+  Breaks with 400,000 users: api, CPU, needs 101% of what it can take.
+  Load definition: makes it worse. api, CPU, 50% to 101%
+...
+```
+
+And this what the provider's new prices do, with the price file you fetched last month and a new one:
+
+```sh
+stackweight compare infra infra --prices aws-november.jsonl.gz \
+  --prices-after aws-december.jsonl.gz --load load.yaml
+```
+
+`--scenario FILE` looks at both versions under a [scenario](load.md#scenarios), such as more users or a
+discount.
 
 ## In a script
 
-`--format json` prints every figure as text with all its digits, so nothing is lost in rounding. The
+`--format json` gives every figure as text with all its digits, so nothing is lost in rounding. The
 fields are listed in [Comparison format](../reference/comparison.md). The difference is in
 `delta_usd`:
 
 ```sh
-uv run stackweight compare before after --prices aws.jsonl.gz --format json | jq -r .delta_usd
+stackweight compare before after --prices aws.jsonl.gz --format json | jq -r .delta_usd
 ```
 
 The exit code is 0 when the comparison worked, whatever it says, and 1 when something could not be
-read. All options are in the [command-line reference](../reference/cli.md#stackweight-compare).
+read. So to stop a pipeline above an amount, test the figure, here 200 dollars a month:
+
+```sh
+stackweight compare before after --prices aws.jsonl.gz --load load.yaml --format json --out change.json
+jq -e '(.delta_usd | tonumber) <= 200' change.json
+```
+
+`jq -e` ends with exit code 1 when the answer is `false`. To stop a change that the load would break, use
+[`stackweight load --check`](load.md#in-a-pipeline).
+
+All options are in the [command-line reference](../reference/cli.md#stackweight-compare).
+
+## Next
+
+- [In a pipeline](load.md#in-a-pipeline): run this for every pull request
+- [See what changed between scans](history.md): the same comparison for every scan in the web app
+- [Several deployments, one system](deployments.md)
