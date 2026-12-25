@@ -71,9 +71,9 @@ def prices() -> MemoryPrices:
             term="reserved",
             instanceType="t9.fictional",
             usagetype="BoxUsage:t9.fictional",
-            LeaseContractLength="1yr",
-            PurchaseOption="Partial Upfront",
-            OfferingClass="standard",
+            leaseContractLength="1yr",
+            purchaseOption="Partial Upfront",
+            offeringClass="standard",
         )
         .add(
             "T9.RI",
@@ -82,9 +82,9 @@ def prices() -> MemoryPrices:
             term="reserved",
             instanceType="t9.fictional",
             usagetype="BoxUsage:t9.fictional",
-            LeaseContractLength="1yr",
-            PurchaseOption="Partial Upfront",
-            OfferingClass="standard",
+            leaseContractLength="1yr",
+            purchaseOption="Partial Upfront",
+            offeringClass="standard",
         )
         .add("REQ", "0.005", service="AmazonS3", unit="Requests", usagetype="Requests-Tier1")
         .add(

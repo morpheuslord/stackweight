@@ -696,11 +696,14 @@ class CommitmentName(_Model):
         service: The price's service code, the same for both.
         price: Conditions on the on-demand price's attributes.
         commitment: The filters of its committed rate, without the term.
+        keep: Attributes of the on-demand price that its committed rate shares, such as a
+            ``productName`` that differs from one machine series to the next.
     """
 
     service: str = Field(min_length=1)
     price: dict[str, str] = Field(min_length=1)
     commitment: dict[str, str] = Field(min_length=1)
+    keep: list[str] = []
 
 
 class AccountCharge(_Model):

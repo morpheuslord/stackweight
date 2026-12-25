@@ -246,6 +246,10 @@ came before it are summed up in its entry.
 - Google Cloud's sustained use discount for a machine that runs all of February, and for groups
   that a load profile makes larger and smaller: the machines added for the busy hours earn only
   what the time they run gives.
+- AWS Reserved Instances: their rates were never found in a real price list, because the terms were
+  looked up under other names than the list has. A one year reservation of an `m5.large` now takes
+  the 38% off that AWS gives. Reservations of Azure Database for PostgreSQL and Azure SQL vCores,
+  35% to 60% off, are found as well.
 
 ## [1.0.1] - 2026-12-24
 

@@ -16,9 +16,9 @@ line is then above zero.
 
 Term attributes, as each provider's price list writes them:
 
-- AWS (Price List Bulk API CSV columns): ``LeaseContractLength`` (``1yr``/``3yr``),
-  ``PurchaseOption`` (``No Upfront``, ``Partial Upfront``, ``All Upfront``) and
-  ``OfferingClass`` ``standard``. An upfront fee is a row in unit ``Quantity`` and is spread
+- AWS (Price List Bulk API): ``leaseContractLength`` (``1yr``/``3yr``),
+  ``purchaseOption`` (``No Upfront``, ``Partial Upfront``, ``All Upfront``) and
+  ``offeringClass`` ``standard``. An upfront fee is a row in unit ``Quantity`` and is spread
   over the term's hours. AWS publishes Savings Plans rates apart, in files of several hundred
   megabytes for each region; they are not in snapshots, so a plan needs its ``discount_pct``.
 - Azure (Retail Prices API): ``reservationTerm`` (``1 Year``/``3 Years``); a reservation
@@ -90,9 +90,9 @@ def term_filters(commitment: Commitment) -> dict[str, str] | None:
         if commitment.kind == "savings_plan":
             return None
         return {
-            "LeaseContractLength": f"{years}yr",
-            "PurchaseOption": _AWS_PAYMENT[commitment.payment],
-            "OfferingClass": "standard",
+            "leaseContractLength": f"{years}yr",
+            "purchaseOption": _AWS_PAYMENT[commitment.payment],
+            "offeringClass": "standard",
         }
     label = "1 Year" if years == 1 else "3 Years"
     if commitment.provider == "azure":
@@ -176,7 +176,8 @@ def _filters(
     own = pc.selector.filters if pc.selector is not None else {}
     for name in names:
         if name.service == pc.service and filters_match(pc.tiers[0].attributes, name.price):
-            own = name.commitment
+            shared = {key: pc.tiers[0].attributes[key] for key in name.keep}
+            own = {**shared, **name.commitment}
             break
     return {**own, **term}
 
