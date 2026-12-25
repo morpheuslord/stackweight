@@ -194,7 +194,7 @@ class ProviderConfigs:
         when the provider block sets no tags for everything.
         """
         cloud = provider_of(resource_type)
-        if cloud not in _ALL_TAGS:
+        if cloud is None or cloud not in _ALL_TAGS:
             return {}
         config = self._config(cloud, body)
         if not isinstance(config, ProviderConfig) or config.tags is None:
