@@ -11,10 +11,13 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from stackweight.load.drivers import MAX_MONTH
 from stackweight.pricing.edge import check_viewers
 from stackweight.providers import ProviderName
+from stackweight.units import HOURS_PER_MONTH
 
 Cloud = Literal["aws", "azure", "gcp"]
 """The providers that sell savings plans and reserved capacity."""
 Percent = Annotated[Decimal, Field(ge=0, le=100)]
+Credit = Annotated[Decimal, Field(ge=0, le=10_000_000)]
+"""US dollars a month."""
 Region = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{1,39}$")]
 """A provider region name as the provider writes it: ``ap-south-1``, ``asia-south1``."""
 
@@ -31,6 +34,10 @@ class Commitment(BaseModel):
         kind: ``savings_plan`` or ``reserved``.
         coverage_percent: Share of eligible usage the commitment covers.
         term_years: Commitment term.
+        payment: How the commitment is paid; the price list has a rate for each way.
+        discount_percent: What the commitment takes off, from the provider's console or pricing
+            page. With it the price list is not asked, which is how to enter a savings plan or a
+            flexible commitment whose rates no price list holds.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -39,6 +46,8 @@ class Commitment(BaseModel):
     kind: Literal["savings_plan", "reserved"]
     coverage_percent: Percent
     term_years: Literal[1, 3]
+    payment: Literal["no_upfront", "partial_upfront", "all_upfront"] = "no_upfront"
+    discount_percent: Percent | None = None
 
 
 class ProjectSettings(BaseModel):
@@ -48,6 +57,9 @@ class ProjectSettings(BaseModel):
         retain_uploads: Keep uploaded archives after parsing (deleted by default).
         discounts: Discount percentage per provider, shown as an adjustment in estimates.
         commitments: Commitment coverage, shown as an adjustment in estimates.
+        credits: Dollars of credit each provider's bill gets in a month, such as the credit of
+            a new account, shown as an adjustment that pays what is left after the discounts.
+        month_hours: Hours the stack runs in a month: 730, the average month, unless set.
         default_definition_set_id: Definition set used for new scenarios.
         default_regions: Per provider, the region priced for a resource whose region the
             stack does not say. The value is marked as a default in every source badge.
@@ -68,6 +80,8 @@ class ProjectSettings(BaseModel):
     retain_uploads: bool = False
     discounts: dict[ProviderName, Percent] = Field(default_factory=dict)
     commitments: list[Commitment] = Field(default_factory=list, max_length=20)
+    credits: dict[ProviderName, Credit] = Field(default_factory=dict)
+    month_hours: int = Field(default=HOURS_PER_MONTH, ge=1, le=744)
     default_definition_set_id: uuid.UUID | None = None
     default_regions: dict[ProviderName, Region] = Field(default_factory=dict)
     display_currency: DisplayCurrency = "USD"

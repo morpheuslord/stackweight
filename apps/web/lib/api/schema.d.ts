@@ -2528,6 +2528,10 @@ export interface components {
          *         coverage_pct: The percentage (0 to 100) of eligible compute hours covered.
          *         term_years: 1 or 3.
          *         payment: How the commitment is paid.
+         *         discount_pct: The percentage the commitment takes off, from the provider's console or
+         *             pricing page. With it the price list is not asked: the way to enter a plan whose
+         *             rates no price list holds, such as an AWS Savings Plan or a Google Cloud flexible
+         *             commitment, or a rate of your own agreement.
          */
         "Commitment-Input": {
             /**
@@ -2549,9 +2553,12 @@ export interface components {
             term_years: 1 | 3;
             /**
              * Payment
+             * @default no_upfront
              * @enum {string}
              */
             payment: "no_upfront" | "partial_upfront" | "all_upfront";
+            /** Discount Pct */
+            discount_pct?: number | string | null;
         };
         /**
          * Comparison
@@ -4084,12 +4091,20 @@ export interface components {
          *     Attributes:
          *         discount_pct: Percentage off per provider (0 to 100), applied after commitments.
          *         commitments: Savings plans or reserved capacity, at most one per provider and kind.
+         *         credits_usd: Dollars of credit each provider's bill gets this month: the promotional
+         *             credit of a new account, or one from a support or startup programme. The person
+         *             says how much falls in the month, because a credit ends when it is used up or its
+         *             date passes. It pays for what is left after every discount, never more.
          *         range_low: Usage multiplier for the low end of the range.
          *         range_high: Usage multiplier for the high end of the range.
          *         display: The display currency, if any.
          *         free_allowances: Subtract the providers' always-free monthly allowances (CloudFront's
          *             first 1 TB, the first 100 GB of internet egress and so on), each once per
          *             account. Turn off for an account whose allowance is already used elsewhere.
+         *         month_hours: Hours the stack runs in the month: 730, the average month, unless set. Use
+         *             672 to 744 for one calendar month, or fewer for a stack that is switched off at
+         *             night. Everything billed by the hour follows it; usage figures and what is billed
+         *             by the month (storage, a key, a zone) stay as given.
          */
         "PricingAdjustments-Input": {
             /**
@@ -4104,6 +4119,13 @@ export interface components {
              * @default []
              */
             commitments: components["schemas"]["Commitment-Input"][];
+            /**
+             * Credits Usd
+             * @default {}
+             */
+            credits_usd: {
+                [key: string]: number | string;
+            };
             /**
              * Range Low
              * @default 0.7
@@ -4120,6 +4142,11 @@ export interface components {
              * @default true
              */
             free_allowances: boolean;
+            /**
+             * Month Hours
+             * @default 730
+             */
+            month_hours: number;
         };
         /**
          * PricingAdjustments
@@ -4128,12 +4155,20 @@ export interface components {
          *     Attributes:
          *         discount_pct: Percentage off per provider (0 to 100), applied after commitments.
          *         commitments: Savings plans or reserved capacity, at most one per provider and kind.
+         *         credits_usd: Dollars of credit each provider's bill gets this month: the promotional
+         *             credit of a new account, or one from a support or startup programme. The person
+         *             says how much falls in the month, because a credit ends when it is used up or its
+         *             date passes. It pays for what is left after every discount, never more.
          *         range_low: Usage multiplier for the low end of the range.
          *         range_high: Usage multiplier for the high end of the range.
          *         display: The display currency, if any.
          *         free_allowances: Subtract the providers' always-free monthly allowances (CloudFront's
          *             first 1 TB, the first 100 GB of internet egress and so on), each once per
          *             account. Turn off for an account whose allowance is already used elsewhere.
+         *         month_hours: Hours the stack runs in the month: 730, the average month, unless set. Use
+         *             672 to 744 for one calendar month, or fewer for a stack that is switched off at
+         *             night. Everything billed by the hour follows it; usage figures and what is billed
+         *             by the month (storage, a key, a zone) stay as given.
          */
         "PricingAdjustments-Output": {
             /**
@@ -4148,6 +4183,13 @@ export interface components {
              * @default []
              */
             commitments: components["schemas"]["stackweight__estimate__adjustments__Commitment-Output"][];
+            /**
+             * Credits Usd
+             * @default {}
+             */
+            credits_usd: {
+                [key: string]: string;
+            };
             /**
              * Range Low
              * @default 0.7
@@ -4164,6 +4206,11 @@ export interface components {
              * @default true
              */
             free_allowances: boolean;
+            /**
+             * Month Hours
+             * @default 730
+             */
+            month_hours: number;
         };
         /**
          * ProjectBenchmarkOut
@@ -4243,6 +4290,9 @@ export interface components {
          *         retain_uploads: Keep uploaded archives after parsing (deleted by default).
          *         discounts: Discount percentage per provider, shown as an adjustment in estimates.
          *         commitments: Commitment coverage, shown as an adjustment in estimates.
+         *         credits: Dollars of credit each provider's bill gets in a month, such as the credit of
+         *             a new account, shown as an adjustment that pays what is left after the discounts.
+         *         month_hours: Hours the stack runs in a month: 730, the average month, unless set.
          *         default_definition_set_id: Definition set used for new scenarios.
          *         default_regions: Per provider, the region priced for a resource whose region the
          *             stack does not say. The value is marked as a default in every source badge.
@@ -4269,6 +4319,15 @@ export interface components {
             };
             /** Commitments */
             commitments?: components["schemas"]["stackweight_server__project_settings__Commitment"][];
+            /** Credits */
+            credits?: {
+                [key: string]: string;
+            };
+            /**
+             * Month Hours
+             * @default 730
+             */
+            month_hours: number;
             /** Default Definition Set Id */
             default_definition_set_id?: string | null;
             /** Default Regions */
@@ -5625,6 +5684,10 @@ export interface components {
          *         coverage_pct: The percentage (0 to 100) of eligible compute hours covered.
          *         term_years: 1 or 3.
          *         payment: How the commitment is paid.
+         *         discount_pct: The percentage the commitment takes off, from the provider's console or
+         *             pricing page. With it the price list is not asked: the way to enter a plan whose
+         *             rates no price list holds, such as an AWS Savings Plan or a Google Cloud flexible
+         *             commitment, or a rate of your own agreement.
          */
         "stackweight__estimate__adjustments__Commitment-Output": {
             /**
@@ -5646,9 +5709,12 @@ export interface components {
             term_years: 1 | 3;
             /**
              * Payment
+             * @default no_upfront
              * @enum {string}
              */
             payment: "no_upfront" | "partial_upfront" | "all_upfront";
+            /** Discount Pct */
+            discount_pct?: string | null;
         };
         /**
          * Commitment
@@ -5659,6 +5725,10 @@ export interface components {
          *         kind: ``savings_plan`` or ``reserved``.
          *         coverage_percent: Share of eligible usage the commitment covers.
          *         term_years: Commitment term.
+         *         payment: How the commitment is paid; the price list has a rate for each way.
+         *         discount_percent: What the commitment takes off, from the provider's console or pricing
+         *             page. With it the price list is not asked, which is how to enter a savings plan or a
+         *             flexible commitment whose rates no price list holds.
          */
         stackweight_server__project_settings__Commitment: {
             /**
@@ -5678,6 +5748,14 @@ export interface components {
              * @enum {integer}
              */
             term_years: 1 | 3;
+            /**
+             * Payment
+             * @default no_upfront
+             * @enum {string}
+             */
+            payment: "no_upfront" | "partial_upfront" | "all_upfront";
+            /** Discount Percent */
+            discount_percent?: string | null;
         };
         /** @description An error, as RFC 9457 problem details. */
         Problem: {

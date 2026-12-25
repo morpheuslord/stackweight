@@ -74,8 +74,8 @@ class ScenarioSpec(BaseModel):
 def default_adjustments(project: ProjectSettings, org: OrgSettings) -> PricingAdjustments:
     """Return the pricing adjustments a scenario without its own uses.
 
-    Discounts, commitments and the free allowance switch come from the project; the display
-    currency from the organisation when it has a rate.
+    Discounts, commitments, credits, the month's hours and the free allowance switch come from
+    the project; the display currency from the organisation when it has a rate.
     """
     display = None
     if org.display_currency != "USD" and org.fx_rate is not None and org.fx_date is not None:
@@ -90,12 +90,15 @@ def default_adjustments(project: ProjectSettings, org: OrgSettings) -> PricingAd
                 kind=c.kind,
                 coverage_pct=c.coverage_percent,
                 term_years=c.term_years,
-                payment="no_upfront",
+                payment=c.payment,
+                discount_pct=c.discount_percent,
             )
             for c in project.commitments
         ],
         display=display,
         free_allowances=project.apply_free_allowances,
+        credits_usd={str(k): v for k, v in project.credits.items()},
+        month_hours=project.month_hours,
     )
 
 

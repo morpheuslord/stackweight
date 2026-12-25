@@ -134,6 +134,9 @@ interface CommitmentRow {
   kind: Commitment["kind"];
   coverage: string;
   term: Commitment["term_years"];
+  /** What the commitment takes off, when the price list is not to be asked; blank asks it. */
+  saving: string;
+  payment: Commitment["payment"];
 }
 
 /** Returns an error sentence for a percentage field, or null when it is valid. */
@@ -142,6 +145,29 @@ export function percentError(text: string, required: boolean): string | null {
   if (t === "") return required ? "Enter a percentage from 0 to 100." : null;
   const n = Number(t);
   if (!Number.isFinite(n) || n < 0 || n > 100) return "Enter a percentage from 0 to 100.";
+  return null;
+}
+
+/** The longest month has this many hours. */
+export const MAX_MONTH_HOURS = 744;
+
+/** Returns an error sentence for the hours of the month, or null when it is valid. */
+export function monthHoursError(text: string): string | null {
+  const n = Number(text.trim());
+  if (!Number.isInteger(n) || n < 1 || n > MAX_MONTH_HOURS) {
+    return `Enter whole hours from 1 to ${String(MAX_MONTH_HOURS)}; an average month has 730.`;
+  }
+  return null;
+}
+
+/** Returns an error sentence for a credit in dollars, or null when it is blank or valid. */
+export function creditError(text: string): string | null {
+  const t = text.trim();
+  if (t === "") return null;
+  const n = Number(t);
+  if (!Number.isFinite(n) || n < 0 || n > 10_000_000) {
+    return "Enter US dollars a month, 0 or more.";
+  }
   return null;
 }
 
@@ -154,6 +180,7 @@ export function toSettings(
   estimate?: { month: number; viewers: Record<string, number> | null },
   freeAllowances = true,
   keptRegions: Record<string, string> = {},
+  bill?: { monthHours: number; credits: Partial<Record<Provider, string>> },
 ): Partial<ProjectSettings> {
   const kept: Record<string, string> = {};
   const shown = new Set<string>(PROVIDERS.map((p) => p.id));
@@ -171,12 +198,24 @@ export function toSettings(
     retain_uploads: retain,
     apply_free_allowances: freeAllowances,
     default_regions: defaults,
+    ...(bill
+      ? {
+          month_hours: bill.monthHours,
+          credits: Object.fromEntries(
+            Object.entries(bill.credits)
+              .filter(([, v]) => v.trim() !== "" && Number(v) > 0)
+              .map(([k, v]) => [k, String(Number(v))]),
+          ),
+        }
+      : {}),
     discounts: kept,
     commitments: commitments.map((c) => ({
       provider: c.provider,
       kind: c.kind,
       coverage_percent: String(Number(c.coverage.trim())),
       term_years: c.term,
+      payment: c.payment,
+      discount_percent: c.saving.trim() === "" ? null : String(Number(c.saving.trim())),
     })),
   };
 }
@@ -209,8 +248,12 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
       kind: c.kind,
       coverage: c.coverage_percent,
       term: c.term_years,
+      saving: c.discount_percent ?? "",
+      payment: c.payment,
     })),
   );
+  const [monthHours, setMonthHours] = useState(String(initial.month_hours));
+  const [credits, setCredits] = useState<Partial<Record<Provider, string>>>(initial.credits ?? {});
   const [month, setMonth] = useState(String(initial.estimate_month));
   const [viewerText, setViewerText] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -224,6 +267,11 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
     DISCOUNTED.map(({ id }) => [id, percentError(discounts[id] ?? "", false)]),
   ) as Record<ProviderName, string | null>;
   const rowErrors = rows.map((r) => percentError(r.coverage, true));
+  const savingErrors = rows.map((r) => percentError(r.saving, false));
+  const hoursProblem = monthHoursError(monthHours);
+  const creditErrors = Object.fromEntries(
+    PROVIDERS.map(({ id }) => [id, creditError(credits[id] ?? "")]),
+  ) as Record<Provider, string | null>;
   const regionErrors = Object.fromEntries(
     PROVIDERS.map(({ id }) => [id, regionError(regions[id])]),
   ) as Record<Provider, string | null>;
@@ -232,6 +280,9 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
   const viewers = viewerShares(viewerText);
   const invalid =
     monthProblem !== null ||
+    hoursProblem !== null ||
+    Object.values(creditErrors).some(Boolean) ||
+    savingErrors.some((e) => e !== null) ||
     viewers.error !== null ||
     Object.values(discountErrors).some(Boolean) ||
     Object.values(regionErrors).some(Boolean) ||
@@ -257,6 +308,7 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
       { month: Number(month.trim()), viewers: viewers.viewers },
       freeAllowances,
       initial.default_regions ?? {},
+      { monthHours: Number(monthHours.trim()), credits },
     );
     const renamed = name.trim() !== project.name;
     void (async () => {
@@ -427,6 +479,30 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
             Month 1 prices the first month. Buckets, tables and logs that keep what users upload
             cost more each month; a scenario can price another month.
           </p>
+          <Field
+            label="Hours in the month"
+            hint="730 is the average month. A calendar month has 672 to 744."
+            error={show(hoursProblem)}
+          >
+            {({ id, describedBy, invalid: bad }) => (
+              <Input
+                id={id}
+                inputMode="numeric"
+                aria-describedby={describedBy}
+                aria-invalid={bad}
+                disabled={!canEdit}
+                value={monthHours}
+                onChange={(e) => {
+                  change();
+                  setMonthHours(e.target.value);
+                }}
+              />
+            )}
+          </Field>
+          <p className="text-caption text-ink-3 sm:mt-6">
+            Set the hours of one month to compare with its bill, or fewer for a stack that is
+            switched off at night. Everything billed by the hour follows it.
+          </p>
         </div>
         <div className="border-t border-line pt-4">
           <p className="font-medium text-ink">Where your users are (%)</p>
@@ -518,6 +594,35 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
           </summary>
           <div className="mt-3 grid gap-4 sm:grid-cols-3">{OTHER_PLATFORMS.map(discountField)}</div>
         </details>
+        <div className="border-t border-line pt-4">
+          <p className="font-medium text-ink">Credits (USD a month)</p>
+          <p className="max-w-[68ch] text-caption text-ink-3">
+            Credits of a new account, a support plan or a startup programme that pay for part of the
+            bill. A credit ends when it is used up, so give what falls in a month. It pays what is
+            left after the discounts, as its own line.
+          </p>
+          <div className="mt-3 grid gap-4 sm:grid-cols-3">
+            {PROVIDERS.map(({ id, label }) => (
+              <Field key={id} label={`${label} credit`} error={show(creditErrors[id])}>
+                {({ id: inputId, describedBy, invalid: bad }) => (
+                  <Input
+                    id={inputId}
+                    inputMode="decimal"
+                    placeholder="None"
+                    aria-describedby={describedBy}
+                    aria-invalid={bad}
+                    disabled={!canEdit}
+                    value={credits[id] ?? ""}
+                    onChange={(e) => {
+                      change();
+                      setCredits((c) => ({ ...c, [id]: e.target.value }));
+                    }}
+                  />
+                )}
+              </Field>
+            ))}
+          </div>
+        </div>
       </fieldset>
 
       <fieldset className="sheet flex flex-col gap-3 overflow-hidden px-[18px] pb-[18px] [&>*:not(legend)]:clear-both">
@@ -526,7 +631,8 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
         </legend>
         <p className="max-w-[68ch] text-caption text-ink-3">
           Savings plans and reserved capacity you already hold. Coverage is the share of eligible
-          usage the commitment pays for.
+          usage the commitment pays for. The rate comes from the price list; for a savings plan or a
+          flexible commitment, whose rates it does not hold, enter the saving your console shows.
         </p>
         {rows.length === 0 ? (
           <p className="text-caption text-ink-3">No commitments.</p>
@@ -536,7 +642,7 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
               <li
                 key={r.key}
                 aria-label={`Commitment ${String(i + 1)}`}
-                className="inset grid items-start gap-3 p-3 sm:grid-cols-[1fr_1.2fr_0.9fr_0.8fr_auto]"
+                className="inset grid items-start gap-3 p-3 sm:grid-cols-[1fr_1.2fr_0.8fr_0.8fr_1fr_0.8fr_auto]"
               >
                 <Field label="Provider">
                   {({ id }) => (
@@ -604,6 +710,38 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
                     </Select>
                   )}
                 </Field>
+                <Field label="Payment">
+                  {({ id }) => (
+                    <Select
+                      id={id}
+                      disabled={!canEdit}
+                      value={r.payment}
+                      onChange={(e) => {
+                        updateRow(r.key, { payment: e.target.value as CommitmentRow["payment"] });
+                      }}
+                    >
+                      <option value="no_upfront">Monthly</option>
+                      <option value="partial_upfront">Part upfront</option>
+                      <option value="all_upfront">All upfront</option>
+                    </Select>
+                  )}
+                </Field>
+                <Field label="Saving (%)" error={show(savingErrors[i] ?? null)}>
+                  {({ id, describedBy, invalid: bad }) => (
+                    <Input
+                      id={id}
+                      inputMode="decimal"
+                      placeholder="From list"
+                      aria-describedby={describedBy}
+                      aria-invalid={bad}
+                      disabled={!canEdit}
+                      value={r.saving}
+                      onChange={(e) => {
+                        updateRow(r.key, { saving: e.target.value });
+                      }}
+                    />
+                  )}
+                </Field>
                 {canEdit ? (
                   <Button
                     variant="ghost"
@@ -631,7 +769,15 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
                 change();
                 setRows((all) => [
                   ...all,
-                  { key: nextKey, provider: "aws", kind: "savings_plan", coverage: "", term: 1 },
+                  {
+                    key: nextKey,
+                    provider: "aws",
+                    kind: "savings_plan",
+                    coverage: "",
+                    term: 1,
+                    saving: "",
+                    payment: "no_upfront",
+                  },
                 ]);
                 setNextKey((k) => k + 1);
               }}

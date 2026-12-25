@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import { ProjectSettingsScreen } from "@/components/settings/ProjectSettingsScreen";
 import { deleteSubject } from "@/components/settings/DeleteProject";
 import {
+  creditError,
   monthError,
+  monthHoursError,
   percentError,
   regionError,
   toSettings,
@@ -36,6 +38,11 @@ describe("project settings form", () => {
     await userEvent.selectOptions(within(second).getByLabelText("Provider"), "gcp");
     await userEvent.selectOptions(within(second).getByLabelText("Term"), "3");
     await userEvent.type(within(second).getByLabelText("Coverage (%)"), "40");
+    await userEvent.type(within(second).getByLabelText("Saving (%)"), "28");
+    await userEvent.type(within(form).getByLabelText("Google Cloud credit"), "300");
+    const hours = within(form).getByLabelText("Hours in the month");
+    await userEvent.clear(hours);
+    await userEvent.type(hours, "744");
     await userEvent.click(within(form).getByRole("button", { name: "Save settings" }));
     await waitFor(() => {
       const saved = mockProjects.find((p) => p.slug === "dating-app")?.settings;
@@ -46,7 +53,11 @@ describe("project settings form", () => {
         kind: "savings_plan",
         coverage_percent: "40",
         term_years: 3,
+        payment: "no_upfront",
+        discount_percent: "28",
       });
+      expect(saved?.month_hours).toBe(744);
+      expect(saved?.credits).toEqual({ gcp: "300" });
     });
   });
 
@@ -106,14 +117,45 @@ describe("project settings form", () => {
     expect(percentError("-1", false)).toMatch(/0 to 100/);
     expect(
       toSettings(true, { aws: " 05 ", azure: "", gcp: "" }, [
-        { key: 0, provider: "azure", kind: "reserved", coverage: "50.0", term: 1 },
+        {
+          key: 0,
+          provider: "azure",
+          kind: "reserved",
+          coverage: "50.0",
+          term: 1,
+          saving: "",
+          payment: "all_upfront",
+        },
       ]),
     ).toEqual({
       retain_uploads: true,
       apply_free_allowances: true,
       default_regions: {},
       discounts: { aws: "5" },
-      commitments: [{ provider: "azure", kind: "reserved", coverage_percent: "50", term_years: 1 }],
+      commitments: [
+        {
+          provider: "azure",
+          kind: "reserved",
+          coverage_percent: "50",
+          term_years: 1,
+          payment: "all_upfront",
+          discount_percent: null,
+        },
+      ],
+    });
+  });
+
+  it("checks the hours of the month and the credits", () => {
+    expect(monthHoursError("730")).toBeNull();
+    expect(monthHoursError("745")).toMatch(/1 to 744/);
+    expect(monthHoursError("")).toMatch(/whole hours/);
+    expect(creditError(" ")).toBeNull();
+    expect(creditError("-5")).toMatch(/0 or more/);
+    const bill = { monthHours: 672, credits: { aws: " 100.50 ", azure: "0", gcp: "" } };
+    const regions = { aws: "", azure: "", gcp: "" };
+    expect(toSettings(false, {}, [], regions, undefined, true, {}, bill)).toMatchObject({
+      month_hours: 672,
+      credits: { aws: "100.5" },
     });
   });
 
