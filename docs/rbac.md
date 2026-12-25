@@ -119,8 +119,9 @@ permission; it can create a project where its person holds `project.create`.
 - Renaming a scan needs `scan.update`. Deleting one needs `scan.delete`, or being the user
   who uploaded it while still holding `scan.create`. Reading and editing a scan's source
   files needs `scan.create`, since the files can hold values the results do not show.
-- The tag `live`, the name of a protected branch, the deployment settings and `accept_agent_code`
-  need `project.settings.update`. No scope of a key gives it.
+- The tag `live`, the name of a protected branch, the deployment settings, `accept_agent_code` and
+  [alerts](getting-started/alerts.md) need `project.settings.update`. No scope of a key gives it. Who
+  hears of an alert is shown only to somebody who holds it.
 - The lines of code between two versions come from the files only for callers with `scan.create`;
   others see lines rebuilt from the settings that were read.
 - Viewers can evaluate an unsaved scenario (`POST /scans/{scan_id}/evaluate` needs only
