@@ -6,6 +6,7 @@
  * in lib/api/load-adapter.ts.
  */
 import type {
+  ClusterFit,
   AccessMap,
   AttrValue,
   ClassOption,
@@ -376,6 +377,35 @@ function toLineItem(
 
 const noteKey = (address: string, component: string | null) => `${address}\u0000${component ?? ""}`;
 
+function toCluster(c: Schema<"ClusterFit">): ClusterFit {
+  return {
+    address: c.address,
+    pools: c.pools.map((p) => ({
+      address: p.address,
+      machine: p.machine ?? null,
+      nodes: p.nodes ?? null,
+      fewest: p.nodes_lowest ?? null,
+      most: p.nodes_highest ?? null,
+      limit: p.limit ?? null,
+      cpu_share: p.cpu_share ?? null,
+      memory_share: p.memory_share ?? null,
+      monthly: num(p.monthly_usd),
+      reason: p.reason ?? null,
+    })),
+    workloads: c.workloads.map((w) => ({
+      address: w.address,
+      pods: w.pods,
+      cpu: w.cpu,
+      memory_gib: w.memory_gib,
+      monthly: num(w.monthly_usd),
+      note: w.note ?? null,
+    })),
+    unused_monthly: num(c.unused_usd),
+    waiting: c.waiting,
+    notes: c.notes,
+  };
+}
+
 export function toEstimate(e: ServerEstimate, notes: UnpricedNote[] = []): Estimate {
   const why = new Map(notes.map((n) => [noteKey(n.address, n.component_id), n.message]));
   const lineItems = e.line_items.map((li) => toLineItem(li, e, why));
@@ -434,6 +464,7 @@ export function toEstimate(e: ServerEstimate, notes: UnpricedNote[] = []): Estim
     })),
     month: e.month,
     viewers: e.viewers ?? null,
+    clusters: (e.clusters ?? []).map(toCluster),
   };
 }
 

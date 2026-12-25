@@ -229,6 +229,43 @@ export interface Estimate {
   month: number;
   /** Where the users are, as a share per edge geography; null when near the stack's region. */
   viewers: Record<string, number> | null;
+  /** Kubernetes clusters: the nodes the pods need and what each workload costs. */
+  clusters?: ClusterFit[];
+}
+
+/** Nodes of one kind in a Kubernetes cluster, as the pods fill them. */
+export interface NodePoolFit {
+  address: string;
+  machine: string | null;
+  /** Nodes on average over the day; null when they are not known. */
+  nodes: number | null;
+  fewest: number | null;
+  most: number | null;
+  limit: number | null;
+  cpu_share: number | null;
+  memory_share: number | null;
+  monthly: number | null;
+  reason: string | null;
+}
+
+/** One workload's pods and its share of the nodes' cost. */
+export interface WorkloadShare {
+  address: string;
+  pods: number;
+  cpu: number;
+  memory_gib: number;
+  monthly: number | null;
+  note: string | null;
+}
+
+export interface ClusterFit {
+  address: string;
+  pools: NodePoolFit[];
+  workloads: WorkloadShare[];
+  /** What the nodes cost that no workload asks for. */
+  unused_monthly: number | null;
+  waiting: { address: string; pods: number; reason: string }[];
+  notes: string[];
 }
 
 /** Another way to pay for part of a resource's bill, with what it would save. */
