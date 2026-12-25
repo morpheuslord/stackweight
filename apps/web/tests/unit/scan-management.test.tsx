@@ -152,7 +152,7 @@ describe("the files page", () => {
     expect(made).toMatchObject({ parent_id: "scan_12", status: "queued", source: "upload" });
     expect(screen.getByRole("link", { name: /Compare with/ })).toHaveAttribute(
       "href",
-      `/atlas-team/p/dating-app/compare?from=14&to=${String(made?.number)}`,
+      `/atlas-team/p/dating-app/compare?from=12&to=${String(made?.number)}`,
     );
   });
 

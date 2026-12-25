@@ -356,6 +356,7 @@ came before it are summed up in its entry.
   full.
 - Columns in terminal sessions and code line up: wider spaces between words, meant for reading
   text, pushed them apart.
+- The tables of the Access page can be scrolled with the keyboard on a narrow screen.
 
 ### Security
 

@@ -265,7 +265,12 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
       </header>
       <ErrorNote error={revoke.error ?? stop.error} />
       {list.length ? (
-        <div className="relative overflow-x-auto">
+        <div
+          className="relative overflow-x-auto"
+          tabIndex={0}
+          role="region"
+          aria-label="Agent keys, table"
+        >
           <table className="sw-table compact min-w-[820px]">
             <caption className="sr-only">Agent keys</caption>
             <thead>

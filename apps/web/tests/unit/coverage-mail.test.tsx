@@ -83,14 +83,19 @@ describe("instance audit log", () => {
     const table = await screen.findByRole("table", { name: "Instance events, newest first" });
     expect(table).toHaveTextContent("mail.test");
     expect(table).toHaveTextContent("priya@atlas.example");
-    await userEvent.selectOptions(screen.getByLabelText("Kind"), "auth.");
+    await userEvent.selectOptions(screen.getByLabelText("Kind"), "Sign-in and passwords");
     await waitFor(() => {
-      expect(spy).toHaveBeenLastCalledWith({ limit: 50, action_prefix: "auth." });
+      expect(spy).toHaveBeenLastCalledWith({
+        limit: 50,
+        action_prefix: "user.,password_reset.,device.",
+      });
     });
     expect(
-      await screen.findByText("auth.password_reset.completed", { selector: "code" }),
+      await screen.findByText("password_reset.completed", { selector: "code" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText("mail.test", { selector: "code" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("instance.mail.tested", { selector: "code" }),
+    ).not.toBeInTheDocument();
     spy.mockRestore();
   });
 });
