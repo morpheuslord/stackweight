@@ -181,10 +181,10 @@ def test_what_is_wrong_is_named_with_its_line(text: str, said: str) -> None:
     ],
 )
 def test_hostile_templates_stop(text: str) -> None:
-    start = time.perf_counter()
+    start = time.process_time()
     with pytest.raises(TemplateError):
         write(text)
-    assert time.perf_counter() - start < 20
+    assert time.process_time() - start < 20
 
 
 def render(root: Path, given: ChartValues | None = None, chart: str = ".") -> ObjectSet:

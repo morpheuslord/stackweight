@@ -11,6 +11,10 @@ A target is one of:
   (not derived), whose ``tags`` attribute holds each listed key with the listed value; with
   ``derived`` (``standby``, ``node``), the derived nodes of that kind of those resources.
 
+A Kubernetes Ingress, Gateway or Service stands for what answers behind it, the load balancer
+the cloud makes for it or the workloads it selects
+(:func:`stackweight.kubernetes.states.stand_ins`).
+
 Data sources never match. Results are sorted, so routing is deterministic.
 """
 
@@ -21,6 +25,7 @@ from collections.abc import Mapping
 from functools import lru_cache
 from typing import Protocol
 
+from stackweight.kubernetes.states import ENTRY_TYPES, stand_ins
 from stackweight.load.schema import SelectorDef, Target
 from stackweight.models.resource import Resource
 from stackweight.providers import canonical_type
@@ -81,7 +86,19 @@ def resolve_target(target: Target, resources: Mapping[str, Resource]) -> list[st
     Returns:
         Matching addresses, sorted; empty when nothing matches.
     """
+    if isinstance(target, str):
+        exact = resources.get(target)
+        if exact is not None and exact.mode == "managed":
+            return stand_ins(target, resources) if exact.type in ENTRY_TYPES else [target]
     managed = {a: r for a, r in resources.items() if r.mode == "managed"}
+    named = _named(target, managed)
+    if any(managed[a].type in ENTRY_TYPES for a in named):
+        return sorted({s for a in named for s in stand_ins(a, managed)})
+    return named
+
+
+def _named(target: Target, managed: Mapping[str, Resource]) -> list[str]:
+    """Return the sorted addresses that ``target`` itself matches."""
     if isinstance(target, SelectorDef):
         wanted = canonical_type(target.type)
         chosen = {
@@ -97,8 +114,6 @@ def resolve_target(target: Target, resources: Mapping[str, Resource]) -> list[st
             for a, r in managed.items()
             if r.derived_from in chosen and a.removeprefix(r.derived_from).startswith(prefix)
         )
-    if target in managed:
-        return [target]
     regex = _pattern(target) if "*" in target else _indexed(target)
     return sorted(a for a in managed if regex.fullmatch(a))
 

@@ -25,6 +25,7 @@ __all__ = [
     "MESSAGES_KEY",
     "REQUESTS_KEY",
     "RUN_KEY",
+    "SCALING_KEYS",
     "Pods",
     "Use",
     "job_pods",
@@ -35,6 +36,8 @@ CPU_KEY: Final = "cpu_ms_per_s"
 MEMORY_KEY: Final = "memory_mb"
 REQUESTS_KEY: Final = "requests_per_s"
 MESSAGES_KEY: Final = "messages_per_s"
+SCALING_KEYS: Final = frozenset({CPU_KEY, MEMORY_KEY, REQUESTS_KEY, MESSAGES_KEY})
+"""Usage figures that decide how many pods run."""
 RUN_KEY: Final = "run_minutes"
 """Usage figure: how long one run of a CronJob takes, in minutes."""
 _MINUTES_PER_MONTH: Final = 730.0 * 60.0
@@ -86,6 +89,8 @@ class Pods:
         low: Fewest pods; the fixed count without an autoscaler.
         high: Most pods; ``None`` without an autoscaler.
         note: Why the count is a floor, when a metric could not be read.
+        asked: Pods the metrics alone ask for, below the minimum too; ``None`` when none of
+            them can be read.
     """
 
     count: int
@@ -93,6 +98,7 @@ class Pods:
     low: int
     high: int | None = None
     note: str | None = None
+    asked: float | None = None
 
 
 def _whole(value: object, what: str) -> int | Unknown:
@@ -144,15 +150,17 @@ def pods_at(attributes: Mapping[str, Any], use: Use) -> Pods | Unknown:
         return low
     if isinstance(high, Unknown):
         return high
-    wanted, notes = float(low), []
+    asked: float | None = None
+    notes: list[str] = []
     for metric in mappings(attributes.get("scaling_metrics")):
         found = _per_metric(metric, attributes, use)
         if isinstance(found, str):
             notes.append(found)
         else:
-            wanted = max(wanted, found)
+            asked = max(asked or 0.0, found)
+    wanted = max(float(low), asked or 0.0)
     count = min(max(low, math.ceil(wanted - _ROUNDING)), max(low, high))
-    return Pods(count, wanted, low, high, "; ".join(notes) or None)
+    return Pods(count, wanted, low, high, "; ".join(notes) or None, asked)
 
 
 def job_pods(attributes: Mapping[str, Any], minutes: object) -> float | str:

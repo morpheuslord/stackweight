@@ -7,6 +7,7 @@ until someone fills in what the reason names. Either way it is never a silent ze
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Final
 
 from stackweight.kubernetes.describe import CHART_TYPES, CUSTOM, WORKLOAD_TYPES
@@ -17,9 +18,12 @@ __all__ = [
     "CHOICE_TYPE",
     "CLUSTER",
     "COST_STATE",
+    "ENTRY_TYPES",
     "PLACED_TYPES",
+    "SERVES",
     "carried",
     "not_known",
+    "stand_ins",
     "with_attributes",
 ]
 
@@ -27,6 +31,10 @@ COST_STATE: Final = "cost_state"
 """Where the resource's cost is, or why it is not known."""
 CLUSTER: Final = "cluster"
 """The address of the cluster a workload runs on."""
+SERVES: Final = "serves"
+"""What answers for an Ingress, a Gateway or a Service: its load balancer, or its workloads."""
+ENTRY_TYPES: Final = frozenset({"kubernetes_gateway", "kubernetes_ingress", "kubernetes_service"})
+"""Names that traffic reaches pods by; they do no work themselves."""
 CHOICE_TYPE: Final = "kubernetes_cluster"
 """The cluster that a stack's objects need and its code does not declare."""
 PLACED_TYPES: Final = (
@@ -58,3 +66,27 @@ def not_known(reason: str) -> AttrValue:
 def with_attributes(resource: Resource, added: dict[str, AttrValue]) -> Resource:
     """Return ``resource`` with attributes added or replaced."""
     return resource.model_copy(update={"attributes": {**resource.attributes, **added}})
+
+
+def stand_ins(address: str, resources: Mapping[str, Resource]) -> list[str]:
+    """Return what carries the load sent to ``address``: itself, or what answers for it.
+
+    An Ingress stands for its load balancer, a Service of type LoadBalancer too, and any
+    other Service for the workloads it selects. Names are followed one after another, so an
+    Ingress served by a controller of the stack ends at that controller's load balancer.
+    """
+    out: set[str] = set()
+    seen: set[str] = set()
+    waiting = [address]
+    while waiting:
+        name = waiting.pop()
+        resource = resources.get(name)
+        if name in seen or resource is None:
+            continue
+        seen.add(name)
+        served = resource.attributes.get(SERVES) if resource.type in ENTRY_TYPES else None
+        if served is not None and isinstance(served.value, list):
+            waiting += [str(s) for s in served.value]
+        else:
+            out.add(name)
+    return sorted(out)

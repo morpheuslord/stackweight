@@ -28,7 +28,11 @@ __all__ = ["ClusterChoice", "scope_of", "with_cluster_choice"]
 
 _MODULES: Final = re.compile(r"(?:module\.[^.]+\.)+$")
 _TYPE: Final = re.compile(r"(?:^|[.:])((?:kubernetes|helm|kubectl)_[a-z0-9_]+\.)")
-_NEEDS: Final = WORKLOAD_TYPES | {"kubernetes_persistent_volume_claim"}
+_NEEDS: Final = WORKLOAD_TYPES | {
+    "kubernetes_gateway",
+    "kubernetes_ingress",
+    "kubernetes_persistent_volume_claim",
+}
 _SIGNS: Final[tuple[tuple[str, str], ...]] = (
     ("ebs.csi.aws.com", "aws"),
     ("ebs.csi.eks.amazonaws.com", "aws"),
@@ -180,6 +184,14 @@ def _attributes(
     return out
 
 
+def _needs_cluster(resource: Resource) -> bool:
+    """Whether what the object costs depends on the cluster it is applied to."""
+    if resource.type == "kubernetes_service":
+        kind = resource.attributes.get("service_type")
+        return kind is not None and kind.value == "LoadBalancer"
+    return resource.type in _NEEDS
+
+
 def with_cluster_choice(
     stack: ParsedStack, choices: Mapping[str, ClusterChoice] | None = None
 ) -> ParsedStack:
@@ -194,7 +206,7 @@ def with_cluster_choice(
     for resource in stack.resources:
         if resource.provider == "kubernetes" and resource.mode == "managed":
             scopes.setdefault(scope_of(resource), []).append(resource)
-    needing = {s: rs for s, rs in scopes.items() if any(r.type in _NEEDS for r in rs)}
+    needing = {s: rs for s, rs in scopes.items() if any(_needs_cluster(r) for r in rs)}
     clusters = {
         r.address: CLUSTER_TYPES[r.type]
         for r in stack.resources

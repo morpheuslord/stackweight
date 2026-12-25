@@ -37,6 +37,7 @@ from stackweight.load.division import (
     usage_from_load,
     with_definition_usage,
 )
+from stackweight.load.drivers import resolve_peak_factor
 from stackweight.load.engine import LoadEngine, LoadResult
 from stackweight.load.requests import request_costs
 from stackweight.load.sweep import Sweep, run_sweep, sweep_scales
@@ -397,15 +398,19 @@ class Evaluator:
         """
         inputs = scenario.load_inputs
         basis = self._load.basis(graph, definitions, inputs, excluded)
+        clusters = self._load.clusters(graph, excluded)
+        peak = resolve_peak_factor(definitions, inputs)
         memo = PricingMemo()
         context = usage_context(scenario, definitions, graph, by_hand)
 
         def at(scale: float) -> tuple[Decimal | None, dict[str, float], int]:
             scaled = inputs.model_copy(update={"scale": inputs.scale * scale})
             peaks, usage, flows = basis.at(self._load.action_rates(definitions, scaled))
+            usage = with_definition_usage(usage, definitions, graph)
+            peaks |= clusters.peaks(usage, peak, peaks)
             estimate = self._estimate.estimate(
                 graph,
-                merge_usage(with_definition_usage(usage, definitions, graph), by_hand),
+                merge_usage(usage, by_hand),
                 scenario.pricing,
                 flows,
                 excluded,

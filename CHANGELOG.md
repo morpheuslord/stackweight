@@ -31,6 +31,12 @@ came before it are summed up in its entry.
 - `--cluster` says what manifests run on when the stack has no cluster, for the whole stack or
   for one directory. Without it the nodes are unknown, with a setting to fill in, and never $0.
   With clusters on several clouds, objects made for one cloud go to that cloud's cluster.
+- Load on a cluster: autoscalers start pods as the load grows, and pods start nodes. The
+  bottlenecks show which limit is met first: the CPU or memory limit of the pods, the
+  autoscaler's most replicas or a namespace's quota (`pods`), the most nodes of a pool
+  (`nodes`) or the cores of the nodes that run. The sweep shows the same limits and the cost.
+- A load definition can send requests to an Ingress, a Gateway or a Service by its own name.
+  The load goes to its load balancer, or to the workloads the Service selects.
 - Objects declared through Terraform's Kubernetes provider are read the same way.
 - Addresses such as `shop-db.c9akciq32.ap-south-1.rds.amazonaws.com` in an application's
   settings link it to the database, cache or bucket in the stack that has that name.
@@ -39,6 +45,7 @@ came before it are summed up in its entry.
 
 - The parsed stack format is 1.1: it names every format found in a stack in `frameworks`, and
   `stack_kind` can be any format Stackweight reads. Documents in format 1.0 are still accepted.
+- Load definitions with hundreds of actions are routed faster on large stacks.
 
 ## [1.0.1] - 2026-12-24
 

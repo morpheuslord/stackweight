@@ -25,6 +25,7 @@ from typing import Any, Final
 from stackweight.catalog.activation import plain_attributes, plain_value
 from stackweight.kubernetes.choice import scope_of
 from stackweight.kubernetes.cloud import (
+    BALANCER_TYPES,
     MAX_VOLUMES,
     CloudFacts,
     Made,
@@ -42,6 +43,8 @@ from stackweight.kubernetes.states import (
     CHOICE_TYPE,
     CLUSTER,
     COST_STATE,
+    ENTRY_TYPES,
+    SERVES,
     carried,
     not_known,
     with_attributes,
@@ -128,6 +131,7 @@ class _Binder:
         self.edges = list(edges)
         self.complete = complete
         self.scopes: dict[str, _Scope] = {}
+        self.fronts: dict[str, str] = {}
         for address, resource in resources.items():
             if resource.provider == "kubernetes" and resource.mode == "managed":
                 self.scopes.setdefault(scope_of(resource), _Scope([])).members.append(address)
@@ -144,6 +148,7 @@ class _Binder:
             self._fronts(scope)
             self._disks(scope)
             self._place(scope)
+        self._serve()
         return self.out
 
     # 1. objects from Terraform
@@ -324,6 +329,11 @@ class _Binder:
         for item in made.resources:
             self.out.resources[item.address] = self.complete(item)
             self.out.edges.append(Edge(source=address, target=item.address, kind=EdgeKind.DERIVED))
+        front = made.through or next(
+            (r.address for r in made.resources if r.type in BALANCER_TYPES), None
+        )
+        if front is not None:
+            self.fronts[address] = front
 
     def _fronts(self, scope: _Scope) -> None:
         classes = {
@@ -333,6 +343,7 @@ class _Binder:
             in ("kubernetes_ingress_class", "kubernetes_gateway_class")
         }
         groups: dict[str, str] = {}
+        entries: list[str] = []
         inside = False
         shared = False
         for address in sorted(scope.members):
@@ -341,6 +352,7 @@ class _Binder:
                 made = service_front(resource, scope.facts)
                 if made is not None:
                     self._add(address, made)
+                    entries.append(address)
                     shared = True
                     inside = inside or not made.resources
             elif resource.type in ("kubernetes_ingress", "kubernetes_gateway"):
@@ -349,9 +361,16 @@ class _Binder:
                 )
                 name = _value(resource, attribute)
                 controller = classes.get(name) if isinstance(name, str) else None
-                self._add(address, front_for(resource, name, controller, scope.facts, groups))
+                made = front_for(resource, name, controller, scope.facts, groups)
+                self._add(address, made)
+                if any(r.type == "azurerm_public_ip" for r in made.resources):
+                    entries.append(address)
         if scope.cluster is not None and scope.cluster.cloud == "azure":
             self._aks_balancers(scope.cluster, public=True, internal=inside and shared)
+            for address in entries:
+                public = f"{address}#public_ip" in self.out.resources
+                name = "load_balancer" if public else "internal_load_balancer"
+                self.fronts.setdefault(address, f"{scope.cluster.address}#{name}")
 
     def _aks_balancers(self, cluster: Cluster, *, public: bool, internal: bool) -> None:
         """AKS keeps one public load balancer for every Service and outbound traffic."""
@@ -542,6 +561,27 @@ class _Binder:
         if scope.cluster.pods_only and scope.cluster.cloud == "aws":
             return carried("Fargate runs no DaemonSets, so it costs nothing there")
         return carried(f"a share of the nodes of {scope.cluster.address}")
+
+    # 6. what answers for a name
+
+    def _serve(self) -> None:
+        """Say what stands behind each entry, for definitions that name the entry itself.
+
+        A definition may send requests to the Ingress or the Service people know by name. The
+        load is carried by the load balancer the cloud made for it, or by the pods behind it.
+        """
+        behind: dict[str, set[str]] = {}
+        for edge in (*self.edges, *self.out.edges):
+            if edge.kind is EdgeKind.NETWORK and edge.attribute in ("selector", "external_name"):
+                behind.setdefault(edge.source, set()).add(edge.target)
+        for address, resource in list(self.out.resources.items()):
+            if resource.type not in ENTRY_TYPES or resource.mode != "managed":
+                continue
+            front = self.fronts.get(address)
+            found = [front] if front in self.out.resources else sorted(behind.get(address, ()))
+            if found:
+                served: list[JSONValue] = [f for f in found if f is not None]
+                self.out.resources[address] = with_attributes(resource, {SERVES: _derived(served)})
 
 
 def _is_balancer_controller(resource: Resource) -> bool:

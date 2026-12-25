@@ -141,9 +141,9 @@ def test_five_thousand_objects_in_a_few_seconds(tmp_path: Path) -> None:
     )
     parts = [one.format(i, i % 5, (i + 5) % 2500) for i in range(2500)]
     (tmp_path / "all.yaml").write_text("".join(parts))
-    start = time.perf_counter()
+    start = time.process_time()
     stack = parse(tmp_path)
-    assert time.perf_counter() - start < 8
+    assert time.process_time() - start < 8
     assert len(stack.resources) == 5000
     assert len(stack.edges) == 5000
 

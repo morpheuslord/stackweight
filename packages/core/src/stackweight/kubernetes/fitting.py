@@ -46,7 +46,7 @@ from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, Source, Unknown
 from stackweight.pricing.source import PriceSource
 
-__all__ = ["CORE_TO_GIB", "Fitted", "Fitter", "Prepared", "with_costs"]
+__all__ = ["CORE_TO_GIB", "Fitted", "Fitter", "Moment", "Prepared", "with_costs"]
 
 CORE_TO_GIB: Final = 0.031611 / 0.004237
 """GiB of memory that cost as much as one core: N1 in us-central1, USD per hour."""
@@ -112,8 +112,14 @@ class Prepared:
 
 
 @dataclass(slots=True)
-class _Moment:
-    """The cluster in one hour."""
+class Moment:
+    """The cluster in one hour.
+
+    Attributes:
+        pods: How many pods each workload runs.
+        packed: The nodes and the pods on them.
+        held_back: Pods a quota keeps from starting, per workload, with the reason.
+    """
 
     pods: dict[str, Pods]
     packed: Packed
@@ -292,9 +298,23 @@ class Fitter:
 
     def moment(
         self, number: int, usage: Mapping[str, Mapping[str, object]], scale: float
-    ) -> _Moment:
+    ) -> Moment:
         """Return cluster ``number`` at ``scale`` times the load in ``usage``."""
         return self._moment(number, self.clusters[number], usage, scale)
+
+    def countable(self, number: int, moment: Moment) -> bool:
+        """Whether every workload of cluster ``number`` has a known size and pod count."""
+        return self._why_unknown(self.clusters[number], (moment,)) is None
+
+    def nodes_without_limits(self, number: int, moment: Moment) -> list[int]:
+        """Return the nodes per pool ``moment``'s pods need if no pool had a maximum."""
+        prepared = self.clusters[number]
+        counts = [
+            moment.pods[w.address].count if w.billed is None and w.address in moment.pods else 0
+            for w in prepared.workloads
+        ]
+        rooms = [replace(r, limit=_NO_LIMIT) if r is not None else None for r in prepared.rooms]
+        return self._pack(replace(prepared, rooms=rooms), counts).nodes
 
     def _moment(
         self,
@@ -302,7 +322,7 @@ class Fitter:
         prepared: Prepared,
         usage: Mapping[str, Mapping[str, object]],
         scale: float,
-    ) -> _Moment:
+    ) -> Moment:
         pods: dict[str, Pods] = {}
         held: dict[str, tuple[int, str]] = {}
         spent: dict[str, list[float]] = {}
@@ -318,7 +338,7 @@ class Fitter:
         if packed is None:
             packed = self._pack(prepared, counts)
             self._packs[key] = packed
-        return _Moment(pods, packed, held)
+        return Moment(pods, packed, held)
 
     def _count(self, workload: _Workload, use: Use) -> Pods | None:
         """Return the pods running now; ``None`` when that is not known."""
@@ -404,7 +424,7 @@ class Fitter:
     def _record(
         self,
         prepared: Prepared,
-        hours: Sequence[_Moment],
+        hours: Sequence[Moment],
         usage: Mapping[str, Mapping[str, object]],
         result: Fitted,
     ) -> None:
@@ -441,7 +461,7 @@ class Fitter:
         )
 
     @staticmethod
-    def _why_unknown(prepared: Prepared, hours: Sequence[_Moment]) -> str | None:
+    def _why_unknown(prepared: Prepared, hours: Sequence[Moment]) -> str | None:
         """Return why the pods cannot be counted, when some workload's size is not known."""
         for workload in prepared.workloads:
             if workload.billed is not None:
@@ -453,7 +473,7 @@ class Fitter:
         return None
 
     def _pool(
-        self, prepared: Prepared, index: int, hours: Sequence[_Moment], unknown: str | None
+        self, prepared: Prepared, index: int, hours: Sequence[Moment], unknown: str | None
     ) -> tuple[PoolFit, Callable[[Resource], Resource] | None]:
         pool, shape = prepared.pools[index], prepared.shapes[index]
         machine = None if isinstance(pool.machine, Unknown) else pool.machine
@@ -500,7 +520,7 @@ class Fitter:
 
     @staticmethod
     def _asked(
-        prepared: Prepared, index: int, hours: Sequence[_Moment], counts: Sequence[int]
+        prepared: Prepared, index: int, hours: Sequence[Moment], counts: Sequence[int]
     ) -> tuple[float, float]:
         """Return the cores and GiB pods ask for on a pool, on average over the hours."""
         room = prepared.rooms[index]
@@ -520,7 +540,7 @@ class Fitter:
         self,
         prepared: Prepared,
         workload: _Workload,
-        hours: Sequence[_Moment],
+        hours: Sequence[Moment],
         figures: Mapping[str, object],
         result: Fitted,
     ) -> WorkloadFit:
@@ -536,6 +556,12 @@ class Fitter:
                 nodes = nodes if prepared.shapes[index] is not None else _plain(pool.count)
                 pods += nodes
                 runs_on[pool.address] = nodes
+            if (
+                not workload.pools
+                and prepared.cluster.pods_only
+                and prepared.cluster.cloud == "aws"
+            ):
+                notes.append("Fargate runs no DaemonSets")
         else:
             pods = sum(h.pods[workload.address].count for h in hours if workload.address in h.pods)
             pods /= len(hours)
@@ -575,7 +601,7 @@ class Fitter:
         )
 
     @staticmethod
-    def _notes(workload: _Workload, hours: Sequence[_Moment]) -> list[str]:
+    def _notes(workload: _Workload, hours: Sequence[Moment]) -> list[str]:
         found = hours[0].pods.get(workload.address)
         if found is None:
             return ["how many pods it runs is not known"]
@@ -585,7 +611,7 @@ class Fitter:
         return out
 
 
-def _pods_and_nodes(moment: _Moment) -> int:
+def _pods_and_nodes(moment: Moment) -> int:
     return sum(moment.packed.nodes) + sum(p.count for p in moment.pods.values())
 
 

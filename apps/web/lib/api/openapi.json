@@ -10783,7 +10783,9 @@
           "cpu_ms_per_s",
           "memory_mb",
           "connections",
-          "storage_bytes"
+          "storage_bytes",
+          "pods",
+          "nodes"
         ],
         "title": "Dimension",
         "description": "Capacity dimensions that operations put demand on and benchmarks give capacity for."

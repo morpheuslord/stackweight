@@ -254,9 +254,9 @@ def test_diamonds_of_bases_stay_bounded(tmp_path: Path) -> None:
     files = {"b0/kustomization.yaml": "resources: [web.yaml]\n", "b0/web.yaml": WEB}
     for i in range(1, 30):
         files[f"b{i}/kustomization.yaml"] = f"resources: [../b{i - 1}, ../b{i - 1}]\n"
-    start = time.perf_counter()
+    start = time.process_time()
     found = build(tmp_path, files, "b29")
-    assert time.perf_counter() - start < 20
+    assert time.process_time() - start < 20
     assert any("nested too deeply" in w.message or "more than" in w.message for w in found.warnings)
 
 

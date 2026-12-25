@@ -2878,7 +2878,7 @@ export interface components {
          * @description Capacity dimensions that operations put demand on and benchmarks give capacity for.
          * @enum {string}
          */
-        Dimension: "api_request_per_s" | "db_read_per_s" | "db_write_per_s" | "cache_read_per_s" | "cache_write_per_s" | "object_put_per_s" | "object_get_per_s" | "queue_message_per_s" | "function_invocation_per_s" | "function_ms_per_s" | "push_notification_per_s" | "log_bytes_per_s" | "service_call_per_s" | "scan_bytes_per_s" | "network_bps" | "cpu_ms_per_s" | "memory_mb" | "connections" | "storage_bytes";
+        Dimension: "api_request_per_s" | "db_read_per_s" | "db_write_per_s" | "cache_read_per_s" | "cache_write_per_s" | "object_put_per_s" | "object_get_per_s" | "queue_message_per_s" | "function_invocation_per_s" | "function_ms_per_s" | "push_notification_per_s" | "log_bytes_per_s" | "service_call_per_s" | "scan_bytes_per_s" | "network_bps" | "cpu_ms_per_s" | "memory_mb" | "connections" | "storage_bytes" | "pods" | "nodes";
         /**
          * DiskOut
          * @description Disk used by the ``prices`` table.

@@ -19,7 +19,18 @@ from stackweight.kubernetes.states import carried, not_known
 from stackweight.models.resource import Placement, Resource
 from stackweight.models.values import AttrValue, JSONValue, Source, Unknown
 
-__all__ = ["MAX_VOLUMES", "CloudFacts", "Made", "disk_for", "front_for", "service_front"]
+__all__ = [
+    "BALANCER_TYPES",
+    "MAX_VOLUMES",
+    "CloudFacts",
+    "Made",
+    "disk_for",
+    "front_for",
+    "service_front",
+]
+
+BALANCER_TYPES: Final = frozenset({"aws_elb", "aws_lb", "google_compute_forwarding_rule"})
+"""What a cloud makes to take the traffic of one entry. AKS shares one for the cluster."""
 
 MAX_VOLUMES: Final = 200
 """Most volumes drawn for one workload; more are left out with a reason."""
@@ -68,10 +79,13 @@ class Made:
     Attributes:
         state: The object's own cost state.
         resources: The resources the cloud creates, ready to price.
+        through: The load balancer, or the controller's Service, that another object made and
+            this one shares.
     """
 
     state: AttrValue
     resources: list[Resource] = field(default_factory=list)
+    through: str | None = None
 
 
 def _attr(resource: Resource, name: str) -> Any:  # noqa: ANN401
@@ -191,7 +205,8 @@ def _aws_front(entry: Resource, facts: CloudFacts, groups: dict[str, str]) -> Ma
     notes = mapping(_attr(entry, "annotations"))
     group = notes.get("alb.ingress.kubernetes.io/group.name")
     if isinstance(group, str) and group in groups:
-        return Made(carried(f"shares the load balancer priced as {groups[group]}"))
+        shared = carried(f"shares the load balancer priced as {groups[group]}")
+        return Made(shared, through=groups[group])
     public = notes.get("alb.ingress.kubernetes.io/scheme") == "internet-facing"
     attributes = {
         "load_balancer_type": _set("application"),
@@ -230,7 +245,7 @@ def front_for(
     known = {name, controller or ""}
     front = facts.controllers.get(name) or facts.controllers.get(controller or "")
     if front is not None and not known & (_ALB | _GCE):
-        return Made(carried(f"served through {front}"))
+        return Made(carried(f"served through {front}"), through=front)
     if isinstance(facts.cloud, Unknown):
         return Made(not_known(facts.cloud.reason_text()))
     gateway = entry.type == "kubernetes_gateway"

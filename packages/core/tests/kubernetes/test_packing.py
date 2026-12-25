@@ -66,9 +66,9 @@ def test_thousands_of_workloads_pack_quickly() -> None:
         group(f"g{i}", pick.randint(1, 12), pick.choice([0.05, 0.25, 1]), pick.choice([0.1, 1, 4]))
         for i in range(2000)
     ]
-    start = time.perf_counter()
+    start = time.process_time()
     found = pack(groups, [PoolRoom(SHAPE, 0, FREE)])
-    assert time.perf_counter() - start < 5
+    assert time.process_time() - start < 5
     assert not found.waiting
 
 

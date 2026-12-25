@@ -6,6 +6,7 @@ from collections import Counter
 from collections.abc import Sequence
 from typing import Final
 
+from stackweight.cli.cluster_table import cluster_lines
 from stackweight.cli.estimate_table import money, summary_lines
 from stackweight.load.bottlenecks import Bottleneck
 from stackweight.load.engine import LoadResult
@@ -100,7 +101,7 @@ def _sweep(sweep: Sweep) -> list[str]:
 
 
 def render_evaluation(evaluation: Evaluation, scenario: str, top: int = DEFAULT_TOP) -> str:
-    """Render cost, bottlenecks, unserved demand, blocked steps, gaps and the sweep as text.
+    """Render an evaluation as text: cost, clusters, bottlenecks, gaps and the sweep.
 
     Args:
         evaluation: The evaluation to show.
@@ -112,6 +113,8 @@ def render_evaluation(evaluation: Evaluation, scenario: str, top: int = DEFAULT_
     """
     estimate = evaluation.estimate
     lines = [f"Scenario: {scenario}", *summary_lines(estimate)]
+    for cluster in estimate.clusters:
+        lines.extend(["", *cluster_lines(cluster)])
     if (load := evaluation.load) is not None:
         lines.append("")
         lines.extend(_bottlenecks(load.bottlenecks, top))

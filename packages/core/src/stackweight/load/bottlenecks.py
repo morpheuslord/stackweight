@@ -6,7 +6,8 @@ dimension so the order is deterministic.
 
 The saturation scale of a pair is the driver scale at which its peak utilisation reaches 1.0.
 A pair whose demand doubles exactly when the scale doubles is linear, and its scale is
-``1 / util_peak``. For any other pair the scale is found by bisection over a function that
+``1 / util_peak``. For any other pair, and for the nodes of a Kubernetes cluster, which grow
+with the load, the scale is found by bisection over a function that
 re-evaluates the load at a given scale. Pairs that stay under 1.0 up to ``max_scale`` get no
 saturation scale.
 """
@@ -18,6 +19,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from stackweight.kubernetes.limits import GROWS_WITH_LOAD
 from stackweight.load.capacity import Utilisation
 
 __all__ = [
@@ -118,6 +120,11 @@ def _is_linear(one: Utilisation, two: Utilisation | None, tolerance: float) -> b
     return abs(d2 - 2 * d1) <= tolerance * max(2 * d1, 1e-12)
 
 
+def _grows(u: Utilisation) -> bool:
+    """Whether the capacity follows the load, as a cluster's nodes do."""
+    return u.capacity is not None and u.capacity.entry_id in GROWS_WITH_LOAD
+
+
 def _bisect(cached: _Cached, pair: _Pair, max_scale: float, tolerance: float) -> float | None:
     lo, hi = 0.0, 1.0
     while True:
@@ -170,7 +177,7 @@ def saturation_scales(
     for done, u in enumerate(checked, start=1):
         pair = (u.address, u.dimension)
         peak = u.util_peak or 0.0
-        if _is_linear(u, cached.at(2.0).get(pair), tolerance):
+        if not _grows(u) and _is_linear(u, cached.at(2.0).get(pair), tolerance):
             if 1.0 / peak <= max_scale:
                 out[pair] = (1.0 / peak, "linear")
         else:

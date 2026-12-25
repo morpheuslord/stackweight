@@ -1,0 +1,56 @@
+# What each request to the shop on Kubernetes does. The limits it meets are worked out by
+# hand in tests/scenario/test_kubernetes_load.py. Test data, not a measured application.
+version: 1
+
+services:
+  payments:
+    kind: api
+    host: api.stripe.com
+    label: Stripe
+    latency: 350ms
+    price: {per_month: 0}  # takes a share of each payment, nothing per call
+
+drivers:
+  shoppers: {kind: count, value: 4000}
+  pages: {kind: rate, value: 3, per: shoppers, every: minute}
+  orders: {kind: rate, value: 1, per: shoppers, every: hour}
+  peak_factor: {kind: count, value: 2}
+
+actions:
+  browse:
+    rate: "drivers.pages * drivers.shoppers"
+    latency_ms: 60
+    ops: {db_connection: 1}
+    request:
+      path: ["kubernetes.kubernetes_ingress.shop/web"]
+      at: "kubernetes.kubernetes_deployment.shop/web"
+      reply: 12KB
+      memory: 2MiB
+      steps:
+        - {do: cache_read, to: "kubernetes.kubernetes_service.shop/sessions"}
+        - {do: call, to: "kubernetes.kubernetes_service.shop/catalogue", receive: 8KB, wait: 15ms}
+        - {do: compute, to: "kubernetes.kubernetes_deployment.shop/catalogue", time: 5ms}
+        - {do: db_read, to: "aws_db_instance.catalogue", times: 3, wait: 2ms}
+        - {do: compute, time: 9ms}
+
+  order:
+    rate: "drivers.orders * drivers.shoppers"
+    latency_ms: 450
+    ops: {db_connection: 1}
+    request:
+      path: ["kubernetes.kubernetes_ingress.shop/web"]
+      at: "kubernetes.kubernetes_deployment.shop/checkout"
+      body: 2KB
+      reply: 4KB
+      memory: 8MiB
+      steps:
+        - {do: call, to: service.payments, label: charge the card}
+        - {do: db_write, to: "aws_db_instance.catalogue", times: 4, wait: 3ms}
+        - {do: compute, time: 30ms}
+
+relations:
+  - {op: db_connection, to: "aws_db_instance.catalogue"}
+
+usage:
+  - target: "kubernetes.kubernetes_ingress.shop/web"
+    figures: {active_connections: 900, rule_evaluations_per_s: 0}

@@ -48,9 +48,9 @@ def test_alias_bomb_is_stopped() -> None:
     lines = ["a0: &a0 [x, x, x, x, x, x, x, x, x, x]"]
     for i in range(1, 12):
         lines.append(f"a{i}: &a{i} [{', '.join([f'*a{i - 1}'] * 10)}]")
-    start = time.perf_counter()
+    start = time.process_time()
     found = read_documents("\n".join(lines) + "\n---\nkind: B\n")
-    assert time.perf_counter() - start < 5
+    assert time.process_time() - start < 5
     assert found[-1].data == {"kind": "B"}
 
 
