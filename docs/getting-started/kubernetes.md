@@ -97,7 +97,7 @@ items under the object that makes them, such as
 ## The four services
 
 | | Amazon EKS | Azure AKS | Google GKE | Self-managed |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Name in `--cluster` | `service=eks` | `service=aks` | `service=gke` | `service=self-managed` |
 | Control plane | A fee an hour, higher for a version in extended support | Free tier: nothing. Standard and Premium: a fee an hour. Automatic: a higher one | A fee an hour | No fee: one more machine to pay for, or three to survive the loss of one |
 | Nodes | EC2 instances and their disks. Auto Mode adds a fee for each | Virtual machines and their disks. Automatic adds a fee for each vCPU | Compute Engine machines and their disks | The machines you name, or what your hardware costs you a month |
@@ -120,7 +120,7 @@ the cluster:
 3. What the manifests give away, shown as an assumption with the clue it rests on:
 
 | Clue | Points to |
-|---|---|
+| --- | --- |
 | Node selector `eks.amazonaws.com/...`, annotation `eks.amazonaws.com/role-arn`, storage class of `ebs.csi.eks.amazonaws.com` | EKS |
 | Node selector `kubernetes.azure.com/...`, ingress class `webapprouting.kubernetes.azure.com` | AKS |
 | Node selector `cloud.google.com/gke-...`, annotation `networking.gke.io/...`, ingress class `gce` | GKE |
@@ -140,7 +140,7 @@ stackweight estimate ./manifests --prices aws.jsonl.gz \
 ```
 
 | Key | Meaning |
-|---|---|
+| --- | --- |
 | `service` | `eks`, `aks`, `gke` or `self-managed`. The first three need no `cloud` |
 | `cloud` | `aws`, `azure` or `gcp`, or `own` for hardware of your own. Without `service` it means that cloud's own service |
 | `region` | The cloud's region code |
@@ -168,7 +168,7 @@ stackweight estimate packages/core/tests/fixtures/stacks/kubernetes/clouds/base 
 ```
 
 | `--cluster` | `--prices` | USD a month |
-|---|---|---|
+| --- | --- | --- |
 | `service=eks,region=ap-south-1,node_type=m7i.large` | `aws-rows.jsonl.gz` | 313.64 |
 | `service=eks,region=ap-south-1,node_type=fargate` | `aws-rows.jsonl.gz` | 305.54 |
 | `service=aks,region=eastus,node_type=Standard_D2s_v5` | `azure-rows.jsonl.gz` | 293.67 |
@@ -225,7 +225,7 @@ script (`user_data`, `custom_data`, `startup-script`) runs an installer are the 
 script shows which of them lead:
 
 | Installer | Control plane | Runs your pods |
-|---|---|---|
+| --- | --- | --- |
 | kubeadm | `kubeadm init`, or `kubeadm join --control-plane` | The other machines |
 | k3s | A server | Every machine |
 | RKE2 | `rke2-server` | Every machine |
@@ -292,7 +292,7 @@ volume claims stay unknown until the stack shows what answers them:
 ## Node pools
 
 | In the code | Nodes |
-|---|---|
+| --- | --- |
 | A pool with a fixed count | That many. Pods that do not fit wait |
 | An autoscaled pool (AKS, GKE, or EKS with the cluster autoscaler or Karpenter in the stack) | As many as the pods need, between the minimum and the maximum |
 | An EKS node group with `min_size` and `max_size` but no autoscaler in the stack | The count in the code while it is enough. When it is not, an autoscaler is assumed, and said |
@@ -416,7 +416,7 @@ cores at peak: they are throttled at half of today's traffic. Next, `web` wants 
 autoscaler may start 20. The nodes never run out of room, because `web` stops growing first.
 
 | Row | What it compares |
-|---|---|
+| --- | --- |
 | `cpu_ms_per_s`, `memory_mb` of a workload | The load against the pods' limit times the most pods there can be |
 | `pods` of a workload | The pods the autoscaler wants against its `maxReplicas`, or against what the namespace's ResourceQuota lets start |
 | `nodes` of a pool | What the pods ask for against the most nodes the pool may have. It passes 100% when a pod finds no node |
@@ -570,7 +570,7 @@ kubernetes.kubernetes_cron_job.shop/nightly-export: {run_minutes: 40}
 ```
 
 | Key | Meaning |
-|---|---|
+| --- | --- |
 | `cpu_ms_per_s` | CPU time in milliseconds per second; 1000 is one core |
 | `memory_mb` | Memory that requests hold at once |
 | `requests_per_s`, `messages_per_s` | For autoscalers that count them |
@@ -610,7 +610,7 @@ jq -r '.warnings[] | "\(.code): \(.message)"' parsed.json
 ```
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `kubernetes_document`, `kubernetes_object` | A YAML document or an object in it is not valid, so it was not read |
 | `kubernetes_no_request` | Workloads ask for no CPU or no memory. The scheduler sets nothing aside for them, so the number of nodes leaves them out. Add `requests` |
 | `kubernetes_replaced` | The same object is there twice. The last one counts |
@@ -624,7 +624,7 @@ jq -r '.warnings[] | "\(.code): \(.message)"' parsed.json
 ## Where the figures come from
 
 | Figure | Source |
-|---|---|
+| --- | --- |
 | CPU and memory a node keeps from pods | EKS: the node image's own [bootstrap code](https://github.com/awslabs/amazon-eks-ami), and the 7.5% of memory [Karpenter](https://karpenter.sh/docs/reference/settings/) allows for the operating system. AKS: [node resource reservations](https://learn.microsoft.com/azure/aks/node-resource-reservations). GKE: [node allocatable resources](https://cloud.google.com/kubernetes-engine/docs/concepts/plan-node-sizes) |
 | The same on a self-managed node | Kubernetes [reserves nothing](https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/) unless told to, and evicts pods below [100 MiB](https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/) |
 | Pods per node | EKS: the image's list of [addresses per type](https://github.com/awslabs/amazon-eks-ami). AKS and GKE: their documented defaults. Self-managed: the [110 of Kubernetes](https://kubernetes.io/docs/setup/best-practices/cluster-large/) |

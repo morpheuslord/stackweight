@@ -225,7 +225,7 @@ With a part that has no price: ShopApp/Api/Logs, ShopApp/Worker/Logs, ShopApp/Ed
 ## What is read
 
 | Part of `cdk.out` | What Stackweight does |
-|---|---|
+| --- | --- |
 | `manifest.json` | Gives the stacks, their names, parameters, account and region |
 | Stages (`assembly-Prod` and so on) | Every stage is read, however deep. `Beta` and `Prod` are counted together, as both are deployed. To see one alone, see [Stages](#stages) |
 | Stack templates | Read as [CloudFormation](cloudformation.md), with the same functions, mappings and limits |
@@ -275,7 +275,7 @@ file named with `--var-file`. Context values (`-c key=value`) are read by your c
 An address is the word `cdk`, the canonical type and the path of the construct in your app:
 
 | Construct | Address |
-|---|---|
+| --- | --- |
 | `Server0` in the construct `Api` of the stack `ShopApp` | `cdk.aws_instance.ShopApp/Api/Server0` |
 | The bucket of `Reports`, a nested stack in the stage `Prod` | `cdk.aws_s3_bucket.Prod/Shop/Reports/Bucket` |
 | The first subnet's NAT gateway of a `Vpc` | `cdk.aws_nat_gateway.ShopNetwork/Vpc/PublicSubnet1/NATGateway` |
@@ -301,7 +301,7 @@ applies, also how to read the warnings. The most important is `cdk_not_synthesis
 the estimate is empty, with a total of 0.00 USD. These warnings are only for the CDK:
 
 | Warning | Meaning |
-|---|---|
+| --- | --- |
 | `cdk_not_synthesised` | There is a `cdk.json` and no `cdk.out`. Nothing of the app was read. Run `npx cdk synth` and upload again |
 | `cdk_context_missing` | `cdk synth` ran without the lookups it needed (a VPC, a hosted zone, an AMI) and wrote stand-in values such as `vpc-12345`. Run it again with AWS credentials, so that `cdk.context.json` is filled |
 | `cdk_manifest_unreadable` | A JSON file of `cdk.out` is broken or larger than 5 MiB. The stacks it names are not read |

@@ -400,7 +400,7 @@ otherwise the region stays unknown and nothing in it is priced.
 ## What is read
 
 | Part of the language | How it is read |
-|---|---|
+| --- | --- |
 | Types and parameters | All types, user-defined types, unions, nullable values, decorators. `@allowed` is checked; `@secure()` values are never kept or shown |
 | Expressions | All operators, string interpolation, multi-line strings, `.?`, `[?]` and `??`, spread, lambdas, and every function that does not ask Azure |
 | `func`, `import`, `import *` | User functions, and variables, types and functions exported by other files |
@@ -430,7 +430,7 @@ The mapped resource types are the ones of ARM templates; see
 ## What stays unknown, and why
 
 | Reason | What to do |
-|---|---|
+| --- | --- |
 | `parameter has no value: NAME` | Add it to a `.bicepparam` file or pass `--var NAME=VALUE` |
 | `the resource group's location is not in the template: set location` | Pass `--var location=REGION` |
 | `known after apply: ADDRESS` | Nothing. Azure decides the value when it deploys the resource, such as `properties.fullyQualifiedDomainName` or `listKeys()`; the link to the resource is kept |
@@ -452,7 +452,7 @@ jq -r '.warnings[] | "\(.code): \(.message)"' parsed.json
 In the web app they are on the scan's Unknowns list.
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `bicep_syntax` | One statement could not be read. The message has the file and line, and the next statement is read again |
 | `azure_module_not_in_stack` | A module comes from a registry or a template spec, so its resources are missing from the estimate. Add the output of `bicep build` |
 | `azure_compiled_used` | The compiled JSON was read because such a module is missing. Build it again when the Bicep file is newer |

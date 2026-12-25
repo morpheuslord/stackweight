@@ -6,15 +6,91 @@ hide behind configuration and topology. It is data, not code: YAML files shipped
 `stackweight` package under `stackweight/catalog/data/`. Adding a type or a rule needs no
 code change.
 
-Check a catalog with `stackweight catalog validate` and list what it covers with
-`stackweight catalog coverage` (see [Command line](cli.md)). The current coverage is on the
-[catalog coverage](../catalog/coverage.md) page.
+You need this page to use figures of your own in place of an assumption, to price a type that is
+missing, or to follow why a line item costs what it does. What is covered today is on the
+[catalog coverage](../catalog/coverage.md) page. To send a change to the project, follow
+[Contributing to the catalog](../catalog/CONTRIBUTING-CATALOG.md) as well.
+
+## Use a catalog of your own
+
+`estimate`, `evaluate`, `load` and `compare` take `--catalog DIRECTORY`. Start from a copy of the
+shipped files:
+
+```sh
+cp -r packages/core/src/stackweight/catalog/data my-catalog
+```
+
+Without the repository, this prints where the installed package keeps them:
+
+```sh
+python -c "from stackweight.catalog.loader import BUILTIN_DIR; print(BUILTIN_DIR)"
+```
+
+This example has one server that does not say how large its root volume is. Save it as
+`tiny/main.tf`:
+
+```hcl
+provider "aws" {
+  region = "ap-south-1"
+}
+
+resource "aws_instance" "web" {
+  ami           = "ami-0123456789abcdef0"
+  instance_type = "m6i.large"
+}
+```
+
+The catalog assumes 8 GiB. If your images have 20, change that rule in
+`my-catalog/aws/defaults/compute.yaml`:
+
+```yaml
+- type: aws_instance
+  attribute: root_block_device.volume_size
+  value: 20
+  source: assumed
+  reason: our own images have a root volume of 20 GiB
+  reference: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/RootDeviceStorage.html
+```
+
+Check the directory, then use it. The prices are made up:
+
+```console
+$ stackweight catalog validate --dir my-catalog
+catalog is valid: 536 cost models, 3301 free types, 32 hidden-cost rules
+$ stackweight prices import \
+    packages/core/tests/fixtures/pricing/snapshots/aws_realistic.rows.jsonl \
+    --out prices.jsonl.gz --source "fixture: made-up prices"
+wrote prices.jsonl.gz: 45 aws price rows
+$ stackweight estimate tiny --prices prices.jsonl.gz --catalog my-catalog
+RESOURCE          COMPONENT            CATEGORY     QUANTITY  MONTHLY USD
+aws_instance.web  instance_hours       fixed        730 hour        73.00
+aws_instance.web  root_volume_storage  hidden    20 GB-month         1.82
+
+Total: 74.82 USD per month
+...
+```
+
+With the shipped catalog the volume has 8 GB and the total is 73.73 USD.
+
+A mistake is reported with its file and entry, and the exit code is 1. No estimate is made with
+such a directory. Here `source` was written as `sauce`:
+
+```text
+aws/defaults/compute.yaml: entry 5: sauce: Extra inputs are not permitted
+aws/defaults/compute.yaml: entry 5: source: Field required
+2 problem(s) found
+```
+
+The option replaces the whole catalog, so keep the files you do not change. The
+[mapping files](#mapping-files) and the [assumed values of data
+sources](#free-types-edges-and-data-source-assumptions) are used while a stack is parsed and always
+come from the package. `stackweight catalog coverage --dir my-catalog` lists what your copy covers.
 
 ## Layout
 
 ```text
 manual_usage_keys.yaml        usage figures entered by hand
-<provider>/                   aws, azure or gcp
+<provider>/                   aws, azure, gcp or another platform, see below
     costmodels/<type>.yaml    one cost model per file, named after its type
     defaults/*.yaml           provider defaults
     expansions/*.yaml         derived resources
@@ -30,14 +106,26 @@ manual_usage_keys.yaml        usage figures entered by hand
     commitments.yaml          names of committed rates in the price list (optional)
     plans.yaml                flat-rate plans offered as an alternative (optional)
     swaps.yaml                settings that cost less for the same work (optional)
+    accounts.yaml             fees and credits of an account's plan (optional)
+    prices.yaml               where a published page holds each price (optional)
 cloudformation/*.yaml         CloudFormation types and properties, see Mapping files
 arm/*.yaml                    Azure resource types and properties, see Mapping files
+ansible/*.yaml                Ansible modules and arguments, one file for each collection
 ```
 
-Types use Terraform resource type names for all three providers (`aws_instance`,
+Types use Terraform resource type names for every provider (`aws_instance`,
 `azurerm_linux_virtual_machine`, `google_compute_instance`). A type must sit in the folder of
-its provider: `aws_` types under `aws/`, `azurerm_` and `azapi_` types under `azure/`,
-`google_` types under `gcp/`.
+its provider:
+
+| Folder | Types that start with | Prices come from |
+| --- | --- | --- |
+| `aws` | `aws_` | A price list |
+| `azure` | `azurerm_`, `azapi_` | A price list |
+| `gcp` | `google_` | A price list |
+| `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas`, `upstash` | The folder's name and `_` | [Published pages](#prices-from-a-page) |
+| `rediscloud`, `snowflake`, `databricks` | The folder's name and `_` | Nowhere a program can read. You give them in the [load definitions](../definitions.md#services) |
+| `kubernetes` | `kubernetes_`, `helm_`, `kubectl_` | The cluster's cloud, or what you say your own hardware costs |
+| `outside` | `outside_` | The load definitions |
 
 Every file says where its content comes from: cost models list provider pricing pages in
 `references`, and every rule has a `reference`. A file that follows a cost model of another
@@ -64,7 +152,7 @@ Three functions cut names apart, next to CEL's own `contains`, `startsWith`, `en
 `matches`:
 
 | Function | Result |
-|---|---|
+| --- | --- |
 | `text.replace('a', 'b')` | The text with every `a` replaced |
 | `text.part('.', 1)` | One piece of the text cut at the separator, counted from 0, or from the end with a negative number |
 | `text.capture('rhel-?([0-9]+)')` | The first group of a regular expression, or empty text without a match |
@@ -72,18 +160,23 @@ Three functions cut names apart, next to CEL's own `contains`, `startsWith`, `en
 What an expression may read depends on where it is:
 
 | Where | Names |
-|---|---|
-| Cost model component | `attrs`, `usage`, `tables`, `month_hours`, `priced_on`, `unit_bytes`, `region`, `zone`, `spec` |
+| --- | --- |
+| Cost model component | `attrs`, `usage`, `tables`, `month_hours`, `priced_on`, `unit_bytes`, `region`, `zone`, `spec`, `subnet_count` |
 | Cost model gap `when` | `attrs`, `tables`, `priced_on`, `region` |
 | Hidden rule, `scope: resource` | `resource` (`type`, `attrs`, `zone`, `region`), `usage`, `tables`, `month_hours`, `priced_on`, `unit_bytes`, `spec` |
-| Hidden rule, `scope: flow` | `flow` (`bytes_per_month`, `source_zone`, `target_zone`, `source_type`, `target_type`, `via_type`, `crosses_zone`, `leaves_provider`), `unit_bytes` |
+| Hidden rule, `scope: flow` | `flow` (`bytes_per_month`, `source_zone`, `target_zone`, `source_type`, `target_type`, `via_type`, `crosses_zone`, `leaves_provider`, `source_cloud`, `target_cloud`, `target_region`, `same_cloud`, `same_region`, `crosses_region`), `unit_bytes` |
 | Default rule `when` | `attrs`, `region` |
 | Expansion rule `when` | `attrs`, `region`, `zone` |
+| Link rule `value` | `attrs` of the resource referred to |
+| Swap `when` | `attrs`, `tables`, `priced_on` |
 
 `month_hours` is the hours of the month: 730 unless the project or the adjustments file sets it.
 Write every hourly quantity with it, never with 730. `priced_on` is the day of the price
 snapshot as text (`2026-12-25`), so a charge that starts on a date is compared with it:
 `tables.eks_extended_support[string(attrs.version)] <= priced_on`.
+
+`subnet_count` is the number of subnets the resource is placed in. It is known even when their ids
+are not, so a load balancer in two subnets has two addresses before it is deployed.
 
 `spec` is the published size of the resource's machine type (`vcpu`, `memory_gib`), taken
 from the price source. For AWS the size comes from the price rows. Azure and GCP price lists
@@ -109,7 +202,7 @@ components:
 ```
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `id` | Unique within the model |
 | `unit` | The unit of the quantity as shown to users |
 | `unit_bytes` | Bytes in one unit, for byte quantities; readable as `unit_bytes` |
@@ -148,7 +241,7 @@ for it, or to a published size. Read them as `tables.<name>[key]`, and test for 
 A catalog file never holds a price. `price` is a selector into a price snapshot:
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `service` | The provider's service: an AWS service code (`AmazonEC2`), an Azure `serviceName` (`Virtual Machines`) or a Google Cloud service name (`Compute Engine`) |
 | `filters` | Price attributes that must match |
 | `unit` | The provider's unit the price must be in; any when unset |
@@ -165,13 +258,16 @@ has that exact name, a key ending in an operator matches part of the attribute n
 rest of the key:
 
 | Key ending | Matches when the attribute |
-|---|---|
+| --- | --- |
 | `_prefix` | starts with the value |
 | `_suffix` | ends with the value (AWS usage types carry a region prefix such as `EU-`) |
 | `_isuffix` | ends with the value, ignoring letter case (`-kafka.m5.large` matches `APS3-Kafka.m5.large`) |
 | `_name` | is the value once the region code is taken off: `Endpoint-Hour` matches `EU-Endpoint-Hour`, not `EU-Secondary-Endpoint-Hour`. The safest choice for an AWS usage type |
 | `_contains` | holds the value |
-| `_not_contains` | does not hold the value, used to leave out variants such as spot prices |
+| `_not_contains` | is there and does not hold the value, used to leave out variants such as spot prices |
+
+A `*` at the start or the end of a value stands for any text there: `*-NatGateway-Hours`. Anywhere
+else it is an error.
 
 When the filters still match several prices, the `tie_break` attributes decide first; then a
 standard AWS row is preferred to a variant whose usage type names extended support, a
@@ -185,7 +281,7 @@ A value may hold `${...}` templates, which are CEL filled from the component's n
 Attribute names per provider:
 
 | Provider | Attributes |
-|---|---|
+| --- | --- |
 | AWS | The attributes of the Price List API offer files: `productFamily`, `usagetype`, `instanceType`, `operatingSystem`, `tenancy`, `volumeApiName`, `databaseEngine`, `deploymentOption`, `group` and so on |
 | Azure | The fields of the Retail Prices API: `productName`, `skuName`, `meterName`, `armSkuName` |
 | Google Cloud | The SKU fields of the Cloud Billing Catalog API: `description`, `resourceFamily`, `resourceGroup` and `usageType` (from `category`) |
@@ -472,9 +568,25 @@ same attributes, so they need no entry.
 
 Both offer something cheaper next to the estimate; neither changes a total.
 
-`plans.yaml` holds flat-rate plans that replace a resource's usage charges, with the `limits` the
-use must fit and the components the plan `replaces`. `swaps.yaml` holds settings that do the same
-work for less:
+`plans.yaml` holds flat-rate plans that replace a resource's usage charges:
+
+```yaml
+- id: vercel.flat_rate_cdn.10m
+  type: vercel_project
+  title: Flat Rate CDN 10 million requests
+  price: {service: Vercel, region: global, filters: {price: cdn_10m}}
+  limits: {requests_per_month: 10000000, bytes_out_per_month: 50000000000000}
+  replaces: [cdn_requests, fast_data_transfer]
+  explanation: >-
+    Ten million requests and 50 TB a month at a fixed price. A one-day spike is not billed.
+  reference: https://vercel.com/docs/pricing/flat-rate-cdn
+```
+
+`limits` gives the most the plan includes of each usage key: a use above any of them does not fit.
+`replaces` names the components whose charges it covers. A plan has a `price`, or `monthly_usd` when
+the provider's price list leaves its plans out. That is the one amount a catalog file may hold.
+
+`swaps.yaml` holds settings that do the same work for less:
 
 ```yaml
 - id: aws.gp3_volume
@@ -492,13 +604,79 @@ The estimate prices the resource again with the attributes in `set` (`null` take
 offers the swap when it saves money. Add one only for a change that keeps what the resource
 does.
 
+## Fees and credits of a plan
+
+`accounts.yaml` holds what a platform charges once for the account, whatever the number of
+resources:
+
+```yaml
+- id: workers_paid
+  kind: fee
+  title: Workers Paid plan
+  applies_to: [cloudflare_workers_script, cloudflare_workers_kv_namespace, cloudflare_d1_database, cloudflare_queue]
+  price: {service: Workers, filters: {price: paid_plan}}
+  explanation: >-
+    One monthly fee for the account that covers Workers, KV, D1 and Queues with the usage
+    each includes. A small app can stay on the Workers Free plan, which stops at daily
+    limits instead of charging; the code does not say which plan is in use.
+  reference: https://developers.cloudflare.com/workers/platform/pricing/
+```
+
+It applies when the stack has any of the types in `applies_to`. With `kind: credit`, `price` is an
+amount that comes with the plan, and `covers` lists the prices it pays for, each with a `service` and
+`filters`.
+
+## Prices from a page
+
+Some platforms have no price list, only a pricing page. `prices.yaml` says where on the page each
+price stands. The amount is read each time prices are fetched and is never written here:
+
+```yaml
+- url: https://raw.githubusercontent.com/cloudflare/cloudflare-docs/production/src/content/docs/r2/pricing.mdx
+  reference: https://developers.cloudflare.com/r2/pricing/
+  service: R2
+  prices:
+    - {sku: storage, section: [R2 pricing], row: Storage, column: Standard storage, expect: / GB-month, unit: GB-month, billing_step: 1, attributes: {class: Standard}}
+```
+
+A cost component finds it by the `service` and a filter `price` with the `sku`. A page has these
+fields:
+
+| Field | Meaning |
+| --- | --- |
+| `url` | The page as Markdown, with `{region}` in it when there is one page for each region |
+| `reference` | The page people read |
+| `service` | The service the prices are filed under |
+| `regions` | The codes that fill `{region}` |
+| `base_region` | The region the prices are for, when the page has only one. A resource elsewhere is priced with it, marked as assumed |
+| `prices` | The prices on the page |
+
+and each price:
+
+| Field | Meaning |
+| --- | --- |
+| `sku` | Its id, unique on the page |
+| `section`, `row`, `column` | For a price in a table: the headings above it, the start of the row's first cell and the start of the column's header |
+| `each_row`, `skip_rows` | In place of `row`: one price for each row, with the first cell kept under this attribute, and rows to leave out |
+| `phrase` | For a price in a sentence: the sentence, with `{amount}` where the price stands |
+| `expect` | Text the cell must hold. When the page changes, the price is left out with a warning in place of a wrong one |
+| `after` | In a cell with several amounts, take the first after this text |
+| `unit`, `per` | The unit, and how many units the amount is for (1000000 for a price per million) |
+| `billing_step` | Units the provider rounds usage up to |
+| `attributes` | Further attributes for the filters |
+
+`stackweight prices check-pages` reads every page and lists the prices it cannot find. A component
+whose platform does not publish the rate has `price: not_published` in its filters, and shows as
+unpriced.
+
 ## Mapping files
 
 A format that names its types differently from Terraform has mapping files. They turn a source
 type into a canonical type, so the cost models, defaults and benchmarks above serve every format.
 CloudFormation, SAM and CDK stacks share the files in `cloudformation/`, and ARM and Bicep those
 in `arm/`, one for each group of services. A file is read only when a stack of that format is
-parsed.
+parsed. Ansible has files of a similar shape in `ansible/`, one for each collection, with `modules` in
+place of `types` and argument names in place of property paths.
 
 ```yaml
 format: cloudformation
@@ -544,7 +722,7 @@ types:
 Each entry under `types` has these fields:
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `docs` | The provider's page for the type. Required |
 | `type` | The canonical type, a Terraform resource type name. Required |
 | `type_choice` | Another canonical type for some `values` of a property, or whenever it is set (`{path: DBClusterIdentifier, present: aws_rds_cluster_instance}`) |
@@ -568,7 +746,7 @@ a path starting with `^` is read from the resource instead of the item. An attri
 these forms:
 
 | Form | Value |
-|---|---|
+| --- | --- |
 | `InstanceType` | The property |
 | `[ImageId, LaunchTemplate.ImageId]` | The first of these that is set |
 | `{value: default}` | A constant. It is shown as a default |

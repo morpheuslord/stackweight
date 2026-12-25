@@ -402,7 +402,7 @@ a parameter file takes from Key Vault stays a secret.
 ## What is read
 
 | Part of a template | How it is read |
-|---|---|
+| --- | --- |
 | Expressions | Every function of the [ARM function reference](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/template-functions) that does not ask Azure: strings, arrays, objects, numbers, dates, comparison, lambdas, CIDR, scopes and resource ids. User functions too |
 | `copy` | On resources, properties, variables and outputs, with `copyIndex()` by name and offset |
 | `condition` | False leaves a resource out. When the answer is not known, the resource is kept and marked conditional |
@@ -438,7 +438,7 @@ one is shown as not priced, never as $0.
 ## What stays unknown, and why
 
 | Reason | What to do |
-|---|---|
+| --- | --- |
 | `parameter has no value: NAME` | Add it to a parameter file or pass `--var NAME=VALUE` |
 | `the resource group's location is not in the template: set location` | Pass `--var location=REGION` |
 | `known after apply: ADDRESS` | Nothing. Azure decides the value when it deploys the resource, such as a host name or a key; the link to the resource is kept |
@@ -460,7 +460,7 @@ jq -r '.warnings[] | "\(.code): \(.message)"' parsed.json
 In the web app they are on the scan's Unknowns list.
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `json_syntax` | A file is not valid JSON. The message has the file and line |
 | `azure_linked_template` | A linked template is not in the stack, so its resources are missing from the estimate. Add the file |
 | `azure_parameters` | A parameter file or one of its values could not be used |

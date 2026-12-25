@@ -398,7 +398,7 @@ everywhere. It is still used to decide conditions.
 ## What is read
 
 | Part | What Stackweight does |
-|---|---|
+| --- | --- |
 | `Ref`, `Fn::GetAtt`, `Fn::Sub`, `Fn::Join`, `Fn::Split`, `Fn::Select`, `Fn::FindInMap`, `Fn::If`, `Fn::Cidr`, `Fn::Base64`, in the long and the short form | Evaluated |
 | `Fn::Equals`, `Fn::And`, `Fn::Or`, `Fn::Not`, `Condition` | Evaluated. A resource whose condition is false is left out. When the condition depends on a missing value, the resource is kept and marked conditional |
 | `Fn::GetAZs` | The zones `a`, `b` and `c` of the region, marked as an assumption: the real list belongs to the account |
@@ -441,7 +441,7 @@ wrote app.json: 29 resources, 0 unknowns, 0 warnings
 An address is the word `cloudformation`, the canonical type and the logical id:
 
 | Template | Address |
-|---|---|
+| --- | --- |
 | `Web` in the only template | `cloudformation.aws_instance.Web` |
 | `Web` in the nested stack `App` | `cloudformation.App.aws_instance.Web` |
 | `Web` in `app.yaml`, one of several templates | `cloudformation.app.yaml:aws_instance.Web` |
@@ -454,7 +454,7 @@ change when a logical id does.
 ## What stays unknown, and what to do
 
 | Message | What to do |
-|---|---|
+| --- | --- |
 | `the template does not name its region; give AWS::Region to price it` | Add `--var AWS::Region=...`, or fill it in on the Unknowns list |
 | `parameter X has no value` | Add it to a parameter file or give `--var X=...` |
 | `created only when condition X holds: ...` | Give the parameter the condition reads |
@@ -473,7 +473,7 @@ jq -r '.warnings[] | "\(.code): \(.message)"' shop.json
 In the web app they are on the scan's Unknowns list.
 
 | Warning | Meaning |
-|---|---|
+| --- | --- |
 | `template_unreadable` | The file is not valid. The message names the file and the line |
 | `nested_template_missing` | The template of a nested stack is not in the upload, so its resources are not counted |
 | `included_file_missing` | The same for `AWS::Include` |
