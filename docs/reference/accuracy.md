@@ -151,35 +151,102 @@ the discounts and the credits, and give the usage figures of that month.
 
 ## Load
 
-The [load model](load-model.md) is checked in two ways: against a simulator that plays every
-single request, and against a small real system. The first shows whether the calculation is right
-for the system as described. The second shows how much the description itself leaves out.
+The [load model](load-model.md) is checked in three ways: against simulators that play every single
+request, against measurements that others published, and against a small real system. The first shows
+whether the calculation is right for the system as described. The other two show how much the
+description itself leaves out.
 
-### Against a request simulator
+"Earlier" is the model as it was on 25 December 2026 before this comparison, "now" the model of this
+version. Both were asked about the same systems. Each pair such as "1.5% / 6.1%" says: half of the
+figures are off by less than the first number, nine of ten by less than the second.
 
-`packages/core/tests/support/request_simulator.py` plays requests one by one: they arrive at random,
-queue, share a CPU, hold workers and connections, are refused, come back, and machines are launched
-by a late metric. It uses none of the model's formulas and none of its code. Random systems are
-drawn (one or two groups of 1 to 3 machines with 1, 2 or 4 CPUs, with and without a limit on
-requests at once, one or two kinds of request, steady or uneven work) and both are asked for the
-same figures. Measured on 25 December 2026, seeds 200 to 279 and 300 to 339 of the test:
+### Shapes of real systems, played request by request
 
-| Busiest resource | Systems | Figure | Half are off by less than | 90% by less than | Worst |
-|---|---|---|---|---|---|
-| 20% to 80% | 80 | Average | 0.7% | 3.4% | 10% |
-| | | Median | 1.0% | 5.9% | 16% |
-| | | 95th percentile | 1.6% | 7.8% | 16% |
-| 80% to 93% | 40 | Average | 3.4% | 9.3% | 28% |
-| | | Median | 4.5% | 19% | 34% |
-| | | 95th percentile | 7.2% | 16% | 37% |
+`packages/core/tests/support/shape_simulator.py` plays requests one by one: they arrive at random,
+queue, share a CPU, hold workers and connections, miss a cache, are refused and come back. It uses
+none of the model's formulas and none of its code. For each shape 300 random systems were drawn at a
+load between 30% and 93% of what they carry. The model gets what an owner would know: times measured
+with nobody else there, sizes, limits, and the share of requests that miss the cache at that load.
 
-The worst cases have two busy queues one after the other, with the requests of one held up by the
-other. Near 100% part of the difference is the simulator's own chance.
+| Shape | Average, earlier | Now | Median, earlier | Now | 95th percentile, earlier | Now |
+| --- | --- | --- | --- | --- | --- | --- |
+| A cache before a database | 0.8% / 4.9% | 0.8% / 4.9% | 1.8% / 8.3% | 1.1% / 3.4% | 2.5% / 9.6% | 1.6% / 5.8% |
+| Workers that take messages from a queue | 2.7% / 22% | 1.4% / 13% | 5.2% / 26% | 1.5% / 8.4% | 16% / 41% | 9.8% / 33% |
+| Limit on requests at once, connection pool, database | 1.4% / 12% | 1.5% / 6.1% | 1.2% / 9.5% | 1.2% / 4.8% | 2.7% / 20% | 2.2% / 9.0% |
+| Calls side by side | 0.2% / 1.6% | 0.2% / 1.5% | 1.7% / 3.5% | 1.5% / 2.5% | 1.1% / 6.9% | 1.0% / 8.0% |
+| Functions with cold starts | 1.4% / 2.8% | 1.4% / 2.8% | 0.3% / 0.6% | 0.3% / 0.6% | 1.7% / 2.3% | 1.7% / 2.3% |
+| Pods with a CPU limit | 20% / 52% | 2.9% / 12% | 12% / 36% | 4.3% / 33% | 31% / 68% | 3.4% / 12% |
+| A database with read copies | 0.7% / 3.0% | 0.7% / 3.0% | 3.7% / 15% | 3.1% / 8.4% | 4.0% / 11% | 3.4% / 8.6% |
+| Rate limit and retries | 0.2% / 0.4% | 0.2% / 0.4% | 0.2% / 0.5% | 0.2% / 0.5% | 0.2% / 0.6% | 0.3% / 0.7% |
+| Many light and a few heavy requests | 1.6% / 10% | 1.6% / 10% | 7.3% / 34% | 1.5% / 11% | 15% / 45% | 3.2% / 16% |
+
+Of all figures at up to 90% of the limit, 98% of the averages, 96% of the medians and 94% of the 95th
+percentiles are off by 15% or less. Earlier it was 92%, 87% and 78%.
+
+What breaks first, and at which load:
+
+| Shape | First limit named right, earlier | Now | Most it carries, earlier | Now |
+| --- | --- | --- | --- | --- |
+| A cache before a database | 100% | 100% | 0.0% / 0.9% | 0.0% / 0.9% |
+| Workers that take messages from a queue | 100% | 100% | 0.5% / 1.4% | 0.5% / 1.5% |
+| Limit on requests at once, connection pool, database | 92% | 97% | 0.7% / 6.0% | 0.6% / 1.5% |
+| Calls side by side | 100% | 100% | 0.4% / 1.0% | 0.4% / 1.0% |
+| Functions with cold starts | 100% | 100% | 9.4% / 25% | 0.2% / 0.6% |
+| Pods with a CPU limit | 100% | 100% | 0.4% / 0.9% | 0.4% / 0.9% |
+| A database with read copies | 99% | 99% | 0.4% / 1.0% | 0.4% / 1.0% |
+| Rate limit and retries | 100% | 100% | 0.0% / 0.0% | 0.0% / 0.0% |
+| Many light and a few heavy requests | 100% | 100% | 0.6% / 1.6% | 0.6% / 1.6% |
+
+Read the second table with care. Most of these shapes have one limit that is far ahead of the
+others, so naming it is easy; only the connection pool has several that compete. For the cache the
+share of misses is counted in the simulator and given to the model, so the load it carries is nearly
+given as well. Chance is part of every difference: above 80% load two runs of the simulator itself
+differ in the average by 15% or more for one system in ten of most shapes, and by 43% with rare
+heavy requests.
+
+### When the load jumps
+
+300 random systems of each kind, with an autoscaler that sees late metrics and starts instances that
+need time. "Same verdict" means both say that requests fail, or both say that none does.
+
+| Spike | Same verdict, earlier | Now | Worst average, earlier | Now | Back to normal, earlier | Now | Instances, now |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Servers in a group | 98% | 98% | 3.0% / 30% | 2.9% / 29% | 15 s / 45 s | 15 s / 45 s | 0.5 / 4 |
+| Workers that follow a queue | 100% | 100% | 124% / 229% | 11% / 40% | 30 s / 60 s | 15 s / 45 s | 0 / 2.5 |
+| Pods in an autoscaler | 93% | 94% | 27% / 50% | 23% / 86% | 30 s / 45 s | 30 s / 60 s | 0.5 / 2.5 |
+| An emptied cache | 90% | 93% | 100% / 100% | 65% / 92% | 728 s / 1,005 s | 120 s / 690 s | - |
+
+Two of these are not good:
+
+- **Pods.** The worst average is mostly too high now, and for nine of ten the error grew. Chance
+  often starts one more pod before the spike, because the metric of a few pods wobbles over its
+  target. The model follows the average and starts later. It errs on the safe side.
+- **An emptied cache.** The worst moment is about half as bad in the model as in the simulator. A
+  database with a backlog answers late, so the cache fills late and more requests miss meanwhile.
+  The model lets the cache fill at the pace you give in `warms_in`. Set that time as measured under
+  load, not on a quiet system.
+
+### Networks of queues
+
+`support/request_simulator.py` is the older comparison: one or two groups of 1 to 3 machines with 1,
+2 or 4 CPUs, with and without a limit on requests at once, one or two kinds of request, steady or
+uneven work.
+
+| Busiest resource | Systems | Figure | Earlier: half, 90%, worst | Now: half, 90%, worst |
+| --- | --- | --- | --- | --- |
+| 20% to 80% | 150 | Average | 0.4%, 2.5%, 11% | 0.4%, 2.0%, 14% |
+| | | Median | 0.6%, 5.5%, 26% | 0.5%, 2.9%, 27% |
+| | | 95th percentile | 1.2%, 6.3%, 26% | 0.6%, 2.6%, 20% |
+| | | 99th percentile | 1.9%, 13%, 39% | 1.2%, 4.4%, 27% |
+| 80% to 93% | 150 | Average | 1.3%, 5.2%, 47% | 1.2%, 4.4%, 17% |
+| | | Median | 3.5%, 16%, 47% | 1.4%, 5.1%, 13% |
+| | | 95th percentile | 4.4%, 16%, 47% | 2.0%, 6.2%, 19% |
+| | | 99th percentile | 5.1%, 27%, 54% | 2.8%, 8.4%, 28% |
 
 Over time, with the load changing:
 
 | Compared | Agreement the tests ask for |
-|---|---|
+| --- | --- |
 | Moment at which a growing load is too much | Within 30 seconds in an hour |
 | Requests answered in all | Within 2% |
 | Requests refused | Within 5% |
@@ -189,11 +256,57 @@ Over time, with the load changing:
 | Attempts per request with retries | Within 5% |
 | Overload with workers, a connection pool and a database behind it | Rate within 5%, time within 15% |
 
-Every run of the test suite repeats a part of this (14 random systems and all of the second table).
-The whole comparison takes a minute and a half more:
+### The range near the limit
+
+Above 85% use the result has [a range](load-model.md#a-range-near-the-limit) that eight of ten
+measurements should fall into. On 60 random systems at 85% to 96%, 86% of the averages and 83% of the
+95th percentiles of single runs did.
+
+### Against published measurements
+
+Two sources describe their system well enough to rebuild it. Both leave things open; what was assumed
+is part of the result.
+
+**An SAP ERP system** with two CPUs and 10 to 175 users who think for 10 seconds, in
+[Rolia, Casale and others, 2009](https://www.doc.ic.ac.uk/~gcasale/content/pdfs/valuetools09erp.pdf),
+tables 1 and 2. The paper gives the CPU time of each kind of work. Assumed: what CPU time does not
+explain with ten users is a fixed wait; CPU use that the listed work does not explain is background
+work in pieces of 10 ms; requests come at random.
+
+| Users | 6 processes, measured | Model | Off by | 3 processes, measured | Model | Off by |
+| --- | --- | --- | --- | --- | --- | --- |
+| 10 | 142 ms | 143 ms | 0% | 142 ms | 143 ms | +1% |
+| 50 | 152 ms | 146 ms | -4% | 155 ms | 149 ms | -4% |
+| 75 | 157 ms | 154 ms | -2% | 164 ms | 159 ms | -3% |
+| 100 | 165 ms | 166 ms | +1% | 191 ms | 175 ms | -8% |
+| 150 | 210 ms | 217 ms | +3% | 320 ms | 233 ms | -27% |
+| 175 | 293 ms | 277 ms | -6% | 473 ms | 324 ms | -31% |
+
+The points with 10 users fit by construction. With three processes and many users the model is far
+too low; why is not known.
+
+**NGINX's test of its web server** by number of CPUs, in
+[its blog](https://blog.nginx.org/blog/testing-the-performance-of-nginx-and-nginx-plus-web-servers).
+The model is given the result with one CPU and the 80 Gbit/s of the network cards, nothing else.
+
+| Served over HTTPS | CPUs | Measured, requests a second | Model | Off by |
+| --- | --- | --- | --- | --- |
+| 1 KB | 2 | 85,139 | 80,414 | -6% |
+| 1 KB | 4 | 178,395 | 160,828 | -10% |
+| 1 KB | 8 | 359,576 | 321,656 | -11% |
+| 1 KB | 16 | 690,329 | 643,312 | -7% |
+| 1 KB | 32 | 1,207,959 | 1,286,624 | +7% |
+| 100 KB | 4 | 19,355 | 19,320 | 0% |
+| 100 KB | 16 | 77,427 | 77,280 | 0% |
+| 100 KB | 32 | 90,430 | 97,656 | +8% |
+
+### Repeat it
+
+A part of all this runs with every build. The long comparisons:
 
 ```sh
 uv run pytest packages/core/tests/timeline/test_agreement.py --agreement
+PYTHONPATH=packages/core/tests uv run python tools/realism/simulated.py --systems 20
 ```
 
 ### Against a real system
@@ -204,6 +317,10 @@ Redis. One run at a low load measures what one request costs. Those two or three
 limits and the size of the connection pool are all that Stackweight is told. It then predicts at
 which load each system is full, the response times before that, and what a burst does.
 
+**These figures were predicted by the earlier model.** A new campaign on a machine that does nothing
+else is still to be done; the tool now also covers a cache, a queue with workers, and workers that
+are added in a burst.
+
 Measured on 25 December 2026 on a virtual machine with 4 CPUs of an Intel Xeon at 2.10 GHz. **The
 machine was shared and noisy**: other work ran on it (load average up to 12 during the first run and
 up to 8 during the second), each load was played for 9 seconds, and each figure is the median of
@@ -211,7 +328,7 @@ three. The containers had priority, but single figures still differ from run to 
 are shown, with what was predicted before what was measured.
 
 | System | First limit | Full at, predicted / measured, first run | Off by | Second run | Off by |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CPU of the API | api CPU | 200/s / 189/s | +6% | 200/s / 192/s | +4% |
 | CPU of the database | db CPU | 75/s / 86/s | -13% | 102/s / 90/s | +14% |
 | Connection pool | pool | 96/s / 97/s | 0% | 96/s / 97/s | 0% |
@@ -222,7 +339,7 @@ from the one figure that is put in: the same query cost 13.3 ms of CPU in one ru
 other when it was measured alone.
 
 | System | Load | Average ms, first run | Second run | 95th percentile, first run | Second run |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CPU of the API | 28% | 9.2 / 8.4 | 8.3 / 8.0 | 16.8 / 16.0 | 15.8 / 15.1 |
 | CPU of the API | 48% | 10.9 / 9.8 | 9.9 / 10.9 | 22.2 / 20.8 | 21.2 / 22.2 |
 | CPU of the API | 67% | 14.4 / 16.1 | 13.5 / 13.4 | 33.1 / 41.2 | 32.2 / 32.0 |
@@ -249,7 +366,7 @@ warning, not as a time.
 A burst of 1.5 times the capacity for ten seconds, starting from half the capacity:
 
 | System | Worst average, first run | Second run | Back to normal, first run | Second run |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | CPU of the API | 5,033 / 7,147 ms | 5,032 / 5,141 ms | 24.0 / 30.7 s | 24.0 / 27.3 s |
 | CPU of the database | 5,148 / 3,704 ms | 5,159 / 5,255 ms | 24.0 / 22.6 s | 24.5 / 26.1 s |
 | Connection pool | 5,074 / 4,464 ms | 5,066 / 4,461 ms | 24.0 / 24.0 s | 24.0 / 24.1 s |
@@ -262,8 +379,17 @@ A burst of 1.5 times the capacity for ten seconds, starting from half the capaci
 - **Costs change with the load.** Caches, batching and busy waiting make one request cheaper or
   dearer than it was when it was measured alone. Measure at a load near the real one.
 - **What isn't described isn't there**: garbage collection, checkpoints, locks (unless `lock` says
-  so), noisy neighbours, and a CPU limit that pauses a container in slices.
-- **Two hot queues in a row** are the weakest case of the model, as in the first table.
+  so) and noisy neighbours.
+- **Messages taken in batches, and messages that fail and come back**, make the slowest ones slower
+  than the model says: with batches at more than 70% load the 95th percentile is typically a quarter
+  too low. Where one message in a hundred takes ten times as long, it is typically 15% too high at
+  low load.
+- **Pods with a small limit and long requests**: the average fits, but the median is up to 70% too
+  high when one request needs about as much CPU time as the limit gives in 100 ms.
+- **A CPU limit takes requests that run in parallel for granted.** Say `order: in_order` for a program
+  with one event loop, or its response times come out too low.
+- **The way a balancer picks a server** is taken as random. One that takes turns, or looks for the
+  least busy server, makes waits shorter.
 - **Autoscaling was compared with the simulator only.** The delays of the cloud platforms come from
   their documentation ([every figure](load-model.md#every-figure-used)), not from measurements
   of ours. AWS publishes one end to end time for ECS, which the figures are fitted to.

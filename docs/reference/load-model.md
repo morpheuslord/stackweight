@@ -63,7 +63,8 @@ many CPUs as it has threads, until it has used 50 ms of CPU time within
 begin. At a low load a request is not slowed at all; a burst stops dead. This applies to pods with
 a CPU limit and to ECS tasks with a CPU size. What one period cannot do is carried to the next
 (Lindley's recursion); Spitzer's identity (1956) gives the chance and the average of what is
-carried, and from that follow how many requests stand still and for how long.
+carried, and from that follow how many requests stand still and for how long. Work that runs through
+many periods is never delayed more than by a CPU as slow as the limit, which is the upper bound.
 
 It takes for granted that requests run in parallel, on threads or processes. A program with one
 event loop can't use more than one CPU at a time: set `order: in_order` for it.

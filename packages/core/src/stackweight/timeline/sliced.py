@@ -9,7 +9,8 @@ What a period cannot do is carried to the next one. That is Lindley's recursion 
 discrete time, and Spitzer's identity (1956) gives the chance and the average of what is
 carried from the sums of the work of 1, 2, 3 ... periods, taken as gamma distributed with the
 average and variance of random (Poisson) arrivals. From it follows how long the standstill
-lasts and how many requests it holds.
+lasts and how many requests it holds. Work longer than a period's CPU time runs through many
+periods; for it the limit is close to a slower CPU, which is the upper bound here.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from functools import lru_cache
 from typing import Final
 
 from stackweight.timeline.distribution import gamma_share
+from stackweight.timeline.queueing import erlang_c
 
 __all__ = ["Standstill", "standstill"]
 
@@ -61,7 +63,7 @@ def standstill(limit: float, work: float, spread: float, use: float, period: flo
     """
     if use <= 0 or work <= 0:
         return Standstill(0.0, 0.0, 1.0)
-    step = round(min(use, 0.999) * 200) / 200
+    step = round(min(use, 0.995) * 200) / 200
     return _standstill(limit, float(f"{work:.2g}"), round(spread, 1), max(step, 0.005), period)
 
 
@@ -102,5 +104,20 @@ def _standstill(limit: float, work: float, spread: float, use: float, period: fl
         waiting += weight * rest / residual * full
         held += weight * ((part + full * (1 - part)) * arriving + running)
     share = min(1.0, chance * held / arriving)
-    delay = chance * waiting / arriving * period
+    delay = min(chance * waiting / arriving * period, _smooth(limit, work, use, period))
     return Standstill(share, delay / share, min(1 + spread, 0.35 + 2 * left / allowed))
+
+
+def _smooth(limit: float, work: float, use: float, period: float) -> float:
+    """Return the most a request can be delayed: as much as by a slower CPU without slices.
+
+    The CPU time of a period comes at its beginning, so at any moment at least as much is done as
+    on a CPU that is as slow as the limit all the time (processor sharing, whose average is that of
+    M/M/c). With less than one CPU it is ahead of that by half of the time it stands still, for
+    work that takes a period's CPU time or more.
+    """
+    servers = max(1, math.ceil(limit - 1e-9))
+    alone = work * servers / limit
+    shared = alone * (1 + erlang_c(servers, use) / (servers * (1 - use)))
+    ahead = max(1 - limit, 0.0) * period / 2 * min(1.0, work / (limit * period))
+    return max(shared - ahead - work, 0.0)
