@@ -1,14 +1,25 @@
 # Install and try it
 
-Stackweight is not on PyPI yet. Run it from a clone of the repository.
+Stackweight is a command line, and a web app on top of the same engine. This page installs the command
+line and tries it on a sample stack, which takes a few minutes and works offline. For the web app, see
+[Docker Compose](../deploy/homelab.md).
 
-## Requirements
+## Install it
 
-- Python 3.12 or newer
-- [uv](https://docs.astral.sh/uv/)
-- For the web app: Node.js 24 and pnpm 10
+You need Python 3.12 or newer.
 
-## Set up
+```sh
+pip install stackweight
+stackweight --version
+```
+
+With [uv](https://docs.astral.sh/uv/), `uv tool install stackweight` keeps it apart from your other
+Python packages. To upgrade, use `pip install --upgrade stackweight` or `uv tool upgrade stackweight`.
+
+`stackweight load`, `stackweight compare` and the formats other than Terraform and Ansible need 1.0.2
+or newer. To use what is on the `main` branch before it is released, run it from a clone.
+
+### From a clone
 
 ```sh
 git clone https://github.com/morpheuslord/stackweight
@@ -17,21 +28,72 @@ uv sync
 uv run stackweight --version
 ```
 
-## Commands available today
+The guides on this site are written for a clone, because their examples are in the repository. With an
+installed package, leave out `uv run` and give the path of your own files.
+
+## Try it
+
+The repository holds the code of a small shop: a load balancer, API servers in an Auto Scaling group, a
+queue with a worker, and a database. It comes with made-up prices and a file that says what the users
+do. From the clone:
+
+```sh
+FIXTURES=packages/core/tests/fixtures
+uv run stackweight prices import $FIXTURES/pricing/snapshots/aws_realistic.rows.jsonl \
+  --out shop-prices.jsonl.gz --source "made-up prices"
+```
+
+Then send the shop five times its usual load, for 40 minutes:
+
+```sh
+uv run stackweight load $FIXTURES/stacks/terraform/aws_autoscaled \
+  --prices shop-prices.jsonl.gz --definitions $FIXTURES/definitions/aws_autoscaled.yaml \
+  --profile spike:to=5,rise=2m,hold=40m
+```
+
+The output has the response times, every limit in the order in which they fill up, and what happens
+during the spike. These lines are from the middle and the end of it:
+
+```text
+Requests: 983,500, 25,824 failed (2.6%)
+Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
+...
+What holds together, 298.92 USD more per month:
+  1. aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month
+  2. aws_autoscaling_group.api: keep at least 5 instances ready before the rise (a scheduled action), 221.18 USD more per month
+...
+Without a profile: 1111.66 USD per month
+```
+
+The warning that the mail provider has no price is part of the example: what has no known price is said
+to be unknown and not counted as zero.
+
+[Evaluate load and bottlenecks](load.md) explains every part of the output.
+
+## Use it on your own stack
+
+1. **Check that it reads your code.** `stackweight parse ./infra --out stack.json` needs neither prices
+   nor a load. It lists what it could not know, such as variables without a value. Each format has a guide:
+   [Terraform](terraform.md), [Ansible](ansible.md), [CloudFormation and SAM](cloudformation.md),
+   [CDK](cdk.md), [Azure ARM](azure-arm.md), [Bicep](bicep.md) and [Kubernetes](kubernetes.md).
+2. **Fetch prices** for the services and the region you use. See
+   [Estimate monthly cost](estimate.md).
+3. **Say what your users do** in a load definition. [Evaluate load and bottlenecks](load.md) starts with
+   a short one, and [Load definitions](../definitions.md) lists everything it can say.
+
+## The commands
 
 | Command | What it does |
-|---|---|
-| `stackweight --version` | Prints the version |
-| `stackweight schema export PATH` | Writes the `ParsedStack` JSON Schema to `PATH` |
-| `stackweight schema export-definitions PATH` | Writes the definition file JSON Schema to `PATH` |
-| `stackweight parse PATH --out FILE` | Parses a Terraform, Ansible, CloudFormation, SAM, CDK, ARM, Bicep, Kubernetes, Kustomize, Helm or mixed stack (a directory or a zip) into `ParsedStack` JSON |
-| `stackweight prices fetch`, `import`, `verify` | Builds and checks price snapshot files |
-| `stackweight estimate PATH --prices FILE` | Estimates a stack's monthly cost from price snapshots |
-| `stackweight catalog validate`, `coverage` | Checks the cost catalog and reports what it covers |
-| `stackweight agent login`, `scan`, `status` | Parses a stack here and sends only the result to a server ([agent guide](agent.md)) |
+| --- | --- |
+| `stackweight parse` | Reads a directory or a zip in any format, or several, into one `ParsedStack` file |
+| `stackweight estimate` | Prices a stack for a month |
+| `stackweight evaluate` | Prices a stack for the load you describe and lists what is full first |
+| `stackweight load` | Response times, limits, and what a day, a spike or your own traffic does to a stack |
+| `stackweight compare` | What changed between two versions, what each edit costs and what the system then holds |
+| `stackweight access` | Who can reach each resource, and what each role may do |
+| `stackweight prices` | Fetches, imports and checks price files |
+| `stackweight schema` | Writes the JSON Schemas of the `ParsedStack` and the load definition file |
+| `stackweight catalog`, `stackweight benchmarks` | Check the cost catalog and the capacity library |
+| `stackweight agent` | Reads a stack here and sends only the result to a server |
 
-See the [command-line reference](../reference/cli.md) for every option.
-The guides for [Terraform](terraform.md), [Ansible](ansible.md),
-[CloudFormation and SAM](cloudformation.md), [CDK](cdk.md), [Azure ARM](azure-arm.md) and
-[Bicep](bicep.md) say how to prepare each kind of stack, and
-[Estimate monthly cost](estimate.md) covers pricing a stack.
+The [command-line reference](../reference/cli.md) has every option.

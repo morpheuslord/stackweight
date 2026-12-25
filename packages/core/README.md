@@ -19,313 +19,263 @@
 
 # Stackweight
 
-**Know what your infrastructure costs, how much load it carries and what breaks first, before
-you deploy it.**
+**See what your infrastructure does under load before you deploy it: how much it carries, what
+breaks first, what would fix it, and what all of that costs.**
 
-Stackweight reads Terraform, Ansible, CloudFormation, CDK, Azure ARM, Bicep and Kubernetes
-code, Helm and Kustomize included, without running it, and maps the app from the client to the last service it calls: AWS, Azure, Google Cloud, Cloudflare, Vercel, Netlify,
-hosted databases such as Supabase, Neon, MongoDB Atlas and Upstash, and outside APIs. It
-prices every resource from the providers' own published prices, turns business numbers such as
-users and requests into load on each component, names the one that saturates first, and says
-who can reach what. It runs on your own hardware.
-
-```sh
-pip install stackweight
-stackweight prices fetch aws --service AmazonEC2 --service AmazonRDS --region eu-west-1 --out aws.jsonl.gz
-stackweight estimate ./my-terraform --prices aws.jsonl.gz
-```
+Stackweight reads your infrastructure code without running it. Tell it what your users do, and it
+follows every request through load balancers, servers, queues and databases, across clouds if need
+be. It names the part that fills up first and how far your load can grow until then, plays a spike
+or a busy day through the stack step by step, and prices the month from that same load. It runs on
+your own hardware, and your code stays there.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/morpheuslord/stackweight/main/docs/assets/screenshots/workspace-load-dark.png">
-  <img src="https://raw.githubusercontent.com/morpheuslord/stackweight/main/docs/assets/screenshots/workspace-load-light.png" alt="The scan workspace: load drivers on the left, the stack drawn as nested provider, region, network, zone and subnet frames with a capacity meter on each resource, and the inspector for db primary at 208 percent of its write capacity on the right." width="100%">
+  <img src="https://raw.githubusercontent.com/morpheuslord/stackweight/main/docs/assets/screenshots/workspace-load-light.png" alt="A scan under load: what the users do on the left, the stack in the middle with a meter on every resource, and on the right the primary database at 208 percent of the writes it can take, full at 480 users." width="100%">
 </picture>
 
-## Why Stackweight
-
-| Question | What you get |
-| --- | --- |
-| What will this cost? | A line for every cost, with its quantity, unit price, SKU and where each input came from. Hidden costs such as public IPv4 addresses, NAT processing and cross-zone traffic have their own lines. |
-| Will it hold? | Load on every resource for the users and requests you expect, measured against a benchmark library that cites its sources. |
-| What breaks first? | A ranked list of bottlenecks and the point, as a multiple of today's load, where each one saturates. |
-| What does one request do? | Each request step by step: the CPU work, the data it pulls and sends, the services it waits for, its time and its cost per million. |
-| Who can reach it? | An access map from the stack's own rules: open to anyone, only through Cloudflare or CloudFront, or its own network. Steps that a rule would block are marked. |
-| What if we change it? | Scenarios: edit sizes, counts and load on the diagram and compare cost and load side by side. |
-| Can I trust it? | A price or value it cannot know is shown as unknown with the reason. It is never counted as zero. |
-
 [Documentation](https://morpheuslord.github.io/stackweight/) ·
-[Install](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/install.md) ·
-[Deploy the web app](https://github.com/morpheuslord/stackweight/blob/main/docs/deploy/homelab.md) ·
+[Quick start](#quick-start) ·
+[Load definitions](https://github.com/morpheuslord/stackweight/blob/main/docs/definitions.md) ·
+[Run the web app](https://github.com/morpheuslord/stackweight/blob/main/docs/deploy/homelab.md) ·
 [Changelog](https://github.com/morpheuslord/stackweight/blob/main/CHANGELOG.md)
 
-## What it does
+## What it tells you
 
-- **Safe ingestion.** A zip extractor that rejects path traversal, symlinks, encrypted
-  entries, nested archives and zip bombs (entry count, streamed size and compression ratio
-  limits), and a stack detector that finds the roots of each format and mixed stacks.
-- **Safe YAML loading.** An alias-limited loader that refuses billion-laughs documents and
-  Python object tags, and turns Ansible Vault values into explicit unknowns.
-- **Terraform parsing.** `.tf`, `.tf.json` and override files; variables with Terraform's
-  precedence (defaults, `terraform.tfvars`, `*.auto.tfvars`, var files, overrides); locals,
-  expressions, splats, `for` expressions and a built-in function subset; `count`, `for_each`
-  and `dynamic` blocks; local modules and modules vendored through `.terraform/modules`;
-  provider regions and aliases. Nothing is executed. A value the parser cannot know becomes
-  an `Unknown` with a reason instead of a guess, and an unknown instance count shows up as a
-  single `name[*]` placeholder that a user can fill in later.
-- **Ansible parsing.** Playbooks with imports, roles with defaults, vars and dependencies,
-  blocks, static task includes, INI and YAML inventories, `group_vars` and `host_vars`, with
-  Ansible's variable precedence. Templates render in a Jinja sandbox with no lookups and with
-  size and time limits. Cloud modules from `amazon.aws`, `community.aws`,
-  `azure.azcollection` and `google.cloud` map to the same resource types as Terraform; loops,
-  `when` conditions, `state: absent` and instance counts are handled, and other tasks count
-  as configuration tasks.
-- **CloudFormation, SAM and CDK parsing.** YAML and JSON templates with parameters, conditions,
-  mappings and functions; nested stacks, stack sets, exports and imports; SAM resources
-  expanded with their events and policies; and the `cdk.out` that `cdk synth` writes, stages
-  included. More than 300 AWS types map to the same resource types as Terraform. No macro and
-  no app code is run.
-- **ARM and Bicep parsing.** Azure templates and Bicep files with parameters and parameter files,
-  variables, loops, conditions, every function that does not ask Azure, nested and linked
-  templates, local modules and `existing` resources. About 300 Azure types map to the same
-  resource types as Terraform. The Bicep and Azure tools are not needed and nothing is
-  downloaded.
-- **Kubernetes.** Manifests, Kustomize overlays and Helm charts, read without `kubectl`,
-  `kustomize` or `helm`. Pods are packed onto the nodes of their cluster by what they ask
-  for: Amazon EKS, Azure AKS, Google GKE, or one you run yourself on cloud machines or your own
-  hardware, each priced by its own rules. Autoscalers, Karpenter, EKS Auto Mode, Fargate and
-  Autopilot are followed, and each workload gets its share of the cost. Under load, the report names what is met first: the
-  pods' limits, the autoscaler's maximum, the node pool or the database behind them. See
-  [Estimate Kubernetes](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/kubernetes.md).
-- **`stackweight parse`.** Parses a directory or a zip holding any of these formats, or
-  several, into one `ParsedStack` file. Addresses of each format have their own prefix, so
-  they never collide.
-- **Catalog.** Cost models, provider defaults, derived resources (database standbys, load
-  balancer nodes, root volumes), edge rules and hidden-cost rules such as public IPv4
-  addresses, load balancer capacity units and NAT data processing, for AWS, Azure and
-  Google Cloud, each citing the provider pages it was written from. Azure VM sizes and
-  Compute Engine machine types carry their vCPU and memory figures from the providers'
-  size pages, since their price lists have none. `stackweight catalog validate` checks it
-  and `stackweight catalog coverage` reports what it covers.
-- **Beyond the clouds.** Cloudflare (zones, R2, Workers, KV, D1, Queues), Vercel, Netlify,
-  Supabase, Neon, MongoDB Atlas and Upstash resources are drawn and priced next to the
-  clouds', with plan fees and included usage counted once per account. Data lakes and streams
-  (Athena, Glue, Redshift, Kinesis, BigQuery, Synapse, Event Hubs and others) have cost
-  models too. Services the app calls but the code does not declare are found from the
-  addresses in its settings; name them in the load definitions to give them a price and a
-  limit. Snowflake, Databricks and Redis Cloud publish no price list, so they show as unknown
-  until you give one. Traffic between platforms is charged on both sides and added up per
-  direction. See [Map everything outside the
-  stack](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/outside-services.md).
-- **Access map.** `stackweight access` reads security groups, firewall rules, bucket
-  policies, IAM and role assignments, and lists who can reach each resource and what each
-  role may do. `--fail-on-findings` fails a build when, for example, a load balancer behind
-  Cloudflare also accepts traffic from anyone.
-- **Requests.** An action in the load definitions can spell out its request: compute, reads
-  and writes, calls and the reply. Stackweight works out its time, traffic, load and cost,
-  and checks each step against the stack's rules.
-- **Price snapshots.** `stackweight prices fetch` reads the AWS, Azure and GCP public price
-  lists, and the pricing pages of the other platforms, into dated snapshot files checked by row count and SHA-256; `prices import` builds
-  one from your own rows and `prices verify` checks one.
-- **`stackweight estimate`.** Prices a stack directory, zip or `ParsedStack` file with the
-  snapshots: line items with quantity, unit price, SKU, snapshot id and the source of every
-  input, monthly usage figures from a file, discounts and commitments as their own line
-  items, a low and high range, and a coverage score. Every resource ends up priced, priced
-  on a visible assumption, free, or unpriced with a reason. Output is a table or JSON that
-  is identical for identical inputs.
-- **Resource graph model.** Every parse produces a `ParsedStack`: resources with the source
-  of every attribute (code, variable, default, assumed, unknown...), reference edges,
-  fillable unknowns and warnings. It has a published JSON Schema.
-- **Expression engine.** A CEL wrapper with source length, nesting and cost limits, no I/O
-  functions, and unknown propagation. Cost models and load definitions use it.
-- **Load engine.** Load definitions (drivers, actions, operations, relations) turn business
-  activity into demand per resource, utilisation against a benchmark library with cited
-  sources, bottleneck ranking and saturation points, with the working behind each figure.
-  Scenarios apply overrides and fills and run load and estimate together.
-  `stackweight benchmarks validate` checks the library. The server runs the load engine for
-  every scenario evaluation of a project that has a definition set; see
-  [load definitions](https://github.com/morpheuslord/stackweight/blob/main/docs/definitions.md).
-- **`stackweight evaluate`.** Runs a scenario file (or the baseline) with a load definition
-  file and prints the total cost, the top bottlenecks with peak use and saturation scale,
-  unserved demand and the resource dimensions that cannot be assessed, with an optional
-  sweep from 0.1x to 5x load. JSON output is the full evaluation and is identical for
-  identical inputs. See [Evaluate load and
-  bottlenecks](https://morpheuslord.github.io/stackweight/getting-started/load/).
-- **`stackweight load`.** Response times at average and peak load, and a load over time (a day, a
-  spike, a launch or your own figures from a CSV) played through the stack: autoscaling with its
-  delays, queues, burst credits, connection pools, retries, cold starts and emptied caches. It
-  says what breaks first, when and why, which changes would hold, and what the time costs. See
-  [Load over time](https://morpheuslord.github.io/stackweight/getting-started/load/#load-over-time)
-  and [how close it comes to a real system](https://morpheuslord.github.io/stackweight/reference/accuracy/#load).
-- **Server.** A FastAPI API with email and password sign-in, TOTP, single sign-on through
-  OpenID Connect, organisations, teams, invitations, projects, role-based access, agent
-  keys and an audit log. Scans arrive as zip uploads or as parsed stacks from an agent key;
-  Dramatiq workers parse and evaluate them and report progress as server-sent events.
-  Scenarios, evaluations with load results, bottlenecks and sweeps, comparisons and CSV or JSON exports have
-  endpoints. Prices are stored in PostgreSQL and refreshed on a schedule. See the
-  [HTTP API reference](https://github.com/morpheuslord/stackweight/blob/main/docs/reference/api.md).
-- **Scan agent.** `stackweight agent scan` parses a stack on your machine and sends only
-  the parsed result to a server with an agent key; standalone executables are built for
-  Linux and Windows (no prebuilt macOS executable for now; `pip install stackweight` works there). See the [agent guide](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/agent.md).
-- **Units.** Size and duration literals (`2KiB`, `500ms`) and the 730-hour month.
-- **Web app.** Sign-in with TOTP and single sign-on, invitations, account and organisation
-  settings (members, invitations, teams, audit log), projects with their latest baseline
-  estimate, project settings (access grants, agent keys, upload retention, discounts and
-  commitments), instance administration (prices, users, organisations),
-  scans and uploads, the scan workspace (infrastructure diagram with nested zones and
-  security group hulls, load, cost, bottleneck, division and access lenses, each request step by step, inspector, drivers
-  panel, charts dock, scenarios), the coverage and unknowns drawer, the definitions editor
-  and the benchmarks screen all run against the server. Mock mode runs every screen on
-  fixture data without a server. CI runs the Playwright specs in mock mode and against the
-  compose stack, with an agent smoke test (`tools/ci/compose-e2e.sh`).
-
-## Screens
-
-The web app in mock mode (`NEXT_PUBLIC_STACKWEIGHT_MOCK=1`), at 1440 by 900. Every screen
-has a light and a dark theme; the images follow your GitHub theme where they can.
-
-| | |
+| Question | Answer |
 | --- | --- |
-| ![Bottlenecks lens: resources fade except the ones that saturate first, ranked.](https://raw.githubusercontent.com/morpheuslord/stackweight/main/docs/assets/screenshots/workspace-bottlenecks-light.png) | ![Charts dock: which driver loads which resource, capacity used per dimension, and load and cost as users grow.](https://raw.githubusercontent.com/morpheuslord/stackweight/main/docs/assets/screenshots/charts-light.png) |
-| Bottlenecks lens, ranked by the driver scale at which each resource saturates | Charts: division of load, capacity per dimension, load and cost as users grow |
-| ![Coverage drawer listing variables without a value, usage not provided and items not priced, each with a field to fill.](https://raw.githubusercontent.com/morpheuslord/stackweight/main/docs/assets/screenshots/coverage-light.png) | ![Definitions editor: drivers and actions as a form beside the same file as a YAML script with schema checks.](https://raw.githubusercontent.com/morpheuslord/stackweight/main/docs/assets/screenshots/definitions-dark.png) |
-| Coverage and unknowns: what the estimate could not price, and where to fill it in | Definitions: the business model as a form and as a checked YAML script |
-| ![Project home with the monthly estimate, coverage, first bottleneck, hidden costs, upload and agent setup.](https://raw.githubusercontent.com/morpheuslord/stackweight/main/docs/assets/screenshots/project-home-light.png) | ![Benchmarks: the capacity library with a source for every figure, and an import form for pgbench, sysbench, k6 and JMeter output.](https://raw.githubusercontent.com/morpheuslord/stackweight/main/docs/assets/screenshots/benchmarks-light.png) |
-| Project home: estimate, uploads and the agent | Benchmarks: every capacity figure with its source |
+| Will it hold? | How full every CPU, disk, connection pool, port range and quota is at average and at peak load, with response times for each action (average, median, 95th and 99th percentile). |
+| What breaks first? | Every limit in order, with the multiple of today's load at which it is full. |
+| What does a spike do? | A day, a week, a launch, a spike or your own traffic figures, played through the stack: scaling that comes too late, queues that grow, credits that run out, requests that fail and are tried again. |
+| What would fix it? | Changes that were played through the same load again, each with its price for a month and whether it holds. |
+| What does one tap set off? | One action followed from hop to hop through queues, functions and clouds, with the calls, the time and the cost of each. |
+| What does it cost? | Every resource priced from the providers' published prices for the load you described, hidden costs such as NAT processing and cross-zone traffic included. |
+| What did my change do? | Two versions compared: what each edit costs, and how many users the system holds before and after. |
+| Who can reach it? | The way in to every resource, from the stack's own rules, and the steps of a request that a rule would block. |
 
-More screens, in both themes, are in [docs/assets/screenshots](https://github.com/morpheuslord/stackweight/tree/main/docs/assets/screenshots).
+What Stackweight cannot know, it shows as unknown and says why. An unknown is never counted as zero.
 
-## Try it
+### How this differs from an estimate of cost alone
 
-You need Python 3.12 or newer and [uv](https://docs.astral.sh/uv/).
+| | An estimate of cost alone | Stackweight |
+| --- | --- | --- |
+| Starts from | The resources in the code | The resources, and what your users do |
+| Usage figures (requests, traffic, storage operations) | You work them out and type them in | Follow from the load, and move when it moves |
+| A smaller server | Is cheaper | Is cheaper, and is full at so many users |
+| Autoscaling | A number of instances you pick | Grows and shrinks with the load, with the delays of the platform |
+| A pull request | What the bill gains | What the bill gains, why, and what the system then holds |
+
+## Quick start
+
+You need [Git](https://git-scm.com/), Python 3.12 or newer and
+[uv](https://docs.astral.sh/uv/getting-started/installation/). No cloud account is involved.
 
 ```sh
 git clone https://github.com/morpheuslord/stackweight
 cd stackweight
 uv sync
-uv run stackweight --version
-uv run stackweight schema export parsed_stack.schema.json
 ```
 
-Parse a stack (a directory or a zip, of any format above) into `ParsedStack` JSON:
+The repository holds the code of a small shop: a load balancer, API servers that scale with their
+CPU, a queue with a worker, and a database. It comes with made-up prices, so this works offline:
 
 ```sh
-uv run stackweight parse packages/core/tests/fixtures/stacks/terraform/aws_dating_app --out stack.json
+FIXTURES=packages/core/tests/fixtures
+uv run stackweight prices import $FIXTURES/pricing/snapshots/aws_realistic.rows.jsonl \
+  --out shop-prices.jsonl.gz --source "made-up prices"
 ```
 
-The same command takes an Ansible project, such as
-`packages/core/tests/fixtures/stacks/ansible/aws_dating_app`, a CloudFormation or SAM template
-([guide](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/cloudformation.md)) or a CDK app
-([guide](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/cdk.md)).
-
-Estimate the parsed stack's monthly cost. The test fixtures include made-up prices for it
-(every SKU starts with `FIXTURE-`), so this runs without network access:
+Now send it five times its usual load, for 40 minutes:
 
 ```sh
-uv run stackweight prices import \
-  packages/core/tests/fixtures/pricing/snapshots/aws_dating_app.rows.jsonl \
-  --out aws-fixture.jsonl.gz --source "fixture: made-up prices"
-uv run stackweight estimate stack.json --prices aws-fixture.jsonl.gz \
-  --usage packages/core/tests/fixtures/usage/aws_dating_app.yaml
+uv run stackweight load $FIXTURES/stacks/terraform/aws_autoscaled \
+  --prices shop-prices.jsonl.gz \
+  --definitions $FIXTURES/definitions/aws_autoscaled.yaml \
+  --profile spike:to=5,rise=2m,hold=40m
 ```
 
-It prints one line per cost component and `Total: 341.45 USD per month`, with the range,
-coverage and every item it could not price. `estimate` also takes the stack directory or a
-zip directly, and `--format json` gives the full estimate.
+It prints response times, every limit, and this, shortened here:
 
-Add load definitions to see which resources run out of capacity first:
+```text
+Requests: 983,500, 25,824 failed (2.6%)
+Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
+
+What holds together, 298.92 USD more per month:
+  1. aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month
+  2. aws_autoscaling_group.api: keep at least 5 instances ready before the rise (a scheduled action), 221.18 USD more per month
+
+Cost of this time: 4.97 USD, 2.25 USD more than at the usual load
+Without a profile: 1111.66 USD per month
+```
+
+Six servers could carry this load. The spike still fails a quarter of the requests for a few
+minutes, because the servers arrive too late. An average, or a price, would not have shown it.
+
+### Your own stack
+
+Install the package (or keep using the clone with `uv run`; `load` and `compare` need 1.0.2 or
+newer) and fetch the published prices of the services you use:
 
 ```sh
-uv run stackweight evaluate stack.json --prices aws-fixture.jsonl.gz \
-  --definitions packages/core/tests/fixtures/definitions/dating_app.yaml \
-  --usage packages/core/tests/fixtures/usage/aws_dating_app.yaml
+pip install stackweight
+stackweight prices fetch aws --region eu-west-1 --out aws.jsonl.gz \
+  --service AmazonEC2 --service AmazonRDS --service AWSELB \
+  --service AmazonVPC --service AWSDataTransfer
 ```
 
-For real prices, fetch a snapshot from the provider's public price list first, for example
-`uv run stackweight prices fetch aws --service AmazonEC2 --region eu-west-1 --out aws.jsonl.gz`.
-See [Estimate monthly cost](https://morpheuslord.github.io/stackweight/getting-started/estimate/).
+Describe the load in a file, here `load.yaml`. Twenty thousand users open 60 pages a day, and a
+page takes 18 ms of CPU on a server and 4 ms in the database:
 
-Or call a parser from Python:
+```yaml
+version: 1
 
-```python
-from pathlib import Path
+drivers:
+  users: {kind: count, value: 20000}
+  pages_per_user: {kind: rate, value: 60, per: users, every: day}
+  peak_factor: {kind: count, value: 3}
 
-from stackweight.parsers.base import ParseOptions
-from stackweight.parsers.terraform.parser import TerraformParser
-
-stack = TerraformParser().parse(
-    Path("packages/core/tests/fixtures/stacks/terraform/aws_dating_app"), ParseOptions()
-)
-print(stack.stack_kind, len(stack.resources), "resources,", len(stack.unknowns), "unknowns")
-print(stack.to_canonical_json()[:200])
+actions:
+  view_page:
+    rate: drivers.users * drivers.pages_per_user
+    request:
+      path: [aws_lb.web]
+      at: "aws_instance.api[*]"
+      reply: 30KB
+      steps:
+        - {do: compute, time: 18ms, label: Render the page}
+        - {do: compute, to: aws_db_instance.main, time: 4ms, label: Queries}
 ```
 
-The web app in mock mode (Node.js 24 and pnpm 10):
+Then ask:
 
 ```sh
-cd apps/web
-pnpm install --frozen-lockfile
-NEXT_PUBLIC_STACKWEIGHT_MOCK=1 pnpm dev
+stackweight evaluate ./infra --prices aws.jsonl.gz --definitions load.yaml
+stackweight load ./infra --prices aws.jsonl.gz --definitions load.yaml --profile day:peak=3
+stackweight compare ./before ./after --prices aws.jsonl.gz --load load.yaml
 ```
 
-Sign in with any email and the password `correct horse battery staple`. See
-[apps/web/README.md](https://github.com/morpheuslord/stackweight/blob/main/apps/web/README.md) for the rest.
+The names in the file are the addresses of your own resources. [Evaluate load and
+bottlenecks](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/load.md) goes through it step by step, and
+[Load definitions](https://github.com/morpheuslord/stackweight/blob/main/docs/definitions.md) lists everything the file can say. For the cost alone,
+`stackweight estimate ./infra --prices aws.jsonl.gz` needs no load file.
 
-## Deploy
+`stackweight load --check` ends with an error when something breaks, and `stackweight compare
+--format markdown` writes a comment for a pull request, so both fit in a pipeline.
 
-A Docker Compose stack in `deploy/compose` runs the API, the background worker, the web app,
-PostgreSQL, Redis and an optional Caddy for HTTPS on one machine:
+## What it reads
+
+Nothing is run, no cloud is asked, and none of these tools has to be installed.
+
+| Written in | What is read | Guide |
+| --- | --- | --- |
+| Terraform | Modules, variables, `count`, `for_each`, `dynamic` blocks | [Terraform](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/terraform.md) |
+| Ansible | Playbooks, roles, inventories, the AWS, Azure and Google Cloud modules | [Ansible](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/ansible.md) |
+| CloudFormation, AWS SAM | YAML and JSON templates, nested stacks, conditions, every function | [CloudFormation](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/cloudformation.md) |
+| AWS CDK | The `cdk.out` that `cdk synth` writes, with every stage | [CDK](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/cdk.md) |
+| Azure ARM | Templates, parameter files, nested and linked templates | [ARM](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/azure-arm.md) |
+| Bicep | Files, modules, loops, parameter files | [Bicep](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/bicep.md) |
+| Kubernetes | Manifests, Kustomize overlays and Helm charts, on Amazon EKS, Azure AKS, Google GKE or a cluster you run yourself | [Kubernetes](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/kubernetes.md) |
+
+One system can mix them. A Terraform base, a CloudFormation stage and an archive on another cloud are
+[read together](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/deployments.md), counted once and put under one load, and a
+staging copy gets a total of its own.
+
+Prices come from the public lists of AWS, Azure and Google Cloud, and from the pricing pages of
+Cloudflare, Vercel, Netlify, Supabase, Neon, MongoDB Atlas and Upstash. Google Cloud's list needs a free
+API key. Services that your app only calls, such as a payment provider, can be
+[given a price and a limit](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/outside-services.md).
+[Catalog coverage](https://github.com/morpheuslord/stackweight/blob/main/docs/catalog/coverage.md) lists every resource type.
+
+## The web app
+
+The same engine behind a web app, for you or for a team, in a light and a dark theme. Move a slider,
+such as the number of users, and every meter, price and bottleneck follows.
+
+| | |
+| --- | --- |
+| ![A day played through the stack. It breaks when the database is asked for more writes than it can take, and the chart marks when.](https://raw.githubusercontent.com/morpheuslord/stackweight/main/docs/assets/screenshots/workspace-overtime-light.png) | ![One shared photo followed through every deployment and cloud, with the calls, the load and the price of each step.](https://raw.githubusercontent.com/morpheuslord/stackweight/main/docs/assets/screenshots/request-flow-light.png) |
+| **Load over time.** What breaks during a day or a spike, when, and what helps | **Request flow.** Everything one action sets off, through queues and clouds |
+| ![Two scans compared under load, with the corrections numbered on the diagram.](https://raw.githubusercontent.com/morpheuslord/stackweight/main/docs/assets/screenshots/compare-load-light.png) | ![The price of two scans compared, every edit with what it added or saved.](https://raw.githubusercontent.com/morpheuslord/stackweight/main/docs/assets/screenshots/compare-price-light.png) |
+| **Load fixes.** Where the load was, and which correction helped how much | **What changed.** Every step from the old price to the new one |
+| ![The history of a project: a line of prices over the scans and one row for each scan.](https://raw.githubusercontent.com/morpheuslord/stackweight/main/docs/assets/screenshots/history-light.png) | ![The deployments of one system, each with its framework, cloud and price.](https://raw.githubusercontent.com/morpheuslord/stackweight/main/docs/assets/screenshots/deployments-light.png) |
+| **History.** Every scan kept as a version, on branches you can compare and merge | **Deployments.** Several frameworks and clouds as one system |
+
+It also has scenarios, an editor for load definitions, an access map, a library of capacity figures with
+their sources, organisations, teams and roles, single sign-on, and an audit log. The pictures show the
+sample project of the app's demo mode. [Use the web app](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/web.md) and
+[See what changed between scans](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/history.md) explain every screen.
+
+### Run it
+
+One machine with Docker is enough. A checkout of this repository and five commands start the API, the
+workers, the web app, PostgreSQL, Redis and Caddy for HTTPS:
 
 ```sh
 cd deploy/compose
 cp .env.example .env            # set PUBLIC_BASE_URL
 ./generate-secrets.sh
-docker compose pull             # or: docker compose build
 docker compose --profile tls up -d
 docker compose exec server stackweight-server create-superadmin --email you@example.com
 ```
 
-The web app image calls the API on the same origin. Build it with
-`--build-arg STACKWEIGHT_MOCK=1` for a demo on a sample stack that calls no API. See the
-[Docker Compose guide](https://github.com/morpheuslord/stackweight/blob/main/docs/deploy/homelab.md), [running behind a reverse
-proxy](https://github.com/morpheuslord/stackweight/blob/main/docs/deploy/reverse-proxy.md) and [backups and upgrades](https://github.com/morpheuslord/stackweight/blob/main/docs/deploy/backups-and-upgrades.md).
+- [Docker Compose](https://github.com/morpheuslord/stackweight/blob/main/docs/deploy/homelab.md), with every setting and what the machine needs
+- [Komodo and Cloudflare Tunnel](https://github.com/morpheuslord/stackweight/blob/main/docs/deploy/komodo.md): one file, passwords in `.env`
+- [Behind your own reverse proxy](https://github.com/morpheuslord/stackweight/blob/main/docs/deploy/reverse-proxy.md)
+- [Backups and upgrades](https://github.com/morpheuslord/stackweight/blob/main/docs/deploy/backups-and-upgrades.md)
 
-For a simpler homelab setup, `deploy/compose` has a sibling: `deploy/komodo/compose.yaml` is
-one self-contained file for Komodo UI stacks or `docker compose up -d`. Passwords come from
-`.env`, data lives in host folders, the app is open on the LAN, and a `cloudflared`
-container publishes it through a Cloudflare Tunnel. See
-[Komodo and Cloudflare Tunnel](https://github.com/morpheuslord/stackweight/blob/main/docs/deploy/komodo.md).
+Upload a zip, or scan from your own machine or pipeline: `stackweight agent scan` reads the code where
+it is and [sends only the result](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/agent.md) to your server.
 
-## Repository layout
+## How accurate is it?
+
+Measured in December 2026. [Accuracy](https://github.com/morpheuslord/stackweight/blob/main/docs/reference/accuracy.md) has every figure and how to repeat it.
+
+**Load**, compared with a real application in containers (an API, PostgreSQL and Redis) that
+Stackweight was told only a few measured costs of:
+
+- It named the right first limit in all four setups, in both runs. The load at which that limit was
+  full was off by 14% at most.
+- Response times are good up to about 70% of a limit: half of the averages are off by less than 10%. The
+  worst case, a page that uses CPU, a cache and a query, was off by up to 42%.
+- **Above 80% of a limit they are a warning, not a time.** Half were within 12%, the other half off by
+  a third to three quarters, too high or too low.
+- Autoscaling was compared with a simulator only. Its delays come from the providers' documentation.
+
+**Cost**, compared with the providers' own arithmetic:
+
+- All 124 worked examples from the AWS, Azure and Google Cloud pricing pages come out within 1%.
+- Ten whole stacks agree with a calculation by hand, every line within half a cent.
+- These are published examples, not somebody's bill. Taxes, support plans, private terms and work nobody
+  described are [not in the estimate](https://github.com/morpheuslord/stackweight/blob/main/docs/reference/pricing-gaps.md).
+
+Use it to find what breaks first and roughly when. Before you promise a response time, run a load test
+with the numbers it gives you.
+
+## Safe with your code
+
+- Files are parsed, never executed. Uploads go through an extractor that refuses paths outside the
+  archive, links and zip bombs, and the service that reads them has no route to the internet.
+- On your machine, `stackweight` goes online only to download price lists. The agent sends the parsed
+  result, never the files, to the server you name.
+- Every release is signed and comes with SBOMs: [verify a release](https://github.com/morpheuslord/stackweight/blob/main/docs/verifying-releases.md).
+
+The [security model](https://github.com/morpheuslord/stackweight/blob/main/docs/security-model.md) has the details. Report a vulnerability privately, as
+[SECURITY.md](https://github.com/morpheuslord/stackweight/blob/main/SECURITY.md) says.
+
+## Contributing
+
+[CONTRIBUTING.md](https://github.com/morpheuslord/stackweight/blob/main/CONTRIBUTING.md) covers the development setup and the rules every change follows, and
+[Architecture](https://github.com/morpheuslord/stackweight/blob/main/docs/architecture.md) how the parts fit together:
 
 | Path | What it is |
 | --- | --- |
-| `packages/core` | The `stackweight` Python package: ingestion, parsers, models, expressions, catalog, pricing, estimate and load engines, benchmarks, scenarios, CLI and scan agent |
-| `apps/server` | The `stackweight-server` package: FastAPI API, authentication, access control, background jobs and price storage |
-| `apps/web` | The Next.js web app ([design notes](https://github.com/morpheuslord/stackweight/blob/main/apps/web/DESIGN.md)) |
-| `docker`, `deploy/compose`, `deploy/komodo` | Container images and the Docker Compose deployments |
-| `docs/adr` | Architecture decision records |
-| `docs/RELEASING.md` | How releases are cut |
+| `packages/core` | The `stackweight` package: parsers, catalog, prices, load and cost engines, command line and agent |
+| `apps/server` | The `stackweight-server` package: API, sign-in, access control, background jobs |
+| `apps/web` | The Next.js web app |
+| `deploy`, `docker` | The Docker Compose deployments and the container images |
+| `docs` | The documentation site |
 
-## Releases
-
-Every release publishes the [`stackweight` package on PyPI](https://pypi.org/project/stackweight/),
-signed images for amd64 and arm64 on GHCR (`stackweight-server` and `stackweight-web`), scan
-agent executables for Linux and Windows, CycloneDX SBOMs, price snapshots, the OpenAPI
-document and the `ParsedStack` schema. All of them are signed and listed in `SHA256SUMS`; see
-[verifying releases](https://github.com/morpheuslord/stackweight/blob/main/docs/verifying-releases.md).
-
-## Documentation
-
-The documentation site is at <https://morpheuslord.github.io/stackweight/> (built from
-`docs/` on every push to `main`).
-
-## Contributing and security
-
-- [CONTRIBUTING.md](https://github.com/morpheuslord/stackweight/blob/main/CONTRIBUTING.md) covers the development setup, the rules every change
-  follows and the commit conventions.
-- Report vulnerabilities privately as described in [SECURITY.md](https://github.com/morpheuslord/stackweight/blob/main/SECURITY.md).
-- Everyone taking part follows the [code of conduct](https://github.com/morpheuslord/stackweight/blob/main/CODE_OF_CONDUCT.md).
-- Changes are listed in [CHANGELOG.md](https://github.com/morpheuslord/stackweight/blob/main/CHANGELOG.md).
-- How the project is run: [GOVERNANCE.md](https://github.com/morpheuslord/stackweight/blob/main/GOVERNANCE.md).
+Everyone taking part follows the [code of conduct](https://github.com/morpheuslord/stackweight/blob/main/CODE_OF_CONDUCT.md), and
+[GOVERNANCE.md](https://github.com/morpheuslord/stackweight/blob/main/GOVERNANCE.md) says how the project is run.
 
 ## Licence
 

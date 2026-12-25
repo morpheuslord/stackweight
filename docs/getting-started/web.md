@@ -84,6 +84,8 @@ the peak. [Load over time](history.md#load-over-time) explains every part of it.
 
 ### Requests
 
+![One request step by step: the way in, the work and the waiting on a time axis, the bytes, the cost and the rules.](../assets/screenshots/workspace-requests-light.png)
+
 Requests draws what happens inside one action, when the load definition gives it a
 [`request`](../definitions.md#requests). The list on the left holds every request with its
 monthly cost, its rate and its time. The drawing on the right shows the chosen one:
@@ -102,6 +104,8 @@ known price reads "unknown". Pick a resource in the drawing to open it in the in
 
 ### Who can reach what
 
+![The Access lens: a mark on every resource for who can reach it, and the points worth a look on the right.](../assets/screenshots/outside-access-light.png)
+
 The **Access** lens (key 5) marks every resource with who can reach it, read from the
 stack's own rules: the internet, only Cloudflare, only CloudFront, named addresses, or its
 own network. A path of the load that a security group or a role would block is drawn as
@@ -111,6 +115,8 @@ stack** sums it up with the points worth a look. The same map is available as
 [`stackweight access`](../reference/cli.md#stackweight-access) and in the API.
 
 ### Services outside the stack
+
+![Outside services and a hosted database drawn beside the AWS stack that calls them.](../assets/screenshots/outside-network-light.png)
 
 Services the app calls but the code does not declare (a payment API, a hosted database) are
 drawn next to the clouds, and clients get a node of their own, so the diagram runs from the

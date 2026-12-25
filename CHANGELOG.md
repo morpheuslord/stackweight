@@ -176,6 +176,8 @@ came before it are summed up in its entry.
 
 ### Changed
 
+- The README and the first page of the documentation start with what a stack does under load, with a
+  quick start that works offline and pictures of the new screens.
 - Everything is faster, with the same results to the last digit. An evaluation of 500 resources
   takes less than half the time, one with a load sweep a quarter, and 5,000 resources with a sweep
   take about two seconds. A full AWS price snapshot of a region needs a quarter of the memory, and
