@@ -125,6 +125,12 @@ def _alike(a: dict[str, str], b: dict[str, str]) -> float:
     return sum(a[k] == b[k] for k in both) / len(both)
 
 
+def _all_equal(facts: Mapping[str, tuple[dict[str, str], frozenset[str]]]) -> bool:
+    """Whether all of these resources have the same settings."""
+    first, *others = (plain for plain, _ in facts.values())
+    return all(other == first for other in others)
+
+
 class _Neighbours:
     """What each resource is connected to, in terms of the pairs found so far."""
 
@@ -155,6 +161,8 @@ def _by_likeness(
         scored: list[tuple[float, str, str]] = []
         facts = {a: (_plain(old[a]), _words(old[a])) for a in lefts}
         others = {b: (_plain(new[b]), _words(new[b])) for b in rights}
+        # One server, or several that nothing tells apart: under another name they are the same.
+        only = len(lefts) == len(rights) and _all_equal(facts) and _all_equal(others)
         for a in lefts:
             mine, words = facts[a]
             near = {pairs[n] for n in around[0].of.get(a, ()) if n in pairs}
@@ -168,7 +176,7 @@ def _by_likeness(
                 every = near | near_new[b]
                 score += 0.2 * (len(close) / len(every) if every else 0.5)
                 # Two servers that only share a size are two servers.
-                if named or (len(lefts) == len(rights) == 1 and (close or not every)):
+                if named or (only and (close or not every)):
                     scored.append((score, a, b))
         taken: set[str] = set()
         for score, a, b in sorted(scored, key=lambda s: (-s[0], s[1], s[2])):

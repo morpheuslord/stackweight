@@ -256,6 +256,9 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- A comparison knows a group of like servers under another name, or in another framework, as the
+  same servers. It said that they were removed and added. With totals that are the same, reading a
+  comparison backwards gives the same steps with the other sign.
 - A request that enters at a resource the code no longer has puts no traffic on the others. What
   they send was billed as data to the internet.
 - A load definition with a key given twice gets a warning that names the key and the line that
