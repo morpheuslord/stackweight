@@ -418,7 +418,8 @@ Further settings:
   starts from and whether the cost is given per month.
 - `per_action`: a shape of its own for an action, such as a job that runs at night.
 - `cold_cache: {at: 1h, warms_in: 15m}`: a cache that is emptied. Relations with a `miss_ratio`
-  and steps with `on_miss` then go to the database every time until it is warm again.
+  and steps with `on_miss` then go to the database every time until it is warm again. Most of the
+  hits are back soon and the last ones take until `warms_in`.
 - `events`: things that go wrong. `capacity` is the share that is left, `slower` how many times
   longer it takes to answer.
 
@@ -462,7 +463,7 @@ runtime:
 | `concurrency` | Requests one instance works on at once: worker processes times threads. No limit when left out |
 | `instances`, `vcpus`, `memory` | The number and size of the instances, when the code does not say or the size is not known. `vcpus: 0.5` is half a CPU |
 | `variability` | Spread of the CPU work: the standard deviation over the average. 1 by default, 0 when every request costs the same |
-| `order` | `shared` (the default for CPU work) or `in_order`, for a program that does one thing at a time |
+| `order` | `shared` (the default for CPU work) or `in_order`, for a program that does one thing at a time, such as Node.js. For a program with one event loop give it one CPU (`vcpus`) |
 | `scaling` | `min`, `max`, `metric` (`cpu`, `memory`, `requests`, `concurrency`, `queue`), `target`, or `steps` with `above` and `add` or `add_percent` and a `scale_in` with `under` and `remove`; and the timing: `period`, `delay`, `points_out`, `points_in`, `cooldown_out`, `cooldown_in`, `warm_up`. What you leave out comes from the code, then from the platform's defaults |
 | `ready_after` | Time from the launch of an instance to its first request |
 | `cold_start` | Wait of the first request of a new function environment |

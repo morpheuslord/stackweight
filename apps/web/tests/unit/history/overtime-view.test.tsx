@@ -4,7 +4,7 @@ import axe from "axe-core";
 import { describe, expect, it, vi } from "vitest";
 import { OverTimeView } from "@/components/overtime/OverTimeView";
 import type { Evaluation, LoadProfile } from "@/lib/api/types";
-import { timelineMock } from "@/lib/mocks/timeline";
+import { latencyMock, timelineMock } from "@/lib/mocks/timeline";
 import { evaluation } from "../../fixtures";
 
 function show(profile: LoadProfile | null) {
@@ -42,6 +42,22 @@ describe("load over time", () => {
     expect(onSelect).toHaveBeenCalledWith(first?.address);
     const result = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
     expect(result.violations.filter((v) => v.impact === "serious")).toEqual([]);
+  });
+
+  it("gives a range where chance decides, and one figure where it does not", () => {
+    const [first] = latencyMock(evaluation.load);
+    if (!first) throw new Error("the fixture has actions");
+    const calm = { ...first, load: "average" as const, p95_ms: 90 };
+    const busy = { ...first, load: "peak" as const, p95_ms: 400, p95_low_ms: 320, p95_high_ms: 510 };
+    const e: Evaluation = {
+      ...evaluation,
+      load: { ...evaluation.load, latency: [calm, busy] },
+      timeline: timelineMock(evaluation, { kind: "spike", to: 5 }),
+    };
+    render(<OverTimeView evaluation={e} profile={null} onProfile={vi.fn()} onSelect={vi.fn()} />);
+    const table = screen.getByRole("region", { name: "How long answers take" });
+    expect(within(table).getByText("320 ms to 510 ms")).toBeVisible();
+    expect(within(table).getByText(/chance decides/)).toBeVisible();
   });
 
   it("changes one number of the shape and keeps the others", () => {
