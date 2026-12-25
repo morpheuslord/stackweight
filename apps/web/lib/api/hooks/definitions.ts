@@ -26,9 +26,13 @@ export function useDefinitionDiagnostics(yaml: string | undefined, scanId?: stri
 export function useSaveDefinitions(projectId: string, setId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (yaml: string) => api.saveDefinitions(projectId, setId, yaml),
+    mutationFn: (saved: string | { yaml: string; message?: string }) =>
+      typeof saved === "string"
+        ? api.saveDefinitions(projectId, setId, saved)
+        : api.saveDefinitions(projectId, setId, saved.yaml, saved.message),
     onSuccess: (saved) => {
       client.setQueryData(qk.definitionSet(projectId), saved);
+      void client.invalidateQueries({ queryKey: ["projects", projectId, "history"] });
       // Definitions can name outside services, which the scans' diagrams then draw.
       void client.invalidateQueries({ queryKey: ["scans"] });
     },

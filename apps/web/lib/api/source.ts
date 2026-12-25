@@ -59,6 +59,14 @@ export interface EvaluateOptions {
   signal?: AbortSignal;
 }
 
+/** Where an upload goes in the history. Without it: the next scan on the main branch. */
+export interface UploadPlace {
+  branch?: string;
+  message?: string;
+  /** Start a history of its own instead of following the branch's latest scan. */
+  newHistory?: boolean;
+}
+
 export interface ApiSource {
   /* ---- Session and account ---- */
   authConfig(): Promise<AuthConfig>;
@@ -138,6 +146,7 @@ export interface ApiSource {
     projectId: string,
     file: File,
     onProgress: (p: UploadProgress) => void,
+    place?: UploadPlace,
   ): Promise<UploadProgress>;
   graph(scanId: string): Promise<GraphView>;
   scenarios(scanId: string): Promise<Scenario[]>;
@@ -174,9 +183,14 @@ export interface ApiSource {
   validateDefinitions(yaml: string, scanId?: string): Promise<Diagnostic[]>;
   /**
    * Saves the script as the set's next version (PUT /definition-sets/{id}), or creates the
-   * project's first set when `setId` is empty.
+   * project's first set when `setId` is empty. `message` says what changed.
    */
-  saveDefinitions(projectId: string, setId: string, yaml: string): Promise<DefinitionSet>;
+  saveDefinitions(
+    projectId: string,
+    setId: string,
+    yaml: string,
+    message?: string,
+  ): Promise<DefinitionSet>;
   grants(projectId: string): Promise<Grant[]>;
   addGrant(projectId: string, subjectId: string, role: ProjectRole): Promise<Grant>;
   updateGrant(projectId: string, grantId: string, role: ProjectRole): Promise<Grant>;

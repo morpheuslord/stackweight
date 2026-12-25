@@ -12,6 +12,7 @@ import {
   toSpec,
   toUnknowns,
 } from "@/lib/api/adapters";
+import type { LoadProfile, Schema } from "@/lib/api/types";
 import { evaluationOut, GRAPH, scanOut, scenarioOut, UNKNOWNS } from "./server-fixtures";
 
 describe("scans", () => {
@@ -106,12 +107,25 @@ describe("scenarios", () => {
       scale: 1,
       definition_set_version_id: null,
       time_profile: null,
+      load_profile: null,
     });
     expect(toSpec(scenario).load_inputs).toEqual({
       driver_values: {},
       peak_factor: null,
       scale: 1,
       time_profile: null,
+    });
+  });
+
+  it("round-trips a load profile played over time", () => {
+    const out = scenarioOut("scn-base", 1);
+    const profile: LoadProfile = { kind: "spike", to: 5, hold: 1800 };
+    // The server sends every field; the web keeps whatever is there.
+    out.spec.load_inputs = { scale: 1, load_profile: profile as Schema<"LoadProfileDef-Output"> };
+    const scenario = toScenario(out);
+    expect(scenario.load_inputs.load_profile).toMatchObject({ kind: "spike", to: 5 });
+    expect(toSpec(scenario).load_inputs).toMatchObject({
+      load_profile: { kind: "spike", to: 5, hold: 1800 },
     });
   });
 

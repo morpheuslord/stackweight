@@ -7,7 +7,8 @@ import { createApiClient, type ApiClient } from "./client";
 
 let client: ApiClient | null = null;
 
-function signInAgain(): void {
+/** Sends the browser to sign-in, to come back to this page after. */
+export function signInAgain(): void {
   if (typeof window === "undefined") return;
   if (window.location.pathname.startsWith("/sign-in")) return;
   const next = window.location.pathname + window.location.search;

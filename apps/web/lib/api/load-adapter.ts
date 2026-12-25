@@ -406,6 +406,7 @@ export function toLoad(
     division: division(load),
     sweep: toSweep(sweep),
     requests: requestsOf(load),
+    latency: load.latency,
     platforms: load.platforms.map((p) => ({
       source: p.source,
       target: p.target,

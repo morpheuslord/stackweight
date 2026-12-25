@@ -19,7 +19,7 @@ import { CSRF_COOKIE, CSRF_HEADER, readCookie, toProblem, unwrap, type ApiClient
 import { ApiError, ScenarioConflictError } from "./errors";
 import { scanEvents, toCalcProgress, type ScanEvent, type ScanStage } from "./sse";
 import { toSweep } from "./load-adapter";
-import type { ApiSource, EvaluateOptions } from "./source";
+import type { ApiSource, EvaluateOptions, UploadPlace } from "./source";
 import type { Scenario, ScenarioInput, Schema, UploadProgress } from "./types";
 
 type ScenarioOut = Schema<"ScenarioOut">;
@@ -174,6 +174,16 @@ function isScenarioOut(value: unknown): value is ScenarioOut {
   );
 }
 
+/** The upload's place in the history as a query string, or nothing. */
+export function placeQuery(place: UploadPlace): string {
+  const q = new URLSearchParams();
+  if (place.branch) q.set("branch", place.branch);
+  if (place.message) q.set("message", place.message);
+  if (place.newHistory) q.set("new_history", "true");
+  const text = q.toString();
+  return text ? `?${text}` : "";
+}
+
 export function createWorkspaceSource(
   client: ApiClient,
   options: WorkspaceOptions = {},
@@ -304,7 +314,7 @@ export function createWorkspaceSource(
 
     uploadProgress: () => Promise.resolve(null),
 
-    upload: async (projectId, file, onProgress) => {
+    upload: async (projectId, file, onProgress, place = {}) => {
       const scanNumber = Math.max(0, ...(await listScans(projectId)).map((s) => s.number)) + 1;
       let progress = freshProgress(file, scanNumber);
       onProgress(progress);
@@ -317,7 +327,7 @@ export function createWorkspaceSource(
       let answer: { status: number; body: unknown };
       try {
         answer = await send(
-          `${base}/api/v1/projects/${encodeURIComponent(projectId)}/scans/upload`,
+          `${base}/api/v1/projects/${encodeURIComponent(projectId)}/scans/upload${placeQuery(place)}`,
           file,
           headers,
           (sent) => {
