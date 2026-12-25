@@ -49,6 +49,8 @@ class RunCosting:
         steady: The estimate without a profile.
         utils: Utilisation at average load, for class suggestions.
         suggest: Finds a bigger class for a resource.
+        memo: What the steady estimate priced; runs with other counts keep what does not
+            depend on the graph.
     """
 
     def __init__(
@@ -64,6 +66,7 @@ class RunCosting:
         steady: Estimate,
         utils: Sequence[Utilisation],
         suggest: Suggest,
+        memo: PricingMemo,
     ) -> None:
         """Keep what every run is priced with."""
         self._catalog = catalog
@@ -77,6 +80,7 @@ class RunCosting:
         self._steady = steady
         self._utils = utils
         self._suggest = suggest
+        self._memo = memo
         self._memos: dict[str, PricingMemo] = {}
 
     def _estimate(self, averages: Averages, context: UsageContext) -> Estimate:
@@ -93,7 +97,8 @@ class RunCosting:
         )
         figures: UsageMap = {a: dict(k) for a, k in usage.items()}
         # Resources with the same attributes and figures are priced once over all runs.
-        memo = self._memos.setdefault(repr((averages.counts, averages.tables)), PricingMemo())
+        counts = repr((averages.counts, averages.tables))
+        memo = self._memos.setdefault(counts, self._memo.for_another_graph())
         return self._engine.estimate(
             graph,
             merged_usage(self._merge(figures), averages),

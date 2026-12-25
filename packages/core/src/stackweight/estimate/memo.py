@@ -12,41 +12,104 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from stackweight.estimate.components import PricedComponent
+from stackweight.catalog.schema import HiddenRule
+from stackweight.estimate.account import AccountCredit, Allowances
+from stackweight.estimate.components import Outcomes, PricedComponent
+from stackweight.estimate.derived import UsageTargets
+from stackweight.estimate.inputs import EstimateGraph, ResourceFacts
 from stackweight.estimate.model import ResourceState
+from stackweight.models.resource import Resource
 from stackweight.models.values import Unknown
 
-__all__ = ["FlowDecisionKey", "PricingMemo", "usage_key"]
+__all__ = ["FlowFacts", "FlowKey", "FlowRule", "PricingMemo", "UsageKey", "usage_key"]
 
 type UsageKey = tuple[str, tuple[tuple[str, str], ...]]
 type PricedResource = tuple[ResourceState, str | None, list[PricedComponent]]
-type FlowDecisionKey = tuple[str, str, str, str | None, bool]
-"""A flow-scope rule and the flow it decided: rule id, source, target, via, assumed."""
+type FlowKey = tuple[str, str, str | None, bool]
+"""A flow without its bytes: source, target, via, assumed."""
 
 
 def usage_key(
     address: str, figures: Mapping[str, float | Unknown], assumed: Iterable[str] = ()
 ) -> UsageKey:
     """Return a key for one resource and its usage figures, and which of them are assumed."""
+    if not figures and not assumed:
+        return address, ()
     marks = tuple(sorted((k, "assumed") for k in assumed))
     return address, tuple(sorted((k, repr(v)) for k, v in figures.items())) + marks
+
+
+@dataclass(slots=True)
+class FlowRule:
+    """A flow-scope rule that may fire for a flow.
+
+    Attributes:
+        rule: The rule.
+        end: The end of the flow whose provider charges.
+        region: That end's region.
+        decision: Whether it fires, and why that cannot be told; ``None`` when it depends on
+            the flow's bytes and is decided at every point.
+    """
+
+    rule: HiddenRule
+    end: Resource
+    region: str | Unknown
+    decision: tuple[bool, str | None] | None
+
+
+@dataclass(slots=True)
+class FlowFacts:
+    """What flow-scope rules read of a flow apart from its bytes.
+
+    Attributes:
+        values: The flow as expressions read it, without ``bytes_per_month``.
+        share_assumed: Whether the share that crosses zones is an assumption.
+        rules: The rules that may fire.
+    """
+
+    values: dict[str, Any]
+    share_assumed: bool
+    rules: list[FlowRule]
 
 
 @dataclass(slots=True)
 class PricingMemo:
     """Priced resources and resource-scope hidden-cost items, by :func:`usage_key`.
 
-    ``region_zones`` keeps the zones the graph uses per region, read by cross-zone rules;
-    ``flow_decisions`` whether each flow-scope rule fires for a flow, when its conditions do
-    not read the flow's bytes (a sweep point changes only the bytes); ``flow_sources`` the plain
-    attributes of each flow's source.
+    ``whole`` keeps what depends on the stack as a whole: its free allowances, plan fees and
+    plan credits. ``targets`` are the resources whose usage may be derived.
+    ``facts`` keeps what expressions read of each resource, ``region_zones`` the zones the
+    graph uses per region, read by cross-zone rules, and ``flows`` what flow-scope rules read
+    of each flow (a sweep point changes only its bytes). ``outcomes`` depends on no graph, so
+    :meth:`for_another_graph` keeps it.
 
     Use one memo only for estimates of the same graph, catalog, prices, excluded
     addresses and month length.
     """
 
+    outcomes: Outcomes = field(default_factory=Outcomes)
     resources: dict[UsageKey, PricedResource] = field(default_factory=dict)
-    hidden: dict[tuple[str, UsageKey], list[PricedComponent]] = field(default_factory=dict)
+    hidden: dict[UsageKey, list[PricedComponent]] = field(default_factory=dict)
+    facts: dict[str, ResourceFacts] = field(default_factory=dict)
+    whole: tuple[Allowances, list[PricedComponent], list[AccountCredit]] | None = None
+    targets: UsageTargets | None = None
     region_zones: dict[str, frozenset[str]] | None = None
-    flow_decisions: dict[FlowDecisionKey, tuple[bool, str | None]] = field(default_factory=dict)
-    flow_sources: dict[str, dict[str, Any]] = field(default_factory=dict)
+    flows: dict[FlowKey, FlowFacts] = field(default_factory=dict)
+
+    def for_another_graph(self) -> PricingMemo:
+        """Return a memo for another graph priced with the same catalog, prices and month."""
+        return PricingMemo(outcomes=self.outcomes)
+
+    def targets_in(self, graph: EstimateGraph) -> UsageTargets:
+        """Return the resources whose usage may be derived."""
+        if self.targets is None:
+            self.targets = UsageTargets(graph)
+        return self.targets
+
+    def facts_of(self, resource: Resource, graph: EstimateGraph) -> ResourceFacts:
+        """Return what expressions read of ``resource``, which may be a changed copy."""
+        found = self.facts.get(resource.address)
+        if found is None or found.resource is not resource:
+            found = ResourceFacts(resource, graph)
+            self.facts[resource.address] = found
+        return found

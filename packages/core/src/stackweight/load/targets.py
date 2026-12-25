@@ -81,8 +81,8 @@ def resolve_target(target: Target, resources: Mapping[str, Resource]) -> list[st
     Returns:
         Matching addresses, sorted; empty when nothing matches.
     """
-    managed = {a: r for a, r in resources.items() if r.mode == "managed"}
     if isinstance(target, SelectorDef):
+        managed = {a: r for a, r in resources.items() if r.mode == "managed"}
         wanted = canonical_type(target.type)
         chosen = {
             a
@@ -97,10 +97,16 @@ def resolve_target(target: Target, resources: Mapping[str, Resource]) -> list[st
             for a, r in managed.items()
             if r.derived_from in chosen and a.removeprefix(r.derived_from).startswith(prefix)
         )
-    if target in managed:
+    named = resources.get(target)
+    if named is not None and named.mode == "managed":
         return [target]
     regex = _pattern(target) if "*" in target else _indexed(target)
-    return sorted(a for a in managed if regex.fullmatch(a))
+    start = target.split("*", 1)[0]  # rules most addresses out without the pattern
+    return sorted(
+        a
+        for a, r in resources.items()
+        if a.startswith(start) and r.mode == "managed" and regex.fullmatch(a)
+    )
 
 
 def target_key(target: Target) -> str:

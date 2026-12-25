@@ -59,8 +59,10 @@ def apply_expansions(
     for parent in resources:
         if parent.mode != "managed" or parent.derived_from is not None:
             continue
-        for rule in catalog.expansions(parent.type):
-            applies = _condition(rule, parent)
+        rules = catalog.expansions(parent.type)
+        activation = resource_activation(parent) if rules else {}
+        for rule in rules:
+            applies = _condition(rule, activation)
             if applies is False:
                 continue
             conditional = parent.conditional or applies is None
@@ -114,10 +116,10 @@ def cost_carrier(
     return None
 
 
-def _condition(rule: ExpansionRule, parent: Resource) -> bool | None:
+def _condition(rule: ExpansionRule, activation: Mapping[str, object]) -> bool | None:
     """``True`` or ``False``, or ``None`` when the condition cannot be decided."""
     try:
-        result = cached_expression(rule.when).evaluate(resource_activation(parent))
+        result = cached_expression(rule.when).evaluate(activation)
     except ExpressionError:
         return None
     if isinstance(result, Unknown):

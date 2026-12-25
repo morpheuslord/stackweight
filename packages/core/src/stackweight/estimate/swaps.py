@@ -14,7 +14,6 @@ from decimal import Decimal
 from typing import Any
 
 from stackweight.catalog import Catalog
-from stackweight.catalog.activation import plain_attributes
 from stackweight.catalog.defaults import apply_defaults
 from stackweight.catalog.filters import cached_expression
 from stackweight.catalog.schema import SwapRule
@@ -30,14 +29,21 @@ type Reprice = Callable[[Resource], Sequence[LineItem]]
 
 
 def swaps(
-    resource: Resource, catalog: Catalog, priced_on: str, reprice: Reprice
+    resource: Resource,
+    attrs: Mapping[str, Any],
+    catalog: Catalog,
+    priced_on: str,
+    reprice: Reprice,
 ) -> list[Alternative]:
-    """Return the cheaper settings of ``resource``, each with what it saves."""
+    """Return the cheaper settings of ``resource``, each with what it saves.
+
+    ``attrs`` are its attributes as plain values.
+    """
     rules = catalog.swaps(resource.type)
     if not rules or resource.derived_from is not None:  # its parent carries the setting
         return []
     activation = {
-        "attrs": plain_attributes(resource.attributes),
+        "attrs": attrs,
         "tables": catalog.tables(resource.provider),
         "priced_on": priced_on,
     }

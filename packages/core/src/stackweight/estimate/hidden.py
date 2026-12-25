@@ -34,39 +34,39 @@ Flows that touch an excluded resource are skipped; the load engine reports them 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, Final
 
 from stackweight.catalog import Catalog
-from stackweight.catalog.activation import plain_attributes, plain_value, subnet_count
+from stackweight.catalog.activation import plain_value
 from stackweight.catalog.expansions import cost_carrier
 from stackweight.catalog.filters import cached_expression
 from stackweight.catalog.schema import CostComponent, HiddenRule
 from stackweight.estimate.components import (
     ComponentRequest,
+    Outcomes,
     PricedComponent,
-    component_references,
-    price_component,
     unpriced_component,
 )
 from stackweight.estimate.inputs import (
     EstimateGraph,
-    assumed_keys,
+    ResourceFacts,
     input_sources,
     mark_assumed,
     usage_activation,
 )
 from stackweight.estimate.machine import machine_spec
-from stackweight.estimate.memo import FlowDecisionKey, PricingMemo, usage_key
+from stackweight.estimate.memo import FlowFacts, FlowRule, PricingMemo, usage_key
 from stackweight.estimate.model import Flow, LineItem, UnpricedReason, UsageMap
 from stackweight.expr import ExpressionError
 from stackweight.graph.hosting import Hosting, hosting_of
 from stackweight.models.resource import Resource
-from stackweight.models.values import Source, Unknown
-from stackweight.pricing.day import pricing_day
+from stackweight.models.values import AttrValue, Source, Unknown
 from stackweight.pricing.source import PriceSource
 from stackweight.units import HOURS_PER_MONTH
 
 __all__ = ["hidden_components", "hidden_line_items", "resource_hidden_components"]
+
+_NONE_ASSUMED: Final[Mapping[str, frozenset[str]]] = {}
 
 
 def hidden_line_items(
@@ -98,50 +98,47 @@ def hidden_components(
     prices: PriceSource,
     excluded: frozenset[str] = frozenset(),
     memo: PricingMemo | None = None,
-    assumed: frozenset[tuple[str, str]] = frozenset(),
+    assumed: Mapping[str, frozenset[str]] = _NONE_ASSUMED,
     month_hours: int = HOURS_PER_MONTH,
 ) -> list[PricedComponent]:
     """Like :func:`hidden_line_items`, keeping what the engine needs for totals and range.
 
-    ``memo`` keeps resource-scope items between estimates of the same graph (see
-    :class:`~stackweight.estimate.memo.PricingMemo`); ``assumed`` names the ``(address,
-    key)`` usage figures the engine derived from an assumption; ``month_hours`` is the length
-    of the month hourly charges run for.
+    ``memo`` keeps items between estimates of the same graph (see
+    :class:`~stackweight.estimate.memo.PricingMemo`); ``assumed`` names the usage figures of
+    each address that the engine derived from an assumption; ``month_hours`` is the length of
+    the month hourly charges run for.
     """
+    memo = memo if memo is not None else PricingMemo()
     out: list[PricedComponent] = []
     for address in sorted(graph.resources):
         resource = graph.resources[address]
         if resource.mode == "data" or address in excluded:
             continue
-        if cost_carrier(resource, graph.resources, catalog) is not None:
-            continue
-        mine = assumed_keys(assumed, address)
-        key = usage_key(address, usage.get(address, {}), mine) if memo is not None else None
-        for rule in catalog.hidden_rules(resource.provider):
-            if rule.scope != "resource" or not _applies(rule, resource.type):
-                continue
-            if memo is None or key is None:
-                out.extend(_resource_rule(rule, resource, graph, usage, prices, mine, month_hours))
-                continue
-            found = memo.hidden.get((rule.id, key))
-            if found is None:
-                found = _resource_rule(rule, resource, graph, usage, prices, mine, month_hours)
-                memo.hidden[(rule.id, key)] = found
-            out.extend(found)
-    region_zones: Mapping[str, frozenset[str]] = {}
-    if flows:
-        if memo is None:
-            region_zones = _region_zones(graph)
-        else:
-            if memo.region_zones is None:
-                memo.region_zones = _region_zones(graph)
-            region_zones = memo.region_zones
-    sources = memo.flow_sources if memo is not None else {}
+        mine = assumed.get(address, frozenset())
+        key = usage_key(address, usage.get(address, {}), mine)
+        found = memo.hidden.get(key)
+        if found is None:
+            found = memo.hidden[key] = (
+                resource_hidden_components(
+                    resource, graph, usage, catalog, prices, month_hours, memo, mine
+                )
+                if cost_carrier(resource, graph.resources, catalog) is None
+                else []
+            )
+        out.extend(found)
+    if not flows:
+        return out
+    if memo.region_zones is None:
+        memo.region_zones = _region_zones(graph)
     for flow in flows:
-        if {flow.source, flow.target, flow.via} & excluded:
+        if flow.source in excluded or flow.target in excluded or flow.via in excluded:
             continue
-        decisions = memo.flow_decisions if memo is not None else None
-        out.extend(_flow_rules(flow, graph, catalog, prices, region_zones, sources, decisions))
+        flow_key = (flow.source, flow.target, flow.via, flow.assumed)
+        facts = memo.flows.get(flow_key)
+        if facts is None:
+            facts = memo.flows[flow_key] = _flow_facts(flow, graph, catalog, memo)
+        if facts.rules:
+            out.extend(_flow_rules(flow, facts, prices, memo.outcomes))
     return out
 
 
@@ -152,16 +149,29 @@ def resource_hidden_components(
     catalog: Catalog,
     prices: PriceSource,
     month_hours: int = HOURS_PER_MONTH,
+    memo: PricingMemo | None = None,
+    assumed: frozenset[str] = frozenset(),
 ) -> list[PricedComponent]:
     """Return the hidden charges of one resource, which may differ from the graph's copy."""
-    return [
-        component
-        for rule in catalog.hidden_rules(resource.provider)
-        if rule.scope == "resource" and _applies(rule, resource.type)
-        for component in _resource_rule(
-            rule, resource, graph, usage, prices, month_hours=month_hours
-        )
-    ]
+    rules = catalog.hidden_rules_for(resource.provider, "resource", resource.type)
+    if not rules:
+        return []
+    memo = memo if memo is not None else PricingMemo()
+    facts = memo.facts_of(resource, graph)
+    figures = usage.get(resource.address, {})
+    outcomes = memo.outcomes
+    return outcomes.for_one_like(
+        rules,
+        facts,
+        usage_key(resource.address, figures, assumed)[1],
+        lambda: [
+            component
+            for rule in rules
+            for component in _resource_rule(
+                rule, facts, figures, prices, outcomes, assumed, month_hours
+            )
+        ],
+    )
 
 
 def _region_zones(graph: EstimateGraph) -> dict[str, frozenset[str]]:
@@ -208,91 +218,83 @@ def _cross_share(
     return 1.0 - same, a_assumed or b_assumed
 
 
-def _applies(rule: HiddenRule, type_name: str | None) -> bool:
-    return "*" in rule.applies_to or (type_name is not None and type_name in rule.applies_to)
-
-
 def _zone(graph: EstimateGraph, resource: Resource) -> str | Unknown:
-    zone = graph.zone_of(resource.address)
-    if zone is not None:
-        return zone
-    value = plain_value(resource.placement.zone)
-    return value if isinstance(value, Unknown) else Unknown.of("zone not known")
+    return _place(graph.zone_of(resource.address), resource.placement.zone, "zone")
 
 
 def _region(graph: EstimateGraph, resource: Resource) -> str | Unknown:
-    region = graph.region_of(resource.address)
-    if region is not None:
-        return region
-    value = plain_value(resource.placement.region)
-    return value if isinstance(value, Unknown) else Unknown.of("region not known")
+    return _place(graph.region_of(resource.address), resource.placement.region, "region")
+
+
+def _place(known: str | None, written: AttrValue, kind: str) -> str | Unknown:
+    if known is not None:
+        return known
+    value = plain_value(written)
+    return value if isinstance(value, Unknown) else Unknown.of(f"{kind} not known")
 
 
 def _resource_rule(
     rule: HiddenRule,
-    resource: Resource,
-    graph: EstimateGraph,
-    usage: UsageMap,
+    facts: ResourceFacts,
+    figures: Mapping[str, float | Unknown],
     prices: PriceSource,
-    assumed: frozenset[str] = frozenset(),
-    month_hours: int = HOURS_PER_MONTH,
+    outcomes: Outcomes,
+    assumed: frozenset[str],
+    month_hours: int,
 ) -> list[PricedComponent]:
-    region = _region(graph, resource)
-    attrs = plain_attributes(resource.attributes)
-    keys = sorted({k for c in rule.components for k in c.usage_keys})
+    resource = facts.resource
+    region = _place(facts.region, resource.placement.region, "region")
+    plan = outcomes.group(rule)
     activation: dict[str, Any] = {
         "resource": {
             "type": resource.type,
-            "attrs": attrs,
-            "zone": _zone(graph, resource),
+            "attrs": facts.attrs,
+            "zone": _place(facts.zone, resource.placement.zone, "zone"),
             "region": region,
-            "subnet_count": subnet_count(resource),
+            "subnet_count": facts.subnet_count,
         },
-        "usage": usage_activation(usage.get(resource.address, {}), keys, resource.address),
+        "usage": usage_activation(figures, plan.usage_keys, resource.address),
         "tables": rule.tables,
         "month_hours": month_hours,
-        "priced_on": pricing_day(prices, resource.provider),
+        "priced_on": outcomes.day(prices, resource.provider),
     }
-    if any(_reads_spec(component) for component in rule.components):
-        activation["spec"] = machine_spec(prices, resource, attrs, region)
-    figures = usage.get(resource.address, {})
-    return _run_rule(
-        rule,
-        resource.address,
-        resource.provider,
-        region,
-        activation,
-        prices,
-        resource,
-        skip=frozenset(c.id for c in rule.components if c.missing_usage(figures)),
-        assumed=assumed,
-    )
+    if plan.reads_spec:
+        activation["spec"] = machine_spec(prices, resource, facts.attrs, region)
+    fires, blocked = _decide(rule, activation)
+    if not fires and blocked is None:
+        return []
+    out: list[PricedComponent] = []
+    for component, refs in zip(rule.components, plan.references, strict=True):
+        if component.missing_usage(figures):
+            continue
+        request = ComponentRequest(
+            address=resource.address,
+            provider=resource.provider,
+            region=region,
+            activation=_in_units(activation, component),
+            sources=mark_assumed(input_sources(refs, facts), assumed),
+            category="hidden",
+            rule_id=rule.id,
+        )
+        if blocked is not None:
+            out.append(unpriced_component(component, request, blocked))
+        elif (priced := outcomes.price(component, request, prices)) is not None:
+            out.append(priced)
+    return out
 
 
-def _reads_spec(component: CostComponent) -> bool:
-    try:
-        refs = component_references(component)
-    except ExpressionError:  # reported as an unpriced item when the component is priced
-        return False
-    return any(r == "spec" or r.startswith("spec.") for r in refs)
+def _in_units(activation: dict[str, Any], component: CostComponent) -> dict[str, Any]:
+    """Return ``activation`` with the component's ``unit_bytes``, when it has any."""
+    if component.unit_bytes is None:
+        return activation
+    return {**activation, "unit_bytes": component.unit_bytes}
 
 
-def _flow_rules(
-    flow: Flow,
-    graph: EstimateGraph,
-    catalog: Catalog,
-    prices: PriceSource,
-    region_zones: Mapping[str, frozenset[str]],
-    sources: dict[str, dict[str, Any]],
-    decisions: dict[FlowDecisionKey, tuple[bool, str | None]] | None = None,
-) -> list[PricedComponent]:
+def _flow_facts(flow: Flow, graph: EstimateGraph, catalog: Catalog, memo: PricingMemo) -> FlowFacts:
+    """Work out what flow-scope rules read of a flow, and which of them may fire."""
     source = graph.resources.get(flow.source)
     target = graph.resources.get(flow.target)
     via = graph.resources.get(flow.via) if flow.via is not None else None
-    if source is None and target is None and via is None:
-        return []
-    if source is not None and source.address not in sources:
-        sources[source.address] = plain_attributes(source.attributes)
     zones = {
         name: _zone(graph, end) if end is not None else None
         for name, end in (("source_zone", source), ("target_zone", target))
@@ -302,48 +304,59 @@ def _flow_rules(
     crosses, share, share_assumed = (
         (False, 0.0, False)
         if leaves or source is None or target is None
-        else _zone_crossing(graph, source, target, zones, region_zones)
+        else _zone_crossing(graph, source, target, zones, memo.region_zones or {})
     )
     if isinstance(crosses, Unknown) and where["crosses_region"]:
         crosses, share = True, 1.0
-    activation: dict[str, Any] = {
-        "flow": {
-            "bytes_per_month": flow.bytes_per_month,
-            **zones,
-            "source_type": source.type if source else None,
-            "source_attrs": sources[source.address] if source else {},
-            "target_type": target.type if target else None,
-            "via_type": via.type if via else None,
-            "crosses_zone": crosses,
-            "cross_zone_share": share,
-            "leaves_provider": leaves,
-            **where,
-        }
+    values: dict[str, Any] = {
+        **zones,
+        "source_type": source.type if source else None,
+        "source_attrs": memo.facts_of(source, graph).attrs if source else {},
+        "target_type": target.type if target else None,
+        "via_type": via.type if via else None,
+        "crosses_zone": crosses,
+        "cross_zone_share": share,
+        "leaves_provider": leaves,
+        **where,
     }
-    source_type = source.type if source else None
     by_provider: dict[str, Resource] = {}
     for end in (source, target, via):
         if end is not None:
             by_provider.setdefault(end.provider, end)
-    out: list[PricedComponent] = []
+    rules: list[FlowRule] = []
     for provider, end in by_provider.items():
-        region = _region(graph, end)
-        for rule in catalog.hidden_rules(provider):
-            if rule.scope == "flow" and _applies(rule, source_type):
-                out.extend(
-                    _run_rule(
-                        rule,
-                        end.address,
-                        provider,
-                        region,
-                        activation,
-                        prices,
-                        None,
-                        flow,
-                        share_assumed,
-                        decisions=decisions,
-                    )
-                )
+        for rule in catalog.hidden_rules_for(provider, "flow", source.type if source else None):
+            decision = _decide(rule, {"flow": values}) if _bytes_blind(rule) else None
+            if decision != (False, None):
+                rules.append(FlowRule(rule, end, _region(graph, end), decision))
+    return FlowFacts(values, share_assumed, rules)
+
+
+def _flow_rules(
+    flow: Flow, facts: FlowFacts, prices: PriceSource, outcomes: Outcomes
+) -> list[PricedComponent]:
+    activation: dict[str, Any] = {"flow": {**facts.values, "bytes_per_month": flow.bytes_per_month}}
+    out: list[PricedComponent] = []
+    for applying in facts.rules:
+        rule = applying.rule
+        fires, blocked = applying.decision or _decide(rule, activation)
+        if not fires and blocked is None:
+            continue
+        for component, refs in zip(rule.components, outcomes.group(rule).references, strict=True):
+            request = ComponentRequest(
+                address=applying.end.address,
+                provider=applying.end.provider,
+                region=applying.region,
+                activation=_in_units(activation, component),
+                sources=_flow_sources(refs, flow, facts.share_assumed),
+                category="hidden",
+                rule_id=rule.id,
+                flow=flow,
+            )
+            if blocked is not None:
+                out.append(unpriced_component(component, request, blocked))
+            elif (priced := outcomes.price(component, request, prices)) is not None:
+                out.append(priced)
     return out
 
 
@@ -422,64 +435,6 @@ def _bytes_blind(rule: HiddenRule) -> bool:
     except ExpressionError:
         return False
     return "flow.bytes_per_month" not in refs and "flow" not in refs
-
-
-def _run_rule(
-    rule: HiddenRule,
-    address: str,
-    provider: str,
-    region: str | Unknown,
-    activation: Mapping[str, Any],
-    prices: PriceSource,
-    resource: Resource | None,
-    flow: Flow | None = None,
-    zone_assumed: bool = False,
-    skip: frozenset[str] = frozenset(),
-    decisions: dict[FlowDecisionKey, tuple[bool, str | None]] | None = None,
-    assumed: frozenset[str] = frozenset(),
-) -> list[PricedComponent]:
-    key = (rule.id, flow.source, flow.target, flow.via, flow.assumed) if flow else None
-    decision = decisions.get(key) if decisions is not None and key is not None else None
-    if decision is None:
-        decision = _decide(rule, activation)
-        if decisions is not None and key is not None and _bytes_blind(rule):
-            decisions[key] = decision
-    fires, blocked = decision
-    if not fires and blocked is None:
-        return []
-    out: list[PricedComponent] = []
-    for component in rule.components:
-        if component.id in skip:
-            continue
-        try:
-            refs = component_references(component) | cached_expression(rule.when).references
-        except ExpressionError:
-            refs = frozenset()
-        sources = (
-            mark_assumed(input_sources(refs, resource), assumed)
-            if resource is not None
-            else _flow_sources(refs, flow, zone_assumed)
-        )
-        local = dict(activation)
-        if component.unit_bytes is not None:
-            local["unit_bytes"] = component.unit_bytes
-        request = ComponentRequest(
-            address=address,
-            provider=provider,
-            region=region,
-            activation=local,
-            sources=sources,
-            category="hidden",
-            rule_id=rule.id,
-            flow=flow,
-        )
-        if blocked is not None:
-            out.append(unpriced_component(component, request, blocked))
-            continue
-        priced = price_component(component, request, prices)
-        if priced is not None:
-            out.append(priced)
-    return out
 
 
 def _flow_sources(

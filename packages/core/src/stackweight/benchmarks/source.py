@@ -14,6 +14,7 @@ in favour of the next one.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from functools import lru_cache
 from importlib.resources import files
 from importlib.resources.abc import Traversable
 from pathlib import Path
@@ -162,7 +163,7 @@ class LibraryBenchmarks:
     @classmethod
     def load_builtin(cls) -> LibraryBenchmarks:
         """Load the library that ships in ``stackweight/benchmarks/data``."""
-        return cls(_load_tree(files("stackweight.benchmarks") / "data", "data"))
+        return cls(_builtin_entries())
 
     @classmethod
     def load_dir(cls, path: Path) -> LibraryBenchmarks:
@@ -270,6 +271,12 @@ def load_entries(text: str, where: str = "entries") -> list[BenchmarkEntry]:
     if issues:
         raise BenchmarkLoadError(issues)
     return entries
+
+
+@lru_cache(maxsize=1)
+def _builtin_entries() -> tuple[BenchmarkEntry, ...]:
+    """Read the shipped files once: they do not change while the program runs."""
+    return tuple(_load_tree(files("stackweight.benchmarks") / "data", "data"))
 
 
 def _load_tree(root: Traversable, name: str) -> list[BenchmarkEntry]:

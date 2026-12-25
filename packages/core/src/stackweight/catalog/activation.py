@@ -29,7 +29,7 @@ __all__ = [
 ]
 
 from stackweight.models.resource import Resource
-from stackweight.models.values import AttrValue, JSONValue, Unknown
+from stackweight.models.values import AttrValue, JSONValue, Source, Unknown
 
 
 def plain_value(value: AttrValue) -> Any:  # noqa: ANN401
@@ -58,6 +58,7 @@ def _known_parts(value: JSONValue, reason: Unknown) -> Any:  # noqa: ANN401
     return reason if isinstance(value, str) and "${" in value else value
 
 
+_NUMBERS: Final = frozenset({int, float, bool})
 _FLAGS: Final = {"true": True, "false": False}
 
 
@@ -69,14 +70,20 @@ def plain_attributes(attributes: Mapping[str, AttrValue]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     dotted: list[tuple[list[str], JSONValue | Unknown]] = []
     for name in sorted(attributes):
-        value = _without_nulls(plain_value(attributes[name]))
+        attribute = attributes[name]
+        value: Any = attribute.value
+        if attribute.source is Source.UNKNOWN:
+            value = _without_nulls(plain_value(attribute))
+        elif type(value) not in _NUMBERS:
+            value = _without_nulls(value)
         if value is None:
             continue
         if "." in name:
             dotted.append((name.split("."), value))
         else:
             out[name] = value
-    for path, value in sorted(dotted, key=lambda item: len(item[0])):
+    dotted.sort(key=lambda item: len(item[0]))
+    for path, value in dotted:
         out[path[0]] = _merge(out.get(path[0]), path[1:], value)
     return out
 

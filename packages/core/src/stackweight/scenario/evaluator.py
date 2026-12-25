@@ -27,7 +27,7 @@ from stackweight.catalog import Catalog
 from stackweight.estimate.derived import UsageContext, derive_usage
 from stackweight.estimate.engine import EstimateEngine
 from stackweight.estimate.memo import PricingMemo
-from stackweight.estimate.model import Estimate, LineItem, ResourceState, UsageMap
+from stackweight.estimate.model import Estimate, LineItem, UsageMap
 from stackweight.estimate.platform_traffic import platform_traffic
 from stackweight.graph.build import StackGraph
 from stackweight.load.capacity import Utilisation
@@ -302,6 +302,7 @@ class Evaluator:
                 on_step=step,
             )
         context = usage_context(scenario, definitions, graph, usage)
+        memo = PricingMemo()  # for this evaluation only: its graph and prices do not change
         estimate = self._estimate.estimate(
             graph,
             merge_usage(load.usage_map() if load is not None else {}, usage),
@@ -309,6 +310,7 @@ class Evaluator:
             load.routing.flows if load is not None else (),
             excluded,
             on_resource=_stage(step, "pricing"),
+            memo=memo,
             context=context,
         )
         sweep: Sweep | None = None
@@ -316,7 +318,7 @@ class Evaluator:
         if load is not None and definitions is not None:
             if with_timeline:
                 timeline = self._timeline(
-                    graph, definitions, scenario, excluded, usage, context, estimate, load
+                    graph, definitions, scenario, excluded, usage, context, estimate, load, memo
                 )
             costs = cost_by_address(estimate.line_items)
             division = division_costs(load.division, costs)
@@ -334,6 +336,8 @@ class Evaluator:
                     scenario,
                     excluded,
                     usage,
+                    memo,
+                    context,
                     scales,
                     _stage(step, "sweep"),
                     on_partial_sweep,
@@ -387,12 +391,13 @@ class Evaluator:
             usage_context(scenario, definitions, graph, usage),
         ).usage
         mine = [u for u in utils if u.address == address]
-        return self._suggest(graph, merged, address, mine, target, dimension)
+        return self._suggest(graph, merged, PricingMemo(), address, mine, target, dimension)
 
     def _suggest(
         self,
         graph: StackGraph,
         usage: UsageMap,
+        memo: PricingMemo,
         address: str,
         utils: Sequence[Utilisation],
         target: float,
@@ -409,7 +414,7 @@ class Evaluator:
         )
 
         def price_of(candidate: Resource) -> tuple[Decimal | None, str | None]:
-            _, monthly, reason = self._estimate.resource_cost(candidate, graph, usage)
+            _, monthly, reason = self._estimate.resource_cost(candidate, graph, usage, memo)
             return monthly, reason
 
         return suggest_class(
@@ -434,6 +439,7 @@ class Evaluator:
         context: UsageContext,
         estimate: Estimate,
         load: LoadResult,
+        memo: PricingMemo,
     ) -> Timeline | None:
         """Simulate the load profile, when there is one.
 
@@ -468,7 +474,8 @@ class Evaluator:
             context,
             estimate,
             load.utilisation,
-            lambda address, utils, target: self._suggest(graph, base, address, utils, target),
+            lambda address, utils, target: self._suggest(graph, base, memo, address, utils, target),
+            memo,
         )
         try:
             return play_profile(
@@ -489,6 +496,8 @@ class Evaluator:
         scenario: Scenario,
         excluded: frozenset[str],
         by_hand: UsageMap | None,
+        memo: PricingMemo,
+        context: UsageContext,
         scales: Sequence[float],
         on_point: Callable[[int, int], None] | None,
         on_partial: Callable[[Sweep], None] | None = None,
@@ -501,28 +510,19 @@ class Evaluator:
         """
         inputs = scenario.load_inputs
         basis = self._load.basis(graph, definitions, inputs, excluded)
-        memo = PricingMemo()
-        context = usage_context(scenario, definitions, graph, by_hand)
 
         def at(scale: float) -> tuple[Decimal | None, dict[str, float], int]:
             scaled = inputs.model_copy(update={"scale": inputs.scale * scale})
             peaks, usage, flows = basis.at(self._load.action_rates(definitions, scaled))
-            estimate = self._estimate.estimate(
+            total, unpriced = self._estimate.total(
                 graph,
                 merge_usage(with_definition_usage(usage, definitions, graph), by_hand),
                 scenario.pricing,
                 flows,
                 excluded,
-                memo=memo,
-                context=context,
-                offers=False,
+                memo,
+                context,
             )
-            counts = estimate.coverage.counts
-            unpriced = counts.get(ResourceState.UNPRICED, 0)
-            priced = counts.get(ResourceState.PRICED, 0) + counts.get(
-                ResourceState.PRICED_WITH_ASSUMPTIONS, 0
-            )
-            total = estimate.totals.total_usd if priced or not unpriced else None
             return total, peaks, unpriced
 
         return run_sweep(at, scales, on_point, on_partial)

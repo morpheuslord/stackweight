@@ -83,6 +83,7 @@ __all__ = [
     "SERVING_KEY",
     "DerivedUsage",
     "UsageContext",
+    "UsageTargets",
     "derive_usage",
     "share_key",
 ]
@@ -205,19 +206,70 @@ class DerivedUsage:
     assumed: frozenset[tuple[str, str]] = field(default_factory=frozenset)
 
 
-def derive_usage(graph: EstimateGraph, usage: UsageMap, context: UsageContext) -> DerivedUsage:
-    """Return ``usage`` with the derived figures added (see the module docstring)."""
+class UsageTargets:
+    """The resources whose usage may be derived, found once per graph.
+
+    A sweep derives usage at every point from the same graph, and few of its resources take
+    part.
+    """
+
+    def __init__(self, graph: EstimateGraph) -> None:
+        """Go through the graph's resources."""
+        self.logs: list[tuple[str, Resource]] = []
+        self.databases: list[tuple[str, Resource, str]] = []
+        self.balancers: list[tuple[str, Resource, tuple[tuple[str, float], ...]]] = []
+        self.gateways: list[str] = []
+        self.machines = 0.0
+        self.burstable: list[str] = []
+        self.edges: list[tuple[str, str]] = []
+        for address, resource in graph.resources.items():
+            if resource.type == "aws_lb":
+                dimensions = _CAPACITY_UNITS.get(str(_attr(resource, "load_balancer_type")))
+                if dimensions is not None:
+                    self.balancers.append((address, resource, dimensions))
+            if resource.mode != "data":
+                self._add(address, resource, graph.region_of(address))
+        self.databases.sort(key=lambda found: found[0])
+
+    def _add(self, address: str, resource: Resource, region: str | None) -> None:
+        kind = resource.type
+        if kind in LOG_TYPES:
+            self.logs.append((address, resource))
+        elif kind in (_DB_INSTANCE, _DB_CLUSTER):
+            if resource.derived_from is None and region is not None:
+                self.databases.append((address, resource, region))
+        elif kind == "google_compute_router_nat":
+            self.gateways.append(address)
+        elif kind == "aws_instance":
+            if str(_attr(resource, "instance_type")).startswith(_BURSTABLE):
+                self.burstable.append(address)
+        elif kind in EDGE_TYPES and region is not None:
+            self.edges.append((address, region))
+        self.machines += _private_machines(resource)
+
+
+def derive_usage(
+    graph: EstimateGraph,
+    usage: UsageMap,
+    context: UsageContext,
+    targets: UsageTargets | None = None,
+) -> DerivedUsage:
+    """Return ``usage`` with the derived figures added (see the module docstring).
+
+    ``targets`` are the graph's, when they are known already.
+    """
+    targets = targets if targets is not None else UsageTargets(graph)
     out = {address: dict(keys) for address, keys in usage.items()}
     assumed: set[tuple[str, str]] = set()
     _growth(out, context.month)
-    _logs(graph, out, context.month, assumed)
-    _backups(graph, out, assumed)
+    _logs(targets, out, context.month, assumed)
+    _backups(targets, out, assumed)
     _serverless(graph, out, assumed)
-    _capacity_units(graph, out, context, assumed)
-    _nat_machines(graph, out, assumed)
-    _surplus_credits(graph, out, assumed)
+    _capacity_units(targets, out, context, assumed)
+    _nat_machines(targets, out, assumed)
+    _surplus_credits(targets, out, assumed)
     if context.viewers:
-        _viewer_shares(graph, out, context.viewers)
+        _viewer_shares(targets, out, context.viewers)
     return DerivedUsage(usage=out, assumed=frozenset(assumed))
 
 
@@ -243,10 +295,10 @@ def _growth(usage: UsageMap, month: int) -> None:
         figures[STORED_KEY] = start + growth * month
 
 
-def _logs(graph: EstimateGraph, usage: UsageMap, month: int, assumed: set[tuple[str, str]]) -> None:
-    for address, resource in graph.resources.items():
-        if resource.type not in LOG_TYPES or resource.mode == "data":
-            continue
+def _logs(
+    targets: UsageTargets, usage: UsageMap, month: int, assumed: set[tuple[str, str]]
+) -> None:
+    for address, resource in targets.logs:
         figures = usage.get(address)
         if figures is None or LOG_STORED_KEY in figures:
             continue
@@ -259,17 +311,12 @@ def _logs(graph: EstimateGraph, usage: UsageMap, month: int, assumed: set[tuple[
         assumed.add((address, LOG_STORED_KEY))
 
 
-def _backups(graph: EstimateGraph, usage: UsageMap, assumed: set[tuple[str, str]]) -> None:
+def _backups(targets: UsageTargets, usage: UsageMap, assumed: set[tuple[str, str]]) -> None:
     pools: dict[str, tuple[float, dict[str, float]]] = {}
-    for address, resource in sorted(graph.resources.items()):
-        if resource.type not in (_DB_INSTANCE, _DB_CLUSTER) or resource.mode == "data":
-            continue
-        if resource.derived_from is not None:
-            continue
-        region = graph.region_of(address)
+    for address, resource, region in targets.databases:
         figures = usage.get(address, {})
         storage = _provisioned(resource, figures)
-        if region is None or storage is None or BACKUP_KEY in figures:
+        if storage is None or BACKUP_KEY in figures:
             # A figure given by hand is what is charged; that database stays out of the pool.
             continue
         retention = _retention(resource)
@@ -323,13 +370,10 @@ def _serverless(graph: EstimateGraph, usage: UsageMap, assumed: set[tuple[str, s
 
 
 def _capacity_units(
-    graph: EstimateGraph, usage: UsageMap, context: UsageContext, assumed: set[tuple[str, str]]
+    targets: UsageTargets, usage: UsageMap, context: UsageContext, assumed: set[tuple[str, str]]
 ) -> None:
     profile = context.time_profile or (1.0,) * 24
-    for address, resource in graph.resources.items():
-        dimensions = _CAPACITY_UNITS.get(str(_attr(resource, "load_balancer_type")))
-        if resource.type != "aws_lb" or dimensions is None:
-            continue
+    for address, resource, dimensions in targets.balancers:
         figures = usage.get(address)
         if figures is None:
             continue
@@ -367,29 +411,17 @@ def _per_hour(figures: Mapping[str, object], key: str, month_hours: int) -> floa
     return value / month_hours if value is not None and key == _BYTES_KEY else value
 
 
-def _nat_machines(graph: EstimateGraph, usage: UsageMap, assumed: set[tuple[str, str]]) -> None:
-    gateways = [
-        address
-        for address, resource in graph.resources.items()
-        if resource.type == "google_compute_router_nat"
-        and resource.mode != "data"
-        and VM_COUNT_KEY not in usage.get(address, {})
-    ]
-    if not gateways:
-        return
-    machines = sum(_private_machines(r) for r in graph.resources.values() if r.mode != "data")
+def _nat_machines(targets: UsageTargets, usage: UsageMap, assumed: set[tuple[str, str]]) -> None:
+    gateways = [a for a in targets.gateways if VM_COUNT_KEY not in usage.get(a, {})]
     for address in gateways:
-        usage.setdefault(address, {})[VM_COUNT_KEY] = max(1.0, machines / len(gateways))
+        count = max(1.0, targets.machines / len(gateways))
+        usage.setdefault(address, {})[VM_COUNT_KEY] = count
         assumed.add((address, VM_COUNT_KEY))
 
 
-def _surplus_credits(graph: EstimateGraph, usage: UsageMap, assumed: set[tuple[str, str]]) -> None:
-    for address, resource in graph.resources.items():
-        if resource.type != "aws_instance" or resource.mode == "data":
-            continue
-        if CREDITS_KEY in usage.get(address, {}):
-            continue
-        if str(_attr(resource, "instance_type")).startswith(_BURSTABLE):
+def _surplus_credits(targets: UsageTargets, usage: UsageMap, assumed: set[tuple[str, str]]) -> None:
+    for address in targets.burstable:
+        if CREDITS_KEY not in usage.get(address, {}):
             usage.setdefault(address, {})[CREDITS_KEY] = 0.0
             assumed.add((address, CREDITS_KEY))
 
@@ -416,13 +448,8 @@ def _template_value(resource: Resource, name: str) -> object:
     return None
 
 
-def _viewer_shares(graph: EstimateGraph, usage: UsageMap, viewers: Mapping[str, float]) -> None:
-    for address, resource in graph.resources.items():
-        if resource.type not in EDGE_TYPES or resource.mode == "data":
-            continue
-        region = graph.region_of(address)
-        if region is None:
-            continue
+def _viewer_shares(targets: UsageTargets, usage: UsageMap, viewers: Mapping[str, float]) -> None:
+    for address, region in targets.edges:
         home = edge_geography(region)
         figures = usage.setdefault(address, {})
         shares: dict[str, float] = {HOME_SHARE_KEY: 0.0}

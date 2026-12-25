@@ -30,8 +30,9 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable
+from functools import lru_cache
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from pydantic import BaseModel, ValidationError
 
@@ -113,20 +114,30 @@ class Catalog:
         self._edges = _by_type(content.edges)
         self._links = _by_type(content.links)
         self._usage_maps = _by_type(content.usage_maps)
+        self._plans = _by_type(content.plans)
+        self._swaps: dict[str, list[SwapRule]] = {}
+        for swap in content.swaps:
+            for name in dict.fromkeys(swap.item.applies_to):
+                self._swaps.setdefault(name, []).append(swap.item)
         self._assumptions = {a.item.type: a.item for a in content.assumptions}
         self._free = frozenset(t for f in content.free for t in f.item.types)
         self._hidden = sorted(
             (_with_tables(h.item, shared.get(h.provider)) for h in content.hidden),
             key=lambda r: r.id,
         )
+        self._applying: dict[tuple[str, str, str | None], list[HiddenRule]] = {}
         self._hidden_by_provider: dict[str, list[HiddenRule]] = {}
         for rule in self._hidden:
             self._hidden_by_provider.setdefault(rule.provider, []).append(rule)
 
     @classmethod
     def load_builtin(cls) -> Catalog:
-        """Load the catalog shipped with the package."""
-        return cls.load_dir(BUILTIN_DIR)
+        """Return the catalog shipped with the package.
+
+        Its files do not change while the program runs, so they are read once; do not change
+        the content of the catalog returned.
+        """
+        return _builtin()
 
     @classmethod
     def load_dir(cls, path: Path) -> Catalog:
@@ -174,6 +185,25 @@ class Catalog:
             return list(self._hidden)
         return list(self._hidden_by_provider.get(provider, ()))
 
+    def hidden_rules_for(
+        self, provider: str, scope: Literal["resource", "flow"], type: str | None
+    ) -> list[HiddenRule]:
+        """Return the provider's rules of one scope that apply to ``type``, sorted by id.
+
+        ``type`` is the resource's type, or a flow's source type (``None`` from outside the
+        stack, which only rules for ``"*"`` cover).
+        """
+        key = (provider, scope, type)
+        found = self._applying.get(key)
+        if found is None:
+            found = [
+                rule
+                for rule in self._hidden_by_provider.get(provider, ())
+                if rule.scope == scope and ("*" in rule.applies_to or type in rule.applies_to)
+            ]
+            self._applying[key] = found
+        return found
+
     def edge_rules(self, type: str) -> list[EdgeRule]:
         """Return the edge rules declared for ``type``."""
         return list(self._edges.get(type, ()))
@@ -188,7 +218,7 @@ class Catalog:
 
     def swaps(self, type: str) -> list[SwapRule]:
         """Return the cheaper settings to offer for ``type``, in file order."""
-        return [s.item for s in self._content.swaps if type in s.item.applies_to]
+        return list(self._swaps.get(type, ()))
 
     def tables(self, provider: str) -> dict[str, dict[str, str | float]]:
         """Return the provider's shared lookup tables."""
@@ -201,7 +231,7 @@ class Catalog:
 
     def plans(self, type: str) -> list[FlatRatePlan]:
         """Return the flat-rate plans for ``type``, in file order."""
-        return [p.item for p in self._content.plans if p.item.type == type]
+        return list(self._plans.get(type, ()))
 
     def is_free(self, type: str) -> bool:
         """Whether ``type`` is listed as costing nothing by itself."""
@@ -254,6 +284,11 @@ class Catalog:
         return sorted(set(issues), key=lambda i: (i.path, i.message))
 
 
+@lru_cache(maxsize=1)
+def _builtin() -> Catalog:
+    return Catalog.load_dir(BUILTIN_DIR)
+
+
 def _provider(located: Located[FreeAllowance]) -> str:
     return located.provider
 
@@ -267,7 +302,7 @@ def _with_tables[M: (CostModel, HiddenRule)](
     return item.model_copy(update={"tables": {**shared, **item.tables}})
 
 
-def _by_type[T: (DefaultRule, ExpansionRule, EdgeRule, LinkRule, UsageMapping)](
+def _by_type[T: (DefaultRule, ExpansionRule, EdgeRule, LinkRule, UsageMapping, FlatRatePlan)](
     items: Iterable[Located[T]],
 ) -> dict[str, list[T]]:
     out: dict[str, list[T]] = defaultdict(list)

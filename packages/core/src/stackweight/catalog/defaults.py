@@ -20,13 +20,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Final
 
-from stackweight.catalog.activation import plain_value, resource_activation
+from stackweight.catalog.activation import placement_values, plain_attributes, plain_value
 from stackweight.catalog.filters import cached_expression
 from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import DefaultRule
 from stackweight.expr import ExpressionError
 from stackweight.models.resource import Resource
-from stackweight.models.values import AttrValue, Source, Unknown
+from stackweight.models.values import AttrValue, JSONValue, Source, Unknown
 
 __all__ = ["apply_defaults"]
 
@@ -50,16 +50,51 @@ def apply_defaults(resource: Resource, catalog: Catalog) -> Resource:
     by_attribute: dict[str, list[DefaultRule]] = {}
     for rule in rules:
         by_attribute.setdefault(rule.attribute, []).append(rule)
+    conditions = _Conditions(resource, attributes)
+    added = False
     for name, candidates in by_attribute.items():
         if not _absent(name, attributes):
             continue
-        current = resource.model_copy(update={"attributes": attributes})
-        value = _choose(name, candidates, current)
+        value = _choose(name, candidates, conditions)
         if value is not None:
             attributes[name] = value
-    if attributes == resource.attributes:
+            conditions.changed.add(name.split(".", 1)[0])
+            added = True
+    if not added:
         return resource
     return resource.model_copy(update={"attributes": attributes})
+
+
+class _Conditions:
+    """Evaluates conditions against a resource whose attributes are being filled in.
+
+    A condition sees the defaults added before it. The resource's plain values are worked out
+    again only when a condition reads an attribute that changed since they were.
+    """
+
+    def __init__(self, resource: Resource, attributes: Mapping[str, AttrValue]) -> None:
+        self._place = placement_values(resource)
+        self._attributes = attributes
+        self._activation: dict[str, object] | None = None
+        self.changed: set[str] = set()
+
+    def evaluate(self, source: str) -> JSONValue | Unknown:
+        """Evaluate a CEL condition.
+
+        Raises:
+            ExpressionError: When it does not compile or fails.
+        """
+        condition = cached_expression(source)
+        if self._activation is None or (self.changed and self._outdated(condition.references)):
+            self._activation = {"attrs": plain_attributes(self._attributes), **self._place}
+            self.changed.clear()
+        return condition.evaluate(self._activation)
+
+    def _outdated(self, references: frozenset[str]) -> bool:
+        return any(
+            ref == "attrs" or (ref.startswith("attrs.") and ref.split(".")[1] in self.changed)
+            for ref in references
+        )
 
 
 def _absent(name: str, attributes: Mapping[str, AttrValue]) -> bool:
@@ -97,11 +132,10 @@ def _lookup(value: object, path: list[str]) -> object:
     return value
 
 
-def _choose(name: str, rules: list[DefaultRule], resource: Resource) -> AttrValue | None:
-    activation = resource_activation(resource)
+def _choose(name: str, rules: list[DefaultRule], conditions: _Conditions) -> AttrValue | None:
     unknown: Unknown | None = None
     for rule in rules:
-        outcome = _condition(rule, activation)
+        outcome = _condition(rule, conditions)
         if isinstance(outcome, Unknown):
             unknown = outcome if unknown is None else unknown.merge(outcome)
         elif outcome:
@@ -112,11 +146,11 @@ def _choose(name: str, rules: list[DefaultRule], resource: Resource) -> AttrValu
     return AttrValue.unknown(reason)
 
 
-def _condition(rule: DefaultRule, activation: Mapping[str, object]) -> bool | Unknown:
+def _condition(rule: DefaultRule, conditions: _Conditions) -> bool | Unknown:
     if rule.when is None:
         return True
     try:
-        result = cached_expression(rule.when).evaluate(activation)
+        result = conditions.evaluate(rule.when)
     except ExpressionError as e:
         return Unknown.of(f"catalog condition {rule.when!r} failed: {e.message}")
     if isinstance(result, Unknown):
