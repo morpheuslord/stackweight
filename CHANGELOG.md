@@ -333,6 +333,7 @@ came before it are summed up in its entry.
   instance log open, and what a signed-in terminal did carries its person's name.
 - History rows for changed settings name who changed them, a load pushed in a build names its key,
   and discounts and credits are called that instead of `adjustment.aws`.
+- After editing a scan's files, Compare opens the new scan against the one that was edited.
 
 ### Security
 

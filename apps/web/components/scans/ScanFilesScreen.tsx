@@ -215,7 +215,7 @@ function FilesEditor({
         <div className="mt-4 flex flex-wrap gap-2">
           <Link
             className="btn primary no-underline"
-            href={`${base}/compare?to=${String(created.number)}`}
+            href={`${base}/compare?from=${String(scan.number)}&to=${String(created.number)}`}
           >
             Compare with {scan.label}
           </Link>
