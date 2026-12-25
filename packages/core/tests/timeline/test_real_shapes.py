@@ -1,8 +1,8 @@
 """The load model against a simulator for the shapes systems take in real life.
 
 :mod:`support.shapes` and :mod:`support.spikes` draw the systems, :mod:`support.shape_simulator`
-plays them. ``tools/realism/simulated.py`` does the same for hundreds of each and gave the table
-on the accuracy page; the tolerances here leave room for a few systems and short runs.
+plays them. ``tools/realism/simulated.py`` does the same for hundreds of each and prints a
+table; the tolerances here leave room for a few systems and short runs.
 """
 
 from __future__ import annotations
@@ -37,6 +37,14 @@ def test_a_shape_answers_as_fast_and_breaks_where_it_was_played(kind: str, avera
     assert statistics.median(abs(t[0]) for c in found for t in c.times) <= average
     assert statistics.median(abs(c.breaks or 0.0) for c in found) <= 0.05
     assert sum(bool(c.first) for c in found) >= len(found) - 1, "the first limit is named right"
+
+
+@pytest.mark.parametrize("seed", [52, 74, 168, 295])
+def test_connections_let_only_so_many_requests_wait_for_the_database(seed: int) -> None:
+    """Few connections, and a database with about as many CPUs, below the limit of both."""
+    found = compare(counted("pool", seed, 20_000))
+    assert abs(found.times[0][0]) <= 0.2
+    assert abs(found.breaks or 0.0) <= 0.05
 
 
 def test_a_rate_limit_and_retries_fail_the_same_share() -> None:

@@ -1041,15 +1041,65 @@ class System:
                 continue
             if led:
                 busiest = max(
-                    behind[s][0] / (1 - behind[s][1]) / self.model.stations[s].servers for s in led
+                    behind[s][0] / (1 - behind[s][1]) / self._servers(self.model.stations[s])
+                    for s in led
                 )
-                if busiest >= held / pool.servers:
+                # Every instance has connections of its own to a service they share. With as many
+                # connections as servers the queue is at the connections.
+                if busiest > 1.01 * held / (pool.servers * self.ready[p]):
                     continue
+                queued = min(queued, self._let_in(index, here, led, behind, held, total))
                 moved += queued
             for s in led:
                 del behind[s]
             behind[index] = (held + queued, 0.0)
         return moved
+
+    def _servers(self, station: Station) -> int:
+        """Return the servers of all copies of a station."""
+        return max(
+            1, round(station.servers * (self.ready[station.pool] if station.per_instance else 1))
+        )
+
+    def _let_in(
+        self,
+        index: int,
+        here: Sequence[int],
+        led: Sequence[int],
+        behind: dict[int, tuple[float, float]],
+        held: float,
+        arriving: float,
+    ) -> float:
+        """Return the time in the queues of services that only a few connections lead to.
+
+        There are never more requests at them than connections: with 3 of them nothing waits
+        for a database with 4 CPUs.
+        """
+        stations = [(self._servers(self.model.stations[s]), behind[s][0] / 1000) for s in led]
+        elsewhere = max(held - sum(behind[s][0] for s in led), 0.0)
+        pool = self.model.stations[index]
+        customers = max(1, round(pool.servers * self.ready[pool.pool]))
+        inside = Workers.of(
+            customers, stations, elsewhere / 1000, loads=[behind[s][1] for s in led]
+        )
+        rate = min(arriving, inside.full_rate * 0.999)
+        _, within, _ = inside.at(rate / inside.full_rate)
+        queued = max(within / rate * 1000 - elsewhere - sum(behind[s][0] for s in led), 0.0)
+        needs = sum(
+            own * erlang_c(n, min(self.use[s], 0.99)) / n
+            for (n, own), s in zip(stations, led, strict=True)
+        )
+        for (n, own), s in zip(stations, led, strict=True):
+            station = self.model.stations[s]
+            if needs <= 0 or any(a not in here for a in station.work):
+                continue
+            each = station.visits.values()
+            visits = max(sum(each) / len(each), 1e-9) if each else 1.0
+            share = own * erlang_c(n, min(self.use[s], 0.99)) / n / needs
+            wait = queued * share / visits
+            count = self.ready[station.pool] if station.per_instance else 1.0
+            self.bounded[s] = (wait, wait / max(own * 1000, 1e-9), customers / count)
+        return queued
 
     def _pool_inside(self, index: int, station: Station, flow: Sequence[float]) -> None:
         """Say how full a connection pool behind workers is; its queue is found with theirs."""

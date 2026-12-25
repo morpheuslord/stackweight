@@ -10,7 +10,7 @@ The range has two parts:
   deviation of about ``2 / ((1 - p) * sqrt(n))`` for random arrivals and work (Whitt, 1989,
   "Planning queueing simulations"), more for uneven work;
 - the model: how far it was off against simulated systems this busy
-  (docs/reference/accuracy.md).
+  (``tools/realism/simulated.py``).
 
 Eight of ten measurements of ten minutes should fall inside it, on a machine that does nothing
 else. It does not cover what the definition gets wrong: work that takes 5% longer than it says

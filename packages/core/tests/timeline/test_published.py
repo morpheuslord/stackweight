@@ -1,7 +1,7 @@
 """The load model against load tests that others published.
 
-The differences are part of the accuracy page. These tests keep the page true: a change of the
-model that moves one, for better or worse, has to be written there too.
+The differences are written down with each case. A change of the model that moves one, for better
+or worse, has to say so there.
 """
 
 from __future__ import annotations

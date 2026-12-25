@@ -3,7 +3,7 @@
 Two sources give enough to repeat them: Rolia, Casale, Krishnamurthy, Dawson and Kraft,
 "Predictive modelling of SAP ERP applications: challenges and solutions" (ValueTools 2009),
 tables 1 and 2, and NGINX's own test of its web server by number of CPUs. What a page does not
-say is assumed here, and the accuracy page lists it.
+say is assumed here, where the case is described.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ class ErpPoint:
         demand_ms: CPU time of a dialog step, an update, a second update and the database's part.
         done: Dialog steps, updates and second updates in the run.
         lasted_s: Length of the run.
-        off: How far the model is off, as the accuracy page states.
+        off: How far the model is off, when this was last looked at.
     """
 
     processes: int

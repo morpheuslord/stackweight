@@ -43,11 +43,40 @@ average wait        W = C * S / (c * (1 - p)) * (Ca² + Cs²) / 2
 the gaps between arrivals and `Cs` that of the work. With `Ca = Cs = 1` this is the M/M/c queue;
 the last factor is Allen and Cunneen's approximation, exact for one server with random
 arrivals. `Ca` is `clients.arrivals`, `Cs` is `variability`, both 1 unless you say otherwise.
+Requests that wait do so for a time whose own spread follows Whitt's formula (1993):
+`2p - 1 + 4 (1 - p) (1 + 2 Cs²) / (3 (1 + Cs²))`.
 
 CPU time is shared: the operating system gives every running request a turn. A request is then
-slowed in proportion to its own work, and the average is that of M/M/c whatever the spread. Its
-variance is `(2 + C) / (2 - C)` times that of work done in order. `order: in_order` changes a
-group to first come, first served, which fits a program with one event loop.
+slowed in proportion to its own work, and the average is that of M/M/c whatever the spread. How
+much its time varies depends on its size. A short request sees the crowd it arrives in and
+nothing else; a long one sees the crowd change and pays close to the average. So the requests
+are split into six sizes, and each gets the average and the variance of its delay: the result of
+Coffman, Muntz and Trotter (1970) for one CPU, carried over to several and to other spreads.
+`order: in_order` changes a group to first come, first served, which fits a program with one
+event loop.
+
+### A CPU limit
+
+A container with a limit of half a CPU is not half as fast. Linux lets it run at full speed, on as
+many CPUs as it has threads, until it has used 50 ms of CPU time within
+[100 ms](https://docs.kernel.org/6.16/scheduler/sched-bwc.html), and stops it until the next 100 ms
+begin. At a low load a request is not slowed at all; a burst stops dead. This applies to pods with
+a CPU limit and to ECS tasks with a CPU size. What one period cannot do is carried to the next
+(Lindley's recursion); Spitzer's identity (1956) gives the chance and the average of what is
+carried, and from that follow how many requests stand still and for how long.
+
+It takes for granted that requests run in parallel, on threads or processes. A program with one
+event loop can't use more than one CPU at a time: set `order: in_order` for it.
+
+### One queue after another
+
+Requests don't leave a busy queue at random moments. Behind steady work they come out evenly,
+behind uneven work in bunches, and the next queue feels it. How much depends on how far back that
+queue remembers: the busier it is, the more the arrivals of the first queue count again. The two
+are mixed as in Whitt and You's
+[limit for the departures of a queue](https://pubsonline.informs.org/doi/pdf/10.1287/stsy.2018.0011)
+(2018), with the time that counts fitted to simulated queues in a row. Streams that meet, and a
+stream that is split over several machines, follow Whitt's Queueing Network Analyzer (1983).
 
 ## Requests at once
 
@@ -59,11 +88,31 @@ every `k`. The queue outside is a birth and death process with those rates. When
 behind the pool is busy, its queue is part of the same network, because it can never hold more
 requests than the pool lets through.
 
+Three things are added to the textbook network:
+
+- **Uneven work in order.** With few requests inside, a run of short pieces empties the queue at
+  the CPU, and it idles while everybody waits elsewhere. The CPU's time is replaced by phases with
+  the same moments (Tijms, 1994; Whitt, 1982) and the chain is solved exactly.
+- **The other instances.** They have requests at the same database, but never more than they let
+  in. Their average number is worked out for the whole group and takes its part of the database.
+- **Work of others.** What other groups ask of the same CPU or database slows it by the exact
+  factor for a shared station with several kinds of requests (Baskett, Chandy, Muntz and Palacios,
+  1975).
+
+Instances that take their work from a queue serve one line together, because whoever is free takes
+the next message. Requests that a balancer hands out wait at the instance they were given to.
+
+A limit on requests at once is the first to be full when its places run out with the queues there
+are, more than 3% before anything the requests wait for is full itself. Otherwise that thing is
+what fills the places, and it is named.
+
 A connection pool (`connections`) works the same way in one step: a request holds a connection
-for the query and for the queueing inside the database.
-Behind a limit on requests at once, the pool's queue
-is part of the same network: it is never longer than the requests the instance has let in. When
-several instances fill one database, each gets its share of what the database can do.
+for the query and for the queueing inside the database. There is one queue, not two: when all
+instances together have fewer connections than the database could work on at once, requests wait for
+a connection and hardly any wait inside the database; when they have more, it is the other way
+round. Behind a limit on requests at once, the pool's queue is part of the same network: it is never
+longer than the requests the instance has let in. When several instances fill one database, each
+gets its share of what the database can do.
 
 ## Response times
 
@@ -74,10 +123,26 @@ take the slowest of the group. A part with a `share` counts for that part of the
 Percentiles do not add up, so the whole distribution is combined: each part has a known Laplace
 transform, their product is inverted numerically (Abate and Whitt's Euler method), and the
 median, 95th and 99th percentile are read from the result. In a simulation, where this would be
-done at every step, a gamma distribution with the same average and variance is used instead.
+done at every step, a gamma distribution with the same average and variance is used instead, moved
+a third of the way to a lognormal one where times vary more than an exponential one does.
 
 `LoadResult.latency` holds these figures at average and at peak load. A limit over 100% has no
 steady state: the times are `null` and `limited_by` names the limit.
+
+### A range near the limit
+
+Close to full, a queue lives from chance. Two measurements of the same system at 95% can differ by
+half. Where something on an action's way is more than 85% busy, the result therefore says
+`certain: false` and gives a low and a high end as well. Eight of ten measurements of ten minutes
+should fall between them. The width has two parts, both for the time spent queueing:
+
+- chance: a relative standard deviation of `2 sqrt((Ca² + Cs²) / 2) / ((1 - p) sqrt(n))` for `n`
+  requests at one instance (Whitt, 1989, "Planning queueing simulations");
+- the model's own error against simulated systems this busy: 8%, or 20% while a backlog grows.
+
+It was checked on 60 random systems at 85% to 96% busy: 86% of the averages and 83% of the 95th
+percentiles of single runs were inside. The range does not cover what the definition gets wrong:
+work that takes 5% longer than you said moves the figure more than chance does.
 
 ## Work handed over
 
@@ -125,6 +190,10 @@ per step. Each step:
    exactly what is not served.
 5. Autoscalers read their metrics and decide.
 
+When the run is over, each backlog is followed once more. A message that arrives now is served
+after those before it, and by then there may be more workers: it waits until as many have left as
+had come. On a shared CPU a request ends when the parts of it done at each moment add up to one.
+
 Profiles that repeat are run through once before anything is recorded, so a day starts in the
 state a day ends in. Others start after hours at their opening level.
 
@@ -142,8 +211,8 @@ comes too late, and the overload lasts long after the load is back to normal.
 
 ### Autoscaling
 
-A rule reads the average metric once per period, sees it `delay` seconds later, and acts after
-`points_out` readings over the target. New instances serve `ready_after` seconds after their
+A rule reads the average metric once per period (the length of a queue at that moment), sees it
+`delay` seconds later, and acts after `points_out` readings over the target. New instances serve `ready_after` seconds after their
 launch and are paid for from the launch. For target tracking the wanted count is
 `instances * metric / target`, rounded up. A CPU cannot be more than 100% busy, so with a target of 50% one
 decision at most doubles a group, however large the load is. That is why spikes outrun it.
@@ -157,7 +226,7 @@ decision at most doubles a group, however large the load is. That is why spikes 
 | Machines behind other containers | `runtime.hosts` | A pod or task with no room waits for a new machine |
 | Managed instance group | Autoscaler | CPU target, initialization period, 10 minutes before removing |
 | Scale set, App Service plan | Autoscale setting | Rules on a time window, cooldown |
-| Lambda | Reserved concurrency | 1,000 more environments per 10 s; 1,000 at once per account; pollers of a queue grow by 300 a minute |
+| Lambda | Reserved concurrency | 1,000 more environments per 10 s; 1,000 at once per account; pollers of a queue grow by 300 a minute. Close to the limit some requests are refused by chance (Erlang's loss formula), which matters for small limits |
 | Cloud Run, Azure Functions | Most and fewest instances, concurrency | Follows the requests in progress; idle instances stay for a while |
 | Aurora Serverless | Least and most ACUs | Capacity takes about 2.5 minutes to double |
 | DynamoDB | Provisioned, with or without auto scaling, or on-demand | 5 minutes of unused capacity saved; auto scaling after 2 minutes; on-demand serves twice its last peak at once |
@@ -186,7 +255,11 @@ does not.
 ### Caches and events
 
 `cold_cache` empties the caches: every relation's `miss_ratio` and every step with `on_miss`
-rises to 100% and falls back exponentially, with 95% of the hits back after `warms_in`. `events`
+rises to 100% and falls back, with 95% of the hits back after `warms_in`. The keys asked for most
+are back within seconds and the rare ones take the rest of the time, so the misses fall with the
+square root of the time: `exp(-3 sqrt(t / warms_in))`. That fits keys whose popularity follows
+Zipf's law with an exponent near 0.8. The steps with `on_miss` are then taken by more requests, with
+all that follows for connections and response times. `events`
 take a share of a resource's capacity away or make it slower for a while.
 
 ## What breaks first, and what would hold
@@ -229,6 +302,8 @@ a one-off event, if they stay all month. It is `null` when it is not known.
 | `parts` | `name`, `work_ms`, `queue_ms`, `share`, in order; they add up to the average |
 | `limited_by` | The limits over 100% |
 | `complete` | `false` when the definition does not say how long the action waits for others |
+| `certain` | `false` when something on its way is more than 85% busy; see [the range](#a-range-near-the-limit) |
+| `mean_low_ms`, `mean_high_ms`, `p95_low_ms`, `p95_high_ms` | The range then, else `null` |
 
 `limits`, the first to be full on top:
 
@@ -251,7 +326,7 @@ averaged and everything else keeps its worst step.
 | `summary` | `requests`, `failed`, `error_rate`, `worst_p95_ms`, `worst_action`, `first_problem` (a sentence or `null`), `holds` |
 | `events[]` | `label`, `at_s`, `lasts_s`, `addresses`, `capacity`, `slower`: bands to draw on a chart |
 | `times_s` | Start of each point |
-| `actions[]` | `action`, `external`, and series `offered_per_s`, `attempts_per_s`, `served_per_s`, `error_rate`, `mean_ms`, `p50_ms`, `p95_ms`, `p99_ms` |
+| `actions[]` | `action`, `external`, and series `offered_per_s`, `attempts_per_s`, `served_per_s`, `error_rate`, `mean_ms`, `p50_ms`, `p95_ms`, `p99_ms`, and where the action comes close to a limit `p95_low_ms`, `p95_high_ms` (else `null`) |
 | `limits[]` | `address`, `limit`, `label`, and series `use`, `lost`, and where they apply `credits` (share left) and `capacity`; the fullest first, those under 5% left out |
 | `pools[]` | `address`, `scales_by`, series `serving`, `paid`, and where they apply `hosts`, `in_use`, `waiting`, `oldest_s`, `cold_share`; `changes[]` as `[time, before, after, metric]` |
 | `findings[]` | `kind`, `severity` (`breaks`, `slows`, `costs`, `risk`), `at_s`, `lasts_s`, `address`, `limit`, `label`, `message`, `worst`, `unit`, `actions`, `caused_by` (index in this list), `fixes[]` |

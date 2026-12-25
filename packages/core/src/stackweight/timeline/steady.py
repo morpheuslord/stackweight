@@ -307,6 +307,7 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
     """
     low, high = average.system, peak.system
     most = _most_instances(model)
+    connections = [math.inf] * len(model.pools)
     out: list[LimitUse] = []
     for s, station in enumerate(model.stations):
         pool = model.pools[station.pool]
@@ -333,6 +334,7 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
             if pool.workers is None:
                 until = _taken_until(model, low, set(low.model.stations[s].work), until,
                                      grown / max(low.use[s], 1e-12))  # fmt: skip
+            connections[station.pool] = min(connections[station.pool], until)
         count = pool.instances if station.per_instance else 1.0
         out.append(
             LimitUse(
@@ -364,6 +366,9 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
         if not function:
             here = {i for i, a in enumerate(model.actions) if a.handler == p}
             until = _taken_until(model, low, here, until, grown / low.worker_use[p])
+            if until > _FILLED * connections[p]:
+                # Requests that wait for a connection are what takes the places.
+                until = max(until, connections[p])
         out.append(
             LimitUse(
                 address=pool.label,
@@ -378,5 +383,15 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
                 account_wide=function,
             )
         )
-    out.sort(key=lambda u: (u.holds_until is None, u.holds_until or 0.0, u.address, u.limit))
+    # At the same load, what fills the places comes before the places.
+    last = {"pool_connections": 1, "concurrency": 2}
+    out.sort(
+        key=lambda u: (
+            u.holds_until is None,
+            u.holds_until or 0.0,
+            last.get(u.limit, 0),
+            u.address,
+            u.limit,
+        )
+    )
     return out

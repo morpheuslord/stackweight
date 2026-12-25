@@ -36,6 +36,7 @@ _OVER: Final = 1.35
 _HOLDS_BACK: Final = ("pool", "workers", "functions", "limited")
 """Shapes that refuse or queue what is too much, so an overload shows what they can do."""
 _BUCKET: Final = 30
+_IS_FULL: Final = 0.97
 _FAILS: Final = 0.001
 """More than one request in a thousand fails: the system did not hold."""
 
@@ -97,9 +98,14 @@ def _broken(kind: str, data: dict[str, Any]) -> tuple[float, str]:
     """Return the most a system carried and the limit that was full."""
     throughput, use, _ = data["over"]
     if kind in _HOLDS_BACK:
-        inner = {name: used for name, used in use.items() if name != "workers"} or use
-        first = max(inner, key=lambda name: inner[name])
-        return throughput, first if use[first] > 0.97 or "workers" not in use else "workers"
+        # A full CPU or database fills the connections and the workers before it with requests
+        # that wait, never the other way round. So what is full furthest behind is the cause.
+        inner = {name: used for name, used in use.items() if name not in ("workers", "pool")}
+        for names in (inner, {"pool"} & set(use)):
+            first = max(names, key=lambda name: use[name], default="")
+            if first and use[first] > _IS_FULL:
+                return throughput, first
+        return throughput, "workers" if "workers" in use else max(use, key=lambda n: use[n])
     # Nothing holds requests back here, so the limit used most is full when the load has grown
     # by what it has left.
     used = {name: statistics.mean(r[1][name] for r in data["runs"]) for name in use}
