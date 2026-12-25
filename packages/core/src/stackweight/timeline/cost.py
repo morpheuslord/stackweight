@@ -20,6 +20,7 @@ from decimal import Decimal
 from typing import Final
 
 from stackweight.estimate.automatic import RUNNING_SHARES, running_shares
+from stackweight.estimate.commitments import HOUR_UNITS
 from stackweight.estimate.model import LineItem, UsageMap
 from stackweight.graph.build import StackGraph
 from stackweight.kubernetes.fitting import CLUSTER_FEES
@@ -32,7 +33,7 @@ from stackweight.timeline.model import LoadModel, Pool, Station
 from stackweight.timeline.result import CostSeries
 from stackweight.timeline.simulate import Run
 
-__all__ = ["HOURS_PER_MONTH", "Averages", "averages_of", "cost_series", "with_counts"]
+__all__ = ["HOURS_PER_MONTH", "Averages", "averages_of", "cost_series", "monthly_of", "with_counts"]
 
 HOURS_PER_MONTH: Final = 730
 _HOUR: Final = 3600.0
@@ -276,6 +277,18 @@ def merged_usage(usage: UsageMap, averages: Averages) -> UsageMap:
     return out
 
 
+def _per_instance(item: LineItem) -> bool:
+    """Whether every instance pays ``item`` again: its hours and disks, not the traffic.
+
+    Data sent, logs and other figures of the whole load stay the same when more instances
+    share it.
+    """
+    if item.category == "usage" or item.flow is not None:
+        return False
+    read = any(key.startswith("usage.") for key in item.input_sources)
+    return not read or item.unit.lower() in HOUR_UNITS
+
+
 def monthly_of(items: Sequence[LineItem], averages: Averages) -> dict[int, Decimal]:
     """Return each priced item's monthly cost at the average size of its group, by position."""
     out: dict[int, Decimal] = {}
@@ -283,7 +296,7 @@ def monthly_of(items: Sequence[LineItem], averages: Averages) -> dict[int, Decim
         if item.monthly_usd is None:
             continue
         ratio = averages.ratios.get(item.address)
-        scaled = ratio is not None and item.category != "usage"
+        scaled = ratio is not None and _per_instance(item)
         out[n] = item.monthly_usd * Decimal(repr(ratio)) if scaled else item.monthly_usd
     return out
 
@@ -310,12 +323,12 @@ def cost_series(
     for n, usd in monthly.items():
         item = items[n]
         if (item.address in averages.paid and item.component_id not in CLUSTER_FEES) and (
-            item.category != "usage"
+            _per_instance(item)
             or "acu" in item.unit.lower()
             or item.component_id == "serverless_capacity"
         ):
             by_count[item.address] = by_count.get(item.address, Decimal(0)) + usd
-        elif item.category == "usage" or item.flow is not None:
+        elif not _per_instance(item):
             by_load += usd
         else:
             flat += usd

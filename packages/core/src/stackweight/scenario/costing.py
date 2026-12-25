@@ -19,7 +19,14 @@ from stackweight.load.routing import Router
 from stackweight.load.trace import TraceStore
 from stackweight.load.upsize import ClassSuggestion
 from stackweight.scenario.model import Scenario
-from stackweight.timeline.cost import Averages, averages_of, cost_series, merged_usage, with_counts
+from stackweight.timeline.cost import (
+    Averages,
+    averages_of,
+    cost_series,
+    merged_usage,
+    monthly_of,
+    with_counts,
+)
 from stackweight.timeline.model import LoadModel
 from stackweight.timeline.play import CapacityCost, hourly_shape
 from stackweight.timeline.profiles import Curve
@@ -111,10 +118,8 @@ class RunCosting:
 
     def _total(self, estimate: Estimate, averages: Averages) -> Decimal:
         total = estimate.totals.total_usd
-        for item in estimate.line_items:
-            ratio = averages.ratios.get(item.address)
-            if ratio is not None and item.monthly_usd is not None and item.category != "usage":
-                total += item.monthly_usd * (Decimal(repr(ratio)) - 1)
+        for n, usd in monthly_of(estimate.line_items, averages).items():
+            total += usd - (estimate.line_items[n].monthly_usd or Decimal(0))
         return total
 
     def series(self, model: LoadModel, run: Run, curve: Curve) -> CostSeries | None:
