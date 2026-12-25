@@ -79,7 +79,8 @@ export function providerOfAddress(address: string): ProviderName | null {
     return name in PLATFORMS ? (name as ProviderName) : null;
   }
   if (address.startsWith("service.")) return "outside";
-  for (const part of address.split(".")) {
+  // The place of a root comes before a colon: "infra/network.yaml:aws_vpc.Main".
+  for (const part of address.split(/[.:]/)) {
     const found = providerOfType(part);
     if (found) return found;
   }
