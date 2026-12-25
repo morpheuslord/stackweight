@@ -29,7 +29,7 @@ from stackweight.history.definition_diff import (
     yaml_changes,
 )
 from stackweight.history.describe import Writer, own_addresses
-from stackweight.history.edits import Both, Edit, attribute_changes, dependencies, find_edits
+from stackweight.history.edits import Both, Edit, dependencies, find_edits
 from stackweight.history.life import resource_history
 from stackweight.history.measure import (
     Meter,
@@ -512,6 +512,7 @@ class _Explainer:
         back = {b: a for a, b in self.both.names.items()}
         edited = {a: e for leg in self.legs for e in leg.edits for a in e.addresses}
         moved = moves_between(first, last)
+        catalog = self.new.evaluator.catalog
         out: list[ResourceChange] = []
         for address in sorted(self.both.addresses | moved.keys()):
             old = self.both.before.resources.get(address)
@@ -533,7 +534,7 @@ class _Explainer:
             settings: list[AttributeChange] = []
             if edit is not None and old is not None and new is not None:
                 many = len(edit.addresses) > 1 and address not in self.both.crossed
-                settings = attribute_changes(old, new) if many else edit.attributes
+                settings = self.both.changes(address, catalog) if many else edit.attributes
             out.append(
                 ResourceChange(
                     address=address,
