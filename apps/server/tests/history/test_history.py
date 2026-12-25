@@ -60,6 +60,57 @@ async def test_a_price_pull_that_moves_the_newest_scan_is_an_event(repo: Repo) -
     assert [r["kind"] for r in (await repo.get("history?events=false"))["rows"]] == ["scan"] * 2
 
 
+async def _pull(repo: Repo, **hourly: str) -> None:
+    changed = {k.replace("_", "."): v for k, v in hourly.items()}
+    set_prices(repo.app, {**HOURLY, **changed})
+    services(repo.app).jobs.reprice_baselines("aws", delay_ms=None)
+    await run_jobs(repo.app)
+
+
+async def test_the_rows_of_the_history_add_up(repo: Repo) -> None:
+    """A price pull has a row of its own, so the next scan doesn't count it again."""
+    await repo.commit(code(server()))
+    await _pull(repo, t3_micro="0.05")
+    await repo.commit(code(server(), server("web")))
+    page = await repo.get("history")
+    assert [r["kind"] for r in page["rows"]] == ["scan", "prices", "scan"]
+    assert [r["delta_usd"] and Decimal(r["delta_usd"]) for r in page["rows"]] == [
+        Decimal("36.5"),
+        Decimal("29.2"),
+        None,
+    ]
+    assert "web" in page["rows"][0]["headline"]
+    assert "cheaper" not in page["rows"][0]["headline"]
+    # Without the rows in between, a scan is measured against the scan before it.
+    (newest, _) = (await repo.get("history?events=false"))["rows"]
+    assert Decimal(newest["delta_usd"]) == Decimal("65.7")
+
+
+async def test_the_life_of_a_resource_has_the_prices_that_moved_it(repo: Repo) -> None:
+    await repo.commit(code(server()))
+    await _pull(repo, t3_small="0.5")  # another size: nothing to say here
+    await _pull(repo, t3_micro="0.05")
+    await repo.commit(code(server(), server("web")))
+    life = await repo.get("resources/history?address=aws_instance.api")
+    assert [(v["kind"], v["number"], v["status"], v["title"]) for v in life] == [
+        ("scan", 1, "added", "api added"),
+        ("prices", None, "follows", "AWS prices pulled"),
+        ("scan", 2, "same", "Not changed"),
+    ]
+    assert [Decimal(v["usd"]) for v in life] == [Decimal("7.3"), Decimal("36.5"), Decimal("36.5")]
+
+
+async def test_a_resource_keeps_its_past_when_a_deployment_joins(repo: Repo) -> None:
+    """With a second folder every address gets its folder in front."""
+    await repo.commit(repo.folders(infra=code(server())))
+    await repo.commit(repo.folders(infra=code(server()), extra=code(server("web"))))
+    life = await repo.get("resources/history?address=infra:aws_instance.api")
+    assert [(v["number"], v["status"], v["title"]) for v in life] == [
+        (1, "added", "api added"),
+        (2, "same", "Not changed"),
+    ]
+
+
 async def test_a_price_pull_that_moves_nothing_is_no_event(repo: Repo) -> None:
     await repo.commit(code(server()))
     set_prices(repo.app, {**HOURLY, "t3.small": "0.5"})

@@ -61,9 +61,9 @@ export function stairs(scene: LoadScene): Stair[] {
   });
 }
 
-/** Whether a limit belongs to a resource; `x[*]` stands for every instance of `x`. */
+/** Whether a limit belongs to a resource; `x` and `x[*]` stand for every instance of `x`. */
 export function covers(limit: string, address: string): boolean {
-  return limit === address || (limit.endsWith("[*]") && address.startsWith(limit.slice(0, -2)));
+  return limit === address || address.startsWith(`${limit.replace(/\[\*\]$/, "")}[`);
 }
 
 /** The fullest limit of one resource. */

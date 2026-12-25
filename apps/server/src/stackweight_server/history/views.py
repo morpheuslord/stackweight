@@ -202,7 +202,8 @@ class DeploymentOut(BaseModel):
     """The scan it was carried over from, because it could not be read."""
     resources: int
     total_usd: Decimal | None
-    """Its share of the monthly total (a copy's own total); null before the first estimate."""
+    """Its share of the monthly total, without the data it sends to another cloud, which is
+    under ``crossings`` (for a copy, its own total); null before the first estimate."""
     uses: list[DeploymentUse]
 
 
@@ -254,6 +255,9 @@ class DeploymentsOut(BaseModel):
     deployments: list[DeploymentOut]
     overlaps: list[OverlapOut]
     crossings: list[CloudCrossing]
+    shared_usd: Decimal | None
+    """What belongs to no single deployment: free allowances (negative) and charges for the
+    whole account. With the live deployments and the crossings it adds up to ``total_usd``."""
     total_usd: Decimal | None
     """The live system: copies left out, overlaps counted once."""
 

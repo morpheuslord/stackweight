@@ -2,6 +2,7 @@
 
 import {
   ArrowLeftRight,
+  Sigma,
   ChevronDown,
   ChevronUp,
   Copy,
@@ -109,10 +110,13 @@ export function DeploymentsScreen({ org, slug }: { org: string; slug: string }) 
                     save={canSet ? change : null}
                     busy={save.isPending}
                     linked={i > 0}
-                    links={i < live.length - 1 || s.crossings.length > 0}
+                    links={i < live.length - 1 || s.crossings.length > 0 || hasShared(s)}
                   />
                 ))}
-                {s.crossings.length ? <Between crossings={s.crossings} /> : null}
+                {s.crossings.length ? (
+                  <Between crossings={s.crossings} links={hasShared(s)} />
+                ) : null}
+                {hasShared(s) ? <Shared usd={s.shared_usd ?? 0} /> : null}
               </ol>
             </section>
             {copies.length ? (
@@ -441,11 +445,41 @@ export function crossingWords(crossings: Crossing[]): string[] {
   });
 }
 
-function Between({ crossings }: { crossings: Crossing[] }) {
+/** Under half a cent there is nothing to say. */
+const hasShared = (s: SystemView): boolean => Math.abs(s.shared_usd ?? 0) >= 0.005;
+
+/** What no single deployment pays for or saves, so that the rows add up to the total. */
+function Shared({ usd }: { usd: number }) {
+  return (
+    <li className="hx-dep linked">
+      <span className="hx-ord dashed" aria-hidden>
+        <Sigma size={13} />
+      </span>
+      <div className="min-w-0">
+        <div className="hd">
+          <b className="font-semibold">Shared by all of them</b>
+        </div>
+        <p className="hx-sub mt-1">
+          {usd < 0
+            ? "What the clouds give for free, counted once for the whole account."
+            : "Charges for the whole account."}
+        </p>
+      </div>
+      <div className="uses" />
+      <div className="hx-figure">
+        <b>{dollars(usd)}</b>
+        <span className="text-caption text-ink-3">a month</span>
+      </div>
+      <span className="acts" />
+    </li>
+  );
+}
+
+function Between({ crossings, links }: { crossings: Crossing[]; links: boolean }) {
   const missing = crossings.some((c) => c.usd === null);
   const usd = crossings.reduce((a, c) => a + (c.usd ?? 0), 0);
   return (
-    <li className="hx-dep linked">
+    <li className={cn("hx-dep linked", links && "links")}>
       <span className="hx-ord dashed" aria-hidden>
         <ArrowLeftRight size={13} />
       </span>

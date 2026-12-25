@@ -169,7 +169,8 @@ export function toScan(s: ScanOut, number: number = s.number): ScanSummary {
     status: s.status,
     stack_kind: stackKind(s.stack_kind),
     resource_count: s.stats.resources ?? null,
-    monthly: num(summary?.monthly_usd),
+    // Where no estimate comes along, such as for a branch: as it was worked out for the scan.
+    monthly: num(summary ? summary.monthly_usd : (s.total_usd ?? null)),
     unpriced: summary?.unpriced ?? 0,
     coverage: summary?.coverage_score ?? null,
     first_bottleneck: top

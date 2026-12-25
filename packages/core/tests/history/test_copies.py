@@ -15,6 +15,7 @@ from stackweight.history.copies import copy_names, evaluate_copies
 from stackweight.history.explain import Version, explain
 from stackweight.history.flow import flow
 from stackweight.history.system import SystemSettings, arrange
+from stackweight.history.traffic import traffic_between
 from stackweight.load.definitions import CompiledDefinitions, compile_definitions
 from stackweight.load.rename import rename_targets
 from stackweight.models.parsed_stack import ParsedStack
@@ -156,6 +157,33 @@ def test_a_deployment_added_beside_a_single_one_takes_none_of_its_load(
     )
     assert not [s.title for s in change.steps if s.kind == "follow" and abs(s.usd or 0) >= 1]
     assert {s.label for s in change.steps if s.kind == "add"} >= {"api-1 in staging"}
+
+
+def test_the_day_is_told_as_a_share_of_the_peak(evaluator: Evaluator, system: ParsedStack) -> None:
+    text = (PHOTO_SHOP / "load.yaml").read_text(encoding="utf-8")
+    hours = [0.25] * 8 + [1.0] * 8 + [1.75] * 8
+    for added, day in ((f"\ntime_profile: {hours}\n", [h / 3 for h in hours]), ("", [])):
+        side = Version(system, compile_definitions(text + added), BASELINE, evaluator)
+        (scene,) = explain(side, side).scenes
+        assert scene.day == pytest.approx(day)  # the file says that the peak is three times
+
+
+def test_traffic_is_counted_at_the_peak_between_the_real_parts(
+    evaluator: Evaluator, system: ParsedStack, load: CompiledDefinitions
+) -> None:
+    result = evaluator.evaluate(system, BASELINE, load, with_sweep=False).load
+    found = {(t.source, t.target): t for t in traffic_between(None, result)}
+    api, db = "infra:aws_instance.api[0]", "infra:aws_db_instance.primary"
+    # 62 calls a day for each of 200,000 users, three times as many at the peak, on two servers;
+    # each makes one call to the database.
+    assert found[api, db].after_per_s == pytest.approx(200_000 * 62 / 86_400 * 3 / 2)
+    assert found[api, db].before_per_s is None
+    assert found[api, db].unit == "requests"  # reads and writes together
+    archive = found["photos:aws_lambda_function.resize", "archive:azurerm_storage_account.photos"]
+    assert (archive.unit, archive.after_per_s) == (
+        "writes",
+        pytest.approx(200_000 * 2 / 86_400 * 3),
+    )
 
 
 def test_several_like_servers_of_one_deployment_are_named_as_people_would(

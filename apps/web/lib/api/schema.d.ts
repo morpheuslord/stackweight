@@ -4119,6 +4119,8 @@ export interface components {
             overlaps: components["schemas"]["OverlapOut"][];
             /** Crossings */
             crossings: components["schemas"]["CloudCrossing"][];
+            /** Shared Usd */
+            shared_usd: string | null;
             /** Total Usd */
             total_usd: string | null;
         };

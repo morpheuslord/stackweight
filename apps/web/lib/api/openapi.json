@@ -15140,6 +15140,17 @@
             "type": "array",
             "title": "Crossings"
           },
+          "shared_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared Usd"
+          },
           "total_usd": {
             "anyOf": [
               {
@@ -15162,6 +15173,7 @@
           "deployments",
           "overlaps",
           "crossings",
+          "shared_usd",
           "total_usd"
         ],
         "title": "DeploymentsOut",

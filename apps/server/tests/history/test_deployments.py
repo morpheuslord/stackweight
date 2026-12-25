@@ -45,6 +45,7 @@ async def test_every_deployment_has_its_part_of_the_total(repo: Repo) -> None:
         "staging": Decimal("7.3"),
     }
     assert Decimal(found["total_usd"]) == Decimal("29.2")
+    assert Decimal(found["shared_usd"]) == 0
     assert {d["role"] for d in by_name.values()} == {"live"}
     (overlap,) = found["overlaps"]
     assert overlap["owner"] == "base"

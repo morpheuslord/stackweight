@@ -7,6 +7,15 @@ import { useWidth } from "./useWidth";
 
 const H = 170;
 
+/** Events under the axis, as in the history's own chart. */
+const LETTER: Record<ResourceVersion["kind"], string> = {
+  scan: "",
+  load: "L",
+  prices: "$",
+  update: "?",
+  settings: "S",
+};
+
 /** One resource's price as steps, with a link to what each scan changed. */
 export function LifeChart({
   versions,
@@ -92,17 +101,17 @@ export function LifeChart({
             </>
           );
           return (
-            <g key={v.scan}>
+            <g key={v.id}>
               {i % every === 0 || i === versions.length - 1 ? (
                 <text className="hx-axis" textAnchor="middle" x={x(i)} y={H - 8}>
-                  #{v.number}
+                  {v.number === null ? LETTER[v.kind] : `#${String(v.number)}`}
                 </text>
               ) : null}
               {href ? (
                 <Link
                   href={href}
                   className="hx-point"
-                  aria-label={`Scan ${String(v.number)}, ${text}, ${v.title}`}
+                  aria-label={`${v.number === null ? "" : `Scan ${String(v.number)}, `}${text}, ${v.title}`}
                 >
                   {dot}
                 </Link>

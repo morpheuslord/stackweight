@@ -110,7 +110,9 @@ def headline(change: Change) -> str:
     """
     sums: dict[str, tuple[Decimal, Step]] = {}
     coded = [s for s in change.steps if s.kind in _FROM_CODE]
-    for step in coded if any(abs(s.usd or Decimal(0)) >= _HALF_A_CENT for s in coded) else change.steps:
+    for step in (
+        coded if any(abs(s.usd or Decimal(0)) >= _HALF_A_CENT for s in coded) else change.steps
+    ):
         if step.usd:
             name = step.address or step.label
             usd, first = sums.get(name, (Decimal(0), step))

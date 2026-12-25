@@ -13,7 +13,7 @@ import { drawChart, niceTicks } from "@/lib/history/chart";
 import { lineDiff } from "@/lib/history/diff";
 import { pressure, rangeFor, rateText } from "@/lib/history/flow";
 import { delta, dollars, listed, plural, scanOption, users } from "@/lib/history/format";
-import { deltaOf, lastSet } from "@/lib/history/life";
+import { deltaOf, lastSet, scanBefore } from "@/lib/history/life";
 import { covers, hoursText, limitPairs, stairs } from "@/lib/history/load";
 import { nameProblem } from "@/lib/history/names";
 import { railOf } from "@/lib/history/rail";
@@ -304,6 +304,9 @@ describe("load on both sides", () => {
   it("matches all instances of a resource and says when it is over its limit", () => {
     expect(covers("aws_instance.api[*]", "aws_instance.api[2]")).toBe(true);
     expect(covers("aws_instance.api", "aws_instance.api_b")).toBe(false);
+    // The server names a group of like parts without an index.
+    expect(covers("infra:aws_instance.api", "infra:aws_instance.api[2]")).toBe(true);
+    expect(covers("aws_instance.api[*]", "aws_instance.api_b[0]")).toBe(false);
     const day = Array.from({ length: 24 }, (_, h) => (h >= 18 && h < 22 ? 1 : 0.4));
     expect(hoursText(day, 1.5)).toBe("over its limit from 18:00 to 22:00");
     expect(hoursText(day, 0.9)).toBe("never over its limit");
@@ -314,6 +317,8 @@ describe("load on both sides", () => {
 describe("one resource through the scans", () => {
   const v = (number: number, usd: number | null, over: Partial<ResourceVersion> = {}) =>
     ({
+      id: `s${String(number)}`,
+      kind: "scan",
       scan: `s${String(number)}`,
       number,
       branch: "main",
@@ -342,6 +347,14 @@ describe("one resource through the scans", () => {
       ["class", "b", 2],
       ["zone", "x", 1],
     ]);
+  });
+
+  it("compares with the scan before, not with a price pull in between", () => {
+    const life = [v(1, 7), v(0, 9, { kind: "prices", number: null }), v(2, 9, { status: "same" })];
+    expect(scanBefore(life, 2)?.number).toBe(1);
+    expect(scanBefore(life, 0)).toBeUndefined();
+    expect(deltaOf(life, 1)).toBe(2);
+    expect(deltaOf(life, 2)).toBe(0);
   });
 
   it("gives no difference when a price is missing, and the whole price when it goes", () => {

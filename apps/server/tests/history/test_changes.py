@@ -2,6 +2,7 @@
 
 from decimal import Decimal
 
+import pytest
 from server_support.actors import client_for, services
 from server_support.history import HOURLY, LOAD, Repo, code, read, run_jobs, server, set_prices
 from server_support.scans import queued, zip_bytes
@@ -156,6 +157,34 @@ async def test_the_diagram_shows_both_sides(repo: Repo) -> None:
     assert nodes["aws_instance.new"]["status"] == "added"
     assert nodes["aws_instance.old"]["status"] == "removed"
     assert Decimal(nodes["aws_instance.old"]["before_usd"]) == Decimal("7.3")
+
+
+async def test_the_diagram_shows_what_goes_between_the_parts(repo: Repo) -> None:
+    """The code links nothing here; the load definition says that one calls the other."""
+    calls = """\
+version: 1
+drivers:
+  users: {kind: count, value: 100}
+  calls_per_user: {kind: rate, value: 1, per: users, every: second}
+actions:
+  open_page:
+    rate: "drivers.calls_per_user * drivers.users"
+    request:
+      at: aws_instance.api
+      steps:
+        - {do: call, to: aws_instance.web, receive: 1KB}
+"""
+    await repo.commit(code(server(), server("web")), load_yaml=calls)
+    await repo.commit(
+        code(server(), server("web")), load_yaml=calls.replace("value: 100", "value: 200")
+    )
+    found = await repo.get("changes/diagram?from=1&to=2")
+    between = {"source": "aws_instance.api", "target": "aws_instance.web"}
+    (flow,) = [f for f in found["traffic"] if between.items() <= f.items()]
+    assert flow["unit"] == "requests"
+    assert flow["after_per_s"] == pytest.approx(2 * flow["before_per_s"])
+    links = [(e["from"], e["to"], e["kind"], e["status"]) for e in found["edges"]]
+    assert ("aws_instance.api", "aws_instance.web", "data_flow", "same") in links
 
 
 async def test_a_resource_with_another_name_is_one_box(repo: Repo) -> None:
