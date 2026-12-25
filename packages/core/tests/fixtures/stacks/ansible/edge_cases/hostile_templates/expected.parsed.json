@@ -1,5 +1,6 @@
 {
   "created_at": "2026-12-01T00:00:00Z",
+  "deployments": [],
   "edges": [],
   "frameworks": [
     "ansible"
@@ -10,6 +11,7 @@
     "files_skipped": 0,
     "files_total": 1
   },
+  "overlaps": [],
   "resources": [
     {
       "address": "ansible.site.escapes_the_sandbox.aws_s3_bucket",
@@ -38,6 +40,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "escapes_the_sandbox",
@@ -103,6 +106,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "reads_the_host",
@@ -167,6 +171,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "secrets_and_unsafe_text",

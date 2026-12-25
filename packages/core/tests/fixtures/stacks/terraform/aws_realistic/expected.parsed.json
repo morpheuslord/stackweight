@@ -1,5 +1,6 @@
 {
   "created_at": "2026-12-01T00:00:00Z",
+  "deployments": [],
   "edges": [
     {
       "attribute": "origin",
@@ -419,6 +420,7 @@
     "files_skipped": 0,
     "files_total": 7
   },
+  "overlaps": [],
   "resources": [
     {
       "address": "aws_cloudfront_distribution.web",
@@ -565,6 +567,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "web",
@@ -638,6 +641,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api",
@@ -711,6 +715,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "worker",
@@ -885,6 +890,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "primary",
@@ -1014,6 +1020,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "replica",
@@ -1079,6 +1086,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "db",
@@ -1147,6 +1155,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "nat",
@@ -1247,6 +1256,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "cache",
@@ -1312,6 +1322,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "cache",
@@ -1435,6 +1446,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api",
@@ -1552,6 +1564,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api",
@@ -1669,6 +1682,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api",
@@ -1786,6 +1800,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api",
@@ -1903,6 +1918,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "worker",
@@ -2020,6 +2036,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "worker",
@@ -2093,6 +2110,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "igw",
@@ -2181,6 +2199,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "edge",
@@ -2290,6 +2309,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "https",
@@ -2384,6 +2404,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api",
@@ -2449,6 +2470,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api",
@@ -2511,6 +2533,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api",
@@ -2573,6 +2596,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api",
@@ -2635,6 +2659,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api",
@@ -2708,6 +2733,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "nat",
@@ -2795,6 +2821,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "private",
@@ -2876,6 +2903,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "public",
@@ -2941,6 +2969,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "private",
@@ -3012,6 +3041,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "private",
@@ -3083,6 +3113,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "public",
@@ -3154,6 +3185,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "public",
@@ -3216,6 +3248,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "uploads",
@@ -3314,6 +3347,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "alb",
@@ -3415,6 +3449,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api",
@@ -3499,6 +3534,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "cache",
@@ -3583,6 +3619,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "db",
@@ -3666,6 +3703,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "worker",
@@ -3760,6 +3798,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "jobs",
@@ -3833,6 +3872,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "jobs_dlq",
@@ -3915,6 +3955,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "private_a",
@@ -4003,6 +4044,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "private_b",
@@ -4100,6 +4142,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "public_a",
@@ -4197,6 +4240,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "public_b",
@@ -4276,6 +4320,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "main",

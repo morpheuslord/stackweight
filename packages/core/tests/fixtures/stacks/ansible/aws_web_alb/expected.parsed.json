@@ -1,5 +1,6 @@
 {
   "created_at": "2026-12-01T00:00:00Z",
+  "deployments": [],
   "edges": [
     {
       "attribute": "load_balancer_arn",
@@ -17,6 +18,7 @@
     "files_skipped": 0,
     "files_total": 4
   },
+  "overlaps": [],
   "resources": [
     {
       "address": "ansible.provision.database_server.aws_instance",
@@ -75,6 +77,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "database_server",
@@ -160,6 +163,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "load_balancer",
@@ -250,6 +254,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "load_balancer",
@@ -303,6 +308,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "static_assets_bucket",
@@ -399,6 +405,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "web_servers",
@@ -498,6 +505,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "web_servers",

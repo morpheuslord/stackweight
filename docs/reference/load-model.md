@@ -300,11 +300,11 @@ result lists the ones it used under `assumptions`.
 | `gp3.iops` | Included with a gp3 volume; it never bursts | 3000 IOPS | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html), read 2026-12-25 |
 | `gp3.throughput_mib` | Included with a gp3 volume | 125 MiB/s | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html), read 2026-12-25 |
 | `hpa.metric_delay_s` | Age of the CPU figure it reads | 30 s | assumed. metrics are averaged over a short window before they are served |
-| `hpa.period_s` | How often a HorizontalPodAutoscaler looks at its metric | 15 s | [documented](https://v1-33.docs.kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/), read 2026-12-25 |
-| `hpa.scale_down_window_s` | It scales down to the highest count of this window | 300 s | [documented](https://v1-33.docs.kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/), read 2026-12-25 |
-| `hpa.scale_up_percent` | Or the share of the running pods, whichever is more | 100 % | [documented](https://v1-33.docs.kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/), read 2026-12-25 |
-| `hpa.scale_up_pods` | Pods it may add every 15 seconds | 4 pods | [documented](https://v1-33.docs.kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/), read 2026-12-25 |
-| `hpa.tolerance` | Difference from the target it ignores | 0.1 share | [documented](https://v1-33.docs.kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/), read 2026-12-25 |
+| `hpa.period_s` | How often a HorizontalPodAutoscaler looks at its metric | 15 s | [documented](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25 |
+| `hpa.scale_down_window_s` | It scales down to the highest count of this window | 300 s | [documented](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25 |
+| `hpa.scale_up_percent` | Or the share of the running pods, whichever is more | 100 % | [documented](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25 |
+| `hpa.scale_up_pods` | Pods it may add every 15 seconds | 4 pods | [documented](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25 |
+| `hpa.tolerance` | Difference from the target it ignores | 0.1 share | [documented](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25 |
 | `lambda.account_concurrency` | Function runs at once in an account and region, by default | 1000 requests at once | [documented](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html), read 2026-12-25 |
 | `lambda.cold_share` | Requests that start a new environment while the load is steady | 0.005 share | [assumed](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html), read 2026-12-25. the page says cold starts are typically under 1% of invocations; half of that is assumed |
 | `lambda.cold_start_ms` | Time a new environment takes to start | 500 ms | [assumed](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html), read 2026-12-25. the page gives a range, under 100 ms to over 1 second; set cold_start for your runtime and package size |

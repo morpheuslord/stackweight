@@ -1,5 +1,6 @@
 {
   "created_at": "2026-12-01T00:00:00Z",
+  "deployments": [],
   "edges": [
     {
       "attribute": "vpc_id",
@@ -419,6 +420,7 @@
     "files_skipped": 0,
     "files_total": 9
   },
+  "overlaps": [],
   "resources": [
     {
       "address": "ansible.site.alb_security_group.aws_security_group",
@@ -483,6 +485,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "alb_security_group",
@@ -594,6 +597,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api_instances",
@@ -711,6 +715,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api_instances",
@@ -828,6 +833,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api_instances",
@@ -945,6 +951,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api_instances",
@@ -1027,6 +1034,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api_log_group",
@@ -1129,6 +1137,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api_security_group",
@@ -1224,6 +1233,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api_target_group",
@@ -1327,6 +1337,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "cache",
@@ -1422,6 +1433,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "cache_security_group",
@@ -1499,6 +1511,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "cache_subnet_group",
@@ -1641,6 +1654,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "cdn_distribution",
@@ -1736,6 +1750,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "database_security_group",
@@ -1804,6 +1819,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "db_subnet_group",
@@ -1913,6 +1929,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "edge_load_balancer",
@@ -2013,6 +2030,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "edge_load_balancer",
@@ -2077,6 +2095,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "internet_gateway",
@@ -2162,6 +2181,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "jobs_dead_letter_queue",
@@ -2265,6 +2285,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "jobs_queue",
@@ -2318,6 +2339,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "nat_address",
@@ -2391,6 +2413,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "nat_gateway",
@@ -2565,6 +2588,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "primary_database",
@@ -2643,6 +2667,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "private_route_table",
@@ -2708,6 +2733,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "private_route_table",
@@ -2779,6 +2805,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "private_route_table",
@@ -2870,6 +2897,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "private_subnet_a",
@@ -2958,6 +2986,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "private_subnet_b",
@@ -3042,6 +3071,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "public_route_table",
@@ -3107,6 +3137,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "public_route_table",
@@ -3178,6 +3209,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "public_route_table",
@@ -3278,6 +3310,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "public_subnet_a",
@@ -3375,6 +3408,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "public_subnet_b",
@@ -3501,6 +3535,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "read_replica",
@@ -3554,6 +3589,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "register_api_instances",
@@ -3607,6 +3643,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "register_api_instances",
@@ -3660,6 +3697,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "register_api_instances",
@@ -3713,6 +3751,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "register_api_instances",
@@ -3766,6 +3805,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "uploads_bucket",
@@ -3839,6 +3879,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "vpc",
@@ -3947,6 +3988,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "worker_instances",
@@ -4064,6 +4106,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "worker_instances",
@@ -4146,6 +4189,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "worker_log_group",
@@ -4231,6 +4275,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "worker_security_group",

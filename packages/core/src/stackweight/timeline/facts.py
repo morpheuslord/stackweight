@@ -110,9 +110,7 @@ _APIGW: Final = f"{_AWS}/apigateway/latest/developerguide/limits.html"
 _NAT: Final = f"{_AWS}/vpc/latest/userguide/nat-gateway-basics.html"
 _EFS: Final = f"{_AWS}/efs/latest/ug/performance.html"
 _EKS_CAS: Final = f"{_AWS}/eks/latest/best-practices/cas.html"
-_HPA: Final = (
-    "https://v1-33.docs.kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/"
-)
+_HPA: Final = "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
 _AKS_CAS: Final = f"{_AZURE}/aks/cluster-autoscaler"
 _AZ_SCALE: Final = f"{_AZURE}/azure-monitor/autoscale/autoscale-understanding-settings"
 _AZ_SCALE_REF: Final = f"{_AZURE}/templates/microsoft.insights/autoscalesettings"

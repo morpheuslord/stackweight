@@ -4906,6 +4906,7 @@ export interface components {
          * @description One resource instance in the canonical vocabulary (Terraform type names).
          *
          *     ``address`` is unique within a stack, for example ``module.app.aws_instance.api[0]``.
+         *     ``deployment`` names the part of the system that declares it, when the stack has several.
          */
         "Resource-Input": {
             /** Address */
@@ -4934,12 +4935,15 @@ export interface components {
             /** Derived From */
             derived_from?: string | null;
             source_ref?: components["schemas"]["Origin"] | null;
+            /** Deployment */
+            deployment?: string | null;
         };
         /**
          * Resource
          * @description One resource instance in the canonical vocabulary (Terraform type names).
          *
          *     ``address`` is unique within a stack, for example ``module.app.aws_instance.api[0]``.
+         *     ``deployment`` names the part of the system that declares it, when the stack has several.
          */
         "Resource-Output": {
             /** Address */
@@ -4968,6 +4972,8 @@ export interface components {
             /** Derived From */
             derived_from?: string | null;
             source_ref?: components["schemas"]["Origin"] | null;
+            /** Deployment */
+            deployment?: string | null;
         };
         /**
          * ResourceState
@@ -5006,6 +5012,8 @@ export interface components {
             /** Derived From */
             derived_from?: string | null;
             source_ref?: components["schemas"]["Origin"] | null;
+            /** Deployment */
+            deployment?: string | null;
             state?: components["schemas"]["ResourceState"] | null;
             /** Security Groups */
             security_groups?: string[];

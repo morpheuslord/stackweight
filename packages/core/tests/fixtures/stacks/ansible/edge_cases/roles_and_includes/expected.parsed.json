@@ -1,5 +1,6 @@
 {
   "created_at": "2026-12-01T00:00:00Z",
+  "deployments": [],
   "edges": [],
   "frameworks": [
     "ansible"
@@ -10,6 +11,7 @@
     "files_skipped": 0,
     "files_total": 12
   },
+  "overlaps": [],
   "resources": [
     {
       "address": "ansible.site.app_server.aws_instance",
@@ -36,6 +38,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "app_server",
@@ -100,6 +103,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "app_server_2",
@@ -153,6 +157,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "base_log_group",
@@ -206,6 +211,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "bucket_from_a_fact",
@@ -259,6 +265,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "bucket_from_include_vars",
@@ -312,6 +319,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "included_bucket",

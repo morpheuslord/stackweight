@@ -1,5 +1,6 @@
 {
   "created_at": "2026-12-01T00:00:00Z",
+  "deployments": [],
   "edges": [
     {
       "attribute": "name",
@@ -29,6 +30,7 @@
     "files_skipped": 0,
     "files_total": 1
   },
+  "overlaps": [],
   "resources": [
     {
       "address": "aws_sqs_queue.jobs",
@@ -44,6 +46,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "jobs",
@@ -115,6 +118,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "a",
@@ -192,6 +196,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "b",
@@ -261,6 +266,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "data",
       "name": "available",
@@ -322,6 +328,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "data",
       "name": "trimmed",
@@ -378,6 +385,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "data",
       "name": "current",

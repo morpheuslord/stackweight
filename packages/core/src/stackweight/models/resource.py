@@ -31,6 +31,7 @@ class Resource(BaseModel):
     """One resource instance in the canonical vocabulary (Terraform type names).
 
     ``address`` is unique within a stack, for example ``module.app.aws_instance.api[0]``.
+    ``deployment`` names the part of the system that declares it, when the stack has several.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -45,3 +46,4 @@ class Resource(BaseModel):
     conditional: bool = False
     derived_from: str | None = None
     source_ref: Origin | None = None
+    deployment: str | None = None

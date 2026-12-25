@@ -15144,6 +15144,17 @@
                 "type": "null"
               }
             ]
+          },
+          "deployment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment"
           }
         },
         "additionalProperties": false,
@@ -15156,7 +15167,7 @@
           "attributes"
         ],
         "title": "Resource",
-        "description": "One resource instance in the canonical vocabulary (Terraform type names).\n\n``address`` is unique within a stack, for example ``module.app.aws_instance.api[0]``."
+        "description": "One resource instance in the canonical vocabulary (Terraform type names).\n\n``address`` is unique within a stack, for example ``module.app.aws_instance.api[0]``.\n``deployment`` names the part of the system that declares it, when the stack has several."
       },
       "Resource-Output": {
         "properties": {
@@ -15219,6 +15230,17 @@
                 "type": "null"
               }
             ]
+          },
+          "deployment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment"
           }
         },
         "additionalProperties": false,
@@ -15231,7 +15253,7 @@
           "attributes"
         ],
         "title": "Resource",
-        "description": "One resource instance in the canonical vocabulary (Terraform type names).\n\n``address`` is unique within a stack, for example ``module.app.aws_instance.api[0]``."
+        "description": "One resource instance in the canonical vocabulary (Terraform type names).\n\n``address`` is unique within a stack, for example ``module.app.aws_instance.api[0]``.\n``deployment`` names the part of the system that declares it, when the stack has several."
       },
       "ResourceState": {
         "type": "string",
@@ -15306,6 +15328,17 @@
                 "type": "null"
               }
             ]
+          },
+          "deployment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment"
           },
           "state": {
             "anyOf": [

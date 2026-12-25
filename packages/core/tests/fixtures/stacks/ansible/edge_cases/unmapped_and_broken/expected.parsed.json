@@ -1,5 +1,6 @@
 {
   "created_at": "2026-12-01T00:00:00Z",
+  "deployments": [],
   "edges": [],
   "frameworks": [
     "ansible"
@@ -10,6 +11,7 @@
     "files_skipped": 1,
     "files_total": 3
   },
+  "overlaps": [],
   "resources": [
     {
       "address": "ansible.site.bucket.aws_s3_bucket",
@@ -25,6 +27,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "bucket",

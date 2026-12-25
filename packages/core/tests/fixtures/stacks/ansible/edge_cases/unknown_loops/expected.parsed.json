@@ -1,5 +1,6 @@
 {
   "created_at": "2026-12-01T00:00:00Z",
+  "deployments": [],
   "edges": [],
   "frameworks": [
     "ansible"
@@ -10,6 +11,7 @@
     "files_skipped": 0,
     "files_total": 1
   },
+  "overlaps": [],
   "resources": [
     {
       "address": "ansible.site.buckets_from_an_undefined_list.aws_s3_bucket[*]",
@@ -25,6 +27,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "buckets_from_an_undefined_list",
@@ -78,6 +81,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "buckets_from_files_on_the_control_host",
@@ -131,6 +135,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "queues_keyed_by_name",
@@ -184,6 +189,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "queues_keyed_by_name",
@@ -248,6 +254,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "workers_with_an_unknown_count",

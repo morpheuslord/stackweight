@@ -9,7 +9,7 @@ from typing import Final, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.models.graph import Edge
-from stackweight.models.resource import Resource
+from stackweight.models.resource import ProviderName, Resource
 from stackweight.models.values import Origin
 
 SCHEMA_VERSION: Final = "1.1"
@@ -66,6 +66,53 @@ class StackWarning(BaseModel):
     origin: Origin | None = None
 
 
+class Deployment(BaseModel):
+    """One part of the system that is deployed by itself: a root of one framework.
+
+    Attributes:
+        name: Its name in the system, unique in the stack, such as ``base`` or ``photos``.
+        root: The directory or file it is read from, relative to the stack.
+        framework: What it is written in.
+        providers: The clouds and platforms its resources are on, the largest first.
+        platform: The service a Kubernetes deployment runs on (``eks``, ``aks``, ``gke`` or
+            ``self_managed``), when it is known.
+        role: ``live`` for a part of the live system, ``copy`` for a test or staging copy of it. A
+            copy has a total and a load of its own and is never added to the live one.
+        copy_of: The deployment a copy stands for, when it is one deployment and not the system.
+        kept_from: The version this deployment was carried over from, because it could not be read
+            this time.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    root: str
+    framework: Framework
+    providers: list[ProviderName] = Field(default_factory=list)
+    platform: Literal["eks", "aks", "gke", "self_managed"] | None = None
+    role: Literal["live", "copy"] = "live"
+    copy_of: str | None = None
+    kept_from: str | None = None
+
+
+class Overlap(BaseModel):
+    """The same real thing declared by two deployments. It is counted once, for its owner.
+
+    Attributes:
+        address: The resource that counts.
+        others: The same thing, as other deployments declare it.
+        reason: How it was recognised, such as "both are the bucket shop-media".
+        decided: Whether a person chose the owner; otherwise the first deployment has it.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    address: str
+    others: list[str]
+    reason: str
+    decided: bool = False
+
+
 class ParsedStack(BaseModel):
     """The canonical graph of one stack: resources, edges, unknowns and warnings.
 
@@ -79,6 +126,8 @@ class ParsedStack(BaseModel):
     tool_version: str
     stack_kind: Framework | Literal["mixed"]
     frameworks: list[Framework] = Field(default_factory=list)
+    deployments: list[Deployment] = Field(default_factory=list)
+    overlaps: list[Overlap] = Field(default_factory=list)
     created_at: datetime
     resources: list[Resource]
     edges: list[Edge]

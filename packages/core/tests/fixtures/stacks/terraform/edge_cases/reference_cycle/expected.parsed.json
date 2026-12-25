@@ -1,5 +1,6 @@
 {
   "created_at": "2026-12-01T00:00:00Z",
+  "deployments": [],
   "edges": [
     {
       "attribute": "ingress",
@@ -23,6 +24,7 @@
     "files_skipped": 0,
     "files_total": 1
   },
+  "overlaps": [],
   "resources": [
     {
       "address": "aws_security_group.back",
@@ -65,6 +67,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "back",
@@ -136,6 +139,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "front",

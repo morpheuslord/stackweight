@@ -1,5 +1,6 @@
 {
   "created_at": "2026-12-01T00:00:00Z",
+  "deployments": [],
   "edges": [],
   "frameworks": [
     "terraform",
@@ -11,6 +12,7 @@
     "files_skipped": 0,
     "files_total": 2
   },
+  "overlaps": [],
   "resources": [
     {
       "address": "ansible.site.api.aws_instance",
@@ -46,6 +48,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api",
@@ -99,6 +102,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "jobs",
@@ -161,6 +165,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "api",
@@ -214,6 +219,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "jobs",

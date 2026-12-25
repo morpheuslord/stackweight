@@ -1,5 +1,6 @@
 {
   "created_at": "2026-12-01T00:00:00Z",
+  "deployments": [],
   "edges": [],
   "frameworks": [
     "terraform"
@@ -10,6 +11,7 @@
     "files_skipped": 0,
     "files_total": 1
   },
+  "overlaps": [],
   "resources": [
     {
       "address": "aws_instance.app",
@@ -58,6 +60,7 @@
         }
       },
       "conditional": false,
+      "deployment": null,
       "derived_from": null,
       "mode": "managed",
       "name": "app",
