@@ -54,6 +54,7 @@ from stackweight.history.model import (
     ResourceChange,
     Step,
 )
+from stackweight.history.plain import whole_users
 from stackweight.history.system import live_stack, short_names
 from stackweight.history.version import Leg, Version
 from stackweight.history.words import FRAMEWORK_NAMES, join, labels_of, money
@@ -740,11 +741,12 @@ def _summary(
             "new spending: this release prices it for the first time."
         )
     if scene is not None:
-        was, now = scene.before.holds_users, scene.after.holds_users
-        # Whole users, as the lines below it count them: half a user is none.
-        if was is not None and now is not None and int(was) != int(now):
-            way = "up" if now > was else "down"
-            out.append(f"The system now holds up to {int(now):,} users, {way} from {int(was):,}.")
+        held = scene.before.holds_users, scene.after.holds_users
+        if held[0] is not None and held[1] is not None:
+            was, now = whole_users(held[0]), whole_users(held[1])
+            if was != now:
+                way = "up" if now > was else "down"
+                out.append(f"The system now holds up to {now:,} users, {way} from {was:,}.")
     return " ".join(out)
 
 

@@ -37,7 +37,7 @@ A MONTH  WHAT                                     WHY                           
 +493.32  api-3 added [base]                       m6i.large server in ap-south-1               infra/main.tf:6
 -417.59  2 api servers send out less data [base]  Internet egress: 13,609 to 9,072 GB a month  infra/main.tf:6
 +135.46  resize given more memory [photos]        memory_size: 1024 to 2048                    photos/main.tf:10
-  +0.00  1 smaller change
+   0.00  1 smaller change
 +211.19  together
 
 Load, baseline:
@@ -107,7 +107,7 @@ The largest rise is api-3 (+$493). The system now holds up to 595,862 users, up 
 | +$493 | api-3 added | m6i.large server in ap-south-1 | base |
 | -$418 | 2 api servers send out less data | Internet egress: 13,609 to 9,072 GB a month | base |
 | +$135 | resize given more memory | memory\_size: 1024 to 2048 | photos |
-| +$0.00 | 1 smaller change | | |
+| $0.00 | 1 smaller change | | |
 
 **Load, baseline.** Holds 595,862 users, 397,241 before. Would break first: api, CPU, 34% full with 200,000 users at the peak.
 - api-3 added: helps. api, CPU, 50% to 34%

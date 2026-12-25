@@ -132,7 +132,7 @@ A count driver named `peak_factor` sets how much higher peak load is than averag
 never scaled. Without it the peak factor is 1, unless the scenario sets one.
 
 A count driver named for people (`users`, or a name that ends in `users`, `customers`, `visitors`,
-`players`, `members` or `people`) is the one behind sentences such as "holds up to 106,667 users". When no
+`players`, `members` or `people`) is the one behind sentences such as "holds up to 106,666 users". When no
 name says so and there is only one count driver, it is that one.
 
 The drivers panel in the workspace overrides driver values per scenario, and so does `driver_values` in a

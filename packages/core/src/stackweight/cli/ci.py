@@ -13,7 +13,7 @@ from stackweight.cli.gate import Figures, Gate, broken, end_if_broken, parse_gat
 from stackweight.history.figures import Figures as SideFigures
 from stackweight.history.markdown import change_markdown, escape
 from stackweight.history.model import Change
-from stackweight.history.plain import money, number
+from stackweight.history.plain import money, number, whole_users
 from stackweight.repo.errors import RepoError
 from stackweight.repo.files import write_atomic
 from stackweight.repo.look import Look
@@ -113,7 +113,9 @@ def look_markdown(look: Look, snapshots: Sequence[Path], remote: Remote | None) 
     else:
         said = [f"### {TITLE}: {'nothing changed' if look.same else f'{name} changed'}", ""]
         cost = escape(look.note or "")
-    held = f"It holds {number(figures.users)} users." if figures.users is not None else ""
+    held = (
+        f"It holds {number(whole_users(figures.users))} users." if figures.users is not None else ""
+    )
     said.append(" ".join(text for text in (cost, held) if text) or "It has no price and no load.")
     if change is not None and not look.same:
         said += ["", *(f"- {escape(step.label)}" for step in change.steps[:20])]

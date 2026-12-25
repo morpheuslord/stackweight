@@ -16,7 +16,7 @@ from typing import Annotated, Final
 import typer
 
 from stackweight.errors import StackweightError
-from stackweight.history.plain import FRAMEWORK_NAMES, money
+from stackweight.history.plain import FRAMEWORK_NAMES, money, whole_users
 from stackweight.repo.errors import EXIT_FAILED, RepoError
 
 __all__ = [
@@ -188,4 +188,4 @@ def price_line(before: Decimal | None, after: Decimal) -> str:
 
 def users(value: float | None) -> str:
     """Return a number of users as people say it."""
-    return "an unknown number of" if value is None else f"{int(value):,}"
+    return "an unknown number of" if value is None else f"{whole_users(value):,}"

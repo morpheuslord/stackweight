@@ -19,6 +19,7 @@ import typer
 
 from stackweight.errors import StackweightError
 from stackweight.history.model import Change
+from stackweight.history.plain import whole_users
 from stackweight.history.words import money, number
 
 __all__ = [
@@ -154,7 +155,7 @@ def parse_gates(texts: Iterable[str] | None) -> list[Gate]:
 
 
 def _shown(metric: Metric, value: Decimal) -> str:
-    return money(value) if metric == "cost" else f"{number(value)} users"
+    return money(value) if metric == "cost" else f"{number(whole_users(value))} users"
 
 
 def _check(gate: Gate, figures: Figures) -> str | None:

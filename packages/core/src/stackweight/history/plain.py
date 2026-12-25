@@ -5,6 +5,7 @@ Apart from the words for resources, so that commands which only list things load
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Mapping
 from decimal import Decimal
 from typing import TYPE_CHECKING, Final
@@ -12,7 +13,7 @@ from typing import TYPE_CHECKING, Final
 if TYPE_CHECKING:
     from stackweight.models.parsed_stack import Framework
 
-__all__ = ["FRAMEWORK_NAMES", "count_word", "join", "money", "number"]
+__all__ = ["FRAMEWORK_NAMES", "count_word", "join", "money", "number", "whole_users"]
 
 FRAMEWORK_NAMES: Final[Mapping[Framework, str]] = {
     "terraform": "Terraform",
@@ -56,3 +57,8 @@ def join(parts: Iterable[str]) -> str:
 def count_word(count: int, noun: str) -> str:
     """Return ``1 edit`` or ``3 edits``."""
     return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+
+
+def whole_users(value: Decimal | float) -> int:
+    """Return how many whole users that is: half a user is none, 863,999.9999999 is 864,000."""
+    return math.floor(round(float(value), 6))

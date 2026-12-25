@@ -13,6 +13,7 @@ from decimal import Decimal
 from typing import Final
 
 from stackweight.history.model import Capacity, Change, LoadScene, Step
+from stackweight.history.plain import whole_users
 from stackweight.history.words import money, number
 
 __all__ = ["biggest", "change_markdown", "escape", "headline", "load_sentence", "smaller"]
@@ -54,7 +55,7 @@ def headline(change: Change) -> str:
 
 
 def _users(value: float | None) -> str:
-    return "not known" if value is None else number(int(value))
+    return "not known" if value is None else number(whole_users(value))
 
 
 def _first(side: Capacity) -> str:
