@@ -76,6 +76,11 @@ test("Flow drops the frames, Flat lists the resources, and the choice is remembe
     "true",
   );
   await page.getByRole("radio", { name: "Load flow" }).press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Over time" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.getByRole("radio", { name: "Over time" }).press("ArrowRight");
   await expect(page.getByRole("radio", { name: "Requests" })).toHaveAttribute(
     "aria-checked",
     "true",

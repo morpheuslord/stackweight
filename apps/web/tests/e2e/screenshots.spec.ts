@@ -7,6 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 const OUT = "../../docs/assets/screenshots";
 const WORKSPACE = "/atlas-team/p/dating-app/scans/scan_14";
 
+const PROJECT = "/atlas-team/p/dating-app";
 const SHOP = "/atlas-team/p/storefront/scans/scan_s4";
 
 const shots: { name: string; path: string; ready: (page: Page) => Promise<void> }[] = [
@@ -28,9 +29,58 @@ const shots: { name: string; path: string; ready: (page: Page) => Promise<void> 
     name: "project-home",
     path: "/atlas-team/p/dating-app",
     ready: async (p) => {
-      await expect(p.getByRole("heading", { name: "Scans" })).toBeVisible();
-      await expect(p.getByRole("link", { name: /#14/ })).toBeVisible();
+      await expect(p.getByRole("heading", { name: "Latest scans" })).toBeVisible();
+      await expect(p.getByRole("link", { name: "Add the feed service" })).toBeVisible();
       await p.waitForLoadState("networkidle");
+    },
+  },
+  { name: "history", path: `${PROJECT}/scans`, ready: settled("Add the feed service") },
+  {
+    name: "compare-price",
+    path: `${PROJECT}/compare?from=14&to=21`,
+    ready: settled("Edited in the code"),
+  },
+  {
+    name: "compare-diagram",
+    path: `${PROJECT}/compare?from=14&to=21&tab=diagram`,
+    ready: async (p) => {
+      await expect(p.locator(".react-flow__node").first()).toBeVisible();
+      await p
+        .getByRole("region", { name: "Diagram of the change" })
+        .first()
+        .scrollIntoViewIfNeeded();
+      await p.evaluate(() => {
+        window.scrollTo(0, document.body.scrollHeight);
+      });
+      await p.waitForTimeout(800);
+    },
+  },
+  {
+    name: "compare-load",
+    path: `${PROJECT}/compare?from=14&to=21&tab=load`,
+    ready: async (p) => {
+      const tabs = p.getByRole("tab", { name: "Load", exact: true });
+      await expect(tabs).toBeVisible();
+      await tabs.evaluate((n) => {
+        n.scrollIntoView({ block: "start" });
+      });
+      await p.waitForTimeout(800);
+    },
+  },
+  { name: "branches", path: `${PROJECT}/branches`, ready: settled("cheaper-media") },
+  { name: "deployments", path: `${PROJECT}/deployments`, ready: settled("Not part of the live") },
+  { name: "request-flow", path: `${PROJECT}/load`, ready: settled("set off") },
+  { name: "load-versions", path: `${PROJECT}/load/versions`, ready: settled("The code did") },
+  { name: "agent", path: `${PROJECT}/agent`, ready: settled("Ways to sign in") },
+  {
+    name: "workspace-overtime",
+    path: WORKSPACE,
+    ready: async (p) => {
+      await view("Over time")(p);
+      await p.getByRole("button", { name: "A day", exact: true }).click();
+      await expect(p.getByText(/^It breaks/)).toBeVisible();
+      await p.mouse.move(0, 0);
+      await p.waitForTimeout(800);
     },
   },
   { name: "workspace-load", path: WORKSPACE, ready: lens("Load") },
@@ -123,6 +173,15 @@ const shots: { name: string; path: string; ready: (page: Page) => Promise<void> 
     },
   },
 ];
+
+/** Shows a page once this text is on it. */
+function settled(text: string) {
+  return async (page: Page) => {
+    await expect(page.getByText(text).first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(400);
+  };
+}
 
 async function workspaceReady(page: Page) {
   await expect(page.getByTestId("monthly-total")).toHaveText(/^\$(897|1,54)/);
