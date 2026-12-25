@@ -17,7 +17,9 @@ product ``idling * length / v`` depends on ``d * length / v`` alone, and is 1/2 
 settled. :func:`idles` is that product over 1/2.
 
 A queue that holds at most ``K`` requests is spread over 0 to ``K`` like a cut-off exponential
-time with the same average (exact when settled). Its density at ``K`` is what is refused.
+time with the same average (exact when settled). Its density at ``K`` is what is refused. One that
+still grows is not spread that far yet. :func:`reaches` is the part of its way to rest that chance
+has already taken it.
 
 :func:`wobbles` says how much the length differs from one such queue to the next. The second
 moment grows by ``2 d * length + v`` a second. A settled queue varies as much as it is long, one
@@ -30,7 +32,7 @@ import math
 from bisect import bisect_left
 from typing import Final
 
-__all__ = ["idles", "refused_at_rest", "spread_out", "wobbles", "wobbles_within"]
+__all__ = ["idles", "reaches", "refused_at_rest", "spread_out", "wobbles", "wobbles_within"]
 
 _AT_FULL: Final = 2 / math.pi
 """At exactly 100% load a growing queue idles this much of what a settled one would."""
@@ -133,6 +135,28 @@ def spread_out(length: float, room: float) -> tuple[float, float]:
         return 0.0, -slope / room
     top = slope / math.expm1(slope) / room
     return length * (top + slope / room), top
+
+
+def reaches(length: float, slope: float, room: float, drift: float) -> float:
+    """Return how far a queue already feels its limit: 0 not at all, 1 like one at rest.
+
+    A Brownian motion has been at a distance ``x`` ahead with twice the chance that it is there
+    now (the reflection principle). ``x`` is what the queue is short of its average at rest.
+
+    Args:
+        length: Its average length now.
+        slope: How steeply its lengths fall off over the whole range at rest, below 0 when more
+            comes than leaves.
+        room: The most it holds.
+        drift: As in :func:`idles`.
+    """
+    if abs(slope) < 1e-3:
+        rest = room / 2
+    else:
+        rest = room * (1 / slope - (1 / math.expm1(slope) if slope < 500 else 0.0))
+    if length >= rest:
+        return 1.0
+    return math.erfc((rest - length) / (wobbles(drift) * length * math.sqrt(2)))
 
 
 def refused_at_rest(waits: float, use: float, room: float) -> float:

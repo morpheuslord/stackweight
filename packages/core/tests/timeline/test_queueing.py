@@ -2,6 +2,7 @@
 
 import itertools
 import math
+from functools import partial
 
 import pytest
 from hypothesis import given, settings
@@ -222,3 +223,36 @@ def test_more_requests_inside_never_finish_slower(
     assert len(rates) == workers
     assert all(b >= a * (1 - 1e-9) for a, b in itertools.pairwise(rates))
     assert all(math.isfinite(r) for r in rates)
+
+
+@pytest.mark.parametrize("step", [0.5, 2.0, 10.0, 60.0])
+@pytest.mark.parametrize("load", [0.5, 0.97, 1.0, 1.2, 2.5, 5.0])
+@pytest.mark.parametrize("room", [5.0, 50.0, 201.0])
+def test_every_request_is_served_queued_or_refused(room: float, load: float, step: float) -> None:
+    present, arriving = 0.0, load * 20.0
+    for _ in range(400):
+        moved = settle(partial(in_system, 1), present, arriving, 20.0, step, room)
+        assert 0 <= moved.present <= room
+        assert 0 <= moved.refused <= arriving + 1e-9
+        served = moved.use * 20.0
+        left = present + step * (arriving - moved.refused - served)
+        assert moved.present == pytest.approx(left, abs=1e-3 * max(room, step * arriving))
+        present = moved.present
+    if load > 1:  # as many as an M/M/1/K queue refuses once it has settled
+        exact = arriving * (load - 1) * load**room / (load ** (room + 1) - 1)
+        assert moved.refused == pytest.approx(exact, rel=0.03)
+
+
+def test_a_step_that_overfills_a_queue_does_not_empty_it() -> None:
+    """It used to refuse all that came and to leave nothing waiting."""
+    moved = settle(partial(in_system, 1), 201.0, 48.0, 20.0, 10.0, 201.0)
+    assert moved.present == pytest.approx(201.0, rel=0.01)
+    assert moved.refused == pytest.approx(28.0, rel=0.01)
+
+
+def test_a_queue_that_fills_fast_refuses_nothing_before_it_is_full() -> None:
+    present, step = 0.0, 1.0
+    while present < 150:
+        moved = settle(partial(in_system, 1), present, 60.0, 20.0, step, 400.0)
+        assert moved.refused < 0.6
+        present = moved.present

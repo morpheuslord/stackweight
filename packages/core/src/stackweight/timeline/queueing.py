@@ -33,7 +33,7 @@ from itertools import pairwise
 from operator import mul
 from typing import Final, Literal, NamedTuple
 
-from stackweight.timeline.growing import idles, spread_out, wobbles, wobbles_within
+from stackweight.timeline.growing import idles, reaches, spread_out, wobbles, wobbles_within
 from stackweight.timeline.uneven import finished
 
 __all__ = [
@@ -308,6 +308,11 @@ def settle(
     # How much the queue wobbles, from its length close to full: v = 2 * slack * length.
     varies = 2 * (1 - _SETTLES) * level(_SETTLES) * full_rate
     limited = room < math.inf
+    at_rest = 0.0  # how steeply the lengths fall off then, from 0 to the room
+    if limited and settled < math.inf:
+        at_rest = room / max(settled, 1e-12)
+    elif limited:
+        at_rest = 2 * (full_rate - arriving) * room / varies
 
     def drift(there: float) -> float:
         if demanded < _SETTLES:
@@ -321,8 +326,9 @@ def settle(
         lost, idle = 0.0, 1 - use
         if limited and there > _CROWDED * room:
             bottom, top = spread_out(there, room)
-            slower *= bottom
-            lost = varies / 2 * top
+            felt = reaches(there, at_rest, room, drift(there))
+            slower += felt * (bottom - slower)
+            lost = felt * varies / 2 * top
         idle = slower * idle / (1 - idle * (1 - slower)) if idle < 1 else 1.0
         return there, 1 - idle, min(lost, arriving)
 
@@ -334,11 +340,21 @@ def settle(
             high = middle
         else:
             low = middle
-        if high - low < 1e-6 * (1 - low):
+        if high - low < 1e-7 * (1 - low):
             break
-    there, busy, lost = moved((low + high) / 2)
-    if busy >= 0.999 or lost > 0:  # what is left of a long step is all rounding below that
-        there = min(max(0.0, total - step * (full_rate * busy + lost)), max(room, present))
+    if limited:
+        # Close to its limit a queue refuses a lot more for being a little longer. What the search
+        # leaves over goes into the queue as far as it reaches, and only the rest is refused.
+        there, busy, lost = moved(low)
+        longer = moved(high)[0]
+        left = max(total - there - step * (full_rate * busy + lost), 0.0)
+        joins = min(left, max(min(longer, room) - there, 0.0))
+        there += joins
+        lost += (left - joins) / step
+    else:
+        there, busy, lost = moved((low + high) / 2)
+        if busy >= 0.999:  # what is left of a long step is all rounding below that
+            there = max(0.0, total - step * full_rate * busy)
     if there > settled:  # a backlog, on top of the queue that is always there
         return Moved(there, busy, lost, settled / there)
     wobble = wobbles(drift(there))
