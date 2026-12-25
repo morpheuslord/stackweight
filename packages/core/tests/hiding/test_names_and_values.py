@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from stackweight.hiding.files import secrets_of_files
+from stackweight.hiding.files import holds_secret, secrets_of_files
 from stackweight.hiding.names import is_plain_name, is_script_name, is_secret_name
 from stackweight.hiding.scripts import hidden_script
 from stackweight.hiding.values import (
@@ -44,6 +44,8 @@ WORD = "Fixture" + "Word7x9Q"
         "SENTRY_DSN",
         "credentials",
         "webhook_url",
+        "WEBHOOK_TOKEN_URL",
+        "SAS_TOKEN_URL",
         "SLACK_WEBHOOK",
         "shared_key",
         "admin_ssh_key",
@@ -58,6 +60,8 @@ def test_a_name_that_holds_a_secret(name: str) -> None:
     "name",
     [
         "secret_arn",
+        "TOKEN_URL",
+        "oauth_token_endpoint",
         "secret_name",
         "password_length",
         "token_ttl",
@@ -248,3 +252,42 @@ def test_the_secrets_of_files() -> None:
     found = secrets_of_files(texts)
     assert {WORD, f"{WORD}2", f"{WORD}3"} <= found
     assert not {"postgres", "1.29.4", "eu-west-1", "fast"} & found
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("main.tf", f'resource "aws_db_instance" "a" {{\n  password = "{WORD}"\n}}\n'),
+        ("main.tf", f'variable "db_password" {{\n  default = "{WORD}"\n}}\n'),
+        ("main.tf", f'variable "login" {{\n  sensitive = true\n  default = "{WORD}"\n}}\n'),
+        ("main.tf", f'locals {{ url = "postgres://app:{WORD}@db.example.net/shop" }}\n'),
+        ("main.bicep", f"@secure()\nparam adminPassword string = '{WORD}'\n"),
+        ("site.yml", f"- hosts: all\n  vars:\n    db_password: {WORD}\n"),
+        ("app.yaml", f"kind: ConfigMap\n---\napiVersion: v1\nkind: Secret\ndata: {{a: {WORD}}}\n"),
+        ("app.yaml", f"env:\n  - name: API_TOKEN\n    value: {WORD}\n"),
+        ("t.json", json.dumps({"Resources": {"D": {"MasterUserPassword": WORD}}})),
+        ("a.cfg", "-----BEGIN " + f"PRIVATE KEY-----\n{WORD}\n"),
+    ],
+)  # fmt: skip
+def test_code_with_a_secret_in_it(name: str, text: str) -> None:
+    assert holds_secret(name, text)
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("main.tf", 'resource "aws_db_instance" "a" {\n  password = var.db_password\n}\n'),
+        ("main.tf", 'variable "db_password" {\n  type = string\n  sensitive = true\n}\n'),
+        ("main.tf", 'variable "region" {\n  default = "eu-west-1"\n}\n'),
+        ("main.tf", 'metadata_options {\n  http_tokens = "required"\n}\n'),
+        ("main.tf", 'url = "postgres://app:${var.db_password}@db/shop"\n'),
+        ("main.tf", 'secret_arn = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:a"\n'),
+        ("main.bicep", "@secure()\nparam adminPassword string\n"),
+        ("site.yml", '- hosts: all\n  vars:\n    db_password: "{{ vault_password }}"\n'),
+        ("app.yaml", "env:\n  - name: API_TOKEN\n    valueFrom: {secretKeyRef: {name: a}}\n"),
+        ("t.yaml", "Parameters:\n  DbPassword: {Type: String, NoEcho: true, MinLength: 8}\n"),
+        ("broken.yaml", "a: [\n"),
+    ],
+)  # fmt: skip
+def test_code_without_one(name: str, text: str) -> None:
+    assert not holds_secret(name, text)

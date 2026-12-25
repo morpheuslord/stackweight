@@ -10,7 +10,7 @@ from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.parsed_stack import ParsedStack, StackWarning, UnknownRecord
 from stackweight.models.values import Source
 from stackweight.scenario.apply import apply_scenario
-from stackweight_server.evaluation.evaluator import input_hash, mark_unknown_types
+from stackweight_server.evaluation.evaluator import input_hash, known_types, mark_unknown_types
 from stackweight_server.evaluation.scenario import (
     ScenarioSpec,
     default_adjustments,
@@ -169,3 +169,9 @@ def test_mark_unknown_types(tmp_path: Path) -> None:
     marked = mark_unknown_types(estimate, flagged, catalog)
     assert marked.resource_states["aws_made_up.x"] == "unpriced"
     assert marked.resource_reasons["aws_made_up.x"] == "unknown_type: aws_made_up"
+
+
+def test_kubernetes_objects_are_no_unknown_type() -> None:
+    """They have no cost model, because the nodes and pods of their cluster carry the cost."""
+    known = known_types(builtin_catalog())
+    assert {"kubernetes_cluster", "kubernetes_deployment", "helm_release"} <= known

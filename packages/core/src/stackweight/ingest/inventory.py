@@ -21,7 +21,7 @@ from stackweight.ingest.tree import Tree
 from stackweight.models.parsed_stack import Framework
 from stackweight.yamlsafe import MAX_YAML_BYTES, YamlLoadError, load_yaml
 
-_SKIPPED_DIRS = frozenset({".git", ".hg", ".svn"})
+_SKIPPED_DIRS = frozenset({".git", ".hg", ".svn", ".stackweight"})
 _TERRAFORM_SUFFIXES = (".tf", ".tf.json")
 _YAML_SUFFIXES = (".yml", ".yaml")
 _DOWNLOADED_MODULES = ".terraform"

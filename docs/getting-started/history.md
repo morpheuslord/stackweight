@@ -94,7 +94,8 @@ one.
   choose **The next scan on main** (or on another branch), or **A new start**, a history of its own
   that is compared with nothing.
 - **From your terminal.** The commands to run in the repository. The scan then happens on your
-  machine and the code stays there. See [the agent](agent.md).
+  machine and the code stays there. See
+  [Scan from your terminal](agent.md).
 
 ![The agent page: every step in the terminal, what is sent and the ways to sign in.](../assets/screenshots/agent-light.png)
 
@@ -322,7 +323,7 @@ Choose **Save as scenario** to keep the shape with the scan. More about the mode
 `stackweight login` on a machine without a browser shows a short code. Open `/activate` on your
 Stackweight site, on any device, and type the code. The page shows what the terminal calls itself, where
 it asks from and when. Choose **Allow** only if you started it yourself. If you use two-step sign-in, it
-asks for that code too.
+asks for that code too. [Sign in from a terminal](sign-in.md) has the whole story.
 
 The page never fills the code in from a link. If somebody sends you a link that seems to do that, don't
 use it.

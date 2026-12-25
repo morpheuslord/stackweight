@@ -116,7 +116,7 @@ export function AgentScreen({ org, slug }: { org: string; slug: string }) {
                   <dt>In the browser</dt>
                   <dd>
                     <code>stackweight login</code> opens this site. You sign in as always, second
-                    step included. Best on a laptop.
+                    step included, and type the code it shows. Best on a laptop.
                   </dd>
                 </div>
                 <div>
@@ -132,7 +132,8 @@ export function AgentScreen({ org, slug }: { org: string; slug: string }) {
                 <div>
                   <dt>With a project key</dt>
                   <dd>
-                    For CI. Put it in <code>STACKWEIGHT_KEY</code>. It works on this project only,
+                    For CI. Put it in <code>STACKWEIGHT_AGENT_KEY</code> and this site&apos;s
+                    address in <code>STACKWEIGHT_AGENT_URL</code>. It works on this project only,
                     and you choose what it may do.
                   </dd>
                 </div>

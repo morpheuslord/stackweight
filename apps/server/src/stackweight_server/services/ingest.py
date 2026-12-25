@@ -15,7 +15,7 @@ from stackweight.hiding.stack import without_secrets
 from stackweight.models.parsed_stack import ParsedStack, StackWarning
 from stackweight_server.db.models import DefinitionSetVersion, Project, Scan, ScenarioRecord
 from stackweight_server.db.models.enums import BranchState, ScanStatus
-from stackweight_server.evaluation.evaluator import UNKNOWN_TYPE
+from stackweight_server.evaluation.evaluator import UNKNOWN_TYPE, known_types
 from stackweight_server.evaluation.inputs import definition_version
 from stackweight_server.history import engine
 from stackweight_server.history.views import SystemSettingsBody
@@ -37,8 +37,8 @@ def flag_unknown_types(stack: ParsedStack, catalog: Catalog) -> ParsedStack:
     Used for agent payloads: such resources are kept so they appear on the diagram, and the
     evaluator reports them as unpriced instead of trusting them for pricing.
     """
-    known = catalog.known_types()
-    unknown = sorted({r.type for r in stack.resources if r.mode == "managed"} - known)
+    managed = {r.type for r in stack.resources if r.mode == "managed"}
+    unknown = sorted(managed - known_types(catalog))
     if not unknown:
         return stack
     shown = unknown[:MAX_UNKNOWN_TYPE_WARNINGS]

@@ -435,7 +435,7 @@ is `dumb`) and is cleared before the result is printed, so standard output stays
 ## `stackweight compare`
 
 ```text
-stackweight compare BEFORE AFTER --prices FILE... [--prices-after FILE]... [--load FILE] [--load-after FILE] [--scenario FILE] [--benchmarks DIR] [--copy NAME]... [--format table|json|markdown] [--title TEXT] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--quiet]
+stackweight compare BEFORE AFTER --prices FILE... [--prices-after FILE]... [--load FILE] [--load-after FILE] [--scenario FILE] [--benchmarks DIR] [--copy NAME]... [--format table|json|markdown] [--title TEXT] [--out FILE] [--fail-if LIMIT]... [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--quiet]
 ```
 
 Shows what changed between two versions of a system and why its cost and load moved. See
@@ -453,13 +453,256 @@ Shows what changed between two versions of a system and why its cost and load mo
 | `--copy NAME` | no | A deployment that is a copy, left out on both sides. Repeat for more |
 | `--format` | no | `table` (default), `json` ([the fields](comparison.md)) or `markdown`, a comment for a pull request |
 | `--title TEXT` | no | Heading of the Markdown (default `Cost and load`) |
+| `--fail-if LIMIT` | no | End with exit code 5 when a limit is passed: `cost` or `users`, then `>`, `>=`, `<` or `<=`, then an amount. With a sign it is a change against the version before (`cost>+10%`, `cost>+50`, `users<-5%`), without one the figure itself (`cost>2500`, `users<1000`). A figure that is not known fails its limit. Repeat for more |
 | `--out`, `--catalog`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--quiet` | no | As for `evaluate`; the variables are used for both versions |
 
 | Exit code | When |
 |---|---|
 | 0 | The comparison was written, whatever it says |
 | 1 | A version, a price file, a definition or the scenario cannot be used, or the output cannot be written |
-| 2 | Usage error |
+| 2 | Usage error, or a limit that cannot be read |
+| 5 | A `--fail-if` limit was passed. The comparison was written |
+
+## `stackweight define`
+
+```text
+stackweight define [PATH] [--load FILE] [--set KEY=VALUE]... [--yes] [--edit] [--list] [--copy NAME]... [--live NAME]... [--owner ADDRESS=DEPLOYMENT]... [--with [NAME=]PATH]... [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [-C DIR]
+```
+
+Compares the code with the load file, asks about what neither of them says, and adds the answers to the
+file. What is there already is not touched. See [Fill in what the code can't
+tell](../getting-started/define.md) for a walk-through.
+
+In a project the answers are kept in `.stackweight`. With `PATH` or `--load` it works on any stack and
+writes a load file for the other commands.
+
+| Argument or option | Meaning |
+| --- | --- |
+| `PATH` | Directory, `.zip` archive or `ParsedStack` JSON file to ask about |
+| `--load FILE` | The load file to read and write (default `load.yaml`) |
+| `--set KEY=VALUE` | An answer. `--list` shows the keys. Repeat for more |
+| `--yes`, `-y` | Take the suggestion for everything not given |
+| `--edit` | Ask for the numbers in the load file again as well |
+| `--list` | Print the questions as JSON and stop: `key`, `ask`, `why`, `kind`, `suggestion`, `choices`, `answered_by_the_code`, `optional` |
+| `--copy NAME` | This deployment is a test or staging copy. Repeat for more |
+| `--live NAME` | This deployment is part of the live system. Repeat for more |
+| `--owner ADDRESS=DEPLOYMENT` | Which deployment counts a thing that two of them declare, or `both`. Only in a project. Repeat for more |
+| `--with`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | As for `stackweight evaluate` |
+| `-C DIR` | Work as if started in this folder |
+
+Exit code 0 when the file is complete; 1 when the stack or the file cannot be read or an answer does not
+fit; 2 when something is missing and there is no terminal to ask on.
+
+## `stackweight scan` and `push`
+
+```text
+stackweight scan [PATHS]... [--with NAME=PATH]... [--prices FILE]... [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--offline] [--ci] [--fail-if LIMIT]... [--markdown FILE] [--json] [--quiet] [-C DIR]
+stackweight push [-m MESSAGE] [--commit | --new-scan] [--branch NAME] [--keep NAME]... [--with-code] [the options of scan]
+```
+
+`scan` reads the base and every other deployment together and shows what differs from the last recorded scan. It
+records nothing. `push` reads them the same way and records them as one scan, here and on the project's server. See
+[Scan from your terminal](../getting-started/agent.md) for a walk-through.
+
+The project is the folder with `.stackweight` in it, here or above. The first `scan` or `push` makes one.
+
+| Argument or option | Meaning |
+| --- | --- |
+| `PATHS` | Folders the system is in, when it isn't the whole project. Remembered; `.` is everything again. A folder outside the project becomes a deployment, as with `--with` |
+| `--with NAME=PATH` | A deployment kept somewhere else. Remembered. Repeat for more |
+| `--prices FILE` | Price snapshot file, one per provider. Remembered. Without any, the server works out the costs |
+| `--var-file`, `--var`, `--extra-var`, `--cluster` | As for `stackweight parse`. Files and clusters are remembered |
+| `--workspace W` | Value of `terraform.workspace`. Remembered |
+| `--offline` | Don't ask the server for anything. A push is kept and sent with the next one |
+| `--json` | Print the answer as JSON |
+| `-m`, `--message TEXT` | What changed. Without it, a few words about what did |
+| `--commit` | Save it as the next commit of the branch and don't ask |
+| `--new-scan` | Save it as a scan with a history of its own. Off a terminal, name that history with `--branch` |
+| `--branch NAME` | The branch it goes on |
+| `--keep NAME` | Take a deployment from the last scan, when it can't be read. Repeat for more |
+| `--with-code` | Also send the code files. The project has to allow it. Files that hold values stay here |
+
+`push` is all or nothing. It records nothing when a deployment can't be read, when one changed its framework on the
+first branch, when the server's branch has a newer scan, or when a limit is passed. The question where a scan goes is
+only asked on a terminal, on the first branch.
+
+## `stackweight scan` and `push` in a build
+
+| Option | Meaning |
+| --- | --- |
+| `--ci` | Never ask, show no progress, and print JSON |
+| `--fail-if LIMIT` | End with exit code 5 when a limit is passed, as for `compare`. `push` then records nothing. Repeat for more |
+| `--markdown FILE` | Also write what changed and why to `FILE`, for a comment on a pull request |
+
+The JSON has the branch, the scan before (`since`), each deployment with what was added, changed and removed,
+what is still to be filled in, the figures `before` and `after`, and `limits_passed`, one line for each. `push`
+adds `saved`: the number, the branch, whether it was sent, and the address of its page. It is `null` when nothing
+was recorded.
+
+A limit on a change needs a scan to compare with. When the server has one and this machine can't get it, the
+command ends with an error instead of keeping the limit.
+
+| Exit code | When |
+| --- | --- |
+| 0 | Done, and every limit was kept |
+| 1 | Something could not be read, so nothing was recorded |
+| 2 | Usage error, or a limit that cannot be read |
+| 3 | The server could not be reached or refused |
+| 5 | A limit was passed |
+
+## `stackweight status`, `log`, `diff`, `show` and `blame`
+
+```text
+stackweight status [--json] [-C DIR]
+stackweight log [WHICH] [--graph] [--all] [-n N] [--json] [-C DIR]
+stackweight diff [FIRST] [SECOND] [--stat] [--markdown] [--prices FILE]... [--offline] [--json] [--quiet] [-C DIR]
+stackweight show [WHICH] [--prices FILE]... [--offline] [--json] [--quiet] [-C DIR]
+stackweight blame ADDRESS [WHICH] [--prices FILE]... [--offline] [--json] [--quiet] [-C DIR]
+```
+
+| Command | Does |
+| --- | --- |
+| `status` | Shows the branch, the files that changed since the last scan, and what isn't pushed or pulled yet. It reads no infrastructure code and asks no server |
+| `log` | Lists the scans, the newest first, with price and users. `--graph` draws branches and merges, `--all` shows every branch |
+| `diff` | Shows what differs and why the price moved. Without `SECOND` it compares with the files here; without both, the newest scan with the files |
+| `show` | Shows one scan: who, when, its deployments and what it changed |
+| `blame` | Shows who last changed each setting of a resource, in which scan, and what the resource cost then |
+
+`WHICH`, `FIRST` and `SECOND` name a scan:
+
+| Written | Means |
+| --- | --- |
+| `21` or `#21` | Scan number 21 |
+| `6f7f93e` | A scan by the start of its id |
+| `main`, `v1` | The newest scan of a branch, or a tag |
+| `server/main` | What the server's branch was at the last `fetch` |
+| `HEAD`, `HEAD~2` | The newest scan of this branch, and two before it |
+| `main..bicep` | Both sides of a `diff`; in `log`, what `bicep` has and `main` hasn't |
+| `load@3` | The third version of the load on this branch, only in `diff` and with another one |
+
+On a terminal, a long answer opens in the pager that `PAGER` names.
+
+## `stackweight branch`, `switch`, `merge` and `tag`
+
+```text
+stackweight branch [NAME [START]] [-d NAME | -D NAME] [-m NEW] [--json] [-C DIR]
+stackweight switch NAME [-c [START]] [-C DIR]
+stackweight merge [BRANCH] [-m MESSAGE] [--ours NAME]... [--theirs NAME]... [--continue | --abort] [--offline] [-C DIR]
+stackweight tag [NAME [WHICH]] [-d NAME] [--json] [-C DIR]
+```
+
+| Command | Does |
+| --- | --- |
+| `branch` | Lists the branches. With `NAME`, starts one from `START` and moves to it. `-d` deletes one whose scans another branch has, `-D` any. `-m` renames the present one, or `NAME` |
+| `switch` | Moves to a branch, or starts it with `-c`. Your files stay as they are |
+| `merge` | Joins a branch into the present one, deployment by deployment. On the branch itself, it is merged into the first branch. `--ours` and `--theirs` say which side counts for a deployment, for `load`, or for `all` |
+| `tag` | Lists the tags, gives a scan a name, or removes one with `-d` |
+
+A branch gets to the server with its first push.
+
+## `stackweight undo`, `restore` and `live`
+
+```text
+stackweight undo [WHICH] [-m MESSAGE] [--offline] [-C DIR]
+stackweight restore WHICH [-m MESSAGE] [--offline] [-C DIR]
+stackweight live [WHICH] [--clear] [-C DIR]
+```
+
+`undo` and `restore` make a new scan with the content of an earlier one. `undo` takes the one before the newest when
+none is named. Nothing is deleted, and your code is not touched.
+
+`live` shows or marks which scan is running for real. On a server a key may not change that; a maintainer does, in the
+web app.
+
+## `stackweight init`, `clone`, `fetch`, `pull`, `remote` and `config`
+
+```text
+stackweight init [DIRECTORY] [--name TEXT]
+stackweight clone PROJECT [DIRECTORY] [--server URL] [--depth N] [--ca-bundle FILE] [--allow-http] [--quiet]
+stackweight fetch [--depth N] [--quiet] [-C DIR]
+stackweight pull [--ours | --theirs] [--depth N] [--quiet] [-C DIR]
+stackweight remote [URL] [--project NAME] [--remove] [--ca-bundle FILE] [--allow-http] [--json] [-C DIR]
+stackweight config [SETTING [VALUE]] [--unset] [--json] [-C DIR]
+```
+
+| Command | Does |
+| --- | --- |
+| `init` | Starts a project: a `.stackweight` folder beside the code. `scan` does it too |
+| `clone` | Connects a folder to a project on a server and gets its scans. No code is downloaded |
+| `fetch` | Gets what others pushed, and leaves your branch as it is |
+| `pull` | Gets it and brings the branch up to date. Scans you didn't send yet go on top. `--ours` and `--theirs` decide where both changed the same deployment |
+| `remote` | Shows the server, connects the project to one, or disconnects it with `--remove`. The project there is made when there is none of that name and you may |
+| `config` | Shows or changes a setting: `name`, `author`, `load`, `workspace`, `prices`, `var_files`, `ignore`, `paths` or `elsewhere` |
+
+`--depth` is the most scans to get the first time (default 100).
+
+These commands, and those in the sections above from `scan` on, end with:
+
+| Exit code | When |
+| --- | --- |
+| 0 | Done |
+| 1 | It could not be done; the reason and what to do are printed |
+| 2 | Usage error, no project here, or a setting that is not valid |
+| 3 | The server could not be reached or refused |
+| 5 | `scan` and `push`: a `--fail-if` limit was passed |
+
+## `stackweight completion`
+
+```text
+stackweight completion bash|zsh|fish
+```
+
+Prints the script that completes commands, options, branches, tags, scans and resources at the press of Tab.
+[Tab completion](../getting-started/agent.md#tab-completion) says where to put it.
+
+## `stackweight login`, `logout` and `whoami`
+
+```text
+stackweight login [URL] [--code] [--key] [--key-file FILE] [--name TEXT] [--ca-bundle FILE] [--allow-http] [-C DIR]
+stackweight logout [URL] [--all] [-C DIR]
+stackweight whoami [URL] [--all] [--json] [-C DIR]
+```
+
+Sign in to a server, sign out, and show whose key this machine has. Without a `URL` it is the
+project's server, or the one signed in to last. See [Sign in from a
+terminal](../getting-started/sign-in.md).
+
+| Option | Meaning |
+| --- | --- |
+| `--code` | Don't open a browser here |
+| `--key` | Sign in with a key made in the web app, asked for without showing it or read from standard input |
+| `--key-file FILE` | Keep the key in a file that only you can read, instead of the keyring |
+| `--name TEXT` | What the web app calls this machine (default: its host name) |
+| `--ca-bundle FILE` | Certificate authorities to trust for this server. Remembered |
+| `--allow-http` | Allow `http://` for a server on `localhost`, `127.0.0.0/8` or `::1` |
+| `--all` | Every server |
+| `--json` | Print the answer as JSON. The key is never in it |
+
+A key is looked for in `STACKWEIGHT_AGENT_KEY`, in the file named by `STACKWEIGHT_AGENT_KEY_FILE`, and then
+where `login` put it. A key from the environment is used only for the server in `STACKWEIGHT_AGENT_URL`, or for
+one this machine is signed in to.
+
+| Exit code | When |
+| --- | --- |
+| 0 | Done |
+| 2 | You are not signed in (`whoami`), or the address, the key's form or the place to keep it is not usable |
+| 3 | The server could not be reached, refused, or the code ran out |
+
+## `stackweight project`
+
+```text
+stackweight project show [--json] [-C DIR]
+stackweight project rename NAME [-C DIR]
+stackweight project deployment NAME [--rename NEW] [--copy] [--copy-of NAME] [--live] [--cluster CLUSTER] [--first] [-C DIR]
+stackweight project load [--restore N] [--json] [-C DIR]
+```
+
+| Command | Does |
+| --- | --- |
+| `show` | Shows the name, the server, the branch and the deployments |
+| `rename` | Gives the project another name, here and on its server. A terminal's key may not do this on a server |
+| `deployment` | Changes a deployment: its name, whether it is a copy, the cluster it runs on, or its place. `--first` makes it the base. Kept in `.stackweight`, and told to the server when the key may change its settings |
+| `load` | Lists the versions of the load on the server. `--restore N` brings one back into your load file |
 
 ## `stackweight benchmarks validate`
 
@@ -491,8 +734,9 @@ stackweight agent login [--url URL] [--project ID] [--ca-bundle FILE] [--allow-h
 Saves the server URL, the project id and the connection options in `agent.toml` in the
 per-user configuration directory, or in the file named by `STACKWEIGHT_AGENT_CONFIG`. The
 file is readable by the current user only and never holds the agent key. A value not given
-is kept from the existing file or taken from the environment. See [Scan with the
-agent](../getting-started/agent.md) for a walk-through.
+is kept from the existing file or taken from the environment. It sets up the
+`stackweight agent` commands only; for a project, use [`stackweight
+login`](#stackweight-login-logout-and-whoami).
 
 | Option | Meaning |
 |---|---|

@@ -241,6 +241,17 @@ class Evaluations:
             if reporter is not None:
                 await reporter.drain()
 
+    async def what_if(self, version: RecordedVersion) -> EvaluationOutput:
+        """Evaluate a system that is not stored; neither is the result.
+
+        Raises:
+            EvaluationInputError: It does not fit its load definition.
+            EngineStopped: The process running it died twice.
+        """
+        return await self._engine(
+            version.stack, version.scenario, version.adjustments, version.inputs, False, None
+        )
+
     async def _call[T](self, call: Callable[[], T]) -> T:
         """Run ``call`` in the executor; after a dead process, restart the pool and retry once.
 

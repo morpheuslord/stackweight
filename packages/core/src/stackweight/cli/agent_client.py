@@ -47,10 +47,23 @@ _JITTER = secrets.SystemRandom()
 class AgentError(StackweightError):
     """The server could not be reached or refused the request."""
 
-    def __init__(self, message: str, *, status: int | None = None) -> None:
-        """Keep the HTTP status, when there was a response, for the exit code."""
+    def __init__(
+        self,
+        message: str,
+        *,
+        status: int | None = None,
+        problem: Mapping[str, object] | None = None,
+    ) -> None:
+        """Keep the HTTP status and what the server said, when there was a response."""
         super().__init__(message)
         self.status = status
+        self.problem = dict(problem or {})
+
+    @property
+    def code(self) -> str | None:
+        """The server's short word for what went wrong, such as ``not_latest``."""
+        found = self.problem.get("code")
+        return found if isinstance(found, str) else None
 
 
 class WhoAmI(BaseModel):
@@ -181,6 +194,7 @@ class AgentClient:
         *,
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] | None = None,
+        retries: int = MAX_RETRIES,
     ) -> None:
         """Prepare a client; no request is made yet.
 
@@ -191,6 +205,7 @@ class AgentClient:
         check_url(config)
         self.config = config
         self._sleep = sleep or time.sleep
+        self._retries = retries
         verify: str | bool = str(config.ca_bundle) if config.ca_bundle else True
         self._http = httpx.Client(
             base_url=config.base_url,
@@ -352,8 +367,8 @@ class AgentClient:
         headers: dict[str, str] | None = None,
         hints: Mapping[int, str] | None = None,
     ) -> httpx.Response:
-        for attempt in range(MAX_RETRIES + 1):
-            last = attempt == MAX_RETRIES
+        for attempt in range(self._retries + 1):
+            last = attempt == self._retries
             try:
                 response = self._http.request(method, path, content=content, headers=headers)
             except httpx.TransportError as exc:
@@ -453,17 +468,21 @@ def _status_error(
         message = f"the server answered with a redirect ({status}); check the URL"
     if detail:
         message += f": {detail}"
-    return AgentError(message, status=status)
+    return AgentError(message, status=status, problem=_problem(response))
 
 
-def _problem_detail(response: httpx.Response) -> str:
-    """Return the ``detail`` or ``title`` of an RFC 9457 problem answer, shortened."""
+def _problem(response: httpx.Response) -> dict[str, object]:
+    """Return an RFC 9457 problem answer; empty for anything else."""
     try:
         body = response.json()
     except (ValueError, UnicodeDecodeError):
-        return ""
-    if not isinstance(body, dict):
-        return ""
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
+def _problem_detail(response: httpx.Response) -> str:
+    """Return the ``detail`` or ``title`` of a problem answer, shortened."""
+    body = _problem(response)
     text = body.get("detail") or body.get("title") or ""
     if not isinstance(text, str):
         return ""
