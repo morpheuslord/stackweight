@@ -151,8 +151,7 @@ stackweight estimate ./manifests --prices aws.jsonl.gz \
 | `node_cpu`, `node_memory_gib`, `node_monthly_usd` | `cloud=own` only: the cores and memory of one of your machines, and what it costs a month |
 | `cluster` | With several clusters in the stack, the address of the one to use |
 
-`parse`, `estimate`, `evaluate`, `access`, `scan` and `push` take the option. `load` and `compare` do
-not: [parse first](#manifests-without-a-cluster) and give them the result. In a
+`parse`, `estimate`, `evaluate`, `load`, `compare`, `access`, `scan` and `push` take the option. In a
 [project](agent.md), `stackweight define` asks once and remembers the answer.
 
 **One store on every service.** `clouds/base` holds the manifests of a small store and no cluster.
@@ -453,9 +452,9 @@ is in [Load over time](load.md#load-over-time).
 
 ### Manifests without a cluster
 
-Manifests, overlays and charts say nothing about their cluster, and `stackweight load` has no
-`--cluster`. Parse them once with it, and give the result to `load`. This is the store from above
-with its EKS overlay. Save the definition as `store-load.yaml`:
+Manifests, overlays and charts say nothing about their cluster, so `stackweight load` takes it with
+`--cluster`. This is the store from above with its EKS overlay. Save the definition as
+`store-load.yaml`:
 
 ```yaml title="store-load.yaml"
 version: 1
@@ -478,9 +477,9 @@ actions:
 ```
 
 ```sh
-stackweight parse packages/core/tests/fixtures/stacks/kubernetes/clouds/overlays/eks \
-  --out store.json --cluster service=eks,region=ap-south-1,node_type=m7i.large
-stackweight load store.json --prices aws.jsonl.gz --definitions store-load.yaml \
+stackweight load packages/core/tests/fixtures/stacks/kubernetes/clouds/overlays/eks \
+  --cluster service=eks,region=ap-south-1,node_type=m7i.large \
+  --prices aws.jsonl.gz --definitions store-load.yaml \
   --profile spike:to=5,rise=2m,hold=30m
 ```
 
@@ -511,7 +510,7 @@ What happens:
 
 What holds together, 79.24 USD more per month:
   1. kubernetes.kubernetes_deployment.store/catalog: run 7 instances instead of 2, 79.24 USD more per month
-  2. kubernetes.kubernetes_deployment.store/frontend: keep at least 8 instances ready before the rise (a scheduled action), 0.00 USD more per month
+  2. kubernetes.kubernetes_deployment.store/frontend: keep at least 8 instances ready before the rise (a scheduled action), at the same cost per month
 
 Cost of this time: 2.03 USD, 0.86 USD more than at the usual load
 Without a profile: 528.09 USD per month
@@ -529,8 +528,10 @@ To compare two clusters for the same pods and the same load, parse once for each
 
 ```sh
 stackweight parse packages/core/tests/fixtures/stacks/kubernetes/clouds/overlays/eks \
+  --out nodes.json --cluster service=eks,region=ap-south-1,node_type=m7i.large
+stackweight parse packages/core/tests/fixtures/stacks/kubernetes/clouds/overlays/eks \
   --out fargate.json --cluster service=eks,region=ap-south-1,node_type=fargate
-stackweight compare store.json fargate.json --prices aws.jsonl.gz --load store-load.yaml
+stackweight compare nodes.json fargate.json --prices aws.jsonl.gz --load store-load.yaml
 ```
 
 ```text
