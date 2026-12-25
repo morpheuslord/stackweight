@@ -28,7 +28,7 @@ import yaml
 from app import SPREAD
 from containers import Priority, Stack
 from loadgen import Sample, run
-from quiet import Watch, settle
+from quiet import Noise, Watch, settle
 
 from stackweight.benchmarks.source import LibraryBenchmarks
 from stackweight.catalog import Catalog
@@ -76,6 +76,12 @@ JOBS_EACH = 5
 """Jobs waiting for each worker above which more workers are started."""
 LOOKS_EVERY_S = 5.0
 """How often the queue is looked at for that."""
+
+IDLE_MS = 40.0
+"""CPU time a second that the containers use at most with nothing to do."""
+
+MOST_PER_S = 5000.0
+"""More requests a second than one core can answer: a cost was not measured then."""
 
 CASES = (
     Case("CPU of the API", "/cpu", 1.0, 1.0, {"CPU_MS": "5"}, 10, "api CPU"),
@@ -193,12 +199,24 @@ class Runner:
         return middle, apart
 
 
+def rest(stack: Stack) -> None:
+    """Wait until the containers have nothing left to do, a minute at the most."""
+    for _ in range(60):
+        before = stack.cpu_ms("api") + stack.cpu_ms("db")
+        time.sleep(1)
+        used = stack.cpu_ms("api") + stack.cpu_ms("db") - before
+        if used < IDLE_MS:
+            return
+    raise RuntimeError("the system does not come to rest")
+
+
 def cost_of(runner: Runner, seconds: float) -> Cost:
     """Measure what one request costs, at a load that leaves most of the time idle."""
     stack, case = runner.stack, runner.case
     runner.play(case.low_rate, 2, 1)
     if case.cache_mb:  # fill the cache first; what is measured is a cache in use
-        runner.play(case.low_rate * 4, seconds * 3, 3)
+        runner.play(case.low_rate, seconds * 6, 3)
+    rest(stack)
 
     def used() -> tuple[float, float]:
         return stack.cpu_ms("api"), stack.cpu_ms("db")
@@ -219,6 +237,8 @@ def cost_of(runner: Runner, seconds: float) -> Cost:
     api, db = ((end[i] - middle[i] - (middle[i] - begin[i]) * whole / 3) / count for i in range(2))
     share = (missed_now - missed) / max(asked_now - asked, 1) if case.path == "/cached" else 1.0
     db = max(db, 0.0) / max(share, 1e-3) if case.path not in ("/cpu", "/job") else 0.0
+    if db == 0.0 and case.path not in ("/cpu", "/job", "/slow"):
+        raise RuntimeError(f"{case.path} uses the database, but no CPU time of it was measured")
     ready = 0.0
     if case.most_workers > case.workers:
         begun = time.monotonic()
@@ -436,6 +456,8 @@ def _steps(
 ) -> Result:
     """Measure where a system is full, and its response times on the way there."""
     limit, capacity = full_at(predictor.ask(definition(case, cost, 1.0)), 1.0)
+    if capacity > MOST_PER_S:
+        raise RuntimeError(f"{limit} would be full at {capacity:,.0f} requests a second")
     flooded, _ = runner.repeated(
         "overload", lambda n: runner.steady(capacity * 1.4, options.seconds * 0.7, 50 + n)
     )
@@ -611,6 +633,21 @@ def markdown(results: list[Result]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def keep(path: Path | None, results: list[Result], calm: Noise) -> None:
+    """Write everything measured so far."""
+    about = {
+        "date": datetime.now(UTC).isoformat(timespec="minutes"),
+        "machine": platform.processor() or platform.machine(),
+        "cpus": os.cpu_count(),
+        "waited": max((row.measured["waited"] for r in results for row in r.rows), default=0.0),
+        "busy_before": asdict(calm),
+        "load_average": os.getloadavg(),
+    }
+    if path is not None:
+        data = {"about": about, "results": [asdict(r) for r in results]}
+        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def main() -> None:
     """Run the cases asked for and print the tables."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -629,27 +666,15 @@ def main() -> None:
         parser.exit(2, f"This machine is too busy to measure on: {', '.join(calm.reasons)}.\n"
                        "Stop the other work, or use --anyway to try the tool out.\n")  # fmt: skip
     priority = Priority()
+    results: list[Result] = []
     try:
-        results = [
-            measure(case, predictor, options, priority.parent, watch)
-            for case in CASES
-            if options.only is None or options.only in f"{case.path} {case.name}"
-        ]
+        for case in CASES:
+            if options.only is None or options.only in f"{case.path} {case.name}":
+                results.append(measure(case, predictor, options, priority.parent, watch))
+                keep(options.json, results, calm)  # a later case may fail
     finally:
         priority.leave()
-    about = {
-        "date": datetime.now(UTC).isoformat(timespec="minutes"),
-        "machine": platform.processor() or platform.machine(),
-        "cpus": os.cpu_count(),
-        "waited": max((row.measured["waited"] for r in results for row in r.rows), default=0.0),
-        "busy_before": asdict(calm),
-        "load_average": os.getloadavg(),
-    }
-    if options.json is not None:
-        data = {"about": about, "results": [asdict(r) for r in results]}
-        options.json.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     print(markdown(results))  # noqa: T201
-    print(about, file=sys.stderr)  # noqa: T201
 
 
 if __name__ == "__main__":

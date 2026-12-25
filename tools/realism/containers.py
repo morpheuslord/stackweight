@@ -74,6 +74,19 @@ def docker(*args: str) -> str:
     return done.stdout.strip()
 
 
+def _usage_file(container: str) -> Path:
+    """Return the file in which the kernel counts a container's CPU time."""
+    pid = docker("inspect", "-f", "{{.State.Pid}}", container)
+    top = Path("/sys/fs/cgroup")
+    for line in Path(f"/proc/{pid}/cgroup").read_text(encoding="utf-8").splitlines():
+        _, controllers, path = line.split(":", 2)
+        if "cpuacct" in controllers.split(","):
+            return top / "cpuacct" / path.lstrip("/") / "cpuacct.usage"
+        if not controllers and (top / path.lstrip("/") / "cpu.stat").is_file():
+            return top / path.lstrip("/") / "cpu.stat"
+    raise RuntimeError(f"no CPU time is counted for {container}")
+
+
 class Stack:
     """The API, PostgreSQL and Redis, each with its own CPU limit."""
 
@@ -102,6 +115,7 @@ class Stack:
         self.api_cpus, self.db_cpus, self.env, self.parent = api_cpus, db_cpus, env, parent
         self.id = f"swr-{uuid.uuid4().hex[:8]}"
         self.host = ""
+        self._usage: dict[str, Path] = {}
 
     def _run(self, name: str, *args: str) -> None:
         group = [f"--cgroup-parent={self.parent}"] if self.parent is not None else []
@@ -237,12 +251,14 @@ class Stack:
         return total / 1e6
 
     def cpu_ms(self, name: str) -> float:
-        """Return the CPU time a container has used so far, in milliseconds."""
-        script = (
-            "cat /sys/fs/cgroup/cpu.stat 2>/dev/null | grep usage_usec"
-            " || cat /sys/fs/cgroup/cpuacct/cpuacct.usage"
-        )
-        text = docker("exec", f"{self.id}-{name}", "sh", "-c", script)
+        """Return the CPU time a container has used so far, in milliseconds.
+
+        It is read from outside. A command run in the container to read it would use CPU time
+        there as well, and that would count as the application's.
+        """
+        if name not in self._usage:
+            self._usage[name] = _usage_file(f"{self.id}-{name}")
+        text = self._usage[name].read_text(encoding="ascii")
         if text.startswith("usage_usec"):
             return float(text.split()[1]) / 1000
         return float(text) / 1e6
