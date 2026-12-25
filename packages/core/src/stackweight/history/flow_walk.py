@@ -189,9 +189,9 @@ class Walker:
         if not counted(step.operation):
             return {}
         out: dict[str, Decimal] = {}
-        rates = self.load.routing.op_rates
+        by_caller = self.load.routing.op_rates
         for address in step.targets:
-            mine = rates.get((address, step.operation), {}).get(action, 0.0)
+            mine = by_caller.get((address, step.operation), {}).get(action, 0.0)
             every = self.ops.get(action, {}).get(address, 0.0)
             same = sum(
                 s.per_s_avg

@@ -99,9 +99,9 @@ def text_of(value: Any) -> str | Unknown:  # noqa: ANN401
     return "" if value is None else document_text(value)
 
 
-def joined(pieces: Iterable[str | Unknown], delimiter: str = "") -> str | Unknown:
+def joined(parts: Iterable[str | Unknown], delimiter: str = "") -> str | Unknown:
     """Join strings; when one is unknown, so is the result, with every text in its place."""
-    found = list(pieces)
+    found = list(parts)
     text = delimiter.join(p if isinstance(p, str) else p.text or UNKNOWN_TEXT for p in found)
     missing = first_unknown(*found)
     if len(text) > MAX_TEXT:
