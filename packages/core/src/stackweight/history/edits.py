@@ -14,7 +14,7 @@ from typing import Any, Final, Literal
 
 from stackweight.catalog import Catalog
 from stackweight.catalog.defaults import apply_defaults
-from stackweight.history.matching import Matching, match_stacks
+from stackweight.history.matching import Matching, local_address, match_stacks
 from stackweight.history.model import AttributeChange
 from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import Framework, ParsedStack, UnknownRecord
@@ -30,6 +30,9 @@ _FRAMEWORKS: Final[tuple[Framework, ...]] = (
     "ansible", "cloudformation", "cdk", "arm", "bicep", "kubernetes",
 )  # fmt: skip
 _MOST_LEAVES: Final = 12
+
+type Reader = Callable[[str, AttrValue], JSONValue]
+"""Reads a value of the resource at an address, with the addresses in it renamed."""
 
 type EditKind = Literal["add", "remove", "change"]
 
@@ -79,6 +82,9 @@ class Both:
     template: ParsedStack
     crossed: set[str] = field(default_factory=set)
     """Addresses whose two sides are written in different frameworks."""
+    old: dict[str, Resource] = field(default_factory=dict)
+    """The earlier resources as they were written, by their later address."""
+    readers: tuple[Reader, Reader] | None = None
 
     @classmethod
     def of(cls, before: ParsedStack, after: ParsedStack) -> Both:
@@ -95,12 +101,25 @@ class Both:
             b for a, b in matching.pairs.items() if a != b and old_kind(old[a]) != new_kind(new[b])
         }
         moved = {a: b for a, b in names.items() if a != b}
-        return cls(_side(before, moved), _side(after, {}), names, matching, after, crossed)
+        written = {names[a]: r for a, r in old.items()}
+        readers = _reader(names), _reader({a: a for a in new})
+        sides = _side(before, moved), _side(after, {})
+        return cls(*sides, names, matching, after, crossed, written, readers)
 
     @property
     def addresses(self) -> set[str]:
         """Every address of either version."""
         return self.before.resources.keys() | self.after.resources.keys()
+
+    def changes(self, address: str, catalog: Catalog) -> list[AttributeChange]:
+        """Return the settings that differ on a resource both versions have.
+
+        ``catalog`` holds the provider defaults, which two frameworks leave out differently.
+        """
+        after = self.after.resources[address]
+        if address in self.crossed:
+            return _crossed_changes(self.old[address], after, catalog)
+        return attribute_changes(self.old[address], after, self.readers)
 
     def with_applied(self, applied: set[str]) -> ParsedStack:
         """Return the earlier system with the later version of the ``applied`` addresses."""
@@ -141,24 +160,16 @@ def framework_of(stack: ParsedStack) -> Callable[[Resource], str]:
 
 
 def _side(stack: ParsedStack, names: Mapping[str, str]) -> _Side:
-    renamed = _value_renamer(names) if names else None
-
     def name(address: str) -> str:
         return names.get(address, address)
 
     resources: dict[str, Resource] = {}
     for resource in stack.resources:
-        if renamed is None:
-            resources[resource.address] = resource
-            continue
         update: dict[str, object] = {}
         if resource.address in names:
             update["address"] = names[resource.address]
         if resource.derived_from is not None and resource.derived_from in names:
             update["derived_from"] = names[resource.derived_from]
-        attributes = {k: renamed(v) for k, v in resource.attributes.items()}
-        if any(attributes[k] is not v for k, v in resource.attributes.items()):
-            update["attributes"] = attributes
         found = resource.model_copy(update=update) if update else resource
         resources[found.address] = found
     edges: dict[str, list[Edge]] = {}
@@ -175,35 +186,42 @@ def _side(stack: ParsedStack, names: Mapping[str, str]) -> _Side:
     return _Side(resources, edges, unknowns)
 
 
-def _value_renamer(names: Mapping[str, str]) -> Callable[[AttrValue], AttrValue]:
-    """Return a function that renames the addresses inside ``${...}`` parts of a value."""
+def _reader(names: Mapping[str, str]) -> Reader:
+    """Return a function that reads a value with the addresses it mentions renamed.
 
-    def expression(match: re.Match[str]) -> str:
-        text = match[1]
-        end = len(text)
-        while end > 0:  # the longest address the expression starts with
-            found = names.get(text[:end])
-            if found is not None:
-                return f"${{{found}{text[end:]}}}"
-            end = text.rfind(".", 0, end)
-        return match[0]
+    A deployment's own text has no deployment name in front of its addresses, so what
+    ``${aws_vpc.main.id}`` means depends on the resource it is written on.
+    """
 
-    def walk(value: Any) -> Any:  # noqa: ANN401
-        if isinstance(value, str):
-            return _REFERENCE.sub(expression, value) if "${" in value else value
-        if isinstance(value, list):
-            return [walk(item) for item in value]
-        if isinstance(value, dict):
-            return {key: walk(item) for key, item in value.items()}
-        return value
+    def read(resource_address: str, value: AttrValue) -> JSONValue:
+        if value.value is None or not value.is_unknown:
+            return value.value
+        local = local_address(resource_address)
+        head = resource_address.removesuffix(local)
 
-    def rename(value: AttrValue) -> AttrValue:
-        if not value.is_unknown or value.value is None:
-            return value
-        found = walk(value.value)
-        return value if found == value.value else value.model_copy(update={"value": found})
+        def expression(match: re.Match[str]) -> str:
+            text = match[1]
+            end = len(text)
+            while end > 0:  # the longest address the expression starts with
+                for address in (head + text[:end], text[:end]):
+                    found = names.get(address)
+                    if found is not None:
+                        return f"${{{found}{text[end:]}}}"
+                end = text.rfind(".", 0, end)
+            return match[0]
 
-    return rename
+        def walk(item: JSONValue) -> JSONValue:
+            if isinstance(item, str):
+                return _REFERENCE.sub(expression, item) if "${" in item else item
+            if isinstance(item, list):
+                return [walk(i) for i in item]
+            if isinstance(item, dict):
+                return {key: walk(i) for key, i in item.items()}
+            return item
+
+        return walk(value.value)
+
+    return read
 
 
 def _leaves(name: str, before: JSONValue, after: JSONValue) -> Iterator[tuple[str, Any, Any]]:
@@ -230,11 +248,14 @@ def _where(resource: Resource, name: str) -> tuple[str | None, int | None]:
     return (origin.file, origin.line) if origin is not None else (None, None)
 
 
-def attribute_changes(before: Resource, after: Resource) -> list[AttributeChange]:
+def attribute_changes(
+    before: Resource, after: Resource, readers: tuple[Reader, Reader] | None = None
+) -> list[AttributeChange]:
     """Return the settings that differ between two versions of one resource.
 
-    What an unknown value refers to is compared as written. A setting that only comes from
-    another place now (a variable instead of the code) is the same setting.
+    What an unknown value refers to is compared as written; ``readers`` give the text of each
+    side with the addresses in it renamed alike. A setting that only comes from another place
+    now (a variable instead of the code) is the same setting.
     """
     out: list[AttributeChange] = []
     for name in sorted(before.attributes.keys() | after.attributes.keys()):
@@ -242,6 +263,8 @@ def attribute_changes(before: Resource, after: Resource) -> list[AttributeChange
         if a is b:
             continue
         old, new = (v.value if v is not None else None for v in (a, b))
+        if readers is not None and old != new and a is not None and b is not None:
+            old, new = readers[0](before.address, a), readers[1](after.address, b)
         file, line = _where(after, name)
         if a is not None and b is not None and old == new and a.is_unknown == b.is_unknown:
             continue
@@ -334,11 +357,11 @@ def find_edits(both: Both, catalog: Catalog, moved: Callable[[str], bool]) -> li
         elif old is not None and new is not None:
             kind, resource = "change", new
             if address in both.crossed:
-                changes = _crossed_changes(old, new, catalog) if moved(address) else []
+                changes = both.changes(address, catalog) if moved(address) else []
             elif old is new:
                 changes = _connection_changes(both, address)
             else:
-                changes = attribute_changes(old, new)
+                changes = both.changes(address, catalog)
                 told = {c.name.partition(".")[0].partition("[")[0] for c in changes}
                 changes += [c for c in _connection_changes(both, address) if c.name not in told]
             if not changes:

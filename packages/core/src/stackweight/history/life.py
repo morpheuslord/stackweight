@@ -9,7 +9,7 @@ from typing import Final, Literal
 
 from stackweight.history.edits import Both, attribute_changes
 from stackweight.history.measure import Meter, minus, state_of, total
-from stackweight.history.model import ResourceVersion
+from stackweight.history.model import AttributeChange, ResourceVersion
 from stackweight.history.system import live_stack
 from stackweight.history.version import Version
 from stackweight.history.words import labels_of, setting_words
@@ -46,6 +46,7 @@ def resource_history(
     out: list[ResourceVersion] = []
     meters: dict[int, Meter] = {}
     before: tuple[Resource, Decimal | None] | None = None
+    earlier: ParsedStack | None = None
     for (name, at, version), where in zip(versions, names, strict=True):
         resource = (
             next((r for r in version.stack.resources if r.address == where), None)
@@ -58,8 +59,15 @@ def resource_history(
                 out.append(_gone(name, at, before[0]))
             before = None
             continue
-        out.append(_seen(name, at, resource, usd, before))
-        before = resource, usd
+        changes: list[AttributeChange] = []
+        if before is not None and earlier is not None and before[0] != resource:
+            if before[0].address == resource.address:
+                changes = attribute_changes(before[0], resource)
+            else:
+                both = Both.of(earlier, version.stack)
+                changes = both.changes(resource.address, version.evaluator.catalog)
+        out.append(_seen(name, at, resource, usd, before, changes))
+        before, earlier = (resource, usd), version.stack
     return out
 
 
@@ -86,11 +94,11 @@ def _seen(
     resource: Resource,
     usd: Decimal | None,
     before: tuple[Resource, Decimal | None] | None,
+    changes: list[AttributeChange],
 ) -> ResourceVersion:
     label = labels_of([resource])[resource.address]
     if before is None:
         return ResourceVersion(version=name, at=at, usd=usd, status="added", title=f"{label} added")
-    changes = attribute_changes(before[0], resource)
     moved = minus(usd or ZERO, before[1] or ZERO)
     status: Literal["changed", "follows", "same"]
     if changes:
