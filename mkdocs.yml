@@ -75,6 +75,7 @@ nav:
       - How cloud prices are built: reference/pricing-model.md
       - How load is worked out: reference/load-model.md
       - Accuracy: reference/accuracy.md
+      - Performance: reference/performance.md
       - Pricing gaps: reference/pricing-gaps.md
   - Catalog:
       - Contributing to the catalog: catalog/CONTRIBUTING-CATALOG.md

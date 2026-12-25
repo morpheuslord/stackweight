@@ -57,6 +57,17 @@ came before it are summed up in its entry.
 
 ### Changed
 
+- Everything is faster, with the same results to the last digit. An evaluation of 500 resources
+  takes less than half the time, one with a load sweep a quarter, and 5,000 resources with a sweep
+  take about two seconds. A full AWS price snapshot of a region needs a quarter of the memory, and
+  `stackweight --help` starts five times faster. See
+  [Performance](https://morpheuslord.github.io/stackweight/reference/performance/) for the
+  figures and what makes a scan slow.
+- The scan list and the project list no longer open every stored estimate: with 3,000 scans they
+  answer in a fraction of a second instead of 10 to 17. Migration 0009 keeps the figures they show
+  beside each evaluation. It rewrites the evaluations table once, about a second for each 1,000.
+- A text search in the price library ignores upper and lower case twice as fast, so searching all
+  EC2 prices of a region finishes before its time limit.
 - **Bottleneck lists can change for the same stack.** The new benchmarks give a capacity to
   resources that were listed as not assessable before, so a database's or a virtual machine's CPU
   can now be the first bottleneck. Costs don't change.
