@@ -30,7 +30,7 @@ async def test_flows_that_cannot_be_followed(repo: Repo) -> None:
     await repo.commit(code(server(size="t3.small")), load_yaml=LOAD)
     missing = await repo.send("GET", f"{url}?action=dance")
     assert (missing.status_code, missing.json()["code"]) == (404, "action_not_found")
-    for change in ("users", "users=many", "users=-1", "users=nan", "nope=1"):
+    for change in ("users", "users=many", "users=-1", "users=nan", "users=1e308", "nope=1"):
         bad = await repo.send("GET", url, params={"set": change})
         assert (bad.status_code, bad.json()["code"]) == (422, "bad_value"), change
     for scale in ("0", "-1", "1001", "inf"):

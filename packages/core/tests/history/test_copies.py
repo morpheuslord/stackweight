@@ -16,6 +16,7 @@ from stackweight.history.explain import Version, explain
 from stackweight.history.flow import flow
 from stackweight.history.system import SystemSettings, arrange
 from stackweight.history.traffic import traffic_between
+from stackweight.history.words import labels_of
 from stackweight.load.definitions import CompiledDefinitions, compile_definitions
 from stackweight.load.rename import rename_targets
 from stackweight.models.parsed_stack import ParsedStack
@@ -234,3 +235,11 @@ def test_several_like_servers_of_one_deployment_are_named_as_people_would(
     titles = [s.title for s in change.steps]
     assert "api-3 added" in titles
     assert [t for t in titles if t.startswith("2 api servers in base")], titles
+
+
+def test_a_stack_of_an_older_release_names_its_folders(system: ParsedStack) -> None:
+    """1.0.1 kept no deployments, only the folder in front of each address."""
+    old = [r.model_copy(update={"deployment": None}) for r in system.resources]
+    labels = labels_of(old)
+    assert labels["staging:aws_instance.api[0]"] == "api-1 in staging"
+    assert labels["infra:aws_instance.api[0]"] == "api-1 in infra"

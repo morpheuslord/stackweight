@@ -22,8 +22,9 @@ def _node(
     before_usd: Decimal | None,
     after_usd: Decimal | None,
 ) -> DiagramNode:
-    return DiagramNode(
-        **resource.model_dump(),
+    # Validated with its stack already; doing it again is most of the time of this answer.
+    return DiagramNode.model_construct(
+        **dict(resource),
         status=status,
         before_address=before_address,
         before_usd=before_usd,

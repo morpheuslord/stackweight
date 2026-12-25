@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterable, Mapping
 from decimal import Decimal
 from typing import Final
 
+from stackweight.history.matching import local_address
 from stackweight.load.upsize import class_family, class_rank
 from stackweight.models.parsed_stack import Framework
 from stackweight.models.resource import Resource
@@ -202,6 +203,13 @@ def _is_part(resource: Resource) -> bool:
     return _SMALL_PARTS.search(resource.type) is not None or resource.mode == "data"
 
 
+def _home(resource: Resource) -> str:
+    """Return the deployment, or the folder that stood for it before deployments had names."""
+    return resource.deployment or resource.address.removesuffix(
+        local_address(resource.address)
+    ).removesuffix(":")
+
+
 def labels_of(resources: Iterable[Resource]) -> dict[str, str]:
     """Return a short name for each address; no two addresses share one.
 
@@ -213,7 +221,7 @@ def labels_of(resources: Iterable[Resource]) -> dict[str, str]:
     found = {r.address: _first_label(r) for r in listed}
     details: tuple[Callable[[Resource], str], ...] = (
         lambda r: noun_of(r.type),
-        lambda r: f"in {r.deployment}" if r.deployment else "",
+        lambda r: f"in {home}" if (home := _home(r)) else "",
         lambda r: f"({r.address})",
     )
     for detail in details:

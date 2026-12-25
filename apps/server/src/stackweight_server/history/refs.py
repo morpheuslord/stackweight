@@ -15,6 +15,7 @@ from stackweight_server.repositories.history import HistoryRepository
 REF_NOT_FOUND = "There is no scan, branch or tag with this name in the project."
 _NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._/-]*[A-Za-z0-9])?$")
 _SHORT_ID = re.compile(r"^[0-9a-f]{7,64}$")
+_ID = re.compile(r"^[0-9a-fA-F]{8}-?(?:[0-9a-fA-F]{4}-?){3}[0-9a-fA-F]{12}$")
 _NUMBER = re.compile(r"^#?([0-9]{1,9})$")
 
 
@@ -35,6 +36,8 @@ def check_name(value: str) -> str:
         raise ValueError("a name cannot be a number: numbers mean scans")
     if _SHORT_ID.match(value) and any(c.isdigit() for c in value):
         raise ValueError("this name looks like a scan's short id")
+    if _ID.match(value):
+        raise ValueError("this name looks like a scan's id")
     return value
 
 
