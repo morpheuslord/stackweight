@@ -12,7 +12,7 @@ from stackweight.models.parsed_stack import UnknownRecord
 from stackweight.models.values import AttrValue, Origin, Source, Unknown
 from stackweight.parsers.azure.blanks import Blank, Blanks, LimitReached, has_token
 from stackweight.parsers.azure.context import group_location
-from stackweight.parsers.azure.engine import LOCATION, Engine, Trace
+from stackweight.parsers.azure.engine import LOCATION, NO_LOCATION, Engine, Trace
 from stackweight.parsers.azure.evaluator import Dynamic
 from stackweight.parsers.azure.facts import Facts
 from stackweight.parsers.azure.hosts import host_links
@@ -272,7 +272,10 @@ class _Regions:
         if isinstance(own, str) and normalised_location(own) == _GLOBAL:
             own = None
         if own is not None:
-            return self._value(own, item.traces.get("location"), origin)
+            value = self._value(own, item.traces.get("location"), origin)
+            if value.is_unknown and own == self.engine.root_location:
+                return self._assumed("the resource group's location is not in the template", origin)
+            return value
         parent = self.by_id.get(item.parent.lower()) if item.parent is not None else None
         if parent is not None and parent is not item:
             region = self.of(parent)
@@ -284,14 +287,19 @@ class _Regions:
         group = group_location(item.deployment, item.deployment.place)
         value = self._value(group, None, origin)
         if value.is_unknown and self.usual is not None:
-            return AttrValue(
-                value=self.usual,
-                source=Source.ASSUMED,
-                reason="the resource has no region of its own; the region most of the template "
-                "uses is taken",
-                origin=origin,
-            )
+            return self._assumed("the resource has no region of its own", origin)
         return value
+
+    def _assumed(self, reason: str, origin: Origin) -> AttrValue:
+        """Take the region that most of the template names, or say how to give one."""
+        if self.usual is None:
+            return AttrValue.unknown(NO_LOCATION, origin)
+        return AttrValue(
+            value=self.usual,
+            source=Source.ASSUMED,
+            reason=f"{reason}; the region most of the template uses is taken",
+            origin=origin,
+        )
 
     def _value(self, location: Any, trace: Trace | None, origin: Origin) -> AttrValue:  # noqa: ANN401
         found = self.finish.value(location)

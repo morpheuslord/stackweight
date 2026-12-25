@@ -167,6 +167,8 @@ output b object = loadJsonContent('data/b.json')
 output c int = loadJsonContent('data/b.json', 'x.y[1]')
 output d array = loadYamlContent('data/c.yaml').list
 output e string = loadFileAsBase64('data/a.txt')
+output f array = map(loadDirectoryFileInfo('./data/', '*.j?on'), file => file.relativePath)
+output g object = loadDirectoryFileInfo('data')[0]
 """
         directory = write(
             tmp_path,
@@ -183,6 +185,8 @@ output e string = loadFileAsBase64('data/a.txt')
             "c": 2,
             "d": ["a", 2, True],
             "e": "aGVsbG8=",
+            "f": ["data/b.json"],
+            "g": {"relativePath": "data/a.txt", "baseName": "a.txt", "extension": ".txt"},
         }
 
     def test_files_outside_the_stack_are_not_read(self, tmp_path: Path) -> None:

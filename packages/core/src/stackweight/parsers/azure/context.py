@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import base64
+import fnmatch
+import posixpath
 import re
 from collections.abc import Callable, Mapping
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any, Final
 
 from stackweight.parsers.azure.blanks import Blank, EvalError, has_token
@@ -394,8 +397,19 @@ def _load_yaml(dep: FileScope, name: str, args: list[Any]) -> Any:  # noqa: ANN4
 
 
 @_context("loadDirectoryFileInfo")
-def _load_directory(dep: FileScope, name: str, args: list[Any]) -> Blank:
-    raise EvalError("loadDirectoryFileInfo is not read by this version")
+def _load_directory(dep: FileScope, name: str, args: list[Any]) -> list[dict[str, str]]:
+    folder = _file(dep, name, args)
+    pattern = args[1] if len(args) > 1 and isinstance(args[1], str) else "*"
+    here = PurePosixPath(dep.template.file).parent
+    return [
+        {
+            "relativePath": posixpath.relpath(f"{folder}/{file}", here),
+            "baseName": file,
+            "extension": PurePosixPath(file).suffix,
+        }
+        for file in dep.engine.files.names(folder)
+        if fnmatch.fnmatchcase(file, pattern.replace("[", "[[]"))
+    ]
 
 
 def _part(value: Any, args: list[Any]) -> Any:  # noqa: ANN401

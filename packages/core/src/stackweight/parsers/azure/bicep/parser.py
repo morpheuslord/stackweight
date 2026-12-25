@@ -734,12 +734,14 @@ class _Parser:
             return TypeInfo("string", values=(node.value,) if isinstance(node, Literal) else ())
         if token.kind == "number" or self.is_mark("-"):
             sign = -1 if self.accept("-") else 1
-            number = sign * int(self.token.text[:40] or 0)
+            if self.token.kind != "number":
+                raise self.error(f"expected a number, found {self.shown()}")
+            number = sign * int(self.token.text[:40])
             self.at += 1
             return TypeInfo("int", values=(number,))
-        if self.accept("!"):
-            return self.primary_type()
-        if token.kind == "word":
+        while self.accept("!"):
+            pass
+        if self.token.kind == "word":
             return self.named_type()
         if self.is_mark("{"):
             self.balanced("{", "}")

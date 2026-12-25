@@ -54,6 +54,20 @@ class StackFiles:
         except (OSError, ValueError):  # a name the file system cannot hold
             return None
 
+    def names(self, folder: str) -> list[str]:
+        """Return the names of the files in a folder of the stack, in order.
+
+        Raises:
+            EvalError: When there is no such folder in the stack.
+        """
+        try:
+            full = (self.root / folder).resolve()
+            if full.is_relative_to(self.root) and full.is_dir():
+                return sorted(f.name for f in full.iterdir() if f.is_file() and not f.is_symlink())
+        except (OSError, ValueError):  # a name the file system cannot hold
+            pass
+        raise EvalError(f"folder {folder} is not in the stack")
+
     def data(self, path: str) -> bytes:
         """Return a file's bytes.
 

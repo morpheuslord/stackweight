@@ -22,7 +22,7 @@ from stackweight.parsers.azure.arm.template import read_template, template_scope
 from stackweight.parsers.azure.blanks import EvalError
 from stackweight.parsers.azure.build import build_items
 from stackweight.parsers.azure.deployment import Deployment
-from stackweight.parsers.azure.engine import LOCATION, NO_VALUE, Engine, RootValue
+from stackweight.parsers.azure.engine import LOCATION, NO_LOCATION, NO_VALUE, Engine, RootValue
 from stackweight.parsers.azure.files import StackFiles
 from stackweight.parsers.azure.finders import is_written_by
 from stackweight.parsers.azure.items import Collected, collect
@@ -168,7 +168,7 @@ class _RootRead:
                 self.stopped(exc)
             built, params = build_items(engine, collected)
         return RootParse(
-            self.assemble(built, self.parameter_records(template, params)),
+            self.assemble(built, self.parameter_records(template, params, built)),
             frozenset(self.files.read),
         )
 
@@ -237,15 +237,25 @@ class _RootRead:
     # Result
 
     def parameter_records(
-        self, template: DeploymentTemplate | None, used: set[str]
+        self, template: DeploymentTemplate | None, used: set[str], built: Built
     ) -> list[UnknownRecord]:
-        """Return a fillable record for every parameter that needs a value."""
+        """Return a fillable record for every parameter that needs a value.
+
+        One that only says where resources are is a record for their region, so that a value
+        given later moves them all.
+        """
+        regions = {
+            r.placement.region.reason
+            for r in built.resources.values()
+            if r.placement.region.is_unknown
+        }
         declared = template.parameters if template is not None else {}
         out: dict[str, str] = {}
+        given = next((p for n, p in declared.items() if n.lower() == LOCATION), None)
         for name in used:
-            out[name] = NO_VALUE + name
-            if name == LOCATION and LOCATION not in {d.lower() for d in declared}:
-                out[name] = "the resource group's location is not in the template: set location"
+            # A parameter called location usually takes the resource group's by default.
+            of_group = name == LOCATION and (given is None or given.default is not None)
+            out[name] = NO_LOCATION if of_group else NO_VALUE + name
         for name, param in declared.items():
             optional = param.default is not None or param.nullable or param.secure
             if not optional and name.lower() not in self.given:
@@ -253,7 +263,7 @@ class _RootRead:
         return [
             UnknownRecord(
                 address=None,
-                attribute=None,
+                attribute="placement.region" if reason in regions else None,
                 reason=reason,
                 fillable=True,
                 variable=name,

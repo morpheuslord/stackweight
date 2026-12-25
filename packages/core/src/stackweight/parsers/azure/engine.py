@@ -16,10 +16,13 @@ from stackweight.parsers.azure.identity import RootPlace
 from stackweight.parsers.azure.limits import MAX_DEPLOYMENTS, MAX_RESOURCES
 from stackweight.parsers.azure.template import DeploymentTemplate
 
-__all__ = ["LOCATION", "NO_VALUE", "Engine", "Memo", "RootValue", "Trace"]
+__all__ = ["LOCATION", "NO_LOCATION", "NO_VALUE", "Engine", "Memo", "RootValue", "Trace"]
 
 NO_VALUE: Final = "parameter has no value: "
 """Reason for a parameter nobody gave a value."""
+
+NO_LOCATION: Final = "the resource group's location is not in the template: set location"
+"""Reason for the region of what is deployed where its resource group is."""
 
 LOCATION: Final = "location"
 """The variable that sets where the resource group is."""
@@ -81,7 +84,7 @@ class Engine:
             else Blank(
                 f"param:{LOCATION}",
                 LOCATION,
-                frozenset({"the resource group's location is not in the template: set location"}),
+                frozenset({NO_LOCATION}),
                 frozenset({LOCATION}),
             )
         )

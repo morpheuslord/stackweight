@@ -8,10 +8,13 @@ from typing import Any
 import pytest
 from support.azure import arm, by_address, only, outputs, parse, write
 
+from stackweight.catalog.loader import Catalog
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import Source
 from stackweight.parsers.azure.arm.reader import JsonError, read_json
 from stackweight.parsers.base import ParseOptions
+from stackweight.scenario.apply import apply_scenario
+from stackweight.scenario.model import Scenario
 
 STORAGE = "Microsoft.Storage/storageAccounts"
 
@@ -650,10 +653,27 @@ class TestPlace:
         stack = run(tmp_path, template)
         assert only(stack, "azurerm_storage_account").placement.region.is_unknown
         asked = [u for u in stack.unknowns if u.address is None]
-        assert [(u.variable, u.fillable) for u in asked] == [("location", True)]
+        assert [(u.variable, u.attribute, u.fillable) for u in asked] == [
+            ("location", "placement.region", True)
+        ]
+        declared = arm(
+            [account("st", location="[parameters('location')]")],
+            parameters={
+                "location": {"type": "string", "defaultValue": "[resourceGroup().location]"}
+            },
+        )
+        assert [u for u in run(tmp_path, declared).unknowns if u.address is None] == asked
         stack = run(tmp_path, template, ParseOptions(var_overrides={"location": "West US 2"}))
         assert only(stack, "azurerm_storage_account").placement.region.value == "westus2"
         assert not stack.unknowns
+
+    def test_the_region_of_the_rest_is_assumed_for_the_group(self, tmp_path: Path) -> None:
+        template = arm(
+            [account("a"), account("b"), account("c", location="[resourceGroup().location]")]
+        )
+        found = by_address(run(tmp_path, template))["azurerm_storage_account.c"].placement.region
+        assert (found.value, found.source) == ("westeurope", Source.ASSUMED)
+        assert "resource group's location is not in the template" in (found.reason or "")
 
     def test_display_names_and_zones(self, tmp_path: Path) -> None:
         disk = {
@@ -684,3 +704,20 @@ def test_unknown_functions_have_a_reason(tmp_path: Path) -> None:
     broken = next(r for r in stack.resources if r.attributes["name"].is_unknown)
     assert "thingNobodyKnows is not supported" in (broken.attributes["name"].reason or "")
     assert "fine" in names(stack)
+
+
+def test_a_scenario_that_fills_the_location_places_everything(tmp_path: Path) -> None:
+    template = arm(
+        [
+            account("a", location="[resourceGroup().location]"),
+            account("b", location="[resourceGroup().location]"),
+        ]
+    )
+    stack = run(tmp_path, template)
+    scenario = Scenario(name="s", variable_fills={"location": "northeurope"})
+    graph, _ = apply_scenario(stack, scenario, Catalog.load_builtin())
+    regions = {a: r.placement.region.value for a, r in graph.resources.items()}
+    assert regions == {
+        "azurerm_storage_account.a": "northeurope",
+        "azurerm_storage_account.b": "northeurope",
+    }

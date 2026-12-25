@@ -10,6 +10,7 @@ code that reads untrusted input:
 | `fuzz_expression.py` | CEL expressions compile and evaluate within limits or fail with `ExpressionError` |
 | `fuzz_terraform.py` | The Terraform parser never raises on hostile configuration text |
 | `fuzz_ansible.py` | The Ansible parser never raises on hostile playbook and variable text |
+| `fuzz_azure.py` | The ARM and Bicep parsers never raise on hostile templates and parameter files |
 
 `.github/workflows/fuzz.yml` runs every target for one minute on pull requests that touch the
 core package and for ten minutes each week. Crashes are uploaded as workflow artifacts.

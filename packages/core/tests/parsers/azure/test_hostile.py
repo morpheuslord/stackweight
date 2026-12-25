@@ -217,6 +217,13 @@ BICEP = {
     "resource r 'Microsoft.Storage/storageAccounts@2023-05-01' = { name: string(f(1)) }",
     "growing reduce": "var a = reduce(range(0, 10000), 'x', (c, n) => '${c}${c}')\n"
     "resource r 'Microsoft.Storage/storageAccounts@2023-05-01' = { name: a }",
+    "deep types": "type a = " + "(" * 5000 + "int" + ")" * 5000,
+    "many marks in a type": "type a = " + "!" * 50_000 + "int",
+    "a sign without a number": "type a = -string\nparam b string = 'x'",
+    "deep conditions": "var a = " + "true ? 1 : " * 20_000 + "2",
+    "deep objects": "var a = " + "{ a: " * 5000 + "1" + " }" * 5000,
+    "deep lambdas": "var a = " + "map([1], x => " * 3000 + "1" + ")" * 3000,
+    "deep imports": "import " + "{ a as b, " * 30_000,
     "only quotes": "'" * 50_000,
     "open comment": "/*" * 50_000,
     "backslashes": "var a = '" + "\\" * 50_001,
