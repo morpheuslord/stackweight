@@ -6,7 +6,7 @@ import asyncio
 import hashlib
 import uuid
 from collections.abc import AsyncIterator, Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -51,7 +51,7 @@ from stackweight_server.repositories.history import HistoryRepository
 from stackweight_server.repositories.scans import ScanRepository
 from stackweight_server.repositories.summaries import ScanFigures, SummaryRepository
 from stackweight_server.services.context import ServiceContext
-from stackweight_server.services.ingest import accept_stack, flag_unknown_types
+from stackweight_server.services.ingest import FrameworkChanged, accept_stack, flag_unknown_types
 from stackweight_server.services.pushes import (
     PushTarget,
     limit_submissions,
@@ -304,7 +304,18 @@ class ScanService:
             message=message,
         )
         scan.push_digest = digest
-        baseline = await accept_stack(self.ctx.db, scan, stack, load_version=load)
+        try:
+            baseline = await accept_stack(
+                self.ctx.db, scan, stack, load_version=load, frameworks="tried"
+            )
+        except FrameworkChanged as exc:
+            raise ConflictProblem(
+                str(exc),
+                extra={
+                    "code": "framework_changed",
+                    "deployments": [asdict(change) for change in exc.changes],
+                },
+            ) from exc
         await self.ctx.audit(
             "scan.submitted",
             "scan",

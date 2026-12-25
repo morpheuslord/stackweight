@@ -320,6 +320,9 @@ came before it are summed up in its entry.
   configuration: seven metrics for each machine.
 - The history and the branches count what their totals leave out, on a real server too. They only
   did so in the demo.
+- A scan that writes a deployment in another framework no longer lands on `main`: the server
+  refuses it and says to start a branch, as the command already did. Merges and steps back made
+  without a server still arrive.
 
 ### Security
 

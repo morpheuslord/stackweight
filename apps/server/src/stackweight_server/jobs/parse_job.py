@@ -32,7 +32,7 @@ from stackweight_server.jobs.events import ScanEvent
 from stackweight_server.jobs.runtime import JobRuntime, upload_path
 from stackweight_server.project_settings import ProjectSettings
 from stackweight_server.repositories.scans import ScanRepository
-from stackweight_server.services.ingest import accept_stack, fail_scan
+from stackweight_server.services.ingest import FrameworkChanged, accept_stack, fail_scan
 
 _log = structlog.get_logger(__name__)
 
@@ -86,7 +86,7 @@ async def run_parse(rt: JobRuntime, scan_id: uuid.UUID) -> None:
             scan = await ScanRepository(db).get(scan_id)
             if scan is None:
                 return
-            baseline = await accept_stack(db, scan, stack)
+            baseline = await accept_stack(db, scan, stack, frameworks="never")
             await db.commit()
         await asyncio.to_thread(rt.queue.evaluate_scenario, baseline.id, with_sweep=True)
         await rt.events.publish(
@@ -95,6 +95,8 @@ async def run_parse(rt: JobRuntime, scan_id: uuid.UUID) -> None:
         outcome = "parsed"
     except ArchiveRejected as exc:
         await fail_scan(rt, scan_id, ARCHIVE_MESSAGES.get(exc.reason, PARSE_FAILED))
+    except FrameworkChanged as exc:
+        await fail_scan(rt, scan_id, str(exc))
     except StackNotFound:
         await fail_scan(rt, scan_id, NO_STACK)
     except TimeLimitExceeded:
