@@ -176,6 +176,9 @@ came before it are summed up in its entry.
 
 - The README and the first page of the documentation start with what a stack does under load, with a
   quick start that works offline and pictures of the new screens.
+- Every guide was followed again, command by command and screen by screen. New in the guides: a first
+  load definition for your own stack, measuring the times it needs, complete GitHub Actions and GitLab
+  CI files, which prices to fetch, a how-to for every screen, restoring a backup and single sign-on.
 - Everything is faster, with the same results to the last digit. An evaluation of 500 resources
   takes less than half the time, one with a load sweep a quarter, and 5,000 resources with a sweep
   take about two seconds. A full AWS price snapshot of a region needs a quarter of the memory, and

@@ -73,7 +73,6 @@ nav:
       - Email: deploy/email.md
       - AI explanations: deploy/ai-explanations.md
       - Backups and upgrades: deploy/backups-and-upgrades.md
-      - Web app: getting-started/web.md
   - Reference:
       - Command line: reference/cli.md
       - HTTP API: reference/api.md

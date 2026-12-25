@@ -229,8 +229,9 @@ it is and [sends only the result](https://github.com/morpheuslord/stackweight/bl
 
 - Files are parsed, never executed. Uploads go through an extractor that refuses paths outside the
   archive, links and zip bombs, and the service that reads them has no route to the internet.
-- On your machine, `stackweight` goes online only to download price lists. The agent sends the parsed
-  result, never the files, to the server you name.
+- On your machine, `stackweight` goes online only to download price lists. The agent sends the
+  [parsed result](https://github.com/morpheuslord/stackweight/blob/main/docs/reference/parsed-stack.md), not your files, to the server you name. That result has
+  the values your code sets, so keep passwords out of the code.
 - Every release is signed and comes with SBOMs: [verify a release](https://github.com/morpheuslord/stackweight/blob/main/docs/verifying-releases.md).
 
 The [security model](https://github.com/morpheuslord/stackweight/blob/main/docs/security-model.md) has the details. Report a vulnerability privately, as

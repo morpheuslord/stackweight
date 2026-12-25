@@ -605,7 +605,7 @@ every configured provider on `PRICING_REFRESH_CRON` (UTC) and when it first star
 - **Pull with options** pulls several providers at once or skips the row count check, for
   when a large change in a provider's price list is expected. **Import a snapshot file**
   loads prices on an instance without internet access, from a file written by
-  `stackweight pricing snapshot` elsewhere (`.jsonl.gz`). The pricing worker reads it in the
+  `stackweight prices fetch` elsewhere (`.jsonl.gz`). The pricing worker reads it in the
   background; the card shows the new snapshot when it is done.
 
 In a scan workspace, each priced cost line in the Inspector has **Price used**: the SKU, the
