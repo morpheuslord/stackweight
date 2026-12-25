@@ -61,7 +61,7 @@ from stackweight.repo.store import Refs
 from stackweight.repo.sync import send_waiting
 from stackweight.repo.work import Session
 
-__all__ = ["push_cmd", "scan_cmd"]
+__all__ = ["project_options", "push_cmd", "scan_cmd"]
 
 Prices = Annotated[
     list[Path] | None,
@@ -153,7 +153,7 @@ def _snapshots(session: Session, given: Sequence[Path]) -> list[Path]:
     return paths
 
 
-def _options(
+def project_options(
     session: Session,
     var_file: list[str] | None,
     var: list[str] | None,
@@ -161,6 +161,7 @@ def _options(
     extra_var: list[str] | None,
     cluster: list[str] | None,
 ) -> ParseOptions:
+    """Return how to read a project: what the flags say, and what earlier ones said for the rest."""
     project = session.project
     if workspace is not None:
         project.workspace = workspace
@@ -269,6 +270,11 @@ def _needs_branch(look: Look) -> bool:
     return bool(look.reading.switches) and refs.head == first_branch(refs)
 
 
+def _shortened(asks: list[str]) -> str:
+    """Join the first few; a system without any load has a long list."""
+    return join(asks if len(asks) < 5 else [*asks[:3], f"{len(asks) - 3} more"])
+
+
 def _next(look: Look) -> str:
     tip = look.session.tip
     same = look.same and tip is not None
@@ -281,7 +287,7 @@ def _next(look: Look) -> str:
     if asks:
         text = f"{count_word(len(asks), 'thing')} to fill in:"
         styled = typer.style(text, fg=typer.colors.YELLOW)
-        return f"{head} {styled} {join(asks)}.   Next: stackweight define"
+        return f"{head} {styled} {_shortened(asks)}.   Next: stackweight define"
     return head if same else f"{head}   Next: stackweight push"
 
 
@@ -346,7 +352,7 @@ def scan_cmd(
         session, new = started(folder)
         _with(session, also or ())
         _paths(session, paths or ())
-        options = _options(session, var_file, var, workspace, extra_var, cluster)
+        options = project_options(session, var_file, var, workspace, extra_var, cluster)
         flags = Flags(options, session.project.paths)
         look = _look(session, flags, prices=prices or (), offline=offline, quiet=quiet)
         if look.reading.stack is not None:
@@ -569,7 +575,7 @@ def push_cmd(
         if branch is not None and not new_scan and branch != session.refs.head:
             _move(session, branch)
         _with(session, also or ())
-        options = _options(session, var_file, var, workspace, extra_var, cluster)
+        options = project_options(session, var_file, var, workspace, extra_var, cluster)
         remote = None if offline else connect(session.project, needed=False)
         if remote is not None and not new_scan:
             _check(session, remote)

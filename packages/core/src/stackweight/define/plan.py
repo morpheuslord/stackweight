@@ -19,8 +19,9 @@ from stackweight.define.model import (
     short_number,
 )
 from stackweight.define.origins import ALL, PEOPLE, SCHEDULE, Origin, Reach
-from stackweight.define.parts import Parts, Use, Worker
+from stackweight.define.parts import Parts, Use, Worker, parts_of
 from stackweight.define.phrases import doing, one_of, unique
+from stackweight.errors import StackweightError
 from stackweight.history.capacity import people_driver
 from stackweight.history.system import short_names
 from stackweight.history.words import join
@@ -29,8 +30,9 @@ from stackweight.load.definitions import CompiledDefinitions, compile_definition
 from stackweight.load.rename import rename_targets
 from stackweight.load.targets import resolve_target
 from stackweight.load.targets_schema import SelectorDef
+from stackweight.models.parsed_stack import ParsedStack
 
-__all__ = ["Plan", "cron_runs"]
+__all__ = ["Plan", "cron_runs", "gaps"]
 
 _USERS: Final = "1,000"
 _PEAK: Final = "3"
@@ -283,6 +285,19 @@ class Plan:
         while missing := [q for q in self.questions(given) if q.key not in given]:
             given |= {q.key: q.suggestion or "" for q in missing}
         return given
+
+
+def gaps(stack: ParsedStack, text: str | None) -> list[str]:
+    """Return what is to fill in about a system: ``["how busy feed is"]``.
+
+    Args:
+        stack: The whole system.
+        text: Its load file, or ``None`` without one.
+    """
+    try:
+        return Plan(parts_of(stack), text).gaps()
+    except StackweightError:
+        return ["what the load says, because it has an error"]
 
 
 def _carriers(origin: Origin) -> str:

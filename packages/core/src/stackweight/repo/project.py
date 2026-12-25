@@ -48,7 +48,7 @@ class DeploymentEntry:
         root: The folder or file it is in, relative to the project, with ``/``. It may lead out
             of the project (``../k8s/feed``).
         framework: What it was written in when it was last recorded.
-        role: ``live`` or ``copy``.
+        role: ``live`` or ``copy``; ``None`` while nobody has said, which counts as live.
         copy_of: The deployment a copy stands for.
         cluster: The cluster a Kubernetes deployment runs on: an address in the system, or
             ``eks``, ``aks``, ``gke`` or ``self_managed``.
@@ -59,7 +59,7 @@ class DeploymentEntry:
     name: str
     root: str
     framework: str | None = None
-    role: Role = "live"
+    role: Role | None = None
     copy_of: str | None = None
     cluster: str | None = None
     runs_on: str | None = None
@@ -254,7 +254,7 @@ class Repository:
             lines.append("\n[[deployment]]\n")
             for f in fields(entry):
                 value = getattr(entry, f.name)
-                if value is not None and not (f.name == "role" and value == "live"):
+                if value is not None:
                     lines.append(f"{f.name} = {_toml(value)}\n")
         write_atomic(self.project_path, "".join(lines).encode("utf-8"))
 

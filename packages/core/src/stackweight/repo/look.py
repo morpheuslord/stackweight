@@ -7,9 +7,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from stackweight.define import gaps
 from stackweight.history.figures import Figures
 from stackweight.history.ids import stack_id
-from stackweight.kubernetes.states import CHOICE_TYPE
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.repo.errors import RepoError
 from stackweight.repo.files_index import Index, look
@@ -48,6 +48,7 @@ class Look:
         note: Why there is no price, in plain words.
         index: What the files look like.
         files: The hash of every file.
+        gaps: What :func:`missing` found, once it has looked.
     """
 
     session: Session
@@ -61,6 +62,7 @@ class Look:
     note: str | None = None
     index: Index = field(default_factory=Index)
     files: dict[str, str] = field(default_factory=dict)
+    gaps: list[str] | None = None
 
     @property
     def stack(self) -> ParsedStack:
@@ -159,23 +161,9 @@ def examine(
 
 def missing(out: Look) -> list[str]:
     """Return what the code can't tell and a person has to, in a few words each."""
-    stack = out.stack
-    asks: list[str] = []
-    open_choice = {u.address for u in stack.unknowns if u.fillable and u.attribute in _CLUSTER_ASKS}
-    only = stack.deployments[0].name if len(stack.deployments) == 1 else None
-    for resource in stack.resources:
-        if resource.type == CHOICE_TYPE and resource.address in open_choice:
-            asks.append(f"what {resource.deployment or only} runs on")
-    if out.load_yaml is None:
-        asks.append("what your users do")
-    elif out.after is not None:
-        asks += [f"how busy {d.name} is" for d in out.after.deployments if not d.loaded]
-    return list(dict.fromkeys(asks))
-
-
-_CLUSTER_ASKS = frozenset(
-    {"cloud", "region", "node_type", "node_cpu", "node_memory_gib", "node_monthly_usd"}
-)
+    if out.gaps is None:
+        out.gaps = gaps(out.stack, out.load_yaml)
+    return out.gaps
 
 
 def as_json(out: Look) -> dict[str, Any]:

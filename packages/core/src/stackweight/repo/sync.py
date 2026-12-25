@@ -196,7 +196,7 @@ def take_settings(repo: Repository, remote: Remote) -> bool:
     for d in found.deployments:
         entries.setdefault(d.name, DeploymentEntry(d.name, d.root, d.framework))
     for name, entry in entries.items():
-        entry.role = settings.roles.get(name, "live")
+        entry.role = settings.roles.get(name)
         entry.copy_of = settings.copy_of.get(name) if entry.role == "copy" else None
         entry.cluster = settings.clusters.get(name)
     order = {name: i for i, name in enumerate(settings.order)}

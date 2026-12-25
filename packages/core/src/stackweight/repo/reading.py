@@ -131,7 +131,7 @@ def settings_for(project: Project, owners: Mapping[str, str]) -> SystemSettings:
             names[f"{entry.framework}:{entry.root}"] = entry.name
         names.setdefault(entry.root, entry.name)
     return SystemSettings(
-        roles={e.name: e.role for e in entries if e.role == "copy"},
+        roles={e.name: e.role for e in entries if e.role is not None},
         copy_of={e.name: e.copy_of for e in entries if e.copy_of is not None},
         order=[e.name for e in entries],
         owners=dict(owners),
