@@ -309,6 +309,8 @@ const toFlow = (f: Schema<"FlowOut">): RequestFlow => ({
   calls_per_s: f.calls_per_s,
   over: f.over,
   notes: f.notes,
+  waited_ms: f.waited_ms,
+  unpriced: f.unpriced,
 });
 
 const enc = encodeURIComponent;

@@ -778,6 +778,8 @@ export interface AgentKey {
   last_used_ip: string | null;
   created_by: string;
   scopes: AgentKeyScope[];
+  /** Somebody's own terminal, signed in with `stackweight login`: only they can end it. */
+  personal?: boolean;
 }
 
 /** Returned once by POST /projects/{id}/agent-keys. The server keeps only a hash. */

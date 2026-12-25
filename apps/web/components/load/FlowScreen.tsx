@@ -12,7 +12,8 @@ import { useProject } from "@/lib/api/hooks/projects";
 import type { FlowHop, FlowTry, RequestFlow } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { entryOf, pressure, rangeFor, rateText, type Range } from "@/lib/history/flow";
-import { dollars } from "@/lib/history/format";
+import { duration as ms } from "@/lib/format";
+import { dollars, listed } from "@/lib/history/format";
 import { band, pct } from "@/lib/history/load";
 import { useUrlState } from "@/lib/history/useUrlState";
 import { useSettle } from "@/lib/motion";
@@ -39,7 +40,7 @@ export function FlowScreen({ org, slug }: { org: string; slug: string }) {
   useSettle(ref, [Boolean(f)]);
   const none =
     (branches.isSuccess && !scan) ||
-    (flow.error instanceof ApiError && flow.error.status === 404) ||
+    (flow.error instanceof ApiError && [404, 409].includes(flow.error.status)) ||
     (f && !f.actions.length);
   const moved = attempt !== ASIS;
   return (
@@ -148,8 +149,17 @@ export function FlowScreen({ org, slug }: { org: string; slug: string }) {
                 <div className="hx-flow-foot">
                   <span className="text-ink-2">
                     {rateText(f.per_s)} a second at the peak set off {rateText(f.calls_per_s)} calls
+                    {f.waited_ms === null ? "" : `. Whoever starts it waits ${ms(f.waited_ms)}`}
                   </span>
-                  <b className="hx-num">
+                  <b
+                    className="hx-num"
+                    title={
+                      f.unpriced.length ? `No price for a part of ${listed(f.unpriced)}` : undefined
+                    }
+                  >
+                    {f.unpriced.length && f.total_usd !== null ? (
+                      <small className="text-control font-medium text-ink-3">at least </small>
+                    ) : null}
                     {dollars(f.total_usd)}
                     {f.total_usd === null ? null : (
                       <small className="text-control font-medium text-ink-3"> a month</small>
@@ -266,6 +276,9 @@ function Hops({ base, flow }: { base: string; flow: RequestFlow }) {
         {fixed.length
           ? ` The price of ${[...new Set(fixed.map((h) => h.label))].join(" and ")} stays put, because it is paid for whether it's busy or not.`
           : ""}
+        {flow.unpriced.length
+          ? ` No price is known for a part of ${listed(flow.unpriced)}, so the total is at least that.`
+          : ""}
         {flow.notes.length ? ` ${flow.notes.join(" ")}` : ""}
       </p>
     </section>
@@ -290,7 +303,7 @@ function Hop({ base, hop: h, first }: { base: string; hop: FlowHop; first: boole
         </div>
         <span />
         <span className="text-caption text-ink-3">crosses clouds</span>
-        <span className="right hx-num">{dollars(h.usd)}</span>
+        <span className="right hx-num">{h.usd === null ? "" : dollars(h.usd)}</span>
       </li>
     );
   const p = h.used === null ? null : pct(h.used);

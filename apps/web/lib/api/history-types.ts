@@ -494,6 +494,10 @@ export interface RequestFlow {
   /** Ids of the hops over their limit, the fullest first. */
   over: string[];
   notes: string[];
+  /** How long whoever starts it waits while nothing queues; null when nobody does. */
+  waited_ms: number | null;
+  /** Labels of what has a part without a price, so the total is at least what it says. */
+  unpriced: string[];
 }
 
 /** What to try the flow with: every number left out keeps the definition's value. */

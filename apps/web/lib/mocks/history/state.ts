@@ -759,5 +759,7 @@ export function sharePhoto(attempt: FlowTry = { scale: 1, inputs: {} }): Request
       .sort((a, b) => (b.used ?? 0) - (a.used ?? 0))
       .map((h) => h.id),
     notes: [],
+    waited_ms: 48,
+    unpriced: [],
   };
 }

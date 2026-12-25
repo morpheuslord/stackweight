@@ -236,6 +236,7 @@ export function createHttpSource(client: ApiClient, options: WorkspaceOptions = 
       last_used_ip: k.last_used_ip ?? null,
       created_by: creator ? displayName(creator) : "A former member",
       scopes: k.scopes,
+      personal: k.personal,
     };
   };
 

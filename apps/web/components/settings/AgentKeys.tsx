@@ -308,7 +308,9 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
                   </td>
                   <td>{k.created_by}</td>
                   <td className="text-right whitespace-nowrap">
-                    {k.revoked_at ? null : confirming === k.id ? (
+                    {k.revoked_at ? null : k.personal ? (
+                      <span className="text-caption text-ink-3">Ended in their account</span>
+                    ) : confirming === k.id ? (
                       <span className="inline-flex gap-1.5">
                         <Button
                           size="sm"
