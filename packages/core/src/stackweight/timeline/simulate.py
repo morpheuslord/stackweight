@@ -17,9 +17,10 @@ from typing import Final
 
 from stackweight.timeline.distribution import fitted_percentile, gamma_share
 from stackweight.timeline.facts import value_of
-from stackweight.timeline.model import LoadModel
+from stackweight.timeline.model import LoadModel, Pool
+from stackweight.timeline.nodes import ClusterNodes, Share
 from stackweight.timeline.profiles import Curve
-from stackweight.timeline.scaler import Change, Hosts, Scaler
+from stackweight.timeline.scaler import Change, Hosts, Room, Scaler
 from stackweight.timeline.schema import ColdCacheDef
 from stackweight.timeline.system import Outcome, System
 
@@ -101,6 +102,7 @@ class Series:
 
         elastic = {p for p in pools if model.pools[p].group.elastic is not None}
         limited = {p for p in pools if model.pools[p].workers is not None}
+        nodes = {n.first + i for n in model.nodes for i in range(n.count)}
         burst = [s for s in stations if model.stations[s].burst is not None]
         return Series(
             offered=per(actions),
@@ -121,7 +123,7 @@ class Series:
             capacity={s: [] for s in stations if _changes(model, s)},
             age={p: [] for p in pools if model.pools[p].backlog_only},
             waiting={p: [] for p in pools if model.pools[p].backlog_only},
-            worker_use={p: [] for p in elastic | limited},
+            worker_use={p: [] for p in elastic | limited | nodes},
             occupied={p: [] for p in elastic | limited},
             cold={p: [] for p in elastic},
         )
@@ -188,10 +190,14 @@ class _Simulation:
         self.cold_cache = cold_cache
         self.system = System(model)
         self.scalers: dict[int, Scaler] = {}
+        self.nodes = [ClusterNodes.of(n, model.pools) for n in model.nodes]
+        self.node_pools = {
+            n.model.first + i: (n, i) for n in self.nodes for i in range(n.model.count)
+        }
         for p, pool in enumerate(model.pools):
             rule = pool.group.scaling
-            hosts = Hosts.of(pool.group.hosts) if pool.group.hosts is not None else None
-            if rule is not None:
+            hosts: Room | None = self._room(p, pool)
+            if rule is not None and p not in self.node_pools:
                 start = min(max(pool.instances, rule.min), rule.max)
                 self.scalers[p] = Scaler(rule, pool.group.ready_after, start, hosts=hosts)
                 self.system.ready[p] = start
@@ -214,6 +220,17 @@ class _Simulation:
         self.retries = model.clients.retries
         self.last: tuple[list[float], Outcome] | None = None
 
+    def _room(self, p: int, pool: Pool) -> Room | None:
+        """Return the machines a pool's instances need: its own, or a cluster's nodes."""
+        if pool.group.hosts is not None:
+            return Hosts.of(pool.group.hosts)
+        for nodes in self.nodes:
+            if p in nodes.model.workloads.values() and nodes.pods.keys() >= set(pool.members):
+                share = Share(nodes, pool.members)
+                share.ask(-math.inf, pool.instances)
+                return share
+        return None
+
     # One step ---------------------------------------------------------------------------------
 
     def advance(
@@ -230,6 +247,10 @@ class _Simulation:
             scaler.arrive(now)
         for p, scaler in self.scalers.items():
             self._resize(p, scaler.ready)
+        for p, (nodes, i) in self.node_pools.items():
+            nodes.arrive(now)
+            system.ready[p] = float(nodes.ready[i])
+            system.worker_use[p] = nodes.pressure(i)
         for s, scaler in self.tables.items():
             scaler.arrive(now)
             system.capacity[s] = scaler.ready
@@ -423,7 +444,9 @@ class _Simulation:
                 for s in pool.stations
                 if self.model.stations[s].dimension == "memory_mb"
             ]
-            return min(max(uses, default=0.0), 1.0) * 100
+            asked, limit = pool.group.memory_requested, pool.group.memory
+            whole = asked / limit if asked and limit else 1.0
+            return min(max(uses, default=0.0), 1.0) / whole * 100
         if name == "requests":
             arriving = sum(offered[i] for i in here)
             if not here:
@@ -492,8 +515,11 @@ class _Simulation:
             elastic = pool.group.elastic
             if scaler is not None:
                 series.paid[p].append(scaler.wanted)
-                if scaler.hosts is not None:
+                if isinstance(scaler.hosts, Hosts):
                     series.hosts[p].append(scaler.hosts.paid)
+            elif p in self.node_pools:
+                nodes, n = self.node_pools[p]
+                series.paid[p].append(float(nodes.paid[n]))
             elif elastic is not None and elastic.kind != "function":
                 series.paid[p].append(self.elastic_paid[p])
             else:
@@ -502,6 +528,7 @@ class _Simulation:
                 series.hosts[p].append(pool.group.hosts.count)
             if p in series.worker_use:
                 series.worker_use[p].append(system.worker_use[p])
+            if p in series.occupied:
                 series.occupied[p].append(system.occupied[p])
             if p in series.cold:
                 series.cold[p].append(system.cold[p][0])

@@ -9,6 +9,7 @@ need cost per point, so the evaluator computes them (:mod:`stackweight.scenario.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -46,7 +47,7 @@ from stackweight.pricing.source import PriceSource
 from stackweight.progress import StepCallback
 from stackweight.timeline.build import build_model
 from stackweight.timeline.empty_cache import with_empty_cache
-from stackweight.timeline.model import LoadModel
+from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.steady import (
     ActionLatency,
     LimitUse,
@@ -311,9 +312,12 @@ class LoadEngine:
         diagnostics += [d for d in routed.diagnostics if d not in diagnostics]
         profile = inputs.time_profile or defs.doc.time_profile
         usage = with_definition_usage(usage_from_load(routed, graph, self._catalog), defs, graph)
+        peak = resolve_peak_factor(defs, inputs)
         latency, limits = self._waits(
             self.model(graph, defs, inputs, excluded, routed=routed, stored=stored_bytes(usage)),
-            resolve_peak_factor(defs, inputs),
+            peak,
+            clusters.pods(usage, 1.0),
+            clusters.pods(usage, peak),
         )
         return LoadResult(
             routing=routed,
@@ -330,15 +334,33 @@ class LoadEngine:
         )
 
     @staticmethod
-    def _waits(model: LoadModel, peak: float) -> tuple[list[ActionLatency], list[LimitUse]]:
-        """Return the response times and the limits at average and peak load."""
+    def _waits(
+        model: LoadModel,
+        peak: float,
+        usual_pods: Mapping[str, float],
+        most_pods: Mapping[str, float],
+    ) -> tuple[list[ActionLatency], list[LimitUse]]:
+        """Return the response times and the limits at average and peak load.
+
+        A pod autoscaler sets the number of pods whatever the manifest says, so each load has
+        its own: ``usual_pods`` and ``most_pods``, by workload.
+        """
+        for pool in model.pools:
+            pool.instances = _running(pool, usual_pods)
+        at_peak = [_running(pool, most_pods) for pool in model.pools]
         average = [a.rate for a in model.actions]
         high = [r * peak for r in average]
         low_state = steady_state(model, average)
-        high_state = steady_state(model, high) if peak != 1 else low_state
+        high_state = steady_state(model, high, at_peak) if peak != 1 else low_state
         latency = steady_latency(model, average, "average", low_state)
         latency += steady_latency(model, high, "peak", high_state)
         return latency, limits_at(model, low_state, high_state)
+
+
+def _running(pool: Pool, pods: Mapping[str, float]) -> float:
+    if not all(address in pods for address in pool.members):
+        return pool.instances
+    return math.fsum(pods[address] for address in pool.members)
 
 
 def stored_bytes(usage: Mapping[str, Mapping[str, float]]) -> dict[str, float]:

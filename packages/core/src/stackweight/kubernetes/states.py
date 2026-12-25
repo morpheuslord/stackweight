@@ -15,6 +15,8 @@ from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, Source
 
 __all__ = [
+    "AVERAGE_NODES",
+    "AVERAGE_PODS",
     "CHOICE_TYPE",
     "CLUSTER",
     "COST_STATE",
@@ -28,6 +30,10 @@ __all__ = [
     "with_attributes",
 ]
 
+AVERAGE_NODES: Final = "average_nodes"
+"""Set on a node pool by a simulation: how many nodes it had on average."""
+AVERAGE_PODS: Final = "average_pods"
+"""Set on a workload by a simulation: how many pods it had on average."""
 COST_STATE: Final = "cost_state"
 """Where the resource's cost is, or why it is not known."""
 CLUSTER: Final = "cluster"

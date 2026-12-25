@@ -10,15 +10,17 @@ them.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal, Self
 
+from stackweight.kubernetes.fitting import Fitter
 from stackweight.timeline.infra import Burst, Group
 from stackweight.timeline.queueing import Order
 from stackweight.timeline.rules import Scaling
 from stackweight.timeline.schema import ClientsDef, GoalsDef
 
-__all__ = ["ActionModel", "Leg", "LoadModel", "Pool", "Station", "StationKind"]
+__all__ = ["ActionModel", "Leg", "LoadModel", "NodeModel", "Pool", "Station", "StationKind"]
 
 type StationKind = Literal["queue", "rate", "held"]
 
@@ -194,6 +196,31 @@ class ActionModel:
     feeds: frozenset[str] = frozenset()
 
 
+@dataclass(frozen=True, slots=True)
+class NodeModel:
+    """The nodes of a Kubernetes cluster, which its workloads share.
+
+    Attributes:
+        fitter: Packs pods onto nodes.
+        number: The cluster's position in ``fitter``.
+        first: The position of its first node pool among the model's pools.
+        count: How many node pools it has.
+        pods: Pods by workload at average load.
+        workloads: The workloads the simulation follows, with the position of their pool.
+    """
+
+    fitter: Fitter
+    number: int
+    first: int
+    count: int
+    pods: Mapping[str, int]
+    workloads: Mapping[str, int]
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> Self:
+        """Return the same object: it never changes, and the fitter holds the whole stack."""
+        return self
+
+
 @dataclass(slots=True)
 class LoadModel:
     """Everything a simulation needs.
@@ -209,6 +236,7 @@ class LoadModel:
         connection_limits: Connections a database accepts, by pool, where it is known.
         facts: Ids of the facts used.
         gaps: What cannot be assessed, and why.
+        nodes: The nodes of the clusters whose workloads are among the pools.
     """
 
     pools: list[Pool]
@@ -220,3 +248,4 @@ class LoadModel:
     connection_limits: dict[int, float] = field(default_factory=dict)
     facts: set[str] = field(default_factory=set)
     gaps: list[tuple[str, str, str]] = field(default_factory=list)
+    nodes: list[NodeModel] = field(default_factory=list)

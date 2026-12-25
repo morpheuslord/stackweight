@@ -13,6 +13,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Final
 
+from stackweight.kubernetes.describe import WORKLOAD_TYPES
+from stackweight.kubernetes.pods import mappings
+from stackweight.kubernetes.replicas import counts_requests
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.links import Links, at, number, text
 from stackweight.timeline.schema import ScalingDef, ScalingMetric
@@ -370,43 +373,41 @@ def _azure(address: str, links: Links) -> Scaling | None:
     return None
 
 
-_HPA_TYPES: Final = (
-    "kubernetes_horizontal_pod_autoscaler",
-    "kubernetes_horizontal_pod_autoscaler_v2",
-)
+_MEMORY: Final = "pod_memory_request_gib"
+
+
+def _pod_metric(attrs: Mapping[str, Any]) -> tuple[ScalingMetric, float] | None:
+    """Return what the pod autoscaler follows, CPU first: a metric and its target per pod."""
+    found: dict[ScalingMetric, float] = {}
+    for item in mappings(attrs.get("scaling_metrics")):
+        kind, value = str(item.get("kind")), number(item.get("value"))
+        if value is None or value <= 0:
+            continue
+        name, _, style = kind.partition("_")
+        if name == "cpu" or name == "memory":
+            each = number(attrs.get("pod_cpu_request" if name == "cpu" else _MEMORY)) or 0.0
+            # An amount per pod is a share of what the pod asks for.
+            share = value if style == "utilization" else value / each * 100 if each else None
+            if share is not None:
+                found.setdefault("cpu" if name == "cpu" else "memory", share)
+        elif counts_requests(str(item.get("name") or "")):
+            found.setdefault("requests", value)
+    order: tuple[ScalingMetric, ...] = ("cpu", "requests", "memory")
+    return next(((m, found[m]) for m in order if m in found), None)
 
 
 def _hpa(address: str, links: Links) -> Scaling | None:
-    for scaler in _hpas(address, links):
-        spec = at(links.attrs(scaler), "spec")
-        low = number(at(spec, "min_replicas")) or 1.0
-        high = number(at(spec, "max_replicas"))
-        if high is None or high <= low:
-            continue
-        metric: ScalingMetric = "cpu"
-        target = number(at(spec, "target_cpu_utilization_percentage"))
-        if target is None:
-            resource = at(spec, "metric", "resource") or at(spec, "metrics", "resource")
-            target = number(at(resource, "target", "average_utilization"))
-            if at(resource, "name") == "memory":
-                metric = "memory"
-        return replace(hpa_defaults(low, high), metric=metric, target=target or 80.0, source=scaler)
-    return None
-
-
-def _hpas(address: str, links: Links) -> list[str]:
-    found = links.users_of(address, *_HPA_TYPES)
-    if found:
-        return found
-    name = text(at(links.attrs(address), "metadata", "name"))
-    if name is None:
-        return []
-    return [
-        a
-        for a, r in links.graph.resources.items()
-        if r.type.startswith("kubernetes_horizontal_pod_autoscaler")
-        and at(links.attrs(a), "spec", "scale_target_ref", "name") == name
-    ]
+    """Read the limits that the cluster's autoscaler gives a workload."""
+    attrs = links.attrs(address)
+    high = number(attrs.get("max_replicas"))
+    if "scaled_by" not in attrs or high is None:
+        return None
+    low = max(number(attrs.get("min_replicas")) or 0.0, 1.0)
+    metric = _pod_metric(attrs)
+    if high <= low or metric is None:
+        return None
+    scaler = text(attrs.get("scaled_by"))
+    return replace(hpa_defaults(low, high), metric=metric[0], target=metric[1], source=scaler)
 
 
 def hpa_defaults(low: float, high: float) -> Scaling:
@@ -432,9 +433,6 @@ def hpa_defaults(low: float, high: float) -> Scaling:
     )
 
 
-_WORKLOADS: Final = ("kubernetes_deployment", "kubernetes_stateful_set", "kubernetes_replica_set")
-
-
 def scaling_of(address: str, links: Links) -> Scaling | None:
     """Return how the resource at ``address`` scales, or None when its code says nothing."""
     resource = links.graph.resources[address]
@@ -457,13 +455,13 @@ def scaling_of(address: str, links: Links) -> Scaling | None:
         )
     ):
         return _azure(address, links)
-    if kind.startswith(_WORKLOADS):
+    if kind in WORKLOAD_TYPES:
         return _hpa(address, links)
     return None
 
 
 def _generic(provider: str, kind: str, low: float, high: float) -> Scaling:
-    if kind.startswith("kubernetes_") or provider == "kubernetes":
+    if kind in WORKLOAD_TYPES:
         return hpa_defaults(low, high)
     if provider == "gcp":
         return Scaling(

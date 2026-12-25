@@ -155,9 +155,8 @@ def test_a_gateway_saves_requests_for_a_burst() -> None:
 
 
 def test_pods_wait_for_machines() -> None:
-    limits = {"limits": [{"cpu": "1", "memory": "1Gi"}], "requests": [{"cpu": "1"}]}
-    spec = {"replicas": 2, "template": [{"spec": [{"container": [{"resources": [limits]}]}]}]}
-    web = resource("kubernetes_deployment.web", attrs={"spec": [spec]})
+    pod = {"pod_cpu_limit": 1, "pod_cpu_request": 1, "pod_memory_limit_gib": 1}
+    web = resource("kubernetes_deployment.web", attrs={"replicas": 2, **pod})
     request = "request: {at: kubernetes_deployment.web, steps: [{do: compute, time: 20ms}]}"
     extra = """runtime:
   - target: kubernetes_deployment.web

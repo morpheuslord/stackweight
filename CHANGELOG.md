@@ -105,6 +105,9 @@ came before it are summed up in its entry.
   bottlenecks show which limit is met first: the CPU or memory limit of the pods, the
   autoscaler's most replicas or a namespace's quota (`pods`), the most nodes of a pool
   (`nodes`) or the cores of the nodes that run. The sweep shows the same limits and the cost.
+- Load over time on a cluster: the workloads share the nodes, a pod without room waits for a new
+  node, and nodes come and go with the pods. `stackweight load` says when a node pool is too
+  small, which change holds, and what the day costs.
 - A load definition can send requests to an Ingress, a Gateway or a Service by its own name.
   The load goes to its load balancer, or to the workloads the Service selects.
 - The workspace's charts have a "Nodes and pods" tab: how full each node pool is, each

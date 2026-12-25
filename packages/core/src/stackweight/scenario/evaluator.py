@@ -30,6 +30,7 @@ from stackweight.estimate.memo import PricingMemo
 from stackweight.estimate.model import Estimate, LineItem, ResourceState, UsageMap
 from stackweight.estimate.platform_traffic import platform_traffic
 from stackweight.graph.build import StackGraph
+from stackweight.kubernetes.fitting import Fitter
 from stackweight.load.capacity import Utilisation
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.division import (
@@ -58,6 +59,7 @@ from stackweight.progress import ProgressCallback, ProgressStage, StageReporter
 from stackweight.scenario.apply import apply_scenario
 from stackweight.scenario.costing import RunCosting
 from stackweight.scenario.model import Scenario, ScenarioError
+from stackweight.timeline.nodes import with_nodes
 from stackweight.timeline.play import play_profile
 from stackweight.timeline.profiles import ProfileError
 from stackweight.timeline.result import Timeline
@@ -457,6 +459,9 @@ class Evaluator:
             stored=stored_bytes(load.usage),
         )
         base = derive_usage(graph, merge_usage(load.usage_map(), by_hand), context).usage
+        fitter = Fitter(graph, self._prices, excluded) if model.actions else None
+        if fitter is not None and fitter.clusters:
+            model = with_nodes(model, fitter, base)
         costing = RunCosting(
             self._catalog,
             self._estimate,

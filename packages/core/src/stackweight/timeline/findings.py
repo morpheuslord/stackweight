@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from stackweight.timeline.facts import value_of
+from stackweight.timeline.infra import NODE_POOL
 from stackweight.timeline.model import LoadModel, Station
 from stackweight.timeline.result import Finding, FindingKind, Fix, Severity
 from stackweight.timeline.simulate import Run
@@ -169,6 +170,10 @@ class Reader:
         found: list[Problem] = []
         elastic, rule = pool.group.elastic, pool.group.scaling
         in_use = self.series.worker_use.get(p)
+        if pool.group.type == NODE_POOL:
+            steps = [n for n in range(self.count) if in_use is not None and in_use[n] > 1.001]
+            words = "nodes needed over the most it may have"
+            return self._split("at_most_instances", "risk", steps, in_use or [], words, pool=p)
         if in_use is not None and max(in_use, default=0.0) > 1:
             steps = [n for n in range(self.count) if in_use[n] > 1.001]
             kind: FindingKind = "throttled" if elastic is not None else "overloaded"
@@ -328,6 +333,12 @@ class Reader:
         if f.kind == "at_most_instances":
             rule = pool.group.scaling
             most = rule.max if rule is not None else pool.instances
+            if pool.group.type == NODE_POOL:
+                can = "at its maximum of" if rule is not None else "has a fixed size of"
+                return (
+                    f"{label}: {can} {amount(most)} nodes, and from {when} for {long} the pods "
+                    f"need up to {amount(math.ceil(f.worst * most - 1e-6))}, so some wait."
+                )
             return (
                 f"{label}: at its maximum of {amount(most)} instances from {when} for {long}, "
                 "still above its scaling target."

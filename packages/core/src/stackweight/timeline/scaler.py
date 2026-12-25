@@ -12,13 +12,13 @@ from __future__ import annotations
 import math
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Final
+from typing import Final, Protocol
 
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.rules import Scaling, Step
 from stackweight.timeline.schema import HostsDef
 
-__all__ = ["Change", "Hosts", "Scaler"]
+__all__ = ["Change", "Hosts", "Room", "Scaler"]
 
 _SMALL: Final = 1e-9
 
@@ -31,6 +31,23 @@ class Change:
     before: float
     after: float
     metric: float
+
+
+class Room(Protocol):
+    """What decides whether a new instance finds a machine to run on."""
+
+    def room(self, now: float, running: float) -> float:
+        """Return how many instances fit on the machines that are ready.
+
+        Args:
+            now: The time.
+            running: Instances that have a place already.
+        """
+        ...
+
+    def ask(self, now: float, wanted: float) -> None:
+        """Start or remove machines so ``wanted`` instances fit."""
+        ...
 
 
 @dataclass(slots=True)
@@ -57,7 +74,7 @@ class Hosts:
             fewest=given.count,
         )
 
-    def room(self, now: float) -> float:
+    def room(self, now: float, running: float) -> float:
         """Return how many containers fit on the machines that are ready."""
         while self.launching and self.launching[0][0] <= now:
             self.count += self.launching.popleft()[1]
@@ -104,7 +121,7 @@ class Scaler:
     ready_after: float
     ready: float
     whole: bool = True
-    hosts: Hosts | None = None
+    hosts: Room | None = None
     changes: list[Change] = field(default_factory=list)
     _launching: deque[tuple[float, float]] = field(default_factory=deque)
     _cold: deque[tuple[float, float]] = field(default_factory=deque)
@@ -130,7 +147,7 @@ class Scaler:
 
     def arrive(self, now: float) -> None:
         """Put the instances that finished starting into service."""
-        room = self.hosts.room(now) if self.hosts is not None else math.inf
+        room = self.hosts.room(now, self.ready) if self.hosts is not None else math.inf
         waiting: deque[tuple[float, float]] = deque()
         while self._launching and self._launching[0][0] <= now:
             due, count = self._launching.popleft()

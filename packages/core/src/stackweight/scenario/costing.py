@@ -93,7 +93,9 @@ class RunCosting:
         )
         figures: UsageMap = {a: dict(k) for a, k in usage.items()}
         # Resources with the same attributes and figures are priced once over all runs.
-        memo = self._memos.setdefault(repr((averages.counts, averages.tables)), PricingMemo())
+        memo = self._memos.setdefault(
+            repr((averages.counts, averages.tables, averages.nodes, averages.pods)), PricingMemo()
+        )
         return self._engine.estimate(
             graph,
             merged_usage(self._merge(figures), averages),
@@ -139,7 +141,7 @@ class RunCosting:
             for i in estimate.line_items
             if i.monthly_usd is not None and i.category != "usage"
         }
-        sizes = {**averages.counts, **averages.ratios}
+        sizes = {**averages.counts, **averages.ratios, **averages.nodes}
         unpriced = {a: round(size, 6) for a, size in sizes.items() if a not in priced}
         return CapacityCost(self._total(estimate, averages), unpriced)
 

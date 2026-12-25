@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.pricing.money import Amount
 from stackweight.timeline.facts import FACTS
+from stackweight.timeline.infra import NODE_POOL
 from stackweight.timeline.model import LoadModel
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.simulate import Run
@@ -484,6 +485,8 @@ def _shown(model: LoadModel, run: Run, p: int) -> bool:
     pool, series = model.pools[p], run.series
     if pool.group.scaling is not None or pool.group.elastic is not None:
         return pool.group.elastic is None or pool.group.elastic.kind != "on_demand"
+    if pool.group.type == NODE_POOL:
+        return True
     return pool.workers is not None or p in series.age or p in series.hosts
 
 

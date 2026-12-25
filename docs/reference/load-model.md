@@ -123,8 +123,9 @@ decision at most doubles a group, however large the load is. That is why spikes 
 |---|---|---|
 | Auto Scaling group | Target tracking, step and simple policies with their alarms, warm-up, detailed monitoring | 5 minute metrics unless detailed monitoring is on; instances warming up are left out of the average |
 | ECS service | Application Auto Scaling target and policy | 1 minute metrics, 3 readings out, 15 in, cooldowns |
-| Kubernetes workloads | HorizontalPodAutoscaler | Every 15 s, 10% tolerance, at most double or 4 pods more per 15 s, 5 minutes before removing; CPU compared with the request |
-| Machines behind containers | `runtime.hosts` | A pod or task with no room waits for a new machine |
+| Kubernetes workloads | HorizontalPodAutoscaler or KEDA `ScaledObject`: its CPU target, else its requests, else its memory | Every 15 s, 10% tolerance, at most double or 4 pods more per 15 s, 5 minutes before removing; CPU compared with the request |
+| Nodes of a Kubernetes cluster | Node pools of the stack, or the cluster you give, with their minimum and maximum | All workloads share them. Every 10 s a look for pods without room, then the time a machine takes to start; a node goes after 10 minutes without need. Pods are packed as in the [estimate](../getting-started/kubernetes.md) |
+| Machines behind other containers | `runtime.hosts` | A pod or task with no room waits for a new machine |
 | Managed instance group | Autoscaler | CPU target, initialization period, 10 minutes before removing |
 | Scale set, App Service plan | Autoscale setting | Rules on a time window, cooldown |
 | Lambda | Reserved concurrency | 1,000 more environments per 10 s; 1,000 at once per account; pollers of a queue grow by 300 a minute |

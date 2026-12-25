@@ -1,0 +1,158 @@
+"""A day on Kubernetes: pods follow the load, and nodes follow the pods.
+
+The store's front end asks for 250m and may use 500m; its autoscaler keeps CPU at 60% of the
+request, between 3 and 30 pods. A visit takes 80 ms of CPU, so one pod is worth 0.15 / 0.08 =
+1.875 visits a second at the target:
+
+    20 a second on average    10.7 pods, so 11
+    60 a second at the peak   32 pods, over the maximum of 30
+    6 a second at night       3.2 pods, so 4
+
+``tests/estimate/test_kubernetes_clouds.py`` works out how the store's pods fill the nodes.
+"""
+
+from __future__ import annotations
+
+import shutil
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from support.kubernetes import STACKS, prices
+
+from stackweight.benchmarks.source import LibraryBenchmarks
+from stackweight.catalog import Catalog
+from stackweight.load.definitions import compile_definitions
+from stackweight.load.drivers import LoadInputs
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.registry import parse_stack
+from stackweight.scenario.evaluator import Evaluation, Evaluator
+from stackweight.scenario.model import Scenario
+from stackweight.timeline.result import PoolSeries, Timeline
+from stackweight.timeline.schema import LoadProfileDef
+
+FRONTEND = "kubernetes.kubernetes_deployment.store/frontend"
+NODES = {
+    "eks": ("aws", "aws_eks_node_group.general"),
+    "gke": ("gcp", "google_container_node_pool.general"),
+    "aks": ("azure", "azurerm_kubernetes_cluster.store"),
+}
+VISITS = """
+version: 1
+drivers: {{visits: {{kind: rate, value: {rate}, every: second}}}}
+actions:
+  browse:
+    rate: drivers.visits
+    request:
+      at: {at}
+      steps: [{{do: compute, time: 80ms}}]
+"""
+DAY = LoadProfileDef.model_validate({"kind": "day", "peak": 3})
+
+
+def play(
+    tmp_path: Path, cloud: str = "eks", *, rate: float = 20, changes: dict[str, str] | None = None
+) -> Evaluation:
+    """Play a day whose busiest hour has three times the average load."""
+    source, root = STACKS / "clouds", tmp_path / cloud
+    shutil.copytree(source / "base", root / "k8s" / "base")
+    shutil.copytree(source / "overlays" / cloud, root / "k8s" / "overlays" / cloud)
+    shutil.copytree(source / "terraform" / cloud, root / "terraform")
+    for old, new in (changes or {}).items():
+        for file in (root / "terraform" / "main.tf", root / "k8s" / "base" / "services.yaml"):
+            file.write_text(file.read_text().replace(old, new))
+    evaluator = Evaluator(
+        Catalog.load_builtin(),
+        prices(tmp_path, NODES[cloud][0]),
+        LibraryBenchmarks.load_builtin(),
+    )
+    return evaluator.evaluate(
+        parse_stack(root, ParseOptions()),
+        Scenario(name="day", load_inputs=LoadInputs(load_profile=DAY)),
+        compile_definitions(VISITS.format(rate=rate, at=FRONTEND)),
+        with_sweep=False,
+    )
+
+
+def pool(timeline: Timeline | None, address: str) -> PoolSeries:
+    assert timeline is not None
+    return next(p for p in timeline.pools if p.address == address)
+
+
+@pytest.mark.parametrize("cloud", NODES)
+def test_nodes_grow_and_shrink_with_the_pods(tmp_path: Path, cloud: str) -> None:
+    timeline = play(tmp_path, cloud).timeline
+    assert timeline is not None
+    pods, nodes = pool(timeline, FRONTEND), pool(timeline, NODES[cloud][1])
+    assert (min(pods.serving), max(pods.serving)) == (4, 30)
+    assert nodes.scales_by == "cluster autoscaler"
+    assert min(nodes.serving) == 3
+    assert max(nodes.serving) == 7
+    busiest = nodes.serving.index(max(nodes.serving))
+    assert pods.serving[busiest] >= 25
+    assert nodes.serving[-1] < max(nodes.serving), "nodes nobody needs are given back"
+    assert timeline.summary.failed == 0
+
+
+def test_a_pod_waits_for_its_node(tmp_path: Path) -> None:
+    """A node takes minutes to start, so the pods that need one serve later than asked for."""
+    timeline = play(tmp_path).timeline
+    pods, nodes = pool(timeline, FRONTEND), pool(timeline, NODES["eks"][1])
+    late = [i for i, (a, b) in enumerate(zip(pods.serving, pods.paid, strict=True)) if a < b]
+    starting = [i for i, (a, b) in enumerate(zip(nodes.serving, nodes.paid, strict=True)) if a < b]
+    assert set(late) & set(starting)
+
+
+def test_the_cost_follows_the_nodes_of_the_day(tmp_path: Path) -> None:
+    found = play(tmp_path)
+    assert found.timeline is not None and found.timeline.cost is not None
+    cost, address = found.timeline.cost, NODES["eks"][1]
+    nodes = pool(found.timeline, address)
+    average = cost.average_instances[address]
+    assert average == pytest.approx(sum(nodes.paid) / len(nodes.paid), rel=0.05)
+    node = 0.10605 * 730 + 20 * 0.0912  # an m7i.large for a month and its 20 GB disk
+    steady = found.estimate
+    others = float(steady.totals.total_usd)
+    others -= sum(float(p.monthly_usd or 0) for c in steady.clusters for p in c.pools)
+    assert float(cost.usd_per_month or 0) == pytest.approx(others + average * node, abs=0.5)
+    assert max(cost.usd) > min(cost.usd) * Decimal("1.4")
+
+
+def test_a_pool_that_cannot_grow_leaves_pods_waiting(tmp_path: Path) -> None:
+    timeline = play(tmp_path, changes={"max_size     = 20": "max_size     = 5"}).timeline
+    assert timeline is not None
+    pods, nodes = pool(timeline, FRONTEND), pool(timeline, NODES["eks"][1])
+    assert max(nodes.paid) == 5
+    assert max(pods.paid) == 30 > max(pods.serving)
+    found = next(f for f in timeline.findings if f.address == NODES["eks"][1])
+    assert found.kind == "at_most_instances"
+    assert "at its maximum of 5 nodes" in found.message
+    assert "the pods need up to 7" in found.message
+
+
+def test_the_fix_gives_the_pods_their_nodes_too(tmp_path: Path) -> None:
+    changes = {"max_size     = 20": "max_size     = 5", "maxReplicas: 30": "maxReplicas: 24"}
+    timeline = play(tmp_path, rate=60, changes=changes).timeline
+    assert timeline is not None
+    broken = next(f for f in timeline.findings if f.address == FRONTEND and f.severity == "breaks")
+    best = broken.fixes[0]
+    assert "let it grow to 48 pods, and aws_eks_node_group.general to 9 nodes" in best.do
+    assert best.holds
+    assert best.usd_per_month is not None and best.usd_per_month > 0
+
+
+def test_steady_response_times_use_the_pods_the_autoscaler_runs(tmp_path: Path) -> None:
+    load = play(tmp_path).load
+    assert load is not None
+    (use,) = [u for u in load.limits if u.address == FRONTEND]
+    # 20 a second at 80 ms on 11 pods of half a core, whatever the manifest's replicas say.
+    assert use.use_average == pytest.approx(1.6 / 5.5)
+    assert all(a.mean_ms is not None for a in load.latency)
+
+
+def test_nodes_of_unknown_size_are_named(tmp_path: Path) -> None:
+    timeline = play(tmp_path, changes={'["m7i.large"]': '["x9.unheard"]'}).timeline
+    assert timeline is not None
+    assert max(pool(timeline, FRONTEND).serving) == 30
+    gap = next(g for g in timeline.gaps if g[1] == "nodes")
+    assert "no published size for x9.unheard" in gap[2]

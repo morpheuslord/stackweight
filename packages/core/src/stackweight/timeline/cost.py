@@ -21,9 +21,12 @@ from typing import Final
 
 from stackweight.estimate.model import LineItem, UsageMap
 from stackweight.graph.build import StackGraph
+from stackweight.kubernetes.fitting import CLUSTER_FEES
+from stackweight.kubernetes.states import AVERAGE_NODES, AVERAGE_PODS
 from stackweight.load.targets import resolve_target
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, JSONValue, Source
+from stackweight.timeline.infra import NODE_POOL
 from stackweight.timeline.model import LoadModel, Pool, Station
 from stackweight.timeline.result import CostSeries
 from stackweight.timeline.simulate import Run
@@ -65,6 +68,8 @@ class Averages:
         starts: The start of each hour, in seconds.
         lengths: The length of each, in seconds.
         shown: Average instances by the label shown.
+        nodes: Average nodes by the address of their pool.
+        pods: Average pods by workload.
     """
 
     counts: dict[str, float] = field(default_factory=dict)
@@ -77,6 +82,8 @@ class Averages:
     starts: list[float] = field(default_factory=list)
     lengths: list[float] = field(default_factory=list)
     shown: dict[str, float] = field(default_factory=dict)
+    nodes: dict[str, float] = field(default_factory=dict)
+    pods: dict[str, float] = field(default_factory=dict)
 
 
 def _mean(values: Sequence[float]) -> float:
@@ -94,6 +101,7 @@ class _Reader:
         per = max(1, round(_HOUR / run.step_s))
         self.hours = [range(i, min(i + per, self.count)) for i in range(0, self.count, per)]
         self.out = Averages()
+        self.workloads = {p for n in model.nodes for p in n.workloads.values()}
 
     def mean(self, values: Sequence[float]) -> float:
         return _mean(values[: self.count])
@@ -133,7 +141,21 @@ class _Reader:
             elif before > 0:
                 self.out.ratios[address] = average / before
 
+    def _cluster(self, p: int, pool: Pool) -> None:
+        """Read the nodes of a pool, or the pods of a workload that runs on a cluster."""
+        paid = self.run.series.paid[p]
+        average, shape = self.mean(paid), self.by_hour(paid)
+        self.out.shown[pool.label] = average
+        kept = self.out.nodes if pool.group.type == NODE_POOL else self.out.pods
+        for address in pool.members:
+            kept[address] = average / len(pool.members)
+            self.out.paid[address] = shape
+            self.out.paid[f"{address}#pods"] = shape
+
     def _pool(self, p: int, pool: Pool) -> None:
+        if pool.group.type == NODE_POOL or p in self.workloads:
+            self._cluster(p, pool)
+            return
         group, paid = pool.group, self.run.series.paid[p]
         coded = group.instances * len(pool.members)
         if group.elastic is None and (group.scaling is not None or pool.instances != coded):
@@ -217,6 +239,10 @@ def with_counts(graph: StackGraph, averages: Averages) -> StackGraph:
         for name, units in figures.items():
             resource = _set(resource, (name,), units)
         changed[address] = resource
+    for name, given in ((AVERAGE_NODES, averages.nodes), (AVERAGE_PODS, averages.pods)):
+        for address, count in given.items():
+            resource = changed.get(address, graph.resources[address])
+            changed[address] = _set(resource, (name,), count)
     if not changed:
         return graph
     return graph.model_copy(update={"resources": {**graph.resources, **changed}})
@@ -264,7 +290,7 @@ def cost_series(
     by_count: dict[str, Decimal] = {}
     for n, usd in monthly.items():
         item = items[n]
-        if item.address in averages.paid and (
+        if (item.address in averages.paid and item.component_id not in CLUSTER_FEES) and (
             item.category != "usage"
             or "acu" in item.unit.lower()
             or item.component_id == "serverless_capacity"

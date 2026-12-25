@@ -35,7 +35,7 @@ MACHINES: Final = re.compile(
     r"|azurerm_kubernetes_cluster_node_pool"
     r"|google_compute_(instance|region_instance)\w*|google_sql_\w+|google_redis_\w+"
     r"|google_container_node_pool|google_cloud_run\w*"
-    r"|kubernetes_(deployment|stateful_set|daemonset|daemon_set|replica_set|pod)\w*)$"
+    r"|kubernetes_(deployment|stateful_set|daemonset|replica_set|replication_controller|rollout|pod))$"
 )
 _LABELS: Final[Mapping[str, str]] = {
     "cpu_ms_per_s": "CPU",

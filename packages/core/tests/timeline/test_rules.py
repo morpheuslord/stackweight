@@ -131,29 +131,35 @@ def test_ecs_and_table_scaling_need_their_own_dimension() -> None:
     assert table_scaling(service.address, links, "ReadCapacityUnits") is None
 
 
-def test_a_horizontal_pod_autoscaler_is_found_by_name() -> None:
-    deployment = resource(
-        "kubernetes_deployment.web",
-        attrs={"metadata": [{"name": "web"}], "spec": [{"replicas": 3}]},
-    )
-    scaler = resource(
-        "kubernetes_horizontal_pod_autoscaler_v2.web",
-        attrs={
-            "spec": [
-                {
-                    "min_replicas": 3,
-                    "max_replicas": 30,
-                    "scale_target_ref": [{"kind": "Deployment", "name": "web"}],
-                    "metric": [
-                        {"resource": [{"name": "cpu", "target": [{"average_utilization": 65}]}]}
-                    ],
-                }
-            ]
-        },
-    )
-    found = scaling_of(deployment.address, Links(graph_of(deployment, scaler)))
+@pytest.mark.parametrize(
+    ("metrics", "expected"),
+    [
+        ([{"kind": "cpu_utilization", "value": 65}], ("cpu", 65)),
+        # Half a core each, of pods that ask for a quarter.
+        ([{"kind": "cpu_average", "value": 0.5}], ("cpu", 200)),
+        ([{"kind": "memory_utilization", "value": 70}], ("memory", 70)),
+        ([{"kind": "pods", "name": "http_requests", "value": 100}], ("requests", 100)),
+        ([{"kind": "external", "name": "queue_depth", "value": 5}], None),
+    ],
+)
+def test_a_pod_autoscaler_is_read_from_the_workload(
+    metrics: list[dict[str, object]], expected: tuple[str, float] | None
+) -> None:
+    attributes = {
+        "scaled_by": "kubernetes_horizontal_pod_autoscaler.web",
+        "min_replicas": 3,
+        "max_replicas": 30,
+        "scaling_metrics": metrics,
+        "pod_cpu_request": 0.25,
+    }
+    workload = resource("kubernetes_deployment.web", attrs=attributes)
+    found = scaling_of(workload.address, Links(graph_of(workload)))
+    if expected is None:
+        assert found is None
+        return
     assert found is not None
-    assert (found.max, found.target, found.period, found.window_in) == (30, 65, 15, 300)
+    assert (found.min, found.max, found.period, found.window_in) == (3, 30, 15, 300)
+    assert (found.metric, found.target) == expected
 
 
 def test_an_azure_scale_set_and_a_managed_instance_group() -> None:
@@ -267,12 +273,12 @@ def test_settings_replace_what_the_code_says() -> None:
 
 
 def test_pods_read_their_limits() -> None:
-    limits = {"cpu": "500m", "memory": "256Mi"}
-    container = {"resources": [{"limits": limits, "requests": {"cpu": "250m"}}]}
-    spec = {
+    attributes = {
         "replicas": 2,
-        "template": [{"spec": [{"container": [container, container]}]}],
+        "pod_cpu_limit": 1.0,
+        "pod_cpu_request": 0.5,
+        "pod_memory_limit_gib": 0.5,
     }
-    found = group(resource("kubernetes_deployment.a", attrs={"spec": [spec]}))
+    found = group(resource("kubernetes_deployment.a", attrs=attributes))
     assert (found.vcpus, found.memory, found.instances) == (1.0, 512 * 1024**2, 2)
     assert found.vcpus_requested == 0.5, "autoscalers compare CPU use with the request"

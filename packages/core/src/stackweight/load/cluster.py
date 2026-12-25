@@ -53,6 +53,14 @@ class ClusterRows:
             (r.address, r.dimension.value): r for r in cluster_limits(self._fitter, usage, scale)
         }
 
+    def pods(self, usage: _Usage, scale: float) -> dict[str, float]:
+        """Return the pods that run at ``scale``, for each workload an autoscaler sizes."""
+        out: dict[str, float] = {}
+        for number in range(len(self._fitter.clusters)):
+            moment = self._fitter.moment(number, usage, scale)
+            out |= {a: float(p.count) for a, p in moment.pods.items() if p.high is not None}
+        return out
+
     def added(
         self,
         rows: Sequence[Utilisation],

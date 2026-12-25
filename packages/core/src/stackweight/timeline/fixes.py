@@ -8,14 +8,17 @@ from __future__ import annotations
 
 import copy
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
+from functools import partial
 from typing import Final
 
 from stackweight.timeline.findings import Problem, Reader, amount, causes
-from stackweight.timeline.model import LoadModel
+from stackweight.timeline.infra import NODE_POOL
+from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.result import Fix, Survival
+from stackweight.timeline.rules import Scaling
 from stackweight.timeline.simulate import Run
 
 __all__ = ["Tried", "survive", "try_fixes"]
@@ -119,6 +122,8 @@ def _raise_elastic(p: int, model: LoadModel, worst: float) -> Tried:
 
 def _more_instances(model: LoadModel, run: Run, p: int, problem: Problem) -> list[Tried]:
     pool = model.pools[p]
+    if pool.group.type == NODE_POOL:
+        return [_more_nodes(model, p, problem.worst)]
     ready = run.series.ready[p]
     use = run.series.use[problem.station] if problem.station is not None else None
     if use is None:
@@ -136,6 +141,9 @@ def _more_instances(model: LoadModel, run: Run, p: int, problem: Problem) -> lis
         most = float(math.ceil(needed / min(share, 0.9)))
         paid = run.series.paid[p]
         if most > rule.max and any(paid[n] >= rule.max - 1e-6 for n in problem.steps):
+            both = _with_nodes(model, p, most)
+            if both is not None:
+                options.append(both)
             options.append(
                 _bounds(
                     p,
@@ -183,6 +191,61 @@ def _more_instances(model: LoadModel, run: Run, p: int, problem: Problem) -> lis
         )
     )
     return options
+
+
+def _limit_of(pool: Pool) -> float:
+    rule = pool.group.scaling
+    return rule.max if rule is not None else pool.instances
+
+
+def _let_grow(changed: LoadModel, p: int, most: float) -> None:
+    """Let a node pool grow to ``most`` nodes, with an autoscaler when it has none."""
+    pool = changed.pools[p]
+    rule = pool.group.scaling
+    if rule is None:
+        rule = Scaling("cluster autoscaler", pool.instances, most)
+    pool.group.scaling = replace(rule, max=max(rule.max, most))
+
+
+def _more_nodes(model: LoadModel, p: int, worst: float) -> Tried:
+    pool = model.pools[p]
+    most = float(math.ceil(worst * _limit_of(pool) - 1e-6))
+    return Tried(
+        f"{pool.label}: let it grow to {amount(most)} nodes",
+        "max nodes",
+        most,
+        lambda changed: _let_grow(changed, p, most),
+    )
+
+
+def _with_nodes(model: LoadModel, p: int, most: float) -> Tried | None:
+    """Return more pods together with the nodes they need, when the nodes run out first."""
+    pool = model.pools[p]
+    for nodes in model.nodes:
+        if len(pool.members) != 1 or nodes.workloads.get(pool.members[0]) != p:
+            continue
+        pods = {**nodes.pods, pool.members[0]: math.ceil(most)}
+        needed = nodes.fitter.packed(nodes.number, pods, None, [0] * nodes.count).nodes
+        short = {
+            nodes.first + i: float(n)
+            for i, n in enumerate(needed)
+            if n > _limit_of(model.pools[nodes.first + i])
+        }
+        if not short:
+            return None
+
+        more = [f"{model.pools[q].label} to {amount(n)} nodes" for q, n in short.items()]
+        words = f"{pool.label}: let it grow to {amount(most)} pods, and {' and '.join(more)}"
+        return Tried(words, "max instances", most, partial(_grow_both, p, most, short))
+    return None
+
+
+def _grow_both(p: int, most: float, nodes: Mapping[int, float], changed: LoadModel) -> None:
+    for q, count in nodes.items():
+        _let_grow(changed, q, count)
+    rule = changed.pools[p].group.scaling
+    if rule is not None:
+        changed.pools[p].group.scaling = replace(rule, max=max(rule.max, most))
 
 
 def _single(kind: str) -> bool:

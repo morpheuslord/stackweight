@@ -43,22 +43,33 @@ from stackweight.kubernetes.pools import (
 )
 from stackweight.kubernetes.replicas import RUN_KEY, Pods, Use, job_pods, pods_at
 from stackweight.kubernetes.scheduling import allowed_pools
-from stackweight.kubernetes.states import CLUSTER
+from stackweight.kubernetes.states import AVERAGE_NODES, AVERAGE_PODS, CLUSTER
 from stackweight.models.graph import Edge
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, Source, Unknown
 from stackweight.pricing.source import PriceSource
 
-__all__ = ["CORE_TO_GIB", "NODE_FEES", "Fitted", "Fitter", "Moment", "Prepared", "with_costs"]
+__all__ = [
+    "CLUSTER_FEES",
+    "CORE_TO_GIB",
+    "MANY_NODES",
+    "NODE_FEES",
+    "Fitted",
+    "Fitter",
+    "Moment",
+    "Prepared",
+    "with_costs",
+]
 
 CORE_TO_GIB: Final = 0.031611 / 0.004237
 """GiB of memory that cost as much as one core: N1 in us-central1, USD per hour."""
 
-_NO_LIMIT: Final = 10**6
+MANY_NODES: Final = 10**6
+"""Stands for a pool without a maximum."""
 _AUTOSCALERS: Final = ("cluster-autoscaler", "karpenter/controller", "karpenter:")
 _ONE_OFF: Final = ("kubernetes_job", "kubernetes_cron_job")
 _JOB_NOTE: Final = "runs now and then; the nodes are not sized for it"
-_FEES: Final = frozenset(
+CLUSTER_FEES: Final = frozenset(
     {
         "cluster_hours",
         "control_plane_hours",
@@ -175,6 +186,7 @@ class Fitter:
         self._excluded = excluded
         self._machines: tuple[str, list[Machine]] | None = None
         self._packs: dict[tuple[int, tuple[int, ...]], Packed] = {}
+        self._limited: dict[tuple[object, ...], Packed] = {}
         running: dict[str, list[Resource]] = {}
         for address, resource in graph.resources.items():
             home = resource.attributes.get(CLUSTER)
@@ -393,7 +405,49 @@ class Fitter:
 
     def countable(self, number: int, moment: Moment) -> bool:
         """Whether every workload of cluster ``number`` has a known size and pod count."""
-        return self._why_unknown(self.clusters[number], (moment,)) is None
+        return self.why_unknown(number, moment) is None
+
+    def why_unknown(self, number: int, moment: Moment) -> str | None:
+        """Return why the pods of cluster ``number`` cannot be counted, or ``None``."""
+        return self._why_unknown(self.clusters[number], (moment,))
+
+    def is_billed_by_pod(self, number: int, address: str) -> bool:
+        """Whether a workload's pods run without nodes, as on Fargate."""
+        return any(
+            w.billed is not None for w in self.clusters[number].workloads if w.address == address
+        )
+
+    def packed(
+        self,
+        number: int,
+        pods: Mapping[str, int],
+        limits: Sequence[int] | None,
+        start: Sequence[int] | None = None,
+    ) -> Packed:
+        """Pack ``pods`` per workload onto at most ``limits`` nodes per pool.
+
+        Args:
+            number: The cluster, whose pools all have a known size.
+            pods: How many pods each workload runs.
+            limits: Most nodes by pool; no limit when ``None``.
+            start: Nodes that are there whatever the pods need; ``limits`` when not given.
+        """
+        prepared = self.clusters[number]
+        counts = tuple(
+            pods.get(w.address, 0) if w.billed is None else 0 for w in prepared.workloads
+        )
+        most = tuple(limits) if limits is not None else (MANY_NODES,) * len(prepared.rooms)
+        least = tuple(start) if start is not None else most
+        key = (number, counts, most, least)
+        found = self._limited.get(key)
+        if found is None:
+            rooms = [
+                replace(r, start=min(low, high), limit=high) if r is not None else None
+                for r, low, high in zip(prepared.rooms, least, most, strict=True)
+            ]
+            found = self._pack(replace(prepared, rooms=rooms), counts)
+            self._limited[key] = found
+        return found
 
     def nodes_without_limits(self, number: int, moment: Moment) -> list[int]:
         """Return the nodes per pool ``moment``'s pods need if no pool had a maximum."""
@@ -402,7 +456,7 @@ class Fitter:
             moment.pods[w.address].count if w.billed is None and w.address in moment.pods else 0
             for w in prepared.workloads
         ]
-        rooms = [replace(r, limit=_NO_LIMIT) if r is not None else None for r in prepared.rooms]
+        rooms = [replace(r, limit=MANY_NODES) if r is not None else None for r in prepared.rooms]
         return self._pack(replace(prepared, rooms=rooms), counts).nodes
 
     def _moment(
@@ -579,6 +633,9 @@ class Fitter:
                 pool, unknown
             )
         nodes = average if sized else float(declared or 0.0)
+        simulated = _simulated(self._graph.resources[pool.address], AVERAGE_NODES)
+        if simulated is not None:
+            nodes, sized = simulated, True
         asked = self._asked(prepared, index, hours, counts)
         reason: str | None = None if pool.autoscaled else (_ASSUMED_SCALER if sized else None)
         if pool.rules is not None:
@@ -667,6 +724,8 @@ class Fitter:
             notes += self._notes(workload, hours)
             if not prepared.pools and workload.billed is None:
                 notes.append("the cluster has no node pool in the stack")
+        simulated = _simulated(self._graph.resources[workload.address], AVERAGE_PODS)
+        pods = pods if simulated is None else simulated
         if job:
             found = job_pods(workload.attributes, figures.get(RUN_KEY))
             pods = found if isinstance(found, float) else 0.0
@@ -707,6 +766,12 @@ class Fitter:
         return out
 
 
+def _simulated(resource: Resource, name: str) -> float | None:
+    """Return the average a simulation of the load found, when there was one."""
+    value = resource.attributes.get(name)
+    return _plain(value.value) if value is not None else None
+
+
 def _pods_and_nodes(moment: Moment) -> int:
     return sum(moment.packed.nodes) + sum(p.count for p in moment.pods.values())
 
@@ -738,10 +803,10 @@ def _containers(resource: Resource) -> object:
 def _range(pool: NodePool) -> tuple[int, int]:
     """Return the nodes a pool starts with and the most it may have."""
     count = math.ceil(pool.count) if isinstance(pool.count, float) else 0
-    high = pool.high if pool.high is not None else _NO_LIMIT
+    high = pool.high if pool.high is not None else MANY_NODES
     if pool.autoscaled:
         return pool.low or 0, max(high, pool.low or 0)
-    grows = pool.cloud == "aws" and pool.low is not None and pool.low < high < _NO_LIMIT
+    grows = pool.cloud == "aws" and pool.low is not None and pool.low < high < MANY_NODES
     return count, max(count, high) if grows else count
 
 
@@ -762,7 +827,7 @@ def _unknown_nodes(pool: NodePool, reason: str) -> Callable[[Resource], Resource
 
 def _pool_cost(address: str, costs: Mapping[str, Mapping[str, Decimal | None]]) -> Decimal | None:
     """Return what a pool's nodes cost, without the cluster's own fees; ``None`` if unknown."""
-    parts = {c: v for c, v in costs.get(address, {}).items() if c not in _FEES}
+    parts = {c: v for c, v in costs.get(address, {}).items() if c not in CLUSTER_FEES}
     if not parts or any(v is None for v in parts.values()):
         return None
     return sum((v for v in parts.values() if v is not None), Decimal(0))

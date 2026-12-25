@@ -271,6 +271,24 @@ Cost follows the load too. The pods and nodes of the estimate are those of the a
 by hour when the definitions have a `time_profile`, and `--sweep` shows the bill from 0.1 to 5
 times today's load.
 
+**A whole day.** `stackweight load` plays a day, a spike or your own figures through the cluster
+minute by minute. Autoscalers add pods every 15 seconds, a pod without room waits for a node, a
+new node takes minutes to join, and a node that nobody needs goes away after ten:
+
+```sh
+stackweight load packages/core/tests/fixtures/stacks/kubernetes/shop --prices aws.jsonl.gz \
+  --definitions packages/core/tests/fixtures/definitions/kubernetes_shop.yaml --profile day:peak=2
+```
+
+```text
+Breaks first: kubernetes.kubernetes_deployment.shop/catalogue: CPU is over capacity from 00:00 for 43 min, needing 137% at the worst. Nothing adds instances.
+```
+
+It names what breaks and when, the changes that hold, and what the day costs with the nodes each
+hour had. When pods wait because a pool may not grow, the finding is about the pool, such as
+`at its maximum of 5 nodes, and from 17:58 for 4.3 h the pods need up to 7, so some wait`. More
+is in [Load over time](load.md#load-over-time).
+
 **Autoscalers.** A HorizontalPodAutoscaler or a KEDA `ScaledObject` is followed on CPU, memory and
 metrics counted in requests (a name with `request`, `http`, `rps` or `qps`). Any other metric,
 such as the length of a queue, cannot be read from the load: the workload stays at its minimum and

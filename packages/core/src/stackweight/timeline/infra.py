@@ -15,6 +15,8 @@ from dataclasses import dataclass, field, replace
 from typing import Final, Literal
 
 from stackweight.estimate.machine import machine_type_name
+from stackweight.kubernetes.describe import WORKLOAD_TYPES
+from stackweight.kubernetes.quantities import parse_quantity
 from stackweight.pricing.source import InstanceSpec, PriceSource
 from stackweight.timeline.facts import (
     BURSTABLE_AWS,
@@ -28,7 +30,10 @@ from stackweight.timeline.links import Links, at, number, text
 from stackweight.timeline.rules import Scaling, scaling_of, with_settings
 from stackweight.timeline.schema import HostsDef, RuntimeDef
 
-__all__ = ["Burst", "Elastic", "Group", "read_group"]
+__all__ = ["NODE_POOL", "Burst", "Elastic", "Group", "read_group"]
+
+NODE_POOL: Final = "node_pool"
+"""The type of a group that is the nodes of a Kubernetes cluster."""
 
 _MIB: Final = 1024 * 1024
 _GIB: Final = 1024 * _MIB
@@ -115,6 +120,7 @@ class Group:
     vcpus: float | None = None
     vcpus_requested: float | None = None
     memory: float | None = None
+    memory_requested: float | None = None
     cpu_credits: BurstableSize | None = None
     unlimited: bool = False
     bandwidth: float | None = None
@@ -151,10 +157,6 @@ _INSTANCE_COUNTS: Final[Mapping[str, tuple[tuple[str, ...], ...]]] = {
     "azurerm_orchestrated_virtual_machine_scale_set": (("instances",),),
     "azurerm_service_plan": (("worker_count",),),
     "azurerm_kubernetes_cluster_node_pool": (("node_count",),),
-    "kubernetes_deployment": (("spec", "replicas"),),
-    "kubernetes_deployment_v1": (("spec", "replicas"),),
-    "kubernetes_stateful_set": (("spec", "replicas"),),
-    "kubernetes_stateful_set_v1": (("spec", "replicas"),),
 }
 _MACHINE_PATHS: Final[Mapping[str, tuple[tuple[str, ...], ...]]] = {
     "aws_eks_node_group": (("instance_types",),),
@@ -190,7 +192,9 @@ def _machine(address: str, links: Links) -> str | None:
 
 def _count(address: str, links: Links) -> float:
     attrs = links.attrs(address)
-    for path in _INSTANCE_COUNTS.get(links.graph.resources[address].type, ()):
+    type_ = links.graph.resources[address].type
+    paths = (("replicas",),) if type_ in WORKLOAD_TYPES else _INSTANCE_COUNTS.get(type_, ())
+    for path in paths:
         found = number(at(attrs, *path))
         if found is not None:
             return found
@@ -334,45 +338,16 @@ def _ecs(group: Group, links: Links) -> None:
     group.facts.append("ecs.task_ready_s")
 
 
-_QUANTITY: Final = re.compile(r"^([0-9.]+)(m|Ki|Mi|Gi|Ti|k|M|G|T)?$")
-_QUANTITIES: Final = {
-    "m": 1e-3,
-    "Ki": 1024,
-    "Mi": _MIB,
-    "Gi": _GIB,
-    "Ti": _TIB,
-    "k": 1e3,
-    "M": 1e6,
-    "G": 1e9,
-    "T": 1e12,
-}
-
-
-def quantity(value: object) -> float | None:
-    """Read a Kubernetes quantity: ``500m``, ``1.5Gi``, ``2``."""
-    plain = number(value)
-    if plain is not None:
-        return plain
-    match = _QUANTITY.match(text(value) or "")
-    if match is None:
-        return None
-    return float(match[1]) * _QUANTITIES.get(match[2] or "", 1.0)
-
-
 def _pods(group: Group, links: Links) -> None:
-    found = at(links.attrs(group.address), "spec", "template", "spec", "container")
-    totals: dict[tuple[str, str], float] = {}
-    for container in found if isinstance(found, list) else []:
-        for name in ("cpu", "memory"):
-            limit = quantity(at(container, "resources", "limits", name))
-            request = quantity(at(container, "resources", "requests", name))
-            # Each stands in for the other when it is not given: a request defaults to the
-            # limit, and without a limit the request is all a pod can count on.
-            for key, value in (("limit", limit or request), ("request", request or limit)):
-                totals[key, name] = totals.get((key, name), 0.0) + (value or 0.0)
-    group.vcpus = totals.get(("limit", "cpu")) or None
-    group.vcpus_requested = totals.get(("request", "cpu")) or None
-    group.memory = totals.get(("limit", "memory")) or None
+    """Read what one pod may use: its limits, and what it asks for where it has none."""
+    attrs = links.attrs(group.address)
+    cores, memory = number(attrs.get("pod_cpu_limit")), number(attrs.get("pod_memory_limit_gib"))
+    group.vcpus_requested = number(attrs.get("pod_cpu_request")) or None
+    # A pod without a limit may use what its node has free, but can only count on its request.
+    group.vcpus = cores or group.vcpus_requested
+    asked = number(attrs.get("pod_memory_request_gib"))
+    group.memory_requested = asked * _GIB if asked else None
+    group.memory = memory * _GIB if memory else group.memory_requested
     group.ready_after = value_of("pod.ready_s")
     group.facts.append("pod.ready_s")
 
@@ -408,8 +383,10 @@ def _serverless(group: Group, links: Links) -> None:
         most = number(at(template, "scaling", "max_instance_count"))
         low = number(at(template, "scaling", "min_instance_count")) or 0.0
         group.concurrency = per_instance
-        group.vcpus = quantity(at(template, "containers", "resources", "limits", "cpu")) or 1.0
-        group.memory = quantity(at(template, "containers", "resources", "limits", "memory"))
+        group.vcpus = (
+            parse_quantity(at(template, "containers", "resources", "limits", "cpu")) or 1.0
+        )
+        group.memory = parse_quantity(at(template, "containers", "resources", "limits", "memory"))
         group.elastic = Elastic(
             "container",
             low,
@@ -491,7 +468,7 @@ def _read(address: str, links: Links, prices: PriceSource, stored: float) -> Gro
             group.cpu_credits = BURSTABLE_AZURE.get(group.machine)
     if group.type == "aws_ecs_service":
         _ecs(group, links)
-    elif group.type.startswith("kubernetes_"):
+    elif group.type in WORKLOAD_TYPES:
         _pods(group, links)
     elif resource.provider == "aws":
         group.ready_after = value_of("ec2.instance_ready_s")

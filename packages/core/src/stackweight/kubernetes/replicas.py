@@ -28,6 +28,7 @@ __all__ = [
     "SCALING_KEYS",
     "Pods",
     "Use",
+    "counts_requests",
     "job_pods",
     "pods_at",
 ]
@@ -113,6 +114,11 @@ def _number(value: object) -> float:
     return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else 0.0
 
 
+def counts_requests(name: str) -> bool:
+    """Whether a metric's name says that it counts requests per second."""
+    return any(word in name.lower() for word in ("request", "http", "rps", "qps"))
+
+
 def _per_metric(metric: Mapping[str, Any], attributes: Mapping[str, Any], use: Use) -> float | str:
     """Return the pods one metric asks for, or why it cannot say."""
     kind, target = str(metric.get("kind")), _number(metric.get("value"))
@@ -128,8 +134,7 @@ def _per_metric(metric: Mapping[str, Any], attributes: Mapping[str, Any], use: U
         return use.memory_gib / asked if asked > 0 else "its pods ask for no memory"
     if kind == "memory_average":
         return use.memory_gib / target
-    name = str(metric.get("name") or "").lower()
-    if any(word in name for word in ("request", "http", "rps", "qps")):
+    if counts_requests(str(metric.get("name") or "")):
         return use.requests / target
     return f"nothing in the load says how {metric.get('name') or kind} moves"
 
