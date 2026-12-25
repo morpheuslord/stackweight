@@ -1,25 +1,704 @@
 # Evaluate load and bottlenecks
 
-`stackweight evaluate` answers the load questions for a stack: how much demand each
-resource carries for a given amount of business activity, which resources run out of
-capacity first, and at what multiple of today's activity they do. It prices the stack in
-the same run, with the usage the load produces.
+This page shows how to find out how much your stack carries, what is full first, what a busy day or a
+spike does to it, and what would help. You write down what your users do, once, in a load definition.
+Three commands then work with it:
 
-It needs three things besides the stack:
+| Command | Use it for |
+| --- | --- |
+| `stackweight load` | Response times, every limit in the order in which it is full, and the load over time with fixes |
+| `stackweight evaluate` | The monthly cost under that load, bottlenecks, demand that nothing serves, and steps your own rules block |
+| `stackweight compare` | What a change costs and how many users the system then holds: see [Compare two versions](compare.md) |
 
-1. A price snapshot per provider, as for [`stackweight estimate`](estimate.md).
-2. A load definition file that describes the application's activity.
-3. A benchmark library with capacities. The library shipped with the package is used
-   unless you give `--benchmarks DIR`.
+They read the code and the price files on your machine. Nothing is sent anywhere, and the same files
+give the same result.
 
-Like `estimate`, it works offline and gives the same JSON for the same inputs.
+- [Your own stack](#your-own-stack) goes from Terraform code to a first answer.
+- [Where the times come from](#where-the-times-come-from) says how to measure the figures you put in.
+- [Load over time](#load-over-time) plays a day, a spike or your real traffic.
+- [In a pipeline](#in-a-pipeline) has complete GitHub Actions and GitLab CI files.
+- [Scenarios](#scenarios), [Sweep](#sweep) and [Your own measurements](#your-own-measurements) go further.
+- [When something looks wrong](#when-something-looks-wrong) explains the messages.
 
-## The definition file
+## Your own stack
 
-A definition file has four parts. Drivers are the numbers that describe the business,
-actions are what users do, operations are what each action costs the infrastructure, and
-relations say which resources receive each operation. This is part of the file the
-repository uses for its test stack, `packages/core/tests/fixtures/definitions/dating_app.yaml`:
+The example is a small web application: a load balancer, two API servers and a PostgreSQL database.
+Take your own folder instead, in [any format](install.md#use-it-on-your-own-stack) Stackweight reads,
+and change the names. This one is `infra/main.tf`:
+
+```hcl
+provider "aws" {
+  region = "eu-west-1"
+}
+
+resource "aws_lb" "web" {
+  load_balancer_type = "application"
+}
+
+resource "aws_instance" "api" {
+  count         = 2
+  ami           = "ami-0123456789abcdef0"
+  instance_type = "m6i.large"
+}
+
+resource "aws_db_instance" "main" {
+  engine            = "postgres"
+  instance_class    = "db.t4g.medium"
+  allocated_storage = 50
+}
+```
+
+### 1. Fetch the prices
+
+```sh
+stackweight prices fetch aws --region eu-west-1 --out aws.jsonl.gz \
+  --service AmazonEC2 --service AmazonRDS --service AWSELB \
+  --service AmazonVPC --service AWSDataTransfer
+```
+
+This downloads the published prices, which takes a minute or two. The file is needed for the load as
+well as for the cost: on AWS it also says how many CPUs and how much memory a machine has. Name the
+region of your stack. [Fetch public list prices](estimate.md#fetch-public-list-prices) covers the other
+providers and services.
+
+### 2. List the names in your stack
+
+The load definition names your resources. `parse` lists them:
+
+```sh
+stackweight parse infra --out stack.json
+jq -r '.resources[].address' stack.json
+```
+
+```text
+wrote stack.json: 4 resources, 0 unknowns, 0 warnings
+aws_db_instance.main
+aws_instance.api[0]
+aws_instance.api[1]
+aws_lb.web
+```
+
+### 3. Write down what the users do
+
+Twenty thousand users open 60 pages a day each. A page passes the load balancer, takes 18 ms of CPU on
+one of the servers and 4 ms of CPU in the database, and sends back 30 KB. Save this as `load.yaml`:
+
+```yaml
+version: 1
+
+drivers:
+  users: {kind: count, value: 20000}
+  pages_per_user: {kind: rate, value: 60, per: users, every: day}
+  peak_factor: {kind: count, value: 3}
+
+actions:
+  view_page:
+    rate: drivers.users * drivers.pages_per_user
+    request:
+      path: [aws_lb.web]
+      at: "aws_instance.api[*]"
+      reply: 30KB
+      steps:
+        - {do: compute, time: 18ms, label: Render the page}
+        - {do: compute, to: aws_db_instance.main, time: 4ms, label: Queries}
+```
+
+- **`drivers`** are the numbers that describe the business. `peak_factor` is special: the busiest
+  moment has three times the average load.
+- **`actions`** are what users do. `rate` turns the drivers into so many a second.
+- **`request`** follows one of them: what it passes (`path`), where it is handled (`at`), what is sent
+  back, and the `steps` in between. `[*]` means every server.
+
+Start with one action, the one that happens most. [Load definitions](../definitions.md) has everything
+else a file can say: caches, queues, storage, other services, functions that work in the background.
+
+### 4. Ask what is full first
+
+```sh
+stackweight load infra --prices aws.jsonl.gz --definitions load.yaml
+```
+
+```text
+Scenario: baseline
+
+Response time in ms, steady load:
+ACTION     LOAD     PER S  IDLE  MEAN   P50   P95   P99
+view_page  average  13.89  22.0  22.1  16.9  58.7  87.9
+view_page  peak     41.67  22.0  22.7  17.2  61.0  91.8
+
+Limits (3 of 3, the first to be full on top):
+RESOURCE              LIMIT      AVERAGE   PEAK  HOLDS UNTIL
+aws_instance.api      CPU           6.2%  18.8%          16x
+aws_db_instance.main  CPU           2.8%   8.3%          36x
+aws_instance.api      bandwidth     0.2%   0.6%         469x
+Holds until: the multiple of the average load at which it is full, with every
+instance its scaling may add.
+
+No load profile: give --profile, --csv or a load_profile to simulate one.
+```
+
+The servers' CPU is full first, at 16 times the average load. The peak is three times the average, so
+the stack holds 16 / 3 = 5.3 times today's users, about 107,000. The database has room for more than
+twice that.
+
+How to read the tables:
+
+- `IDLE` is the time with nothing else running. `MEAN` and the percentiles include waiting. 95% of the
+  requests are answered within `P95`. The percentiles are above `IDLE` even on an empty system, because
+  some pages are heavier than others.
+- A response time is `no limit` when a limit is over 100%. Then there is no steady state, only a
+  growing queue.
+- `HOLDS UNTIL` counts the instances that autoscaling may add, but not the time this takes. That is what
+  [a profile](#load-over-time) shows.
+- `--top N` sets how many limits are listed (10 when left out).
+
+### 5. Try a spike
+
+Twenty times the average load, reached in five minutes and held for half an hour:
+
+```sh
+stackweight load infra --prices aws.jsonl.gz --definitions load.yaml \
+  --profile spike:to=20,rise=5m,hold=30m
+```
+
+```text
+...
+Profile: spike, 1.7 h in steps of 4 s, peak 20x the average at 00:35
+Requests: 637,500, 105,720 failed (16.6%)
+Breaks first: aws_instance.api: CPU is over capacity from 00:34 for 32 min, needing 125% at the worst. Nothing adds instances.
+...
+What happens:
+  00:34  BREAKS  aws_instance.api: CPU is over capacity from 00:34 for 32 min, needing 125% at the worst. Nothing adds instances.
+                 try: aws_instance.api: run 4 instances instead of 2, 157.63 USD more per month: holds
+  00:35  BREAKS  view_page: up to 28% of requests fail from 00:35 for 34 min.
+
+What holds together, 157.63 USD more per month:
+  1. aws_instance.api: run 4 instances instead of 2, 157.63 USD more per month
+...
+```
+
+Two servers are not enough for that, and four are. [Load over time](#load-over-time) explains the rest
+of the output.
+
+### 6. See what it costs
+
+```sh
+stackweight evaluate infra --prices aws.jsonl.gz --definitions load.yaml
+```
+
+```text
+Scenario: baseline
+Total: 315.53 USD per month
+Range: 287.99 to 361.42 USD per month
+Coverage: 100% of resources (1 priced, 3 with assumptions, 3 free, 0 not priced, 0 excluded)
+
+Bottlenecks (5 of 5, by peak use):
+RANK  RESOURCE              DIMENSION     PEAK USE  SATURATION SCALE
+   1  aws_instance.api[0]   cpu_ms_per_s     18.8%             5.33x
+   2  aws_instance.api[1]   cpu_ms_per_s     18.8%             5.33x
+   3  aws_db_instance.main  cpu_ms_per_s      8.3%               12x
+...
+```
+
+Your prices may be newer, so your total can differ. The 30 KB of each page are in it, as 83 USD of data
+out: an [estimate](estimate.md) without a load has 232.74 USD for the same stack.
+
+One part is not in it. AWS also charges a load balancer for the connections it holds open, which
+nothing in the file says. Add them, and the total is 323.68 USD:
+
+```yaml
+usage:
+  - target: aws_lb.web
+    figures: {active_connections: 500, rule_evaluations_per_s: 0}
+```
+
+`stackweight estimate` lists such parts under "Not priced", with the name of the figure to give.
+
+`SATURATION SCALE` is a multiple of today's users, with the peak in it: 5.33 is the 16 of
+`HOLDS UNTIL` divided by the peak factor of 3.
+
+What remains is to replace the example's figures with your own.
+
+## Where the times come from
+
+The CPU times decide the result more than anything else you write. If a page takes 36 ms instead of
+18, the stack holds half as many users. So measure them. `time` in a `compute` step is **CPU time**:
+how long one CPU works for one request. It is not the response time, which also has the waiting in it.
+
+### CPU time on a server
+
+Take one hour with steady traffic from your monitoring. You need the requests a second that all servers
+of the group answered, and their average CPU use:
+
+```text
+CPU time in ms = CPU use x servers x CPUs of one server x 1000 / requests a second
+```
+
+Two `m6i.large` servers have 2 CPUs each. With 55 requests a second they were 25% busy:
+
+```text
+0.25 x 2 x 2 x 1000 / 55 = 18 ms
+```
+
+Take off the CPU use the servers have without any traffic first, if it is more than a percent or two.
+
+This is the average of all kinds of requests. When one kind is much heavier than the others, give it an
+action of its own and measure it alone: send only that request in a load test, and use the same
+formula. A single request in an idle container works too. The container's `cpu.stat` file counts the
+microseconds of CPU it has used:
+
+```sh
+docker exec api cat /sys/fs/cgroup/cpu.stat    # usage_usec, before
+# send 1,000 requests of one kind
+docker exec api cat /sys/fs/cgroup/cpu.stat    # usage_usec, after
+```
+
+The difference divided by 1,000 requests, and by 1,000 again, is the CPU time of one request in ms.
+Measure at a load near the real one: caches and batching make a request cheaper or dearer than it is
+alone.
+
+### CPU time in a database
+
+The same formula works for the database server. In PostgreSQL, the `pg_stat_statements` extension also
+shows each query:
+
+```sql
+SELECT calls, mean_exec_time, query
+FROM pg_stat_statements
+ORDER BY total_exec_time DESC
+LIMIT 20;
+```
+
+`mean_exec_time` is in milliseconds. Add up the queries that one action runs. It is the time the query
+took, with waits for the disk and for locks in it, so it is the most the CPU time can be.
+
+Write it as a `compute` step with `to:` the database, as in the example. A `db_read` or `db_write` step
+counts the queries and the waiting, but says nothing about the database's CPU. Without a `compute` step
+the database's CPU is not among the limits.
+
+### Waits, sizes and requests at once
+
+| In the file | What it is | Where to find it |
+| --- | --- | --- |
+| `wait` on a step | How long the request waits for one answer | The average duration of that call in your traces, or a timer around it |
+| `reply`, `body`, `send`, `receive` | Bytes | The size column of the load balancer's access log, or the browser's network tab |
+| `peak_factor` | The busiest hour over the average hour | The request count of the last weeks |
+| `runtime.concurrency` | Requests one server works on at once | The configuration of your application server: worker processes times threads |
+| `runtime.connections` | Connections one server opens to the database | The pool size in your settings, times the worker processes |
+
+What you leave out is assumed and said to be assumed: `--assumptions` lists every figure that was used,
+with its source.
+
+### Check it against reality
+
+Set the drivers to the traffic of a day you have figures for, run `stackweight load`, and compare the
+`AVERAGE` column with the CPU use your monitoring shows for that day. They should be close. If the real
+servers are busier, a time is too low or an action is missing.
+
+If you can't measure yet, put in your best guess, then double it and run again. When the same limit
+stays on top both times, the guess is good enough to know where to look first.
+
+## Load over time
+
+An average and a peak don't say what a busy hour does. With a load profile, `stackweight load` plays
+the load through the stack step by step: instances are added, queues fill and drain, credits run out,
+requests fail and are tried again. It says what breaks first, when and why, what would hold, and what
+that time costs.
+
+The example is a shop from the repository, with an Auto Scaling group, a queue with a worker, and a
+database. The commands run from [a clone](install.md#from-a-clone), with made-up prices:
+
+```sh
+uv run stackweight prices import \
+  packages/core/tests/fixtures/pricing/snapshots/aws_realistic.rows.jsonl \
+  --out shop-prices.jsonl.gz --source "fixture: made-up prices"
+```
+
+### Describe how the application works
+
+Four things are added to the definition file. `runtime` says what the code of the stack doesn't: how
+many requests one server works on at once and how many database connections it opens. `clients` and
+`goals` say how long callers wait and what counts as good enough. `load_profile` is the shape of the
+load, in multiples of its average. This is from the shop's file,
+`packages/core/tests/fixtures/definitions/aws_autoscaled.yaml`:
+
+```yaml
+actions:
+  view_page:
+    rate: drivers.users * drivers.pages_per_user
+    request:
+      path: [aws_lb.web]
+      at: aws_autoscaling_group.api
+      body: 1KB
+      reply: 30KB
+      steps:
+        - {do: compute, time: 18ms, label: Render the page}
+        - {do: compute, to: aws_db_instance.main, time: 4ms, label: Queries}
+
+runtime:
+  - target: aws_autoscaling_group.api
+    concurrency: 32
+    connections: [{to: aws_db_instance.main, per_instance: 16}]
+
+clients: {timeout: 10s, retries: 1}
+goals: {p95: 500ms, errors: 1%, queue_age: 5m}
+
+load_profile: {kind: day, peak: 2, trough: 0.3, peak_hour: 20}
+```
+
+Scaling policies, instance counts and machine sizes are read from the stack. Every setting is explained
+under [load profile](../definitions.md#load-profile),
+[how resources work](../definitions.md#how-resources-work) and
+[clients and goals](../definitions.md#clients-and-goals).
+
+### A usual day
+
+Without `--profile`, the profile of the file is played, here a day:
+
+```sh
+uv run stackweight load packages/core/tests/fixtures/stacks/terraform/aws_autoscaled \
+  --prices shop-prices.jsonl.gz \
+  --definitions packages/core/tests/fixtures/definitions/aws_autoscaled.yaml
+```
+
+```text
+Scenario: baseline
+
+Response time in ms, steady load:
+ACTION        LOAD     PER S  IDLE  MEAN   P50   P95   P99
+place_order   average  2.778  48.0  50.6  41.3   120   175
+send_receipt  average  2.778   331   334   309   629   808
+view_page     average  55.56  22.0  23.5  17.6  64.0  96.7
+place_order   peak     5.556  48.0  61.2  46.9   160   242
+send_receipt  peak     5.556   331   354   324   675   894
+view_page     peak     111.1  22.0  29.7  20.5  87.7   137
+
+Limits (7 of 7, the first to be full on top):
+RESOURCE                   LIMIT                                    AVERAGE   PEAK  HOLDS UNTIL
+aws_instance.worker[0]     requests at once                           23.1%  46.2%        4.35x
+aws_db_instance.main       CPU                                        12.8%  25.6%        7.83x
+aws_autoscaling_group.api  CPU                                        27.1%  54.2%        11.1x
+aws_instance.worker[0]     CPU                                         3.5%   6.9%        28.8x
+aws_autoscaling_group.api  requests at once                            2.3%   5.7%         142x
+aws_autoscaling_group.api  bandwidth                                   0.9%   1.8%         338x
+aws_autoscaling_group.api  connection pool to aws_db_instance.main     0.8%   1.7%         376x
+Holds until: the multiple of the average load at which it is full, with every
+instance its scaling may add.
+
+Profile: day, 24.0 h in steps of 60 s, peak 2x the average at 19:59
+Requests: 5,040,000, 0 failed (0.0%)
+Breaks first: nothing breaks
+...
+Cost of this time: 36.92 USD, 1122.92 USD per month if it repeats
+Without a profile: 1111.66 USD per month
+  aws_autoscaling_group.api: 2.15 on average
+...
+```
+
+### What a spike does
+
+`--profile` replaces the profile of the file for one run. Five times the load, reached in two
+minutes and held for 40:
+
+```sh
+uv run stackweight load packages/core/tests/fixtures/stacks/terraform/aws_autoscaled \
+  --prices shop-prices.jsonl.gz \
+  --definitions packages/core/tests/fixtures/definitions/aws_autoscaled.yaml \
+  --profile spike:to=5,rise=2m,hold=40m
+```
+
+After the same two tables comes this:
+
+```text
+Profile: spike, 1.8 h in steps of 4 s, peak 5x the average at 00:32
+Requests: 983,500, 25,824 failed (2.6%)
+Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
+
+Over time (averages of requests, the worst of the rest):
+TIME   PER S  SERVED  FAILED  P95 MS  FULLEST LIMIT                     USE  aws_instance.worker[0] WAIT  aws_autoscaling_group.api INSTANCES
+00:00  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
+00:09  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
+00:17  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
+00:26  152.1     133   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                          5 s                                    2
+00:34  305.6   268.5   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                         46 s                                    6
+00:43  305.6   303.7    0.0%     638  aws_autoscaling_group.api CPU   90.3%                        2 min                                    6
+00:51  305.6   303.7    0.0%     158  aws_db_instance.main CPU        63.9%                        3 min                                    6
+01:00  305.6   303.7    0.0%     158  aws_db_instance.main CPU        63.9%                        5 min                                    6
+01:08  236.7     238    0.0%     158  aws_db_instance.main CPU        63.9%                        5 min                                    6
+01:17  61.14   66.54    0.0%     113  aws_db_instance.main CPU        13.4%                        4 min                                    6
+01:25  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    6
+01:34  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
+01:43  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
+
+What happens:
+  00:31  SLOWS   place_order: 95% of requests take up to 10,000 ms from 00:31 for 12 min, over the goal of 500 ms (1 other action too).
+  00:31  BREAKS  aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
+                 try: aws_autoscaling_group.api: keep at least 5 instances ready before the rise (a scheduled action), 221.18 USD more per month: holds
+  00:32  SLOWS   aws_instance.worker[0]: every worker is taken from 00:32 for 35 min; the work needs 115% of them.
+                 try: aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month: holds
+  00:32  BREAKS  place_order: up to 26% of requests fail from 00:32 for 6 min (1 other action too).
+  01:10  SLOWS   aws_instance.worker[0]: work waits up to 5 min in the queue from 01:10, over the goal of 5 min.
+                 try: aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month: holds
+
+What holds together, 298.92 USD more per month:
+  1. aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month
+  2. aws_autoscaling_group.api: keep at least 5 instances ready before the rise (a scheduled action), 221.18 USD more per month
+
+Cost of this time: 4.97 USD, 2.25 USD more than at the usual load
+Without a profile: 1111.66 USD per month
+  aws_autoscaling_group.api: 3.75 on average
+
+Assumed (change them in the definitions):
+  ...
+
+Not known, so not part of the simulation:
+  service.mail service_call_per_s: no benchmark for outside_service on service_call_per_s
+```
+
+How to read it:
+
+- Six servers can carry five times the load, so the steady limits look fine. The spike still
+  breaks the group, because the metric that adds servers is read every five minutes and a new one
+  needs two more. In between a quarter of the requests fail.
+- `BREAKS` is refused or failed work, `SLOWS` a missed goal or a growing queue, `COSTS` a charge
+  such as extra CPU credits, and `RISK` something close to a limit.
+- Every `try` was played through the whole profile again. `holds` means the problem is gone. When
+  something else breaks instead, the line says what.
+- `What holds together` is the shortest list found with which nothing breaks.
+- The cost is that of the simulated time: the instances that ran, the requests that were served.
+  A fix is priced for a month, since servers kept ready before a rise are paid every day.
+- `Assumed` lists what the stack and the definition don't say. `--assumptions` lists every
+  figure with its source.
+- `Not known` lists what has no known capacity. It is left out, never taken as unlimited without
+  saying so.
+
+### Other profiles
+
+`--profile` takes a kind, then settings after a colon, separated by commas:
+
+| Profile | What it plays |
+| --- | --- |
+| `day:peak=3` | A day that repeats, three times the average at 20:00 |
+| `day:peak=3,peak_hour=9,trough=0.1` | The same with the peak at 09:00 and very quiet nights |
+| `week` | Seven such days |
+| `spike:to=5,rise=2m,hold=40m` | Up to five times the average, 40 minutes there, and back |
+| `ramp:to=4,rise=1h` | From the average to four times it, and it stays |
+| `launch:to=10,half_life=2h` | A jump to ten times, half of it gone after two hours |
+| `steady:duration=2h` | The average for two hours |
+
+Durations are written `90s`, `10m` or `2h`. All settings are in the
+[definition reference](../definitions.md#load-profile).
+
+Lists go in the definition file or in [a scenario](#scenarios): a week with quiet weekends, your own
+points, and things that go wrong. In this scenario the mail provider takes ten times as long to answer
+for ten minutes, at the busiest time of the day. Save it as `slow-mail.yaml`:
+
+```yaml
+name: the mail provider is slow
+load_inputs:
+  load_profile:
+    kind: day
+    peak: 2
+    events:
+      - {target: service.mail, at: 20h, lasts: 10m, slower: 10, label: Slow mail}
+```
+
+```sh
+uv run stackweight load packages/core/tests/fixtures/stacks/terraform/aws_autoscaled \
+  --prices shop-prices.jsonl.gz \
+  --definitions packages/core/tests/fixtures/definitions/aws_autoscaled.yaml \
+  --scenario slow-mail.yaml
+```
+
+```text
+...
+What happens:
+  20:00  SLOWS   aws_instance.worker[0]: every worker is taken from 20:00 for 10 min; the work needs 421% of them.
+                 try: aws_instance.worker[0]: run 7 instances instead of 1, 466.21 USD more per month: holds
+  20:01  SLOWS   aws_instance.worker[0]: work waits up to 32 min in the queue from 20:01, over the goal of 5 min.
+                 try: aws_instance.worker[0]: run 7 instances instead of 1, 466.21 USD more per month: holds
+...
+```
+
+Nothing breaks, because the mails wait in a queue and not in front of a user. `slower` makes a resource
+answer later. `capacity: 0.5` leaves it half of what it can do, as when one zone of two is gone.
+
+### Replay a real day
+
+`--csv` takes the requests per minute from your monitoring, a time and a figure on each line. Save this
+as `requests.csv`:
+
+```text
+time,requests
+2026-12-01T00:00:00Z,1500
+2026-12-01T01:00:00Z,1700
+2026-12-01T02:00:00Z,1900
+```
+
+```sh
+uv run stackweight load packages/core/tests/fixtures/stacks/terraform/aws_autoscaled \
+  --prices shop-prices.jsonl.gz \
+  --definitions packages/core/tests/fixtures/definitions/aws_autoscaled.yaml \
+  --csv requests.csv
+```
+
+```text
+...
+Profile: points, 2.0 h in steps of 5 s, peak 0.543x the average at 02:00
+Requests: 204,000, 0 failed (0.0%)
+Breaks first: nothing breaks
+...
+```
+
+- The figures count all requests from outside. They replace the average of the drivers, and are shared
+  among the actions as the drivers share them.
+- They are requests **per minute**. When your monitoring gives a sum for every five minutes, divide it
+  by five. Straight lines join the points.
+- Times are dates such as `2026-12-01T18:00:00Z`, Unix seconds, or minutes from 0. A header is
+  optional. With one, the columns are found by name: `time`, `timestamp`, `date` or `minute`, and
+  `requests`, `rpm`, `value`, `count`, `sum` or `hits`. Without one, the first two columns are used.
+- Up to 20,000 lines are read, which is two weeks of minutes.
+- `--csv` and `--profile` can't be used together.
+
+### Use the simulation with `evaluate`
+
+`stackweight evaluate --profile ...`, and `--csv`, add the simulation to a normal evaluation. How the
+simulation works is in [the load model](../reference/load-model.md).
+
+## In a pipeline
+
+Two commands fit a pipeline:
+
+- `stackweight load --check` ends with exit code 3 when the profile breaks something, so a change that
+  would not survive it stops the build.
+- `stackweight compare --format markdown` writes what a change costs and what the system then holds.
+
+The files below run both on every pull request that touches `infra/` or `load.yaml`. They need no
+secret and no cloud account. The comparison is written to a file, which the pipeline shows with its own
+means. Try the check on your machine first:
+
+```sh
+stackweight load infra --prices aws.jsonl.gz --definitions load.yaml \
+  --profile spike:to=20,rise=5m,hold=30m --check > load.txt
+echo "exit code $?"
+```
+
+```text
+exit code 3
+```
+
+### GitHub Actions
+
+`.github/workflows/load.yml`:
+
+```yaml
+name: Load and cost
+
+on:
+  pull_request:
+    paths: ["infra/**", "load.yaml"]
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: after
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: before
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install "stackweight>=1.0.2"
+      - name: Fetch the prices
+        run: |
+          stackweight prices fetch aws --region eu-west-1 --out aws.jsonl.gz \
+            --service AmazonEC2 --service AmazonRDS --service AWSELB \
+            --service AmazonVPC --service AWSDataTransfer
+      - name: What the change costs, and what the system then holds
+        run: |
+          stackweight compare before/infra after/infra --prices aws.jsonl.gz \
+            --load after/load.yaml --format markdown --out compare.md
+          cat compare.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Does it hold a spike
+        run: |
+          stackweight load after/infra --prices aws.jsonl.gz --definitions after/load.yaml \
+            --profile spike:to=20,rise=5m,hold=30m --check
+```
+
+The comparison is on the summary page of the run, and the last step fails when the spike breaks
+something. The names of the services and the region are those of the example: use your own.
+
+### GitLab CI
+
+`.gitlab-ci.yml`:
+
+```yaml
+load-and-cost:
+  image: python:3.13
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: ["infra/**/*", "load.yaml"]
+  script:
+    - python -m pip install "stackweight>=1.0.2"
+    - git fetch origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+    - git worktree add --force --detach before FETCH_HEAD
+    - >-
+      stackweight prices fetch aws --region eu-west-1 --out aws.jsonl.gz
+      --service AmazonEC2 --service AmazonRDS --service AWSELB
+      --service AmazonVPC --service AWSDataTransfer
+    - >-
+      stackweight compare before/infra infra --prices aws.jsonl.gz
+      --load load.yaml --format markdown --out compare.md
+    - >-
+      stackweight load infra --prices aws.jsonl.gz --definitions load.yaml
+      --profile spike:to=20,rise=5m,hold=30m --check
+  artifacts:
+    when: always
+    paths: [compare.md]
+```
+
+`compare.md` is among the job's artifacts, also when the check fails.
+
+### What to know
+
+- `--check` looks at the profile. Without one, from `--profile`, `--csv` or the file, there is nothing
+  to check and it ends with 0.
+- It fails for what `BREAKS`. A missed response time goal is `SLOWS` and doesn't fail it. To stop for
+  that too, read the JSON:
+
+    ```sh
+    stackweight load infra --prices aws.jsonl.gz --definitions load.yaml \
+      --profile day:peak=3 --format json --out load.json
+    jq -e '[.timeline.findings[] | select(.severity == "breaks" or .severity == "slows")] | length == 0' load.json
+    ```
+
+- A name in the definition that matches nothing in the stack is a warning, not an error, so that the
+  file keeps working when the stack changes. After you rename a resource, look for `Load warning:` in
+  the output.
+- Prices change. A total can move although nobody changed the code. `compare` uses the same prices for
+  both sides, so its difference is only the change.
+- `--format json` has `latency`, `limits` and `timeline`. The fields are listed under
+  [the result](../reference/load-model.md#the-result), and the exit codes in the
+  [command-line reference](../reference/cli.md#stackweight-load).
+
+To keep every result on a server, with its history, use [the agent](agent.md) instead.
+
+## Bottlenecks, unserved demand and blocked steps
+
+`stackweight evaluate` prices the stack for the load in the same run, and shows what `load` does not:
+demand that reaches nothing, and steps that the stack's own rules would block. This example is a
+dating app from the repository. Its definition uses the other way to describe an action: `ops` counts
+what one event does, and `relations` say which resources receive each operation. This is part of
+`packages/core/tests/fixtures/definitions/dating_app.yaml`:
 
 ```yaml
 version: 1
@@ -42,12 +721,8 @@ relations:
     then: {to: "aws_instance.api[*]", split: even}
 ```
 
-Rates are CEL expressions over the drivers. Peak load is average load times
-`peak_factor`. A relation whose target matches no resource is a warning, not an error, so
-the file keeps working as the stack changes. Warnings are printed on standard error;
-errors stop the command with exit code 1 and one line per problem.
-
-## Try it with the fixtures
+A `request` is easier to write and gives response times, so prefer it for new files.
+[Operations and relations](../definitions.md#operations) are for what steps can't say.
 
 The fixture prices are made up (every SKU starts with `FIXTURE-`); do not use them for a
 real estimate.
@@ -98,23 +773,15 @@ Not assessable: 9 resource dimensions
 Steps the stack's own rules do not allow:
   aws_instance.api[0] -> aws_db_instance.main: aws_security_group.api allows nothing out
   aws_instance.api[0] -> aws_s3_bucket.media: it has no role that allows anything on aws_s3_bucket.media
-  aws_instance.api[1] -> aws_db_instance.main: aws_security_group.api allows nothing out
-  aws_instance.api[1] -> aws_s3_bucket.media: it has no role that allows anything on aws_s3_bucket.media
-  aws_instance.api[2] -> aws_db_instance.main: aws_security_group.api allows nothing out
-  aws_instance.api[2] -> aws_s3_bucket.media: it has no role that allows anything on aws_s3_bucket.media
-  aws_lb.api -> aws_instance.api[0]: aws_security_group.alb allows nothing out
-  aws_lb.api -> aws_instance.api[1]: aws_security_group.alb allows nothing out
-  aws_lb.api -> aws_instance.api[2]: aws_security_group.alb allows nothing out
-
-Prices: aws aws-20261225T090210Z-f31ed8416e6f
+...
 ```
-
-## Reading the result
 
 - **Bottlenecks** are the resource dimensions that have a capacity, ranked by peak use.
   Peak use above 100% means the resource cannot carry the peak load. `unbounded` means
   the demand is too large to hold as a number. `--top N` sets how many rows the table
-  lists; the JSON has all of them.
+  lists; the JSON has all of them. `load` knows more limits than this table, such as requests at once,
+  connection pools and the machines of a group that scales, so use its table to decide what is full
+  first.
 - `pods` and `nodes` are for Kubernetes: what the load makes an autoscaler start, against the
   most it may start. See [Load on pods](kubernetes.md#load-on-pods).
 - **Saturation scale** is the multiple of every count driver at which peak use reaches
@@ -124,272 +791,83 @@ Prices: aws aws-20261225T090210Z-f31ed8416e6f
 - **Unserved demand** is demand that reaches no resource: its target is switched off in
   the scenario (`target excluded`) or matches nothing in the stack (`no match`).
 - **Not assessable** counts the resource dimensions that carry demand but have no
-  capacity to compare it with, grouped by reason. Add benchmark entries to assess them.
+  capacity to compare it with, grouped by reason. [Your own measurements](#your-own-measurements)
+  can fill them.
+- **Steps the stack's own rules do not allow** are calls that a security group or a role would refuse.
+  `stackweight access` shows [who can reach what](../reference/cli.md#stackweight-access).
+
+### In JSON
 
 `--format json` gives the full evaluation: the estimate with every line item, the load
 result with demand, utilisation, the working behind each figure (`trace`), the division of
 operations by action and resource, the hops traffic takes (`routing.hops`), and the sweep
-when asked for.
+when asked for. The wall time is left out, so the same inputs give the same file, byte for byte.
 
 Each hop is one step along the relations: `source` and `target` (an address, or `internet`
 where traffic enters the stack or leaves it through a `via` gateway), the `operation`, its
 `unit` (`ops/s` for counted operations such as requests and writes, `B/s` for bytes,
 `ms/s` for compute time, `MB` or `connections` for concurrency), `per_s_avg` at average load
 and `by_action`, each action's part. A `via` resource is a hop of its own. The web
-workspace's Load flow view draws the counted hops. Its wall time is left
-out, so the same inputs give the same file, byte for byte.
+workspace's Load flow view draws the counted hops.
 
-## Usage figures and the load
+### Usage figures and the load
 
 The load engine produces monthly usage for the cost models (object requests, bytes
 processed, data out), so `evaluate` needs no usage file for those. A figure in `--usage`
 replaces the load's figure for the same address and key, and fills keys the load does not
-produce, such as stored bytes.
+produce, such as stored bytes. The same figures can be in the definition file, under
+[`usage`](../definitions.md#usage-figures).
 
 In the example above the usage file sets every usage figure the cost depends on, so the
 total matches `stackweight estimate` with the same file. Leave `--usage` out to price what
 the load produces instead.
 
-## Load over time
-
-An average and a peak don't say what a busy hour does. `stackweight load` shows how long each
-action takes, how far each limit goes, and plays a load profile through the stack step by step:
-instances are added, queues fill and drain, credits run out, requests fail and are tried again.
-It says what breaks first, when and why, what would hold, and what that time costs.
-
-### Describe how the application works
-
-Three things are added to the definition file. The steps of a [request](../definitions.md#requests)
-say what an action does and how long it takes. `runtime` says what the code of the stack doesn't:
-how many requests one server works on at once and how many database connections it opens.
-`load_profile` is the shape of the load, in multiples of its average. This is from the fixture
-`packages/core/tests/fixtures/definitions/aws_autoscaled.yaml`, a shop with an Auto Scaling
-group, a queue with a worker, and a database:
-
-```yaml
-actions:
-  view_page:
-    rate: drivers.users * drivers.pages_per_user
-    request:
-      path: [aws_lb.web]
-      at: aws_autoscaling_group.api
-      body: 1KB
-      reply: 30KB
-      steps:
-        - {do: compute, time: 18ms, label: Render the page}
-        - {do: compute, to: aws_db_instance.main, time: 4ms, label: Queries}
-
-runtime:
-  - target: aws_autoscaling_group.api
-    concurrency: 32
-    connections: [{to: aws_db_instance.main, per_instance: 16}]
-
-clients: {timeout: 10s, retries: 1}
-goals: {p95: 500ms, errors: 1%, queue_age: 5m}
-
-load_profile: {kind: day, peak: 2, trough: 0.3, peak_hour: 20}
-```
-
-Scaling policies, instance counts and machine sizes are read from the stack. The more of the
-`time` figures are measured, the closer the result: take CPU time per request from your profiler
-or monitoring, not response time. Every setting is explained under
-[load profile](../definitions.md#load-profile), [how resources work](../definitions.md#how-resources-work)
-and [clients and goals](../definitions.md#clients-and-goals).
-
-### Response times and limits
-
-```sh
-uv run stackweight prices import \
-  packages/core/tests/fixtures/pricing/snapshots/aws_realistic.rows.jsonl \
-  --out shop-prices.jsonl.gz --source "fixture: made-up prices"
-
-uv run stackweight load packages/core/tests/fixtures/stacks/terraform/aws_autoscaled \
-  --prices shop-prices.jsonl.gz \
-  --definitions packages/core/tests/fixtures/definitions/aws_autoscaled.yaml \
-  --scenario shop.yaml
-```
-
-`shop.yaml` says how big the group's machines are, which is the way to try another size too:
-
-```yaml
-name: the shop
-overrides:
-  aws_autoscaling_group.api: {instance_type: m6i.large}
-```
-
-The output starts with the steady state:
-
-```text
-Scenario: the shop
-
-Response time in ms, steady load:
-ACTION        LOAD     PER S  IDLE  MEAN   P50   P95   P99
-place_order   average  2.778  48.0  50.6  41.3   120   175
-send_receipt  average  2.778   331   334   309   629   808
-view_page     average  55.56  22.0  23.5  17.6  64.0  96.7
-place_order   peak     5.556  48.0  61.2  46.9   160   242
-send_receipt  peak     5.556   331   354   324   675   894
-view_page     peak     111.1  22.0  29.7  20.5  87.7   137
-
-Limits (7 of 7, the first to be full on top):
-RESOURCE                   LIMIT                                    AVERAGE   PEAK  HOLDS UNTIL
-aws_instance.worker[0]     requests at once                           23.1%  46.2%        4.35x
-aws_db_instance.main       CPU                                        12.8%  25.6%        7.83x
-aws_autoscaling_group.api  CPU                                        27.1%  54.2%        11.1x
-aws_instance.worker[0]     CPU                                         3.5%   6.9%        28.8x
-aws_autoscaling_group.api  requests at once                            2.3%   5.7%         142x
-aws_autoscaling_group.api  bandwidth                                   0.9%   1.8%         338x
-aws_autoscaling_group.api  connection pool to aws_db_instance.main     0.8%   1.7%         376x
-Holds until: the multiple of the average load at which it is full, with every
-instance its scaling may add.
-```
-
-`IDLE` is the time with nothing else running, `MEAN` and the percentiles include waiting. A
-response time is `no limit` when a limit is over 100%: then there is no steady state, only a growing
-queue. `HOLDS UNTIL` counts the instances that scaling may add, but not the time this takes. That
-is what the profile shows.
-
-### What a spike does
-
-`--profile` replaces the profile of the file for one run. Five times the load, reached in two
-minutes and held for 40:
-
-```sh
-uv run stackweight load packages/core/tests/fixtures/stacks/terraform/aws_autoscaled \
-  --prices shop-prices.jsonl.gz \
-  --definitions packages/core/tests/fixtures/definitions/aws_autoscaled.yaml \
-  --scenario shop.yaml --profile spike:to=5,rise=2m,hold=40m
-```
-
-```text
-Profile: spike, 1.8 h in steps of 4 s, peak 5x the average at 00:32
-Requests: 983,500, 25,824 failed (2.6%)
-Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
-
-Over time (averages of requests, the worst of the rest):
-TIME   PER S  SERVED  FAILED  P95 MS  FULLEST LIMIT                     USE  aws_instance.worker[0] WAIT  aws_autoscaling_group.api INSTANCES
-00:00  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
-00:09  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
-00:17  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
-00:26  152.1     133   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                          5 s                                    2
-00:34  305.6   268.5   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                         46 s                                    6
-00:43  305.6   303.7    0.0%     638  aws_autoscaling_group.api CPU   90.3%                        2 min                                    6
-00:51  305.6   303.7    0.0%     158  aws_db_instance.main CPU        63.9%                        3 min                                    6
-01:00  305.6   303.7    0.0%     158  aws_db_instance.main CPU        63.9%                        5 min                                    6
-01:08  236.7     238    0.0%     158  aws_db_instance.main CPU        63.9%                        5 min                                    6
-01:17  61.14   66.54    0.0%     113  aws_db_instance.main CPU        13.4%                        4 min                                    6
-01:25  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    6
-01:34  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
-01:43  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
-
-What happens:
-  00:31  SLOWS   place_order: 95% of requests take up to 10,000 ms from 00:31 for 12 min, over the goal of 500 ms (1 other action too).
-  00:31  BREAKS  aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
-                 try: aws_autoscaling_group.api: keep at least 5 instances ready before the rise (a scheduled action), 219.00 USD more per month: holds
-  00:32  SLOWS   aws_instance.worker[0]: every worker is taken from 00:32 for 35 min; the work needs 115% of them.
-                 try: aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month: holds
-  00:32  BREAKS  place_order: up to 26% of requests fail from 00:32 for 6 min (1 other action too).
-  01:10  SLOWS   aws_instance.worker[0]: work waits up to 5 min in the queue from 01:10, over the goal of 5 min.
-                 try: aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month: holds
-
-What holds together, 296.74 USD more per month:
-  1. aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month
-  2. aws_autoscaling_group.api: keep at least 5 instances ready before the rise (a scheduled action), 219.00 USD more per month
-
-Cost of this time: 4.96 USD, 2.25 USD more than at the usual load
-Without a profile: 1110.20 USD per month
-  aws_autoscaling_group.api: 3.75 on average
-
-Assumed (change them in the definitions):
-  ...
-
-Not known, so not part of the simulation:
-  service.mail service_call_per_s: no benchmark for outside_service on service_call_per_s
-```
-
-How to read it:
-
-- Six servers can carry five times the load, so the steady limits look fine. The spike still
-  breaks the group, because the metric that adds servers is read every five minutes and a new one
-  needs two more. In between a quarter of the requests fail.
-- `BREAKS` is refused or failed work, `SLOWS` a missed goal or a growing queue, `COSTS` a charge
-  such as extra CPU credits, and `RISK` something close to a limit.
-- Every `try` was played through the whole profile again. `holds` means the problem is gone. When
-  something else breaks instead, the line says what.
-- `What holds together` is the shortest list found with which nothing breaks.
-- The cost is that of the simulated time: the instances that ran, the requests that were served.
-  A fix is priced for a month, since servers kept ready before a rise are paid every day.
-- `Assumed` lists what the stack and the definition don't say. `--assumptions` lists every
-  figure with its source.
-- `Not known` lists what has no known capacity. It is left out, never taken as unlimited without
-  saying so.
-
-Other profiles are `day:peak=3`, `week`, `ramp:to=4,rise=1h` and `launch:to=10,half_life=2h`. All
-settings are in the [definition reference](../definitions.md#load-profile), and events such as a
-failover or an emptied cache too.
-
-### Replay a real day
-
-`--csv` takes the requests per minute from your monitoring, a time and a figure on each line:
-
-```text
-time,requests
-2026-12-01T00:00:00Z,1500
-2026-12-01T01:00:00Z,1700
-2026-12-01T02:00:00Z,1900
-```
-
-```sh
-uv run stackweight load packages/core/tests/fixtures/stacks/terraform/aws_autoscaled \
-  --prices shop-prices.jsonl.gz \
-  --definitions packages/core/tests/fixtures/definitions/aws_autoscaled.yaml \
-  --scenario shop.yaml --csv requests.csv
-```
-
-The figures count all requests from outside. They are shared among the actions as the drivers
-share them.
-
-### In a pipeline
-
-`--check` ends with exit code 3 when something breaks, so a pipeline can stop a change that
-would not survive the profile. `--format json` writes `latency`, `limits` and `timeline`; the
-fields are listed under [the result](../reference/load-model.md#the-result).
-
-`stackweight evaluate --profile ...` adds the simulation to a normal evaluation. A profile can also
-be part of a scenario, as `load_inputs.load_profile`.
-
-How it works is in [the load model](../reference/load-model.md).
-
 ## Scenarios
 
-A scenario file changes the stack or the load for one run, without editing the
-Terraform. It holds the fields of a scenario: `name`, `overrides`, `toggles`,
-`added_resources`, `attribute_fills`, `variable_fills`, `load_inputs` and `pricing`.
+A scenario file changes the stack or the load for one run, without editing the infrastructure code or
+the definition. Give it to `load`, `evaluate` or `compare` with `--scenario`. For
+[your own stack](#your-own-stack), this asks whether bigger servers hold twice the users. Save it as
+`plan.yaml`:
 
 ```yaml
-name: double the users
+name: twice the users, bigger servers
 load_inputs:
-  driver_values: {users: 2000}
+  driver_values: {users: 40000}
+overrides:
+  aws_instance.api: {instance_type: m6i.xlarge}
 ```
 
 ```sh
-uv run stackweight evaluate packages/core/tests/fixtures/stacks/terraform/aws_dating_app \
-  --prices aws-fixture.jsonl.gz \
-  --definitions packages/core/tests/fixtures/definitions/dating_app.yaml \
-  --scenario double-users.yaml --top 3
+stackweight load infra --prices aws.jsonl.gz --definitions load.yaml --scenario plan.yaml
 ```
 
 ```text
-Scenario: double the users
+Scenario: twice the users, bigger servers
 ...
-Bottlenecks (3 of 11, by peak use):
-RANK  RESOURCE             DIMENSION     PEAK USE  SATURATION SCALE
-   1  aws_instance.api[0]  cpu_ms_per_s   2000.0%             0.05x
-   2  aws_instance.api[1]  cpu_ms_per_s   2000.0%             0.05x
-   3  aws_instance.api[2]  cpu_ms_per_s   2000.0%             0.05x
+Limits (3 of 3, the first to be full on top):
+RESOURCE              LIMIT      AVERAGE   PEAK  HOLDS UNTIL
+aws_instance.api      CPU           6.2%  18.8%          16x
+aws_db_instance.main  CPU           5.6%  16.7%          18x
+aws_instance.api      bandwidth     0.2%   0.6%         469x
+...
 ```
 
-Other changes a scenario can make:
+`stackweight evaluate` with the same file says that it costs 563.53 USD a month instead of 315.53.
+
+A scenario can have these fields. All are optional:
+
+| Field | What it changes |
+| --- | --- |
+| `name` | The name shown |
+| `overrides` | Attributes of resources, by address. `count` on a group resizes it, `placement.region` and `placement.zone` move a resource |
+| `toggles` | `false` switches a resource or a whole group off |
+| `added_resources` | New resources, in the form they have in [a parsed stack](../reference/parsed-stack.md). Their addresses get `added.` in front |
+| `attribute_fills` | Values for attributes the code leaves unknown, by address |
+| `variable_fills` | Values for variables, used wherever an attribute is exactly that variable |
+| `load_inputs` | `driver_values`, `peak_factor`, `scale` (multiplies every count driver), `time_profile`, `load_profile`, `viewers` and `month` |
+| `pricing` | Discounts, commitments and the rest of the [adjustments](estimate.md#adjustments). `--adjustments FILE` replaces it |
+
+For example, on the dating app:
 
 ```yaml
 name: smaller fleet, no media bucket
@@ -404,29 +882,158 @@ pricing:
   discount_pct: {aws: 10}
 ```
 
-An address that matches nothing in the stack stops the command with exit code 1.
-`--adjustments FILE` replaces the scenario's `pricing` section.
+An address that matches nothing in the stack stops the command with exit code 1:
+
+```text
+error: no resource group at aws_instance.nope
+```
 
 ## Sweep
 
 `--sweep` evaluates the load and the cost at 20 driver scales from 0.1x to 5x and adds a
 table of the monthly total and the highest peak use at each scale, with the resource
 dimension it belongs to. Use it to see how cost and headroom move together as activity
-grows.
+grows:
+
+```sh
+stackweight evaluate infra --prices aws.jsonl.gz --definitions load.yaml --sweep
+```
+
+```text
+...
+Sweep:
+ SCALE  MONTHLY USD  HIGHEST PEAK USE  AT
+  0.1x       232.92              1.9%  aws_instance.api[1] cpu_ms_per_s
+...
+0.963x       312.13             18.1%  aws_instance.api[1] cpu_ms_per_s
+ 1.18x       332.33             22.2%  aws_instance.api[1] cpu_ms_per_s
+...
+ 4.07x       597.26             76.3%  aws_instance.api[1] cpu_ms_per_s
+    5x       682.65             93.8%  aws_instance.api[1] cpu_ms_per_s
+```
+
+Five times the users still fit on the two servers, and cost 683 USD, because only the data out grows.
+When a scenario or the [time profile](../definitions.md#time-profile) changes, run it again.
 
 Routing is linear in the action rates, so the sweep routes each action once, at one event
 per second, and adds the actions up at each point's rates; this holds for any rate
 expression, including actions whose rate does not follow the count drivers. Between points
-only the resources whose usage changed are priced again. The points are computed coarse
-first (both ends, then the middle, then the points between), so a partial result already
-spans the whole range. On the 500-resource test stack a 20-point sweep takes about half a
-second. On a terminal `stackweight evaluate` shows how far it has got on one line of
+only the resources whose usage changed are priced again. How long it takes is on the
+[performance page](../reference/performance.md#the-command-line-and-the-engine). On a terminal
+`stackweight evaluate` shows how far it has got on one line of
 standard error, such as `Load sweep: point 7 of 20, 35%, about 10 s left`; `--quiet` hides
 it (see the [progress line](../reference/cli.md#progress-line)).
 
-## Progress in the web app
+## Your own measurements
 
-The web app shows the same steps while it calculates:
+Capacities come from the machine sizes in the price file and from the library shipped with the package.
+The [benchmark sources page](../benchmarks/SOURCES.md) lists every entry of the library and where its
+figure comes from. Some things have no published figure, such as how many writes a second your
+database takes. If you have run a load test, its result can fill that gap.
+
+Results of four tools can be read:
+
+| Tool | Output to use | What it gives |
+| --- | --- | --- |
+| pgbench | Standard output of a built-in script | `db_write_per_s` and `db_read_per_s` (TPC-B, simple update), or `db_read_per_s` (select only). One transaction counts as one of each |
+| sysbench | Standard output of an OLTP run | `db_read_per_s`, `db_write_per_s` |
+| k6 | Summary as JSON (`--summary-export` or `handleSummary`) | `api_request_per_s` |
+| JMeter | Results as CSV (`.jtl`), or a saved Summary or Aggregate Report | `api_request_per_s` |
+
+There are three ways to import them. No command of the command line does it.
+
+**In the web app**, open the project's Benchmarks screen, choose the tool, say what was tested and paste
+the output: see [Benchmarks](web.md#benchmarks). The figures are used by the project's next
+evaluations.
+
+**Over HTTP**, send the file to `POST /projects/{project_id}/benchmarks/import`: see the
+[HTTP API](../reference/api.md#benchmarks).
+
+**For the command line**, make a folder with a copy of the shipped library and your figures, and give it
+with `--benchmarks`. `--benchmarks DIR` reads every `*.yaml` file under `DIR` *instead of* the library, so
+the copy is needed. This script does both. Save it as `import_benchmark.py`:
+
+```python
+"""Add a pgbench run to a copy of the capacity library."""
+
+import shutil
+import sys
+from datetime import date
+from pathlib import Path
+
+import yaml
+
+import stackweight.benchmarks
+from stackweight.benchmarks.importers import parse_pgbench
+
+output, library = Path(sys.argv[1]), Path(sys.argv[2])
+shipped = Path(stackweight.benchmarks.__file__).parent / "data"
+shutil.copytree(shipped, library, dirs_exist_ok=True)
+
+tested = {"provider": "aws", "type": "aws_db_instance", "instance_class": "db.t4g.medium"}
+entries = parse_pgbench(output.read_text(), tested, date(2026, 12, 20))
+rows = [entry.model_dump(mode="json", exclude_none=True) for entry in entries]
+(library / "measured.yaml").write_text(yaml.safe_dump(rows, sort_keys=False))
+print(f"added {len(rows)} entries to {library / 'measured.yaml'}")
+```
+
+`tested` says what the figure is for: the provider, the resource type, and any attributes that must be
+the same, here the size. The date is that of the run. For the other tools use `parse_sysbench`,
+`parse_k6_summary` or `parse_jmeter_csv` in the same way.
+
+A capacity is only used when the load has that operation. `load.yaml` has none yet, so add a write to the
+steps of the page:
+
+```yaml
+        - {do: db_write, to: aws_db_instance.main}
+```
+
+```sh
+python import_benchmark.py pgbench.txt capacities
+stackweight load infra --prices aws.jsonl.gz --definitions load.yaml --benchmarks capacities
+```
+
+```text
+added 2 entries to capacities/measured.yaml
+...
+Limits (4 of 4, the first to be full on top):
+RESOURCE              LIMIT           AVERAGE   PEAK  HOLDS UNTIL
+aws_instance.api      CPU                6.2%  18.8%          16x
+aws_db_instance.main  CPU                2.8%   8.3%          36x
+aws_db_instance.main  query capacity     0.9%   2.7%         111x
+aws_instance.api      bandwidth          0.2%   0.6%         469x
+...
+```
+
+A file in the folder that can't be read stops the command and names the file and the line of the list.
+`stackweight benchmarks validate --dir` checks a folder against the rules for the shipped library. Those
+want an address for every source, so it refuses your own measurements although `--benchmarks` takes them.
+
+A figure measured in a load test says what the whole machine takes for that mix of requests. The
+[CPU time of a request](#where-the-times-come-from) says more: it also gives response times, and it
+stays right when you change the machine's size.
+
+## When something looks wrong
+
+| What you see | What it means and what to do |
+| --- | --- |
+| `Limits: none is known for what this load uses` | There is no price file, or not for this provider. AWS machine sizes are read from it. Give `--prices` |
+| `Load warning: actions.view_page.request.at: aws_instance.web[*] matches no resource in this scan` | A name in the definition is not in the stack. List the names with `stackweight parse` |
+| `error: definitions actions.view_page.rate: no driver named 'user'` | A mistake in the definition. The path says where. Exit code 1 |
+| `error: definitions actions.view_page.request.steps[0].tme: unknown field` | A key that doesn't exist: see [Load definitions](../definitions.md) |
+| `no limit` as a response time | A limit is over 100% at that load. The limits table says which |
+| The database is not among the limits | Give its CPU time as a `compute` step with `to:`, or [a measurement](#your-own-measurements) |
+| `warning: definitions services.mail.price: no price is given, so its cost shows as unknown` | A service without a price. Nothing is wrong, but the total leaves it out: see [Services](../definitions.md#services) |
+| `Not known, so not part of the simulation` | No capacity is known for this. Give a `limits` figure for a service, or a measurement |
+| The total looks too low | `stackweight estimate` lists what is not priced and which figure is missing |
+
+Every option and exit code is in the command-line reference: [`load`](../reference/cli.md#stackweight-load),
+[`evaluate`](../reference/cli.md#stackweight-evaluate).
+
+## In the web app
+
+The web app does the same with sliders and charts: see [Over time](web.md#over-time) and
+[Charts](web.md#charts). While it calculates it shows the same steps as the command line:
 
 - After an upload, the scan's card shows the server's step under "Evaluating" with its
   counts and time left, and the card's bar fills as the baseline is evaluated.
@@ -444,12 +1051,9 @@ The time left is estimated from the time taken so far and the share done, smooth
 shown only once it is 2 seconds or more. Steps are weighted by their usual share of the run
 time, so the percentage is close to, but not exactly, the share of time spent.
 
-## Benchmarks
+## Next
 
-Capacities come from the library shipped with the package; the
-[benchmark sources page](../benchmarks/SOURCES.md) lists every entry and where its figure
-comes from. `--benchmarks DIR` loads every `*.yaml` file under `DIR` instead, in the same
-format; check such a directory first with `stackweight benchmarks validate --dir DIR`.
-
-See the [command-line reference](../reference/cli.md#stackweight-evaluate) for every option
-and exit code.
+- [Load definitions](../definitions.md): everything a definition file can say
+- [Compare two versions](compare.md) before you merge a change
+- [Follow a request](request-flow.md) through queues, functions and clouds
+- [Several deployments, one system](deployments.md)

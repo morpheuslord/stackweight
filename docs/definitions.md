@@ -1,36 +1,77 @@
 # Load definitions
 
-A definition set tells Stackweight how business activity turns into work for your
-infrastructure. It has three main parts:
+A load definition says what your users do and what that asks of your infrastructure. It is one YAML file.
+Stackweight needs it to say how much a stack carries, how long requests take, what a day or a spike does,
+and what the traffic costs. This page explains everything the file can say.
 
-- **Drivers**: the business inputs, such as the number of users or messages per user.
-- **Actions**: things the business does at a rate, each causing a list of operations
-  (one API request, two database writes, 2 KiB stored).
-- **Relations**: which resources in the scanned stack handle each operation.
+New here? [Evaluate load and bottlenecks](getting-started/load.md#your-own-stack) builds a first file step
+by step. This is the shortest useful one:
 
-An action can also spell out its [request](#requests) step by step (work on the CPU, data
-pulled, calls to other services, the reply), and Stackweight then derives the operations and
-relations itself.
+```yaml
+version: 1
+drivers:
+  users: {kind: count, value: 20000}
+  pages_per_user: {kind: rate, value: 60, per: users, every: day}
+actions:
+  view_page:
+    rate: drivers.users * drivers.pages_per_user
+    request:
+      at: "aws_instance.api[*]"
+      steps:
+        - {do: compute, time: 18ms}
+```
 
-Optional parts complete it: [**services**](#services) the app uses outside the scanned
-stack, a **time profile** (how the day's load spreads over the hours), **usage** figures for
-costs the load cannot measure, such as bytes stored, and four that a simulation over time uses:
-the [**load profile**](#load-profile), the [**runtime**](#how-resources-work) (requests at once,
-scaling, connection pools), and the [**clients** and **goals**](#clients-and-goals).
+```sh
+stackweight load ./infra --prices aws.jsonl.gz --definitions load.yaml
+```
 
-The load engine multiplies the action rates out, walks each operation along its relations,
-and compares the demand on each resource with the capacity in the benchmark library. Every
-figure keeps its derivation, which the web app shows in the inspector's "why" panel.
+## The parts of a file
 
-A project can hold several definition sets. Each save stores a new version, and an
+Only `version: 1` is required. A file is useful once it has `drivers` and `actions`.
+
+| Key | What it holds |
+| --- | --- |
+| `version` | The format, always `1` |
+| [`drivers`](#drivers) | The numbers that describe the business, such as users or orders a day |
+| [`actions`](#actions) | What users or the system do, how often, and what each one does: its [`request`](#requests) or its [`ops`](#operations) |
+| [`relations`](#relations) | Which resources receive each operation in `ops`. Not needed for a `request`, which names them itself |
+| [`services`](#services) | What the app uses outside the scanned stack, with its price and limits |
+| [`time_profile`](#time-profile) | How the day's load spreads over the hours, for the monthly cost |
+| [`load_profile`](#load-profile) | The load over time that a simulation plays |
+| [`runtime`](#how-resources-work) | How resources work: requests at once, scaling, connection pools |
+| [`clients`, `goals`](#clients-and-goals) | How callers wait and try again, and what counts as good enough |
+| [`viewers`](#where-the-users-are) | Where the users are, for the price of a CDN |
+| [`usage`](#usage-figures) | Figures the load cannot measure, such as bytes stored |
+
+There are two ways to say what an action does. A **request** lists its steps in order and names what each
+one uses. It gives response times, and it is the one to start with. **Operations** count what one event
+does, and `relations` say where each count goes. An action can have both, for different things.
+
+The load engine multiplies the action rates out, follows each operation to the resources that handle it,
+and compares the demand on each resource with its capacity. Every figure keeps its derivation, which the
+web app shows in the inspector's "why" panel.
+
+In the web app a project can hold several definition sets. Each save stores a new version, and an
 evaluation uses the version the scenario names, then the project's default set, then the
 most recently changed set. Without a definition set an evaluation prices cost only, and
 usage-based cost components stay unpriced.
 
-## An example
+### How values are written
+
+| Value | Written as |
+| --- | --- |
+| Size | `2KiB`, `500KB` or a plain number of bytes. `KB`, `MB`, `GB` and `TB` are powers of 1000; `KiB`, `MiB`, `GiB` and `TiB` powers of 1024 |
+| Time of one piece of work: `time`, `wait`, `latency`, `latency_ms`, `p95`, `held`, `cold_start`, `cpu_ms` | `250us`, `40ms`, `2s`, or a plain number of **milliseconds** |
+| Time in a load over time: `at`, `rise`, `hold`, `timeout`, `queue_age`, `ready_after` and every other setting there | `90s`, `10m`, `36h`, or a plain number of **seconds** |
+| Share: `errors`, `capacity`, `lock.share`, `hot_key` | `1%` or `0.01` |
+| Names of drivers, actions and services | Lower case letters, digits and underscores, starting with a letter |
+
+## An example with operations
 
 This set describes a small dating app on AWS. It runs against the `aws_dating_app` test
-stack in `packages/core/tests/fixtures`. For a full traffic route (CDN, load balancer, API,
+stack in `packages/core/tests/fixtures`:
+[Bottlenecks, unserved demand and blocked steps](getting-started/load.md#bottlenecks-unserved-demand-and-blocked-steps)
+shows the command and its result. For a full traffic route (CDN, load balancer, API,
 cache, database replica, queue workers and NAT egress) that fits the Terraform, Ansible,
 CloudFormation and CDK versions of the same stack, see [the realistic example](getting-started/realistic-example.md).
 
@@ -67,45 +108,84 @@ relations:
 
 ## Drivers
 
+```yaml
+drivers:
+  users: {kind: count, value: 20000, unit: users, description: People who open the app on one day}
+  pages_per_user: {kind: rate, value: 60, per: users, every: day}
+  nightly_jobs: {kind: rate, value: 24, every: day}
+  peak_factor: {kind: count, value: 3}
+```
+
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `kind` | `count` (a number of things) or `rate` (events over time) |
 | `value` | A number of zero or more |
 | `per` | For a rate: the count driver it is per entity of, such as `users` |
-| `every` | For a rate: `second`, `minute`, `hour`, `day` or `month` (required) |
+| `every` | For a rate, required: `second`, `minute`, `hour`, `day` or `month` |
 | `unit`, `description` | Free text shown in the web app |
 
 A rate with `per` is per entity: `20 per users per day` with 1,000 users is 20/86,400 events
-per second for each user. Rates are converted to per second before actions read them.
+per second for each user, so an action multiplies it by the users: `drivers.pages_per_user * drivers.users`.
+A rate without `per` is a total. Rates are converted to per second before actions read them.
 
 A count driver named `peak_factor` sets how much higher peak load is than average. It is
 never scaled. Without it the peak factor is 1, unless the scenario sets one.
 
-The drivers panel in the workspace overrides driver values per scenario. Load sweeps scale
-every count driver except `peak_factor`.
+A count driver named for people (`users`, or a name that ends in `users`, `customers`, `visitors`,
+`players`, `members` or `people`) is the one behind sentences such as "holds up to 106,667 users". When no
+name says so and there is only one count driver, it is that one.
+
+The drivers panel in the workspace overrides driver values per scenario, and so does `driver_values` in a
+[scenario file](getting-started/load.md#scenarios). Load sweeps scale every count driver except
+`peak_factor`.
 
 ## Actions
 
+```yaml
+actions:
+  view_page:
+    description: The page is rendered from the database
+    rate: drivers.users * drivers.pages_per_user
+    request:
+      path: [aws_lb.web]
+      at: "aws_instance.api[*]"
+      reply: 30KB
+      steps:
+        - {do: compute, time: 18ms}
+    ops: {log_bytes: 1KB}
+
+  build_report:
+    rate: drivers.nightly_jobs
+    runs_on: "aws_instance.worker[*]"
+    ops: {cpu_ms: 30s, memory_mb: 512, db_read: 400}
+    latency_ms: 45s
+```
+
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `rate` | A CEL expression giving events per second; it reads drivers as `drivers.<name>`. Leave it out for an action that others hand work to, or that the code starts |
-| `ops` | Operation name to amount per event |
-| `latency_ms` | How long one event holds resources; needed for `memory_mb` and `db_connection` |
+| `request` | What one event does, step by step: see [Requests](#requests) |
+| `ops` | What one event does, counted: operation name to amount. An action needs `request`, `ops` or both |
+| `latency_ms` | How long one event holds resources; needed for `memory_mb` and `db_connection`. Worked out from the steps when there is a `request` |
 | `runs_on` | For work done inside the stack (a queue consumer, a scheduled job): the resources the action runs on. Every operation of the action starts there, divided evenly |
-| `then` | Actions it sets off, such as the workers of a queue: see [Hand work on](getting-started/request-flow.md#hand-work-on-then) |
+| `then` | Actions it sets off, such as the workers of a queue, each with `action`, `times`, `share`, `batch`, `through`, `message` and `wait`: see [Hand work on](getting-started/request-flow.md#hand-work-on-then) |
 | `description` | Free text |
 
-Names of drivers and actions are lower case letters, digits and underscores, starting with a
-letter. Expressions follow the same limits as the catalog: no I/O, and limits on length,
+Expressions follow the same limits as the catalog: no I/O, and limits on length,
 nesting and evaluation cost.
 
-### Operations
+## Operations
+
+`ops` lists what one event does. Each operation puts demand on one dimension, which is what a capacity is
+given for:
 
 | Operation | Amount | Demand dimension |
-|---|---|---|
+| --- | --- | --- |
 | `api_request`, `db_read`, `db_write`, `cache_read`, `cache_write`, `object_put`, `object_get`, `queue_message`, `function_invocation`, `push_notification` | count | `<operation>_per_s` |
+| `service_call` | count (requests to another service) | `service_call_per_s` |
 | `function_ms` | duration | `function_ms_per_s` |
 | `log_bytes` | size | `log_bytes_per_s` |
+| `scan_bytes` | size (data that a query billed by the terabyte reads) | `scan_bytes_per_s` |
 | `bytes_in`, `bytes_out` | size | `network_bps` (bytes per second) |
 | `cpu_ms` | duration | `cpu_ms_per_s` |
 | `memory_mb` | count (MB held per event) | `memory_mb`, as concurrency |
@@ -118,22 +198,54 @@ nesting and evaluation cost.
 Kubernetes clusters add two dimensions that no operation names, `pods` and `nodes`: what the load
 makes an autoscaler start, against the most it may start.
 
-Sizes are written as `2KiB`, `500KB` or a plain number of bytes; `KB`, `MB` and `GB` are
-powers of 1000 and `KiB`, `MiB` and `GiB` powers of 1024. Durations are written as `40ms`,
-`2s` or a plain number of milliseconds. A size on a count operation is an error.
+A size on a count operation is an error. An operation that no relation takes puts load on nothing, and gets
+a warning.
 
 Concurrency uses Little's law: rate times `latency_ms`. An action without `latency_ms` puts
 no demand on `memory_mb` or `connections`, and the set gets a warning.
 
 ## Relations
 
-Each relation routes one operation. Every relation for an operation receives the
+Each relation routes one operation of the actions' `ops`. Every relation for an operation receives the
 operation's full rate.
 
+```yaml
+relations:
+  # through the load balancer to the servers, evenly
+  - op: api_request
+    to: aws_lb.web
+    then: {to: "aws_instance.api[*]", split: even}
+  # the first server takes three parts of five
+  - op: cpu_ms
+    to: "aws_instance.api[*]"
+    split: weighted
+    weights: {"aws_instance.api[0]": 3, "aws_instance.api[1]": 1, "aws_instance.api[2]": 1}
+  # each server reads from the cache in its own zone; 5% of the reads miss and go to the database
+  - op: cache_read
+    to: "aws_elasticache_cluster.pages[*]"
+    split: by_zone
+    miss_ratio: 0.05
+    miss_to: aws_db_instance.replica
+    bytes_each: 12KiB
+  # every write also reaches the standby
+  - op: db_write
+    to: aws_db_instance.main
+    replicate_to: "aws_db_instance.main#standby"
+  # a table billed by request units, read with strong consistency
+  - op: db_read
+    actions: [checkout]
+    to: aws_dynamodb_table.orders
+    consistency: strong
+  # a service on the internet, reached through the NAT gateway
+  - op: push_notification
+    via: aws_nat_gateway.a
+    bytes_each: 4KiB
+```
+
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `op` | The operation |
-| `to` | The first resource or resources that handle it |
+| `to` | The first resource or resources that handle it: see [Targets](#targets) |
 | `split` | How a share divides among several targets: `even` (default), `weighted`, `by_zone` or `all` |
 | `weights` | Target to weight, with `split: weighted` |
 | `then` | The next hop: `{to, split, weights, then}` |
@@ -151,9 +263,10 @@ are priced. `bytes_each` sets the size; without it, database, cache and queue ca
 assumed size and their lines are marked as assumed:
 
 | Operation | Assumed bytes each |
-|---|---|
+| --- | --- |
 | `db_read` | 2 KiB (a small query and a row or two back) |
 | `db_write`, `cache_read`, `cache_write`, `queue_message` | 1 KiB |
+| `service_call` | 4 KiB |
 
 Set `bytes_each` when the application moves more, such as large result sets or cached pages.
 Replication to a standby or replica (`replicate_to`) is the store's own traffic and makes no
@@ -199,7 +312,10 @@ while every other read goes to the replica:
 
 An action whose operation no relation takes gets a warning.
 
-Targets can be written as:
+### Targets
+
+Wherever the file names a resource (`to`, `at`, `via`, `runs_on`, `target` and so on), a target can be
+written as:
 
 - an exact address: `aws_db_instance.main`, or a derived node such as
   `aws_db_instance.main#standby`;
@@ -223,6 +339,8 @@ ARM or Bicep, whose addresses differ.
 In a system of several deployments an address starts with its deployment
 (`photos:aws_lambda_function.resize`). Without that part it means the resource in the first live
 deployment that has it; see [Several deployments](getting-started/deployments.md).
+
+### How traffic divides
 
 Splits: `even` divides each share equally; `all` gives every target the full share;
 `weighted` divides by `weights`; `by_zone` keeps each share in the source's zone and divides
@@ -271,11 +389,11 @@ actions:
 
 | Key | Meaning |
 | --- | --- |
-| `path` | What the request passes through first, from the client inwards: a CDN, a load balancer. |
+| `path` | A list of what the request passes through first, from the client inwards: a CDN, a load balancer. Leave it out when clients reach the handler directly. |
 | `at` | Where it is handled. An action with `runs_on` (a queue worker, a scheduled job) is handled there and has no `at`, `path`, `body` or `reply`. |
 | `body`, `reply` | Bytes from the client, and bytes sent back. |
 | `memory` | Memory the handler holds for one request while it runs. |
-| `steps` | What the handler does, in order. |
+| `steps` | What the handler does, in order. At least one. |
 
 Each step has a `do`:
 
@@ -293,20 +411,51 @@ Each step has a `do`:
 
 and these settings:
 
-- `to`: what it uses, written like a relation's target or `service.<name>`. Compute runs at
-  `at` unless it says otherwise.
-- `send`, `receive`: bytes per call. `wait`: how long the request waits for one answer.
-- `times`: calls per request. `share`: the part of requests that run the step, such as 0.2
-  for a cache that misses one time in five.
-- `alongside: true`: it runs at the same time as the step before, so only the longer of the
-  two counts towards the time.
-- `via`: a gateway its traffic goes through. A NAT gateway is found from the subnet's route
-  table when the step leaves the cloud, so this is rarely needed.
-- `on_miss: true`: the step only runs when a cache misses, so `share` is the usual miss ratio.
-  A [simulation](#load-profile) with an empty cache runs it for every request.
-- `then`: actions the step sets off, such as the workers of the queue it writes to; see
-  [Hand work on](getting-started/request-flow.md#hand-work-on-then).
-- `label`: the name shown.
+| Setting | Meaning | If left out |
+| --- | --- | --- |
+| `to` | What it uses, written like [a relation's target](#targets) or `service.<name>` | required, but `compute` then runs at `at` |
+| `time` | CPU time, for `compute` only: see [how to measure it](getting-started/load.md#where-the-times-come-from) | required for `compute` |
+| `scan` | Bytes the query reads, for `scan` only | required for `scan` |
+| `send`, `receive` | Bytes per call | assumed, see the table above |
+| `wait` | How long the request waits for one answer | assumed, see the table above |
+| `times` | Calls per request | 1 |
+| `share` | The part of requests that run the step, such as 0.2 for a cache that misses one time in five | 1 |
+| `alongside` | `true`: it runs at the same time as the step before, so only the longer of the two counts towards the time | `false` |
+| `via` | A gateway its traffic goes through | A NAT gateway is found from the subnet's route table when the step leaves the cloud, so this is rarely needed |
+| `on_miss` | `true`: the step only runs when a cache misses, so `share` is the usual miss ratio. A [simulation](#load-profile) with an empty cache runs it for every request | `false` |
+| `then` | Actions the step sets off, such as the workers of the queue it writes to: see [Hand work on](getting-started/request-flow.md#hand-work-on-then) | nothing |
+| `label` | The name shown | made from what the step does |
+
+This action uses most of them. A profile page reads a cache, goes to the database for the one visitor in
+ten that is not in it, asks two services at the same time, and puts a message on a queue:
+
+```yaml
+actions:
+  view_profile:
+    rate: drivers.users * drivers.views
+    request:
+      at: "aws_instance.api[*]"
+      body: 1KB
+      reply: 25KB
+      memory: 8MiB
+      steps:
+        - {do: cache_read, to: aws_elasticache_cluster.pages, receive: 4KB}
+        - {do: db_read, to: aws_db_instance.main, share: 0.1, on_miss: true, times: 3, wait: 4ms}
+        - {do: call, to: service.search, send: 1KB, receive: 6KB, label: Similar people}
+        - {do: call, to: service.ads, alongside: true, wait: 120ms}
+        - {do: compute, time: 9ms, label: Render}
+        - {do: compute, to: aws_db_instance.main, time: 3ms, share: 0.1, on_miss: true, label: Queries}
+        - {do: queue_message, to: aws_sqs_queue.visits, send: 500, then: [{action: count_visit}]}
+
+  count_visit:
+    runs_on: "aws_instance.worker[*]"
+    request:
+      steps:
+        - {do: compute, time: 2ms}
+```
+
+A `db_read` or `db_write` step counts the queries, the data and the waiting. The CPU that the queries take
+on the database is a `compute` step with `to:` the database, as above.
 
 A step that uses something in another region or cloud also takes the way there and back, unless
 you give its `wait`: a measured wait has it in it. See
@@ -347,6 +496,20 @@ services:
     latency: 150ms
     price: {per_month: 20, per_call: "0.0009", included: {calls: 50000}}
     limits: {service_call_per_s: 10}
+  search:
+    kind: database
+    label: Search cluster
+    cloud: aws
+    region: ap-south-1
+    latency: 8ms
+    price:
+      per_hour: "0.35"
+      per_gb_month: "0.12"
+      per_gb_in: "0.01"
+      per_gb_out: "0.05"
+      included: {bytes_out: 100GB}
+      reference: https://example.com/pricing
+    limits: {service_call_per_s: 500, connections: 200}
   reports_db:
     type: supabase_project
     region: ap-south-1
@@ -354,6 +517,21 @@ services:
   warehouse:
     resource: snowflake_warehouse.reports
     price: {per_credit: 3}
+  lake:
+    kind: warehouse
+    price: {per_tb_scanned: 5, included: {bytes_scanned: 1TB}}
+```
+
+A step uses the lake like this, and reads 10 GB each time:
+
+```yaml
+actions:
+  build_report:
+    rate: drivers.nightly_jobs
+    request:
+      at: aws_instance.reports
+      steps:
+        - {do: scan, to: service.lake, scan: 10GB, receive: 200KB, wait: 4s}
 ```
 
 A service is one of three things:
@@ -365,15 +543,39 @@ A service is one of three things:
 - `resource`: an address in the stack that has no published price, to give it one.
 
 Use it as `service.<name>` in a request step or a relation (for `resource`, use the address
-itself). `cloud` and `region` say where it runs, which decides what traffic to it costs.
-`latency` is how long a call takes. `limits` are the most it takes, by capacity dimension,
-and show up next to the bottlenecks.
+itself).
 
-Prices are in US dollars, from the service's contract or pricing page: `per_month`,
-`per_hour`, `per_credit`, `per_call`, `per_gb_out`, `per_gb_in`, `per_gb_month` and
-`per_tb_scanned` (GB and TB of 10^9 and 10^12 bytes). `included` is what the plan already
-covers each month: `calls`, `bytes_out`, `bytes_in`, `bytes_stored` and `bytes_scanned`. A
-service without a price is shown as unknown and is never counted as free.
+| Key | Meaning |
+| --- | --- |
+| `kind`, `type`, `resource` | Which of the three it is. Exactly one |
+| `host` | The host name the app calls, without `https://` or a path |
+| `label`, `description` | The name shown, and free text |
+| `cloud` | `aws`, `azure` or `gcp`, when it runs in one of them |
+| `region` | The region it runs in. With `cloud` it decides what traffic to it costs and how long the way takes |
+| `attributes` | The settings of the resource, for `type` |
+| `latency` | How long the app waits for one call: the `wait` of steps that don't give one |
+| `price` | What it costs: see below. Not with `type`, which has published prices |
+| `limits` | The most it takes, by [capacity dimension](#operations): `service_call_per_s: 100` for steps with `call`, `connections: 60`. They show up next to the bottlenecks |
+
+With `resource`, only `price`, `limits`, `latency` and `description` can be set.
+
+Prices are in US dollars, from the service's contract or pricing page. Put small amounts in quotes to keep
+every digit:
+
+| Price | Charged for |
+| --- | --- |
+| `per_month` | A fixed fee |
+| `per_hour` | Every hour of the month, or `running_hours_per_month` in [`usage`](#usage-figures) |
+| `per_credit` | Each credit; the number comes from `credits_per_month` in `usage` |
+| `per_call` | Each call the steps make |
+| `per_gb_out`, `per_gb_in` | Each GB the service sends back, or gets sent |
+| `per_gb_month` | Each GB kept for a month, from `stored_bytes` in `usage` |
+| `per_tb_scanned` | Each TB that `scan` steps read |
+| `included` | What the plan already covers each month: `calls`, `bytes_out`, `bytes_in`, `bytes_stored` and `bytes_scanned` |
+| `reference` | The `https` address of the page or contract the figures come from, for whoever reads the file |
+
+GB and TB are 10^9 and 10^12 bytes. A service without a price is shown as unknown and is never counted as
+free. [Map everything outside the stack](getting-started/outside-services.md) follows a whole example.
 
 ## Time profile
 
@@ -396,16 +598,21 @@ hold and what the time costs. A scenario can set its own under `load_inputs`, an
 `stackweight load --profile` one for a single run. How it works is in
 [the load model](reference/load-model.md).
 
-Every level is a multiple of the average load that the drivers give.
+Every level is a multiple of the average load that the drivers give. This is a day with twice the average at
+eight in the evening and a third of it at night:
 
-| `kind` | Shape | Settings |
-|---|---|---|
-| `steady` | The same all the time | `duration` |
+```yaml
+load_profile: {kind: day, peak: 2, trough: 0.3, peak_hour: 20}
+```
+
+| `kind` | Shape | Settings, with what they are when left out |
+| --- | --- | --- |
+| `steady` | The same all the time | `duration` (1h) |
 | `day` | A smooth day that repeats and averages 1 | `peak` (the peak factor, else 2), `trough` (0.3), `peak_hour` (20), or `hours`: 24 multipliers averaging 1. Without any of them the `time_profile` is used when there is one |
 | `week` | Seven of those days | The same, and `days`: seven multipliers, Monday first, averaging 1 |
-| `spike` | Up, stays, comes back | `to`, `begin` (1), `at` (30m), `rise` (1m), `hold` (30m), `fall` (5m) |
-| `ramp` | From one level to another | `to`, `begin`, `at`, `rise` |
-| `launch` | A jump that fades | `to`, `begin`, `at`, `rise`, `half_life` (2h) |
+| `spike` | Up, stays, comes back | `to` (required): the level reached; `begin` (1): the level before; `at` (30m): when it starts; `rise` (1m): how long it takes to get there; `hold` (30m): how long it stays; `fall` (5m): how long it takes to come back |
+| `ramp` | From one level to another, where it stays | `to`, `begin`, `at`, `rise` as for a spike |
+| `launch` | A jump that fades | The same, and `half_life` (2h): how long until half of the jump is gone |
 | `points` | Your own figures, joined by straight lines | `points`: `[time, figure]` pairs; `unit`: `multiplier`, `requests_per_second` or `requests_per_minute` (these replace the drivers' average) |
 
 Further settings:
@@ -417,10 +624,12 @@ Further settings:
 - `repeats`: whether it starts again when it ends. Days and weeks do. It decides the state it
   starts from and whether the cost is given per month.
 - `per_action`: a shape of its own for an action, such as a job that runs at night.
-- `cold_cache: {at: 1h, warms_in: 15m}`: a cache that is emptied. Relations with a `miss_ratio`
-  and steps with `on_miss` then go to the database every time until it is warm again.
-- `events`: things that go wrong. `capacity` is the share that is left, `slower` how many times
-  longer it takes to answer.
+- `cold_cache: {at: 1h, warms_in: 15m}`: a cache that is emptied at `at` (the start when left out) and has
+  95% of its hits back after `warms_in` (15m). Relations with a `miss_ratio` and steps with `on_miss` then go
+  to the database every time until it is warm again.
+- `events`: things that go wrong. `target` is what it happens to, `at` when it starts and `lasts` for how
+  long (10m when left out). `capacity` is the share that is left, and `slower` how many times longer it
+  takes to answer; both are 1 when left out. `label` is the name shown.
 
 ```yaml
 load_profile:
@@ -435,7 +644,38 @@ load_profile:
     - {target: aws_autoscaling_group.api, at: 50m, capacity: 0.5, label: One zone lost}
 ```
 
-Durations are written as `90s`, `10m`, `36h` or a plain number of seconds.
+A week with quiet weekends, on a day of your own shape, with a cache that is emptied on Monday morning:
+
+```yaml
+load_profile:
+  kind: week
+  hours: [0.4, 0.3, 0.2, 0.2, 0.2, 0.3, 0.5, 0.8, 1.2, 1.5, 1.6, 1.6,
+          1.5, 1.6, 1.6, 1.5, 1.4, 1.3, 1.2, 1.2, 1.2, 1.1, 0.9, 0.7]
+  days: [1.2, 1.2, 1.2, 1.2, 1.2, 0.5, 0.5]
+  cold_cache: {at: 9h, warms_in: 20m}
+```
+
+Your own figures, in requests a minute, as the option `--csv` reads them from a file:
+
+```yaml
+load_profile:
+  kind: points
+  unit: requests_per_minute
+  points: [[0, 1500], [1h, 1700], [90m, 5200], [3h, 1900]]
+```
+
+A launch in the evening of a normal day, played for two days:
+
+```yaml
+load_profile: {kind: launch, to: 8, at: 19h, rise: 5m, half_life: 3h, on_day: true, duration: 48h}
+```
+
+A spike that comes back every two hours, from half the average, in steps of ten seconds:
+
+```yaml
+load_profile:
+  {kind: spike, begin: 0.5, to: 3, at: 30m, rise: 30s, hold: 10m, fall: 2m, duration: 2h, step: 10s, repeats: true}
+```
 
 ## How resources work
 
@@ -457,17 +697,17 @@ runtime:
 ```
 
 | Setting | Meaning |
-|---|---|
-| `target` | The resources, written like a relation's target |
+| --- | --- |
+| `target` | The resources, written like [a relation's target](#targets) |
 | `concurrency` | Requests one instance works on at once: worker processes times threads. No limit when left out |
 | `instances`, `vcpus`, `memory` | The number and size of the instances, when the code does not say or the size is not known. `vcpus: 0.5` is half a CPU |
 | `variability` | Spread of the CPU work: the standard deviation over the average. 1 by default, 0 when every request costs the same |
 | `order` | `shared` (the default for CPU work) or `in_order`, for a program that does one thing at a time |
-| `scaling` | `min`, `max`, `metric` (`cpu`, `memory`, `requests`, `concurrency`, `queue`), `target`, or `steps` with `above` and `add` or `add_percent` and a `scale_in` with `under` and `remove`; and the timing: `period`, `delay`, `points_out`, `points_in`, `cooldown_out`, `cooldown_in`, `warm_up`. What you leave out comes from the code, then from the platform's defaults |
+| `scaling` | How the number of instances changes: see [Scaling](#scaling) |
 | `ready_after` | Time from the launch of an instance to its first request |
 | `cold_start` | Wait of the first request of a new function environment |
-| `hosts` | The machines its containers run on: `per_host`, `count`, `max`, `ready_after`, and `group`, the node group whose cost follows |
-| `connections` | Its connection pools: `to` and `per_instance` |
+| `hosts` | The machines its containers run on, when they can run out of room: see [Machines behind containers](#machines-behind-containers) |
+| `connections` | Its connection pools, a list: `to`, what it connects to, and `per_instance`, the most connections one instance opens |
 | `queue_limit` | Requests that may wait at one instance before new ones are refused |
 | `lock` | The busiest row of a database: the `share` of the writes that lock it and how long each `held` it. Nothing in the code shows this, so it is your assumption |
 | `hot_key` | Share of a table's traffic that goes to its busiest partition key |
@@ -476,24 +716,100 @@ runtime:
 
 The database's CPU is only a limit when the definition says what a query costs. Add a step such
 as `{do: compute, to: aws_db_instance.main, time: 4ms}` with the average CPU time of the
-request's queries (`pg_stat_statements` shows it).
+request's queries: see [CPU time in a database](getting-started/load.md#cpu-time-in-a-database).
+
+One more example, for the settings the first one doesn't use: a worker written as one event loop, on
+machines whose size the code doesn't tell, a function, a table with a popular key, and a burstable server
+that may go on for a charge:
+
+```yaml
+runtime:
+  - target: aws_instance.worker
+    instances: 4
+    vcpus: 2
+    memory: 8GiB
+    order: in_order
+    variability: 0.3
+    queue_limit: 100
+    reuse_connections: false
+  - {target: aws_lambda_function.resize, cold_start: 900ms}
+  - {target: aws_dynamodb_table.orders, hot_key: 20%}
+  - {target: aws_instance.batch, unlimited_credits: true}
+```
+
+### Scaling
+
+What you leave out comes from the code, then from the
+[platform's defaults](reference/load-model.md#autoscaling), so give only what is missing there.
+
+| Setting | Meaning |
+| --- | --- |
+| `min`, `max` | Fewest and most instances |
+| `metric` | What it follows: `cpu` or `memory` in percent, `requests` a second per instance, `concurrency` (requests at once per instance) or `queue` (messages waiting per instance) |
+| `target` | The figure it keeps the metric at |
+| `steps` | Rules instead of a `target`, as a list: `above` this figure, `add` so many instances or `add_percent` |
+| `scale_in` | With `steps`: `under` this figure, `remove` so many (1 when left out) |
+| `period` | How often the metric is read |
+| `delay` | How old the metric is when it is read |
+| `points_out`, `points_in` | Readings over the target before instances are added, and under it before they are removed |
+| `cooldown_out`, `cooldown_in` | Wait after adding before adding again, and after a change before removing |
+| `warm_up` | How long a new instance is left out of the metric |
+
+```yaml
+runtime:
+  - target: aws_autoscaling_group.api
+    ready_after: 45s
+    scaling:
+      min: 2
+      max: 12
+      metric: cpu
+      steps: [{above: 60, add: 1}, {above: 80, add_percent: 50}]
+      scale_in: {under: 30, remove: 1}
+      period: 1m
+      delay: 30s
+      points_out: 2
+      points_in: 10
+      cooldown_out: 1m
+      cooldown_in: 5m
+      warm_up: 2m
+```
+
+### Machines behind containers
+
+| Setting | Meaning |
+| --- | --- |
+| `per_host` | Instances (pods, tasks) that fit on one machine |
+| `count` | Machines at the start |
+| `max` | The most machines the node group or the cluster autoscaler may reach. `count` when left out |
+| `ready_after` | Time a new machine takes to accept work |
+| `group` | The node group, whose cost then follows the number of machines |
+
+For Kubernetes workloads whose node pools are in the stack this is read from the code: see
+[Load on pods](getting-started/kubernetes.md#load-on-pods).
 
 ## Clients and goals
 
 ```yaml
-clients: {timeout: 10s, retries: 2}
+clients: {timeout: 10s, retries: 2, abandoned_work: true, arrivals: 1, waits: 0.5}
 goals: {p95: 400ms, errors: 1%, queue_age: 5m}
 ```
 
-| Setting | Meaning |
-|---|---|
-| `clients.timeout` | How long callers wait before they give up; 60 seconds when left out |
-| `clients.retries` | How often they try again after a failure; 0 when left out |
-| `clients.abandoned_work` | `true` when the application goes on working for callers that have gone |
-| `clients.arrivals`, `clients.waits` | Spread of the gaps between requests (1) and of the waits for other services (0.5) |
-| `goals.p95` | The response time 95% of the requests of every action stay within |
-| `goals.errors` | The largest share of requests that may fail; 1% when left out |
-| `goals.queue_age` | The longest a message may wait; 15 minutes when left out |
+| Setting | Meaning | If left out |
+| --- | --- | --- |
+| `clients.timeout` | How long callers wait before they give up | 60 seconds |
+| `clients.retries` | How often they try again after a failure, up to 20 | 0 |
+| `clients.abandoned_work` | `true` when the application goes on working for callers that have gone. An overload then [doesn't end by itself](reference/load-model.md#retries-timeouts-and-what-a-full-queue-does) | `false` |
+| `clients.arrivals` | Spread of the gaps between requests: the standard deviation over the average. 1 is random, 0 a metronome | 1 |
+| `clients.waits` | The same for the waits for other services | 0.5 |
+| `goals.p95` | The response time 95% of the requests of every action stay within | no goal |
+| `goals.errors` | The largest share of requests that may fail | 1% |
+| `goals.queue_age` | The longest a message may wait | 15 minutes |
+
+`clients.backoff`, the average wait before a retry, is accepted but has no effect yet: a failed request is
+tried again in the next step of the simulation.
+
+A missed `p95` or `queue_age` is reported as `SLOWS`. It does not make
+[`load --check`](getting-started/load.md#what-to-know) fail.
 
 ## Where the users are
 
@@ -517,7 +833,7 @@ which keeps every place's CloudFront prices in each region.
 `bytes_stored` operations grow what a bucket, table or file system keeps. The estimate prices
 month 1 of the stack unless a scenario (`load_inputs.month`, `stackweight evaluate --month`)
 or the project settings say another: stored data is the starting `stored_bytes` figure
-under `usage` plus that many months of growth. Two stores are worked out when no figure is
+under [`usage`](#usage-figures) plus that many months of growth. Two stores are worked out when no figure is
 given:
 
 - **CloudWatch log groups** keep what they ingest each month for `retention_in_days` (for
@@ -539,7 +855,8 @@ usage:
     figures: {active_connections: 600, new_connections_per_s: 12, rule_evaluations_per_s: 0}
 ```
 
-Keys are the usage keys of the cost models (see the catalog reference); sizes such as
+Keys are the usage keys of the cost models. `stackweight estimate` names the ones a stack is missing under
+"Not priced", and the [catalog reference](reference/catalog.md#usage) explains them; sizes such as
 `900GiB` are bytes, and keys that end in `_per_s` are per second. A figure here replaces the
 load's figure for the same resource and key, and stays the same at every scale of a load
 sweep and every hour of the time profile. Figures given by hand (`stackweight evaluate
@@ -548,33 +865,61 @@ hour takes its largest dimension, with load figures following the time profile a
 figures staying as given. Without `new_connections_per_s`, the load balancer's requests
 open one new connection per ten requests (assumed).
 
-## Checking a definition set
+## Checking a definition file
 
-The server checks a set before it stores it and refuses one with errors (422 with
-`diagnostics`). Each diagnostic has a level, a path such as `actions.send_message.rate` and a
-message. Checks include unknown fields, unknown drivers in expressions, units that do not
+`stackweight load` and `stackweight evaluate` check the file before anything else and list what is wrong,
+each with its place in the file. With an error they stop with exit code 1:
+
+```sh
+stackweight load ./infra --definitions load.yaml
+```
+
+```text
+error: definitions actions.view_page.rate: no driver named 'user'
+error: definitions load.yaml have errors
+```
+
+Errors are unknown fields, unknown drivers in expressions, units that do not
 fit the operation, relation cycles, `actions` that name no action, usage figures that are
-not numbers or sizes, a time profile that does not average 1.0, expressions over the limits
-and, against a scan, targets, `runs_on` and usage targets that match no resource (a
-warning).
+not numbers or sizes, a time profile that does not average 1.0, and expressions over the limits.
+A target that matches nothing in the stack is only a warning, so that a file keeps working when the stack
+changes:
 
-- In the web app, the definitions screen checks the set with the server and previews each
-  action's trace: its rate, each operation and where the relations send it, and each step of
-  its request. The form beside it edits drivers, rates, the steps' times and sizes, and the
-  prices of outside services; an empty box means the assumed value. The script
-  view is a code editor (Monaco) that checks the YAML's shape as you type against
-  `apps/web/lib/definitions/schema.json`, and underlines the lines the server's diagnostics
-  point at. See [the script editor](getting-started/web.md#the-definitions-script-editor).
-- The JSON Schema of a definition file comes from the core models:
-  `stackweight schema export-definitions PATH` writes it. It checks field names, types and
-  value ranges only; the cross-field checks above come from the server. Editors with YAML
-  schema support (for example the YAML extension for VS Code) can use a copy of it through
-  a `# yaml-language-server: $schema=PATH` comment at the top of the file.
-- Over HTTP, `POST /api/v1/definition-sets/validate` with `{source_yaml, scan_id}` returns
-  the diagnostics without saving. See the [HTTP API reference](reference/api.md).
-- From Python, `stackweight.load.definitions.compile_definitions(text)` raises
-  `DefinitionError` with every diagnostic, and `validate_against_graph(defs, graph)` checks
-  targets against a stack graph.
+```text
+Load warning: actions.view_page.request.at: aws_instance.web[*] matches no resource in this scan
+```
+
+**In your editor.** `stackweight schema export-definitions` writes the JSON Schema of a definition file.
+Editors with YAML schema support (for example the YAML extension for VS Code) then complete the keys and
+underline mistakes as you type:
+
+```sh
+stackweight schema export-definitions load.schema.json
+```
+
+Put this comment at the top of the definition file:
+
+```yaml
+# yaml-language-server: $schema=load.schema.json
+version: 1
+```
+
+The schema checks field names, types and value ranges only.
+
+**In the web app**, the server checks a set before it stores it and refuses one with errors. The
+definitions screen shows them while you type, and previews each
+action's trace: its rate, each operation and where the relations send it, and each step of
+its request. The form beside it edits drivers, rates, the steps' times and sizes, and the
+prices of outside services; an empty box means the assumed value. The script
+view is a code editor that underlines the lines with a problem. See
+[the script editor](getting-started/web.md#the-definitions-script-editor).
+
+**Over HTTP**, `POST /api/v1/definition-sets/validate` with `{source_yaml, scan_id}` returns
+the diagnostics without saving. See the [HTTP API reference](reference/api.md).
+
+**From Python**, `stackweight.load.definitions.compile_definitions(text)` raises
+`DefinitionError` with every diagnostic, and `validate_against_graph(defs, graph)` checks
+targets against a stack graph.
 
 ## Capacity and bottlenecks
 
@@ -585,9 +930,9 @@ percent, and bottlenecks are ranked by utilisation at peak. Each bottleneck also
 saturation scale: the multiple of today's count drivers at which its peak utilisation
 reaches 100 percent.
 
-Projects can add their own measured capacities by importing pgbench, sysbench, k6 or JMeter
-output on the benchmarks screen; a project entry wins over a library entry for the same
-resource.
+You can add your own measured capacities, from pgbench, sysbench, k6 or JMeter: see
+[Your own measurements](getting-started/load.md#your-own-measurements). In a project of the web app they win
+over a library entry for the same resource.
 
 The evaluation also lists every limit it knows (`limits`), which adds disk, connection pools,
 ports, requests at once and account quotas, and says at what multiple of the average load each
