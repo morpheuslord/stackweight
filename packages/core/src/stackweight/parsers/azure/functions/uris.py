@@ -37,12 +37,12 @@ def _uri(ev: Evaluator, args: list[Any]) -> str:
 
 
 @FUNCTIONS.add("uriComponent", 1, blanks="inside", text=True)
-def _uri_component(ev: Evaluator, args: list[Any]) -> str:
+def _uri_component(_ev: Evaluator, args: list[Any]) -> str:
     return quote(string("uriComponent", args[0]), safe="-_.~\ue000\ue001")
 
 
 @FUNCTIONS.add("uriComponentToString", 1, text=True)
-def _uri_to_string(ev: Evaluator, args: list[Any]) -> str:
+def _uri_to_string(_ev: Evaluator, args: list[Any]) -> str:
     return unquote(string("uriComponentToString", args[0]))
 
 
@@ -53,7 +53,7 @@ def _data_uri(ev: Evaluator, args: list[Any]) -> str:
 
 
 @FUNCTIONS.add("dataUriToString", 1, text=True)
-def _data_uri_to_string(ev: Evaluator, args: list[Any]) -> str:
+def _data_uri_to_string(_ev: Evaluator, args: list[Any]) -> str:
     head, comma, body = string("dataUriToString", args[0]).partition(",")
     if not head.startswith("data:") or not comma:
         raise EvalError("dataUriToString needs a data URI")
@@ -65,7 +65,7 @@ def _data_uri_to_string(ev: Evaluator, args: list[Any]) -> str:
 
 
 @FUNCTIONS.add("parseUri", 1)
-def _parse_uri(ev: Evaluator, args: list[Any]) -> dict[str, Any]:
+def _parse_uri(_ev: Evaluator, args: list[Any]) -> dict[str, Any]:
     parts = urlsplit(string("parseUri", args[0]))
     if not parts.scheme or not parts.hostname:
         raise EvalError("parseUri needs a full URI")
@@ -83,7 +83,7 @@ def _parse_uri(ev: Evaluator, args: list[Any]) -> dict[str, Any]:
 
 
 @FUNCTIONS.add("buildUri", 1)
-def _build_uri(ev: Evaluator, args: list[Any]) -> str:
+def _build_uri(_ev: Evaluator, args: list[Any]) -> str:
     def part(name: str) -> str:
         value = get_member(args[0], name)
         return "" if not isinstance(value, str | int) else str(value)

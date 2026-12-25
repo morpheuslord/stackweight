@@ -308,7 +308,7 @@ class Limits(Grouping):
         small = value_of(f"cosmos.{kind}_ru_1kb")
         large = value_of(f"cosmos.{kind}_ru_100kb")
         calls = self.calls(pool, (op,))
-        total = sum(calls[i] * self.rates[self.names[i]] for i in calls)
+        total = sum(n * self.rates[self.names[i]] for i, n in calls.items())
         moved = sum(self.routed.call_bytes.get((m, op), 0.0) for m in pool.members)
         kilobytes = moved / total / 1000 if total else 0.0
         # Between and beyond the two sizes the page gives, on a straight line through them.
@@ -335,7 +335,7 @@ class Limits(Grouping):
         op = Operation.DB_READ if reads else Operation.DB_WRITE
         units: dict[int, float] = {}
         calls = self.calls(pool, (op,))
-        total = sum(calls[i] * self.rates[self.names[i]] for i in calls)
+        total = sum(n * self.rates[self.names[i]] for i, n in calls.items())
         for member in pool.members:
             counted = self.routed.request_units.get((member, op), 0.0)
             for i, amount in calls.items():

@@ -384,7 +384,7 @@ def _pod_metric(attrs: Mapping[str, Any]) -> tuple[ScalingMetric, float] | None:
         if value is None or value <= 0:
             continue
         name, _, style = kind.partition("_")
-        if name == "cpu" or name == "memory":
+        if name in ("cpu", "memory"):
             each = number(attrs.get("pod_cpu_request" if name == "cpu" else _MEMORY)) or 0.0
             # An amount per pod is a share of what the pod asks for.
             share = value if style == "utilization" else value / each * 100 if each else None

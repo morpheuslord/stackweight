@@ -114,8 +114,8 @@ class ClusterNodes:
     ready: list[int]
     needed: list[int] = field(default_factory=list)
     pods: dict[str, int] = field(default_factory=dict)
-    _launching: list[deque[tuple[float, int]]] = field(default_factory=list)
-    _unneeded: list[float | None] = field(default_factory=list)
+    launching: list[deque[tuple[float, int]]] = field(default_factory=list)
+    unneeded: list[float | None] = field(default_factory=list)
     _running: dict[str, int] = field(default_factory=dict)
     _rooms: dict[str, int] = field(default_factory=dict)
 
@@ -125,7 +125,7 @@ class ClusterNodes:
         own = pools[cluster.first : cluster.first + cluster.count]
         rules = [p.group.scaling for p in own]
         ready = [round(p.instances) for p in own]
-        out = ClusterNodes(
+        return ClusterNodes(
             cluster,
             limits=[
                 n if r is None else MANY_NODES if r.max == float("inf") else round(r.max)
@@ -135,20 +135,19 @@ class ClusterNodes:
             ready_after=[p.group.ready_after for p in own],
             ready=ready,
             pods=dict(cluster.pods),
+            needed=list(ready),
+            launching=[deque() for _ in own],
+            unneeded=[None] * len(own),
         )
-        out.needed = list(ready)
-        out._launching = [deque() for _ in own]
-        out._unneeded = [None] * len(own)
-        return out
 
     @property
     def paid(self) -> list[int]:
         """Nodes paid for, by pool: ready or starting."""
-        return [n + sum(c for _, c in w) for n, w in zip(self.ready, self._launching, strict=True)]
+        return [n + sum(c for _, c in w) for n, w in zip(self.ready, self.launching, strict=True)]
 
     def arrive(self, now: float) -> None:
         """Put the nodes that finished starting into service."""
-        for i, waiting in enumerate(self._launching):
+        for i, waiting in enumerate(self.launching):
             while waiting and waiting[0][0] <= now:
                 self.ready[i] += waiting.popleft()[1]
                 self._rooms.clear()
@@ -193,18 +192,18 @@ class ClusterNodes:
         for i, (wanted, paid) in enumerate(zip(limited, self.paid, strict=True)):
             if wanted > paid:
                 due = now + value_of("cluster_autoscaler.scan_s") + self.ready_after[i]
-                self._launching[i].append((due, wanted - paid))
-                self._unneeded[i] = None
-            elif wanted < self.ready[i] and not self._launching[i]:
-                since = self._unneeded[i]
+                self.launching[i].append((due, wanted - paid))
+                self.unneeded[i] = None
+            elif wanted < self.ready[i] and not self.launching[i]:
+                since = self.unneeded[i]
                 if since is None:
-                    self._unneeded[i] = now
+                    self.unneeded[i] = now
                 elif now - since >= value_of("cluster_autoscaler.unneeded_s"):
                     self.ready[i] = max(wanted, self.fewest[i])
-                    self._unneeded[i] = None
+                    self.unneeded[i] = None
                     self._rooms.clear()
             else:
-                self._unneeded[i] = None
+                self.unneeded[i] = None
 
     def pressure(self, i: int) -> float:
         """Return the nodes pool ``i`` needs over the most it may have."""

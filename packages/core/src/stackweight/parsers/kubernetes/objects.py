@@ -13,6 +13,9 @@ from stackweight.yamlsafe import MarkedDict
 
 __all__ = ["CLUSTER_KINDS", "MAX_OBJECTS", "KubeObject", "ObjectSet", "objects_in"]
 
+_INSTALLER: Final = "kubeadm.k8s.io"
+"""The API group of the cluster installer's own files."""
+
 MAX_OBJECTS: Final = 50_000
 """Most objects read from one stack."""
 
@@ -116,16 +119,16 @@ def as_object(data: Mapping[str, Any], origin: Origin) -> KubeObject | str:
     name = meta.get("name")
     if isinstance(name, int | float) and not isinstance(name, bool):
         name = str(name)
-    if api.startswith("kubeadm.k8s.io/"):
+    group, _, version = api.rpartition("/")
+    if group == _INSTALLER:
         name = kind.lower()  # the installer's own files have no metadata
     if not isinstance(name, str) or not name:
         generated = meta.get("generateName")
         if not isinstance(generated, str) or not generated:
             return f"{kind} has no metadata.name"
         name = generated.rstrip("-")
-    group, _, version = api.rpartition("/")
     namespace = meta.get("namespace")
-    if kind in CLUSTER_KINDS or group == "kubeadm.k8s.io":
+    if kind in CLUSTER_KINDS or group == _INSTALLER:
         namespace = ""
     elif not isinstance(namespace, str) or not namespace:
         namespace = "default"

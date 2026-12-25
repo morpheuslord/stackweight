@@ -114,7 +114,7 @@ class ResourceFacts:
         for name in attributes:
             if name in self.attrs:
                 value = self.attrs[name]
-                out.append(value if type(value) is str else (repr(value),))
+                out.append(value if isinstance(value, str) else (repr(value),))
             else:
                 out.append(None)
             out.append(self.attribute_sources.get(name, ()))

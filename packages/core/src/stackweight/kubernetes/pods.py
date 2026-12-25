@@ -110,16 +110,16 @@ def _first(*values: _Part) -> _Part:
 
 def _needs(container: Mapping[str, Any], defaults: ContainerDefaults) -> _Needs:
     resources = mapping(container.get("resources"))
-    requests, limits = mapping(resources.get("requests")), mapping(resources.get("limits"))
+    asked, limits = mapping(resources.get("requests")), mapping(resources.get("limits"))
     cpu_limit = _amount(limits.get("cpu"), "cpu")
     memory_limit = _amount(limits.get("memory"), "memory")
-    gpu = sum(parse_quantity(limits.get(g) or requests.get(g)) or 0.0 for g in _GPUS)
+    gpu = sum(parse_quantity(limits.get(g) or asked.get(g)) or 0.0 for g in _GPUS)
     return _Needs(
         name=str(container.get("name") or "container"),
         # A limit written on the container counts before the namespace's default request.
-        cpu=_first(_amount(requests.get("cpu"), "cpu"), cpu_limit, defaults.cpu_request),
+        cpu=_first(_amount(asked.get("cpu"), "cpu"), cpu_limit, defaults.cpu_request),
         memory=_first(
-            _amount(requests.get("memory"), "memory"), memory_limit, defaults.memory_request
+            _amount(asked.get("memory"), "memory"), memory_limit, defaults.memory_request
         ),
         cpu_limit=_first(cpu_limit, defaults.cpu_limit),
         memory_limit=_first(memory_limit, defaults.memory_limit),

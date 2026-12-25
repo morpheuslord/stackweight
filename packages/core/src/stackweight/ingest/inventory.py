@@ -88,7 +88,7 @@ def detect_stack(root: Path) -> StackInventory:
     tree = Tree(base)
     for directory, files in walk_files(base):
         files_total += len(files)
-        tree.add(directory, files)
+        tree.add(files)
         rel = directory.relative_to(base)
         downloaded = _DOWNLOADED_MODULES in rel.parts
         for path in files:
@@ -114,8 +114,8 @@ def tree_for(framework: Framework, base: Path) -> Tree:
     the same ones the stack detector did.
     """
     tree = Tree(base)
-    for directory, files in walk_files(base):
-        tree.add(directory, files)
+    for _, files in walk_files(base):
+        tree.add(files)
     for name, finder in FINDERS:
         if name == framework:
             break

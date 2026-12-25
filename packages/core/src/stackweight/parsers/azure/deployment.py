@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 from stackweight.parsers.azure.blanks import Blank, EvalError
-from stackweight.parsers.azure.context import CONTEXT, FILE_FUNCTIONS, LIST_FUNCTION
+from stackweight.parsers.azure.context import CONTEXT, FILE_FUNCTIONS, list_function
 from stackweight.parsers.azure.convert import as_type
 from stackweight.parsers.azure.engine import NO_VALUE, Engine, Memo, RootValue
 from stackweight.parsers.azure.evaluator import MISSING, Env, Scope, UserFunction, failed
@@ -99,7 +99,7 @@ class FileScope(Scope):
         path = self.template.namespaces.get(name)
         return None if path is None else self.file_scope(path)
 
-    def context(self, name: str, args: list[Any], env: Env) -> Any:  # noqa: ANN401
+    def context(self, name: str, args: list[Any], _env: Env) -> Any:  # noqa: ANN401
         """Call a function that does not need a deployment."""
         folded = name.lower()
         return CONTEXT[folded](self, name, args) if folded in FILE_FUNCTIONS else NotImplemented
@@ -306,12 +306,12 @@ class Deployment(FileScope):
             conditional=self.conditional or isinstance(instance.condition, Blank),
         )
 
-    def context(self, name: str, args: list[Any], env: Env) -> Any:  # noqa: ANN401
+    def context(self, name: str, args: list[Any], _env: Env) -> Any:  # noqa: ANN401
         """Call a function that depends on this deployment."""
         folded = name.lower()
         call = CONTEXT.get(folded)
         if call is None and folded.startswith("list") and len(folded) > 4:
-            call = LIST_FUNCTION
+            call = list_function
         return NotImplemented if call is None else call(self, name, args)
 
 

@@ -363,7 +363,7 @@ class _Expansion:
 
     # Everything else
 
-    def _table(self, name: str, given: Raw) -> Raw:
+    def _table(self, _name: str, given: Raw) -> Raw:
         key = given.get("PrimaryKey")
         key = key if isinstance(key, Mapping) else {}
         attribute = key.get("Name", "id")
@@ -384,7 +384,7 @@ class _Expansion:
         made.setdefault("LayerName", name)
         return {"Type": "AWS::Lambda::LayerVersion", "Properties": made}
 
-    def _application(self, name: str, given: Raw) -> Raw:
+    def _application(self, _name: str, given: Raw) -> Raw:
         location = given.get("Location")
         if isinstance(location, Mapping) and "ApplicationId" in location:
             application = location["ApplicationId"]
@@ -395,7 +395,7 @@ class _Expansion:
             "Properties": {"TemplateURL": location, **made},
         }
 
-    def _capacity_provider(self, name: str, given: Raw) -> Raw:
+    def _capacity_provider(self, _name: str, given: Raw) -> Raw:
         made = _pick(given, "CapacityProviderName", "InstanceRequirements", "KmsKeyArn")
         made["CapacityProviderScalingConfig"] = given.get("ScalingConfig", {})
         made["VpcConfig"] = given.get("VpcConfig", {})

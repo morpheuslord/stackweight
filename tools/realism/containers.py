@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import contextlib
 import os
-import subprocess
+import shutil
+import subprocess  # nosec B404  # runs Docker with arguments written in this file
 import sys
 import time
 import uuid
@@ -56,14 +57,17 @@ class Priority:
                 path.rmdir()
 
 
+def _run_docker(*args: str) -> subprocess.CompletedProcess[str]:
+    program = shutil.which("docker")
+    if program is None:
+        raise RuntimeError("docker is not installed")
+    command = [program, *args]
+    return subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603  # nosec B603
+
+
 def docker(*args: str) -> str:
     """Run a Docker command and return its output."""
-    done = subprocess.run(  # noqa: S603
-        ["docker", *args],  # noqa: S607
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    done = _run_docker(*args)
     if done.returncode:
         msg = f"docker {args[0]}: {done.stderr.strip()}"
         raise RuntimeError(msg)
@@ -114,7 +118,8 @@ class Stack:
                 *(part for k, v in settings.items() for part in ("-e", f"{k}={v}")),
                 *("-v", f"{PACKAGES}:/packages:ro", "-v", f"{HERE}:/srv:ro", "-w", "/srv"),
                 "python:3.13-slim",
-                *("python", "-m", "uvicorn", "app:app", "--host", "0.0.0.0"),  # noqa: S104
+                # Reached through the container's own private network; no port is published.
+                *("python", "-m", "uvicorn", "app:app", "--host", "0.0.0.0"),  # noqa: S104  # nosec B104
                 *("--no-access-log", "--log-level", "warning"),
             )
             template = f"{{{{(index .NetworkSettings.Networks {self.id!r}).IPAddress}}}}"
@@ -138,11 +143,7 @@ class Stack:
     def stop(self) -> None:
         """Remove what this object started."""
         for name in ("api", "cache", "db"):
-            subprocess.run(  # noqa: S603
-                ["docker", "rm", "-f", f"{self.id}-{name}"],  # noqa: S607
-                capture_output=True,
-                check=False,
-            )
+            _run_docker("rm", "-f", f"{self.id}-{name}")
         docker("network", "rm", self.id)
 
     def _ready(self, name: str, *check: str) -> None:

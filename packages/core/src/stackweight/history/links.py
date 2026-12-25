@@ -20,6 +20,7 @@ import re
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import Final
 
 from stackweight.history.identity import Identity, identities, same_scope, text_of
@@ -296,14 +297,10 @@ class _Finder:
                 value=output.value, source=Source.DERIVED
             )
 
-    @property
+    @cached_property
     def by_address(self) -> Mapping[str, Resource]:
         """The stack's resources by address."""
-        found = getattr(self, "_by_address", None)
-        if found is None:
-            found = {r.address: r for r in self.stack.resources}
-            self._by_address = found
-        return found
+        return {r.address: r for r in self.stack.resources}
 
     # -- lookups -------------------------------------------------------------------------------
 
@@ -433,7 +430,7 @@ def _mentioned(text: str, key: str) -> Iterator[Identity]:
             name = rest.removeprefix(prefix)
             if family == "log_group":
                 name = name.removesuffix(":*")
-            elif family == "s3" or family == "dynamodb":
+            elif family in ("s3", "dynamodb"):
                 name = name.partition("/")[0]
             elif family == "lambda":
                 name = name.partition(":")[0]

@@ -137,6 +137,29 @@ def _day(shape: ShapeDef, hours: Sequence[float] | None, peak: float) -> Callabl
     return at
 
 
+def _steady(_t: float) -> float:
+    return 1.0
+
+
+def _week(shape: ShapeDef, day: Callable[[float], float]) -> Callable[[float], float]:
+    """Return a curve that repeats ``day`` with each weekday's own share."""
+    days = shape.days or [1.0] * 7
+
+    def at(t: float) -> float:
+        return day(t) * days[int(t % WEEK_S // DAY_S)]
+
+    return at
+
+
+def _product(
+    first: Callable[[float], float], second: Callable[[float], float]
+) -> Callable[[float], float]:
+    def at(t: float) -> float:
+        return first(t) * second(t)
+
+    return at
+
+
 def _event(shape: ShapeDef) -> tuple[Callable[[float], float], float, float]:
     """Return the curve of a spike, a ramp or a launch, its length and its quickest change."""
     top = shape.to if shape.to is not None else shape.begin
@@ -185,13 +208,11 @@ def curve_of(
     absolute = False
     at: Callable[[float], float]
     if shape.kind == "steady":
-        at, natural = (lambda _t: 1.0), 3600.0
+        at, natural = _steady, 3600.0
     elif shape.kind == "day":
         at, natural = _day(shape, hours, peak), DAY_S
     elif shape.kind == "week":
-        day = _day(shape, hours, peak)
-        days = shape.days or [1.0] * 7
-        at, natural = (lambda t: day(t) * days[int(t % WEEK_S // DAY_S)]), WEEK_S
+        at, natural = _week(shape, _day(shape, hours, peak)), WEEK_S
     elif shape.kind == "points":
         points = shape.points or []
         scale = 1 / 60 if shape.unit == "requests_per_minute" else 1.0
@@ -203,8 +224,7 @@ def curve_of(
     else:
         at, natural, quickest = _event(shape)
         if shape.on_day:
-            curve, day = at, _day(shape, hours, peak)
-            at = lambda t: curve(t) * day(t)  # noqa: E731
+            at = _product(at, _day(shape, hours, peak))
     length = duration_s or shape.duration or natural
     step = step_s or shape.step or _step(length, quickest)
     count = max(1, min(_MAX_STEPS, round(length / step)))

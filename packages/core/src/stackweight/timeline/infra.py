@@ -208,9 +208,9 @@ def _bare_name(machine: str) -> str:
 
 def _aws_size(group: Group, links: Links) -> None:
     machine = _bare_name(group.machine or "")
-    credits = BURSTABLE_AWS.get(machine)
-    if credits is not None:
-        group.cpu_credits = credits
+    size = BURSTABLE_AWS.get(machine)
+    if size is not None:
+        group.cpu_credits = size
         asked = text(at(links.attrs(group.address), "credit_specification", "cpu_credits"))
         for template in links.used_by(group.address, "aws_launch_template"):
             own = at(links.attrs(template), "credit_specification", "cpu_credits")

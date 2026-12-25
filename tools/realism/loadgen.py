@@ -100,7 +100,7 @@ async def run(
     seed: int = 1,
 ) -> Sample:
     """Send requests at ``rate(t)`` a second and return what happened after ``skip`` seconds."""
-    rng, client, sample = random.Random(seed), _Client(host, port, path), Sample()  # noqa: S311
+    rng, client, sample = random.Random(seed), _Client(host, port, path), Sample()  # noqa: S311  # nosec B311
     late: list[float] = []
     tasks: set[asyncio.Task[None]] = set()
     begin = time.perf_counter()

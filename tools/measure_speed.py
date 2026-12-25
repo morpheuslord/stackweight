@@ -13,7 +13,7 @@ from __future__ import annotations
 import argparse
 import functools
 import resource
-import subprocess
+import subprocess  # nosec B404  # runs this project's own command line
 import sys
 import tempfile
 from pathlib import Path
@@ -59,7 +59,7 @@ def start(*arguments: str) -> float:
     for _ in range(3):
         before = used()
         command = [sys.executable, "-m", "stackweight", *arguments]
-        subprocess.run(command, check=True, stdout=subprocess.DEVNULL)  # noqa: S603
+        subprocess.run(command, check=True, stdout=subprocess.DEVNULL)  # noqa: S603  # nosec B603
         times.append(used() - before)
     return min(times)
 

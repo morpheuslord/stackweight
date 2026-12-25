@@ -217,7 +217,7 @@ class MappingFile(_Spec):
     """Set :attr:`TypeSpec.rest` for every type of the file."""
     free: list[str] = Field(default_factory=list)
     """Source types that carry no charge and have no canonical type worth keeping."""
-    common: CommonSpec = Field(default_factory=lambda: CommonSpec())
+    common: CommonSpec = Field(default_factory=CommonSpec)
     """What every type of the file has as well, such as a name, tags and a location."""
 
     @model_validator(mode="after")

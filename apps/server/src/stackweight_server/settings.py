@@ -55,7 +55,9 @@ class FileVariantSettingsSource(PydanticBaseSettingsSource):
         self._environ = environ
 
     def get_field_value(  # pylint: disable=unused-argument  # pydantic-settings source hook
-        self, field: FieldInfo, field_name: str
+        self,
+        field: FieldInfo,  # noqa: ARG002
+        field_name: str,
     ) -> tuple[Any, str, bool]:
         """Return the file contents for one field, or ``None`` when no file is named."""
         env_name = field_name.upper()
@@ -190,8 +192,8 @@ class Settings(BaseSettings):
         settings_cls: type[BaseSettings],
         init_settings: PydanticBaseSettingsSource,
         env_settings: PydanticBaseSettingsSource,
-        dotenv_settings: PydanticBaseSettingsSource,
-        file_secret_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,  # noqa: ARG003
+        file_secret_settings: PydanticBaseSettingsSource,  # noqa: ARG003
     ) -> tuple[PydanticBaseSettingsSource, ...]:
         """Use constructor arguments, then ``*_FILE`` files, then plain environment variables."""
         return (

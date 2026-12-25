@@ -35,9 +35,10 @@ __all__ = [
 ]
 
 CUSTOM: Final = "kubernetes_custom_resource"
+"""The type of an object whose meaning only its operator knows."""
+
 CHART_TYPES: Final = frozenset({"helm_chart", "helm_release"})
 """Charts whose templates are not in the stack."""
-"""The type of an object whose meaning only its operator knows."""
 
 _TYPES: Final[Mapping[tuple[str, str], str]] = {
     ("kubeadm.k8s.io", "ClusterConfiguration"): "kubernetes_kubeadm_configuration",
@@ -250,9 +251,9 @@ def limit_defaults(spec: Mapping[str, Any]) -> ContainerDefaults:
     for item in mappings(spec.get("limits")):
         if item.get("type") != "Container":
             continue
-        limits, requests = mapping(item.get("default")), mapping(item.get("defaultRequest"))
+        limits, asked = mapping(item.get("default")), mapping(item.get("defaultRequest"))
         cpu, memory = cores(limits.get("cpu")), gibibytes(limits.get("memory"))
-        asked_cpu, asked_memory = cores(requests.get("cpu")), gibibytes(requests.get("memory"))
+        asked_cpu, asked_memory = cores(asked.get("cpu")), gibibytes(asked.get("memory"))
         return ContainerDefaults(
             cpu_request=asked_cpu if asked_cpu is not None else cpu,
             memory_request=asked_memory if asked_memory is not None else memory,

@@ -69,7 +69,7 @@ def build_items(engine: Engine, collected: Collected) -> tuple[Built, set[str]]:
     addresses = _Addresses(builder, engine.blanks, items)
     finish = _Finisher(engine.blanks, addresses)
     regions = _Regions(engine, items, finish)
-    declared = [_declared(item, addresses, finish, regions) for item in items]
+    declared = [_declared(item, finish, regions) for item in items]
     built = builder.build([d for d in declared if d is not None])
     for item in items:
         if item.count is not None and item in addresses.of:
@@ -312,9 +312,7 @@ class _Regions:
         return AttrValue(value=normalised_location(found), source=source, origin=origin)
 
 
-def _declared(
-    item: Item, addresses: _Addresses, finish: _Finisher, regions: _Regions
-) -> Declared | None:
+def _declared(item: Item, finish: _Finisher, regions: _Regions) -> Declared | None:
     """Return one item as the mapping engine takes it."""
     region = regions.of(item)
     body = dict(item.body)

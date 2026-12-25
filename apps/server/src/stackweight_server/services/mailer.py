@@ -120,10 +120,9 @@ class NullMailer(_BaseMailer):
         """Always ``False``."""
         return False
 
-    async def deliver(  # pylint: disable=unused-argument  # Mailer protocol signature
-        self, to: str, subject: str, body: str, *, html: str | None = None
-    ) -> None:
+    async def deliver(self, to: str, subject: str, body: str, *, html: str | None = None) -> None:
         """Refuse: there is nowhere to send mail."""
+        del to, subject, body, html
         raise MailError("Mail is not configured on this server. Set MAIL_PROVIDER.")
 
 

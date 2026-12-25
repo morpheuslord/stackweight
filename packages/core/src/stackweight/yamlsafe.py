@@ -189,7 +189,7 @@ class _NodeLoader(_LimitedComposer, _Events, yaml.resolver.Resolver):  # type: i
 
     def __init__(self, stream: str, limits: _Limits) -> None:
         _Events.__init__(self, stream)
-        Composer.__init__(self)
+        _LimitedComposer.__init__(self)
         yaml.resolver.Resolver.__init__(self)
         self._limit(limits)
 
@@ -265,7 +265,7 @@ class _FastLoader(
 
     def __init__(self, stream: str, limits: _Limits) -> None:
         _Events.__init__(self, stream)
-        Composer.__init__(self)
+        _LimitedComposer.__init__(self)
         yaml.constructor.SafeConstructor.__init__(self)
         yaml.resolver.Resolver.__init__(self)
         self._limit(limits)

@@ -89,17 +89,17 @@ def _bounded(text: str) -> str:
 
 
 @FUNCTIONS.add("toLower", 1, blanks="inside", text=True)
-def _to_lower(ev: Evaluator, args: list[Any]) -> str:
+def _to_lower(_ev: Evaluator, args: list[Any]) -> str:
     return string("toLower", args[0]).lower()
 
 
 @FUNCTIONS.add("toUpper", 1, blanks="inside", text=True)
-def _to_upper(ev: Evaluator, args: list[Any]) -> str:
+def _to_upper(_ev: Evaluator, args: list[Any]) -> str:
     return string("toUpper", args[0]).upper()
 
 
 @FUNCTIONS.add("trim", 1, blanks="inside", text=True)
-def _trim(ev: Evaluator, args: list[Any]) -> str:
+def _trim(_ev: Evaluator, args: list[Any]) -> str:
     return string("trim", args[0]).strip()
 
 
@@ -201,7 +201,7 @@ def _ends_with(ev: Evaluator, args: list[Any]) -> Any:  # noqa: ANN401
 
 
 @FUNCTIONS.add("like", 2)
-def _like(ev: Evaluator, args: list[Any]) -> bool:
+def _like(_ev: Evaluator, args: list[Any]) -> bool:
     text, pattern = (string("like", a).lower() for a in args)
     parts = pattern.split("*")
     if len(parts) == 1:
@@ -252,12 +252,12 @@ def _unwrapped(ev: Evaluator, value: Any) -> Any:  # noqa: ANN401
 
 
 @FUNCTIONS.add("base64", 1, text=True)
-def _base64(ev: Evaluator, args: list[Any]) -> str:
+def _base64(_ev: Evaluator, args: list[Any]) -> str:
     return base64.b64encode(string("base64", args[0]).encode("utf-8", "replace")).decode("ascii")
 
 
 @FUNCTIONS.add("base64ToString", 1, text=True)
-def _base64_to_string(ev: Evaluator, args: list[Any]) -> str:
+def _base64_to_string(_ev: Evaluator, args: list[Any]) -> str:
     try:
         raw = base64.b64decode(string("base64ToString", args[0]), validate=True)
         return raw.decode("utf-8")
@@ -285,7 +285,7 @@ def _role_name(ev: Evaluator, args: list[Any]) -> Blank:
     return _named(ev, "guid", args)
 
 
-def _named(ev: Evaluator, name: str, args: list[Any]) -> Blank:
+def _named(_ev: Evaluator, name: str, args: list[Any]) -> Blank:
     """A generated name: the same arguments give the same name, which only Azure works out.
 
     The characters are of no use to an estimate, so they are shown as ``{uniqueString}``.

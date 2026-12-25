@@ -96,7 +96,7 @@ _LIST_FILE_ATTRS: Final[dict[str, str]] = {
 }
 
 
-class Catalog:
+class Catalog:  # pylint: disable=too-many-public-methods  # one lookup per kind of rule
     """Cost models and rules keyed by canonical resource type.
 
     Build with :meth:`load_builtin` or :meth:`load_dir`.

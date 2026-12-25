@@ -286,7 +286,7 @@ class _Simulation:
             if action.external:
                 self.failing[i] = 1 - outcome.kept[i]
         if series is not None:
-            self._record(series, now, base, offered, outcome)
+            self._record(series, base, offered, outcome)
 
     def _step(self, offered: list[float], step: float) -> Outcome:
         """Step the system, or repeat the last outcome when nothing has changed since.
@@ -501,7 +501,6 @@ class _Simulation:
     def _record(
         self,
         series: Series,
-        now: float,
         base: Sequence[float],
         offered: Sequence[float],
         outcome: Outcome,

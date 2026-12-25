@@ -348,8 +348,6 @@ class Engine:
     def _apply(function: Callable[..., object], name: str, arguments: list[object]) -> object:
         try:
             return bounded(function(*arguments))
-        except TemplateError:
-            raise
         except TypeError:
             message = f"{name} cannot take {len(arguments)} arguments of this kind"
             raise TemplateError(message) from None

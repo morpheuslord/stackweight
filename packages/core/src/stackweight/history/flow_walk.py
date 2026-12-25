@@ -331,8 +331,8 @@ def _said(step: StepTrace) -> str:
 
 
 def rates(load: LoadResult) -> dict[str, float]:
-    rates = {latency.action: latency.per_s for latency in load.latency if latency.load == "average"}
-    return rates | {r.action: r.per_s_avg for r in load.requests}
+    listed = {x.action: x.per_s for x in load.latency if x.load == "average"}
+    return listed | {r.action: r.per_s_avg for r in load.requests}
 
 
 def ops_by_action(load: LoadResult) -> dict[str, dict[str, float]]:

@@ -148,7 +148,7 @@ def _os_of(facts: Facts, item: Item, base: tuple[str, ...]) -> str:
 
 
 @_facts("microsoft.containerservice/managedclusters")
-def _cluster(facts: Facts, item: Item) -> None:
+def _cluster(_facts: Facts, item: Item) -> None:
     tier = item.get("sku", "tier")
     # "Paid" is the name the Standard tier had in older API versions.
     _set(item, "tier", "Standard" if _lower(tier) == "paid" else tier, "sku.tier")
@@ -161,14 +161,14 @@ def _cluster(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.containerservice/managedclusters/agentpools")
-def _node_pool(facts: Facts, item: Item) -> None:
+def _node_pool(_facts: Facts, item: Item) -> None:
     body = item.get("properties")
     if isinstance(body, Mapping):
         for name, value in _pool(item, body).items():
             _set(item, name, value, f"properties.{name}")
 
 
-def _pool(item: Item, body: Mapping[str, Any]) -> dict[str, Any]:
+def _pool(_item: Item, body: Mapping[str, Any]) -> dict[str, Any]:
     """Azure counts nodes in ``count``; an autoscaled pool may give only the smallest number."""
     count = body.get("count")
     return {**body, "count": body.get("minCount") if count is None else count}
@@ -178,7 +178,7 @@ def _pool(item: Item, body: Mapping[str, Any]) -> dict[str, Any]:
 
 
 @_facts("microsoft.web/serverfarms")
-def _plan(facts: Facts, item: Item) -> None:
+def _plan(_facts: Facts, item: Item) -> None:
     kind = _lower(item.get("kind"))
     system = "Windows"
     if item.get("properties", "reserved") is True or "linux" in kind:
@@ -253,7 +253,7 @@ https://learn.microsoft.com/en-us/azure/azure-sql/database/resource-limits-dtu-s
 
 
 @_facts("microsoft.sql/servers/databases")
-def _sql_database(facts: Facts, item: Item) -> None:
+def _sql_database(_facts: Facts, item: Item) -> None:
     name, capacity = item.get("sku", "name"), item.get("sku", "capacity")
     if name is None:
         older = item.get("properties", "requestedServiceObjectiveName")
@@ -286,7 +286,7 @@ _TIERS: Final = {"burstable": "B", "generalpurpose": "GP", "memoryoptimized": "M
 
 
 @_facts("microsoft.dbforpostgresql/flexibleservers", "microsoft.dbformysql/flexibleservers")
-def _flexible_server(facts: Facts, item: Item) -> None:
+def _flexible_server(_facts: Facts, item: Item) -> None:
     name, tier = item.get("sku", "name"), item.get("sku", "tier")
     if name is not None:
         short = _TIERS.get(_lower(tier)) or (tier if isinstance(tier, Blank) else None)
@@ -309,7 +309,7 @@ def _flexible_server(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.documentdb/databaseaccounts")
-def _cosmos(facts: Facts, item: Item) -> None:
+def _cosmos(_facts: Facts, item: Item) -> None:
     if item.get("properties", "locations") is None:
         own = {"locationName": item.get("location"), "failoverPriority": 0}
         _set(item, "locations", [own], "location")
@@ -321,7 +321,7 @@ def _cosmos(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.storage/storageaccounts")
-def _storage(facts: Facts, item: Item) -> None:
+def _storage(_facts: Facts, item: Item) -> None:
     sku = item.get("sku", "name")
     if sku is None:
         sku = item.get("properties", "accountType")
@@ -338,7 +338,7 @@ def _storage(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.apimanagement/service")
-def _api_management(facts: Facts, item: Item) -> None:
+def _api_management(_facts: Facts, item: Item) -> None:
     name, count = item.get("sku", "name"), item.get("sku", "capacity")
     if name is not None:
         if count is None:
@@ -347,7 +347,7 @@ def _api_management(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.network/publicipaddresses")
-def _public_ip(facts: Facts, item: Item) -> None:
+def _public_ip(_facts: Facts, item: Item) -> None:
     method = item.get("properties", "publicIPAllocationMethod")
     if method is None and _lower(item.get("sku", "name")) == "standard":
         method = "Static"  # the only method a Standard address allows
@@ -355,7 +355,7 @@ def _public_ip(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.insights/diagnosticsettings")
-def _diagnostics(facts: Facts, item: Item) -> None:
+def _diagnostics(_facts: Facts, item: Item) -> None:
     logs = item.get("properties", "logs")
     _set(item, "logs", [e for e in logs if _enabled(e)] if isinstance(logs, list) else logs)
     metrics = item.get("properties", "metrics")
@@ -371,14 +371,14 @@ def _enabled(entry: Any) -> bool:  # noqa: ANN401
 
 
 @_facts("microsoft.network/virtualnetworks/subnets")
-def _subnet(facts: Facts, item: Item) -> None:
+def _subnet(_facts: Facts, item: Item) -> None:
     prefix = item.get("properties", "addressPrefix")
     if prefix is not None:
         _set(item, "prefixes", [prefix], "properties.addressPrefix")
 
 
 @_facts("microsoft.network/loadbalancers/loadbalancingrules")
-def _balancing_rule(facts: Facts, item: Item) -> None:
+def _balancing_rule(_facts: Facts, item: Item) -> None:
     frontend = item.get("properties", "frontendIPConfiguration", "id")
     if isinstance(frontend, str):
         _set(item, "frontend", frontend.rpartition("/")[2])
@@ -388,7 +388,7 @@ def _balancing_rule(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.network/privateendpoints")
-def _private_endpoint(facts: Facts, item: Item) -> None:
+def _private_endpoint(_facts: Facts, item: Item) -> None:
     found: list[Any] = []
     for name in ("privateLinkServiceConnections", "manualPrivateLinkServiceConnections"):
         listed = item.get("properties", name)
@@ -400,7 +400,7 @@ def _private_endpoint(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.network/virtualhubs")
-def _hub(facts: Facts, item: Item) -> None:
+def _hub(_facts: Facts, item: Item) -> None:
     """A route server is a hub of the Standard kind that belongs to no virtual WAN.
 
     https://learn.microsoft.com/en-us/azure/route-server/quickstart-create-route-server-template
@@ -410,7 +410,7 @@ def _hub(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.cdn/profiles")
-def _cdn(facts: Facts, item: Item) -> None:
+def _cdn(_facts: Facts, item: Item) -> None:
     sku = item.get("sku", "name")
     _set(item, "edgeSku" if "frontdoor" in _lower(sku) else "cdnSku", sku, "sku.name")
 
@@ -429,7 +429,7 @@ def _above(item: Item, kind: str) -> str | None:
 
 
 def _inside(kind: str) -> FactFunction:
-    def add(facts: Facts, item: Item) -> None:
+    def add(_facts: Facts, item: Item) -> None:
         id_ = _above(item, kind)
         if id_ is not None:
             _set(item, "account", id_)
@@ -447,7 +447,7 @@ for _type in ("sqldatabases/containers", "mongodbdatabases/collections", "gremli
 
 
 @_facts("microsoft.recoveryservices/vaults/backupfabrics/protectioncontainers/protecteditems")
-def _protected_item(facts: Facts, item: Item) -> None:
+def _protected_item(_facts: Facts, item: Item) -> None:
     id_ = _above(item, "vaults")
     if id_ is not None:
         _set(item, "vault", id_)
@@ -465,21 +465,21 @@ def _with_replicas(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.netapp/netappaccounts/capacitypools")
-def _netapp_pool(facts: Facts, item: Item) -> None:
+def _netapp_pool(_facts: Facts, item: Item) -> None:
     size = item.get("properties", "size")
     if size is not None:
         _set(item, "terabytes", _calc(item, "div", size, _GIB * 1024), "properties.size")
 
 
 @_facts("microsoft.netapp/netappaccounts/capacitypools/volumes")
-def _netapp_volume(facts: Facts, item: Item) -> None:
+def _netapp_volume(_facts: Facts, item: Item) -> None:
     size = item.get("properties", "usageThreshold")
     if size is not None:
         _set(item, "gigabytes", _calc(item, "div", size, _GIB), "properties.usageThreshold")
 
 
 @_facts("microsoft.sql/servers/elasticpools")
-def _elastic_pool(facts: Facts, item: Item) -> None:
+def _elastic_pool(_facts: Facts, item: Item) -> None:
     size = item.get("properties", "maxSizeBytes")
     if size is not None:
         _set(item, "gigabytes", _calc(item, "div", size, _GIB), "properties.maxSizeBytes")
@@ -489,7 +489,7 @@ def _elastic_pool(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.eventhub/namespaces/eventhubs")
-def _event_hub(facts: Facts, item: Item) -> None:
+def _event_hub(_facts: Facts, item: Item) -> None:
     days = item.get("properties", "messageRetentionInDays")
     hours = item.get("properties", "retentionDescription", "retentionTimeInHours")
     if days is None and isinstance(hours, int):
@@ -498,7 +498,7 @@ def _event_hub(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.eventhub/clusters")
-def _event_hub_cluster(facts: Facts, item: Item) -> None:
+def _event_hub_cluster(_facts: Facts, item: Item) -> None:
     count = item.get("sku", "capacity")
     _set(item, "sku", _join(item, "Dedicated", 1 if count is None else count), "sku.capacity")
 
@@ -517,7 +517,7 @@ _TARGETS: Final = {
     "microsoft.eventgrid/eventsubscriptions",
     "microsoft.eventgrid/systemtopics/eventsubscriptions",
 )
-def _event_subscription(facts: Facts, item: Item) -> None:
+def _event_subscription(_facts: Facts, item: Item) -> None:
     for name in ("destination", "deliveryWithResourceIdentity"):
         target = item.get("properties", name)
         if name != "destination" and isinstance(target, Mapping):
@@ -541,7 +541,7 @@ def _managed_network(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.datafactory/factories/integrationruntimes")
-def _integration_runtime(facts: Facts, item: Item) -> None:
+def _integration_runtime(_facts: Facts, item: Item) -> None:
     runtime = "azure"
     if _lower(item.get("properties", "type")) == "selfhosted":
         runtime = "selfhosted"
@@ -551,23 +551,23 @@ def _integration_runtime(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.datafactory/factories/linkedservices")
-def _linked_service(facts: Facts, item: Item) -> None:
+def _linked_service(_facts: Facts, item: Item) -> None:
     _set(item, "details", item.get("properties", "typeProperties"))
 
 
 @_facts("microsoft.datafactory/factories/triggers")
-def _factory_trigger(facts: Facts, item: Item) -> None:
+def _factory_trigger(_facts: Facts, item: Item) -> None:
     if _lower(item.get("properties", "type")) == "blobeventstrigger":
         _set(item, "storageScope", item.get("properties", "typeProperties", "scope"))
 
 
 @_facts("microsoft.datafactory/factories/managedvirtualnetworks/managedprivateendpoints")
-def _factory_endpoint(facts: Facts, item: Item) -> None:
+def _factory_endpoint(_facts: Facts, item: Item) -> None:
     _set(item, "factory", _above(item, "factories"))
 
 
 @_facts("microsoft.synapse/workspaces/bigdatapools")
-def _spark_pool(facts: Facts, item: Item) -> None:
+def _spark_pool(_facts: Facts, item: Item) -> None:
     if item.get("properties", "autoScale", "enabled") is not False:
         _set(item, "minNodes", item.get("properties", "autoScale", "minNodeCount"))
         _set(item, "maxNodes", item.get("properties", "autoScale", "maxNodeCount"))
@@ -576,7 +576,7 @@ def _spark_pool(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.databricks/workspaces")
-def _databricks(facts: Facts, item: Item) -> None:
+def _databricks(_facts: Facts, item: Item) -> None:
     group = item.get("properties", "managedResourceGroupId")
     if isinstance(group, str):
         name = item.deployment.engine.blanks.value(group.rpartition("/")[2])
@@ -584,7 +584,7 @@ def _databricks(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.hdinsight/clusters")
-def _hdinsight(facts: Facts, item: Item) -> None:
+def _hdinsight(_facts: Facts, item: Item) -> None:
     names = {"headnode": "head", "workernode": "worker", "zookeepernode": "zookeeper"}
     roles = item.get("properties", "computeProfile", "roles")
     for role in roles if isinstance(roles, list) else []:
@@ -593,19 +593,19 @@ def _hdinsight(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.machinelearningservices/workspaces/computes")
-def _learning_compute(facts: Facts, item: Item) -> None:
+def _learning_compute(_facts: Facts, item: Item) -> None:
     if _lower(item.get("properties", "computeType")) == "computeinstance":
         _set(item, "instanceSize", item.get("properties", "properties", "vmSize"))
 
 
 @_facts("microsoft.keyvault/vaults")
-def _key_vault(facts: Facts, item: Item) -> None:
+def _key_vault(_facts: Facts, item: Item) -> None:
     sku = item.get("properties", "sku", "name")
     _set(item, "sku", sku.lower() if isinstance(sku, str) else sku, "properties.sku.name")
 
 
 @_facts("microsoft.cache/redisenterprise")
-def _managed_redis(facts: Facts, item: Item) -> None:
+def _managed_redis(_facts: Facts, item: Item) -> None:
     name, count = item.get("sku", "name"), item.get("sku", "capacity")
     if name is not None and count is not None and _lower(name).startswith("enterprise"):
         joined = _join(item, name, count)
@@ -614,7 +614,7 @@ def _managed_redis(facts: Facts, item: Item) -> None:
 
 
 @_facts("microsoft.authorization/roleassignments")
-def _role_assignment(facts: Facts, item: Item) -> None:
+def _role_assignment(_facts: Facts, item: Item) -> None:
     role = item.get("properties", "roleDefinitionId")
     if isinstance(role, str):
         blanks = item.deployment.engine.blanks

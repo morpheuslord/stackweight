@@ -384,8 +384,9 @@ class Evaluator:
 
     @staticmethod
     def _any_or_all(parts: list[bool | Unknown], *, every: bool) -> bool | Unknown:
-        if (not every) in [p for p in parts if not isinstance(p, Unknown)]:
-            return not every
+        decides = not every
+        if decides in [p for p in parts if not isinstance(p, Unknown)]:
+            return decides
         missing = find_unknown(list(parts))
         return every if missing is None else missing
 

@@ -382,7 +382,7 @@ def _seen(activation: Mapping[str, Any], path: tuple[str, ...]) -> object:
         if segment not in current:
             return depth
         current = current[segment]
-    return current if type(current) is str else (repr(current),)
+    return current if isinstance(current, str) else (repr(current),)
 
 
 def _moved(priced: PricedComponent, address: str) -> PricedComponent:

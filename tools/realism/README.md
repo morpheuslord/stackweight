@@ -26,7 +26,7 @@ uv run python run.py --json results.json
 ```
 
 | Option | Meaning |
-|---|---|
+| --- | --- |
 | `--seconds 10` | Length of one run |
 | `--repeats 3` | Runs per figure; the median counts |
 | `--only page` | Only the cases whose endpoint has this name |

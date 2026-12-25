@@ -61,7 +61,7 @@ _NOUNS: Final[Mapping[str, str]] = {
     "aws_ecs_task_definition": "task",
     "aws_ecr_repository": "image registry",
     "aws_kms_key": "key",
-    "aws_secretsmanager_secret": "secret",
+    "aws_secretsmanager_secret": "secret",  # nosec B105  # what people call it, not a password
     "aws_vpc": "network",
     "aws_subnet": "subnet",
     "aws_security_group": "security group",

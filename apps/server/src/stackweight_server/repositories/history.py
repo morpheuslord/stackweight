@@ -21,7 +21,7 @@ from stackweight_server.db.models.enums import BranchState
 from stackweight_server.db.models.history import LIVE_TAG, MAIN_BRANCH
 
 
-class HistoryRepository:
+class HistoryRepository:  # pylint: disable=too-many-public-methods  # one per query
     """Reads and writes what ties a project's scans together."""
 
     def __init__(self, session: AsyncSession) -> None:

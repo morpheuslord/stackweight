@@ -22,7 +22,7 @@ def _parts(name: str, args: list[Any], at: int = 1) -> tuple[list[Any], Closure]
 
 
 @FUNCTIONS.add("map", 2, blanks="inside")
-def _map(ev: Evaluator, args: list[Any]) -> list[Any]:
+def _map(_ev: Evaluator, args: list[Any]) -> list[Any]:
     items, apply = _parts("map", args)
     return [apply(item, position) for position, item in enumerate(items)]
 
@@ -94,7 +94,7 @@ def _group_by(ev: Evaluator, args: list[Any]) -> dict[str, list[Any]]:
 
 
 @FUNCTIONS.add("mapValues", 2, blanks="inside")
-def _map_values(ev: Evaluator, args: list[Any]) -> dict[str, Any]:
+def _map_values(_ev: Evaluator, args: list[Any]) -> dict[str, Any]:
     if not isinstance(args[0], Mapping):
         reject("mapValues", args[0], "an object")
     if not isinstance(args[1], Closure):

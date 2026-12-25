@@ -19,24 +19,24 @@ def _fits(value: int) -> int:
 
 
 @FUNCTIONS.add("add", 2)
-def _add(ev: Evaluator, args: list[Any]) -> int:
+def _add(_ev: Evaluator, args: list[Any]) -> int:
     return _fits(number("add", args[0]) + number("add", args[1]))
 
 
 @FUNCTIONS.add("sub", 2)
-def _sub(ev: Evaluator, args: list[Any]) -> Any:  # noqa: ANN401
+def _sub(_ev: Evaluator, args: list[Any]) -> Any:  # noqa: ANN401
     if isinstance(args[1], float) and args[0] == 0:  # a negative number written with a dot
         return -args[1]
     return _fits(number("sub", args[0]) - number("sub", args[1]))
 
 
 @FUNCTIONS.add("mul", 2)
-def _mul(ev: Evaluator, args: list[Any]) -> int:
+def _mul(_ev: Evaluator, args: list[Any]) -> int:
     return _fits(number("mul", args[0]) * number("mul", args[1]))
 
 
 @FUNCTIONS.add("div", 2)
-def _div(ev: Evaluator, args: list[Any]) -> int:
+def _div(_ev: Evaluator, args: list[Any]) -> int:
     top, bottom = number("div", args[0]), number("div", args[1])
     if bottom == 0:
         raise EvalError("div by zero")
@@ -45,7 +45,7 @@ def _div(ev: Evaluator, args: list[Any]) -> int:
 
 
 @FUNCTIONS.add("mod", 2)
-def _mod(ev: Evaluator, args: list[Any]) -> int:
+def _mod(_ev: Evaluator, args: list[Any]) -> int:
     top, bottom = number("mod", args[0]), number("mod", args[1])
     if bottom == 0:
         raise EvalError("mod by zero")
@@ -54,7 +54,7 @@ def _mod(ev: Evaluator, args: list[Any]) -> int:
 
 
 @FUNCTIONS.add("int", 1)
-def _int(ev: Evaluator, args: list[Any]) -> int:
+def _int(_ev: Evaluator, args: list[Any]) -> int:
     value = args[0]
     if isinstance(value, str):
         try:
@@ -67,7 +67,7 @@ def _int(ev: Evaluator, args: list[Any]) -> int:
 
 
 @FUNCTIONS.add("float", 1)
-def _float(ev: Evaluator, args: list[Any]) -> float:
+def _float(_ev: Evaluator, args: list[Any]) -> float:
     value = args[0]
     if isinstance(value, bool) or not isinstance(value, int | float | str):
         reject("float", value, "a number")
@@ -78,12 +78,12 @@ def _float(ev: Evaluator, args: list[Any]) -> float:
 
 
 @FUNCTIONS.add("min", 1, None)
-def _min(ev: Evaluator, args: list[Any]) -> int:
+def _min(_ev: Evaluator, args: list[Any]) -> int:
     return min(_numbers("min", args))
 
 
 @FUNCTIONS.add("max", 1, None)
-def _max(ev: Evaluator, args: list[Any]) -> int:
+def _max(_ev: Evaluator, args: list[Any]) -> int:
     return max(_numbers("max", args))
 
 

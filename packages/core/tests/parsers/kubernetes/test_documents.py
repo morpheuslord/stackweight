@@ -73,6 +73,15 @@ def test_objects_without_a_name_are_reported_with_their_line() -> None:
     assert (warning.origin.file, warning.origin.line) == ("pods.yaml", 1)
 
 
+def test_only_the_installers_own_group_goes_without_a_name() -> None:
+    own = "apiVersion: kubeadm.k8s.io/v1beta4\nkind: ClusterConfiguration\n"
+    (found,) = objects_in(own, "f.yaml").objects
+    assert (found.name, found.namespace) == ("clusterconfiguration", "")
+    for group in ("kubeadm.k8s.io.example.com", "example.com/kubeadm.k8s.io", "notkubeadm.k8s.io"):
+        text = own.replace("kubeadm.k8s.io", group)
+        assert not objects_in(text, "f.yaml").objects
+
+
 def test_lists_hold_objects() -> None:
     text = (
         "apiVersion: v1\nkind: List\nitems:\n"

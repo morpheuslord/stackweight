@@ -134,10 +134,9 @@ def _plain_names(document: dict[str, Any]) -> dict[str, Any]:
 
     out: dict[str, Any] = renamed(document)
     schemas = out["components"]["schemas"]
-    out["components"]["schemas"] = {
-        name: schema
-        for name, schema in sorted((_SCHEMA_NAMES.get(n, n), s) for n, s in schemas.items())
-    }
+    out["components"]["schemas"] = dict(
+        sorted((_SCHEMA_NAMES.get(n, n), s) for n, s in schemas.items())
+    )
     return out
 
 

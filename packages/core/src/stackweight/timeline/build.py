@@ -171,11 +171,11 @@ class _Builder(Limits):
             action.legs.append(
                 Leg(f"waiting for {awaited.action}", awaited.ms, self.wait_scv, share=awaited.share)
             )
-        for pool in range(len(self.pools)):
+        for pool, holder in enumerate(self.pools):
             if pool == action.handler:
                 for index, station in self._waits(pool, i, skip_cpu=True):
                     if index not in seen and station.dimension != "pool_connections":
-                        label = f"{self.pools[pool].label}: {station.label}"
+                        label = f"{holder.label}: {station.label}"
                         action.legs.append(Leg(label, 0.0, station=index))
 
     def _name(self, target: Target, pool: int) -> str:
@@ -235,11 +235,11 @@ class _Builder(Limits):
                 self._hold_connection(action, leg, self.stations[connection].towards)
             action.legs.append(leg)
         action.timed = latency is not None
-        for pool in range(len(self.pools)):
+        for pool, holder in enumerate(self.pools):
             for index, station in self._waits(pool, i, skip_cpu=pool == action.handler):
                 if index in in_path or station.dimension == "pool_connections":
                     continue
-                label = f"{self.pools[pool].label}: {station.label}"
+                label = f"{holder.label}: {station.label}"
                 own = Leg(label, 0.0, station=index, visits=station.visits[i], pool=pool)
                 if pool != action.handler:
                     self._hold_connection(action, own, pool)

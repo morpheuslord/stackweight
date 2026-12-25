@@ -79,49 +79,49 @@ def _ordered(name: str, args: list[Any]) -> int:
 
 
 @FUNCTIONS.add("less", 2)
-def _less(ev: Evaluator, args: list[Any]) -> bool:
+def _less(_ev: Evaluator, args: list[Any]) -> bool:
     return _ordered("less", args) < 0
 
 
 @FUNCTIONS.add("lessOrEquals", 2)
-def _less_or_equals(ev: Evaluator, args: list[Any]) -> bool:
+def _less_or_equals(_ev: Evaluator, args: list[Any]) -> bool:
     return _ordered("lessOrEquals", args) <= 0
 
 
 @FUNCTIONS.add("greater", 2)
-def _greater(ev: Evaluator, args: list[Any]) -> bool:
+def _greater(_ev: Evaluator, args: list[Any]) -> bool:
     return _ordered("greater", args) > 0
 
 
 @FUNCTIONS.add("greaterOrEquals", 2)
-def _greater_or_equals(ev: Evaluator, args: list[Any]) -> bool:
+def _greater_or_equals(_ev: Evaluator, args: list[Any]) -> bool:
     return _ordered("greaterOrEquals", args) >= 0
 
 
 @FUNCTIONS.add("not", 1)
-def _not(ev: Evaluator, args: list[Any]) -> bool:
+def _not(_ev: Evaluator, args: list[Any]) -> bool:
     if not isinstance(args[0], bool):
         reject("not", args[0], "true or false")
     return not args[0]
 
 
 @FUNCTIONS.add("true", 0)
-def _true(ev: Evaluator, args: list[Any]) -> bool:
+def _true(_ev: Evaluator, _args: list[Any]) -> bool:
     return True
 
 
 @FUNCTIONS.add("false", 0)
-def _false(ev: Evaluator, args: list[Any]) -> bool:
+def _false(_ev: Evaluator, _args: list[Any]) -> bool:
     return False
 
 
 @FUNCTIONS.add("null", 0)
-def _null(ev: Evaluator, args: list[Any]) -> None:
+def _null(_ev: Evaluator, _args: list[Any]) -> None:
     return None
 
 
 @FUNCTIONS.add("bool", 1)
-def _bool(ev: Evaluator, args: list[Any]) -> bool:
+def _bool(_ev: Evaluator, args: list[Any]) -> bool:
     match args[0]:
         case bool() as flag:
             return flag

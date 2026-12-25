@@ -47,13 +47,13 @@ def burn(milliseconds: float) -> None:
 
 
 @asynccontextmanager
-async def lifespan(app: Starlette) -> AsyncIterator[None]:
+async def lifespan(server: Starlette) -> AsyncIterator[None]:
     """Open the connection pools."""
-    app.state.db = await asyncpg.create_pool(os.environ["DB"], min_size=POOL, max_size=POOL)
-    app.state.cache = redis.from_url(os.environ["CACHE"])
-    await app.state.cache.set("greeting", "hello")
+    server.state.db = await asyncpg.create_pool(os.environ["DB"], min_size=POOL, max_size=POOL)
+    server.state.cache = redis.from_url(os.environ["CACHE"])
+    await server.state.cache.set("greeting", "hello")
     yield
-    await app.state.db.close()
+    await server.state.db.close()
 
 
 async def cpu(_: Request) -> PlainTextResponse:

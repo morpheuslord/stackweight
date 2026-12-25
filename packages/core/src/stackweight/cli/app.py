@@ -119,24 +119,24 @@ COMMANDS: Final[dict[str, tuple[Callable[[], Target], str]]] = {
 def load_command(name: str) -> TyperCommand | TyperGroup:
     """Import one command and return it as it would be without the list above."""
     target = COMMANDS[name][0]()
-    root = typer.Typer(add_completion=False)
-    root.callback()(lambda: None)
+    alone = typer.Typer(add_completion=False)
+    alone.callback()(lambda: None)
     if isinstance(target, typer.Typer):
-        root.add_typer(target, name=name)
+        alone.add_typer(target, name=name)
     else:
-        root.command(name)(target)
-    group = typer.main.get_group(root)
+        alone.command(name)(target)
+    group = typer.main.get_group(alone)
     return cast(TyperCommand | TyperGroup, group.commands[name])
 
 
 class _Commands(TyperGroup):
     """Lists the commands without importing them, and imports the one that is run."""
 
-    def list_commands(self, ctx: Any) -> list[str]:  # noqa: ANN401
+    def list_commands(self, _ctx: Any) -> list[str]:  # noqa: ANN401
         """Return the names in the order help shows them."""
         return list(COMMANDS)
 
-    def get_command(self, ctx: Any, cmd_name: str) -> TyperCommand | None:  # noqa: ANN401
+    def get_command(self, _ctx: Any, cmd_name: str) -> TyperCommand | None:  # noqa: ANN401
         """Return a stand-in with the command's name and line, for lists and for matching."""
         if cmd_name not in COMMANDS:
             return None

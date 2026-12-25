@@ -318,9 +318,7 @@ class System:
 
     # Queues ----------------------------------------------------------------------------------
 
-    def _speed(
-        self, index: int, station: Station, count: float, length: float | None
-    ) -> tuple[float, float]:
+    def _speed(self, index: int, station: Station, length: float | None) -> tuple[float, float]:
         """Return the capacity per instance now, and the one that lasts for ever."""
         full = self.capacity[index] * self.factor[station.pool]
         burst = station.burst
@@ -379,7 +377,7 @@ class System:
                 usual = visits * mean
                 mean *= self._demand(index, station, flow) / usual if usual else 1.0
         count = self.ready[station.pool] if station.per_instance else 1.0
-        speed, lasting = self._speed(index, station, count, length)
+        speed, lasting = self._speed(index, station, length)
         if visits <= 0 and self.level[index] <= 0:
             self.use[index] = busy.chance = busy.wait_ms = busy.stretch = busy.use = 0.0
             busy.backlog_ms = 0.0
@@ -618,7 +616,7 @@ class System:
         cpu_ms = waiting_ms = 0.0
         speed, lasting = math.inf, 0.0
         if cpu is not None:
-            speed, lasting = self._speed(cpu, self.model.stations[cpu], count, length)
+            speed, lasting = self._speed(cpu, self.model.stations[cpu], length)
         for i in here:
             own = self.work_of(cpu, i) if cpu is not None else 0.0
             share = flow[i] / total if total > 0 else 1 / len(here)

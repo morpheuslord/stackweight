@@ -122,7 +122,7 @@ def _read(name: str, value: Any) -> datetime:  # noqa: ANN401
 
 
 @FUNCTIONS.add("dateTimeAdd", 2, 3)
-def _date_time_add(ev: Evaluator, args: list[Any]) -> str:
+def _date_time_add(_ev: Evaluator, args: list[Any]) -> str:
     match = _DURATION.match(string("dateTimeAdd", args[1]))
     if match is None or not any(match.groups()[1:]):
         raise EvalError("dateTimeAdd needs an ISO 8601 duration such as P30D")
@@ -142,11 +142,11 @@ def _date_time_add(ev: Evaluator, args: list[Any]) -> str:
 
 
 @FUNCTIONS.add("dateTimeToEpoch", 1)
-def _date_time_to_epoch(ev: Evaluator, args: list[Any]) -> int:
+def _date_time_to_epoch(_ev: Evaluator, args: list[Any]) -> int:
     return int(_read("dateTimeToEpoch", args[0]).timestamp())
 
 
 @FUNCTIONS.add("dateTimeFromEpoch", 1)
-def _date_time_from_epoch(ev: Evaluator, args: list[Any]) -> str:
+def _date_time_from_epoch(_ev: Evaluator, args: list[Any]) -> str:
     moment = datetime.fromtimestamp(number("dateTimeFromEpoch", args[0]), UTC)
     return write_date(moment, _ISO)

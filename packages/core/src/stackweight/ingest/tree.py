@@ -24,8 +24,8 @@ class Tree:
         self._claimed: set[Path] = set()
         self._texts: dict[Path, str | None] = {}
 
-    def add(self, directory: Path, files: Iterable[Path]) -> None:
-        """Add the regular files of ``directory``, given as absolute paths."""
+    def add(self, files: Iterable[Path]) -> None:
+        """Add regular files, given as absolute paths."""
         found = [f.relative_to(self.base) for f in files]
         self._files.extend(found)
         self._known.update(found)

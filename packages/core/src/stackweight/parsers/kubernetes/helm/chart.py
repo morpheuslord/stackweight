@@ -331,7 +331,7 @@ class _Render:
             if part is None:
                 self._missing(chart, dependency, name)
                 continue
-            self._import(dependency, part, name, values)
+            self._import(dependency, part, values)
             named.append((name, part, True))
         named += [(n, p, True) for n, p in chart.parts.items() if n not in used]
         shared = values.get("global")
@@ -366,9 +366,7 @@ class _Render:
         return context
 
     @staticmethod
-    def _import(
-        dependency: Mapping[str, Any], part: _Chart, name: str, values: dict[str, Any]
-    ) -> None:
+    def _import(dependency: Mapping[str, Any], part: _Chart, values: dict[str, Any]) -> None:
         """Copy the subchart values that a dependency's ``import-values`` names."""
         for rule in dependency.get("import-values") or []:
             if isinstance(rule, str):

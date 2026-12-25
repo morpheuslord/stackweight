@@ -519,7 +519,7 @@ class Runtime(Dynamic):
             raise EvalError(f"no resource {name} is declared here")
         return self.instance.deployment.handle(declared, self.instance)
 
-    def invoke(self, name: str, args: list[Any]) -> Any:  # noqa: ANN401
+    def invoke(self, name: str, _args: list[Any]) -> Any:  # noqa: ANN401
         """Return the unknown result of a call such as ``listKeys`` or ``getSecret``."""
         return self._after((name,))
 

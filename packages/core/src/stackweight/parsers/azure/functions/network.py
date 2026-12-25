@@ -22,7 +22,7 @@ def _network(name: str, value: Any) -> _Network:  # noqa: ANN401
 
 
 @FUNCTIONS.add("parseCidr", 1)
-def _parse_cidr(ev: Evaluator, args: list[Any]) -> dict[str, Any]:
+def _parse_cidr(_ev: Evaluator, args: list[Any]) -> dict[str, Any]:
     network = _network("parseCidr", args[0])
     first, last = int(network.network_address), int(network.broadcast_address)
     out: dict[str, Any] = {
@@ -43,7 +43,7 @@ def _parse_cidr(ev: Evaluator, args: list[Any]) -> dict[str, Any]:
 
 
 @FUNCTIONS.add("cidrSubnet", 3)
-def _cidr_subnet(ev: Evaluator, args: list[Any]) -> str:
+def _cidr_subnet(_ev: Evaluator, args: list[Any]) -> str:
     network = _network("cidrSubnet", args[0])
     size, index = number("cidrSubnet", args[1]), number("cidrSubnet", args[2])
     extra = size - network.prefixlen
@@ -56,7 +56,7 @@ def _cidr_subnet(ev: Evaluator, args: list[Any]) -> str:
 
 
 @FUNCTIONS.add("cidrHost", 2)
-def _cidr_host(ev: Evaluator, args: list[Any]) -> str:
+def _cidr_host(_ev: Evaluator, args: list[Any]) -> str:
     """Number 0 is the address after the network's own; IPv4 also keeps the last one."""
     network, index = _network("cidrHost", args[0]), number("cidrHost", args[1])
     if not 0 <= index < network.num_addresses - (2 if network.version == 4 else 1):

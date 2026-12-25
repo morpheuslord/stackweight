@@ -217,16 +217,21 @@ class Predictor:
 
     def latency(self, text: str) -> dict[str, float | None]:
         """Return the response times of a definition's one action."""
-        load = self.ask(text).load
-        assert load is not None  # noqa: S101  # definitions were given
+        load = given(self.ask(text).load)
         entry = load.latency[0]
         return {"mean": entry.mean_ms, "p50": entry.p50_ms, "p95": entry.p95_ms}
 
 
+def given[T](part: T | None) -> T:
+    """Return a part of an evaluation that is there because a definition was given."""
+    if part is None:
+        raise RuntimeError("the evaluation has no load")
+    return part
+
+
 def full_at(evaluation: Evaluation, rate: float) -> tuple[str, float]:
     """Return the first limit to be full and the requests a second at which it is."""
-    assert evaluation.load is not None  # noqa: S101  # definitions were given
-    first = evaluation.load.limits[0]
+    first = given(evaluation.load).limits[0]
     name = first.address.removeprefix("aws_instance.")
     label = "pool" if first.limit == "pool_connections" else f"{name} {first.label}"
     return label, rate * (first.holds_until or float("inf"))
@@ -307,8 +312,7 @@ def burst(stack: Stack, case: Case, cost: Cost, capacity: float, predictor: Pred
     points = [(0, 0.5), (begin, 0.5), (begin + 0.01, top), (end, top), (end + 0.01, 0.5),
               (whole, 0.5)]  # fmt: skip
     profile = {"kind": "points", "points": [(t, v / 0.5) for t, v in points], "step": 0.5}
-    timeline = predictor.ask(definition(case, cost, usual), profile).timeline
-    assert timeline is not None  # noqa: S101
+    timeline = given(predictor.ask(definition(case, cost, usual), profile).timeline)
     means = timeline.actions[0].mean_ms
     late = 3 * (cost.api_ms + cost.db_ms + cost.wait_ms) + 200
     predicted = {

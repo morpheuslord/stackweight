@@ -189,8 +189,8 @@ def test_hostile_templates_stop(text: str) -> None:
 
 def render(root: Path, given: ChartValues | None = None, chart: str = ".") -> ObjectSet:
     tree = Tree(root)
-    for directory, found in walk_files(root):
-        tree.add(directory, found)
+    for _, found in walk_files(root):
+        tree.add(found)
     return render_chart(tree, Path(chart), given)
 
 

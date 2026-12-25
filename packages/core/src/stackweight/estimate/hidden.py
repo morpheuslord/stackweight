@@ -34,7 +34,7 @@ Flows that touch an excluded resource are skipped; the load engine reports them 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any, Final
+from typing import Any
 
 from stackweight.catalog import Catalog
 from stackweight.catalog.activation import plain_value
@@ -66,8 +66,6 @@ from stackweight.units import HOURS_PER_MONTH
 
 __all__ = ["hidden_components", "hidden_line_items", "resource_hidden_components"]
 
-_NONE_ASSUMED: Final[Mapping[str, frozenset[str]]] = {}
-
 
 def hidden_line_items(
     graph: EstimateGraph,
@@ -98,7 +96,7 @@ def hidden_components(
     prices: PriceSource,
     excluded: frozenset[str] = frozenset(),
     memo: PricingMemo | None = None,
-    assumed: Mapping[str, frozenset[str]] = _NONE_ASSUMED,
+    assumed: Mapping[str, frozenset[str]] | None = None,
     month_hours: int = HOURS_PER_MONTH,
 ) -> list[PricedComponent]:
     """Like :func:`hidden_line_items`, keeping what the engine needs for totals and range.
@@ -114,7 +112,7 @@ def hidden_components(
         resource = graph.resources[address]
         if resource.mode == "data" or address in excluded:
             continue
-        mine = assumed.get(address, frozenset())
+        mine = (assumed or {}).get(address, frozenset())
         key = usage_key(address, usage.get(address, {}), mine)
         found = memo.hidden.get(key)
         if found is None:

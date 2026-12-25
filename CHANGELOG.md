@@ -316,7 +316,7 @@ result in a self-hosted web app, a command line and a scan agent for CI.
 
 ### Added
 
-**Parsing**
+#### Parsing
 
 - Safe zip extraction with path traversal, symlink, encryption, nested archive, entry
   count, streamed size and compression ratio checks.
@@ -369,7 +369,7 @@ result in a self-hosted web app, a command line and a scan agent for CI.
   estimate, and for the realistic pair the same utilisation, first bottleneck, load flow
   and priced usage.
 
-**Load model and definitions**
+#### Load model and definitions
 
 - Load definition files: drivers, actions, operations and relations in YAML with CEL
   rates, checked for unit mistakes, unknown drivers, relation cycles and targets missing
@@ -414,7 +414,7 @@ result in a self-hosted web app, a command line and a scan agent for CI.
 - A CEL expression wrapper with source, nesting and cost limits, reference listing and
   unknown propagation, on `cel-expr-python`; size and duration units and the 730-hour month.
 
-**Pricing and the cost engine**
+#### Pricing and the cost engine
 
 - Price fetchers for the AWS Price List Bulk API, the Azure Retail Prices API and the GCP
   Cloud Billing Catalog API (which needs a free Cloud Billing API key), with streaming, rate
@@ -473,7 +473,7 @@ result in a self-hosted web app, a command line and a scan agent for CI.
   a progress line on a terminal (`--quiet` turns it off). Golden estimates cover the
   dating-app fixture stack ($338.10 a month with fixture prices).
 
-**Price library**
+#### Price library
 
 - Prices are pulled live from the providers on each installation: the scheduler queues a
   download on start for each provider that has no prices yet, then refreshes on
@@ -493,7 +493,7 @@ result in a self-hosted web app, a command line and a scan agent for CI.
 - When a provider's prices become active, the `reprice_baselines` job evaluates again every
   scan baseline that read another snapshot or none, so no scan keeps an out-of-date total.
 
-**Estimates, scans and the web app**
+#### Estimates, scans and the web app
 
 - App shell with the organisation switcher, a Ctrl+K command palette, the theme switch and
   tabs for the organisation (Projects, Members, Teams, Invitations, Audit log, Settings) and
@@ -552,7 +552,7 @@ result in a self-hosted web app, a command line and a scan agent for CI.
 - Mock mode on fixture data (`--build-arg STACKWEIGHT_MOCK=1`), loading skeletons, empty
   states, axe checks, and screenshots of every main screen in both themes.
 
-**Server, accounts and admin**
+#### Server, accounts and admin
 
 - Database layer on SQLAlchemy and Alembic with UUIDv7 keys; the API container applies
   migrations on start.
@@ -583,7 +583,7 @@ result in a self-hosted web app, a command line and a scan agent for CI.
 - Instance administration for superadmins: users (disable, enable, grant or revoke
   superadmin; the last superadmin is kept), organisations, prices, mail and AI settings.
 
-**Agent**
+#### Agent
 
 - `stackweight agent login`, `scan` and `status` parse a stack locally and send only the
   gzip `ParsedStack`, with `--dry-run`. `scan` prints the scan's page in the web app and
@@ -592,7 +592,7 @@ result in a self-hosted web app, a command line and a scan agent for CI.
 - Standalone executables for Linux (x86_64, aarch64) and Windows (x86_64); on macOS,
   `pip install stackweight` runs the agent. GitHub Actions and GitLab CI examples.
 
-**Deployment**
+#### Deployment
 
 - Container images for the server (API, worker, pricing worker, scheduler) and the web app,
   built natively for amd64 and arm64: multi-stage, pinned base images, non-root, health
@@ -602,7 +602,7 @@ result in a self-hosted web app, a command line and a scan agent for CI.
 - `deploy/komodo`: a single-file Compose stack for Komodo with passwords from `.env`, bind
   mounts, LAN ports, health checks, 2 evaluation processes, and a Cloudflare Tunnel service.
 
-**Documentation**
+#### Documentation
 
 - MkDocs Material site on GitHub Pages: install, homelab, Komodo, email and AI setup,
   parsing Terraform and Ansible, evaluating load, a realistic example, the web app and
@@ -610,7 +610,7 @@ result in a self-hosted web app, a command line and a scan agent for CI.
   check of the shop stack: $2,772.03 a month for month 1), catalog format, CLI, Python API,
   HTTP API, configuration, security model, release verification and OpenSSF evidence.
 
-**Project and release process**
+#### Project and release process
 
 - uv workspace, ruff, strict mypy, pytest with a 90 percent coverage floor, pre-commit and
   a commit message check; Apache 2.0 licence, governance, code owners and templates.

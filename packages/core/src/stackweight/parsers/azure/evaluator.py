@@ -70,7 +70,7 @@ class Dynamic:
         """Return one property, or :data:`MISSING`."""
         raise NotImplementedError
 
-    def invoke(self, name: str, args: list[Value]) -> Value:
+    def invoke(self, name: str, _args: list[Value]) -> Value:
         """Call a method such as ``listKeys``."""
         raise EvalError(f"{name} cannot be called here")
 
@@ -329,10 +329,10 @@ class Evaluator:
 
     # Literals and strings
 
-    def _literal(self, node: Literal, env: Env) -> Value:
+    def _literal(self, node: Literal, _env: Env) -> Value:
         return node.value
 
-    def _failure(self, node: Failure, env: Env) -> Value:
+    def _failure(self, node: Failure, _env: Env) -> Value:
         raise EvalError(node.reason)
 
     def _interpolated(self, node: Interpolated, env: Env) -> Value:
@@ -385,7 +385,7 @@ class Evaluator:
             raise EvalError(f"{node.name} needs a name that is known")
         return value
 
-    def _nameof(self, node: Call, env: Env) -> Value:
+    def _nameof(self, node: Call, _env: Env) -> Value:
         arg = node.args[0] if node.args else None
         match arg:
             case Name(name=name) | Member(name=name) | Nested(name=name):

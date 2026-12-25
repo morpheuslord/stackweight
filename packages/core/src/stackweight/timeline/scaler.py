@@ -74,7 +74,7 @@ class Hosts:
             fewest=given.count,
         )
 
-    def room(self, now: float, running: float) -> float:
+    def room(self, now: float, _running: float) -> float:
         """Return how many containers fit on the machines that are ready."""
         while self.launching and self.launching[0][0] <= now:
             self.count += self.launching.popleft()[1]

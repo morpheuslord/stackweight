@@ -200,7 +200,7 @@ def fix_of(
     else:
         chosen = moved[0]
         helps = chosen[1] < chosen[0]
-    pairs = [(a, b, limit) for a, b, limit in moved]
+    pairs = list(moved)
     return LoadFix(
         step=step,
         title=title,

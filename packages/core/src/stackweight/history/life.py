@@ -46,6 +46,7 @@ def resource_history(
     out: list[ResourceVersion] = []
     meters: dict[int, Meter] = {}
     before: tuple[Resource, Decimal | None] | None = None
+    last: Resource | None = None
     earlier: ParsedStack | None = None
     for (name, at, version), where in zip(versions, names, strict=True):
         resource = (
@@ -55,19 +56,19 @@ def resource_history(
         )
         usd = _resource_cost(version, where, meters) if where is not None else None
         if resource is None:
-            if before is not None:
-                out.append(_gone(name, at, before[0]))
-            before = None
+            if last is not None:
+                out.append(_gone(name, at, last))
+            before = last = None
             continue
         changes: list[AttributeChange] = []
-        if before is not None and earlier is not None and before[0] != resource:
-            if before[0].address == resource.address:
-                changes = attribute_changes(before[0], resource)
+        if last is not None and earlier is not None and last != resource:
+            if last.address == resource.address:
+                changes = attribute_changes(last, resource)
             else:
                 both = Both.of(earlier, version.stack)
                 changes = both.changes(resource.address, version.evaluator.catalog)
         out.append(_seen(name, at, resource, usd, before, changes))
-        before, earlier = (resource, usd), version.stack
+        before, last, earlier = (resource, usd), resource, version.stack
     return out
 
 

@@ -23,7 +23,7 @@ from stackweight.yamlsafe import YamlLoadError, load_yaml
 if TYPE_CHECKING:
     from stackweight.parsers.azure.deployment import Deployment, FileScope
 
-__all__ = ["CONTEXT", "FILE_FUNCTIONS", "LIST_FUNCTION"]
+__all__ = ["CONTEXT", "FILE_FUNCTIONS", "list_function"]
 
 type ContextFunction = Callable[[Any, str, list[Any]], Any]
 
@@ -92,7 +92,7 @@ def _text(dep: Deployment, value: Any) -> str:  # noqa: ANN401
 
 
 @_context("resourceGroup")
-def _resource_group(dep: Deployment, name: str, args: list[Any]) -> dict[str, Any]:
+def _resource_group(dep: Deployment, _name: str, args: list[Any]) -> dict[str, Any]:
     place = dep.place
     if args:
         *before, group = (_text(dep, a) for a in args)
@@ -122,7 +122,7 @@ def group_location(dep: Deployment, place: Place) -> Any:  # noqa: ANN401
 
 
 @_context("subscription")
-def _subscription(dep: Deployment, name: str, args: list[Any]) -> dict[str, Any]:
+def _subscription(dep: Deployment, _name: str, args: list[Any]) -> dict[str, Any]:
     root = dep.engine.root_place
     number = _text(dep, args[0]) if args else (dep.place.subscription or root.subscription)
     value = dep.engine.blanks.value
@@ -135,13 +135,13 @@ def _subscription(dep: Deployment, name: str, args: list[Any]) -> dict[str, Any]
 
 
 @_context("tenant")
-def _tenant(dep: Deployment, name: str, args: list[Any]) -> dict[str, Any]:
+def _tenant(dep: Deployment, _name: str, _args: list[Any]) -> dict[str, Any]:
     tenant = dep.engine.blanks.value(dep.engine.root_place.tenant)
     return {"id": "/", "tenantId": tenant, "displayName": tenant, "countryCode": None}
 
 
 @_context("managementGroup")
-def _management_group(dep: Deployment, name: str, args: list[Any]) -> dict[str, Any]:
+def _management_group(dep: Deployment, _name: str, args: list[Any]) -> dict[str, Any]:
     group = (
         _text(dep, args[0])
         if args
@@ -157,7 +157,7 @@ def _management_group(dep: Deployment, name: str, args: list[Any]) -> dict[str, 
 
 
 @_context("deployment")
-def _deployment(dep: Deployment, name: str, args: list[Any]) -> dict[str, Any]:
+def _deployment(dep: Deployment, _name: str, _args: list[Any]) -> dict[str, Any]:
     uri = f"{STACK_SCHEME}{dep.template.file}"
     return {
         "name": dep.engine.blanks.value(dep.name),
@@ -171,7 +171,7 @@ def _deployment(dep: Deployment, name: str, args: list[Any]) -> dict[str, Any]:
 
 
 @_context("deployer")
-def _deployer(dep: Deployment, name: str, args: list[Any]) -> dict[str, Any]:
+def _deployer(dep: Deployment, _name: str, _args: list[Any]) -> dict[str, Any]:
     tenant = dep.engine.blanks.value(dep.engine.root_place.tenant)
     who = Blank(
         "deployer",
@@ -183,7 +183,7 @@ def _deployer(dep: Deployment, name: str, args: list[Any]) -> dict[str, Any]:
 
 
 @_context("environment")
-def _environment(dep: FileScope, name: str, args: list[Any]) -> dict[str, Any]:
+def _environment(_dep: FileScope, _name: str, _args: list[Any]) -> dict[str, Any]:
     return dict(_ENVIRONMENT)
 
 
@@ -264,7 +264,7 @@ def _extension_resource_id(dep: Deployment, name: str, args: list[Any]) -> Any: 
 
 
 @_context("reference")
-def _reference(dep: Deployment, name: str, args: list[Any]) -> Any:  # noqa: ANN401
+def _reference(dep: Deployment, _name: str, args: list[Any]) -> Any:  # noqa: ANN401
     """Return a resource: its ``properties``, or all of it with ``'Full'``."""
     if isinstance(args[0], Runtime):
         found: Any = args[0]
@@ -281,7 +281,7 @@ def _reference(dep: Deployment, name: str, args: list[Any]) -> Any:  # noqa: ANN
 
 
 @_context("references")
-def _references(dep: Deployment, name: str, args: list[Any]) -> Any:  # noqa: ANN401
+def _references(dep: Deployment, _name: str, args: list[Any]) -> Any:  # noqa: ANN401
     declared = next(
         (d for d in dep.template.resources if d.symbol == args[0] and d.loop is not None), None
     )
@@ -300,7 +300,7 @@ def _deployed(id_: str, attribute: str) -> Blank:
     )
 
 
-def LIST_FUNCTION(dep: Deployment, name: str, args: list[Any]) -> Any:  # noqa: ANN401
+def list_function(dep: Deployment, name: str, args: list[Any]) -> Any:  # noqa: ANN401
     """Return the keys or secrets a ``list...`` function reads after deployment."""
     if not args:
         raise EvalError(f"{name} needs a resource")
@@ -312,12 +312,12 @@ def LIST_FUNCTION(dep: Deployment, name: str, args: list[Any]) -> Any:  # noqa: 
 
 
 @_context("getSecret")
-def _get_secret(dep: Deployment, name: str, args: list[Any]) -> Blank:
+def _get_secret(_dep: Deployment, _name: str, _args: list[Any]) -> Blank:
     return Blank("secret:keyvault", "secret", frozenset({"the value is a key vault secret"}))
 
 
 @_context("roleDefinitions")
-def _role_definitions(dep: Deployment, name: str, args: list[Any]) -> dict[str, Any]:
+def _role_definitions(dep: Deployment, _name: str, args: list[Any]) -> dict[str, Any]:
     role = _text(dep, args[0])
     known = _ROLE_IDS.get(role.lower(), role)
     type_ = "Microsoft.Authorization/roleDefinitions"
@@ -344,13 +344,13 @@ def _zones(dep: Deployment, name: str, args: list[Any]) -> Blank:
 
 
 @_context("utcNow")
-def _utc_now(dep: FileScope, name: str, args: list[Any]) -> str:
+def _utc_now(dep: FileScope, _name: str, args: list[Any]) -> str:
     style = args[0] if args and isinstance(args[0], str) else COMPACT
     return write_date(dep.engine.clock, style)
 
 
 @_context("newGuid")
-def _new_guid(dep: FileScope, name: str, args: list[Any]) -> Blank:
+def _new_guid(_dep: FileScope, _name: str, _args: list[Any]) -> Blank:
     reason = "newGuid() gives another value at every deployment"
     return Blank("newGuid()", "{newGuid}", frozenset({reason}), identity=True)
 

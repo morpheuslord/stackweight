@@ -92,6 +92,7 @@ def evaluate_copies(
         usage: Monthly usage entered by hand, by live address or by the copy's own.
     """
     plain = Scenario(name=scenario.name, load_inputs=scenario.load_inputs, pricing=scenario.pricing)
+    originals = {d.name: d.copy_of for d in stack.deployments}
     for name in copies(stack):
         own = copy_stack(stack, name)
         names = copy_names(stack, name)
@@ -99,7 +100,7 @@ def evaluate_copies(
         by_hand = {names.get(a, a): keys for a, keys in (usage or {}).items()}
         yield CopyResult(
             name=name,
-            copy_of=next(d.copy_of for d in stack.deployments if d.name == name),
+            copy_of=originals[name],
             stack=own,
             evaluation=evaluator.evaluate(
                 own,

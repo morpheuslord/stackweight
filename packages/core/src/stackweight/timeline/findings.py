@@ -143,8 +143,8 @@ class Reader:
             steps = [n for n in range(self.count) if lost[n] > _LOST]
             kind = "throttled" if station.kind == "rate" else "full"
             found += self._split(kind, "breaks", steps, use, "share of the limit", station=s)
-        credits = self.series.credits.get(s)
-        if credits is not None and station.burst is not None and station.kind == "queue":
+        saved = self.series.credits.get(s)
+        if saved is not None and station.burst is not None and station.kind == "queue":
             surplus = self.series.surplus.get(s)
             if surplus is not None and max(surplus, default=0.0) > 0:
                 steps = [n for n in range(self.count) if surplus[n] > 0]
@@ -157,9 +157,7 @@ class Reader:
                 found += parts
             elif not station.unlimited:
                 ratio = station.capacity / station.burst.baseline
-                steps = [
-                    n for n in range(self.count) if credits[n] <= 1e-6 and use[n] * ratio > 0.95
-                ]
+                steps = [n for n in range(self.count) if saved[n] <= 1e-6 and use[n] * ratio > 0.95]
                 found += self._split(
                     "credits_gone", "slows", steps, use, "share of capacity", station=s
                 )

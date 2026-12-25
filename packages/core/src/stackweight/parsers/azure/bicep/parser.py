@@ -124,7 +124,7 @@ def parse_bicep(source: str, warn: Callable[[str, int], None]) -> list[Statement
     return _Parser(tokens).program(warn)
 
 
-class _Parser:
+class _Parser:  # pylint: disable=too-many-public-methods  # one per rule of the grammar
     def __init__(self, tokens: tuple[Token, ...]) -> None:
         self.tokens = tokens
         self.at = 0
@@ -226,7 +226,8 @@ class _Parser:
         decorators = self.decorators()
         line = self.token.line
         keyword = self.word()
-        handler = getattr(self, f"_{keyword}", None) if keyword in _STATEMENTS else None
+        name = "_target_scope" if keyword == "targetScope" else f"_{keyword}"
+        handler = getattr(self, name, None) if keyword in _STATEMENTS else None
         if handler is None:
             raise BicepSyntaxError(f"{keyword!r} does not start a statement", line)
         out: Statement = handler()
@@ -249,7 +250,7 @@ class _Parser:
         self.skip_newlines()
         return self.expression()
 
-    def _targetScope(self) -> Statement:
+    def _target_scope(self) -> Statement:
         return Statement("", value=self.value())
 
     def _metadata(self) -> Statement:

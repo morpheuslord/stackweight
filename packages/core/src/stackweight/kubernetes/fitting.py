@@ -220,7 +220,7 @@ class Fitter:
             problems=[],
             workloads=[],
             everywhere=[],
-            quotas=self._quotas(cluster),
+            quotas=self._quotas(),
         )
         for resource in sorted(listed, key=lambda r: r.address):
             workload = self._workload(resource, out)
@@ -240,7 +240,7 @@ class Fitter:
             out.notes.append(f"{also} (assumed)")
         return out
 
-    def _quotas(self, cluster: Cluster) -> dict[str, tuple[float, float, float]]:
+    def _quotas(self) -> dict[str, tuple[float, float, float]]:
         """Return the cores, memory and pods each namespace may ask for in all."""
         out: dict[str, tuple[float, float, float]] = {}
         for resource in self._graph.resources.values():

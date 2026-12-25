@@ -428,7 +428,7 @@ def series_of(model: LoadModel, run: Run, curve: Curve, kind: str) -> Timeline:
         if peak < _QUIET_LIMIT:
             break
         station = model.stations[s]
-        credits, capacity = series.credits.get(s), series.capacity.get(s)
+        saved, capacity = series.credits.get(s), series.capacity.get(s)
         limits.append(
             LimitSeries(
                 address=model.pools[station.pool].label,
@@ -436,7 +436,7 @@ def series_of(model: LoadModel, run: Run, curve: Curve, kind: str) -> Timeline:
                 label=station.label,
                 use=_pack(series.use[s], size, max),
                 lost=_pack(series.lost[s], size, max),
-                credits=_pack(credits, size, min) if credits is not None else None,
+                credits=_pack(saved, size, min) if saved is not None else None,
                 capacity=_pack(capacity, size, min) if capacity is not None else None,
             )
         )

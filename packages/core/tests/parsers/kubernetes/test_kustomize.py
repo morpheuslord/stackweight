@@ -46,8 +46,8 @@ def build(tmp_path: Path, files: dict[str, str], root: str = "over") -> ObjectSe
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
     tree = Tree(tmp_path)
-    for directory, found in walk_files(tmp_path):
-        tree.add(directory, found)
+    for _, found in walk_files(tmp_path):
+        tree.add(found)
     return build_overlay(tree, Path(root))
 
 

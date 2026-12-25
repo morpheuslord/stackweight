@@ -80,11 +80,8 @@ def runs_per_second(schedule: str) -> float | None:
     days = 1 if monthly else _count(day, 1, 31, {})
     if "#" in weekday or (weekday.upper().endswith("L") and weekday != "L"):
         weekdays, days = 7, 1  # one such day a month
-    if None in (minutes, hours, months, weekdays, days):
+    if minutes is None or hours is None or months is None or weekdays is None or days is None:
         return None
-    assert minutes is not None  # noqa: S101  # narrowed by the test above
-    assert hours is not None and months is not None  # noqa: S101
-    assert weekdays is not None and days is not None  # noqa: S101
     in_month = _DAYS_PER_MONTH if day in ("*", "?") and days == 31 else float(days)
     if weekdays < 7:
         in_month = _DAYS_PER_MONTH * weekdays / 7

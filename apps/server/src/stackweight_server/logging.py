@@ -44,7 +44,9 @@ def _redact_item(key: str, value: object, depth: int) -> object:
 
 
 def redact_secrets(  # pylint: disable=unused-argument  # structlog processor signature
-    logger: object, method_name: str, event_dict: MutableMapping[str, Any]
+    logger: object,  # noqa: ARG001
+    method_name: str,  # noqa: ARG001
+    event_dict: MutableMapping[str, Any],
 ) -> MutableMapping[str, Any]:
     """Structlog processor that removes secret fields and agent keys from an event.
 

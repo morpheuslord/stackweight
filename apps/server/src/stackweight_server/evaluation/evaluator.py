@@ -458,7 +458,7 @@ class EstimateOnlyEvaluator(CoreScenarioEvaluator):
         """``estimate-only/<core version>``."""
         return f"estimate-only/{__version__}"
 
-    def can_sweep(self, inputs: EvaluationInputs) -> bool:
+    def can_sweep(self, inputs: EvaluationInputs) -> bool:  # noqa: ARG002
         """Never: there is no load."""
         return False
 
@@ -469,7 +469,7 @@ class EstimateOnlyEvaluator(CoreScenarioEvaluator):
         adjustments: PricingAdjustments,
         inputs: EvaluationInputs,
         *,
-        with_sweep: bool,
+        with_sweep: bool,  # noqa: ARG002
         progress: ProgressCallback | None = None,
     ) -> EvaluationOutput:
         """Estimate the scenario's cost with no definitions."""
@@ -483,7 +483,7 @@ class EstimateOnlyEvaluator(CoreScenarioEvaluator):
         stack: ParsedStack,
         scenario: ScenarioSpec,
         adjustments: PricingAdjustments,
-        inputs: EvaluationInputs,
+        inputs: EvaluationInputs,  # noqa: ARG002
         address: str,
         *,
         dimension: str | None = None,

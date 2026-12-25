@@ -126,7 +126,7 @@ def _choose(
     conflicts: list[Conflict],
 ) -> Side:
     base, ours, theirs = contents
-    if ours == theirs or theirs == base:
+    if theirs in (ours, base):
         return "ours"
     if ours == base:
         return "theirs"

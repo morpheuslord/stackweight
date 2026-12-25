@@ -15,12 +15,12 @@ FUNCTIONS: Final = Registry()
 
 
 @FUNCTIONS.add("array", 1, blanks="inside")
-def _array(ev: Evaluator, args: list[Any]) -> list[Any]:
+def _array(_ev: Evaluator, args: list[Any]) -> list[Any]:
     return args[0] if isinstance(args[0], list) else [args[0]]
 
 
 @FUNCTIONS.add("createArray", 0, None, blanks="any")
-def _create_array(ev: Evaluator, args: list[Any]) -> list[Any]:
+def _create_array(_ev: Evaluator, args: list[Any]) -> list[Any]:
     return list(args)
 
 
@@ -155,7 +155,7 @@ def _skip(ev: Evaluator, args: list[Any]) -> Any:  # noqa: ANN401
 
 
 @FUNCTIONS.add("range", 2)
-def _range(ev: Evaluator, args: list[Any]) -> list[int]:
+def _range(_ev: Evaluator, args: list[Any]) -> list[int]:
     start, count = number("range", args[0]), number("range", args[1])
     if not 0 <= count <= MAX_RANGE:
         raise EvalError(f"range gives 0 to {MAX_RANGE} numbers, not {count}")
@@ -180,7 +180,7 @@ def _last_index_of(ev: Evaluator, args: list[Any]) -> int:
 
 
 @FUNCTIONS.add("union", 1, None, blanks="inside")
-def _union(ev: Evaluator, args: list[Any]) -> Any:  # noqa: ANN401
+def _union(_ev: Evaluator, args: list[Any]) -> Any:  # noqa: ANN401
     if isinstance(args[0], Mapping):
         merged: dict[str, Any] = {}
         for arg in args:
@@ -224,14 +224,14 @@ def _distinct(items: list[Any]) -> list[Any]:
 
 
 @FUNCTIONS.add("distinct", 1, blanks="inside")
-def _distinct_items(ev: Evaluator, args: list[Any]) -> list[Any]:
+def _distinct_items(_ev: Evaluator, args: list[Any]) -> list[Any]:
     if not isinstance(args[0], list):
         reject("distinct", args[0], "a list")
     return _distinct(args[0])
 
 
 @FUNCTIONS.add("intersection", 1, None)
-def _intersection(ev: Evaluator, args: list[Any]) -> Any:  # noqa: ANN401
+def _intersection(_ev: Evaluator, args: list[Any]) -> Any:  # noqa: ANN401
     head, rest = args[0], args[1:]
     if isinstance(head, Mapping):
         return {
@@ -280,7 +280,7 @@ def _flatten(ev: Evaluator, args: list[Any]) -> Any:  # noqa: ANN401
 
 
 @FUNCTIONS.add("items", 1, blanks="inside")
-def _items(ev: Evaluator, args: list[Any]) -> list[Any]:
+def _items(_ev: Evaluator, args: list[Any]) -> list[Any]:
     """``items`` returns the properties sorted by name, as Azure does."""
     if not isinstance(args[0], Mapping):
         reject("items", args[0], "an object")
@@ -288,7 +288,7 @@ def _items(ev: Evaluator, args: list[Any]) -> list[Any]:
 
 
 @FUNCTIONS.add("objectKeys", 1, blanks="inside")
-def _object_keys(ev: Evaluator, args: list[Any]) -> list[Any]:
+def _object_keys(_ev: Evaluator, args: list[Any]) -> list[Any]:
     if not isinstance(args[0], Mapping):
         reject("objectKeys", args[0], "an object")
     return sorted(args[0], key=str.lower)

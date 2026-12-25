@@ -239,7 +239,7 @@ class Mixed:
         return lambda s: none + share * (inner(s) * exp(-s * offset))
 
 
-def _one(s: complex) -> complex:
+def _one(_s: complex) -> complex:
     return 1 + 0j
 
 

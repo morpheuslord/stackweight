@@ -238,7 +238,8 @@ def _split(
         mine = set().union(*(names[f] for f in group))
         repeated = repeated or bool(mine & seen)
         seen |= mine
-    if len(groups) == 1 and (only := next(iter(groups))) != top:
+    only = min(groups) if len(groups) == 1 else top
+    if only != top:
         yield from _split(only, groups[only], names)
     elif not repeated:
         yield top, files
