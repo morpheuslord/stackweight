@@ -13,6 +13,7 @@ from stackweight.history.copies import copy_names, evaluate_copies
 from stackweight.history.flow import flow
 from stackweight.history.system import SystemSettings, arrange
 from stackweight.load.definitions import CompiledDefinitions, compile_definitions
+from stackweight.load.rename import rename_targets
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.registry import parse_stack
@@ -121,3 +122,14 @@ def test_a_reply_without_a_load_balancer_is_data_to_the_internet(
     replies = 200000 * (60 * 40_000 + 2 * 1000) / 86400 * 730 * 3600
     assert sum(f.bytes_per_month for f in sent) == pytest.approx(replies)
     assert not [f for f in live.load.routing.flows if f.source == f.target]
+
+
+def test_a_definition_can_be_renamed_twice(load: CompiledDefinitions) -> None:
+    """A comparison gives the earlier names later ones; the evaluator then adds deployments."""
+    once = rename_targets(load, {"aws_s3_bucket.media": "aws_s3_bucket.photos"})
+    twice = rename_targets(once, {"aws_s3_bucket.photos": "infra:aws_s3_bucket.photos"})
+    text = twice.doc.model_dump_json()
+    assert "infra:aws_s3_bucket.photos" in text
+    assert "aws_s3_bucket.media" not in text
+    assert twice.source == load.source
+    assert rename_targets(twice, {"aws_vpc.main": "aws_vpc.other"}) is twice

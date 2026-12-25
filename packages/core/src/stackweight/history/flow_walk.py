@@ -64,10 +64,12 @@ class Node:
     ways: dict[str, Decimal] = field(default_factory=dict)
     """For a crossing, dollars of the lines that price it, by the address they are on."""
 
-    @property
-    def level(self) -> int:
-        """How deep the hop is, from 0."""
-        return 0 if self.parent is None else self.parent.level + 1
+    level: int = 0
+    """How deep the hop is, from 0."""
+
+    def __post_init__(self) -> None:
+        """Count the depth once; a long chain would be walked again for every hop."""
+        self.level = 0 if self.parent is None else self.parent.level + 1
 
 
 class Walker:
