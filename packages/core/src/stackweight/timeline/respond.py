@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from stackweight.timeline.distribution import Delayed, Fixed, Gamma, Mixed, Part, Sum, slowest
 from stackweight.timeline.model import ActionModel, Leg, Station
-from stackweight.timeline.queueing import sharing_variance
+from stackweight.timeline.sharing import Shared, delay_variance
 
 __all__ = ["Busy", "Conditions", "distribution", "leg_moments", "leg_time", "moments"]
 
@@ -30,6 +30,8 @@ class Busy:
             everyone who arrives now, so it moves the response time without spreading it.
         stretch: For shared stations: the average extra time, as a multiple of the
             request's own work.
+        wait_scv: How much the wait of those that wait varies; 1 for an exponential time.
+        residual_ms: The work a request found in service still needs, on average.
     """
 
     use: float = 0.0
@@ -37,6 +39,8 @@ class Busy:
     wait_ms: float = 0.0
     backlog_ms: float = 0.0
     stretch: float = 0.0
+    wait_scv: float = 1.0
+    residual_ms: float = 0.0
 
     @property
     def mean_ms(self) -> float:
@@ -76,13 +80,13 @@ def leg_time(
         return base, own_variance, Gamma(base, own_variance)
     visits = max(leg.visits, 1e-9)
     if station.order == "shared":
-        own = base / visits if leg.is_cpu else _own_ms(station, action)
-        extra = own * busy.stretch
-        delay = Delayed(busy.chance, extra / busy.chance)
-        mean = base + visits * delay.mean
-        variance = (own_variance + visits * delay.variance) * sharing_variance(busy.chance)
-        return mean, variance, Gamma(mean, variance)
-    wait = Delayed(busy.chance, busy.wait_ms)
+        own = base if leg.is_cpu else visits * _own_ms(station, action)
+        part = Shared.of(
+            base, own, leg.spread, busy.stretch, busy.chance, station.servers,
+            busy.residual_ms or own / visits,
+        )  # fmt: skip
+        return *leg_moments(leg, stations, action, at), part
+    wait = Delayed(busy.chance, busy.wait_ms, busy.wait_scv)
     base += visits * busy.backlog_ms
     mean = base + visits * wait.mean
     variance = own_variance + visits * wait.variance
@@ -114,17 +118,18 @@ def leg_moments(
     if chance <= 0:
         return base, own_variance
     visits = max(leg.visits, 1e-9)
-    shared = station.order == "shared"
-    if shared:
-        own = base / visits if leg.is_cpu else _own_ms(station, action)
-        if_waiting = own * busy.stretch / chance
-    else:
-        if_waiting = busy.wait_ms
+    if station.order == "shared":
+        own = base if leg.is_cpu else visits * _own_ms(station, action)
+        mean = base + own * busy.stretch
+        # Longer work has more of the variance: weigh the delay at the size that carries it.
+        delay = delay_variance(
+            own * (1 + leg.spread), busy.stretch, chance, station.servers,
+            busy.residual_ms or own / visits,
+        ) / (1 + leg.spread)  # fmt: skip
+        return mean, leg.spread * mean * mean + delay
+    if_waiting = busy.wait_ms
     wait = chance * if_waiting
-    wait_variance = 2 * chance * if_waiting * if_waiting - wait**2
-    if shared:
-        variance = (own_variance + visits * wait_variance) * sharing_variance(chance)
-        return base + visits * wait, variance
+    wait_variance = (1 + busy.wait_scv) * chance * if_waiting * if_waiting - wait**2
     mean = base + visits * busy.backlog_ms + visits * wait
     if visits < 1:
         wait_variance = visits * (wait_variance + wait * wait) - (visits * wait) ** 2

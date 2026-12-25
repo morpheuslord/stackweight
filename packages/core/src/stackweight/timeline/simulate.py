@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Final
 
-from stackweight.timeline.distribution import gamma_quantiles, gamma_share
+from stackweight.timeline.distribution import gamma_share, time_quantiles
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.nodes import ClusterNodes, Share
@@ -563,11 +563,11 @@ class _Simulation:
         """Return an action's figures of one step, in the order of :attr:`Series.by_action`."""
         limit = self.system.patience_s * 1000
         if not self.model.actions[i].external:
-            return base, offered, served, 0.0, mean, *gamma_quantiles(mean, spread, _LEVELS)
+            return base, offered, served, 0.0, mean, *time_quantiles(mean, spread, _LEVELS)
         failing = (1 - kept) ** (self.retries + 1)
         if mean > limit:
             mean, spread = limit, 0.0
-        within = (min(q, limit) for q in gamma_quantiles(mean, spread, _LEVELS))
+        within = (min(q, limit) for q in time_quantiles(mean, spread, _LEVELS))
         return base, offered, base * (1 - failing), failing, mean, *within
 
 

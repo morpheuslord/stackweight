@@ -13,8 +13,7 @@ Two orders of service are modelled:
   waits the same time on average, however short their own work is;
 - ``shared``: the CPU is shared by every request in progress, as an operating system does it.
   A request is slowed in proportion to its own work, and the average does not depend on the
-  spread of the service times. The variance follows the M/M/1 processor sharing result,
-  ``(2 + p) / (2 - p)`` times that of first come, first served.
+  spread of the service times. How much it varies is in :mod:`stackweight.timeline.sharing`.
 
 When demand passes capacity there is no steady state. :func:`settle` steps the number of
 requests in the system through time with the pointwise stationary fluid flow approximation
@@ -31,16 +30,21 @@ from functools import lru_cache
 from operator import mul
 from typing import Final, Literal
 
+from stackweight.timeline.uneven import finished
+
 __all__ = [
     "Order",
     "Wait",
     "Workers",
+    "crowd_behind",
+    "departing",
     "erlang_b",
     "erlang_c",
     "in_system",
+    "merged",
     "queue_wait",
     "settle",
-    "sharing_variance",
+    "wait_scv",
 ]
 
 type Order = Literal["in_order", "shared"]
@@ -48,6 +52,8 @@ type Order = Literal["in_order", "shared"]
 _GRID: Final = 2000
 """Utilisation steps the cached formulas are rounded to."""
 _NEARLY_FULL: Final = 1.0 - 1e-9
+_REMEMBERS: Final = 0.3
+"""The time over which a queue remembers its arrivals, in units of its own settling time."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,15 +156,80 @@ def queue_wait(
     return Wait(erlang_c(servers, utilisation), service * spread / slack)
 
 
-def sharing_variance(chance: float) -> float:
-    """Return how much more the time varies when work is shared than when it is in order.
+def wait_scv(utilisation: float, service_scv: float) -> float:
+    """Return how much the wait of those that wait varies, first come, first served.
+
+    It is 1 (an exponential wait) for exponential work. Uneven work makes long waits likelier
+    and short ones too. This is Whitt's formula for the G/G/m queue (1993), with the third
+    moment of a gamma distribution.
 
     Args:
-        chance: The chance of finding every server busy, which is the utilisation for one
-            server.
+        utilisation: Share of the servers in use.
+        service_scv: Squared coefficient of variation of the service time.
     """
-    found = min(max(chance, 0.0), 1.0)
-    return (2 + found) / (2 - found)
+    use = min(max(utilisation, 0.0), 1.0)
+    return 2 * use - 1 + 4 * (1 - use) * (1 + 2 * service_scv) / (3 * (1 + service_scv))
+
+
+def departing(
+    servers: int, utilisation: float, arrival_scv: float, service_scv: float, following: float
+) -> float:
+    """Return how uneven the requests that leave a queue look to the next one.
+
+    Close together, the gaps behind a busy queue are its own service times. Over a longer time
+    as many leave as have come, so what the next queue sees depends on how far back it
+    remembers: the busier it is, the more the arrivals of the first queue count again. How the
+    two mix is Whitt and You's limit for the departures of a GI/GI/1 queue (2018); the time that
+    counts was fitted to simulated queues in a row.
+
+    Args:
+        servers: Number of servers of the queue they leave.
+        utilisation: Share of them in use.
+        arrival_scv: Squared coefficient of variation of the gaps between its arrivals.
+        service_scv: The same of its service time; 1 for work that shares a CPU, whose
+            departures are as random as its arrivals.
+        following: Share of the servers in use at the next queue.
+    """
+    use = min(max(utilisation, 1e-3), 0.999)
+    slack = (1 - use) / max(1 - following, 1e-3)
+    time = _REMEMBERS * slack * slack / use
+    come = _as_arrived(time)
+    own = 1 + (service_scv - 1) / math.sqrt(servers)
+    return come * arrival_scv + (1 - come) * own
+
+
+def _as_arrived(time: float) -> float:
+    """Return how much of the variation over ``time`` is that of the arrivals, 0 to 1."""
+    if time > 50:
+        return 1 - 1 / time
+    if time < 1e-4:
+        return 0.0
+    root = math.sqrt(time)
+    within = math.erf(root / math.sqrt(2))
+    density = math.exp(-time / 2) / math.sqrt(2 * math.pi)
+    square = time * time
+    whole = (square + 2 * time - 1) * within + 2 * root * density * (1 + time) - square
+    return min(max(whole / (2 * time), 0.0), 1.0)
+
+
+def merged(streams: Sequence[tuple[float, float, float]], utilisation: float) -> float:
+    """Return how uneven arrivals are when several streams come together.
+
+    Many streams look random (Poisson) however regular each is, except to a queue that is so
+    busy that it remembers the whole stream (Whitt, 1983).
+
+    Args:
+        streams: Rate, squared coefficient of variation and number of equal sources of each.
+        utilisation: Share of the servers in use where they meet.
+    """
+    total = sum(rate for rate, _, _ in streams)
+    if total <= 0:
+        return 1.0
+    alike = sum((rate / total) ** 2 / sources for rate, _, sources in streams)
+    idle = 1 - min(max(utilisation, 0.0), 1.0)
+    weight = 1 / (1 + 4 * idle * idle * (1 / alike - 1))
+    average = sum(rate * scv for rate, scv, _ in streams) / total
+    return weight * average + 1 - weight
 
 
 def in_system(servers: int, utilisation: float, spread: float = 1.0) -> float:
@@ -221,41 +292,156 @@ def settle(
 type Server = tuple[int, float]
 """One station inside a closed network: its servers, and the time a request needs there."""
 
+_MOST_PLACES: Final = 256
+_MOST_TOGETHER: Final = 96
+"""Requests of a whole group that are followed one by one; beyond, a queue grows evenly."""
+_CORRECTED_AT: Final = (1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256)
+
+
+def _own_weights(places: int, servers: int, time: float, others: float) -> list[float]:
+    """Return the weights of 0 to ``places`` requests at one station.
+
+    With ``others`` requests of someone else there as well, ``j`` requests get their part of it.
+    """
+    own = [1.0]
+    if others <= 0:
+        for j in range(1, places + 1):
+            own.append(own[-1] * time / min(j, servers))
+        return own
+    for j in range(1, places + 1):
+        own.append(own[-1] * time * (j + others) / (j * min(j + others, servers)))
+    return own
+
+
+def _with_station(weights: list[float], own: list[float]) -> list[float]:
+    turned = own[::-1]
+    size = len(own)
+    return [sum(map(mul, weights[: k + 1], turned[size - k - 1 :])) for k in range(size)]
+
+
+def _delay_weights(places: int, waiting: float) -> list[float]:
+    weights = [1.0]
+    for j in range(1, places + 1):
+        weights.append(weights[-1] * waiting / j)
+    return weights
+
 
 @lru_cache(maxsize=4096)
-def _throughputs(workers: int, stations: tuple[Server, ...], waiting: float) -> tuple[float, ...]:
+def _throughputs(
+    workers: int,
+    stations: tuple[Server, ...],
+    waiting: float,
+    spread: float = 1.0,
+    others: tuple[float, ...] = (),
+) -> tuple[float, ...]:
     """Return the requests finished per second with 1 to ``workers`` requests inside.
 
     Inside, a request alternates between stations (the CPU, a database) and plain waiting.
     That is a closed queueing network with a product form: the weight of ``j`` requests at a
     station is ``prod(time / min(i, servers))`` and of ``j`` waiting is ``waiting ** j / j!``.
     Buzen's convolution of these weights gives the rate for every number inside.
+
+    Args:
+        workers: Most requests inside.
+        stations: The stations.
+        waiting: Time spent on plain waiting.
+        spread: Squared coefficient of variation of the time at the first station when it
+            serves in order; 1 when it shares its servers.
+        others: Requests of someone else that are at each station on average.
     """
     # Scale all times by the total so the weights stay near one.
     scale = waiting + sum(t for _, t in stations)
     if scale <= 0:
         return tuple(1e12 for _ in range(workers))
-    weights = [1.0]
-    for j in range(1, workers + 1):
-        weights.append(weights[-1] * waiting / scale / j)
-    for servers, time in stations:
-        own = [1.0]
-        for j in range(1, workers + 1):
-            own.append(own[-1] * time / scale / min(j, servers))
-        if servers == 1:  # the common case needs no double loop
+    weights = _delay_weights(workers, waiting / scale)
+    if spread != 1.0 and len(stations) + (waiting > 0) > 1:
+        return _uneven_throughputs(workers, stations, waiting, spread, others)
+    for position, (servers, time) in enumerate(stations):
+        there = others[position] if others else 0.0
+        if servers == 1 and there <= 0:  # the common case needs no double loop
             ratio, running, mixed = time / scale, 0.0, []
             for value in weights:
                 running = running * ratio + value
                 mixed.append(running)
             weights = mixed
         else:
-            weights = [
-                sum(map(mul, weights[: k + 1], reversed(own[: k + 1]))) for k in range(workers + 1)
-            ]
+            weights = _with_station(weights, _own_weights(workers, servers, time / scale, there))
     return tuple(
         weights[k - 1] / weights[k] / scale if weights[k] > 0 else 0.0
         for k in range(1, workers + 1)
     )
+
+
+def _uneven_throughputs(
+    workers: int,
+    stations: tuple[Server, ...],
+    waiting: float,
+    spread: float,
+    others: tuple[float, ...],
+) -> tuple[float, ...]:
+    """Return the rates when the work at the first station is not exponential."""
+    (servers, time), *behind = stations
+    returning = _throughputs(workers, tuple(behind), waiting, 1.0, others[1:])
+    out: list[float] = []
+    levels = [k for k in _CORRECTED_AT if k < workers] + [workers]
+    before, last = 0, 0.0
+    for k in levels:
+        rate = finished(servers, time, spread, returning[:k])
+        step = (rate - last) / (k - before)
+        out += [last + step * (n + 1) for n in range(k - before)]
+        before, last = k, rate
+    return tuple(out)
+
+
+@lru_cache(maxsize=2048)
+def _queue_inside(
+    places: int, stations: tuple[Server, ...], waiting: float, which: int
+) -> tuple[tuple[float, ...], tuple[float, ...]]:
+    """Return the rate and the requests at one station with 1 to ``places`` requests inside."""
+    scale = waiting + sum(t for _, t in stations)
+    weights = _delay_weights(places, waiting / scale)
+    for position, (servers, time) in enumerate(stations):
+        if position != which:
+            weights = _with_station(weights, _own_weights(places, servers, time / scale, 0.0))
+    own = _own_weights(places, stations[which][0], stations[which][1] / scale, 0.0)
+    counted = [j * w for j, w in enumerate(own)]
+    whole, there = _with_station(weights, own), _with_station(weights, counted)
+    rates = tuple(whole[k - 1] / whole[k] / scale for k in range(1, places + 1))
+    return rates, tuple(there[k] / whole[k] for k in range(1, places + 1))
+
+
+def crowd_behind(
+    places: int, stations: Sequence[Server], waiting: float, which: int, arriving: float
+) -> float:
+    """Return how many requests a whole group has at one service behind it, on average.
+
+    The group is taken as one pool with the places and CPUs of all its instances.
+
+    Args:
+        places: Requests the group takes at once.
+        stations: The CPUs of the group and the services behind it.
+        waiting: Time a request spends on plain waiting.
+        which: The position of the service.
+        arriving: Requests per second.
+    """
+    followed = min(places, _MOST_TOGETHER)
+    busy = tuple((n, _rounded(t)) for n, t in stations)
+    rates, there = _queue_inside(followed, busy, _rounded(waiting), which)
+    # Beyond the requests that are followed all go where the queue is.
+    slope = there[-1] - there[-2] if followed > 1 else 0.0
+    most = there[-1] + slope * (places - followed)
+    use = arriving / rates[-1]
+    if use >= 1:
+        return most
+    weight = total = 1.0
+    found = 0.0
+    for rate, queue in zip(rates, there, strict=True):
+        weight *= arriving / rate
+        total += weight
+        found += weight * queue
+    beyond = weight * use / (1 - use)
+    farther = slope * min(1 / (1 - use), float(places - followed))
+    return (found + beyond * (there[-1] + farther)) / (total + beyond)
 
 
 def _rounded(value: float) -> float:
@@ -281,19 +467,33 @@ class Workers:
     rates: tuple[float, ...]
 
     @staticmethod
-    def of(workers: int, stations: Sequence[Server], waiting_s: float) -> Workers:
+    def of(
+        workers: int,
+        stations: Sequence[Server],
+        waiting_s: float,
+        spread: float = 1.0,
+        others: Sequence[float] = (),
+    ) -> Workers:
         """Build it from the time an average request needs at each station.
 
         Args:
             workers: Requests taken at once; more than 256 are treated as 256.
             stations: The CPU and the busy services behind it.
             waiting_s: Time spent waiting for everything else.
+            spread: Squared coefficient of variation of the time at the first station, when it
+                serves in order.
+            others: Requests of others that are at each station meanwhile.
         """
         busy = tuple((n, _rounded(t)) for n, t in stations if t > 0)
         waiting = _rounded(waiting_s)
         if not busy and waiting <= 0:
             waiting = 1e-6
-        return Workers(_throughputs(min(max(1, workers), 256), busy, waiting))
+        there: tuple[float, ...] = ()
+        if any(others):
+            there = tuple(_rounded(q) for q, (_, t) in zip(others, stations, strict=True) if t > 0)
+        uneven = round(spread, 1) if stations and stations[0][1] > 0 else 1.0
+        places = min(max(1, workers), _MOST_PLACES)
+        return Workers(_throughputs(places, busy, waiting, max(uneven, 0.1), there))
 
     @property
     def full_rate(self) -> float:
