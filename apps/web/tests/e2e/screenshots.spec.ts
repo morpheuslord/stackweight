@@ -71,6 +71,7 @@ const shots: { name: string; path: string; ready: (page: Page) => Promise<void> 
   { name: "deployments", path: `${PROJECT}/deployments`, ready: settled("Not part of the live") },
   { name: "request-flow", path: `${PROJECT}/load`, ready: settled("set off") },
   { name: "load-versions", path: `${PROJECT}/load/versions`, ready: settled("The code did") },
+  { name: "alerts", path: `${PROJECT}/alerts`, ready: settled("What to watch") },
   { name: "agent", path: `${PROJECT}/agent`, ready: settled("Ways to sign in") },
   {
     name: "workspace-overtime",

@@ -2,6 +2,7 @@
 
 import {
   ArrowRightLeft,
+  Bell,
   Boxes,
   Building2,
   ChevronDown,
@@ -97,6 +98,7 @@ export function projectTabs(base: string, pathname: string): Tab[] {
       label: "History",
       active: at("scans") || at("compare") || at("branches") || at("resource"),
     },
+    { href: `${base}/alerts`, label: "Alerts", active: at("alerts") },
     { href: `${base}/benchmarks`, label: "Benchmarks", active: at("benchmarks") },
     { href: `${base}/coverage`, label: "Coverage", active: at("coverage") },
     { href: `${base}/access`, label: "Access", active: at("access") },
@@ -363,6 +365,7 @@ function useShellCommands(org: string | undefined, projectBase: string | null, a
         ["Load versions", "/load/versions", <ListOrdered key="lv" size={15} />],
         ["Edit the load definition", "/definitions", <FileCode2 key="d" size={15} />],
         ["Connect a repo with the agent", "/agent", <Terminal key="t" size={15} />],
+        ["Alerts", "/alerts", <Bell key="al" size={15} />],
         ["Benchmarks", "/benchmarks", <Gauge key="b" size={15} />],
         ["Coverage and unknowns", "/coverage", <ShieldCheck key="c" size={15} />],
         ["Access and agent keys", "/access", <KeyRound key="a" size={15} />],
