@@ -256,6 +256,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- A region written by its name gets its prices. `location = "West Europe"` in Terraform or Ansible
+  left every price of the resource unknown, and so did `US-CENTRAL1` for a Google Cloud bucket.
 - Every table says how many charges have no price although the rest of their resource has one, and
   `stackweight evaluate` lists them, as `estimate` does. It said that everything had a price.
 - AWS prices in every region. All 36 regions with a public price list were checked against

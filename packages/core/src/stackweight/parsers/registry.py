@@ -50,7 +50,7 @@ from stackweight.models.parsed_stack import (
     StackWarning,
     UnknownRecord,
 )
-from stackweight.models.resource import Resource
+from stackweight.models.resource import Resource, with_region_code
 from stackweight.models.values import AttrValue, JSONValue
 from stackweight.parsers.ansible.parser import AnsibleParser
 from stackweight.parsers.ansible.templating import AFTER_APPLY
@@ -565,7 +565,7 @@ def _merge(
     files: set[str] = set()
     config_tasks = 0
     for part in parts:
-        resources.extend(part.stack.resources)
+        resources.extend(with_region_code(r) for r in part.stack.resources)
         for e in part.stack.edges:
             edges[(e.source, e.target, e.kind.value, e.attribute or "")] = e
         for u in part.stack.unknowns:

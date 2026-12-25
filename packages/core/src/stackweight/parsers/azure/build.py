@@ -28,12 +28,12 @@ from stackweight.parsers.mapped.build import (
     after_apply,
     load_mappings,
 )
+from stackweight.providers import region_code
 
 __all__ = ["build_items", "mappings", "normalised_location"]
 
 _GLOBAL: Final = "global"
 _ID: Final = re.compile(r"^(/subscriptions/|/providers/).*", re.IGNORECASE | re.DOTALL)
-_REGION: Final = re.compile(r"^[A-Za-z][A-Za-z0-9 ]*$")
 
 
 @functools.cache
@@ -44,7 +44,7 @@ def mappings() -> Mappings:
 
 def normalised_location(value: str) -> str:
     """Return the short name of a region: templates may write ``West Europe``."""
-    return value.replace(" ", "").lower() if _REGION.match(value) else value
+    return region_code("azure", value)
 
 
 def build_items(engine: Engine, collected: Collected) -> tuple[Built, set[str]]:

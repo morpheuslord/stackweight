@@ -7,9 +7,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.models.values import AttrValue, Origin
-from stackweight.providers import ProviderName
+from stackweight.providers import ProviderName, region_code
 
-__all__ = ["Placement", "ProviderName", "Resource"]
+__all__ = ["Placement", "ProviderName", "Resource", "with_region_code"]
 
 
 def _not_set() -> AttrValue:
@@ -47,3 +47,17 @@ class Resource(BaseModel):
     derived_from: str | None = None
     source_ref: Origin | None = None
     deployment: str | None = None
+
+
+def with_region_code(resource: Resource) -> Resource:
+    """Return the resource with the short name of its region: ``westeurope`` for ``West Europe``."""
+    region = resource.placement.region
+    if not isinstance(region.value, str):
+        return resource
+    code = region_code(resource.provider, region.value)
+    if code == region.value:
+        return resource
+    placement = resource.placement.model_copy(
+        update={"region": region.model_copy(update={"value": code})}
+    )
+    return resource.model_copy(update={"placement": placement})
