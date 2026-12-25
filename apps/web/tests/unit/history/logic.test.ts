@@ -307,6 +307,7 @@ describe("load on both sides", () => {
     // The server names a group of like parts without an index.
     expect(covers("infra:aws_instance.api", "infra:aws_instance.api[2]")).toBe(true);
     expect(covers("aws_instance.api[*]", "aws_instance.api_b[0]")).toBe(false);
+    expect(covers("aws_instance.api", "aws_instance.api[0]#root_volume")).toBe(false);
     const day = Array.from({ length: 24 }, (_, h) => (h >= 18 && h < 22 ? 1 : 0.4));
     expect(hoursText(day, 1.5)).toBe("over its limit from 18:00 to 22:00");
     expect(hoursText(day, 0.9)).toBe("never over its limit");

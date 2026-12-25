@@ -417,6 +417,40 @@ test("the load gets a new version, and the first one is used again", async ({ pa
   await expect(page.getByText("Was it the code or the load?")).toBeVisible();
   await page.getByRole("button", { name: "Use again: version 1" }).click();
   await expect(page.getByText("Bring back v1").first()).toBeVisible();
+
+  // The price of now is that of the first version again, though it was worked out before v2's.
+  const newest = (await history()).find((r) => r.kind === "scan")?.scan?.total_usd;
+  await expect
+    .poll(
+      async () =>
+        (await apis.viewer.json<{ total_usd: string }>("GET", `/projects/${projectId}/deployments`))
+          .total_usd,
+      { timeout: 60_000 },
+    )
+    .toBe(newest);
+});
+
+test("the load through the day is drawn when the definition says how it goes", async ({ page }) => {
+  const sets = await apis.editor.json<{ id: string }[]>(
+    "GET",
+    `/projects/${projectId}/definition-sets`,
+  );
+  const hours = Array.from({ length: 24 }, (_, h) => (h < 8 ? 0.25 : h < 16 ? 1 : 1.75));
+  await apis.editor.json("PUT", `/definition-sets/${sets[0]?.id ?? ""}`, {
+    data: {
+      source_yaml: `${shopLoad(900_000)}\ntime_profile: [${hours.join(", ")}]\n`,
+      message: "A big day",
+    },
+  });
+  await send(WHOLE, { servers: 4, disk: 200 }, "Four servers for the big day");
+  await signIn(page, "viewer");
+  await page.goto(`${base}/compare?from=main&to=2&tab=load`);
+  await page.getByRole("button", { name: "Swap the two sides" }).click();
+  await expect(page.getByRole("heading", { name: "Through the day" })).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(page.getByText(/over its limit from \d\d:00 to \d\d:00/)).toBeVisible();
+  await expect(page.getByText(/(requests|reads|writes)\/s/).first()).toBeVisible();
 });
 
 test("a resource has one past, whatever its address was", async ({ page }) => {
@@ -484,7 +518,7 @@ test("a viewer sees no control that changes something, and the server refuses it
 }) => {
   await signIn(page, "viewer");
   await page.goto(`${base}/scans`);
-  await expect(row(page, "All four again")).toBeVisible();
+  await expect(row(page, "Four servers for the big day")).toBeVisible();
   await expect(page.getByRole("button", { name: "New scan" })).toHaveCount(0);
   await page.goto(`${base}/branches`);
   await expect(page.getByText("bigger-disk").first()).toBeVisible();

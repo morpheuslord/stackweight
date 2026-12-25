@@ -83,6 +83,14 @@ export function DiagramTab({
         <span>
           <Mark kind="follow" hidden /> Knock-on
         </span>
+        {(["load", "price", "priced"] as const)
+          .filter((k) => change.steps.some((s) => s.kind === k))
+          .map((k) => (
+            <span key={k}>
+              <Mark kind={k} hidden />{" "}
+              {{ load: "Load", price: "Provider price", priced: "First price" }[k]}
+            </span>
+          ))}
         <span>Red costs more, green costs less</span>
       </div>
     </section>

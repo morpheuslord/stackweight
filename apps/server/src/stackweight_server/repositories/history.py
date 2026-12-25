@@ -252,13 +252,15 @@ class HistoryRepository:  # pylint: disable=too-many-public-methods  # one per q
             out.setdefault(event.scan_id, []).append(event)
         return out
 
-    async def last_event(self, scan_id: uuid.UUID) -> HistoryEvent | None:
-        """Return the newest event measured on a scan."""
+    async def last_event(
+        self, scan_id: uuid.UUID, *, until: datetime | None = None
+    ) -> HistoryEvent | None:
+        """Return the newest event measured on a scan, or the newest before ``until``."""
+        query = select(HistoryEvent).where(HistoryEvent.scan_id == scan_id)
+        if until is not None:
+            query = query.where(HistoryEvent.at < until)
         found = await self.session.execute(
-            select(HistoryEvent)
-            .where(HistoryEvent.scan_id == scan_id)
-            .order_by(HistoryEvent.at.desc(), HistoryEvent.id.desc())
-            .limit(1)
+            query.order_by(HistoryEvent.at.desc(), HistoryEvent.id.desc()).limit(1)
         )
         return found.scalar_one_or_none()
 

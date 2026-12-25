@@ -155,7 +155,10 @@ def _renamed_state(state: State, names: Mapping[str, str]) -> State:
         costs={rename(a): v for a, v in state.costs.items()},
         lines={(rename(a), c): v for (a, c), v in state.lines.items()},
         unpriced={rename(a): v for a, v in state.unpriced.items()},
-        limits={(rename(a), limit): v for (a, limit), v in state.limits.items()},
+        limits={
+            (rename(a), limit): v.model_copy(update={"address": rename(a)})
+            for (a, limit), v in state.limits.items()
+        },
     )
 
 

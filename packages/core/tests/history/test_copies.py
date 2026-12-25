@@ -205,6 +205,21 @@ def test_a_deployment_that_goes_had_the_price_it_was_recorded_with(
     assert resize.usd < -100
 
 
+def test_a_limit_is_the_same_one_after_its_folder_got_a_name(
+    evaluator: Evaluator, load: CompiledDefinitions
+) -> None:
+    alone = parse_stack(PHOTO_SHOP / "infra", ParseOptions())
+    whole = parse_stack(PHOTO_SHOP, ParseOptions())
+    stored = evaluator.evaluate(alone, BASELINE, load, with_sweep=False)
+    change = explain(
+        Version(alone, load, BASELINE, evaluator, stored), Version(whole, load, BASELINE, evaluator)
+    )
+    (scene,) = change.scenes
+    assert scene.before.first is not None
+    assert scene.after.first is not None
+    assert scene.before.first.address == scene.after.first.address == "infra:aws_instance.api"
+
+
 def test_several_like_servers_of_one_deployment_are_named_as_people_would(
     evaluator: Evaluator, load: CompiledDefinitions, tmp_path: Path
 ) -> None:

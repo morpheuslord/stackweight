@@ -86,6 +86,18 @@ async def test_the_rows_of_the_history_add_up(repo: Repo) -> None:
     assert Decimal(newest["delta_usd"]) == Decimal("65.7")
 
 
+async def test_a_price_no_row_told_of_is_named_in_the_headline(repo: Repo) -> None:
+    """A scan sent before the pull was worked out carries what the pull did too."""
+    await repo.commit(code(server()))
+    await _pull(repo, t3_micro="0.05")
+    set_prices(repo.app, {**HOURLY, "t3.micro": "0.5"})
+    await repo.commit(code(server(), server("web")))
+    rows = (await repo.get("history"))["rows"]
+    assert [r["kind"] for r in rows] == ["scan", "prices", "scan"]
+    assert "web added" in rows[0]["headline"]
+    assert "api +" in rows[0]["headline"]
+
+
 async def test_the_life_of_a_resource_has_the_prices_that_moved_it(repo: Repo) -> None:
     await repo.commit(code(server()))
     await _pull(repo, t3_small="0.5")  # another size: nothing to say here
