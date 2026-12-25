@@ -78,7 +78,7 @@ export function ProjectHome({ org, slug }: { org: string; slug: string }) {
                 pricesNote={downloadingNote(prices.data)}
               />
             ) : null}
-            <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
               <QueryState
                 query={history}
                 what="scans"
