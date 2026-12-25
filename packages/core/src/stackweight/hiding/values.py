@@ -182,7 +182,7 @@ def hide_secret(value: Any, name: str = "") -> Any:  # noqa: ANN401
     """
     if isinstance(value, str):
         return _secret_text(value)
-    if type(value) is list:
+    if isinstance(value, list):
         return [hide_secret(v, name) for v in value]
     if _is_object(value):
         return {
@@ -203,7 +203,7 @@ def hide_named(value: Any, name: str = "") -> Any:  # noqa: ANN401
         return value if isinstance(value, str) and "{{" in value else hide_secret(value, name)
     if _is_object(value):
         return {k: hide_named(v, k) for k, v in value.items()}
-    if type(value) is list:
+    if isinstance(value, list):
         return [hide_named(v) if isinstance(v, dict | list) else v for v in value]
     return value
 
@@ -280,7 +280,7 @@ class Hider:
             return self.secret(value, name)
         if isinstance(value, str):
             return self.text(value, name)
-        if type(value) is list:
+        if isinstance(value, list):
             return self._list(value, name)
         return self.mapping(value) if _is_object(value) else value
 
