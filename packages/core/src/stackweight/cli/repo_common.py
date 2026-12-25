@@ -139,6 +139,9 @@ def connect(project: Project, *, needed: bool = True) -> Remote | None:
             msg = f"you are not signed in to {project.server}"
             raise RepoError(msg, hint=f"Sign in with stackweight login {project.server}")
         return None
+    if found.known is not None:  # how the server was reached when signing in to it
+        project.ca_bundle = project.ca_bundle or found.known.ca_bundle
+        project.allow_http = project.allow_http or found.known.allow_http
     return Remote.of(project, found.key)
 
 

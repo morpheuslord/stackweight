@@ -61,6 +61,24 @@ def _define() -> Target:
     return define_cmd
 
 
+def _login() -> Target:
+    from stackweight.cli.signin_cmd import login_cmd
+
+    return login_cmd
+
+
+def _logout() -> Target:
+    from stackweight.cli.signin_cmd import logout_cmd
+
+    return logout_cmd
+
+
+def _whoami() -> Target:
+    from stackweight.cli.signin_cmd import whoami_cmd
+
+    return whoami_cmd
+
+
 def _schema() -> Target:
     from stackweight.cli.catalog_cmd import schema_app
 
@@ -112,6 +130,19 @@ COMMANDS: Final[dict[str, tuple[Callable[[], Target], str]]] = {
         _push,
         "Check every deployment and record them as one scan, here and on the server.",
     ),
+    "define": (
+        _define,
+        "Ask what the scan cannot tell, such as how many users there are, and write the load file.",
+    ),
+    "login": (_login, "Sign in to a server, in the browser or with a short code."),
+    "logout": (
+        _logout,
+        "Sign out: the key is removed from this machine and stops working on the server.",
+    ),
+    "whoami": (
+        _whoami,
+        "Show who you are signed in as, and ask the server whether the key still works.",
+    ),
     "parse": (_parse, "Parse a stack into a ParsedStack JSON file."),
     "estimate": (_estimate, "Estimate the monthly cost of a stack from price snapshot files."),
     "evaluate": (
@@ -129,10 +160,6 @@ COMMANDS: Final[dict[str, tuple[Callable[[], Target], str]]] = {
     "access": (
         _access,
         "Show who can reach each resource and what each role may do, from the stack's own rules.",
-    ),
-    "define": (
-        _define,
-        "Ask what the scan cannot tell, such as how many users there are, and write the load file.",
     ),
     "schema": (_schema, "Work with the published ParsedStack and definition file schemas."),
     "catalog": (_catalog, "Check and report on the cost catalog."),
