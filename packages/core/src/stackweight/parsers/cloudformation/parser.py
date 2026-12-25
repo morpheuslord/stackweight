@@ -26,6 +26,7 @@ from stackweight.parsers.cloudformation.stacks import (
     Deployment,
     Group,
     Stack,
+    open_all,
 )
 from stackweight.parsers.mapped.build import Mappings
 
@@ -136,8 +137,7 @@ class CloudFormationParser:
             stack = Stack(group, template, given.deployment(), prefix=prefix)
             if group.add(stack):
                 opened.append(stack)
-        for stack in opened:
-            stack.open()
+        open_all(group, opened)
         _unused(group, opened, options)
         return assemble(group, builder, "cloudformation", self.clock())
 

@@ -1,0 +1,19 @@
+{
+ "version": "48.0.0",
+ "files": {
+  "76fd7b6ea2c5f899b8177afd4044f6b0d2704584a03b0ebb0442d04e02b91661": {
+   "source": {
+    "path": "ProdShop82526E42Reports.nested.template.json",
+    "packaging": "file"
+   },
+   "destinations": {
+    "111122223333-eu-central-1": {
+     "bucketName": "cdk-hnb659fds-assets-111122223333-eu-central-1",
+     "objectKey": "76fd7b6ea2c5f899b8177afd4044f6b0d2704584a03b0ebb0442d04e02b91661.json",
+     "region": "eu-central-1"
+    }
+   }
+  }
+ },
+ "dockerImages": {}
+}

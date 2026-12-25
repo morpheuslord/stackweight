@@ -145,6 +145,10 @@ types:
           enabled: {from: SSESpecification.SSEEnabled, as: bool}
           kms_key_arn: SSESpecification.KMSMasterKeyId
       tags: {tags: Tags}
+    children:
+      - type: aws_dynamodb_contributor_insights
+        when: ContributorInsightsSpecification.Enabled
+        link: table_name
   AWS::DynamoDB::GlobalTable:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-dynamodb-globaltable.html
     type: aws_dynamodb_table
@@ -162,10 +166,16 @@ types:
         from: WriteProvisionedThroughputSettings.WriteCapacityAutoScalingSettings.MinCapacity
         as: number
       table_class: Replicas.0.TableClass
+      # The table's own region is taken out again once the region is known.
       replica: {each: Replicas, object: {region_name: Region}}
       global_secondary_index:
         each: GlobalSecondaryIndexes
         object: {name: IndexName, projection_type: Projection.ProjectionType}
+      point_in_time_recovery:
+        object:
+          enabled:
+            from: Replicas.0.PointInTimeRecoverySpecification.PointInTimeRecoveryEnabled
+            as: bool
       stream_enabled: {hook: stream_enabled, reads: [StreamSpecification]}
   AWS::DAX::Cluster:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-dax-cluster.html
@@ -275,6 +285,10 @@ types:
       engine_version: {from: EngineVersion, as: text}
       storage_type: StorageType
       backup_retention_period: {from: BackupRetentionPeriod, as: number}
+      serverless_v2_scaling_configuration:
+        object:
+          min_capacity: {from: ServerlessV2ScalingConfiguration.MinCapacity, as: number}
+          max_capacity: {from: ServerlessV2ScalingConfiguration.MaxCapacity, as: number}
       db_subnet_group_name: DBSubnetGroupName
       vpc_security_group_ids: VpcSecurityGroupIds
       tags: {tags: Tags}
@@ -483,11 +497,66 @@ types:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cassandra-table.html
     type: aws_keyspaces_table
     name_from: [TableName]
-    attributes: {keyspace_name: KeyspaceName, table_name: TableName}
+    attributes:
+      keyspace_name: KeyspaceName
+      table_name: TableName
+      capacity_specification:
+        object:
+          throughput_mode: {from: BillingMode.Mode, values: {ON_DEMAND: PAY_PER_REQUEST, PROVISIONED: PROVISIONED}}
+          read_capacity_units: {from: BillingMode.ProvisionedThroughput.ReadCapacityUnits, as: number}
+          write_capacity_units: {from: BillingMode.ProvisionedThroughput.WriteCapacityUnits, as: number}
+      point_in_time_recovery:
+        object: {status: {hook: keyspaces_recovery, reads: [PointInTimeRecoveryEnabled]}}
   AWS::DSQL::Cluster:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-dsql-cluster.html
     type: aws_dsql_cluster
     attributes: {tags: {tags: Tags}}
+  AWS::RDS::DBProxyEndpoint:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-rds-dbproxyendpoint.html
+    type: aws_db_proxy_endpoint
+    name_from: [DBProxyEndpointName]
+    attributes:
+      db_proxy_endpoint_name: DBProxyEndpointName
+      db_proxy_name: DBProxyName
+      target_role: TargetRole
+      vpc_subnet_ids: VpcSubnetIds
+    placement: {subnet: [VpcSubnetIds]}
+  AWS::DMS::ReplicationConfig:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-dms-replicationconfig.html
+    type: aws_dms_replication_config
+    name_from: [ReplicationConfigIdentifier]
+    attributes:
+      replication_config_identifier: ReplicationConfigIdentifier
+      replication_type: ReplicationType
+      source_endpoint_arn: SourceEndpointArn
+      target_endpoint_arn: TargetEndpointArn
+      compute_config:
+        object:
+          min_capacity_units: {from: ComputeConfig.MinCapacityUnits, as: number}
+          max_capacity_units: {from: ComputeConfig.MaxCapacityUnits, as: number}
+          multi_az: {from: ComputeConfig.MultiAZ, as: bool}
+  AWS::OpenSearchServerless::VpcEndpoint:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-opensearchserverless-vpcendpoint.html
+    type: aws_opensearchserverless_vpc_endpoint
+    name_from: [Name]
+    attributes:
+      name: Name
+      vpc_id: VpcId
+      subnet_ids: SubnetIds
+    placement: {network: [VpcId], subnet: [SubnetIds]}
+  AWS::Timestream::InfluxDBInstance:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-timestream-influxdbinstance.html
+    type: aws_timestreaminfluxdb_db_instance
+    name_from: [Name]
+    attributes:
+      name: Name
+      db_instance_type: DbInstanceType
+      db_storage_type: DbStorageType
+      deployment_type: DeploymentType
+      allocated_storage: {from: AllocatedStorage, as: number}
+      vpc_subnet_ids: VpcSubnetIds
+    placement: {subnet: [VpcSubnetIds]}
+
 free:
   - AWS::DAX::ParameterGroup
   - AWS::DAX::SubnetGroup
@@ -506,7 +575,6 @@ free:
   - AWS::OpenSearchServerless::LifecyclePolicy
   - AWS::OpenSearchServerless::SecurityConfig
   - AWS::OpenSearchServerless::SecurityPolicy
-  - AWS::OpenSearchServerless::VpcEndpoint
   - AWS::RDS::DBSecurityGroup
   - AWS::RDS::DBSecurityGroupIngress
   - AWS::RDS::EventSubscription

@@ -1,0 +1,7 @@
+{
+  "Parameters": {
+    "AWS::Region": "eu-west-1",
+    "CertificateArn": "arn:aws:acm:eu-west-1:111122223333:certificate/1b2c3d4e-0000-4111-8222-abcdefabcdef",
+    "AlarmEmail": "oncall@example.com"
+  }
+}

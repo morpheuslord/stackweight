@@ -1,0 +1,519 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  A web application in three tiers: a load balancer in public subnets, an Auto Scaling group of
+  application servers in private ones, and Aurora and Valkey in subnets with no way out.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: {default: Network}
+        Parameters: [VpcCidr, NatPerZone]
+      - Label: {default: Servers}
+        Parameters: [InstanceType, MinServers, MaxServers]
+    ParameterLabels:
+      NatPerZone: {default: One NAT gateway in each zone?}
+
+Parameters:
+  Environment:
+    Type: String
+    Default: production
+    AllowedValues: [production, staging]
+  VpcCidr:
+    Type: String
+    Default: 10.60.0.0/16
+    AllowedPattern: ^\d+\.\d+\.\d+\.\d+/\d+$
+  NatPerZone:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+  InstanceType:
+    Type: String
+    Default: m7g.large
+  MinServers:
+    Type: Number
+    Default: 2
+  MaxServers:
+    Type: Number
+    Default: 8
+  ServerImage:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64
+  DatabaseClass:
+    Type: String
+    Default: db.r7g.large
+  AlarmEmail:
+    Type: String
+    Default: ""
+  CertificateArn:
+    Type: String
+
+Mappings:
+  Sizes:
+    production: {Readers: 1, Retention: 14, CacheNodes: 2}
+    staging: {Readers: 0, Retention: 1, CacheNodes: 1}
+
+Conditions:
+  IsProduction: !Equals [!Ref Environment, production]
+  SecondNat: !And
+    - !Condition IsProduction
+    - !Equals [!Ref NatPerZone, "true"]
+  SingleNat: !Not [!Condition SecondNat]
+  HasEmail: !Not [!Equals [!Ref AlarmEmail, ""]]
+
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: !Ref VpcCidr
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - {Key: Name, Value: !Sub "${AWS::StackName}-vpc"}
+        - {Key: environment, Value: !Ref Environment}
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+  InternetGatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  PublicSubnet1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      CidrBlock: !Select [0, !Cidr [!Ref VpcCidr, 6, 12]]
+      MapPublicIpOnLaunch: true
+      Tags: [{Key: tier, Value: public}]
+  PublicSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      CidrBlock: !Select [1, !Cidr [!Ref VpcCidr, 6, 12]]
+      MapPublicIpOnLaunch: true
+      Tags: [{Key: tier, Value: public}]
+  ServerSubnet1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      CidrBlock: !Select [2, !Cidr [!Ref VpcCidr, 6, 12]]
+      Tags: [{Key: tier, Value: servers}]
+  ServerSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      CidrBlock: !Select [3, !Cidr [!Ref VpcCidr, 6, 12]]
+      Tags: [{Key: tier, Value: servers}]
+  DataSubnet1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      CidrBlock: !Select [4, !Cidr [!Ref VpcCidr, 6, 12]]
+      Tags: [{Key: tier, Value: data}]
+  DataSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      CidrBlock: !Select [5, !Cidr [!Ref VpcCidr, 6, 12]]
+      Tags: [{Key: tier, Value: data}]
+
+  NatAddress1:
+    Type: AWS::EC2::EIP
+    DependsOn: InternetGatewayAttachment
+    Properties: {Domain: vpc}
+  NatGateway1:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId: !GetAtt NatAddress1.AllocationId
+      SubnetId: !Ref PublicSubnet1
+  NatAddress2:
+    Type: AWS::EC2::EIP
+    Condition: SecondNat
+    DependsOn: InternetGatewayAttachment
+    Properties: {Domain: vpc}
+  NatGateway2:
+    Type: AWS::EC2::NatGateway
+    Condition: SecondNat
+    Properties:
+      AllocationId: !GetAtt NatAddress2.AllocationId
+      SubnetId: !Ref PublicSubnet2
+  PublicRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  PublicDefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: InternetGatewayAttachment
+    Properties:
+      RouteTableId: !Ref PublicRoutes
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+  PublicRoutesSubnet1:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {RouteTableId: !Ref PublicRoutes, SubnetId: !Ref PublicSubnet1}
+  PublicRoutesSubnet2:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {RouteTableId: !Ref PublicRoutes, SubnetId: !Ref PublicSubnet2}
+  ServerRoutes1:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  ServerDefaultRoute1:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref ServerRoutes1
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGateway1
+  ServerRoutes1Subnet1:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {RouteTableId: !Ref ServerRoutes1, SubnetId: !Ref ServerSubnet1}
+  ServerRoutes2:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  ServerDefaultRoute2:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref ServerRoutes2
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !If [SecondNat, !Ref NatGateway2, !Ref NatGateway1]
+  ServerRoutes2Subnet2:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {RouteTableId: !Ref ServerRoutes2, SubnetId: !Ref ServerSubnet2}
+  StorageEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.s3
+      VpcEndpointType: Gateway
+      RouteTableIds: [!Ref ServerRoutes1, !Ref ServerRoutes2]
+  FlowLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: 14}
+  FlowLogRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: vpc-flow-logs.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: write
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt FlowLogGroup.Arn
+  FlowLog:
+    Type: AWS::EC2::FlowLog
+    Properties:
+      ResourceId: !Ref Vpc
+      ResourceType: VPC
+      TrafficType: REJECT
+      LogGroupName: !Ref FlowLogGroup
+      DeliverLogsPermissionArn: !GetAtt FlowLogRole.Arn
+
+  LoadBalancerGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Web to the load balancer
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIpv6: "::/0"}
+  ServerGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: The load balancer to the servers
+      VpcId: !Ref Vpc
+  ServerGroupFromLoadBalancer:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref ServerGroup
+      IpProtocol: tcp
+      FromPort: 8080
+      ToPort: 8080
+      SourceSecurityGroupId: !Ref LoadBalancerGroup
+  DataGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: The servers to the database and the cache
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref ServerGroup}
+        - {IpProtocol: tcp, FromPort: 6379, ToPort: 6379, SourceSecurityGroupId: !Ref ServerGroup}
+
+  LoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Scheme: internet-facing
+      Subnets: [!Ref PublicSubnet1, !Ref PublicSubnet2]
+      SecurityGroups: [!Ref LoadBalancerGroup]
+      LoadBalancerAttributes:
+        - {Key: idle_timeout.timeout_seconds, Value: "60"}
+        - {Key: access_logs.s3.enabled, Value: "true"}
+        - {Key: access_logs.s3.bucket, Value: !Ref LogsBucket}
+  Servers:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Port: 8080
+      Protocol: HTTP
+      VpcId: !Ref Vpc
+      HealthCheckPath: /health
+      TargetGroupAttributes:
+        - {Key: deregistration_delay.timeout_seconds, Value: "30"}
+  HttpListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Port: 80
+      Protocol: HTTP
+      DefaultActions:
+        - Type: redirect
+          RedirectConfig: {Protocol: HTTPS, Port: "443", StatusCode: HTTP_301}
+  HttpsListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Port: 443
+      Protocol: HTTPS
+      SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
+      Certificates: [{CertificateArn: !Ref CertificateArn}]
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref Servers}]
+  Firewall:
+    Type: AWS::WAFv2::WebACL
+    Condition: IsProduction
+    Properties:
+      Scope: REGIONAL
+      DefaultAction: {Allow: {}}
+      VisibilityConfig: {CloudWatchMetricsEnabled: true, MetricName: web, SampledRequestsEnabled: true}
+      Rules:
+        - Name: common
+          Priority: 1
+          OverrideAction: {None: {}}
+          Statement: {ManagedRuleGroupStatement: {VendorName: AWS, Name: AWSManagedRulesCommonRuleSet}}
+          VisibilityConfig: {CloudWatchMetricsEnabled: true, MetricName: common, SampledRequestsEnabled: true}
+        - Name: rate
+          Priority: 2
+          Action: {Block: {}}
+          Statement: {RateBasedStatement: {Limit: 2000, AggregateKeyType: IP}}
+          VisibilityConfig: {CloudWatchMetricsEnabled: true, MetricName: rate, SampledRequestsEnabled: true}
+  FirewallAssociation:
+    Type: AWS::WAFv2::WebACLAssociation
+    Condition: IsProduction
+    Properties:
+      ResourceArn: !Ref LoadBalancer
+      WebACLArn: !GetAtt Firewall.Arn
+
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: sts:AssumeRole}
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+  ServerPolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: application
+      Roles: [!Ref ServerRole]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: [s3:GetObject, s3:PutObject]
+            Resource: !Sub ${MediaBucket.Arn}/*
+          - Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource: !Ref DatabaseSecret
+  ServerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: {Roles: [!Ref ServerRole]}
+  ServerTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        ImageId: !Ref ServerImage
+        InstanceType: !Ref InstanceType
+        IamInstanceProfile: {Arn: !GetAtt ServerProfile.Arn}
+        SecurityGroupIds: [!Ref ServerGroup]
+        MetadataOptions: {HttpTokens: required}
+        Monitoring: {Enabled: true}
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs: {VolumeSize: 40, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}
+        UserData:
+          Fn::Base64: !Sub |
+            #!/bin/bash
+            dnf install -y amazon-cloudwatch-agent
+            cat > /etc/app.env <<EOF
+            DATABASE=${Database.Endpoint.Address}
+            CACHE=${Cache.PrimaryEndPoint.Address}
+            BUCKET=${MediaBucket}
+            EOF
+            systemctl enable --now app
+            /opt/aws/bin/cfn-signal -e $? --stack ${AWS::StackName} --resource ServerFleet --region ${AWS::Region}
+        TagSpecifications:
+          - ResourceType: instance
+            Tags: [{Key: Name, Value: !Sub "${AWS::StackName}-server"}]
+  ServerFleet:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    CreationPolicy:
+      ResourceSignal: {Count: !Ref MinServers, Timeout: PT10M}
+    UpdatePolicy:
+      AutoScalingRollingUpdate: {MinInstancesInService: 1, MaxBatchSize: 1}
+    Properties:
+      MinSize: !Ref MinServers
+      MaxSize: !Ref MaxServers
+      DesiredCapacity: !Ref MinServers
+      VPCZoneIdentifier: [!Ref ServerSubnet1, !Ref ServerSubnet2]
+      TargetGroupARNs: [!Ref Servers]
+      HealthCheckType: ELB
+      HealthCheckGracePeriod: 120
+      LaunchTemplate:
+        LaunchTemplateId: !Ref ServerTemplate
+        Version: !GetAtt ServerTemplate.LatestVersionNumber
+      Tags:
+        - {Key: role, Value: web, PropagateAtLaunch: true}
+  ServerScaling:
+    Type: AWS::AutoScaling::ScalingPolicy
+    Properties:
+      AutoScalingGroupName: !Ref ServerFleet
+      PolicyType: TargetTrackingScaling
+      TargetTrackingConfiguration:
+        PredefinedMetricSpecification: {PredefinedMetricType: ASGAverageCPUUtilization}
+        TargetValue: 55
+
+  DatabaseSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      GenerateSecretString:
+        SecretStringTemplate: '{"username": "app"}'
+        GenerateStringKey: password
+        PasswordLength: 32
+        ExcludePunctuation: true
+  DatabaseSubnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Subnets with no way out
+      SubnetIds: [!Ref DataSubnet1, !Ref DataSubnet2]
+  Database:
+    Type: AWS::RDS::DBCluster
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: aurora-postgresql
+      EngineVersion: "16.6"
+      DatabaseName: app
+      MasterUsername: !Sub "{{resolve:secretsmanager:${DatabaseSecret}:SecretString:username}}"
+      MasterUserPassword: !Sub "{{resolve:secretsmanager:${DatabaseSecret}:SecretString:password}}"
+      DBSubnetGroupName: !Ref DatabaseSubnets
+      VpcSecurityGroupIds: [!Ref DataGroup]
+      StorageEncrypted: true
+      BackupRetentionPeriod: !FindInMap [Sizes, !Ref Environment, Retention]
+  DatabaseWriter:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      Engine: aurora-postgresql
+      DBClusterIdentifier: !Ref Database
+      DBInstanceClass: !Ref DatabaseClass
+      EnablePerformanceInsights: true
+  DatabaseReader:
+    Type: AWS::RDS::DBInstance
+    Condition: IsProduction
+    Properties:
+      Engine: aurora-postgresql
+      DBClusterIdentifier: !Ref Database
+      DBInstanceClass: !Ref DatabaseClass
+  CacheSubnets:
+    Type: AWS::ElastiCache::SubnetGroup
+    Properties:
+      Description: Subnets with no way out
+      SubnetIds: [!Ref DataSubnet1, !Ref DataSubnet2]
+  Cache:
+    Type: AWS::ElastiCache::ReplicationGroup
+    Properties:
+      ReplicationGroupDescription: Sessions and page fragments
+      Engine: valkey
+      EngineVersion: "8.0"
+      CacheNodeType: cache.m7g.large
+      NumCacheClusters: !FindInMap [Sizes, !Ref Environment, CacheNodes]
+      AutomaticFailoverEnabled: !If [IsProduction, true, false]
+      MultiAZEnabled: !If [IsProduction, true, false]
+      CacheSubnetGroupName: !Ref CacheSubnets
+      SecurityGroupIds: [!Ref DataGroup]
+      TransitEncryptionEnabled: true
+      AtRestEncryptionEnabled: true
+
+  MediaBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      VersioningConfiguration: {Status: Enabled}
+      LifecycleConfiguration:
+        Rules:
+          - Id: old
+            Status: Enabled
+            Transitions: [{StorageClass: STANDARD_IA, TransitionInDays: 60}]
+            NoncurrentVersionExpiration: {NoncurrentDays: 30}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+  LogsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      LifecycleConfiguration:
+        Rules: [{Id: expire, Status: Enabled, ExpirationInDays: 90}]
+
+  Alarms:
+    Type: AWS::SNS::Topic
+  AlarmsByEmail:
+    Type: AWS::SNS::Subscription
+    Condition: HasEmail
+    Properties: {TopicArn: !Ref Alarms, Protocol: email, Endpoint: !Ref AlarmEmail}
+  ErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The servers answer with errors
+      Namespace: AWS/ApplicationELB
+      MetricName: HTTPCode_Target_5XX_Count
+      Dimensions: [{Name: LoadBalancer, Value: !GetAtt LoadBalancer.LoadBalancerFullName}]
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 5
+      Threshold: 25
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alarms]
+  DatabaseAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/RDS
+      MetricName: CPUUtilization
+      Dimensions: [{Name: DBClusterIdentifier, Value: !Ref Database}]
+      Statistic: Average
+      Period: 10
+      EvaluationPeriods: 6
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions: [!Ref Alarms]
+
+Outputs:
+  Url:
+    Description: Where the application answers
+    Value: !Sub https://${LoadBalancer.DNSName}
+  VpcId:
+    Value: !Ref Vpc
+    Export: {Name: !Sub "${AWS::StackName}-VpcId"}

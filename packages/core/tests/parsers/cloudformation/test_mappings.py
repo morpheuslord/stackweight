@@ -15,11 +15,12 @@ from pathlib import Path
 from typing import Any, Final
 
 import pytest
+import yaml
 
 from stackweight.catalog.loader import Catalog
 from stackweight.parsers.cloudformation.hooks import HOOKS
 from stackweight.parsers.cloudformation.mappings import builtin_mappings
-from stackweight.parsers.mapped.build import spec_paths, type_paths
+from stackweight.parsers.mapped.build import snake_case, spec_paths, type_paths
 from stackweight.parsers.mapped.schema import AttrSpec, Cast, Hook, Nested, TypeSpec
 
 EXTRACT = Path(__file__).parents[2] / "fixtures" / "cloudformation" / "schema_names.json"
@@ -184,6 +185,132 @@ def test_canonical_types_are_ones_the_catalog_knows() -> None:
     assert canonical_types() - known_types() - unpriced - set(NOT_IN_TERRAFORM) == set()
 
 
+NO_CLOUDFORMATION_TYPE: Final = {
+    # Made by an action or a schedule, not by a template.
+    *("aws_db_cluster_snapshot", "aws_db_snapshot", "aws_db_snapshot_copy", "aws_fsx_backup"),
+    *("aws_ebs_snapshot", "aws_ebs_snapshot_copy", "aws_ebs_fast_snapshot_restore"),
+    *("aws_rds_export_task", "aws_spot_instance_request", "aws_shield_subscription"),
+    # A setting of another resource in CloudFormation, read there.
+    *("aws_dynamodb_table_replica", "aws_wafv2_web_acl_rule"),
+    *("aws_db_instance_automated_backups_replication", "aws_ses_domain_identity"),
+    "aws_wafv2_web_acl_rule_group_association",
+    # Not among the registry's types.
+    *("aws_cloudhsm_v2_hsm", "aws_glacier_vault", "aws_inspector2_enabler"),
+    *("aws_globalaccelerator_custom_routing_accelerator", "aws_storagegateway_gateway"),
+    *("aws_kms_external_key", "aws_kms_replica_external_key"),
+}
+"""Types a cost model may exist for that no template can declare on its own."""
+
+
 def test_everything_priced_can_come_from_a_template() -> None:
     priced = {m.type for m in Catalog.load_builtin().cost_models() if m.type.startswith("aws_")}
-    assert priced - canonical_types() == set()
+    assert priced - canonical_types() - NO_CLOUDFORMATION_TYPE == set()
+
+
+# What the cost models read
+
+ANYTHING: Final = "*"
+"""Stands for what a hook returns, and for text a rule looks into."""
+
+NEVER_SET: Final = {
+    ("aws_autoscaling_group", "instance_type"): "copied from the launch template",
+    ("aws_autoscaling_group", "operating_system"): "copied from the launch template",
+    ("aws_eks_node_group", "disk_volume_type"): "copied from the launch template",
+    ("aws_db_proxy", "target_vcpu"): "taken from the proxy's targets",
+    ("aws_ecs_service", "on_fargate"): "taken from the cluster and the launch type",
+    ("aws_apprunner_service", "min_size"): "taken from the scaling configuration",
+    ("aws_directory_service_directory", "desired_number_of_domain_controllers"): "always two",
+    ("aws_elasticache_replication_group", "number_cache_clusters"): "an old name in Terraform",
+    ("aws_neptune_cluster", "storage_type"): "read-only in CloudFormation",
+    ("aws_waf_web_acl", "rule"): "an old name in Terraform for rules",
+    ("aws_elasticache_cluster", "replication_group_id"): "members come with the group itself",
+}
+
+
+def _given(attributes: dict[str, AttrSpec], shape: Any) -> dict[str, Any]:
+    """Return the names a mapping gives, nested, from its own words and the schema's."""
+    out: dict[str, Any] = {}
+    for attribute, spec in attributes.items():
+        if isinstance(spec, Nested):
+            out[attribute] = _given(spec.attributes, kind_at(shape, spec.each or "") or shape)
+        elif isinstance(spec, str):
+            out[attribute] = _in_snake_case(kind_at(shape, spec.lstrip("^")))
+        else:
+            out[attribute] = ANYTHING
+    return out
+
+
+def _in_snake_case(shape: Any) -> Any:
+    if isinstance(shape, list):
+        return _in_snake_case(shape[0])
+    if isinstance(shape, dict):
+        return {snake_case(k): _in_snake_case(v) for k, v in shape.items()}
+    return ANYTHING
+
+
+def given_attributes() -> dict[str, dict[str, Any]]:
+    """Return what every canonical type can get from a template, by any CloudFormation type."""
+    out: dict[str, dict[str, Any]] = {}
+    for name in MAPPED:
+        spec, shape = spec_of(name), extract()["types"][name]
+        own = {**_in_snake_case(shape), **_given(spec.attributes, shape)}
+        own |= dict.fromkeys((r.attribute for r in spec.references), ANYTHING)
+        types = {spec.type}
+        if spec.type_choice is not None:
+            types |= {*spec.type_choice.values.values(), spec.type_choice.present or spec.type}
+        for canonical in types:
+            _merge(out.setdefault(canonical, {}), own)
+        for child in spec.children:
+            inner = kind_at(shape, f"{child.each}.*") if child.each else shape
+            names = _given(child.attributes, inner)
+            names |= dict.fromkeys((r.attribute for r in child.references), ANYTHING)
+            if child.link is not None:
+                names[child.link] = ANYTHING
+            _merge(out.setdefault(child.type, {}), names)
+    return out
+
+
+def _merge(into: dict[str, Any], names: dict[str, Any]) -> None:
+    for name, shape in names.items():
+        if isinstance(shape, dict) and isinstance(into.get(name), dict):
+            _merge(into[name], shape)
+        else:
+            into.setdefault(name, shape)
+
+
+def read_paths(data: Path, *, links: bool = False) -> set[tuple[str, str]]:
+    """Return (type, path) of every attribute the AWS cost models read."""
+    out = set()
+    for path in (data / "aws" / "costmodels").rglob("aws_*.yaml"):
+        for found in re.finditer(PATH, path.read_text(encoding="utf-8")):
+            out.add((path.stem, re.sub(r"\[\d+\]", "", found[1])))
+    if links:
+        for link in yaml.safe_load((data / "aws" / "links.yaml").read_text(encoding="utf-8")):
+            for found in re.finditer(PATH, str(link["value"])):
+                out.add((link["target"], re.sub(r"\[\d+\]", "", found[1])))
+            out |= {(link["type"], via) for via in link["via"]}
+            out.discard((link["type"], link["attribute"]))
+    return out
+
+
+PATH: Final = r"attrs\.([a-z_0-9]+(?:\[\d+\])*(?:\.[a-z_0-9]+(?:\[\d+\])*)*)(?![\w(])"
+
+
+def gives(names: Any, path: str) -> bool:
+    for part in path.split("."):
+        if names == ANYTHING:
+            return True
+        if part not in names:
+            return False
+        names = names[part]
+    return True
+
+
+def test_cost_models_read_what_the_mappings_give() -> None:
+    given = given_attributes()
+    missing = {
+        (type_, path)
+        for type_, path in read_paths(DATA)
+        if type_ in given and path != "declared_price" and not gives(given[type_], path)
+    }
+    assert missing - set(NEVER_SET) == set()

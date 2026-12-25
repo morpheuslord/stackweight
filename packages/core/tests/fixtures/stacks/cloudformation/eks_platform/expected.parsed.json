@@ -1,0 +1,2384 @@
+{
+ "created_at": "2026-12-01T00:00:00Z",
+ "edges": [
+  {
+   "attribute": "file_system_id",
+   "from": "cloudformation.cluster.yml:aws_efs_mount_target.SharedFilesTarget",
+   "kind": "reference",
+   "to": "cloudformation.cluster.yml:aws_efs_file_system.SharedFiles"
+  },
+  {
+   "attribute": "security_groups",
+   "from": "cloudformation.cluster.yml:aws_efs_mount_target.SharedFilesTarget",
+   "kind": "reference",
+   "to": "cloudformation.cluster.yml:aws_eks_cluster.Cluster"
+  },
+  {
+   "attribute": "subnet_id",
+   "from": "cloudformation.cluster.yml:aws_efs_mount_target.SharedFilesTarget",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_subnet.PrivateA"
+  },
+  {
+   "attribute": "cluster_name",
+   "from": "cloudformation.cluster.yml:aws_eks_addon.Disks",
+   "kind": "reference",
+   "to": "cloudformation.cluster.yml:aws_eks_cluster.Cluster"
+  },
+  {
+   "attribute": "cluster_name",
+   "from": "cloudformation.cluster.yml:aws_eks_addon.Dns",
+   "kind": "reference",
+   "to": "cloudformation.cluster.yml:aws_eks_cluster.Cluster"
+  },
+  {
+   "attribute": "cluster_name",
+   "from": "cloudformation.cluster.yml:aws_eks_addon.Networking",
+   "kind": "reference",
+   "to": "cloudformation.cluster.yml:aws_eks_cluster.Cluster"
+  },
+  {
+   "attribute": "role_arn",
+   "from": "cloudformation.cluster.yml:aws_eks_cluster.Cluster",
+   "kind": "reference",
+   "to": "cloudformation.cluster.yml:aws_iam_role.ClusterRole"
+  },
+  {
+   "attribute": "encryption_config",
+   "from": "cloudformation.cluster.yml:aws_eks_cluster.Cluster",
+   "kind": "reference",
+   "to": "cloudformation.cluster.yml:aws_kms_key.SecretsKey"
+  },
+  {
+   "attribute": "vpc_config",
+   "from": "cloudformation.cluster.yml:aws_eks_cluster.Cluster",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_subnet.PrivateA"
+  },
+  {
+   "attribute": "vpc_config",
+   "from": "cloudformation.cluster.yml:aws_eks_cluster.Cluster",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_subnet.PrivateB"
+  },
+  {
+   "attribute": "cluster_name",
+   "from": "cloudformation.cluster.yml:aws_eks_fargate_profile.BatchProfile",
+   "kind": "reference",
+   "to": "cloudformation.cluster.yml:aws_eks_cluster.Cluster"
+  },
+  {
+   "attribute": "pod_execution_role_arn",
+   "from": "cloudformation.cluster.yml:aws_eks_fargate_profile.BatchProfile",
+   "kind": "reference",
+   "to": "cloudformation.cluster.yml:aws_iam_role.PodRole"
+  },
+  {
+   "attribute": "cluster_name",
+   "from": "cloudformation.cluster.yml:aws_eks_node_group.AppNodes",
+   "kind": "reference",
+   "to": "cloudformation.cluster.yml:aws_eks_cluster.Cluster"
+  },
+  {
+   "attribute": "node_role_arn",
+   "from": "cloudformation.cluster.yml:aws_eks_node_group.AppNodes",
+   "kind": "reference",
+   "to": "cloudformation.cluster.yml:aws_iam_role.NodeRole"
+  },
+  {
+   "attribute": "launch_template",
+   "from": "cloudformation.cluster.yml:aws_eks_node_group.AppNodes",
+   "kind": "reference",
+   "to": "cloudformation.cluster.yml:aws_launch_template.AppNodeTemplate"
+  },
+  {
+   "attribute": "subnet_ids",
+   "from": "cloudformation.cluster.yml:aws_eks_node_group.AppNodes",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_subnet.PrivateA"
+  },
+  {
+   "attribute": "subnet_ids",
+   "from": "cloudformation.cluster.yml:aws_eks_node_group.AppNodes",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_subnet.PrivateB"
+  },
+  {
+   "attribute": "cluster_name",
+   "from": "cloudformation.cluster.yml:aws_eks_node_group.SystemNodes",
+   "kind": "reference",
+   "to": "cloudformation.cluster.yml:aws_eks_cluster.Cluster"
+  },
+  {
+   "attribute": "node_role_arn",
+   "from": "cloudformation.cluster.yml:aws_eks_node_group.SystemNodes",
+   "kind": "reference",
+   "to": "cloudformation.cluster.yml:aws_iam_role.NodeRole"
+  },
+  {
+   "attribute": "subnet_ids",
+   "from": "cloudformation.cluster.yml:aws_eks_node_group.SystemNodes",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_subnet.PrivateA"
+  },
+  {
+   "attribute": "subnet_ids",
+   "from": "cloudformation.cluster.yml:aws_eks_node_group.SystemNodes",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_subnet.PrivateB"
+  },
+  {
+   "attribute": "url",
+   "from": "cloudformation.cluster.yml:aws_iam_openid_connect_provider.IdentityProvider",
+   "kind": "reference",
+   "to": "cloudformation.cluster.yml:aws_eks_cluster.Cluster"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.network.yml:aws_internet_gateway.Gateway",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_vpc.Vpc"
+  },
+  {
+   "attribute": "allocation_id",
+   "from": "cloudformation.network.yml:aws_nat_gateway.Nat",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_eip.NatAddress"
+  },
+  {
+   "attribute": "subnet_id",
+   "from": "cloudformation.network.yml:aws_nat_gateway.Nat",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_subnet.Public"
+  },
+  {
+   "attribute": "nat_gateway_id",
+   "from": "cloudformation.network.yml:aws_route.PrivateRoute",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_nat_gateway.Nat"
+  },
+  {
+   "attribute": "route_table_id",
+   "from": "cloudformation.network.yml:aws_route.PrivateRoute",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_route_table.PrivateRoutes"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.network.yml:aws_route_table.PrivateRoutes",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_vpc.Vpc"
+  },
+  {
+   "attribute": "route_table_id",
+   "from": "cloudformation.network.yml:aws_route_table_association.PrivateRoutesA",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_route_table.PrivateRoutes"
+  },
+  {
+   "attribute": "subnet_id",
+   "from": "cloudformation.network.yml:aws_route_table_association.PrivateRoutesA",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_subnet.PrivateA"
+  },
+  {
+   "attribute": "route_table_id",
+   "from": "cloudformation.network.yml:aws_route_table_association.PrivateRoutesB",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_route_table.PrivateRoutes"
+  },
+  {
+   "attribute": "subnet_id",
+   "from": "cloudformation.network.yml:aws_route_table_association.PrivateRoutesB",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_subnet.PrivateB"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.network.yml:aws_subnet.PrivateA",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_vpc.Vpc"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.network.yml:aws_subnet.PrivateB",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_vpc.Vpc"
+  },
+  {
+   "attribute": "vpc_id",
+   "from": "cloudformation.network.yml:aws_subnet.Public",
+   "kind": "reference",
+   "to": "cloudformation.network.yml:aws_vpc.Vpc"
+  }
+ ],
+ "frameworks": [
+  "cloudformation"
+ ],
+ "inventory": {
+  "config_tasks": 0,
+  "files_parsed": 2,
+  "files_skipped": 0,
+  "files_total": 2
+ },
+ "resources": [
+  {
+   "address": "cloudformation.cluster.yml:aws_cloudwatch_log_group.ClusterLogs",
+   "attributes": {
+    "name": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 35
+     },
+     "reason": null,
+     "source": "code",
+     "value": "/aws/eks/platform/cluster"
+    },
+    "retention_in_days": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 35
+     },
+     "reason": null,
+     "source": "code",
+     "value": 30
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ClusterLogs",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 35
+   },
+   "type": "aws_cloudwatch_log_group"
+  },
+  {
+   "address": "cloudformation.cluster.yml:aws_ecr_repository.Images",
+   "attributes": {
+    "image_tag_mutability": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 130
+     },
+     "reason": null,
+     "source": "code",
+     "value": "IMMUTABLE"
+    },
+    "name": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 130
+     },
+     "reason": null,
+     "source": "code",
+     "value": "platform/apps"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Images",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 130
+   },
+   "type": "aws_ecr_repository"
+  },
+  {
+   "address": "cloudformation.cluster.yml:aws_efs_file_system.SharedFiles",
+   "attributes": {
+    "encrypted": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 118
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "lifecycle_policy": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 118
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "transition_to_ia": "AFTER_30_DAYS"
+      },
+      {
+       "transition_to_primary_storage_class": "AFTER_1_ACCESS"
+      }
+     ]
+    },
+    "throughput_mode": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 118
+     },
+     "reason": null,
+     "source": "code",
+     "value": "elastic"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "SharedFiles",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 118
+   },
+   "type": "aws_efs_file_system"
+  },
+  {
+   "address": "cloudformation.cluster.yml:aws_efs_mount_target.SharedFilesTarget",
+   "attributes": {
+    "file_system_id": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 124
+     },
+     "reason": "known after apply: cloudformation.cluster.yml:aws_efs_file_system.SharedFiles",
+     "source": "unknown",
+     "value": "${cloudformation.cluster.yml:aws_efs_file_system.SharedFiles.id}"
+    },
+    "security_groups": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 124
+     },
+     "reason": "known after apply: cloudformation.cluster.yml:aws_eks_cluster.Cluster",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.cluster.yml:aws_eks_cluster.Cluster.cluster_security_group_id}"
+     ]
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 124
+     },
+     "reason": "known after apply: cloudformation.network.yml:aws_subnet.PrivateA",
+     "source": "unknown",
+     "value": "${cloudformation.network.yml:aws_subnet.PrivateA.id}"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "SharedFilesTarget",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 15
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.network.yml:aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 124
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.network.yml:aws_subnet.PrivateA"
+    },
+    "zone": {
+     "origin": {
+      "file": "network.yml",
+      "line": 15
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1a"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 124
+   },
+   "type": "aws_efs_mount_target"
+  },
+  {
+   "address": "cloudformation.cluster.yml:aws_eks_addon.Disks",
+   "attributes": {
+    "addon_name": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 115
+     },
+     "reason": null,
+     "source": "code",
+     "value": "aws-ebs-csi-driver"
+    },
+    "cluster_name": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 115
+     },
+     "reason": "known after apply: cloudformation.cluster.yml:aws_eks_cluster.Cluster",
+     "source": "unknown",
+     "value": "${cloudformation.cluster.yml:aws_eks_cluster.Cluster.id}"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Disks",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 115
+   },
+   "type": "aws_eks_addon"
+  },
+  {
+   "address": "cloudformation.cluster.yml:aws_eks_addon.Dns",
+   "attributes": {
+    "addon_name": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 111
+     },
+     "reason": null,
+     "source": "code",
+     "value": "coredns"
+    },
+    "cluster_name": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 111
+     },
+     "reason": "known after apply: cloudformation.cluster.yml:aws_eks_cluster.Cluster",
+     "source": "unknown",
+     "value": "${cloudformation.cluster.yml:aws_eks_cluster.Cluster.id}"
+    },
+    "resolve_conflicts": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 111
+     },
+     "reason": null,
+     "source": "code",
+     "value": "OVERWRITE"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Dns",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 111
+   },
+   "type": "aws_eks_addon"
+  },
+  {
+   "address": "cloudformation.cluster.yml:aws_eks_addon.Networking",
+   "attributes": {
+    "addon_name": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 110
+     },
+     "reason": null,
+     "source": "code",
+     "value": "vpc-cni"
+    },
+    "cluster_name": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 110
+     },
+     "reason": "known after apply: cloudformation.cluster.yml:aws_eks_cluster.Cluster",
+     "source": "unknown",
+     "value": "${cloudformation.cluster.yml:aws_eks_cluster.Cluster.id}"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Networking",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 110
+   },
+   "type": "aws_eks_addon"
+  },
+  {
+   "address": "cloudformation.cluster.yml:aws_eks_cluster.Cluster",
+   "attributes": {
+    "encryption_config": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 38
+     },
+     "reason": "known after apply: cloudformation.cluster.yml:aws_kms_key.SecretsKey",
+     "source": "unknown",
+     "value": [
+      {
+       "provider": [
+        {
+         "key_arn": "${cloudformation.cluster.yml:aws_kms_key.SecretsKey.arn}"
+        }
+       ],
+       "resources": [
+        "secrets"
+       ]
+      }
+     ]
+    },
+    "logging": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 38
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "cluster_logging": [
+        {
+         "enabled_types": [
+          {
+           "type": "api"
+          },
+          {
+           "type": "audit"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "name": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 38
+     },
+     "reason": null,
+     "source": "code",
+     "value": "platform"
+    },
+    "role_arn": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 38
+     },
+     "reason": "known after apply: cloudformation.cluster.yml:aws_iam_role.ClusterRole",
+     "source": "unknown",
+     "value": "${cloudformation.cluster.yml:aws_iam_role.ClusterRole.arn}"
+    },
+    "upgrade_policy": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 38
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "support_type": "STANDARD"
+      }
+     ]
+    },
+    "version": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 38
+     },
+     "reason": null,
+     "source": "default",
+     "value": "1.33"
+    },
+    "vpc_config": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 38
+     },
+     "reason": "known after apply: cloudformation.network.yml:aws_subnet.PrivateA; known after apply: cloudformation.network.yml:aws_subnet.PrivateB",
+     "source": "unknown",
+     "value": [
+      {
+       "endpoint_private_access": true,
+       "endpoint_public_access": false,
+       "subnet_ids": [
+        "${cloudformation.network.yml:aws_subnet.PrivateA.id}",
+        "${cloudformation.network.yml:aws_subnet.PrivateB.id}"
+       ]
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Cluster",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 15
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.network.yml:aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 38
+     },
+     "reason": null,
+     "source": "derived",
+     "value": [
+      "cloudformation.network.yml:aws_subnet.PrivateA",
+      "cloudformation.network.yml:aws_subnet.PrivateB"
+     ]
+    },
+    "zone": {
+     "origin": {
+      "file": "network.yml",
+      "line": 15
+     },
+     "reason": null,
+     "source": "derived",
+     "value": [
+      "eu-north-1a",
+      "eu-north-1b"
+     ]
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 38
+   },
+   "type": "aws_eks_cluster"
+  },
+  {
+   "address": "cloudformation.cluster.yml:aws_eks_fargate_profile.BatchProfile",
+   "attributes": {
+    "cluster_name": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 104
+     },
+     "reason": "known after apply: cloudformation.cluster.yml:aws_eks_cluster.Cluster",
+     "source": "unknown",
+     "value": "${cloudformation.cluster.yml:aws_eks_cluster.Cluster.id}"
+    },
+    "pod_execution_role_arn": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 104
+     },
+     "reason": "known after apply: cloudformation.cluster.yml:aws_iam_role.PodRole",
+     "source": "unknown",
+     "value": "${cloudformation.cluster.yml:aws_iam_role.PodRole.arn}"
+    },
+    "selectors": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 104
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "namespace": "batch"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "BatchProfile",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 104
+   },
+   "type": "aws_eks_fargate_profile"
+  },
+  {
+   "address": "cloudformation.cluster.yml:aws_eks_node_group.AppNodes",
+   "attributes": {
+    "capacity_type": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 87
+     },
+     "reason": null,
+     "source": "code",
+     "value": "SPOT"
+    },
+    "cluster_name": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 87
+     },
+     "reason": "known after apply: cloudformation.cluster.yml:aws_eks_cluster.Cluster",
+     "source": "unknown",
+     "value": "${cloudformation.cluster.yml:aws_eks_cluster.Cluster.id}"
+    },
+    "disk_size": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 78
+     },
+     "reason": null,
+     "source": "derived",
+     "value": 100
+    },
+    "disk_volume_type": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 78
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "gp3"
+    },
+    "instance_types": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 78
+     },
+     "reason": null,
+     "source": "derived",
+     "value": [
+      "m7i.xlarge"
+     ]
+    },
+    "labels": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 87
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "role": "app"
+      }
+     ]
+    },
+    "launch_template": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 87
+     },
+     "reason": "known after apply: cloudformation.cluster.yml:aws_launch_template.AppNodeTemplate",
+     "source": "unknown",
+     "value": [
+      {
+       "id": "${cloudformation.cluster.yml:aws_launch_template.AppNodeTemplate.id}"
+      }
+     ]
+    },
+    "node_role_arn": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 87
+     },
+     "reason": "known after apply: cloudformation.cluster.yml:aws_iam_role.NodeRole",
+     "source": "unknown",
+     "value": "${cloudformation.cluster.yml:aws_iam_role.NodeRole.arn}"
+    },
+    "scaling_config": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 87
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "desired_size": 6,
+       "max_size": 20,
+       "min_size": 3
+      }
+     ]
+    },
+    "subnet_ids": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 87
+     },
+     "reason": "known after apply: cloudformation.network.yml:aws_subnet.PrivateA; known after apply: cloudformation.network.yml:aws_subnet.PrivateB",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.network.yml:aws_subnet.PrivateA.id}",
+      "${cloudformation.network.yml:aws_subnet.PrivateB.id}"
+     ]
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "AppNodes",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 15
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.network.yml:aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 87
+     },
+     "reason": null,
+     "source": "derived",
+     "value": [
+      "cloudformation.network.yml:aws_subnet.PrivateA",
+      "cloudformation.network.yml:aws_subnet.PrivateB"
+     ]
+    },
+    "zone": {
+     "origin": {
+      "file": "network.yml",
+      "line": 15
+     },
+     "reason": null,
+     "source": "derived",
+     "value": [
+      "eu-north-1a",
+      "eu-north-1b"
+     ]
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 87
+   },
+   "type": "aws_eks_node_group"
+  },
+  {
+   "address": "cloudformation.cluster.yml:aws_eks_node_group.SystemNodes",
+   "attributes": {
+    "cluster_name": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 67
+     },
+     "reason": "known after apply: cloudformation.cluster.yml:aws_eks_cluster.Cluster",
+     "source": "unknown",
+     "value": "${cloudformation.cluster.yml:aws_eks_cluster.Cluster.id}"
+    },
+    "disk_size": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 67
+     },
+     "reason": null,
+     "source": "code",
+     "value": 50
+    },
+    "instance_types": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 67
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "t3.large"
+     ]
+    },
+    "labels": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 67
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "role": "system"
+      }
+     ]
+    },
+    "node_role_arn": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 67
+     },
+     "reason": "known after apply: cloudformation.cluster.yml:aws_iam_role.NodeRole",
+     "source": "unknown",
+     "value": "${cloudformation.cluster.yml:aws_iam_role.NodeRole.arn}"
+    },
+    "scaling_config": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 67
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "desired_size": 2,
+       "max_size": 4,
+       "min_size": 2
+      }
+     ]
+    },
+    "subnet_ids": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 67
+     },
+     "reason": "known after apply: cloudformation.network.yml:aws_subnet.PrivateA; known after apply: cloudformation.network.yml:aws_subnet.PrivateB",
+     "source": "unknown",
+     "value": [
+      "${cloudformation.network.yml:aws_subnet.PrivateA.id}",
+      "${cloudformation.network.yml:aws_subnet.PrivateB.id}"
+     ]
+    },
+    "taints": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 67
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "effect": "NO_SCHEDULE",
+       "key": "CriticalAddonsOnly",
+       "value": "true"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "SystemNodes",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 15
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.network.yml:aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 67
+     },
+     "reason": null,
+     "source": "derived",
+     "value": [
+      "cloudformation.network.yml:aws_subnet.PrivateA",
+      "cloudformation.network.yml:aws_subnet.PrivateB"
+     ]
+    },
+    "zone": {
+     "origin": {
+      "file": "network.yml",
+      "line": 15
+     },
+     "reason": null,
+     "source": "derived",
+     "value": [
+      "eu-north-1a",
+      "eu-north-1b"
+     ]
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 67
+   },
+   "type": "aws_eks_node_group"
+  },
+  {
+   "address": "cloudformation.cluster.yml:aws_iam_openid_connect_provider.IdentityProvider",
+   "attributes": {
+    "client_id_list": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 52
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "sts.amazonaws.com"
+     ]
+    },
+    "url": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 52
+     },
+     "reason": "known after apply: cloudformation.cluster.yml:aws_eks_cluster.Cluster",
+     "source": "unknown",
+     "value": "${cloudformation.cluster.yml:aws_eks_cluster.Cluster.open_id_connect_issuer_url}"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "IdentityProvider",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 52
+   },
+   "type": "aws_iam_openid_connect_provider"
+  },
+  {
+   "address": "cloudformation.cluster.yml:aws_iam_role.ClusterRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 28
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"eks.amazonaws.com\"},\"Action\":\"sts:AssumeRole\"}]}"
+    },
+    "managed_policy_arns": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 28
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
+     ]
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "ClusterRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 28
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cloudformation.cluster.yml:aws_iam_role.NodeRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 57
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ec2.amazonaws.com\"},\"Action\":\"sts:AssumeRole\"}]}"
+    },
+    "managed_policy_arns": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 57
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
+      "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy",
+      "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
+     ]
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "NodeRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 57
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cloudformation.cluster.yml:aws_iam_role.PodRole",
+   "attributes": {
+    "assume_role_policy": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 97
+     },
+     "reason": null,
+     "source": "code",
+     "value": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"eks-fargate-pods.amazonaws.com\"},\"Action\":\"sts:AssumeRole\"}]}"
+    },
+    "managed_policy_arns": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 97
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      "arn:aws:iam::aws:policy/AmazonEKSFargatePodExecutionRolePolicy"
+     ]
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "PodRole",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 97
+   },
+   "type": "aws_iam_role"
+  },
+  {
+   "address": "cloudformation.cluster.yml:aws_kms_key.SecretsKey",
+   "attributes": {
+    "enable_key_rotation": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 17
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    },
+    "key_policy": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 17
+     },
+     "reason": "known after apply: the account id",
+     "source": "unknown",
+     "value": [
+      {
+       "statement": [
+        {
+         "action": "kms:*",
+         "effect": "Allow",
+         "principal": [
+          {
+           "aws": "arn:aws:iam::${aws.account_id}:root"
+          }
+         ],
+         "resource": "*"
+        }
+       ],
+       "version": "2012-10-17"
+      }
+     ]
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "SecretsKey",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 17
+   },
+   "type": "aws_kms_key"
+  },
+  {
+   "address": "cloudformation.cluster.yml:aws_launch_template.AppNodeTemplate",
+   "attributes": {
+    "block_device_mappings": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 78
+     },
+     "reason": null,
+     "source": "code",
+     "value": [
+      {
+       "device_name": "/dev/xvda",
+       "ebs": [
+        {
+         "iops": 4000,
+         "throughput": 250,
+         "volume_size": 100,
+         "volume_type": "gp3"
+        }
+       ]
+      }
+     ]
+    },
+    "instance_type": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 78
+     },
+     "reason": null,
+     "source": "code",
+     "value": "m7i.xlarge"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "AppNodeTemplate",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 78
+   },
+   "type": "aws_launch_template"
+  },
+  {
+   "address": "cloudformation.cluster.yml:aws_prometheus_workspace.Metrics",
+   "attributes": {
+    "alias": {
+     "origin": {
+      "file": "cluster.yml",
+      "line": 133
+     },
+     "reason": null,
+     "source": "code",
+     "value": "platform"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Metrics",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "cluster.yml",
+    "line": 133
+   },
+   "type": "aws_prometheus_workspace"
+  },
+  {
+   "address": "cloudformation.network.yml:aws_eip.NatAddress",
+   "attributes": {
+    "domain": {
+     "origin": {
+      "file": "network.yml",
+      "line": 21
+     },
+     "reason": null,
+     "source": "code",
+     "value": "vpc"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "NatAddress",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "network.yml",
+    "line": 21
+   },
+   "type": "aws_eip"
+  },
+  {
+   "address": "cloudformation.network.yml:aws_internet_gateway.Gateway",
+   "attributes": {
+    "vpc_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 8
+     },
+     "reason": "known after apply: cloudformation.network.yml:aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.network.yml:aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Gateway",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 8
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.network.yml:aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "network.yml",
+    "line": 8
+   },
+   "type": "aws_internet_gateway"
+  },
+  {
+   "address": "cloudformation.network.yml:aws_nat_gateway.Nat",
+   "attributes": {
+    "allocation_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 22
+     },
+     "reason": "known after apply: cloudformation.network.yml:aws_eip.NatAddress",
+     "source": "unknown",
+     "value": "${cloudformation.network.yml:aws_eip.NatAddress.allocation_id}"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 22
+     },
+     "reason": "known after apply: cloudformation.network.yml:aws_subnet.Public",
+     "source": "unknown",
+     "value": "${cloudformation.network.yml:aws_subnet.Public.id}"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Nat",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 12
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.network.yml:aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 22
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.network.yml:aws_subnet.Public"
+    },
+    "zone": {
+     "origin": {
+      "file": "network.yml",
+      "line": 12
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1a"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "network.yml",
+    "line": 22
+   },
+   "type": "aws_nat_gateway"
+  },
+  {
+   "address": "cloudformation.network.yml:aws_route.PrivateRoute",
+   "attributes": {
+    "destination_cidr_block": {
+     "origin": {
+      "file": "network.yml",
+      "line": 26
+     },
+     "reason": null,
+     "source": "code",
+     "value": "0.0.0.0/0"
+    },
+    "nat_gateway_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 26
+     },
+     "reason": "known after apply: cloudformation.network.yml:aws_nat_gateway.Nat",
+     "source": "unknown",
+     "value": "${cloudformation.network.yml:aws_nat_gateway.Nat.id}"
+    },
+    "route_table_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 26
+     },
+     "reason": "known after apply: cloudformation.network.yml:aws_route_table.PrivateRoutes",
+     "source": "unknown",
+     "value": "${cloudformation.network.yml:aws_route_table.PrivateRoutes.id}"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "PrivateRoute",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "network.yml",
+    "line": 26
+   },
+   "type": "aws_route"
+  },
+  {
+   "address": "cloudformation.network.yml:aws_route_table.PrivateRoutes",
+   "attributes": {
+    "vpc_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 25
+     },
+     "reason": "known after apply: cloudformation.network.yml:aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.network.yml:aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "PrivateRoutes",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 25
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.network.yml:aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "network.yml",
+    "line": 25
+   },
+   "type": "aws_route_table"
+  },
+  {
+   "address": "cloudformation.network.yml:aws_route_table_association.PrivateRoutesA",
+   "attributes": {
+    "route_table_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 29
+     },
+     "reason": "known after apply: cloudformation.network.yml:aws_route_table.PrivateRoutes",
+     "source": "unknown",
+     "value": "${cloudformation.network.yml:aws_route_table.PrivateRoutes.id}"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 29
+     },
+     "reason": "known after apply: cloudformation.network.yml:aws_subnet.PrivateA",
+     "source": "unknown",
+     "value": "${cloudformation.network.yml:aws_subnet.PrivateA.id}"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "PrivateRoutesA",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 15
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.network.yml:aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 29
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.network.yml:aws_subnet.PrivateA"
+    },
+    "zone": {
+     "origin": {
+      "file": "network.yml",
+      "line": 15
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1a"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "network.yml",
+    "line": 29
+   },
+   "type": "aws_route_table_association"
+  },
+  {
+   "address": "cloudformation.network.yml:aws_route_table_association.PrivateRoutesB",
+   "attributes": {
+    "route_table_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 32
+     },
+     "reason": "known after apply: cloudformation.network.yml:aws_route_table.PrivateRoutes",
+     "source": "unknown",
+     "value": "${cloudformation.network.yml:aws_route_table.PrivateRoutes.id}"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 32
+     },
+     "reason": "known after apply: cloudformation.network.yml:aws_subnet.PrivateB",
+     "source": "unknown",
+     "value": "${cloudformation.network.yml:aws_subnet.PrivateB.id}"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "PrivateRoutesB",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 18
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.network.yml:aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 32
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.network.yml:aws_subnet.PrivateB"
+    },
+    "zone": {
+     "origin": {
+      "file": "network.yml",
+      "line": 18
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1b"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "network.yml",
+    "line": 32
+   },
+   "type": "aws_route_table_association"
+  },
+  {
+   "address": "cloudformation.network.yml:aws_subnet.PrivateA",
+   "attributes": {
+    "availability_zone": {
+     "origin": {
+      "file": "network.yml",
+      "line": 15
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-north-1a"
+    },
+    "cidr_block": {
+     "origin": {
+      "file": "network.yml",
+      "line": 15
+     },
+     "reason": null,
+     "source": "code",
+     "value": "10.8.64.0/18"
+    },
+    "vpc_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 15
+     },
+     "reason": "known after apply: cloudformation.network.yml:aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.network.yml:aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "PrivateA",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 15
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.network.yml:aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": {
+      "file": "network.yml",
+      "line": 15
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-north-1a"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "network.yml",
+    "line": 15
+   },
+   "type": "aws_subnet"
+  },
+  {
+   "address": "cloudformation.network.yml:aws_subnet.PrivateB",
+   "attributes": {
+    "availability_zone": {
+     "origin": {
+      "file": "network.yml",
+      "line": 18
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-north-1b"
+    },
+    "cidr_block": {
+     "origin": {
+      "file": "network.yml",
+      "line": 18
+     },
+     "reason": null,
+     "source": "code",
+     "value": "10.8.128.0/18"
+    },
+    "vpc_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 18
+     },
+     "reason": "known after apply: cloudformation.network.yml:aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.network.yml:aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "PrivateB",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 18
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.network.yml:aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": {
+      "file": "network.yml",
+      "line": 18
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-north-1b"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "network.yml",
+    "line": 18
+   },
+   "type": "aws_subnet"
+  },
+  {
+   "address": "cloudformation.network.yml:aws_subnet.Public",
+   "attributes": {
+    "availability_zone": {
+     "origin": {
+      "file": "network.yml",
+      "line": 12
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-north-1a"
+    },
+    "cidr_block": {
+     "origin": {
+      "file": "network.yml",
+      "line": 12
+     },
+     "reason": null,
+     "source": "code",
+     "value": "10.8.0.0/24"
+    },
+    "vpc_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 12
+     },
+     "reason": "known after apply: cloudformation.network.yml:aws_vpc.Vpc",
+     "source": "unknown",
+     "value": "${cloudformation.network.yml:aws_vpc.Vpc.id}"
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Public",
+   "placement": {
+    "network_id": {
+     "origin": {
+      "file": "network.yml",
+      "line": 12
+     },
+     "reason": null,
+     "source": "derived",
+     "value": "cloudformation.network.yml:aws_vpc.Vpc"
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": {
+      "file": "network.yml",
+      "line": 12
+     },
+     "reason": null,
+     "source": "code",
+     "value": "eu-north-1a"
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "network.yml",
+    "line": 12
+   },
+   "type": "aws_subnet"
+  },
+  {
+   "address": "cloudformation.network.yml:aws_vpc.Vpc",
+   "attributes": {
+    "cidr_block": {
+     "origin": {
+      "file": "network.yml",
+      "line": 7
+     },
+     "reason": null,
+     "source": "code",
+     "value": "10.8.0.0/16"
+    },
+    "enable_dns_hostnames": {
+     "origin": {
+      "file": "network.yml",
+      "line": 7
+     },
+     "reason": null,
+     "source": "code",
+     "value": true
+    }
+   },
+   "conditional": false,
+   "derived_from": null,
+   "mode": "managed",
+   "name": "Vpc",
+   "placement": {
+    "network_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "region": {
+     "origin": null,
+     "reason": null,
+     "source": "derived",
+     "value": "eu-north-1"
+    },
+    "subnet_id": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    },
+    "zone": {
+     "origin": null,
+     "reason": "not set",
+     "source": "unknown",
+     "value": null
+    }
+   },
+   "provider": "aws",
+   "source_ref": {
+    "file": "network.yml",
+    "line": 7
+   },
+   "type": "aws_vpc"
+  }
+ ],
+ "schema_version": "1.1",
+ "stack_kind": "cloudformation",
+ "tool_version": "test",
+ "unknowns": [],
+ "warnings": []
+}

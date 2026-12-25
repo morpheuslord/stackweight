@@ -28,7 +28,7 @@ from stackweight.parsers.cloudformation.assemble import assemble, new_builder
 from stackweight.parsers.cloudformation.files import StackFiles
 from stackweight.parsers.cloudformation.mappings import as_mapping, builtin_mappings
 from stackweight.parsers.cloudformation.parser import Given, given_values
-from stackweight.parsers.cloudformation.stacks import Group, Stack
+from stackweight.parsers.cloudformation.stacks import Group, Stack, open_all
 from stackweight.parsers.mapped.build import Mappings
 
 __all__ = ["SYNTH_HELP", "CdkParser"]
@@ -106,8 +106,7 @@ class CdkParser:
                 stack = _open(group, artifact, prefix, options)
                 if stack is not None and group.add(stack):
                     opened.append(stack)
-        for stack in opened:
-            stack.open()
+        open_all(group, opened)
         return assemble(group, builder, "cdk", self.clock())
 
 

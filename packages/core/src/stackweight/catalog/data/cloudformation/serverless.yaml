@@ -287,6 +287,19 @@ types:
     type: aws_cognito_identity_pool
     name_from: [IdentityPoolName]
     attributes: {identity_pool_name: IdentityPoolName}
+  AWS::BedrockAgentCore::Runtime:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-bedrockagentcore-runtime.html
+    type: aws_bedrockagentcore_agent_runtime
+    name_from: [AgentRuntimeName]
+    attributes:
+      agent_runtime_name: AgentRuntimeName
+      role_arn: RoleArn
+  AWS::EventSchemas::Discoverer:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-eventschemas-discoverer.html
+    type: aws_schemas_discoverer
+    attributes:
+      source_arn: SourceArn
+
 free:
   - AWS::ApiGateway::Account
   - AWS::ApiGateway::ApiKey
@@ -332,7 +345,6 @@ free:
   - AWS::Cognito::UserPoolUserToGroupAttachment
   - AWS::Events::Connection
   - AWS::Events::EventBusPolicy
-  - AWS::EventSchemas::Discoverer
   - AWS::EventSchemas::Registry
   - AWS::EventSchemas::RegistryPolicy
   - AWS::EventSchemas::Schema

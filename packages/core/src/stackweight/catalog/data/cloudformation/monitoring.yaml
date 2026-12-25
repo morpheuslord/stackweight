@@ -14,6 +14,10 @@ types:
       log_group_class: LogGroupClass
       kms_key_id: KmsKeyId
       tags: {tags: Tags}
+    children:
+      - type: aws_cloudwatch_log_data_protection_policy
+        when: DataProtectionPolicy
+        link: log_group_name
   AWS::Logs::LogStream:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-logs-logstream.html
     type: aws_cloudwatch_log_stream
@@ -88,6 +92,8 @@ types:
           read_write_type: ReadWriteType
           include_management_events: {from: IncludeManagementEvents, as: bool}
           data_resource: {each: DataResources, object: {type: Type, values: Values}}
+      advanced_event_selector: {each: AdvancedEventSelectors, object: {name: Name}}
+      insight_selector: {each: InsightSelectors, object: {insight_type: InsightType}}
       tags: {tags: Tags}
   AWS::Config::ConfigurationRecorder:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-config-configurationrecorder.html
@@ -125,6 +131,66 @@ types:
   AWS::XRay::SamplingRule:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-xray-samplingrule.html
     type: aws_xray_sampling_rule
+  AWS::CloudTrail::EventDataStore:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cloudtrail-eventdatastore.html
+    type: aws_cloudtrail_event_data_store
+    name_from: [Name]
+    attributes:
+      name: Name
+      billing_mode: BillingMode
+      retention_period: {from: RetentionPeriod, as: number}
+  AWS::CloudWatch::InsightRule:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cloudwatch-insightrule.html
+    type: aws_cloudwatch_contributor_insight_rule
+    name_from: [RuleName]
+    attributes:
+      rule_name: RuleName
+      rule_state: RuleState
+  AWS::Logs::Delivery:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-logs-delivery.html
+    type: aws_cloudwatch_log_delivery
+    attributes:
+      delivery_source_name: DeliverySourceName
+      delivery_destination_arn: DeliveryDestinationArn
+  AWS::Config::ConformancePack:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-config-conformancepack.html
+    type: aws_config_conformance_pack
+    name_from: [ConformancePackName]
+    attributes:
+      name: ConformancePackName
+  AWS::Config::OrganizationConformancePack:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-config-organizationconformancepack.html
+    type: aws_config_organization_conformance_pack
+    name_from: [OrganizationConformancePackName]
+    attributes:
+      name: OrganizationConformancePackName
+  AWS::Config::OrganizationConfigRule:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-config-organizationconfigrule.html
+    type: aws_config_organization_managed_rule
+    name_from: [OrganizationConfigRuleName]
+    attributes:
+      name: OrganizationConfigRuleName
+  AWS::APS::Scraper:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-aps-scraper.html
+    type: aws_prometheus_scraper
+    name_from: [Alias]
+    attributes:
+      alias: Alias
+      source: {object: {eks: {object: {cluster_arn: Source.EksConfiguration.ClusterArn, subnet_ids: Source.EksConfiguration.SubnetIds}}}}
+      destination: {object: {amp: {object: {workspace_arn: Destination.AmpConfiguration.WorkspaceArn}}}}
+  AWS::SSMIncidents::ResponsePlan:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ssmincidents-responseplan.html
+    type: aws_ssmincidents_response_plan
+    name_from: [Name]
+    attributes:
+      name: Name
+  AWS::XRay::Group:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-xray-group.html
+    type: aws_xray_group
+    name_from: [GroupName]
+    attributes:
+      group_name: GroupName
+
 free:
   - AWS::ApplicationInsights::Application
   - AWS::CDK::Metadata
@@ -153,5 +219,4 @@ free:
   - AWS::Logs::QueryDefinition
   - AWS::Logs::ResourcePolicy
   - AWS::ResourceGroups::Group
-  - AWS::XRay::Group
   - AWS::XRay::ResourcePolicy

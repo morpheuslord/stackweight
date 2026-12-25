@@ -314,3 +314,29 @@ def test_types_without_a_mapping_and_other_providers(tmp_path: Path) -> None:
     new = next(r for r in stack.resources if r.type == "AWS::Brandnew::Thing")
     assert value(new, "size") == 3
     assert "zq9secret" not in stack.model_dump_json()
+
+
+def test_an_import_says_which_region_the_stack_is_in(tmp_path: Path) -> None:
+    files = {
+        "a-app.yaml": """
+            Resources:
+              Group:
+                Type: AWS::EC2::SecurityGroup
+                Properties: {VpcId: !ImportValue net-VpcId}
+        """,
+        "net.yaml": """
+            Resources:
+              Vpc: {Type: AWS::EC2::VPC, Properties: {CidrBlock: 10.0.0.0/16}}
+              Subnet:
+                Type: AWS::EC2::Subnet
+                Properties:
+                  VpcId: !Ref Vpc
+                  CidrBlock: 10.0.0.0/24
+                  AvailabilityZone: sa-east-1a
+            Outputs: {Vpc: {Value: !Ref Vpc, Export: {Name: net-VpcId}}}
+        """,
+        "other.yaml": "Resources: {Queue: {Type: AWS::SQS::Queue}}\n",
+    }
+    found = by_address(parse(tmp_path, files, variables={}))
+    regions = {a.partition(":")[0]: r.placement.region.value for a, r in found.items()}
+    assert regions == {"a-app.yaml": "sa-east-1", "net.yaml": "sa-east-1", "other.yaml": None}

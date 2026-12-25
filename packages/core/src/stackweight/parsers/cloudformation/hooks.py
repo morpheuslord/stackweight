@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Any, Final
 
@@ -31,6 +32,7 @@ https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/device_naming.html."""
 _VERBATIM: Final = frozenset({"Options", "DockerLabels", "DriverOpts", "Labels", "Parameters"})
 """Container settings whose keys the user chose, so their case is kept."""
 _ALWAYS_ON: Final = "DAEMON"
+_SIZE: Final = re.compile(r"(\d*\.?\d+) ?(vcpu|gb)")
 
 
 def _get(properties: Properties, path: str) -> Any:  # noqa: ANN401
@@ -351,6 +353,38 @@ def state_machine_definition(properties: Properties) -> Any:  # noqa: ANN401
     return joined([*pieces, rest])
 
 
+def task_cpu(properties: Properties) -> Any:  # noqa: ANN401
+    """A task's CPU in units, for ``.5 vCPU`` as well as ``512``."""
+    return _in_units(properties.get("Cpu"), "vcpu")
+
+
+def task_memory(properties: Properties) -> Any:  # noqa: ANN401
+    """A task's memory in MiB, for ``1 GB`` as well as ``1024``."""
+    return _in_units(properties.get("Memory"), "gb")
+
+
+def _in_units(value: Any, unit: str) -> Any:  # noqa: ANN401
+    """Read a task size, which may be written with its unit; both units hold 1,024 parts.
+
+    See https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters.html.
+    """
+    if value is None or isinstance(value, Unknown):
+        return value
+    text = str(value).strip()
+    found = _SIZE.fullmatch(text.lower())
+    if found is None or found[2] != unit:
+        return text
+    return str(round(float(found[1]) * 1024))
+
+
+def keyspaces_recovery(properties: Properties) -> Any:  # noqa: ANN401
+    """Point-in-time recovery of a Keyspaces table as the ``ENABLED`` Terraform writes."""
+    enabled = cast_value(properties.get("PointInTimeRecoveryEnabled"), "bool")
+    if enabled is None or isinstance(enabled, Unknown):
+        return enabled
+    return "ENABLED" if enabled else "DISABLED"
+
+
 HOOKS: Final[dict[str, HookFunction]] = {
     "operating_system": operating_system,
     "template_operating_system": template_operating_system,
@@ -373,5 +407,8 @@ HOOKS: Final[dict[str, HookFunction]] = {
     "format_conversion": format_conversion,
     "dynamic_partitioning": dynamic_partitioning,
     "state_machine_definition": state_machine_definition,
+    "task_cpu": task_cpu,
+    "task_memory": task_memory,
+    "keyspaces_recovery": keyspaces_recovery,
 }
 """Every hook the CloudFormation mapping files name."""

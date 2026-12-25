@@ -29,6 +29,7 @@ __all__ = [
     "joined",
     "missing_parameters",
     "no_parameter",
+    "pieces",
     "plain",
     "text_of",
     "unknown",
@@ -114,6 +115,30 @@ def joined(pieces: Iterable[str | Unknown], delimiter: str = "") -> str | Unknow
     if len(text) > MAX_TEXT:
         return unknown(f"text longer than {MAX_TEXT} characters")
     return text if missing is None else Unknown(missing.reasons, text=text)
+
+
+def pieces(value: Unknown, delimiter: str) -> list[str | Unknown] | None:
+    """Split a text whose unknown parts are single ids or names, or return ``None``.
+
+    ``"${a.id},${b.id}"`` was joined from two subnets, so splitting it gives each of them
+    back. Only a comma or a bar is safe: no id, name or ARN holds one, while a parameter's
+    value might, and then the number of pieces is not known.
+    """
+    if (
+        delimiter not in (",", "|")
+        or value.text is None
+        or delimiter not in value.text
+        or not all(r.startswith(AFTER_APPLY) for r in value.reasons)
+    ):
+        return None
+    out: list[str | Unknown] = []
+    for piece in value.text.split(delimiter):
+        if "${" not in piece:
+            out.append(piece)
+            continue
+        own = {r for r in value.reasons if f"${{{r.removeprefix(AFTER_APPLY)}." in piece}
+        out.append(Unknown(frozenset(own) or value.reasons, text=piece))
+    return out
 
 
 def plain(value: Any) -> Any:  # noqa: ANN401

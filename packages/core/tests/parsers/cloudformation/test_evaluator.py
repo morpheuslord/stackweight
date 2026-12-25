@@ -168,3 +168,15 @@ def test_deep_nesting_is_cut_off() -> None:
     found = evaluator().value(deep)
     assert isinstance(found, Unknown)
     assert "levels deep" in found.reason_text()
+
+
+def test_ids_joined_by_a_comma_can_be_split_again() -> None:
+    found = value("!Split [',', !Sub '${Bucket},${A.Arn},c']")
+    assert [getattr(f, "text", f) for f in found] == [
+        "${aws_s3_bucket.Bucket.id}",
+        "${A.Arn}",
+        "c",
+    ]
+    assert found[1].reasons == {"known after apply: A"}
+    whole = value("!Split [':', !GetAtt A.Arn]")
+    assert isinstance(whole, Unknown)

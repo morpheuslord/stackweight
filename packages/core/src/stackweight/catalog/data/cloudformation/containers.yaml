@@ -81,8 +81,8 @@ types:
     name_from: [Family]
     attributes:
       family: Family
-      cpu: {from: Cpu, as: text}
-      memory: {from: Memory, as: text}
+      cpu: {hook: task_cpu, reads: [Cpu]}
+      memory: {hook: task_memory, reads: [Memory]}
       network_mode: NetworkMode
       requires_compatibilities: RequiresCompatibilities
       runtime_platform:
@@ -245,6 +245,24 @@ types:
       type: Type
       platform_capabilities: PlatformCapabilities
       container_properties: {hook: batch_container, reads: [ContainerProperties]}
+  AWS::EKS::Capability:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-eks-capability.html
+    type: aws_eks_capability
+    name_from: [CapabilityName]
+    attributes:
+      capability_name: CapabilityName
+      cluster_name: ClusterName
+      type: Type
+  AWS::ECS::TaskSet:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ecs-taskset.html
+    type: aws_ecs_task_set
+    attributes:
+      service: Service
+      cluster: Cluster
+      task_definition: TaskDefinition
+      launch_type: LaunchType
+      scale: {object: {unit: Scale.Unit, value: {from: Scale.Value, as: number}}}
+
 free:
   - AWS::ECR::PullThroughCacheRule
   - AWS::ECR::RegistryPolicy

@@ -106,6 +106,11 @@ types:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-guardduty-detector.html
     type: aws_guardduty_detector
     attributes: {enable: {from: Enable, as: bool}}
+    children:
+      - type: aws_guardduty_detector_feature
+        each: Features
+        link: detector_id
+        attributes: {name: Name, status: Status}
   AWS::SecurityHub::Hub:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-securityhub-hub.html
     type: aws_securityhub_account
@@ -119,6 +124,7 @@ types:
     name_from: [Name]
     attributes:
       name: Name
+      type: {value: MicrosoftAD}
       edition: Edition
       vpc_settings: {object: {vpc_id: VpcSettings.VpcId, subnet_ids: VpcSettings.SubnetIds}}
     placement: {network: [VpcSettings.VpcId], subnet: [VpcSettings.SubnetIds]}
@@ -128,9 +134,33 @@ types:
     name_from: [Name]
     attributes:
       name: Name
+      type: {value: SimpleAD}
       size: Size
       vpc_settings: {object: {vpc_id: VpcSettings.VpcId, subnet_ids: VpcSettings.SubnetIds}}
     placement: {network: [VpcSettings.VpcId], subnet: [VpcSettings.SubnetIds]}
+  AWS::Detective::Graph:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-detective-graph.html
+    type: aws_detective_graph
+    attributes:
+      tags: {tags: Tags}
+  AWS::FMS::Policy:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-fms-policy.html
+    type: aws_fms_policy
+    name_from: [PolicyName]
+    attributes:
+      name: PolicyName
+      resource_type: ResourceType
+  AWS::SecurityLake::DataLake:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-securitylake-datalake.html
+    type: aws_securitylake_data_lake
+    attributes:
+      meta_store_manager_role_arn: MetaStoreManagerRoleArn
+  AWS::VerifiedPermissions::PolicyStore:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-verifiedpermissions-policystore.html
+    type: aws_verifiedpermissions_policy_store
+    attributes:
+      description: Description
+
 free:
   - AWS::IAM::AccessKey
   - AWS::IAM::GroupPolicy

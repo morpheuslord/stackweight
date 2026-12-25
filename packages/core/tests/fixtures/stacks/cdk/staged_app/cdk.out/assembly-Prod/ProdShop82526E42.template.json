@@ -1,0 +1,581 @@
+{
+ "Resources": {
+  "ShopOrders818A786E": {
+   "Type": "AWS::DynamoDB::GlobalTable",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "Replicas": [
+     {
+      "Region": "eu-central-1",
+      "PointInTimeRecoverySpecification": {
+       "PointInTimeRecoveryEnabled": true
+      }
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/Orders/Resource"
+   }
+  },
+  "ShopHandlerServiceRole8C3DF035": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/Handler/ServiceRole/Resource"
+   }
+  },
+  "ShopHandlerServiceRoleDefaultPolicyA49C794A": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "dynamodb:BatchGetItem",
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:Query",
+        "dynamodb:UpdateItem"
+       ],
+       "Effect": "Allow",
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "ShopOrders818A786E",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Fn::GetAtt": [
+             "ShopOrders818A786E",
+             "Arn"
+            ]
+           },
+           "/index/*"
+          ]
+         ]
+        }
+       ]
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "ShopHandlerServiceRoleDefaultPolicy8C3DF035",
+    "Roles": [
+     {
+      "Ref": "ShopHandlerServiceRole8C3DF035"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/Handler/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "ShopHandler1BB0B971": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111122223333-eu-central-1",
+     "S3Key": "3128389bb1c21bafeaa7b6e627026558f2845a3817f88436925b1ed9f845973e.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "TABLE": {
+       "Ref": "ShopOrders818A786E"
+      }
+     }
+    },
+    "Handler": "index.handler",
+    "MemorySize": 1024,
+    "Role": {
+     "Fn::GetAtt": [
+      "ShopHandlerServiceRole8C3DF035",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs22.x",
+    "Timeout": 10
+   },
+   "DependsOn": [
+    "ShopHandlerServiceRoleDefaultPolicyA49C794A",
+    "ShopHandlerServiceRole8C3DF035"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/Handler/Resource",
+    "aws:asset:path": "../asset.3128389bb1c21bafeaa7b6e627026558f2845a3817f88436925b1ed9f845973e",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "ShopHandlerCurrentVersion6AD3FEB2": {
+   "Type": "AWS::Lambda::Version",
+   "Properties": {
+    "FunctionName": {
+     "Ref": "ShopHandler1BB0B971"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/Handler/CurrentVersion/Resource"
+   }
+  },
+  "ShopHandlerAliasLive72A007DD": {
+   "Type": "AWS::Lambda::Alias",
+   "Properties": {
+    "FunctionName": {
+     "Ref": "ShopHandler1BB0B971"
+    },
+    "FunctionVersion": {
+     "Fn::GetAtt": [
+      "ShopHandlerCurrentVersion6AD3FEB2",
+      "Version"
+     ]
+    },
+    "Name": "live",
+    "ProvisionedConcurrencyConfig": {
+     "ProvisionedConcurrentExecutions": 10
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/Handler/AliasLive/Resource"
+   }
+  },
+  "ShopHandlerLogRetentionFFB40061": {
+   "Type": "Custom::LogRetention",
+   "Properties": {
+    "ServiceToken": {
+     "Fn::GetAtt": [
+      "LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8aFD4BFC8A",
+      "Arn"
+     ]
+    },
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "ShopHandler1BB0B971"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30
+   },
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/Handler/LogRetention/Resource"
+   }
+  },
+  "ShopLogRetentionaae0aa3c5b4d4f87b02d85b201efdd8aServiceRole765EB30D": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole/Resource"
+   }
+  },
+  "LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8aFD4BFC8A": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Handler": "index.handler",
+    "Runtime": "nodejs22.x",
+    "Timeout": 900,
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111122223333-eu-central-1",
+     "S3Key": "8e220124401da6e1a0288a86b48eb316d254cd2a9b9399cfc9a07a2fbc0253e8.zip"
+    },
+    "Role": {
+     "Fn::GetAtt": [
+      "ShopLogRetentionaae0aa3c5b4d4f87b02d85b201efdd8aServiceRole765EB30D",
+      "Arn"
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/Resource"
+   }
+  },
+  "ShopApi9DE9C3B8": {
+   "Type": "AWS::ApiGateway::RestApi",
+   "Properties": {
+    "Name": "orders",
+    "EndpointConfiguration": {
+     "Types": [
+      "REGIONAL"
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/Api/Resource"
+   }
+  },
+  "ShopApiDefaultordersE493B043": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Fn::GetAtt": [
+      "ShopApi9DE9C3B8",
+      "RootResourceId"
+     ]
+    },
+    "PathPart": "orders",
+    "RestApiId": {
+     "Ref": "ShopApi9DE9C3B8"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/Api/Default/orders/Resource"
+   }
+  },
+  "ShopApiDefaultordersGETE0E98201": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "AWS_IAM",
+    "HttpMethod": "GET",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:eu-central-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ShopHandler1BB0B971",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "ShopApiDefaultordersE493B043"
+    },
+    "RestApiId": {
+     "Ref": "ShopApi9DE9C3B8"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/Api/Default/orders/GET/Resource"
+   }
+  },
+  "ShopApiDefaultordersGETApiPermissionGETordersCEB0845E": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ShopHandler1BB0B971",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:eu-central-1:111122223333:",
+       {
+        "Ref": "ShopApi9DE9C3B8"
+       },
+       "/*/GET/orders"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/Api/Default/orders/GET/ApiPermission.GET..orders"
+   }
+  },
+  "ShopApiDefaultordersPOST0650617A": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "AWS_IAM",
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:eu-central-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ShopHandler1BB0B971",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "ShopApiDefaultordersE493B043"
+    },
+    "RestApiId": {
+     "Ref": "ShopApi9DE9C3B8"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/Api/Default/orders/POST/Resource"
+   }
+  },
+  "ShopApiDefaultordersPOSTApiPermissionPOSTordersFE64D737": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ShopHandler1BB0B971",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:eu-central-1:111122223333:",
+       {
+        "Ref": "ShopApi9DE9C3B8"
+       },
+       "/*/POST/orders"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/Api/Default/orders/POST/ApiPermission.POST..orders"
+   }
+  },
+  "ShopApiDeployment70565074": {
+   "Type": "AWS::ApiGateway::Deployment",
+   "Properties": {
+    "Description": "Automatically created by the RestApi construct",
+    "RestApiId": {
+     "Ref": "ShopApi9DE9C3B8"
+    }
+   },
+   "DependsOn": [
+    "ShopApiDefaultordersGETE0E98201",
+    "ShopApiDefaultordersPOST0650617A"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/Api/Deployment/Resource"
+   }
+  },
+  "ShopApiDeploymentStagelive88849AAF": {
+   "Type": "AWS::ApiGateway::Stage",
+   "Properties": {
+    "DeploymentId": {
+     "Ref": "ShopApiDeployment70565074"
+    },
+    "RestApiId": {
+     "Ref": "ShopApi9DE9C3B8"
+    },
+    "StageName": "live",
+    "CacheClusterEnabled": true,
+    "CacheClusterSize": "0.5",
+    "TracingEnabled": true
+   },
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/Api/DeploymentStage.live/Resource"
+   }
+  },
+  "ShopReportsNestedStackReportsNestedStackResourceF7E70A4B": {
+   "Type": "AWS::CloudFormation::Stack",
+   "Properties": {
+    "Parameters": {
+     "referencetoShopOrdersArn": {
+      "Fn::GetAtt": [
+       "ShopOrders818A786E",
+       "Arn"
+      ]
+     }
+    },
+    "TemplateURL": {
+     "Fn::Join": [
+      "",
+      [
+       "https://s3.eu-central-1.",
+       {
+        "Ref": "AWS::URLSuffix"
+       },
+       "/cdk-hnb659fds-assets-111122223333-eu-central-1/76fd7b6ea2c5f899b8177afd4044f6b0d2704584a03b0ebb0442d04e02b91661.json"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/Reports.NestedStack/Reports.NestedStackResource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/zPSM9QzUEwsL9ZNTsnWzclM0qsOLklMztYBCqWWFOdXVydn5mUWl9TqAABK5yz9MAAAAA=="
+   },
+   "Metadata": {
+    "aws:cdk:path": "Prod/Shop/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "Endpoint": {
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "https://",
+      {
+       "Ref": "ShopApi9DE9C3B8"
+      },
+      ".execute-api.eu-central-1.",
+      {
+       "Ref": "AWS::URLSuffix"
+      },
+      "/live/"
+     ]
+    ]
+   }
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

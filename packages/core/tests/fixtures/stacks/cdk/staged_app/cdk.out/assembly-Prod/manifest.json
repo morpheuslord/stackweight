@@ -1,0 +1,24 @@
+{
+ "version": "48.0.0",
+ "artifacts": {
+  "ProdShop82526E42.assets": {
+   "type": "cdk:asset-manifest",
+   "properties": {
+    "file": "ProdShop82526E42.assets.json"
+   }
+  },
+  "ProdShop82526E42": {
+   "type": "aws:cloudformation:stack",
+   "environment": "aws://111122223333/eu-central-1",
+   "properties": {
+    "templateFile": "ProdShop82526E42.template.json",
+    "validateOnSynth": false,
+    "stackName": "Prod-Shop"
+   },
+   "dependencies": [
+    "ProdShop82526E42.assets"
+   ],
+   "displayName": "Prod/Shop"
+  }
+ }
+}

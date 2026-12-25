@@ -112,6 +112,16 @@ types:
         object:
           instance_type: Instances.CoreInstanceGroup.InstanceType
           instance_count: {from: Instances.CoreInstanceGroup.InstanceCount, as: number}
+      master_instance_fleet:
+        object:
+          name: Instances.MasterInstanceFleet.Name
+          target_on_demand_capacity: {from: Instances.MasterInstanceFleet.TargetOnDemandCapacity, as: number}
+          target_spot_capacity: {from: Instances.MasterInstanceFleet.TargetSpotCapacity, as: number}
+      core_instance_fleet:
+        object:
+          name: Instances.CoreInstanceFleet.Name
+          target_on_demand_capacity: {from: Instances.CoreInstanceFleet.TargetOnDemandCapacity, as: number}
+          target_spot_capacity: {from: Instances.CoreInstanceFleet.TargetSpotCapacity, as: number}
       ec2_attributes: {object: {subnet_id: Instances.Ec2SubnetId}}
       tags: {tags: Tags}
     placement: {subnet: [Instances.Ec2SubnetId]}
@@ -200,6 +210,15 @@ types:
       source_endpoint_arn: SourceEndpointArn
       target_endpoint_arn: TargetEndpointArn
       migration_type: MigrationType
+  AWS::OSIS::Pipeline:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-osis-pipeline.html
+    type: aws_osis_pipeline
+    name_from: [PipelineName]
+    attributes:
+      pipeline_name: PipelineName
+      min_units: {from: MinUnits, as: number}
+      max_units: {from: MaxUnits, as: number}
+
 free:
   - AWS::Athena::DataCatalog
   - AWS::DMS::Certificate

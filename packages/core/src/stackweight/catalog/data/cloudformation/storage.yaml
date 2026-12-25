@@ -57,6 +57,44 @@ types:
           block_public_policy: {from: PublicAccessBlockConfiguration.BlockPublicPolicy, as: bool}
           ignore_public_acls: {from: PublicAccessBlockConfiguration.IgnorePublicAcls, as: bool}
           restrict_public_buckets: {from: PublicAccessBlockConfiguration.RestrictPublicBuckets, as: bool}
+      # Features AWS charges for on top of the bucket: Terraform has a type for each.
+      - type: aws_s3_bucket_accelerate_configuration
+        when: AccelerateConfiguration
+        link: bucket
+        attributes: {status: AccelerateConfiguration.AccelerationStatus}
+      - type: aws_s3_bucket_analytics_configuration
+        each: AnalyticsConfigurations
+        link: bucket
+        attributes: {name: Id}
+      - type: aws_s3_bucket_intelligent_tiering_configuration
+        each: IntelligentTieringConfigurations
+        link: bucket
+        attributes: {name: Id, status: Status}
+      - type: aws_s3_bucket_inventory
+        each: InventoryConfigurations
+        link: bucket
+        attributes: {name: Id, schedule: {object: {frequency: ScheduleFrequency}}}
+      - type: aws_s3_bucket_metadata_configuration
+        when: MetadataConfiguration
+        link: bucket
+      - type: aws_s3_bucket_metric
+        each: MetricsConfigurations
+        link: bucket
+        attributes: {name: Id}
+      - type: aws_s3_bucket_replication_configuration
+        when: ReplicationConfiguration
+        link: bucket
+        attributes:
+          rule:
+            each: ReplicationConfiguration.Rules
+            object:
+              id: Id
+              status: Status
+              destination:
+                object:
+                  bucket: Destination.Bucket
+                  storage_class: Destination.StorageClass
+                  replication_time: {object: {status: Destination.ReplicationTime.Status}}
   AWS::S3::BucketPolicy:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-s3-bucketpolicy.html
     type: aws_s3_bucket_policy
@@ -90,6 +128,14 @@ types:
           transition_to_primary_storage_class: TransitionToPrimaryStorageClass
       tags: {tags: FileSystemTags}
     placement: {zone: [AvailabilityZoneName]}
+    children:
+      - type: aws_efs_replication_configuration
+        when: ReplicationConfiguration
+        link: source_file_system_id
+        attributes:
+          destination:
+            each: ReplicationConfiguration.Destinations
+            object: {region: Region, availability_zone_name: AvailabilityZoneName}
   AWS::EFS::MountTarget:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-efs-mounttarget.html
     type: aws_efs_mount_target
@@ -126,6 +172,20 @@ types:
           - OntapConfiguration.ThroughputCapacity
           - OpenZFSConfiguration.ThroughputCapacity
         as: number
+      throughput_capacity_per_ha_pair: {from: OntapConfiguration.ThroughputCapacityPerHAPair, as: number}
+      ha_pairs: {from: OntapConfiguration.HAPairs, as: number}
+      disk_iops_configuration:
+        object:
+          mode:
+            - OntapConfiguration.DiskIopsConfiguration.Mode
+            - OpenZFSConfiguration.DiskIopsConfiguration.Mode
+            - WindowsConfiguration.DiskIopsConfiguration.Mode
+          iops:
+            from:
+              - OntapConfiguration.DiskIopsConfiguration.Iops
+              - OpenZFSConfiguration.DiskIopsConfiguration.Iops
+              - WindowsConfiguration.DiskIopsConfiguration.Iops
+            as: number
       per_unit_storage_throughput: {from: LustreConfiguration.PerUnitStorageThroughput, as: number}
       tags: {tags: Tags}
     placement: {subnet: [SubnetIds]}
@@ -174,6 +234,13 @@ types:
       name: Name
       source_location_arn: SourceLocationArn
       destination_location_arn: DestinationLocationArn
+  AWS::S3Vectors::VectorBucket:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-s3vectors-vectorbucket.html
+    type: aws_s3vectors_vector_bucket
+    name_from: [VectorBucketName]
+    attributes:
+      vector_bucket_name: VectorBucketName
+
 free:
   - AWS::DataSync::Agent
   - AWS::DataSync::LocationEFS

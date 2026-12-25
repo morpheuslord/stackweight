@@ -321,6 +321,60 @@ types:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-vpclattice-servicenetwork.html
     type: aws_vpclattice_service_network
     name_from: [Name]
+  AWS::EC2::NetworkInsightsPath:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-networkinsightspath.html
+    type: aws_ec2_network_insights_path
+    attributes:
+      source: Source
+      destination: Destination
+      protocol: Protocol
+  AWS::EC2::TransitGatewayConnect:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-transitgatewayconnect.html
+    type: aws_ec2_transit_gateway_connect
+    attributes:
+      transport_attachment_id: TransportTransitGatewayAttachmentId
+  AWS::EC2::TransitGatewayPeeringAttachment:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-transitgatewaypeeringattachment.html
+    type: aws_ec2_transit_gateway_peering_attachment
+    attributes:
+      transit_gateway_id: TransitGatewayId
+      peer_transit_gateway_id: PeerTransitGatewayId
+      peer_region: PeerRegion
+  AWS::NetworkManager::CoreNetwork:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-networkmanager-corenetwork.html
+    type: aws_networkmanager_core_network
+    attributes:
+      global_network_id: GlobalNetworkId
+  AWS::NetworkManager::VpcAttachment:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-networkmanager-vpcattachment.html
+    type: aws_networkmanager_vpc_attachment
+    attributes:
+      core_network_id: CoreNetworkId
+      vpc_arn: VpcArn
+      subnet_arns: SubnetArns
+    placement: {network: [VpcArn], subnet: [SubnetArns]}
+  AWS::EC2::VerifiedAccessEndpoint:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-verifiedaccessendpoint.html
+    type: aws_verifiedaccess_endpoint
+    attributes:
+      endpoint_type: EndpointType
+      application_domain: ApplicationDomain
+      verified_access_group_id: VerifiedAccessGroupId
+  AWS::EC2::IPAMPool:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-ipampool.html
+    type: aws_vpc_ipam_pool
+    attributes:
+      address_family: AddressFamily
+      ipam_scope_id: IpamScopeId
+      locale: Locale
+  AWS::EC2::RouteServerEndpoint:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-routeserverendpoint.html
+    type: aws_vpc_route_server_endpoint
+    attributes:
+      route_server_id: RouteServerId
+      subnet_id: SubnetId
+    placement: {subnet: [SubnetId]}
+
 free:
   - AWS::EC2::VPCCidrBlock
   - AWS::EC2::SubnetCidrBlock
@@ -328,11 +382,9 @@ free:
   - AWS::EC2::ClientVpnAuthorizationRule
   - AWS::EC2::ClientVpnRoute
   - AWS::EC2::IPAMAllocation
-  - AWS::EC2::IPAMPool
   - AWS::EC2::IPAMPoolCidr
   - AWS::EC2::IPAMScope
   - AWS::EC2::LocalGatewayRoute
-  - AWS::EC2::NetworkInsightsPath
   - AWS::EC2::NetworkInterfaceAttachment
   - AWS::EC2::NetworkInterfacePermission
   - AWS::EC2::SecurityGroupVpcAssociation

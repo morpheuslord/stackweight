@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Literal, Protocol
@@ -33,6 +34,7 @@ from stackweight.parsers.cloudformation.values import (
     deployed,
     find_unknown,
     no_parameter,
+    pieces,
     plain,
     text_of,
     unknown,
@@ -48,6 +50,7 @@ __all__ = [
     "Group",
     "Parameter",
     "Stack",
+    "open_all",
 ]
 
 REGION: Final = "AWS::Region"
@@ -180,6 +183,15 @@ class Group:
         self.stacks.append(stack)
         return True
 
+    @contextmanager
+    def exports_kept(self) -> Iterator[None]:
+        """Look the exports up once while asking for many of them."""
+        self.complete = True
+        try:
+            yield
+        finally:
+            self.complete, self._exports = False, None
+
     def exported(self, name: str | Unknown, importer: Stack) -> tuple[Stack, str] | None:
         """Return the stack and output that export ``name``.
 
@@ -269,13 +281,33 @@ class Stack:
 
     def open(self) -> None:
         """Unroll loops, expand SAM, find the region and create the nested stacks."""
+        self.read()
+        self.nest()
+
+    def read(self) -> None:
+        """Unroll loops, expand SAM and look for the region in the zones it names."""
         self._transforms()
         self._sections()
         if self.region_value.is_unknown and self.parent is None:
-            found = self._region_of_zones()
-            if found is not None:
-                self._reset(AttrValue(value=found, source=Source.DERIVED))
-                self._sections()
+            self._derive_region(self._region_of_zones())
+
+    def region_of_imports(self) -> None:
+        """Take the region of the stack it imports a value from: exports stay in one region."""
+        if not self.region_value.is_unknown:
+            return
+        for name in _imports(self.resources):
+            found = self.group.exported(self.evaluator.text(name), self)
+            if found is not None and isinstance(found[0].region, str):
+                self._derive_region(found[0].region)
+                return
+
+    def _derive_region(self, region: str | None) -> None:
+        if region is not None:
+            self._reset(AttrValue(value=region, source=Source.DERIVED))
+            self._sections()
+
+    def nest(self) -> None:
+        """Create the stacks it nests and the stack sets it deploys."""
         for name, body in self.resources.items():
             if body.get("Type") in (STACK_TYPE, STACK_SET_TYPE) and self.present(name) is not False:
                 self._nest(name, body)
@@ -651,7 +683,7 @@ class Stack:
 
     def _typed(self, kind: str, value: Any) -> Any:  # noqa: ANN401
         if isinstance(value, Unknown):
-            return value
+            return (pieces(value, ",") if _LIST.match(kind) else None) or value
         if _SSM_VALUE.match(kind):
             return deployed(f"Parameter Store's {value}", f"${{resolve:ssm:{value}}}")
         if _LIST.match(kind):
@@ -732,3 +764,28 @@ def _mentions_type(resources: Mapping[str, Any]) -> bool:
         isinstance(b, Mapping) and str(b.get("Type", "")).startswith("AWS::Serverless::")
         for b in resources.values()
     )
+
+
+def open_all(group: Group, stacks: Sequence[Stack]) -> None:
+    """Open stacks that are deployed side by side and may import each other's exports."""
+    for stack in stacks:
+        stack.read()
+    if any(stack.region_value.is_unknown for stack in stacks):
+        with group.exports_kept():
+            for stack in stacks:
+                stack.region_of_imports()
+    for stack in stacks:
+        stack.nest()
+
+
+def _imports(node: Any) -> Iterator[Any]:  # noqa: ANN401
+    """Yield the argument of every ``Fn::ImportValue`` inside raw template data."""
+    if isinstance(node, Mapping):
+        for key, value in node.items():
+            if key == "Fn::ImportValue":
+                yield value
+            else:
+                yield from _imports(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _imports(value)

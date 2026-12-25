@@ -175,6 +175,65 @@ types:
     type: aws_kendra_index
     name_from: [Name]
     attributes: {name: Name, edition: Edition}
+  AWS::KinesisVideo::Stream:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-kinesisvideo-stream.html
+    type: aws_kinesis_video_stream
+    name_from: [Name]
+    attributes:
+      name: Name
+      data_retention_in_hours: {from: DataRetentionInHours, as: number}
+  AWS::Lightsail::Container:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lightsail-container.html
+    type: aws_lightsail_container_service
+    name_from: [ServiceName]
+    attributes:
+      name: ServiceName
+      power: Power
+      scale: {from: Scale, as: number}
+      is_disabled: {from: IsDisabled, as: bool}
+  AWS::Lightsail::Disk:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lightsail-disk.html
+    type: aws_lightsail_disk
+    name_from: [DiskName]
+    attributes:
+      name: DiskName
+      size_in_gb: {from: SizeInGb, as: number}
+      availability_zone: AvailabilityZone
+    placement: {zone: [AvailabilityZone]}
+  AWS::Lightsail::Instance:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lightsail-instance.html
+    type: aws_lightsail_instance
+    name_from: [InstanceName]
+    attributes:
+      name: InstanceName
+      bundle_id: BundleId
+      blueprint_id: BlueprintId
+      availability_zone: AvailabilityZone
+    placement: {zone: [AvailabilityZone]}
+  AWS::Lightsail::LoadBalancer:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lightsail-loadbalancer.html
+    type: aws_lightsail_lb
+    name_from: [LoadBalancerName]
+    attributes:
+      name: LoadBalancerName
+      instance_port: {from: InstancePort, as: number}
+  AWS::SageMaker::App:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sagemaker-app.html
+    type: aws_sagemaker_app
+    name_from: [AppName]
+    attributes:
+      app_name: AppName
+      app_type: AppType
+      domain_id: DomainId
+      resource_spec: {object: {instance_type: ResourceSpec.InstanceType}}
+  AWS::SageMaker::MlflowTrackingServer:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sagemaker-mlflowtrackingserver.html
+    type: aws_sagemaker_mlflow_tracking_server
+    name_from: [TrackingServerName]
+    attributes:
+      tracking_server_name: TrackingServerName
+      tracking_server_size: TrackingServerSize
+
 free:
   - AWS::Amplify::Branch
   - AWS::Amplify::Domain

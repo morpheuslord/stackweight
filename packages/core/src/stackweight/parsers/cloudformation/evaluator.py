@@ -24,6 +24,7 @@ from stackweight.parsers.cloudformation.values import (
     document_text,
     find_unknown,
     joined,
+    pieces,
     plain,
     text_of,
     unknown,
@@ -193,20 +194,20 @@ class Evaluator:
         if not isinstance(template, str):
             msg = "needs a string"
             raise _MisusedError(msg)
-        pieces: list[str | Unknown] = []
+        parts: list[str | Unknown] = []
         last = 0
         for match in _PLACEHOLDER.finditer(template):
-            pieces.append(template[last : match.start()])
+            parts.append(template[last : match.start()])
             last = match.end()
             name = match[1].strip()
             if name.startswith("!"):
-                pieces.append(f"${{{name[1:]}}}")
+                parts.append(f"${{{name[1:]}}}")
             elif name in own:
-                pieces.append(self.text(own[name]))
+                parts.append(self.text(own[name]))
             else:
-                pieces.append(self._named(name))
-        pieces.append(template[last:])
-        whole = joined(p for p in pieces if p != "")
+                parts.append(self._named(name))
+        parts.append(template[last:])
+        whole = joined(p for p in parts if p != "")
         return self._literal(whole) if isinstance(whole, str) and "{{resolve:" in whole else whole
 
     def _named(self, name: str) -> str | Unknown:
@@ -227,11 +228,11 @@ class Evaluator:
     def _split(self, argument: Any) -> Any:  # noqa: ANN401
         delimiter, source = _pair(argument, "a delimiter and a string")
         mark, text = self.value(delimiter), self.text(source)
-        if isinstance(text, Unknown):
-            return text
         if not isinstance(mark, str) or not mark:
             msg = "needs a delimiter"
             raise _MisusedError(msg)
+        if isinstance(text, Unknown):
+            return pieces(text, mark) or text
         return list(text.split(mark))
 
     def _select(self, argument: Any) -> Any:  # noqa: ANN401

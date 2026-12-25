@@ -343,8 +343,10 @@ class _One:
         return {**others, **self.spec.attributes}
 
     def _child(self, child: ChildSpec, parent: Resource) -> None:
-        if child.when is not None and self._read(child.when, self.root) in (_ABSENT, None, False):
-            return
+        if child.when is not None:
+            wanted = self._read(child.when, self.root)
+            if wanted in (_ABSENT, None, False) or str(wanted).lower() == "false":
+                return
         base = f"{self.prefix}{child.type}.{self.item.key}"
         if parent.address.endswith("]"):
             base += parent.address[parent.address.rindex("[") :]

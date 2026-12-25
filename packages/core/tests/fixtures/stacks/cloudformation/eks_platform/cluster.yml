@@ -1,0 +1,138 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: A Kubernetes platform with system and application nodes, Fargate for batch jobs and shared storage.
+
+Parameters:
+  Version: {Type: String, Default: "1.33"}
+  VpcStack:
+    Type: String
+    Default: network
+    Description: The stack that exports the network
+  AppNodeType: {Type: String, Default: m7i.xlarge}
+  SpotNodes: {Type: String, Default: "yes", AllowedValues: ["yes", "no"]}
+
+Conditions:
+  UseSpot: !Equals [!Ref SpotNodes, "yes"]
+
+Resources:
+  SecretsKey:
+    Type: AWS::KMS::Key
+    Properties:
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"}
+            Action: kms:*
+            Resource: "*"
+  ClusterRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: eks.amazonaws.com}, Action: sts:AssumeRole}]
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonEKSClusterPolicy"]
+  ClusterLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/eks/platform/cluster, RetentionInDays: 30}
+  Cluster:
+    Type: AWS::EKS::Cluster
+    DependsOn: ClusterLogs
+    Properties:
+      Name: platform
+      Version: !Ref Version
+      RoleArn: !GetAtt ClusterRole.Arn
+      ResourcesVpcConfig:
+        SubnetIds: !Split [",", {"Fn::ImportValue": !Sub "${VpcStack}-PrivateSubnets"}]
+        EndpointPrivateAccess: true
+        EndpointPublicAccess: false
+      EncryptionConfig: [{Provider: {KeyArn: !GetAtt SecretsKey.Arn}, Resources: [secrets]}]
+      Logging: {ClusterLogging: {EnabledTypes: [{Type: api}, {Type: audit}]}}
+      UpgradePolicy: {SupportType: STANDARD}
+  IdentityProvider:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: !GetAtt Cluster.OpenIdConnectIssuerUrl
+      ClientIdList: [sts.amazonaws.com]
+  NodeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: sts:AssumeRole}]
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy
+        - arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy
+        - arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly
+  SystemNodes:
+    Type: AWS::EKS::Nodegroup
+    Properties:
+      ClusterName: !Ref Cluster
+      NodeRole: !GetAtt NodeRole.Arn
+      Subnets: !Split [",", {"Fn::ImportValue": !Sub "${VpcStack}-PrivateSubnets"}]
+      InstanceTypes: [t3.large]
+      DiskSize: 50
+      ScalingConfig: {MinSize: 2, DesiredSize: 2, MaxSize: 4}
+      Labels: {role: system}
+      Taints: [{Key: CriticalAddonsOnly, Value: "true", Effect: NO_SCHEDULE}]
+  AppNodeTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        InstanceType: !Ref AppNodeType
+        MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 2}
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs: {VolumeSize: 100, VolumeType: gp3, Throughput: 250, Iops: 4000, Encrypted: true}
+  AppNodes:
+    Type: AWS::EKS::Nodegroup
+    Properties:
+      ClusterName: !Ref Cluster
+      NodeRole: !GetAtt NodeRole.Arn
+      Subnets: !Split [",", {"Fn::ImportValue": !Sub "${VpcStack}-PrivateSubnets"}]
+      CapacityType: !If [UseSpot, SPOT, ON_DEMAND]
+      LaunchTemplate: {Id: !Ref AppNodeTemplate, Version: !GetAtt AppNodeTemplate.DefaultVersionNumber}
+      ScalingConfig: {MinSize: 3, DesiredSize: 6, MaxSize: 20}
+      Labels: {role: app}
+  PodRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: eks-fargate-pods.amazonaws.com}, Action: sts:AssumeRole}]
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/AmazonEKSFargatePodExecutionRolePolicy]
+  BatchProfile:
+    Type: AWS::EKS::FargateProfile
+    Properties:
+      ClusterName: !Ref Cluster
+      PodExecutionRoleArn: !GetAtt PodRole.Arn
+      Selectors: [{Namespace: batch}]
+  Networking: {Type: AWS::EKS::Addon, Properties: {ClusterName: !Ref Cluster, AddonName: vpc-cni}}
+  Dns:
+    Type: AWS::EKS::Addon
+    DependsOn: SystemNodes
+    Properties: {ClusterName: !Ref Cluster, AddonName: coredns, ResolveConflicts: OVERWRITE}
+  Disks:
+    Type: AWS::EKS::Addon
+    Properties: {ClusterName: !Ref Cluster, AddonName: aws-ebs-csi-driver}
+  SharedFiles:
+    Type: AWS::EFS::FileSystem
+    Properties:
+      Encrypted: true
+      ThroughputMode: elastic
+      LifecyclePolicies: [{TransitionToIA: AFTER_30_DAYS}, {TransitionToPrimaryStorageClass: AFTER_1_ACCESS}]
+  SharedFilesTarget:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref SharedFiles
+      SubnetId: !Select [0, !Split [",", {"Fn::ImportValue": !Sub "${VpcStack}-PrivateSubnets"}]]
+      SecurityGroups: [!GetAtt Cluster.ClusterSecurityGroupId]
+  Images:
+    Type: AWS::ECR::Repository
+    Properties: {RepositoryName: platform/apps, ImageTagMutability: IMMUTABLE}
+  Metrics:
+    Type: AWS::APS::Workspace
+    Properties: {Alias: platform}
+
+Outputs:
+  ClusterName: {Value: !Ref Cluster, Export: {Name: !Sub "${AWS::StackName}-Cluster"}}

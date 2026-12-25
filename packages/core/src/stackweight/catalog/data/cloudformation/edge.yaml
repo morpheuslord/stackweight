@@ -101,6 +101,17 @@ types:
       records: ResourceRecords
       alias: {object: {name: AliasTarget.DNSName, zone_id: AliasTarget.HostedZoneId}}
       health_check_id: HealthCheckId
+      set_identifier: SetIdentifier
+      latency_routing_policy: {object: {region: Region}}
+      weighted_routing_policy: {object: {weight: {from: Weight, as: number}}}
+      failover_routing_policy: {object: {type: Failover}}
+      geolocation_routing_policy:
+        object:
+          continent: GeoLocation.ContinentCode
+          country: GeoLocation.CountryCode
+          subdivision: GeoLocation.SubdivisionCode
+      cidr_routing_policy:
+        object: {collection_id: CidrRoutingConfig.CollectionId, location_name: CidrRoutingConfig.LocationName}
     references:
       - {path: HostedZoneName, type: aws_route53_zone, attribute: zone_id}
   AWS::Route53::RecordSetGroup:
@@ -161,7 +172,10 @@ types:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-wafv2-rulegroup.html
     type: aws_wafv2_rule_group
     name_from: [Name]
-    attributes: {name: Name, capacity: {from: Capacity, as: number}}
+    attributes:
+      name: Name
+      capacity: {from: Capacity, as: number}
+      rule: {each: Rules, object: {name: Name, priority: {from: Priority, as: number}}}
   AWS::WAF::WebACL:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-waf-webacl.html
     type: aws_waf_web_acl
@@ -226,6 +240,43 @@ types:
     type: aws_service_discovery_service
     name_from: [Name]
     attributes: {name: Name, namespace_id: [NamespaceId, DnsConfig.NamespaceId]}
+  AWS::CloudFront::MonitoringSubscription:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cloudfront-monitoringsubscription.html
+    type: aws_cloudfront_monitoring_subscription
+    attributes:
+      distribution_id: DistributionId
+      monitoring_subscription:
+        object:
+          realtime_metrics_subscription_config:
+            object:
+              realtime_metrics_subscription_status: >-
+                MonitoringSubscription.RealtimeMetricsSubscriptionConfig.RealtimeMetricsSubscriptionStatus
+  AWS::Route53::TrafficPolicyInstance:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-route53-trafficpolicyinstance.html
+    type: aws_route53_traffic_policy_instance
+    name_from: [Name]
+    attributes:
+      name: Name
+      hosted_zone_id: HostedZoneId
+      traffic_policy_id: TrafficPolicyId
+      ttl: {from: TTL, as: number}
+  AWS::Route53Resolver::FirewallDomainList:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-route53resolver-firewalldomainlist.html
+    type: aws_route53_resolver_firewall_domain_list
+    name_from: [Name]
+    attributes:
+      name: Name
+      domains: Domains
+  AWS::Route53Resolver::FirewallRuleGroupAssociation:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-route53resolver-firewallrulegroupassociation.html
+    type: aws_route53_resolver_firewall_rule_group_association
+    name_from: [Name]
+    attributes:
+      name: Name
+      firewall_rule_group_id: FirewallRuleGroupId
+      vpc_id: VpcId
+    placement: {network: [VpcId]}
+
 free:
   - AWS::ACMPCA::Certificate
   - AWS::ACMPCA::CertificateAuthorityActivation
@@ -242,8 +293,6 @@ free:
   - AWS::Route53::CidrCollection
   - AWS::Route53::DNSSEC
   - AWS::Route53::KeySigningKey
-  - AWS::Route53Resolver::FirewallDomainList
-  - AWS::Route53Resolver::FirewallRuleGroupAssociation
   - AWS::Route53Resolver::ResolverConfig
   - AWS::Route53Resolver::ResolverDNSSECConfig
   - AWS::Route53Resolver::ResolverQueryLoggingConfigAssociation

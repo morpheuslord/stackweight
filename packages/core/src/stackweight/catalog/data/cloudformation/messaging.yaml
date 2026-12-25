@@ -140,6 +140,28 @@ types:
     type: aws_sesv2_configuration_set
     name_from: [Name]
     attributes: {configuration_set_name: Name}
+  AWS::AppFlow::Flow:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-appflow-flow.html
+    type: aws_appflow_flow
+    name_from: [FlowName]
+    attributes:
+      name: FlowName
+  AWS::MSK::VpcConnection:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-msk-vpcconnection.html
+    type: aws_msk_vpc_connection
+    attributes:
+      target_cluster_arn: TargetClusterArn
+      vpc_id: VpcId
+      client_subnets: ClientSubnets
+    placement: {network: [VpcId], subnet: [ClientSubnets]}
+  AWS::SES::DedicatedIpPool:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ses-dedicatedippool.html
+    type: aws_sesv2_dedicated_ip_pool
+    name_from: [PoolName]
+    attributes:
+      pool_name: PoolName
+      scaling_mode: ScalingMode
+
 free:
   - AWS::AmazonMQ::Configuration
   - AWS::AmazonMQ::ConfigurationAssociation
@@ -149,7 +171,6 @@ free:
   - AWS::MSK::BatchScramSecret
   - AWS::MSK::ClusterPolicy
   - AWS::MSK::Configuration
-  - AWS::MSK::VpcConnection
   - AWS::SES::ConfigurationSetEventDestination
   - AWS::SES::ReceiptFilter
   - AWS::SES::ReceiptRule
