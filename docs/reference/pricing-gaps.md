@@ -17,12 +17,48 @@ what to add.
 | AWS Savings Plans rates | Up to 72% off compute | Give the plan's `discount_pct` ([Commitments](../getting-started/estimate.md#commitments)). Reserved Instances are read from the price list |
 | Spot prices on AWS | Up to 90% off | They change all day and are not in the price list. Price the on-demand machine, or give your average |
 | Services sold on a contract (Looker, Apigee on a contract, Media CDN) | The whole service | Add your fee under `services` |
-| Azure services outside the project's snapshot | Not priced until your snapshot holds them | Fetch them: `stackweight prices fetch azure --service "Container Registry" --region eastus --out azure.jsonl.gz` |
+| Azure services outside the project's snapshot | Not priced until your snapshot holds them. The meter names of 32 of these services (MySQL, SQL Managed Instance, Container Apps, Service Bus, Event Grid, VPN Gateway, Firewall and others) follow the pricing pages and were not compared with the price list | Fetch them: `stackweight prices fetch azure --service "Container Registry" --region eastus --out azure.jsonl.gz` |
 | Azure Database for MySQL past standard support | An extra charge per vCore | Microsoft lists no meter for it yet. The estimate names the version and leaves the charge as not priced |
 | Google Cloud SQL, third year of extended support | Twice the extended support rate | The price list carries no separate price for it. The first rate is used |
 | The free `e2-micro` machine and 5 GB of Cloud Storage in three US regions | Under 10 dollars a month | Exclude the resource in a scenario |
 | New-account free tiers of 12 months | Small for a running system | Give what is left as [credits](../getting-started/estimate.md#credits) |
+| AWS charges that calls from outside cause: CloudWatch API requests (0.01 dollars for 1,000), Logs Insights queries (0.005 a GB), custom metrics of agents and Container Insights | A few dollars, more with an outside monitoring tool | Add your figure under `services` |
+| Lambda@Edge | About three times the price of a plain function, and without its free allowance | The function is priced as a plain one. Add the difference under `services` |
+| AWS Capacity Blocks for machine learning | The price is agreed for each block | The on-demand price is shown |
+| Charges a region's price list does not have | One or two lines | They show as not priced. In December 2026 the list of `sa-west-1` lacked 8 of the 50 charges we check, and `ap-southeast-6` one cache size |
+| AWS and Azure regions in China | The whole stack | Their price lists are not public. Every line says so |
+| Datastream from AlloyDB or Spanner | The changes past 100 GiB a month | Google bills them under a name of their own, which is not in the catalog yet. Add it under `services` |
 | Usage nobody described | Any | Write [load definitions](../definitions.md) or a usage file. Every missing figure is listed by name |
+
+## The lines of a bill
+
+The kinds of line on a provider's bill, and where each one is in an estimate.
+
+| Line on the bill | In the estimate |
+| --- | --- |
+| Machine, container, function, database and cache hours | Yes |
+| Reserved Instances, savings plans, committed use | Yes, from your [commitments](../getting-started/estimate.md#commitments), with the part nobody uses |
+| Sustained use discount (Google Cloud) | Yes, by itself |
+| Disks, IOPS, throughput, snapshots, backups | Yes. Growing data is billed on the month's average |
+| Data out to the internet | Yes, by tier for the whole account |
+| Data between zones and between regions | Yes, from the request flow |
+| VPN, Transit Gateway and Direct Connect | The hours: yes. Transit Gateway data: when a usage figure gives it. Data out over Direct Connect: no |
+| NAT gateway hours and data | Yes |
+| Public IPv4 addresses | Yes, in use or idle |
+| Load balancer hours and capacity units | Yes, hour by hour |
+| API, storage, queue and key requests | Yes, from the request flow or a usage file |
+| Log ingestion and storage, flow logs | Yes |
+| Metrics, alarms, detailed monitoring | Those the code declares. Custom metrics and API calls of monitoring tools: no |
+| Extended support for old versions | Yes, from its date |
+| Windows, SQL Server, RHEL and SUSE licences | Yes, when the code or the image says so |
+| Always-free allowances | Yes, once for the account |
+| Credits | Yes, the amount you give |
+| Enterprise discounts | Yes, the percentage you give |
+| Support plan | No. Add it under `services` |
+| Marketplace software | No. Add it under `services` |
+| Domain names | The hosting of the zone: yes. The registration: no |
+| Refunds | No |
+| Tax | No. The estimate is before tax |
 
 ## Charges people miss
 
@@ -45,6 +81,22 @@ estimate, as a line of its own or on the resource that causes it.
 | Route 53 Profiles, firewall endpoints, VPC encryption controls | From 0.15 to 0.75 dollars an hour: 110 to 550 dollars a month for one line of code |
 | Dedicated hosts | The whole machine is billed, whatever runs on it |
 | Minimum storage times | 30 to 365 days for the colder storage classes. Give the early deleted figure of the bucket or account for what is deleted sooner |
+
+## Published bills
+
+The tests build bills again that people published with their usage: a NAT gateway that moved 20 TB
+in a day, a public bucket, a serverless API, a February of a company with reserved machines, an Azure
+site, a Firebase loop and three BigQuery queries. Of 17 amounts, 14 come within 1%. The other three:
+
+| Amount | Billed | Estimate | Why |
+| --- | ---: | ---: | --- |
+| [Public S3 bucket, June 2020](https://chrisshort.net/the-aws-bill-heard-around-the-world) | $2,657.68 | $2,465.07 | The page gives the traffic only as more than 30.6 TB, and the bill has other small charges |
+| [Eight CloudWatch alarms, November 2016](https://alestic.com/2016/12/aws-invoice-example/) | $0.73 | $0.00 | The first ten alarms are free today |
+| [Pwned Passwords on Azure](https://www.troyhunt.com/serverless-to-the-max-doing-big-things-for-small-dollars-with-cloudflare-workers-and-azure-functions/) | $0.62 | $0.60 | Reads cost 9% less now |
+
+Most published bills cannot be compared, because they name an amount without the usage behind it, or
+were paid at private prices. Few authors publish whole invoices, so these checks cover single
+charges and not every line of a large account.
 
 ## Changes that have a date
 
@@ -93,6 +145,14 @@ compare with an earlier estimate, these can move it:
 - **AWS WAF** web ACLs were free, **Valkey** caches cost a fifth of their price, and io2 volumes,
   Route 53 zones and SQL Server and Oracle databases used the wrong rate.
 - **Extended support** for RDS was never charged, and EKS paid 0.50 instead of 0.60 dollars an hour.
+- **AWS regions.** Load balancers had no price in 14 of the newer regions, secrets none in Singapore,
+  and GPU machines with RHEL, SUSE or Ubuntu Pro took the price of a Capacity Block, about 97% too
+  low. GovCloud got free allowances it does not have.
+- **Reserved Instances** were never found in a fetched AWS price list, and neither were the
+  reservations of Azure's PostgreSQL and SQL databases, so those commitments saved nothing.
+- **Azure Cache for Redis** Standard and Premium cost half of their price: one node of the pair.
+- **Growing data** was billed for all of the month's growth instead of its average.
+- **Detailed monitoring** of Auto Scaling groups was left out: 2.10 dollars a month for each machine.
 
 ## Worked check: the realistic shop stack
 
@@ -106,8 +166,9 @@ $ uv run stackweight evaluate packages/core/tests/fixtures/stacks/terraform/aws_
 ```
 
 The hand check recomputes each quantity from the definitions (50,000 daily users, 730 hours) and
-prices it with the published on-demand rates. The estimate is **$2,644.22** a month, the hand check
-**$2,636.22**: 0.3% apart.
+prices it with the published on-demand rates. The estimate is **$2,637.15** a month, the hand check
+**$2,636.22**: less than 0.1% apart. The Terraform, Ansible, CloudFormation and CDK versions of the
+stack all come to the same total.
 
 | Line | Estimate | Hand check | Why they differ |
 | --- | ---: | ---: | --- |
@@ -119,8 +180,8 @@ prices it with the published on-demand rates. The estimate is **$2,644.22** a mo
 | 2 worker instances | $170.33 | $170.09 | The same |
 | Load balancer | $45.51 | $45.50 | Capacity units hour by hour |
 | NAT gateway (hours) | $40.88 | $40.88 | |
-| API log group | $36.53 | $36.86 | The hand check leaves out the free 5 GB of storage, and takes the archive as given |
-| S3 | $41.80 | $27.88 | The estimate adds the month's uploads to the 900 GB at the start |
+| API log group | $36.42 | $36.86 | The hand check leaves out the free 5 GB of storage, and takes the archive as given |
+| S3 | $34.84 | $27.88 | The estimate adds half of the month's uploads, their average, to the 900 GB at the start |
 | Elastic IP | $3.65 | $3.65 | |
 | SQS | $0.41 | $0.41 | |
 | Worker log group | $0.38 | $0.41 | Archive worked out from retention |

@@ -154,6 +154,12 @@ def official_prices() -> SnapshotPriceSource:
     return price_source()
 
 
+def _subnets(attributes: Mapping[str, Any]) -> dict[str, AttrValue]:
+    """Place a resource in the subnets it names, as the parsers do."""
+    named = attributes.get("subnet_ids")
+    return {"subnet_id": AttrValue(value=named, source=Source.CODE)} if named else {}
+
+
 def stack_of(resources: Mapping[str, Mapping[str, Any]], region: str | None = None) -> ParsedStack:
     """Build a parsed stack from attributes by address."""
     items: list[Resource] = []
@@ -181,7 +187,10 @@ def stack_of(resources: Mapping[str, Mapping[str, Any]], region: str | None = No
                 type=kind,
                 name=name,
                 attributes=values,
-                placement=Placement(region=AttrValue(value=place, source=Source.CODE)),
+                placement=Placement(
+                    region=AttrValue(value=place, source=Source.CODE),
+                    **_subnets(attributes),
+                ),
             )
         )
     return ParsedStack.model_construct(resources=items, edges=edges)

@@ -37,8 +37,9 @@ came before it are summed up in its entry.
   resources, 97% of the Azure and 98% of the Google Cloud ones now have a price or are known to be
   free, against 74%, 61% and 51% in 1.0.1. What has no public price says so and says what to add.
   See [Catalog coverage](https://morpheuslord.github.io/stackweight/catalog/coverage/).
-- Estimates checked against the providers' own arithmetic: 124 worked examples from the AWS, Azure
-  and Google Cloud pricing pages within 1%, and ten whole stacks worked out by hand to the cent.
+- Estimates checked against the providers' own arithmetic: 132 worked examples from the AWS, Azure
+  and Google Cloud pricing pages within 1%, ten whole stacks and 29 months of changing load worked
+  out by hand to the cent, 14 AWS and 10 Azure regions, and 17 amounts of published bills.
   See [Accuracy](https://morpheuslord.github.io/stackweight/reference/accuracy/).
 - Hours in the month, monthly credits, and a saving percentage for commitments the price lists do
   not hold (AWS Savings Plans, Google Cloud flexible commitments): in the project settings, in the
@@ -250,6 +251,8 @@ came before it are summed up in its entry.
   looked up under other names than the list has. A one year reservation of an `m5.large` now takes
   the 38% off that AWS gives. Reservations of Azure Database for PostgreSQL and Azure SQL vCores,
   35% to 60% off, are found as well.
+- Detailed monitoring of the machines of an Auto Scaling group, from its launch template or launch
+  configuration: seven metrics for each machine.
 
 ## [1.0.1] - 2026-12-24
 

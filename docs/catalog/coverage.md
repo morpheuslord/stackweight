@@ -41,7 +41,7 @@ Do not edit it by hand.
 | `aws_appsync_graphql_api` | `operations` (usage), `realtime_updates` (usage), `connection_minutes` (usage) | no |
 | `aws_athena_capacity_reservation` | `reserved_capacity` (fixed) | no |
 | `aws_athena_workgroup` | `data_scanned` (usage) | no |
-| `aws_autoscaling_group` | `instance_hours` (fixed), `root_volumes` (fixed) | yes |
+| `aws_autoscaling_group` | `instance_hours` (fixed), `root_volumes` (fixed), `detailed_monitoring` (fixed) | yes |
 | `aws_backup_vault` | `warm_storage` (usage) | no |
 | `aws_batch_compute_environment` | `fargate_vcpu` (usage), `fargate_memory` (usage), `instance_hours` (usage) | no |
 | `aws_bedrockagent_agent` |  | no |
