@@ -31,8 +31,8 @@ def money(value: Decimal | None, *, signed: bool = False) -> str:
         return "not priced"
     size = abs(value)
     text = f"{size:,.0f}" if size >= 10 or size == 0 else f"{size:,.2f}"
-    if size and size < Decimal("0.005"):
-        text = "0.00"
+    if size < Decimal("0.005"):
+        return "$0" if size == 0 else "$0.00"
     sign = "-" if value < 0 else "+" if signed and value > 0 else ""
     return f"{sign}${text}"
 

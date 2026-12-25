@@ -369,7 +369,12 @@ class Reader:
                 f"{share:.0%} of its speed for {long}."
             )
         demand = f"{f.worst:.0%}" if f.worst < 100 else f"{f.worst:,.0f} times"
-        if f.kind == "overloaded":
+        if f.kind == "overloaded" and f.worst <= 1:
+            text = (
+                f"{what} turns work away from {when} for {long}, though it is {demand} busy at "
+                "most: the work that waits for it is gone before its turn."
+            )
+        elif f.kind == "overloaded":
             text = f"{what} is over capacity from {when} for {long}, needing {demand} at the worst."
             return text + self._scaling_note(station.pool, f)
         quota = "account quota" if station.is_account_limit else "limit"

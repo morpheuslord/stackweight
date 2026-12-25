@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from decimal import Decimal
 from typing import Final
 
 from stackweight.cli.estimate_table import money
@@ -90,7 +91,7 @@ def _fix(fix: Fix) -> str:
     if fix.instance_class is not None:
         text += f" ({fix.instance_class})"
     if fix.usd_per_month is not None:
-        text += f", {money(fix.usd_per_month)} USD more per month"
+        text += f", {_more(fix.usd_per_month)} per month"
     else:
         text += ", cost not known"
     return text
@@ -149,12 +150,20 @@ def _cost(cost: CostSeries) -> list[str]:
     if cost.usd_per_month is not None:
         lines[0] += f", {money(cost.usd_per_month)} USD per month if it repeats"
     if cost.extra_usd is not None:
-        lines[0] += f", {money(cost.extra_usd)} USD more than at the usual load"
+        lines[0] += f", {_more(cost.extra_usd, 'than')} at the usual load"
     if cost.steady_usd_per_month is not None:
         lines.append(f"Without a profile: {money(cost.steady_usd_per_month)} USD per month")
     for address, average in cost.average_instances.items():
         lines.append(f"  {address}: {average:.3g} on average")
     return lines
+
+
+def _more(usd: Decimal, link: str = "") -> str:
+    """Return a difference in words, without a sign: ``3.20 USD more``, ``the same cost``."""
+    shown = money(abs(usd))
+    if Decimal(shown) == 0:
+        return "the same cost as" if link else "at the same cost"
+    return f"{shown} USD {'more' if usd > 0 else 'less'}{f' {link}' if link else ''}"
 
 
 def timeline_lines(timeline: Timeline, *, assumptions: bool = False) -> list[str]:
@@ -184,7 +193,7 @@ def timeline_lines(timeline: Timeline, *, assumptions: bool = False) -> list[str
     survival = timeline.survival
     if survival is not None:
         total = survival.usd_per_month
-        cost = f", {money(total)} USD more per month" if total is not None else ""
+        cost = f", {_more(total)} per month" if total is not None else ""
         holds = "What holds together" if survival.holds else "The best found, which does not hold"
         lines += ["", f"{holds}{cost}:"]
         lines += [f"  {n}. {_fix(step)}" for n, step in enumerate(survival.steps, start=1)]

@@ -41,8 +41,8 @@ type StepKind = Literal["add", "remove", "change", "follow", "load", "price", "p
 
 ``add``, ``remove`` and ``change`` were edited in the code. ``follow`` was edited by nobody: it
 moved because of an edit. ``load`` comes from the load definition, ``price`` from the provider's
-price list, and ``priced`` is a cost that was always there and that this version prices for the
-first time (or prices better).
+price list or from the discounts, commitments and credits that were entered, and ``priced`` is a
+cost that was always there and that this version prices for the first time (or prices better).
 """
 
 
@@ -77,6 +77,8 @@ class Step(_Model):
         line: The line in that file.
         deployment: The deployment it belongs to.
         count: How many resources the step stands for, when like ones are shown as one.
+        lost_price: Part of it has no known price any more. ``usd`` is then what left the
+            total, not a saving: nobody knows what it costs now.
     """
 
     id: str
@@ -92,6 +94,7 @@ class Step(_Model):
     line: int | None = None
     deployment: str | None = None
     count: int = 1
+    lost_price: bool = False
 
 
 class ResourceChange(_Model):
@@ -249,6 +252,8 @@ class Change(_Model):
         match: How resources were paired.
         summary: Two or three plain sentences: the largest rise, the largest saving, and what
             the system now holds.
+        lost_price: Labels of what had a price before and has none now. The later total leaves
+            their cost out, so the difference says nothing about the bill.
         grouped: Whether steps stand for several edits, because there were too many to price one
             by one. They still add up exactly.
     """
@@ -263,6 +268,7 @@ class Change(_Model):
     scenes: list[LoadScene] = []
     match: Move
     summary: str
+    lost_price: list[str] = []
     grouped: bool = False
 
 

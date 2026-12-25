@@ -199,7 +199,7 @@ def figures_of(change: Change) -> Figures:
     scene = change.scenes[0] if change.scenes else None
     priced = change.after.coverage > 0 or change.after.resources == 0
     return Figures(
-        cost=change.after.total_usd if priced else None,
+        cost=change.after.total_usd if priced and not change.lost_price else None,
         users=scene.after.holds_users if scene is not None else None,
         cost_before=change.before.total_usd
         if change.before.coverage > 0 or change.before.resources == 0

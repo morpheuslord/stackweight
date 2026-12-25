@@ -11,7 +11,16 @@ from typing import Any, Final
 from stackweight.history.capacity import fix_of
 from stackweight.history.definition_diff import said
 from stackweight.history.edits import Edit
-from stackweight.history.measure import Line, State, limits_differ, minus, moves_between, total
+from stackweight.history.measure import (
+    Line,
+    LineKey,
+    State,
+    limits_differ,
+    lost_prices,
+    minus,
+    moves_between,
+    total,
+)
 from stackweight.history.model import LoadFix, Step, StepKind
 from stackweight.history.version import Leg
 from stackweight.history.words import (
@@ -85,6 +94,12 @@ class Writer:
         moves = moves_between(leg.before, leg.after)
         if leg.kind == "load":
             self._loads(leg, moves)
+        elif leg.title:
+            self._step(
+                [a for a, _ in _by_size(moves)],
+                kind="price", address=None, label="discounts", title=leg.title, why=leg.why,
+                usd=total(moves.values()), attributes=leg.attributes, count=max(len(moves), 1),
+            )  # fmt: skip
         else:
             self._prices(leg, moves)
         if leg.kind == "load":
@@ -245,7 +260,7 @@ class Writer:
         step = self._step(
             edit.addresses,
             kind=edit.kind, title=title, why=why, usd=usd, attributes=edit.attributes,
-            count=len(edit.addresses), **place,
+            count=len(edit.addresses), lost_price=bool(self._lost(edit.addresses, leg)), **place,
         )  # fmt: skip
         self._follows(leg, moves, step)
         self._fix(leg, step.id, title, why, minus(leg.after.total, leg.before.total))
@@ -271,12 +286,25 @@ class Writer:
         why = "; ".join(said(c) for c in edit.attributes[:3])
         if len(changes) > 3:
             why += f"; and {len(changes) - 3} more"
-        lost = [
-            a for a in edit.addresses if a in leg.after.unpriced and a not in leg.before.unpriced
-        ]
-        if lost:
-            why += ". The new setting has no known price, so the total leaves it out"
+        if own := self._lost(edit.addresses, leg):
+            gone = total(leg.before.lines[key].usd for key in own)
+            why += (
+                f". The new setting has no known price, so the {money(gone)} it cost is out of "
+                "the total. That is not a saving"
+            )
+            return setting_words(label, changes, None), why
+        if self._lost(edit.addresses, replace(leg, before=leg.after, after=leg.before)):
+            why += ". The old setting had no known price, so not all of this is new"
+            return setting_words(label, changes, None), why
         return setting_words(label, changes, usd or None), why
+
+    def _lost(self, addresses: Sequence[str], leg: Leg) -> list[LineKey]:
+        """Return the parts of these resources that lose their price for good with this leg."""
+        return [
+            (address, component)
+            for address, component in lost_prices(leg.before, leg.after)
+            if address.partition("#")[0] in addresses and address in self.bare
+        ]
 
     def _follows(self, leg: Leg, moves: dict[str, Decimal], cause: Step) -> None:
         """Describe what moved on resources nobody edited, traffic of one kind together."""
@@ -324,7 +352,7 @@ class Writer:
         step = self._step(
             addresses,
             kind=kind, title=title, why=f"Among them {named}", usd=mine, count=len(addresses),
-            **place,
+            lost_price=bool(self._lost(addresses, leg)), **place,
         )  # fmt: skip
         self._follows(leg, moves, step)
         self._fix(leg, step.id, title, step.why, minus(leg.after.total, leg.before.total))
