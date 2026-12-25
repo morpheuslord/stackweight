@@ -15,7 +15,7 @@ from typing import Final, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.pricing.money import Amount
-from stackweight.timeline.certainty import CERTAIN_BELOW, busiest, limits_of, on_way
+from stackweight.timeline.certainty import CERTAIN_BELOW, busiest, counted_from, limits_of, on_way
 from stackweight.timeline.distribution import time_quantiles
 from stackweight.timeline.facts import FACTS
 from stackweight.timeline.infra import NODE_POOL
@@ -443,7 +443,8 @@ def _ranges(model: LoadModel, series: Series, i: int) -> tuple[list[float], list
             )
         )
         if crowded is not None:
-            low[n], high[n] = limits_of(time, idle, crowded)
+            few = counted_from(series.served[i][n], 0.95)
+            low[n], high[n] = limits_of(time, idle, crowded, counted=few)
             changed = True
     return (low, high) if changed else None
 

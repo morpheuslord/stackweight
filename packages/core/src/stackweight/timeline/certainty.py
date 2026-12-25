@@ -27,7 +27,15 @@ from typing import TYPE_CHECKING, Final
 if TYPE_CHECKING:
     from stackweight.timeline.model import LoadModel
 
-__all__ = ["CERTAIN_BELOW", "WINDOW_S", "Crowded", "busiest", "limits_of", "on_way"]
+__all__ = [
+    "CERTAIN_BELOW",
+    "WINDOW_S",
+    "Crowded",
+    "busiest",
+    "counted_from",
+    "limits_of",
+    "on_way",
+]
 
 CERTAIN_BELOW: Final = 0.85
 """Under this use a response time is given without a range."""
@@ -114,8 +122,24 @@ def on_way(
     return out
 
 
+def counted_from(per_s: float, level: float | None = None, window_s: float = WINDOW_S) -> float:
+    """Return the relative standard deviation of a figure because it is counted from few requests.
+
+    For times that fall off like an exponential one: the average of ``n`` of them, or the time
+    that the share ``level`` stays under.
+    """
+    requests = max(per_s * window_s, 1.0)
+    if level is None:
+        return 1 / math.sqrt(requests)
+    return math.sqrt(level / (1 - level) / requests) / -math.log(1 - level)
+
+
 def limits_of(
-    value: float, idle: float, crowded: Crowded, window_s: float = WINDOW_S
+    value: float,
+    idle: float,
+    crowded: Crowded,
+    window_s: float = WINDOW_S,
+    counted: float = 0.0,
 ) -> tuple[float, float]:
     """Return the low and the high end of a response time.
 
@@ -124,8 +148,11 @@ def limits_of(
         idle: What of it is there with nothing else running, which is certain.
         crowded: What it waits for.
         window_s: The length of the measurement it is for.
+        counted: The relative standard deviation :func:`counted_from` gives.
     """
     fixed = min(idle, value)
     queued = value - fixed
     factor = math.exp(_EIGHT_OF_TEN * crowded.deviation(window_s))
-    return fixed + queued / factor, fixed + queued * factor
+    few = _EIGHT_OF_TEN * counted * value
+    down = math.hypot(queued - queued / factor, few)
+    return max(value - down, 0.0), value + math.hypot(queued * factor - queued, few)

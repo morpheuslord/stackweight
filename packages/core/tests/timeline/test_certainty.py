@@ -6,7 +6,7 @@ import pytest
 from support.modelled import model_of
 from support.request_simulator import Machines, System, Work
 
-from stackweight.timeline.certainty import Crowded, limits_of
+from stackweight.timeline.certainty import Crowded, counted_from, limits_of
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.result import series_of
 from stackweight.timeline.simulate import simulate
@@ -32,6 +32,15 @@ def test_a_nearly_full_one_has_a_range_around_it() -> None:
     # Whitt: 2 / (0.05 * sqrt(57,000)) is 17%, with the model's 8% 19%; 1.28 of them is a
     # quarter up and a fifth down.
     assert entry.mean_high_ms / (entry.mean_ms or 1) == pytest.approx(1.26, abs=0.02)
+
+
+def test_a_few_requests_say_little() -> None:
+    """The largest of 20 exponential times differs a lot from one try to the next."""
+    assert counted_from(20 / 600, 0.95) == pytest.approx(0.33, abs=0.01)
+    assert counted_from(100.0, 0.95) < 0.01
+    busy = Crowded(0.97, 100.0)
+    narrow, wide = limits_of(50, 10, busy), limits_of(50, 10, busy, counted=0.3)
+    assert 0 < wide[0] < narrow[0] < narrow[1] < wide[1]
 
 
 def test_the_range_grows_with_the_load_and_shrinks_with_the_time() -> None:

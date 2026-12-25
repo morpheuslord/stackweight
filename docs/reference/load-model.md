@@ -137,11 +137,13 @@ steady state: the times are `null` and `limited_by` names the limit.
 Close to full, a queue lives from chance. Two measurements of the same system at 95% can differ by
 half. Where something on an action's way is more than 85% busy, the result therefore says
 `certain: false` and gives a low and a high end as well. Eight of ten measurements of ten minutes
-should fall between them. The width has two parts, both for the time spent queueing:
+should fall between them. The width has two parts for the time spent queueing, and one for all of it:
 
 - chance: a relative standard deviation of `2 sqrt((Ca² + Cs²) / 2) / ((1 - p) sqrt(n))` for `n`
   requests at one instance (Whitt, 1989, "Planning queueing simulations");
-- the model's own error against simulated systems this busy: 8%, or 20% while a backlog grows.
+- the model's own error against simulated systems this busy: 8%, or 20% while a backlog grows;
+- counting: the 95th percentile of `n` requests has a relative standard deviation of `sqrt(19 / n) / 3`
+  and their average one of `1 / sqrt(n)`, which matters when only a few requests come in ten minutes.
 
 The first is never more than [the part of the queue that is chance](#a-queue-that-is-nearly-full).
 
