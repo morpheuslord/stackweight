@@ -545,9 +545,7 @@ test("a maintainer lets a terminal change the project, and takes that back", asy
   expect(await change()).toBe(200);
 
   await page.goto(`${base}/access`);
-  await page
-    .getByRole("button", { name: "Stop stackweight on ops-laptop from changing projects" })
-    .click();
+  await page.getByRole("button", { name: "Stop its changes: stackweight on ops-laptop" }).click();
   await expect.poll(change).toBe(403);
 });
 

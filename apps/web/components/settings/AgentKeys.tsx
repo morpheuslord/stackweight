@@ -333,7 +333,7 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
                         <Button
                           size="sm"
                           title="It goes on sending and reading scans. This counts for every project of its owner."
-                          aria-label={`Stop ${k.name} from changing projects`}
+                          aria-label={`Stop its changes: ${k.name}`}
                           pending={stop.isPending && stop.variables === k.id}
                           onClick={() => {
                             stop.mutate(k.id);
