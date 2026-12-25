@@ -136,11 +136,12 @@ def hidden_components(
             if memo.region_zones is None:
                 memo.region_zones = _region_zones(graph)
             region_zones = memo.region_zones
+    sources = memo.flow_sources if memo is not None else {}
     for flow in flows:
         if {flow.source, flow.target, flow.via} & excluded:
             continue
         decisions = memo.flow_decisions if memo is not None else None
-        out.extend(_flow_rules(flow, graph, catalog, prices, region_zones, decisions))
+        out.extend(_flow_rules(flow, graph, catalog, prices, region_zones, sources, decisions))
     return out
 
 
@@ -282,6 +283,7 @@ def _flow_rules(
     catalog: Catalog,
     prices: PriceSource,
     region_zones: Mapping[str, frozenset[str]],
+    sources: dict[str, dict[str, Any]],
     decisions: dict[FlowDecisionKey, tuple[bool, str | None]] | None = None,
 ) -> list[PricedComponent]:
     source = graph.resources.get(flow.source)
@@ -289,6 +291,8 @@ def _flow_rules(
     via = graph.resources.get(flow.via) if flow.via is not None else None
     if source is None and target is None and via is None:
         return []
+    if source is not None and source.address not in sources:
+        sources[source.address] = plain_attributes(source.attributes)
     zones = {
         name: _zone(graph, end) if end is not None else None
         for name, end in (("source_zone", source), ("target_zone", target))
@@ -307,7 +311,7 @@ def _flow_rules(
             "bytes_per_month": flow.bytes_per_month,
             **zones,
             "source_type": source.type if source else None,
-            "source_attrs": plain_attributes(source.attributes) if source else {},
+            "source_attrs": sources[source.address] if source else {},
             "target_type": target.type if target else None,
             "via_type": via.type if via else None,
             "crosses_zone": crosses,

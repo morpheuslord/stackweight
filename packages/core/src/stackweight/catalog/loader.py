@@ -119,6 +119,9 @@ class Catalog:
             (_with_tables(h.item, shared.get(h.provider)) for h in content.hidden),
             key=lambda r: r.id,
         )
+        self._hidden_by_provider: dict[str, list[HiddenRule]] = {}
+        for rule in self._hidden:
+            self._hidden_by_provider.setdefault(rule.provider, []).append(rule)
 
     @classmethod
     def load_builtin(cls) -> Catalog:
@@ -167,7 +170,9 @@ class Catalog:
 
     def hidden_rules(self, provider: str | None = None) -> list[HiddenRule]:
         """Return hidden-cost rules sorted by id, optionally for one provider."""
-        return [r for r in self._hidden if provider is None or r.provider == provider]
+        if provider is None:
+            return list(self._hidden)
+        return list(self._hidden_by_provider.get(provider, ()))
 
     def edge_rules(self, type: str) -> list[EdgeRule]:
         """Return the edge rules declared for ``type``."""

@@ -17,8 +17,8 @@ checklist for a change.
   leave it unknown. Never guess silently.
 - Price each charge in one place: a declared resource's charge in its cost model, an implied
   charge in a hidden-cost rule, a per-byte charge between resources in a `flow` rule.
-- If you follow an Infracost cost model, say so in the file's header comment and set
-  `derived_from_infracost: true`. `THIRD_PARTY_NOTICES.md` keeps Infracost's licence notice.
+- If you follow a cost model of the open source project in `THIRD_PARTY_NOTICES.md`, say so in the
+  file's header comment and set `derived_from_infracost: true`. That file keeps the licence notice.
 - After checking a component's filters against a live price snapshot, set `filters_checked`
   to the date you checked.
 

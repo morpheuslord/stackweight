@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
+from functools import lru_cache
 from typing import Final
 
 from stackweight.pricing.errors import PricingError
@@ -26,9 +27,14 @@ def pricing_day(prices: PriceSource, provider: str) -> str:
     A source whose snapshot id holds no day (prices written by hand) gives today.
     """
     try:
-        found = _DAY.search(prices.snapshot_id(provider))
+        day = _day_in(prices.snapshot_id(provider))
     except PricingError:  # no prices for this provider: nothing of it gets one either
-        found = None
-    if found is not None:
-        return "-".join(found.groups())
-    return datetime.now(UTC).date().isoformat()
+        day = None
+    return day or datetime.now(UTC).date().isoformat()
+
+
+@lru_cache(maxsize=64)
+def _day_in(snapshot_id: str) -> str | None:
+    """Return the day in a snapshot id. Every resource asks for it, so it is read once."""
+    found = _DAY.search(snapshot_id)
+    return "-".join(found.groups()) if found is not None else None

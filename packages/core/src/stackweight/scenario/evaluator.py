@@ -411,6 +411,7 @@ class Evaluator:
                 excluded,
                 memo=memo,
                 context=context,
+                offers=False,
             )
             counts = estimate.coverage.counts
             unpriced = counts.get(ResourceState.UNPRICED, 0)

@@ -109,6 +109,7 @@ class EstimateEngine:
         on_resource: Callable[[int, int], None] | None = None,
         memo: PricingMemo | None = None,
         context: UsageContext | None = None,
+        offers: bool = True,
     ) -> Estimate:
         """Estimate the monthly cost of ``graph``.
 
@@ -125,6 +126,8 @@ class EstimateEngine:
                 parts are priced.
             context: Settings for the usage the engine derives before pricing (see
                 :mod:`stackweight.estimate.derived`); the defaults when ``None``.
+            offers: Look for cheaper plans and settings. A sweep reads totals only and leaves
+                them out, because every offer prices its resource again.
 
         Returns:
             The estimate.
@@ -198,8 +201,10 @@ class EstimateEngine:
             )
             return [pc.item for pc in (*found, *hidden)]
 
-        offered = alternatives(
-            graph, usage, line_items, self._catalog, self._prices, excluded, reprice
+        offered = (
+            alternatives(graph, usage, line_items, self._catalog, self._prices, excluded, reprice)
+            if offers
+            else []
         )
         totals = compute_totals(components)
         usd_range = cost_range(components, adjustments, allowances, plan_credits)

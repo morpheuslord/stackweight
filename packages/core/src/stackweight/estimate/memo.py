@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from typing import Any
 
 from stackweight.estimate.components import PricedComponent
 from stackweight.estimate.model import ResourceState
@@ -37,7 +38,8 @@ class PricingMemo:
 
     ``region_zones`` keeps the zones the graph uses per region, read by cross-zone rules;
     ``flow_decisions`` whether each flow-scope rule fires for a flow, when its conditions do
-    not read the flow's bytes (a sweep point changes only the bytes).
+    not read the flow's bytes (a sweep point changes only the bytes); ``flow_sources`` the plain
+    attributes of each flow's source.
 
     Use one memo only for estimates of the same graph, catalog, prices, excluded
     addresses and month length.
@@ -47,3 +49,4 @@ class PricingMemo:
     hidden: dict[tuple[str, UsageKey], list[PricedComponent]] = field(default_factory=dict)
     region_zones: dict[str, frozenset[str]] | None = None
     flow_decisions: dict[FlowDecisionKey, tuple[bool, str | None]] = field(default_factory=dict)
+    flow_sources: dict[str, dict[str, Any]] = field(default_factory=dict)
