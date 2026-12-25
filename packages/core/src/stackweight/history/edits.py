@@ -103,7 +103,8 @@ class Both:
         moved = {a: b for a, b in names.items() if a != b}
         written = {names[a]: r for a, r in old.items()}
         readers = _reader(names), _reader({a: a for a in new})
-        sides = _side(before, moved), _side(after, {})
+        homes = {b: new[b].deployment for b in matching.pairs.values()}
+        sides = _side(before, moved, homes), _side(after, {}, {})
         return cls(*sides, names, matching, after, crossed, written, readers)
 
     @property
@@ -159,7 +160,16 @@ def framework_of(stack: ParsedStack) -> Callable[[Resource], str]:
     return find
 
 
-def _side(stack: ParsedStack, names: Mapping[str, str]) -> _Side:
+def _side(
+    stack: ParsedStack, names: Mapping[str, str], homes: Mapping[str, str | None]
+) -> _Side:
+    """Index one version, renamed.
+
+    ``homes`` is the deployment of each paired resource in the later version. A system that had
+    one deployment does not name it on its resources; without the name, a load definition that
+    leaves the deployment out would mean another deployment's resource while edits are applied.
+    """
+
     def name(address: str) -> str:
         return names.get(address, address)
 
@@ -170,6 +180,9 @@ def _side(stack: ParsedStack, names: Mapping[str, str]) -> _Side:
             update["address"] = names[resource.address]
         if resource.derived_from is not None and resource.derived_from in names:
             update["derived_from"] = names[resource.derived_from]
+        home = homes.get(name(resource.address), resource.deployment)
+        if home != resource.deployment:
+            update["deployment"] = home
         found = resource.model_copy(update=update) if update else resource
         resources[found.address] = found
     edges: dict[str, list[Edge]] = {}

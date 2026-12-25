@@ -71,6 +71,8 @@ _COSTS: Final = text(
     """
 )
 
+_HALF_A_CENT: Final = Decimal("0.005")
+
 type Tick = Callable[[int, int], None]
 
 
@@ -99,8 +101,9 @@ class _Setup:
 def headline(change: Change) -> str:
     """Return the largest causes of a change in one line, such as ``api-3 added +$73``.
 
-    What was edited comes with what it did; what only moved is named like the rest. Parts
-    without a price are named when there is nothing else to say.
+    What was edited comes with what it did; what only moved is named like the rest, and what
+    moved by less than half a cent is left out. Parts without a price are named when there is
+    nothing else to say.
     """
     sums: dict[str, tuple[Decimal, Step]] = {}
     for step in change.steps:
@@ -113,7 +116,7 @@ def headline(change: Change) -> str:
     out = [
         f"{s.label}{words.get(s.kind, '')} {engine.money(usd, signed=True)}"
         for usd, s in ranked
-        if usd
+        if abs(usd) >= _HALF_A_CENT
     ]
     if not out:
         out = [f"{s.title}, not priced" for s in change.steps if s.usd is None]

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import shutil
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from support.fixture_snapshot import PHOTO_SHOP, photo_shop_snapshots
@@ -10,6 +12,7 @@ from support.history import benchmarks, catalog
 
 from stackweight.history.capacity import evaluation_capacity
 from stackweight.history.copies import copy_names, evaluate_copies
+from stackweight.history.explain import Version, explain
 from stackweight.history.flow import flow
 from stackweight.history.system import SystemSettings, arrange
 from stackweight.load.definitions import CompiledDefinitions, compile_definitions
@@ -133,3 +136,39 @@ def test_a_definition_can_be_renamed_twice(load: CompiledDefinitions) -> None:
     assert "aws_s3_bucket.media" not in text
     assert twice.source == load.source
     assert rename_targets(twice, {"aws_vpc.main": "aws_vpc.other"}) is twice
+
+
+def test_a_deployment_added_beside_a_single_one_takes_none_of_its_load(
+    evaluator: Evaluator, load: CompiledDefinitions, tmp_path: Path
+) -> None:
+    """The definition says ``aws_s3_bucket.media``, and the new deployment has one too.
+
+    With one deployment nobody names it, so a step on the way must not read the name as the new
+    deployment's bucket: it would look as if the load moved there and back.
+    """
+    for name in ("infra", "staging"):
+        shutil.copytree(PHOTO_SHOP / name, tmp_path / name)
+    both = parse_stack(tmp_path, ParseOptions())
+    shutil.rmtree(tmp_path / "staging")
+    alone = parse_stack(tmp_path, ParseOptions())
+    change = explain(
+        Version(alone, load, BASELINE, evaluator), Version(both, load, BASELINE, evaluator)
+    )
+    assert not [s.title for s in change.steps if s.kind == "follow" and abs(s.usd or 0) >= 1]
+    assert {s.label for s in change.steps if s.kind == "add"} >= {"api-1 in staging"}
+
+
+def test_several_like_servers_of_one_deployment_are_named_as_people_would(
+    evaluator: Evaluator, load: CompiledDefinitions, tmp_path: Path
+) -> None:
+    shutil.copytree(PHOTO_SHOP, tmp_path / "shop")
+    before = parse_stack(tmp_path / "shop", ParseOptions())
+    main = tmp_path / "shop" / "infra" / "main.tf"
+    main.write_text(main.read_text().replace("count         = 2", "count         = 3"))
+    after = parse_stack(tmp_path / "shop", ParseOptions())
+    change = explain(
+        Version(before, load, BASELINE, evaluator), Version(after, load, BASELINE, evaluator)
+    )
+    titles = [s.title for s in change.steps]
+    assert "api-3 added" in titles
+    assert [t for t in titles if t.startswith("2 api servers in base")], titles

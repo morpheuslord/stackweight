@@ -226,6 +226,8 @@ def labels_of(resources: Iterable[Resource]) -> dict[str, str]:
             if len(same) > 1 and sum(not _is_part(r) for r in same) == 1 and not _is_part(resource):
                 continue  # the only real thing among them keeps the name
             extra = detail(resource)
+            if len({detail(r) for r in same}) == 1:
+                continue  # it is the same for all of them, so it tells none apart
             if len(same) > 1 and extra and not label.endswith(extra):
                 found[resource.address] = f"{label} {extra}"
     return found
