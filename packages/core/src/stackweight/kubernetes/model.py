@@ -54,7 +54,7 @@ class WorkloadFit(_Model):
 
     Attributes:
         address: The workload.
-        pods: Pods on average over the month.
+        pods: Pods that run, on average over the month; pods without a node are not among them.
         cpu: Cores all its pods ask for.
         memory_gib: Memory all its pods ask for.
         runs_on: The pools its pods are on, or the resource its pods are billed as.

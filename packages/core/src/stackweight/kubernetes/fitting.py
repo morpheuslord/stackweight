@@ -643,7 +643,10 @@ class Fitter:
             ):
                 notes.append("Fargate runs no DaemonSets")
         else:
-            pods = sum(h.pods[workload.address].count for h in hours if workload.address in h.pods)
+            counted = [h for h in hours if workload.address in h.pods]
+            pods = float(sum(h.pods[workload.address].count for h in counted))
+            if all(room is not None for room in prepared.rooms):
+                pods -= sum(h.packed.waiting.get(workload.address, (0, ""))[0] for h in counted)
             pods /= len(hours)
             for hour in hours:
                 for (address, index), count in hour.packed.placed.items():

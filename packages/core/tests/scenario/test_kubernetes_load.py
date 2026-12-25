@@ -176,6 +176,18 @@ def test_a_small_node_group_fills_and_pods_wait(
     assert (row(calm, POOL, "nodes").util_peak or 0) < 1
 
 
+def test_pods_without_a_node_carry_no_cost(
+    evaluator: Evaluator, stack: ParsedStack, definitions: CompiledDefinitions
+) -> None:
+    fixed = {POOL: {"scaling_config": [{"desired_size": 3, "min_size": 3, "max_size": 3}]}}
+    found = evaluate(evaluator, stack, definitions, overrides=fixed)
+    (cluster,) = found.estimate.clusters
+    waiting = {w.address: w.pods for w in cluster.waiting}
+    pods = {w.address: w.pods for w in cluster.workloads}
+    assert waiting[WEB] > 0
+    assert pods[WEB] + waiting[WEB] == 12
+
+
 def test_a_quota_counts_as_the_autoscalers_limit(
     evaluator: Evaluator, tmp_path: Path, definitions: CompiledDefinitions
 ) -> None:

@@ -17040,7 +17040,7 @@
           "memory_gib"
         ],
         "title": "WorkloadFit",
-        "description": "A workload and its share of the cluster.\n\nAttributes:\n    address: The workload.\n    pods: Pods on average over the month.\n    cpu: Cores all its pods ask for.\n    memory_gib: Memory all its pods ask for.\n    runs_on: The pools its pods are on, or the resource its pods are billed as.\n    monthly_usd: Its share of the nodes' cost by what it asks for, or the bill of its\n        pods. It is part of the pools' cost, not on top of it; ``None`` when unknown.\n    note: What the pod count assumes or leaves out."
+        "description": "A workload and its share of the cluster.\n\nAttributes:\n    address: The workload.\n    pods: Pods that run, on average over the month; pods without a node are not among them.\n    cpu: Cores all its pods ask for.\n    memory_gib: Memory all its pods ask for.\n    runs_on: The pools its pods are on, or the resource its pods are billed as.\n    monthly_usd: Its share of the nodes' cost by what it asks for, or the bill of its\n        pods. It is part of the pools' cost, not on top of it; ``None`` when unknown.\n    note: What the pod count assumes or leaves out."
       },
       "_NonNegative": {
         "type": "number"
