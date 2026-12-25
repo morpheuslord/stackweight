@@ -101,3 +101,19 @@ async def test_scans_and_scenarios_lists(app: FastAPI, tmp_path: Path) -> None:
 
     scenarios = f"/api/v1/scans/{baseline.scan_id}/scenarios"
     await _same_count(app, world.viewer, scenarios, more_scenarios, 4)
+
+
+async def test_scan_list_opens_no_estimate(app: FastAPI, tmp_path: Path) -> None:
+    """Its figures come from the evaluation's own columns, never out of a whole document."""
+    world = await build_project_world(app)
+    assert world.project is not None and world.viewer is not None
+    await _scans(app, world, tmp_path / "first", 2)
+    async with client_for(app, world.viewer) as http, _recording(app) as statements:
+        listed = await http.get(f"/api/v1/projects/{world.project.id}/scans")
+    assert listed.status_code == 200, listed.text
+    evaluations = [s for s in statements if "FROM evaluations" in s]
+    assert evaluations
+    for statement in evaluations:
+        assert "evaluations.totals" in statement
+        assert "evaluations.estimate" not in statement
+        assert "evaluations.load" not in statement

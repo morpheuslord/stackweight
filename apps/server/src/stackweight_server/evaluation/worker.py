@@ -30,6 +30,7 @@ from typing import Any, Final
 
 import redis as redis_sync
 
+from stackweight.collector import collect_rarely
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.load.upsize import ClassSuggestion
 from stackweight.models.parsed_stack import ParsedStack
@@ -70,6 +71,8 @@ def init_worker(settings: Settings) -> None:
 
     _STATE.evaluator = default_evaluator(settings)
     _STATE.settings = settings
+    if multiprocessing.parent_process() is not None:
+        collect_rarely()
 
 
 def evaluate_in_worker(

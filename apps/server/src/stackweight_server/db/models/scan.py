@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    Computed,
     DateTime,
     ForeignKey,
     Integer,
@@ -121,3 +122,18 @@ class EvaluationRecord(Keyed, Base):
     duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
     snapshot_ids: Mapped[dict[str, str] | None] = mapped_column(JSONB)
     """The price snapshot each provider's prices came from (``none`` when it had none)."""
+
+    # What lists show of an evaluation, copied out of its documents by the database, so a list
+    # never opens a whole estimate per row. Read them with ``SummaryRepository``.
+    totals: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB, Computed("estimate -> 'totals'", persisted=True), deferred=True
+    )
+    range_usd: Mapped[list[str] | None] = mapped_column(
+        JSONB, Computed("estimate -> 'range_usd'", persisted=True), deferred=True
+    )
+    coverage: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB, Computed("estimate -> 'coverage'", persisted=True), deferred=True
+    )
+    top_bottleneck: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB, Computed("load #> '{result,bottlenecks,0}'", persisted=True), deferred=True
+    )
