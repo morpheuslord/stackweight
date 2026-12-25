@@ -494,3 +494,32 @@ def compose_yaml(
         if loader is not None:
             loader.dispose()
     return node
+
+
+def repeated_keys(text: str) -> list[tuple[str, int]]:
+    """Return each key given twice in one mapping, as a dotted path with its second line.
+
+    YAML forbids it and loaders keep the last one without a word, so what was written first is
+    lost. ``text`` is a document that loads.
+    """
+    root = compose_yaml(text)
+    found: list[tuple[str, int]] = []
+    todo: list[tuple[str, Node]] = [("", root)] if root is not None else []
+    seen: set[int] = set()  # an alias gives the same node again
+    while todo:
+        path, node = todo.pop()
+        if id(node) in seen:
+            continue
+        seen.add(id(node))
+        if isinstance(node, yaml.SequenceNode):
+            todo.extend((f"{path}[{i}]", item) for i, item in enumerate(node.value))
+        elif isinstance(node, yaml.MappingNode):
+            keys: set[str] = set()
+            for key, value in node.value:
+                name = key.value if isinstance(key, yaml.ScalarNode) else ""
+                inner = f"{path}.{name}" if path else name
+                if name in keys and name != "<<":
+                    found.append((inner, key.start_mark.line + 1))
+                keys.add(name)
+                todo.append((inner, value))
+    return sorted(found, key=lambda item: item[1])

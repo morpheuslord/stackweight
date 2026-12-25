@@ -256,6 +256,9 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- A load definition with a key given twice gets a warning that names the key and the line that
+  counts, `value: true` is no number any more, and a rate that no system can get is refused. That
+  one ended in figures without end.
 - T3 and T4g machines that run hot pay for it in the monthly estimate. The CPU time a load needs
   gives the vCPU hours above the baseline, for servers and Auto Scaling groups. They cost nothing,
   while the same load over time had the charge: a `t3.medium` at 50% is $21.90 a month more.

@@ -51,6 +51,9 @@ def _finite_non_negative(value: float) -> float:
 type _NonNegative = Annotated[float, AfterValidator(_finite_non_negative)]
 
 
+MAX_RATE: Final = 1e15
+"""Most events per second an action may have, so that no figure worked out from it overflows."""
+
 MAX_MONTH: Final = 120
 """The latest month a scenario can price: ten years."""
 
@@ -211,6 +214,11 @@ def action_rates(
             raise _rate_error(name, f"rate must be a number, got {result!r}")
         if result < 0:
             raise _rate_error(name, f"rate must be zero or more, got {result!r}")
+        if result > MAX_RATE:
+            message = (
+                f"{result:.3g} events a second is more than any system gets; check the drivers"
+            )
+            raise _rate_error(name, message)
         names = sorted({ref.split(".", 1)[1] for ref in expression.references})
         children = [drivers[driver][1] for driver in names]
         node = trace.add(

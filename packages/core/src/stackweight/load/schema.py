@@ -12,7 +12,14 @@ import math
 import re
 from typing import Annotated, Final, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
 from stackweight.errors import StackweightError
 from stackweight.load.request_schema import RequestDef, ThenDef
@@ -54,7 +61,17 @@ def _finite_non_negative(value: float) -> float:
     return value
 
 
-type NonNegative = Annotated[float, AfterValidator(_finite_non_negative)]
+def _no_switch(value: object) -> object:
+    """Refuse ``true`` and ``on``, which would count as 1."""
+    if isinstance(value, bool):
+        msg = f"give a number, got {str(value).lower()}"
+        raise ValueError(msg)  # a validator reports a ValueError
+    return value
+
+
+type NonNegative = Annotated[
+    float, BeforeValidator(_no_switch), AfterValidator(_finite_non_negative)
+]
 type Amount = int | float | str
 
 
