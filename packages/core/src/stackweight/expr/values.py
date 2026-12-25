@@ -87,7 +87,6 @@ class ActivationBuilder:
                 continue
             dest: dict[str, Any] = out.data
             key, current = root, activation[root]
-            depth = 1
             for segment in parts[1:]:
                 if isinstance(current, Unknown) or not isinstance(current, Mapping):
                     break
@@ -96,10 +95,11 @@ class ActivationBuilder:
                     key = ""
                     break
                 key, current = segment, current[segment]
-                depth += 1
-            if key and depth == len(parts) and parts in self._asked and _after_apply(current):
-                dest[key] = _SET
-            elif key:
+            else:  # read to the end: the value asked for and not one on the way to it
+                if key and _after_apply(current) and parts in self._asked:
+                    dest[key] = _SET
+                    continue
+            if key:
                 dest[key] = self._convert(current, out, 0, inner_text)
         return out
 
