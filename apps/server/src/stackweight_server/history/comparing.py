@@ -26,8 +26,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
 from stackweight.estimate.adjustments import PricingAdjustments
+from stackweight.history.measure import minus
+from stackweight.history.measure import total as exact_sum
 from stackweight.history.model import Change, Step
 from stackweight.load.definitions import CompiledDefinitions
+from stackweight.load.engine import LoadResult
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight_server.db.base import new_id
 from stackweight_server.db.models import (
@@ -71,6 +74,9 @@ _COSTS: Final = text(
     """
 )
 
+_HALF_A_CENT: Final = Decimal("0.005")
+_FROM_CODE: Final = ("add", "remove", "change", "follow")
+
 type Tick = Callable[[int, int], None]
 
 
@@ -96,14 +102,27 @@ class _Setup:
     inputs: EvaluationInputs
 
 
-def headline(change: Change) -> str:
+def headline(change: Change, since_usd: Decimal | None = None) -> str:
     """Return the largest causes of a change in one line, such as ``api-3 added +$73``.
 
-    What was edited comes with what it did; what only moved is named like the rest. Parts
-    without a price are named when there is nothing else to say.
+    What was edited comes with what it did; what only moved is named like the rest, and what
+    moved by less than half a cent is left out. Parts without a price are named when there is
+    nothing else to say.
+
+    Args:
+        change: The comparison with the scan before.
+        since_usd: The total that the last event before the scan left. A new load, price list or
+            release has a row of its own then; when the code explains what came after it, only
+            the code is named.
     """
     sums: dict[str, tuple[Decimal, Step]] = {}
-    for step in change.steps:
+    steps = change.steps
+    if since_usd is not None:
+        coded = [s for s in steps if s.kind in _FROM_CODE]
+        left = minus(change.after.total_usd, since_usd)
+        if abs(minus(left, exact_sum(s.usd for s in coded if s.usd is not None))) < _HALF_A_CENT:
+            steps = coded
+    for step in steps:
         if step.usd:
             name = step.address or step.label
             usd, first = sums.get(name, (Decimal(0), step))
@@ -113,7 +132,7 @@ def headline(change: Change) -> str:
     out = [
         f"{s.label}{words.get(s.kind, '')} {engine.money(usd, signed=True)}"
         for usd, s in ranked
-        if usd
+        if abs(usd) >= _HALF_A_CENT
     ]
     if not out:
         out = [f"{s.title}, not priced" for s in change.steps if s.usd is None]
@@ -122,13 +141,16 @@ def headline(change: Change) -> str:
     return ", ".join(out[:MOST_IN_HEADLINE])
 
 
-def summary_of(change: Change, key: str) -> dict[str, Any]:
-    """Return what the history list keeps of a comparison with the scan before."""
+def summary_of(change: Change, key: str, since_usd: Decimal | None) -> dict[str, Any]:
+    """Return what the history list keeps of a comparison with the scan before.
+
+    ``since_usd`` is the total that the last event in between left, if there was one.
+    """
     counts = {s: 0 for s in ("added", "changed", "removed")}
     for resource in change.resources:
         if resource.status in counts:
             counts[resource.status] += 1
-    return {"state": "ready", "key": key, "headline": headline(change)[:500], **counts}
+    return {"state": "ready", "key": key, "headline": headline(change, since_usd)[:500], **counts}
 
 
 class Comparisons:
@@ -319,6 +341,15 @@ class Comparisons:
         """Return the monthly cost per address, as it was worked out for the history."""
         rows = await self.db.execute(_COSTS, {"id": scan.recorded_evaluation_id})
         return {str(address): Decimal(usd) for address, usd in rows.all()}
+
+    async def load_of(self, scan: Scan) -> LoadResult | None:
+        """Return the load a scan was worked out with for the history; None without one."""
+        found = await self.db.scalar(
+            select(EvaluationRecord.load["result"]).where(
+                EvaluationRecord.id == scan.recorded_evaluation_id
+            )
+        )
+        return await asyncio.to_thread(LoadResult.model_validate, found) if found else None
 
     async def compute(self, pair: Pair, *, same_inputs: bool, progress: Tick | None) -> Change:
         """Compare two versions in the executor."""

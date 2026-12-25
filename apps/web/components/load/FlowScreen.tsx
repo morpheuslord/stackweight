@@ -11,7 +11,7 @@ import { useBranches, useRequestFlow } from "@/lib/api/hooks/history";
 import { useProject } from "@/lib/api/hooks/projects";
 import type { FlowHop, FlowTry, RequestFlow } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
-import { entryOf, pressure, rangeFor, rateText, type Range } from "@/lib/history/flow";
+import { entryOf, plainLabel, pressure, rangeFor, rateText, type Range } from "@/lib/history/flow";
 import { duration as ms } from "@/lib/format";
 import { dollars, listed } from "@/lib/history/format";
 import { band, pct } from "@/lib/history/load";
@@ -225,7 +225,7 @@ function Say({ flow }: { flow: RequestFlow }) {
   if (worst)
     return (
       <>
-        <b>{worst.label}</b> goes over its limit, at{" "}
+        <b>{plainLabel(worst)}</b> goes over its limit, at{" "}
         <span className="hx-d up">{pct(worst.used ?? 0)}%</span>.{" "}
         {worst.deployment ? (
           <>
@@ -238,7 +238,7 @@ function Say({ flow }: { flow: RequestFlow }) {
         ) : null}
         {next ? (
           <>
-            <b>{next.label}</b> is over too, at {pct(next.used ?? 0)}%.
+            <b>{plainLabel(next)}</b> is over too, at {pct(next.used ?? 0)}%.
           </>
         ) : null}
       </>
@@ -246,7 +246,7 @@ function Say({ flow }: { flow: RequestFlow }) {
   if (!closest) return <>No part on the way has a limit that is known.</>;
   return (
     <>
-      Everything holds. <b>{closest.label}</b>
+      Everything holds. <b>{plainLabel(closest)}</b>
       {closest.deployment ? ` in ${closest.deployment}` : ""} is closest to its limit, at{" "}
       {pct(closest.used ?? 0)}%.
     </>
@@ -316,10 +316,10 @@ function Hop({ base, hop: h, first }: { base: string; hop: FlowHop; first: boole
             className="font-semibold text-ink no-underline hover:underline"
             href={`${base}/resource?address=${encodeURIComponent(h.address)}`}
           >
-            {h.label}
+            {plainLabel(h)}
           </Link>
         ) : (
-          <b className="font-semibold">{h.label}</b>
+          <b className="font-semibold">{plainLabel(h)}</b>
         )}{" "}
         {h.deployment ? (
           <Tag tone="name" title={h.provider ? providerLabel(h.provider) : ""}>
@@ -336,7 +336,7 @@ function Hop({ base, hop: h, first }: { base: string; hop: FlowHop; first: boole
         <span className="text-caption text-ink-3">/s</span>
       </span>
       {p === null || h.used === null ? (
-        <span className="text-caption text-ink-3">no limit reached</span>
+        <span className="text-caption text-ink-3">no limit near</span>
       ) : (
         <span className="hx-load" title={h.limit?.title}>
           <span className="hx-track" aria-hidden>

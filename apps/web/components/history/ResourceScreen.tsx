@@ -13,7 +13,7 @@ import { useBranches, useResourceLife } from "@/lib/api/hooks/history";
 import { useProject } from "@/lib/api/hooks/projects";
 import type { ChangeStatus, ResourceVersion } from "@/lib/api/types";
 import { day, dollars } from "@/lib/history/format";
-import { deltaOf, lastSet } from "@/lib/history/life";
+import { deltaOf, lastSet, scanBefore } from "@/lib/history/life";
 import { useUrlState } from "@/lib/history/useUrlState";
 import { useSettle } from "@/lib/motion";
 import { LifeChart } from "./LifeChart";
@@ -27,6 +27,13 @@ const KIND: Record<ChangeStatus, MarkKind> = {
   same: "same",
 };
 
+const EVENT: Record<Exclude<ResourceVersion["kind"], "scan">, MarkKind> = {
+  load: "load",
+  prices: "price",
+  update: "priced",
+  settings: "change",
+};
+
 /** The last part of an address: "db.primary" reads as primary. */
 function nameOf(address: string): string {
   return address.replace(/^.*:/, "").split(".").slice(-1)[0] ?? address;
@@ -38,13 +45,16 @@ export function ResourceScreen({ org, slug }: { org: string; slug: string }) {
   const [q, setQ] = useUrlState();
   const router = useRouter();
   const address = q.get("address") ?? "";
-  const branch = q.get("branch") ?? "main";
   const project = useProject(org, slug);
   const branches = useBranches(project.data?.id);
+  // The server knows the first branch as "main", whatever it is called now.
+  const main = branches.data?.find((b) => b.protected)?.name ?? "main";
+  const branch = q.get("branch") ?? main;
   const life = useResourceLife(project.data?.id, address, branch);
   const missing = life.error instanceof ApiError && life.error.status === 404;
   const versions = life.data?.versions ?? [];
   const last = versions.at(-1);
+  const newest = scanBefore(versions, versions.length);
   const gone = last?.status === "removed";
   const priced = gone ? versions.at(-2) : last;
   const values = lastSet(versions);
@@ -81,7 +91,7 @@ export function ResourceScreen({ org, slug }: { org: string; slug: string }) {
                 className="!w-auto"
                 value={branch}
                 onChange={(e) => {
-                  setQ({ branch: e.target.value === "main" ? null : e.target.value });
+                  setQ({ branch: e.target.value === main ? null : e.target.value });
                 }}
               >
                 {branches.data?.map((b) => (
@@ -110,7 +120,7 @@ export function ResourceScreen({ org, slug }: { org: string; slug: string }) {
                 <h2 id="life-heading" className="text-caption font-normal text-ink-3">
                   {gone
                     ? `Removed in scan #${String(last.number)}. It was`
-                    : `In scan #${String(last?.number ?? "")}`}
+                    : `In scan #${String(newest?.number ?? "")}${last?.kind === "scan" ? "" : ", now"}`}
                 </h2>
                 <p className="hx-num text-[34px] leading-tight">
                   {dollars(priced?.usd)}
@@ -124,8 +134,8 @@ export function ResourceScreen({ org, slug }: { org: string; slug: string }) {
             <LifeChart
               versions={versions}
               hrefOf={(v, i) => {
-                const before = versions[i - 1];
-                return before
+                const before = scanBefore(versions, i);
+                return before && v.kind === "scan"
                   ? `${base}/compare?from=${String(before.number)}&to=${String(v.number)}`
                   : null;
               }}
@@ -183,14 +193,20 @@ export function ResourceScreen({ org, slug }: { org: string; slug: string }) {
             </div>
             <ol className="hx-life">
               {moved.map(({ v, d }) => (
-                <li key={v.scan}>
+                <li key={v.id}>
                   <span className="day text-caption text-ink-3">{day(v.at)}</span>
-                  <Mark kind={KIND[v.status]} />
+                  <Mark kind={v.kind === "scan" ? KIND[v.status] : EVENT[v.kind]} />
                   <span className="min-w-0">
                     <span className="font-medium">{v.title}</span>
                     <span className="block text-caption text-ink-3">
-                      <ScanLink base={base} versions={versions} at={versions.indexOf(v)} /> on{" "}
-                      {v.branch}
+                      {v.kind === "scan" ? (
+                        <>
+                          <ScanLink base={base} versions={versions} at={versions.indexOf(v)} /> on{" "}
+                          {v.branch}
+                        </>
+                      ) : (
+                        "no code changed"
+                      )}
                       {v.author.name ? `, ${v.author.name}` : ""}
                       {v.attributes[0]?.file ? (
                         <>
@@ -235,7 +251,7 @@ function ScanLink({
 }) {
   const v = versions[at];
   if (!v) return null;
-  const before = versions[at - 1];
+  const before = scanBefore(versions, at);
   return (
     <Link
       className="link"

@@ -625,8 +625,8 @@ Further settings:
   starts from and whether the cost is given per month.
 - `per_action`: a shape of its own for an action, such as a job that runs at night.
 - `cold_cache: {at: 1h, warms_in: 15m}`: a cache that is emptied at `at` (the start when left out) and has
-  95% of its hits back after `warms_in` (15m). Relations with a `miss_ratio` and steps with `on_miss` then go
-  to the database every time until it is warm again.
+  95% of its hits back after `warms_in` (15m). Most of the hits are back soon and the last ones take until `warms_in`. Relations with a
+  `miss_ratio` and steps with `on_miss` then go to the database every time until it is warm again.
 - `events`: things that go wrong. `target` is what it happens to, `at` when it starts and `lasts` for how
   long (10m when left out). `capacity` is the share that is left, and `slower` how many times longer it
   takes to answer; both are 1 when left out. `label` is the name shown.
@@ -702,7 +702,7 @@ runtime:
 | `concurrency` | Requests one instance works on at once: worker processes times threads. No limit when left out |
 | `instances`, `vcpus`, `memory` | The number and size of the instances, when the code does not say or the size is not known. `vcpus: 0.5` is half a CPU |
 | `variability` | Spread of the CPU work: the standard deviation over the average. 1 by default, 0 when every request costs the same |
-| `order` | `shared` (the default for CPU work) or `in_order`, for a program that does one thing at a time |
+| `order` | `shared` (the default for CPU work) or `in_order`, for a program that does one thing at a time, such as Node.js. For a program with one event loop give it one CPU (`vcpus`) |
 | `scaling` | How the number of instances changes: see [Scaling](#scaling) |
 | `ready_after` | Time from the launch of an instance to its first request |
 | `cold_start` | Wait of the first request of a new function environment |

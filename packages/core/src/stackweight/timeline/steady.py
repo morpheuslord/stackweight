@@ -14,6 +14,7 @@ from typing import Final
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from stackweight.timeline.certainty import busiest, limits_of, on_way
 from stackweight.timeline.distribution import percentiles
 from stackweight.timeline.model import LoadModel
 from stackweight.timeline.respond import distribution, leg_moments
@@ -31,6 +32,8 @@ __all__ = [
 
 _LEVELS: Final = (0.5, 0.95, 0.99)
 _PASSES: Final = 4
+_FILLED: Final = 0.97
+"""Places that run out this close to something behind them are filled by it."""
 MOST_SCALE: Final = 1000.0
 
 
@@ -71,6 +74,13 @@ class ActionLatency(_Model):
         limited_by: The limits over 100%, when there is no steady state.
         complete: False when the definition does not say how long the action waits for other
             services, so only CPU work and queueing are counted.
+        certain: False when something on its way is more than 85% busy. Then the times depend on
+            chance, and the ``low`` and ``high`` ones say how far: eight of ten measurements of
+            ten minutes should be between them.
+        mean_low_ms: The low end of the average.
+        mean_high_ms: The high end of it.
+        p95_low_ms: The low end of the 95th percentile.
+        p95_high_ms: The high end of it.
     """
 
     action: str
@@ -84,6 +94,11 @@ class ActionLatency(_Model):
     parts: list[LatencyPart] = []
     limited_by: list[str] = []
     complete: bool = True
+    certain: bool = True
+    mean_low_ms: float | None = None
+    mean_high_ms: float | None = None
+    p95_low_ms: float | None = None
+    p95_high_ms: float | None = None
 
 
 class LimitUse(_Model):
@@ -229,7 +244,15 @@ def steady_latency(
                         share=leg.share,
                     )
                 )
-        figures = {"mean_ms": whole.mean, "p50_ms": p50, "p95_ms": p95, "p99_ms": p99}
+        figures: dict[str, float | bool] = {"mean_ms": whole.mean, "p50_ms": p50, "p95_ms": p95}
+        figures["p99_ms"] = p99
+        state = found.system
+        crowded = busiest(on_way(model, i, rates, state.use, state.worker_use, state.ready))
+        if crowded is not None:
+            figures["certain"] = False
+            for name, value in (("mean", whole.mean), ("p95", p95)):
+                low, high = limits_of(value, idle, crowded)
+                figures |= {f"{name}_low_ms": low, f"{name}_high_ms": high}
         out.append(base.model_copy(update={**figures, "parts": parts}))
     return out
 
@@ -246,6 +269,34 @@ def _most_instances(model: LoadModel) -> list[float]:
     return out
 
 
+def _taken_until(
+    model: LoadModel, state: System, users: set[int], at_rest: float, counted: float
+) -> float:
+    """Return the load at which every place (a worker, a connection) is taken.
+
+    Requests hold their place longer the busier everything behind it is, so places run out
+    earlier than their number at rest says. They are only the limit when nothing they wait for is
+    about to be full itself: otherwise that is what fills them.
+
+    Args:
+        model: The model.
+        state: Its steady state at average load.
+        users: The actions that need a place.
+        at_rest: The multiple of average load at which places run out when nothing queues.
+        counted: The same with the queues there are.
+    """
+    behind = math.inf
+    most = _most_instances(model)
+    for s, station in enumerate(model.stations):
+        if station.towards >= 0 or station.kind != "queue" or users.isdisjoint(station.work):
+            continue
+        pool = model.pools[station.pool]
+        grown = most[station.pool] / max(pool.instances, 1e-9) if station.per_instance else 1.0
+        if state.use[s] > 0:
+            behind = min(behind, grown / state.use[s])
+    return min(at_rest, counted) if counted < _FILLED * behind else at_rest
+
+
 def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUse]:
     """Return every limit with its use at average and peak load, the fullest first.
 
@@ -256,6 +307,7 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
     """
     low, high = average.system, peak.system
     most = _most_instances(model)
+    connections = [math.inf] * len(model.pools)
     out: list[LimitUse] = []
     for s, station in enumerate(model.stations):
         pool = model.pools[station.pool]
@@ -279,6 +331,10 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
                 a.rate * low.held_at_rest[i].get(s, 0.0) for i, a in enumerate(model.actions)
             )
             until = grown * station.capacity * pool.instances / held if held > 0 else math.inf
+            if pool.workers is None:
+                until = _taken_until(model, low, set(low.model.stations[s].work), until,
+                                     grown / max(low.use[s], 1e-12))  # fmt: skip
+            connections[station.pool] = min(connections[station.pool], until)
         count = pool.instances if station.per_instance else 1.0
         out.append(
             LimitUse(
@@ -307,6 +363,12 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
             a.rate * low.at_rest[i] / 1000 for i, a in enumerate(model.actions) if a.handler == p
         )
         until = grown * room / busy if busy > 0 else math.inf
+        if not function:
+            here = {i for i, a in enumerate(model.actions) if a.handler == p}
+            until = _taken_until(model, low, here, until, grown / low.worker_use[p])
+            if until > _FILLED * connections[p]:
+                # Requests that wait for a connection are what takes the places.
+                until = max(until, connections[p])
         out.append(
             LimitUse(
                 address=pool.label,
@@ -321,5 +383,15 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
                 account_wide=function,
             )
         )
-    out.sort(key=lambda u: (u.holds_until is None, u.holds_until or 0.0, u.address, u.limit))
+    # At the same load, what fills the places comes before the places.
+    last = {"pool_connections": 1, "concurrency": 2}
+    out.sort(
+        key=lambda u: (
+            u.holds_until is None,
+            u.holds_until or 0.0,
+            last.get(u.limit, 0),
+            u.address,
+            u.limit,
+        )
+    )
     return out

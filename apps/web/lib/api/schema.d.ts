@@ -2571,6 +2571,13 @@ export interface components {
          *         limited_by: The limits over 100%, when there is no steady state.
          *         complete: False when the definition does not say how long the action waits for other
          *             services, so only CPU work and queueing are counted.
+         *         certain: False when something on its way is more than 85% busy. Then the times depend on
+         *             chance, and the ``low`` and ``high`` ones say how far: eight of ten measurements of
+         *             ten minutes should be between them.
+         *         mean_low_ms: The low end of the average.
+         *         mean_high_ms: The high end of it.
+         *         p95_low_ms: The low end of the 95th percentile.
+         *         p95_high_ms: The high end of it.
          */
         ActionLatency: {
             /** Action */
@@ -2604,6 +2611,19 @@ export interface components {
              * @default true
              */
             complete: boolean;
+            /**
+             * Certain
+             * @default true
+             */
+            certain: boolean;
+            /** Mean Low Ms */
+            mean_low_ms?: number | null;
+            /** Mean High Ms */
+            mean_high_ms?: number | null;
+            /** P95 Low Ms */
+            p95_low_ms?: number | null;
+            /** P95 High Ms */
+            p95_high_ms?: number | null;
         };
         /**
          * ActionSeries
@@ -2620,6 +2640,10 @@ export interface components {
          *         p50_ms: Half of the requests are faster.
          *         p95_ms: 95% are faster.
          *         p99_ms: 99% are faster.
+         *         p95_low_ms: The low end of the 95th percentile, where something on the action's way is more
+         *             than 85% busy and chance decides; the same figure elsewhere. None when that never
+         *             happens.
+         *         p95_high_ms: The high end of it.
          */
         ActionSeries: {
             /** Action */
@@ -2645,6 +2669,10 @@ export interface components {
             p95_ms: number[];
             /** P99 Ms */
             p99_ms: number[];
+            /** P95 Low Ms */
+            p95_low_ms?: number[] | null;
+            /** P95 High Ms */
+            p95_high_ms?: number[] | null;
         };
         Address: string;
         /**
@@ -3381,6 +3409,11 @@ export interface components {
             security_group_hulls: {
                 [key: string]: string[];
             };
+            /**
+             * Traffic
+             * @default []
+             */
+            traffic: components["schemas"]["TrafficChange"][];
         };
         /**
          * ChangePendingOut
@@ -4232,6 +4265,8 @@ export interface components {
             overlaps: components["schemas"]["OverlapOut"][];
             /** Crossings */
             crossings: components["schemas"]["CloudCrossing"][];
+            /** Shared Usd */
+            shared_usd: string | null;
             /** Total Usd */
             total_usd: string | null;
         };
@@ -6164,6 +6199,11 @@ export interface components {
              * @default []
              */
             fixes: components["schemas"]["LoadFix"][];
+            /**
+             * Day
+             * @default []
+             */
+            day: number[];
         };
         /**
          * LoadVersionOut
@@ -7498,8 +7538,8 @@ export interface components {
          * @description One resource before and after.
          *
          *     ``status`` is ``same`` for a resource whose cost and settings did not change; those are only
-         *     listed when asked for. ``before_address`` is set when the resource was matched under another
-         *     address: it moved to another file, module or framework.
+         *     listed when they have another address now. ``before_address`` is set when the resource was
+         *     matched under another address: it moved to another file, module or framework.
          */
         ResourceChange: {
             /** Address */
@@ -7540,6 +7580,8 @@ export interface components {
         /**
          * ResourceVersionOut
          * @description One version in the life of a resource, with the scan it was in.
+         *
+         *     Something that moved its price while no code changed is listed too, with its own ``kind``.
          */
         ResourceVersionOut: {
             /** Version */
@@ -7563,12 +7605,17 @@ export interface components {
              */
             attributes: components["schemas"]["AttributeChange"][];
             /**
+             * Kind
+             * @default scan
+             */
+            kind: "scan" | components["schemas"]["EventKind"];
+            /**
              * Scan Id
              * Format: uuid
              */
             scan_id: string;
             /** Number */
-            number: number;
+            number: number | null;
             /** Branch */
             branch: string | null;
             author: components["schemas"]["AuthorOut"] | null;
@@ -9001,6 +9048,24 @@ export interface components {
             children?: string[];
             /** Ref */
             ref?: string | null;
+        };
+        /**
+         * TrafficChange
+         * @description What goes from one part to another at the peak, on both sides.
+         *
+         *     A side is ``None`` when it has no load definition, which is not the same as no traffic.
+         */
+        TrafficChange: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Unit */
+            unit: string;
+            /** Before Per S */
+            before_per_s: number | null;
+            /** After Per S */
+            after_per_s: number | null;
         };
         /** @enum {string} */
         Unavailable: "instance_off" | "not_configured" | "org_off" | "agent_key";

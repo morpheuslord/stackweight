@@ -575,6 +575,8 @@ export function lifeOf(address: string, line: Set<number>): ResourceLife | null 
     const edits = s.steps.filter((x) => x.item === i && x.kind === "change");
     const moved = (v[i] ?? 0) - (was?.[i] ?? 0);
     versions.push({
+      id: scanId(s.n),
+      kind: "scan",
       scan: scanId(s.n),
       number: s.n,
       branch: s.line,

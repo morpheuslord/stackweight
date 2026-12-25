@@ -45,7 +45,7 @@ Chromium once: `pnpm exec playwright install --with-deps chromium`.
 service under the project name `stackweight-e2e` (Caddy on `https://localhost:19443`),
 creates two instance administrators, runs the agent smoke test (`stackweight agent scan` of
 the dating-app fixture with an agent key made through the API), then the Playwright
-`stack` project (`tests/e2e/stack-smoke.spec.ts` and `tests/e2e/rbac.spec.ts`), and
+`stack` project (`stack-smoke`, `rbac` and `history-live` in `tests/e2e`), and
 removes the stack again. Build the images with one shared tag first:
 
 ```sh

@@ -8,12 +8,12 @@ import type {
   ScanSummary,
   Step,
 } from "@/lib/api/types";
-import { bridgeOf, highlights, SHOWN } from "@/lib/history/bridge";
+import { bridgeOf, highlights, outside, SHOWN } from "@/lib/history/bridge";
 import { drawChart, niceTicks } from "@/lib/history/chart";
 import { lineDiff } from "@/lib/history/diff";
 import { pressure, rangeFor, rateText } from "@/lib/history/flow";
 import { delta, dollars, listed, plural, scanOption, users } from "@/lib/history/format";
-import { deltaOf, lastSet } from "@/lib/history/life";
+import { deltaOf, lastSet, scanBefore } from "@/lib/history/life";
 import { covers, hoursText, limitPairs, stairs } from "@/lib/history/load";
 import { nameProblem } from "@/lib/history/names";
 import { railOf } from "@/lib/history/rail";
@@ -177,6 +177,10 @@ describe("the chart over the scans", () => {
     expect(d.dense).toBe(true);
     expect(d.points.filter((p) => p.label).length).toBeLessThan(30);
     expect(d.axis.length).toBeLessThan(60);
+    // "#497" is about 30 wide, and the next one starts after it.
+    d.axis.slice(1).forEach((a, i) => {
+      expect(a.x - (d.axis[i]?.x ?? 0)).toBeGreaterThan(36);
+    });
   });
 
   it("draws the users that are asked for on the load chart", () => {
@@ -235,6 +239,17 @@ describe("the steps from one price to the other", () => {
     expect(h.rise?.label).toBe("db primary");
     expect(h.saving?.label).toBe("nat-b");
     expect(h.first?.labels).toEqual(["waf"]);
+  });
+
+  it("says what the load and the providers' prices did when no edit moved the price", () => {
+    const c = changeBetween(14, 21);
+    const step = (kind: Step["kind"], usd: number): Step => ({
+      ...(c.steps[0] as Step),
+      kind,
+      usd,
+    });
+    const steps = [step("load", 1000), step("load", 709), step("price", 0.2), step("change", 5)];
+    expect(outside({ ...c, steps })).toEqual([{ what: "What your users do", usd: 1709 }]);
   });
 });
 
@@ -304,9 +319,15 @@ describe("load on both sides", () => {
   it("matches all instances of a resource and says when it is over its limit", () => {
     expect(covers("aws_instance.api[*]", "aws_instance.api[2]")).toBe(true);
     expect(covers("aws_instance.api", "aws_instance.api_b")).toBe(false);
+    // The server names a group of like parts without an index.
+    expect(covers("infra:aws_instance.api", "infra:aws_instance.api[2]")).toBe(true);
+    expect(covers("aws_instance.api[*]", "aws_instance.api_b[0]")).toBe(false);
+    expect(covers("aws_instance.api", "aws_instance.api[0]#root_volume")).toBe(false);
     const day = Array.from({ length: 24 }, (_, h) => (h >= 18 && h < 22 ? 1 : 0.4));
     expect(hoursText(day, 1.5)).toBe("over its limit from 18:00 to 22:00");
     expect(hoursText(day, 0.9)).toBe("never over its limit");
+    // Its busiest moment is over, though no hour as a whole is.
+    expect(hoursText([0.1, 0.6], 1.13)).toBe("over its limit only at the busiest moment");
     expect(hoursText(day, 3)).toBe("over its limit all day");
   });
 });
@@ -314,6 +335,8 @@ describe("load on both sides", () => {
 describe("one resource through the scans", () => {
   const v = (number: number, usd: number | null, over: Partial<ResourceVersion> = {}) =>
     ({
+      id: `s${String(number)}`,
+      kind: "scan",
       scan: `s${String(number)}`,
       number,
       branch: "main",
@@ -342,6 +365,14 @@ describe("one resource through the scans", () => {
       ["class", "b", 2],
       ["zone", "x", 1],
     ]);
+  });
+
+  it("compares with the scan before, not with a price pull in between", () => {
+    const life = [v(1, 7), v(0, 9, { kind: "prices", number: null }), v(2, 9, { status: "same" })];
+    expect(scanBefore(life, 2)?.number).toBe(1);
+    expect(scanBefore(life, 0)).toBeUndefined();
+    expect(deltaOf(life, 1)).toBe(2);
+    expect(deltaOf(life, 2)).toBe(0);
   });
 
   it("gives no difference when a price is missing, and the whole price when it goes", () => {

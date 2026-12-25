@@ -193,7 +193,9 @@ export function drawChart(
         }
       : null;
 
-  const every = Math.max(1, Math.ceil(26 / Math.max(gap, 0.01)));
+  // Scan 300 needs more room below the line than scan 3.
+  const digits = String(Math.max(0, ...known.map((p) => p.number ?? 0))).length;
+  const every = Math.max(1, Math.ceil(Math.max(26, digits * 7 + 16) / Math.max(gap, 0.01)));
   return {
     points,
     mainPath,

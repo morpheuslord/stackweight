@@ -16,9 +16,16 @@ import { ScanRowMenu } from "./ScanRowMenu";
 
 const isBusy = (s: ScanSummary) => s.status !== "done" && s.status !== "failed";
 
+const HOW: Record<ScanSummary["source"], string> = {
+  agent: "from the agent",
+  upload: "upload",
+  merge: "merge",
+  restore: "brought back",
+};
+
 /** Who sent a scan: "CJ, from the agent" or "Dev K, upload". */
 function sender(s: ScanSummary): string {
-  const how = s.source === "agent" ? "from the agent" : "upload";
+  const how = HOW[s.source];
   const name = s.author.name;
   return name && !/^(agent|upload)$/i.test(name)
     ? `${name}, ${how}`
@@ -28,7 +35,7 @@ function sender(s: ScanSummary): string {
 function eventBy(e: EventRow): string {
   if (e.by === "schedule") return "on schedule";
   if (e.by === "update") return "after the update";
-  return e.by ? `by ${e.by}` : "";
+  return e.by && e.by !== "somebody" ? `by ${e.by}` : "";
 }
 
 const EventLine = memo(function EventLine({ row, rail }: { row: EventRow; rail: RailRow }) {

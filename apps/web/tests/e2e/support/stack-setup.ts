@@ -1,5 +1,6 @@
 /**
- * Global setup for runs against a stack: builds what rbac.spec.ts needs through the API.
+ * Global setup for runs against a stack: builds what rbac.spec.ts and
+ * history-live.spec.ts need through the API.
  *
  * As the second instance administrator it creates an organisation, a project and a scan of
  * the fixture stack, invites four people (three members and an admin), accepts each

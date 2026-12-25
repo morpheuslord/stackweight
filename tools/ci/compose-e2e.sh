@@ -13,7 +13,9 @@
 #   1. the agent smoke: an agent key made through the API, `stackweight agent scan` of the
 #      Terraform fixture stack against the API, and a wait until that scan is done;
 #   2. Playwright (Chromium) from apps/web against Caddy: tests/e2e/stack-smoke.spec.ts
-#      (sign in, organisation, project, upload, workspace) and tests/e2e/rbac.spec.ts.
+#      (sign in, organisation, project, upload, workspace), tests/e2e/rbac.spec.ts and
+#      tests/e2e/history-live.spec.ts (history, compare, branches, deployments, load and
+#      terminal sign-in, on a project of four deployments with made-up prices).
 #
 # Then it removes the stack and its volumes.
 #
@@ -109,7 +111,23 @@ field() {
 "$compose_dir/generate-secrets.sh" >/dev/null
 compose config --quiet
 
-services="postgres redis server worker pricing-worker scheduler web caddy"
+echo "starting: postgres redis server"
+compose up --detach --no-build --wait --wait-timeout 300 postgres redis server
+
+# The history tests need prices that are the same in every run. The scheduler asks the price
+# workers only for providers that have none, so these are in place before it starts.
+echo "import the made-up prices of the photo shop"
+rows="$root/packages/core/tests/fixtures/pricing/snapshots"
+for cloud in aws azure; do
+  uv run --project "$root" --package stackweight --frozen stackweight prices import \
+    "$rows/photo_shop_${cloud}.rows.jsonl" --out "$work/${cloud}.jsonl.gz" \
+    --source "fixture: made-up prices for tests"
+  compose exec -T server sh -c \
+    'cat >/tmp/prices.jsonl.gz && stackweight-server pricing import --force /tmp/prices.jsonl.gz' \
+    <"$work/${cloud}.jsonl.gz"
+done
+
+services="worker pricing-worker scheduler web caddy"
 echo "starting: $services"
 # shellcheck disable=SC2086 # the service list is split on purpose
 compose up --detach --no-build --wait --wait-timeout 300 $services

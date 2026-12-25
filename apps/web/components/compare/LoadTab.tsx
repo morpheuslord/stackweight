@@ -49,7 +49,7 @@ export function LoadHead({
   const gain =
     a.holds_users === null || b.holds_users === null ? null : b.holds_users - a.holds_users;
   const per = (total: number, held: number | null) =>
-    held ? dollars(Math.round(total / (held / 100))) : "not known";
+    held ? dollars(Math.round((total / (held / 100)) * 100) / 100) : "not known";
   const ha = hours(a.hours_over);
   const hb = hours(b.hours_over);
   return (
@@ -79,7 +79,7 @@ export function LoadHead({
         after={{ label: `${to.title} holds`, value: users(b.holds_users) }}
         between={
           gain === null
-            ? "not known"
+            ? ""
             : users(a.holds_users) === users(b.holds_users)
               ? "no change"
               : `${gain > 0 ? "+" : "−"}${users(Math.abs(gain))} users`
@@ -104,7 +104,10 @@ export function LoadHead({
           { k: "Price a month", v: <Delta value={change.delta_usd} /> },
           {
             k: "Price per 100 users held",
-            v: `${per(change.before.total_usd, a.holds_users)} to ${per(change.after.total_usd, b.holds_users)}`,
+            v:
+              a.holds_users === null
+                ? per(change.after.total_usd, b.holds_users)
+                : `${per(change.before.total_usd, a.holds_users)} to ${per(change.after.total_usd, b.holds_users)}`,
           },
         ]}
       />
@@ -125,6 +128,8 @@ function LoadSay({ scene, from }: { scene: LoadScene; from: Side }) {
           With {whole(scene.before.users)} users, <b>{a.label}</b> was asked for{" "}
           <span className="hx-d up">{was}%</span> of the {a.title} it can take.{" "}
         </>
+      ) : scene.before.holds_users === null ? (
+        <>How much {from.short} was asked for isn&apos;t known. </>
       ) : (
         <>
           With {whole(scene.before.users)} users, nothing was over its limit in {from.short}.{" "}
@@ -136,8 +141,8 @@ function LoadSay({ scene, from }: { scene: LoadScene; from: Side }) {
       {b ? (
         now > 100 ? (
           <>
-            <b>{b.label}</b> is still over, at <span className="hx-d up">{now}%</span> of its{" "}
-            {b.title}.
+            <b>{b.label}</b> is {was > 100 ? "still over" : "over now"}, at{" "}
+            <span className="hx-d up">{now}%</span> of its {b.title}.
           </>
         ) : (
           <>
@@ -570,7 +575,7 @@ function LoadMap({
       const name = labels.get(a) ?? a;
       return f?.limit
         ? `${name}, ${String(pct(f.limit.used))}% of its ${f.limit.title}${f.fixes.length ? `, ${plural(f.fixes.length, "correction")} here` : ""}`
-        : `${name}, no limit reached`;
+        : `${name}, no known limit is near`;
     },
     [faces, labels],
   );

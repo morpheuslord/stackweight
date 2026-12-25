@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import ValidationError
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -134,6 +135,8 @@ class Evaluated:
         record: The stored row, for saved scenarios and cache hits.
         cached: Whether the result came from a stored evaluation.
         sweepable: Whether the engine can compute a sweep with these inputs.
+        load_version: The load version it was asked for. A stored row can be of an earlier
+            version with the same text, when somebody brought that one back.
     """
 
     output: EvaluationOutput
@@ -142,6 +145,7 @@ class Evaluated:
     record: EvaluationRecord | None
     cached: bool
     sweepable: bool = False
+    load_version: uuid.UUID | None = None
 
 
 def output_of(record: EvaluationRecord) -> EvaluationOutput:
@@ -430,11 +434,14 @@ class Evaluations:
             engine_id=self.evaluator.engine_id,
             inputs=inputs,
         )
+        load = inputs.definition_set_version_id
         existing = await self.evaluations.get_by_input_hash(digest)
         sweepable = self.evaluator.can_sweep(inputs)
         want_sweep = with_sweep and sweepable
         if existing is not None and (existing.sweep is not None or not want_sweep):
-            return Evaluated(output_of(existing), digest, 0, existing, True, sweepable)
+            if scenario_id is not None:
+                await self._now_latest(existing)
+            return Evaluated(output_of(existing), digest, 0, existing, True, sweepable, load)
         unsaved = scenario_id is None and existing is None
         if unsaved and self.cache is not None:
             kept = await self.cache.get(digest)
@@ -453,7 +460,22 @@ class Evaluations:
         record = await self._store(
             existing, scenario_id, digest, output, snapshots, duration_ms, inputs
         )
-        return Evaluated(output, digest, duration_ms, record, False, sweepable)
+        return Evaluated(output, digest, duration_ms, record, False, sweepable, load)
+
+    async def _now_latest(self, record: EvaluationRecord) -> None:
+        """Make a stored evaluation its scenario's newest one again.
+
+        The newest one is what a scan costs now. Going back to an earlier load, setting or price
+        list finds the evaluation of that time, which is older than the one it takes over from.
+        """
+        newest = await self.db.scalar(
+            select(func.max(EvaluationRecord.computed_at)).where(
+                EvaluationRecord.scenario_id == record.scenario_id
+            )
+        )
+        if newest is not None and record.computed_at < newest:
+            record.computed_at = datetime.now(UTC)
+            await self.db.flush()
 
     async def evaluate_copies(
         self, scan: Scan, spec: ScenarioSpec

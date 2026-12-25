@@ -350,6 +350,7 @@ export function systemView(): SystemView {
     },
   ];
   return {
+    shared_usd: 0,
     total_usd: sum(all.filter((d) => d.role === "live").map((d) => d.usd)) + (v.xc ?? 0),
     scan: head,
     scan_id: scanId(head),

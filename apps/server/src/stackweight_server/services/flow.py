@@ -6,6 +6,7 @@ import asyncio
 import math
 import uuid
 from collections.abc import Sequence
+from typing import Final
 
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight_server.evaluation.cache import OutputCache
@@ -29,13 +30,16 @@ from stackweight_server.repositories.scans import ScenarioRepository
 from stackweight_server.services.context import ServiceContext
 from stackweight_server.services.scans import ScanService
 
+MOST: Final = 1e15
+"""The largest number to try: more than any system does, and far from where figures overflow."""
+
 
 def _values(changes: Sequence[str], load: CompiledDefinitions) -> dict[str, float]:
     """Read ``name=value`` pairs.
 
     Raises:
-        UnprocessableProblem: A pair is no driver of the load definition, or no number of at
-            least 0.
+        UnprocessableProblem: A pair is no driver of the load definition, or no number from 0
+            to :data:`MOST`.
     """
     out: dict[str, float] = {}
     for pair in changes:
@@ -45,7 +49,7 @@ def _values(changes: Sequence[str], load: CompiledDefinitions) -> dict[str, floa
             value = float(text)
         except ValueError:
             value = math.nan
-        if name not in load.doc.drivers or not math.isfinite(value) or value < 0:
+        if name not in load.doc.drivers or not 0 <= value <= MOST:
             raise UnprocessableProblem(
                 f"Set a number of the load definition as name=value, not {pair[:100]!r}.",
                 extra={"code": "bad_value"},

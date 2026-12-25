@@ -155,6 +155,7 @@ class Leg:
         connections: The connection-pool station it holds meanwhile, or -1.
         is_cpu: It is CPU time at the handler.
         in_path: It happens before the request reaches the handler.
+        on_miss: Only requests that miss a cache take it, so ``share`` is the usual miss ratio.
     """
 
     name: str
@@ -168,6 +169,7 @@ class Leg:
     connections: int = -1
     is_cpu: bool = False
     in_path: bool = False
+    on_miss: bool = False
 
 
 @dataclass(slots=True)

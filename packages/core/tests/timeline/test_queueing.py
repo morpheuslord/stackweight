@@ -9,13 +9,17 @@ from hypothesis import strategies as st
 
 from stackweight.timeline.queueing import (
     Workers,
+    crowd_behind,
+    departing,
     erlang_b,
     erlang_c,
     in_system,
+    merged,
     queue_wait,
     settle,
-    sharing_variance,
+    wait_scv,
 )
+from stackweight.timeline.uneven import finished, phases
 
 
 def test_erlang_formulas_match_the_textbook() -> None:
@@ -53,9 +57,77 @@ def test_little_law_ties_length_and_wait() -> None:
     assert in_system(servers, use) == pytest.approx(arriving * (wait + service), rel=1e-6)
 
 
-def test_sharing_variance_is_the_mm1_result() -> None:
-    assert sharing_variance(0.0) == 1
-    assert sharing_variance(0.8) == pytest.approx(2.8 / 1.2)
+def test_waits_vary_as_in_an_mg1_queue() -> None:
+    # Exact for one server: E[W²] of those that wait, by Takács, with gamma work.
+    for use in (0.5, 0.9):
+        assert wait_scv(use, 1.0) == pytest.approx(1.0)
+        for scv in (0.25, 2.25):
+            mean = (1 + scv) / 2 / (1 - use)
+            third = (1 + scv) * (1 + 2 * scv)
+            square = 2 * (use * mean) ** 2 + use * third / 3 / (1 - use)
+            exact = square / use / (mean * mean) - 1
+            assert wait_scv(use, scv) == pytest.approx(exact, rel=1e-9)
+
+
+def test_what_leaves_a_queue_is_between_its_arrivals_and_its_work() -> None:
+    # A quiet queue passes on what came; a busy one before a quiet one shows its own work.
+    assert departing(1, 0.05, 1.0, 4.0, 0.5) == pytest.approx(1.0, abs=0.1)
+    assert departing(1, 0.95, 1.0, 4.0, 0.3) == pytest.approx(4.0, abs=0.35)
+    # The queue behind is the busier one, so it sees through to the arrivals.
+    assert departing(1, 0.5, 1.0, 4.0, 0.97) < 1.05
+    assert departing(1, 0.8, 1.0, 1.0, 0.8) == pytest.approx(1.0)
+
+
+def test_many_streams_together_look_random() -> None:
+    assert merged([(10.0, 0.25, 1)], 0.8) == pytest.approx(0.25)
+    assert merged([(1.0, 0.25, 50)], 0.5) == pytest.approx(1.0, abs=0.05)
+    assert merged([(1.0, 4.0, 2)], 0.99) == pytest.approx(4.0, abs=0.01), "but not when full"
+
+
+def test_exponential_phases_give_the_rates_of_the_convolution() -> None:
+    returning = Workers.of(6, [(1, 0.01)], 0.03).rates
+    whole = Workers.of(6, [(1, 0.02), (1, 0.01)], 0.03).rates[-1]
+    assert finished(1, 0.02, 1.0, returning) == pytest.approx(whole, rel=0.02)
+
+
+@given(st.floats(0.1, 6.0))
+def test_phases_have_the_moments_they_stand_for(spread: float) -> None:
+    starts, rates, in_turn = phases(spread)
+    assert sum(starts) == pytest.approx(1)
+    if in_turn:
+        # The first is skipped at times, so k or k - 1 equal phases are passed.
+        k, rate = len(rates), rates[0]
+        lengths = {k: starts[0], k - 1: starts[1]}
+        mean = sum(share * n / rate for n, share in lengths.items())
+        square = sum(share * n * (n + 1) / rate**2 for n, share in lengths.items())
+    else:
+        mean = sum(s / r for s, r in zip(starts, rates, strict=True))
+        square = sum(2 * s / r**2 for s, r in zip(starts, rates, strict=True))
+        third = sum(6 * s / r**3 for s, r in zip(starts, rates, strict=True))
+        assert third == pytest.approx((1 + spread) * (1 + 2 * spread), rel=1e-3)
+    assert mean == pytest.approx(1, rel=1e-6)
+    assert square - 1 == pytest.approx(spread, rel=1e-3)
+
+
+def test_uneven_work_finishes_less_with_few_requests_inside() -> None:
+    steady, plain, uneven = (
+        Workers.of(4, [(1, 0.01)], 0.03, spread).full_rate for spread in (0.25, 1.0, 2.25)
+    )
+    # Counted by playing 300,000 requests through the same system: 84.2 and 74.2 a second.
+    assert steady == pytest.approx(84.2, rel=0.04)
+    assert uneven == pytest.approx(74.2, rel=0.04)
+    assert uneven < plain < steady
+
+
+def test_the_rest_of_a_group_is_at_the_database_too() -> None:
+    # Three times five places before one database that needs 60% of what the CPUs need.
+    stations = [(6, 0.0287), (1, 0.0046)]
+    calm = crowd_behind(15, stations, 0.0, 1, 40.0)
+    full = crowd_behind(15, stations, 0.0, 1, 400.0)
+    assert calm == pytest.approx(40 * 0.0046 / (1 - 40 * 0.0046), rel=0.05), "as if alone"
+    assert calm < full < 15
+    more = crowd_behind(600, [(240, 0.0287), (1, 0.0046)], 0.0, 1, 400.0)
+    assert more > 500, "the database is full: everybody waits there"
 
 
 def test_an_overloaded_queue_grows_by_what_is_not_served() -> None:

@@ -11,6 +11,14 @@ came before it are summed up in its entry.
 
 ### Added
 
+- Response times come with a range where something is more than 85% busy (`certain`, `mean_low_ms`,
+  `mean_high_ms`, `p95_low_ms`, `p95_high_ms`): eight of ten measurements of ten minutes should fall
+  in it. `stackweight load` prints it and the Over time page shows it.
+- The load model is compared with a simulator for the shapes systems take in real life: caches,
+  queues with workers, connection pools, calls side by side, functions, pods with CPU limits, read
+  copies, rate limits with retries, rare heavy requests, and four kinds of spikes; and with 20
+  published measurements. `tools/realism/simulated.py` repeats it. `tools/realism` measures three
+  more real systems, repeats its runs and does not count those that something disturbed.
 - Load over time. `stackweight load` plays a day, a week, a spike, a ramp, a launch or your own
   figures (`--csv`) through the stack step by step: autoscaling of Auto Scaling groups, ECS,
   Kubernetes, managed instance groups, scale sets and App Service plans with their metric delays
@@ -135,6 +143,9 @@ came before it are summed up in its entry.
   that try other numbers.
 - Load versions in the web app, with what each one did to the price, and an answer to "was it the
   code or the load?".
+- The comparison shows how much goes from one part to another at the peak, as thicker lines on the
+  load map, and the load through the day against each limit when the definition has a `time_profile`.
+  A resource's past also lists the price pulls and load versions that moved it.
 - Over time, a new view of a scan: choose a day, a week, a spike, a ramp or a launch and see what
   breaks, when, why, what helps and what it costs.
 - A page to let a terminal in with a short code (`/activate`), and a list of the terminals that can
@@ -201,6 +212,18 @@ came before it are summed up in its entry.
 - Every guide was followed again, command by command and screen by screen. New in the guides: a first
   load definition for your own stack, measuring the times it needs, complete GitHub Actions and GitLab
   CI files, which prices to fetch, a how-to for every screen, restoring a backup and single sign-on.
+- Response times and limits are closer to what a system does, so figures differ from earlier builds:
+  - a CPU that requests share gives the right median and percentiles for uneven work;
+  - queues in a row pass uneven traffic on, and a database shared by several instances, or by other
+    groups, slows each of them by what the others really take;
+  - pods with a CPU limit and ECS tasks run at full speed until the limit's 100 ms slice is used up,
+    so they are quicker at low load. This takes requests that run in parallel for granted: set
+    `order: in_order` for a program with one event loop;
+  - "requests at once" and connection pools are full at the load where their places run out with
+    the queues there are, not at rest;
+  - functions near a small concurrency limit are refused by chance before the average reaches it;
+  - workers of a queue serve one line together, and the wait of a message counts the workers that
+    are added before its turn.
 - Everything is faster, with the same results to the last digit. An evaluation of 500 resources
   takes less than half the time, one with a load sweep a quarter, and 5,000 resources with a sweep
   take about two seconds. A full AWS price snapshot of a region needs a quarter of the memory, and
@@ -243,6 +266,13 @@ came before it are summed up in its entry.
 - Azure Cache for Redis cost half its price in the Standard and Premium tiers, because one node was
   counted instead of the pair, and Basic caches had no price. Extra replicas are charged.
 - `gp3a` volumes are priced by size step, IOPS and throughput.
+- Emptying a cache in a load profile raised the use of the database but not its response times or
+  the connections held; steps with `on_miss` now run for more requests everywhere.
+- CPU work that other actions bring to a group with `concurrency` was left out of its CPU use.
+- A service with several copies behind a group with `concurrency` counted as one.
+- A database behind a small connection pool and a limit on requests at once: the connections of all
+  instances now count, and never more requests wait for the database than there are connections.
+  Such systems could look full at 80% of what they carry.
 - Azure managed disks were priced as one disk operation (a P10 at 0.91 dollars a month instead of
   19.71), Azure SQL Database general purpose about six times too high, and load balancers, NAT
   gateways, Front Door, DNS, Application Gateway, Cosmos DB, Synapse and PostgreSQL storage with the
@@ -264,6 +294,10 @@ came before it are summed up in its entry.
 - An action whose `runs_on` matches nothing puts no load on anything else. Its reads and writes were
   counted as if they came from outside.
 - Functions are recognised in a stack with several roots, so requests to them count as invocations.
+- After going back to an earlier load definition, setting or price list, a project and its scans
+  show the price they have now. They kept showing the one in between.
+- A form that changes one number of a load definition changes only that line of its text. It wrote
+  every line with spaces of its own.
 - A container that names a queue by its full SQS address is linked to that queue.
 - A comparison keeps the load on a resource that was renamed or written in another framework when the load definition
   leaves out the deployment. The total before was too low.

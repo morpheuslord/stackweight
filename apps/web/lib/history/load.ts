@@ -61,9 +61,11 @@ export function stairs(scene: LoadScene): Stair[] {
   });
 }
 
-/** Whether a limit belongs to a resource; `x[*]` stands for every instance of `x`. */
+/** Whether a limit belongs to a resource; `x` and `x[*]` stand for every instance of `x`. */
 export function covers(limit: string, address: string): boolean {
-  return limit === address || (limit.endsWith("[*]") && address.startsWith(limit.slice(0, -2)));
+  const group = `${limit.replace(/\[\*\]$/, "")}[`;
+  // `x[0]#disk` is a part of `x[0]`, with limits of its own.
+  return limit === address || (address.startsWith(group) && !address.includes("#"));
 }
 
 /** The fullest limit of one resource. */
@@ -80,7 +82,8 @@ export function hoursText(day: number[], used: number): string {
   const over = day.map((m, i) => (m * used > 1 ? i : -1)).filter((i) => i >= 0);
   const first = over[0];
   const last = over.at(-1);
-  if (first === undefined || last === undefined) return "never over its limit";
+  if (first === undefined || last === undefined)
+    return used > 1 ? "over its limit only at the busiest moment" : "never over its limit";
   if (over.length === day.length) return "over its limit all day";
   if (last - first + 1 === over.length)
     return `over its limit from ${hour(first)} to ${hour(last + 1)}`;

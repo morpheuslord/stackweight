@@ -329,3 +329,26 @@ async def test_scans_a_key_makes_without_a_push_count_too(repo: Repo) -> None:
         refused = await http.post(repo.url("restores"), json={"scan": "1"})
     assert refused.status_code == 429
     assert (await repo.send("POST", "restores", {"scan": "1"})).status_code == 202
+
+
+async def test_a_character_the_database_cannot_hold_is_refused(repo: Repo) -> None:
+    await repo.commit(code(server()))
+    await repo.commit(code(server("aws_instance", "second")))
+    tries: list[tuple[str, str, object]] = [
+        ("GET", "changes?from=main%00&to=1", None),
+        ("GET", "history?branch=main%00", None),
+        ("POST", "branches", {"name": "next", "from": "main\x00"}),
+        ("POST", "merges", {"from": "main\x00", "into": "main"}),
+        ("POST", "restores", {"scan": "1", "message": "a\x00b"}),
+        ("PUT", "tags/v1", {"scan": "main\x00"}),
+    ]
+    for method, path, body in tries:
+        response = await repo.send(method, path, body)
+        assert response.status_code == 422, (path, response.text)
+        assert response.json()["code"] == "bad_character"
+
+
+async def test_a_branch_is_not_called_like_the_id_of_a_scan(repo: Repo) -> None:
+    scan = await repo.commit(code(server()))
+    made = await repo.send("POST", "branches", {"name": scan["id"], "from": "1"})
+    assert made.status_code == 422, made.text

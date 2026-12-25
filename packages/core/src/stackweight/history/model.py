@@ -31,6 +31,7 @@ __all__ = [
     "ResourceVersion",
     "Step",
     "StepKind",
+    "TrafficChange",
 ]
 
 type Money = Annotated[Decimal, PlainSerializer(str, return_type=str)]
@@ -97,8 +98,8 @@ class ResourceChange(_Model):
     """One resource before and after.
 
     ``status`` is ``same`` for a resource whose cost and settings did not change; those are only
-    listed when asked for. ``before_address`` is set when the resource was matched under another
-    address: it moved to another file, module or framework.
+    listed when they have another address now. ``before_address`` is set when the resource was
+    matched under another address: it moved to another file, module or framework.
     """
 
     address: str
@@ -181,6 +182,23 @@ class LoadScene(_Model):
     before: Capacity
     after: Capacity
     fixes: list[LoadFix] = []
+    day: list[float] = []
+    """The load of each hour from midnight as a share of the peak, 24 of them; empty when the
+    load definition does not say how the day goes."""
+
+
+class TrafficChange(_Model):
+    """What goes from one part to another at the peak, on both sides.
+
+    A side is ``None`` when it has no load definition, which is not the same as no traffic.
+    """
+
+    source: str
+    target: str
+    unit: str
+    """``requests``, ``reads``, ``writes`` or ``messages``."""
+    before_per_s: float | None
+    after_per_s: float | None
 
 
 class DeploymentChange(_Model):

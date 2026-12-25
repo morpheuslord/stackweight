@@ -18,6 +18,11 @@ export function lastSet(versions: ResourceVersion[]): ValueSet[] {
   return [...out.values()].reverse();
 }
 
+/** The scan before the version at `i`; an event in between is no scan to compare with. */
+export function scanBefore(versions: ResourceVersion[], i: number): ResourceVersion | undefined {
+  return versions.slice(0, Math.max(0, i)).findLast((v) => v.kind === "scan");
+}
+
 /** The difference to the version before; null at the start or when a price is missing. */
 export function deltaOf(versions: ResourceVersion[], i: number): number | null {
   const now = versions[i];

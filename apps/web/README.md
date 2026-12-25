@@ -69,7 +69,7 @@ data against a server too.
 
 CI runs install, lint, typecheck, unit tests, `pnpm audit --prod --audit-level high` and
 the build. The `End-to-end` workflow runs the Playwright suites in mock mode, and the
-`stack` project (`tests/e2e/stack-smoke.spec.ts` and `tests/e2e/rbac.spec.ts`) against the
+`stack` project (`stack-smoke`, `rbac` and `history-live` in `tests/e2e`) against the
 compose stack through `tools/ci/compose-e2e.sh`; CONTRIBUTING.md says how to run both
 locally.
 

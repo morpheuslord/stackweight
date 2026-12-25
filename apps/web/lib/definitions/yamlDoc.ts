@@ -3,6 +3,7 @@
  * nodes in it and the script panel edits its text, so comments and key order in the
  * script survive form edits.
  */
+import { lineDiff } from "../history/diff";
 import { readRequest, type RequestDef } from "./request";
 import { isMap, isScalar, isSeq, parseDocument, type Document, type YAMLMap } from "yaml";
 
@@ -212,6 +213,36 @@ export function addDriver(doc: DefDoc, name: string): void {
   const node = doc.createNode({ kind: "count", value: 0 }) as YAMLMap;
   node.flow = true;
   doc.setIn(["drivers", name], node);
+}
+
+const squeezed = (line: string): string =>
+  line
+    .replace(/\s+/g, " ")
+    .replace(/([[{]) | (?=[\]}])/g, "$1")
+    .trim();
+
+/**
+ * The text of an edited document in which every line that says the same as in `source` is still
+ * written the same. The YAML writer has its own taste in spaces, and a change of one number
+ * would otherwise read as a change of every line.
+ */
+export function textLike(doc: DefDoc, source: string): string {
+  const written = doc.toString({ lineWidth: 0, flowCollectionPadding: /\{ /.test(source) });
+  const old = source.split("\n");
+  const now = written.split("\n");
+  const out: string[] = [];
+  let i = 0;
+  let j = 0;
+  for (const l of lineDiff(old.map(squeezed).join("\n"), now.map(squeezed).join("\n"), true)) {
+    if (l.op === " ") out.push(old[i++] ?? "");
+    else if (l.op === "+") out.push(now[j] ?? "");
+    else i++;
+    if (l.op !== "-") j++;
+  }
+  const text = out.join("\n");
+  // Lines of two hands can disagree about how deep something is; then the writer's own text counts.
+  const same = JSON.stringify(parse(text).toJS()) === JSON.stringify(doc.toJS());
+  return same ? text : written;
 }
 
 /** 1-based line of the node at a path like "relations[6].to", or null when it is not found. */

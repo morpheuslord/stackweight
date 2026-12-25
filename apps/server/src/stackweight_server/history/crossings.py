@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from decimal import Decimal
 
-from stackweight.estimate.model import Estimate, Flow
+from stackweight.estimate.model import Estimate, Flow, LineItem
 from stackweight.graph.distance import round_trip
 from stackweight.load.engine import LoadResult
 from stackweight.models.resource import ProviderName, Resource
@@ -35,6 +35,14 @@ def delay_ms(source: Resource, target: Resource) -> float | None:
         return None
     trip = round_trip((source.provider, here), (target.provider, there))
     return trip.ms if trip is not None else None
+
+
+def is_in(
+    item: LineItem, crossings: Collection[CloudCrossing], resources: Mapping[str, Resource]
+) -> bool:
+    """Whether a cost is part of one of these crossings; one without a price has no costs."""
+    pair = _clouds(item.flow, resources) if item.flow is not None else None
+    return any((c.source, c.target) == pair and c.usd is not None for c in crossings)
 
 
 def crossings_of(

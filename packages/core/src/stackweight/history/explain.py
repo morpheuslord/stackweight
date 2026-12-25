@@ -155,7 +155,10 @@ def _renamed_state(state: State, names: Mapping[str, str]) -> State:
         costs={rename(a): v for a, v in state.costs.items()},
         lines={(rename(a), c): v for (a, c), v in state.lines.items()},
         unpriced={rename(a): v for a, v in state.unpriced.items()},
-        limits={(rename(a), limit): v for (a, limit), v in state.limits.items()},
+        limits={
+            (rename(a), limit): v.model_copy(update={"address": rename(a)})
+            for (a, limit), v in state.limits.items()
+        },
     )
 
 
@@ -221,9 +224,12 @@ class _Explainer:
         last = end
         if literal is not None:
             last = self._measure(self.after_live, target, literal)
-            title = "The load definition names addresses that are gone"
-            why = "Resources have other addresses now, and the definition still has the old ones"
-            self.legs.append(Leg("load", end, last, title=title, why=why))
+            if costs_differ(end, last) or limits_differ(end, last):
+                title = "The load definition names addresses that are gone"
+                why = (
+                    "Resources have other addresses now, and the definition still has the old ones"
+                )
+                self.legs.append(Leg("load", end, last, title=title, why=why))
         if not self.same and self.new.evaluation is not None:
             stored = state_of(self.new.evaluation, last.peak, last.resources)
             self._priced_leg(last, stored)
@@ -507,12 +513,17 @@ class _Explainer:
             before=_capacity(first, old, users[0], self.labels),
             after=_capacity(last, self.new, users[1], self.labels),
             fixes=fixes,
+            day=_day_of(self.new, last.peak) or _day_of(old, first.peak),
         )
 
     def _resources(
         self, first: State, last: State, by_address: Mapping[str, list[str]]
     ) -> list[ResourceChange]:
-        """Return every resource whose cost or settings differ, the largest difference first."""
+        """Return every resource whose cost, settings or address differ.
+
+        The largest difference comes first. A resource that only has another address now is
+        ``same``: without it, nobody could follow the resource from one version to the next.
+        """
         back = {b: a for a, b in self.both.names.items()}
         edited = {a: e for leg in self.legs for e in leg.edits for a in e.addresses}
         moved = moves_between(first, last)
@@ -525,16 +536,18 @@ class _Explainer:
             if resource is None:
                 continue  # an account-wide charge; its steps say what it is
             edit = edited.get(address)
-            status: Literal["added", "removed", "changed", "follows"]
+            earlier = back.get(address, address)
+            status: Literal["added", "removed", "changed", "follows", "same"]
             if edit is not None and edit.kind != "change":
                 status = "added" if edit.kind == "add" else "removed"
             elif edit is not None:
                 status = "changed"
             elif address in moved or address in by_address:
                 status = "follows"
+            elif earlier != address and old is not None and new is not None:
+                status = "same"
             else:
                 continue
-            earlier = back.get(address, address)
             settings: list[AttributeChange] = []
             if edit is not None and old is not None and new is not None:
                 many = len(edit.addresses) > 1 and address not in self.both.crossed
@@ -653,13 +666,22 @@ def _sum_of(state: State, deployment: str, *, alone: bool) -> Decimal:
     return total(out)
 
 
+def _profile(version: Version) -> list[float] | None:
+    """Return the 24 hourly multipliers of average load, when somebody gave them."""
+    doc = version.definitions.doc if version.definitions is not None else None
+    given = version.scenario.load_inputs.time_profile
+    profile = given or (doc.time_profile if doc is not None else None)
+    return list(profile) if profile is not None else None
+
+
+def _day_of(version: Version, peak: float) -> list[float]:
+    return [hour / peak for hour in _profile(version) or []] if peak > 0 else []
+
+
 def _capacity(
     state: State, version: Version, users: float | None, labels: Mapping[str, str]
 ) -> Capacity:
-    inputs = version.scenario.load_inputs
-    doc = version.definitions.doc if version.definitions is not None else None
-    profile = inputs.time_profile or (doc.time_profile if doc is not None else None)
-    return capacity_of(state, users, list(profile) if profile is not None else None, labels)
+    return capacity_of(state, users, _profile(version), labels)
 
 
 def _summary(

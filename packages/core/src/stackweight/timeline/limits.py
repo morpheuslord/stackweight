@@ -125,6 +125,9 @@ class Limits(Grouping):
         if dimension == "cpu_ms_per_s":
             station.servers = max(1, -int(-capacity // 1000))
             station.order = self._order(pool, "shared")
+            if group.sliced and station.order == "shared":
+                station.order, station.fact = "sliced", "container.cpu_period_ms"
+                self.facts.add("container.cpu_period_ms")
             sizes = group.cpu_credits
             if sizes is not None:
                 station.burst = Burst(

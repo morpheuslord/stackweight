@@ -366,20 +366,20 @@ Scenario: baseline
 
 Response time in ms, steady load:
 ACTION        LOAD     PER S  IDLE  MEAN   P50   P95   P99
-place_order   average  2.778  48.0  50.6  41.3   120   175
-send_receipt  average  2.778   331   334   309   629   808
-view_page     average  55.56  22.0  23.5  17.6  64.0  96.7
-place_order   peak     5.556  48.0  61.2  46.9   160   242
-send_receipt  peak     5.556   331   354   324   675   894
-view_page     peak     111.1  22.0  29.7  20.5  87.7   137
+place_order   average  2.778  48.0  50.4  41.4   119   174
+send_receipt  average  2.778   331   333   309   619   792
+view_page     average  55.56  22.0  23.4  17.5  63.5  96.5
+place_order   peak     5.556  48.0  60.9  46.8   157   241
+send_receipt  peak     5.556   331   345   320   644   828
+view_page     peak     111.1  22.0  29.5  20.3  87.0   141
 
 Limits (7 of 7, the first to be full on top):
 RESOURCE                   LIMIT                                    AVERAGE   PEAK  HOLDS UNTIL
-aws_instance.worker[0]     requests at once                           23.1%  46.2%        4.35x
+aws_instance.worker[0]     requests at once                           23.1%  46.2%        4.33x
 aws_db_instance.main       CPU                                        12.8%  25.6%        7.83x
 aws_autoscaling_group.api  CPU                                        27.1%  54.2%        11.1x
 aws_instance.worker[0]     CPU                                         3.5%   6.9%        28.8x
-aws_autoscaling_group.api  requests at once                            2.3%   5.7%         142x
+aws_autoscaling_group.api  requests at once                            2.2%   5.6%         142x
 aws_autoscaling_group.api  bandwidth                                   0.9%   1.8%         338x
 aws_autoscaling_group.api  connection pool to aws_db_instance.main     0.8%   1.7%         376x
 Holds until: the multiple of the average load at which it is full, with every
@@ -394,6 +394,58 @@ Without a profile: 1111.66 USD per month
   aws_autoscaling_group.api: 2.15 on average
 ...
 ```
+
+### When one figure is not enough
+
+Close to a limit a response time depends on chance: two measurements of the same system can differ
+by half. Where something is more than 85% busy, the table therefore gets one more column. With
+100,000 users in `evening.yaml` instead of 60,000, the servers are 90% busy at peak:
+
+```yaml
+name: a good evening
+overrides:
+  aws_autoscaling_group.api: {instance_type: m6i.large}
+load_inputs:
+  driver_values: {users: 100000}
+```
+
+```text
+Response time in ms, steady load:
+ACTION        LOAD     PER S  IDLE  MEAN   P50   P95    P99   P95 RANGE
+place_order   average   4.63  48.0  55.9  44.4   138    207
+send_receipt  average   4.63   331   339   314   630    807
+view_page     average  92.59  22.0  26.6  19.1  75.6    119
+place_order   peak     9.259  48.0   174  94.2   599  1,128  522 to 688
+send_receipt  peak     9.259   331   453   400   930  1,286
+view_page     peak     185.2  22.0  98.5  48.2   359    685  312 to 413
+Range: over 85% busy, chance decides. 8 of 10 measurements of ten minutes
+should be in it.
+
+Limits (7 of 7, the first to be full on top):
+```
+
+`P95` is still the best single figure. If you measure for ten minutes at that load, eight of ten
+measurements should be in the range. In JSON the fields are `certain`, `mean_low_ms`,
+`mean_high_ms`, `p95_low_ms` and `p95_high_ms`. The Over time page of the web app shows the range
+under the figure, and for the moment you point at in the chart. Use such a figure as a sign that you
+are close to the limit, not as a promise. How the range is worked out is in
+[the load model](../reference/load-model.md#a-range-near-the-limit).
+
+### Containers with a CPU limit
+
+Pods with a CPU limit and ECS tasks run at full speed until they have used up their share of each
+100 ms, and stand still until the next. Stackweight does the same. It takes for granted that a
+container works on several requests in parallel. A program with one event loop, such as Node.js or
+one uvicorn process, does not. Say so:
+
+```yaml
+runtime:
+  - target: kubernetes_deployment.web
+    order: in_order
+```
+
+Two results to look at: a small limit with long requests makes even a quiet service stand still,
+and four pods with half a CPU answer slower than two with one.
 
 ### What a spike does
 
@@ -411,24 +463,24 @@ After the same two tables comes this:
 
 ```text
 Profile: spike, 1.8 h in steps of 4 s, peak 5x the average at 00:32
-Requests: 983,500, 25,824 failed (2.6%)
+Requests: 983,500, 25,827 failed (2.6%)
 Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
 
 Over time (averages of requests, the worst of the rest):
 TIME   PER S  SERVED  FAILED  P95 MS  FULLEST LIMIT                     USE  aws_instance.worker[0] WAIT  aws_autoscaling_group.api INSTANCES
-00:00  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
-00:09  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
-00:17  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
-00:26  152.1     133   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                          5 s                                    2
-00:34  305.6   268.5   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                         46 s                                    6
-00:43  305.6   303.7    0.0%     638  aws_autoscaling_group.api CPU   90.3%                        2 min                                    6
-00:51  305.6   303.7    0.0%     158  aws_db_instance.main CPU        63.9%                        3 min                                    6
-01:00  305.6   303.7    0.0%     158  aws_db_instance.main CPU        63.9%                        5 min                                    6
-01:08  236.7     238    0.0%     158  aws_db_instance.main CPU        63.9%                        5 min                                    6
-01:17  61.14   66.54    0.0%     113  aws_db_instance.main CPU        13.4%                        4 min                                    6
-01:25  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    6
-01:34  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
-01:43  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
+00:00  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
+00:09  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
+00:17  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
+00:26  152.1     133   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                          4 s                                    2
+00:34  305.6   268.5   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                         36 s                                    6
+00:43  305.6   303.7    0.0%     629  aws_autoscaling_group.api CPU   90.3%                        2 min                                    6
+00:51  305.6   303.7    0.0%     151  aws_db_instance.main CPU        63.9%                        3 min                                    6
+01:00  305.6   303.7    0.0%     151  aws_db_instance.main CPU        63.9%                        4 min                                    6
+01:08  236.7     238    0.0%     151  aws_db_instance.main CPU        63.9%                        5 min                                    6
+01:17  61.14   66.54    0.0%     111  aws_db_instance.main CPU        13.4%                        4 min                                    6
+01:25  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    6
+01:34  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
+01:43  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
 
 What happens:
   00:31  SLOWS   place_order: 95% of requests take up to 10,000 ms from 00:31 for 12 min, over the goal of 500 ms (1 other action too).
@@ -437,8 +489,6 @@ What happens:
   00:32  SLOWS   aws_instance.worker[0]: every worker is taken from 00:32 for 35 min; the work needs 115% of them.
                  try: aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month: holds
   00:32  BREAKS  place_order: up to 26% of requests fail from 00:32 for 6 min (1 other action too).
-  01:10  SLOWS   aws_instance.worker[0]: work waits up to 5 min in the queue from 01:10, over the goal of 5 min.
-                 try: aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month: holds
 
 What holds together, 298.92 USD more per month:
   1. aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month

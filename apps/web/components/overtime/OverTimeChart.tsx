@@ -44,6 +44,13 @@ export function OverTimeChart({ t }: { t: Timeline }) {
   const shown = at === null ? null : Math.max(0, Math.min(n - 1, at));
   const axis = (w < 480 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).map((s) => s * span);
   const p95 = (i: number) => Math.max(0, ...t.actions.map((a) => a.p95_ms[i] ?? 0));
+  /** Close to a limit chance decides, so the slowest action's time is given as a range. */
+  const slowest = (i: number) => {
+    const top = p95(i);
+    const a = t.actions.find((x) => (x.p95_ms[i] ?? 0) === top);
+    const [low, high] = [a?.p95_low_ms?.[i], a?.p95_high_ms?.[i]];
+    return low != null && high != null && high > low ? `${ms(low)} to ${ms(high)}` : ms(top);
+  };
   const move = (px: number) => {
     const s = ((px - PAD.left) / Math.max(1, w - PAD.left - PAD.right)) * span;
     const i = t.times_s.findIndex((v) => v >= s);
@@ -59,7 +66,7 @@ export function OverTimeChart({ t }: { t: Timeline }) {
             ? `${rateText((asked[shown] ?? 0) - (served[shown] ?? 0))} fail`
             : "",
           limit ? `${String(Math.round(pct[shown] ?? 0))}% of ${limit.label}` : "",
-          `slowest answers ${ms(p95(shown))}`,
+          `slowest answers ${slowest(shown)}`,
         ].filter(Boolean);
   return (
     <section className="sheet" aria-label="The load over time">

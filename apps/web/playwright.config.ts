@@ -32,7 +32,7 @@ export default defineConfig({
         {
           name: "stack",
           use: browser,
-          testMatch: /(stack-smoke|rbac)\.spec\.ts/,
+          testMatch: /(stack-smoke|rbac|history-live)\.spec\.ts/,
           timeout: 120_000,
         },
       ]
@@ -40,7 +40,7 @@ export default defineConfig({
         {
           name: "chromium",
           use: browser,
-          testIgnore: /(screenshots|stack-smoke)\.spec\.ts/,
+          testIgnore: /(screenshots|stack-smoke|history-live)\.spec\.ts/,
         },
         {
           name: "screenshots",

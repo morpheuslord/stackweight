@@ -15,11 +15,12 @@ from typing import Final, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.pricing.money import Amount
+from stackweight.timeline.certainty import CERTAIN_BELOW, busiest, limits_of, on_way
 from stackweight.timeline.facts import FACTS
 from stackweight.timeline.infra import NODE_POOL
 from stackweight.timeline.model import LoadModel
 from stackweight.timeline.profiles import Curve
-from stackweight.timeline.simulate import Run
+from stackweight.timeline.simulate import Run, Series
 
 __all__ = [
     "MOST_POINTS",
@@ -123,6 +124,10 @@ class ActionSeries(_Model):
         p50_ms: Half of the requests are faster.
         p95_ms: 95% are faster.
         p99_ms: 99% are faster.
+        p95_low_ms: The low end of the 95th percentile, where something on the action's way is more
+            than 85% busy and chance decides; the same figure elsewhere. None when that never
+            happens.
+        p95_high_ms: The high end of it.
     """
 
     action: str
@@ -135,6 +140,8 @@ class ActionSeries(_Model):
     p50_ms: list[float]
     p95_ms: list[float]
     p99_ms: list[float]
+    p95_low_ms: list[float] | None = None
+    p95_high_ms: list[float] | None = None
 
 
 class LimitSeries(_Model):
@@ -403,10 +410,42 @@ def assumptions_of(facts: set[str]) -> list[Assumption]:
     ]
 
 
+def _ranges(model: LoadModel, series: Series, i: int) -> tuple[list[float], list[float]] | None:
+    """Return the low and the high end of an action's 95th percentile at each step."""
+    times = series.p95[i]
+    own = {leg.station for leg in model.actions[i].legs if leg.station >= 0}
+    busy = [series.use[s] for s in own]
+    handler = model.actions[i].handler
+    if handler in series.worker_use:
+        busy.append(series.worker_use[handler])
+    if max((max(u, default=0.0) for u in busy), default=0.0) < CERTAIN_BELOW:
+        return None
+    idle, everyone = min(times), range(len(model.pools))
+    low, high, changed = list(times), list(times), False
+    for n, time in enumerate(times):
+        if all(u[n] < CERTAIN_BELOW for u in busy):
+            continue
+        crowded = busiest(
+            on_way(
+                model,
+                i,
+                [attempts[n] for attempts in series.attempts],
+                [use[n] for use in series.use],
+                [series.worker_use[p][n] if p in series.worker_use else 0.0 for p in everyone],
+                [ready[n] for ready in series.ready],
+            )
+        )
+        if crowded is not None:
+            low[n], high[n] = limits_of(time, idle, crowded)
+            changed = True
+    return (low, high) if changed else None
+
+
 def series_of(model: LoadModel, run: Run, curve: Curve, kind: str) -> Timeline:
     """Turn a run into its public form, without findings and cost."""
     series, count = run.series, len(run.times)
     size = max(1, math.ceil(count / MOST_POINTS))
+    ranges = [_ranges(model, series, i) for i in range(len(model.actions))]
     actions = [
         ActionSeries(
             action=a.name,
@@ -419,6 +458,8 @@ def series_of(model: LoadModel, run: Run, curve: Curve, kind: str) -> Timeline:
             p50_ms=_pack(series.p50[i], size, max),
             p95_ms=_pack(series.p95[i], size, max),
             p99_ms=_pack(series.p99[i], size, max),
+            p95_low_ms=_pack(ends[0], size, max) if (ends := ranges[i]) else None,
+            p95_high_ms=_pack(ends[1], size, max) if ends else None,
         )
         for i, a in enumerate(model.actions)
     ]

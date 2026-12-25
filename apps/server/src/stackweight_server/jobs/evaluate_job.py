@@ -89,6 +89,7 @@ async def run_evaluate(rt: JobRuntime, scenario_id: uuid.UUID, *, with_sweep: bo
                     result.output,
                     watched.get(scan.id),
                     watched=scan.id in watched,
+                    load_version=result.load_version,
                 )
             await db.commit()
             for scan_id in due:

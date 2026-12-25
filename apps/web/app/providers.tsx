@@ -5,6 +5,7 @@ import { setNonce } from "get-nonce";
 import { useState, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/Toaster";
 import { TooltipProvider } from "@/components/ui/Tooltip";
+import { askAgain } from "@/lib/api/errors";
 
 /**
  * Radix dialogs and menus lock page scroll with a small <style> element. The policy only
@@ -19,7 +20,9 @@ if (typeof document !== "undefined") {
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(
     () =>
-      new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }),
+      new QueryClient({
+        defaultOptions: { queries: { retry: askAgain, refetchOnWindowFocus: false } },
+      }),
   );
   return (
     <QueryClientProvider client={client}>

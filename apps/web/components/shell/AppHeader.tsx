@@ -275,10 +275,9 @@ function OrgSwitcher({
       >
         <span
           aria-hidden
-          className="grid size-[18px] place-items-center rounded-[5px] border border-line-2 text-[10px] font-semibold text-ink"
-        >
-          {name.slice(0, 1).toUpperCase()}
-        </span>
+          className="grid size-[18px] place-items-center rounded-[5px] border border-line-2 text-[10px] font-semibold text-ink before:content-[attr(data-initial)]"
+          data-initial={name.slice(0, 1).toUpperCase()}
+        />
         <span className="font-medium text-ink max-sm:sr-only">{name}</span>
         <ChevronDown aria-hidden size={12} className="text-ink-3" />
       </MenuTrigger>

@@ -17,7 +17,10 @@ from stackweight.timeline.distribution import (
     percentiles,
     slowest,
     survival,
+    time_quantiles,
 )
+from stackweight.timeline.queueing import erlang_c
+from stackweight.timeline.sharing import Shared
 
 LEVELS = (0.5, 0.95, 0.99)
 
@@ -63,3 +66,34 @@ def test_gamma_helpers_are_consistent() -> None:
             time = gamma_quantile(mean, variance, level)
             assert gamma_share(mean, variance, time) == pytest.approx(level, abs=0.02)
     assert fitted_percentile(10.0, 0.0, 0.95) == pytest.approx(10.0)
+
+
+@pytest.mark.parametrize(
+    ("servers", "spread", "use", "counted"),
+    [
+        # Counted over 800,000 requests played through one machine that shares its CPUs, in
+        # multiples of the average work: average, median, 95th and 99th percentile.
+        (1, 1.0, 0.7, (3.33, 1.68, 12.14, 23.19)),
+        (1, 1.0, 0.9, (9.98, 4.33, 38.67, 77.86)),
+        (2, 2.25, 0.7, (1.98, 0.66, 8.28, 17.4)),
+        (4, 0.25, 0.9, (2.96, 2.02, 8.54, 14.38)),
+    ],
+)
+def test_a_shared_cpu_against_counting(
+    servers: int, spread: float, use: float, counted: tuple[float, ...]
+) -> None:
+    busy = erlang_c(servers, use)
+    stretch = busy / (servers * (1 - use))
+    found = Shared.of(1.0, 1.0, spread, stretch, busy, servers, (1 + spread) / 2)
+    assert found.mean == pytest.approx(1 + stretch, rel=1e-3)
+    assert [found.mean, *percentiles(found, LEVELS)] == pytest.approx(counted, rel=0.08)
+
+
+def test_a_quick_percentile_is_near_the_whole_distribution() -> None:
+    busy = erlang_c(1, 0.8)
+    for spread in (0.25, 1.0, 2.25):
+        whole = Shared.of(1.0, 1.0, spread, busy / 0.2, busy, 1, (1 + spread) / 2)
+        quick = time_quantiles(whole.mean, whole.variance, LEVELS)
+        exact = percentiles(whole, LEVELS)
+        assert quick[1:] == pytest.approx(exact[1:], rel=0.05)
+        assert quick[0] == pytest.approx(exact[0], rel=0.3)
