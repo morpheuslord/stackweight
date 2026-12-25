@@ -619,8 +619,8 @@ simulation works is in [the load model](../reference/load-model.md).
 
 Two commands fit a pipeline:
 
-- `stackweight load --check` ends with exit code 3 when the profile breaks something, so a change that
-  would not survive it stops the build.
+- `stackweight load --check` ends with exit code 3 when something breaks or a goal is missed, so a
+  change that would not survive the load stops the build.
 - `stackweight compare --format markdown` writes what a change costs and what the system then holds.
 
 The files below run both on every pull request that touches `infra/` or `load.yaml`. They need no
@@ -720,16 +720,10 @@ load-and-cost:
 
 ### What to know
 
-- `--check` looks at the profile. Without one, from `--profile`, `--csv` or the file, there is nothing
-  to check and it ends with 0.
-- It fails for what `BREAKS`. A missed response time goal is `SLOWS` and doesn't fail it. To stop for
-  that too, read the JSON:
-
-    ```sh
-    stackweight load infra --prices aws.jsonl.gz --definitions load.yaml \
-      --profile day:peak=3 --format json --out load.json
-    jq -e '[.timeline.findings[] | select(.severity == "breaks" or .severity == "slows")] | length == 0' load.json
-    ```
+- `--check` looks at the profile. Without one, from `--profile`, `--csv` or the file, it looks at the
+  peak load.
+- It fails for what `BREAKS` and for every goal that is missed: `goals.p95`, `goals.errors` and
+  `goals.queue_age`. Each reason is a line on standard error that begins with `check:`.
 
 - A name in the definition that matches nothing in the stack is a warning, not an error, so that the
   file keeps working when the stack changes. After you rename a resource, look for `Load warning:` in

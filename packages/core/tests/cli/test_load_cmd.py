@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
+import yaml
 from click.testing import Result
 from support.fixture_snapshot import realistic_snapshot
 from typer.testing import CliRunner
@@ -57,6 +59,34 @@ def test_check_fails_when_something_breaks(snapshot: str) -> None:
     assert broken.exit_code == 3
     held = run("load", "--prices", snapshot, "--profile", "steady", "--check")
     assert held.exit_code == 0
+
+
+def test_check_fails_when_a_goal_is_missed(tmp_path: Path) -> None:
+    """Nothing breaks on a steady day, but the answers take longer than was promised."""
+    text = DEFINITIONS.read_text(encoding="utf-8")
+    slow = tmp_path / "slow.yaml"
+    slow.write_text(re.sub(r"(?m)^goals:.*\n(?:[ ].*\n)*", "", text) + "\ngoals: {p95: 5ms}\n")
+    given = [app, ["load", str(STACK), "--definitions", str(slow), "--quiet", "--check"]]
+    for more in (["--profile", "steady"], []):
+        missed = CliRunner().invoke(given[0], [*given[1], *more])
+        assert missed.exit_code == 3, missed.output
+        assert "check: " in missed.stderr
+
+
+def test_check_without_a_profile_looks_at_the_peak(tmp_path: Path) -> None:
+    data = yaml.safe_load(DEFINITIONS.read_text(encoding="utf-8"))
+    data.pop("load_profile", None)
+    data["goals"] = {"p95": "1h"}
+    file = tmp_path / "load.yaml"
+    base = ["load", str(STACK), "--definitions", str(file), "--quiet", "--check"]
+    file.write_text(yaml.safe_dump(data, sort_keys=False))
+    held = CliRunner().invoke(app, base)
+    assert held.exit_code == 0, held.output
+    data["drivers"]["peak_factor"] = {"kind": "count", "value": 500}
+    file.write_text(yaml.safe_dump(data, sort_keys=False))
+    broken = CliRunner().invoke(app, base)
+    assert broken.exit_code == 3, broken.output
+    assert "no response time at the peak" in broken.stderr
 
 
 def test_json_holds_latency_limits_and_timeline(snapshot: str, tmp_path: Path) -> None:

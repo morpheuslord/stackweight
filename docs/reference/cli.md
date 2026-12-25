@@ -400,7 +400,7 @@ walk-through and [the load model](load-model.md) for how it works.
 | `--benchmarks DIR` | no | As for `evaluate` |
 | `--top N` | no | Limits listed in the table (default 10) |
 | `--assumptions` | no | List every figure the simulation used with its source, not only the assumed ones |
-| `--check` | no | Exit with code 3 when the profile breaks something, for a pipeline |
+| `--check` | no | Exit with code 3 when something breaks or a goal is missed, over the profile or, without one, at the peak |
 | `--format` | no | `table` (default) or `json` with `latency`, `limits` and `timeline` ([the result](load-model.md#the-result)) |
 | `--out`, `--catalog`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--quiet` | no | As for `evaluate` |
 | `--with [NAME=]PATH` | no | Another deployment of the same system, kept somewhere else. Repeat for more. See [Several deployments](../getting-started/deployments.md) |
@@ -413,7 +413,7 @@ walk-through and [the load model](load-model.md) for how it works.
 | 0 | The result was written |
 | 1 | As for `evaluate`, and also: the profile or the CSV file cannot be read |
 | 2 | Usage error |
-| 3 | With `--check`: something breaks |
+| 3 | With `--check`: something breaks or a goal is missed |
 
 ### Progress line
 
@@ -837,5 +837,5 @@ The message is on standard error. Each command's section says exactly when.
 | 0 | Success |
 | 1 | An input could not be used or an output could not be written. Also `access --fail-on-findings` with a warning, and a check that found something (`catalog validate`, `benchmarks validate`, `prices verify`, `prices check-pages`) |
 | 2 | Usage error: an unknown option, a missing one, or a file that does not exist |
-| 3 | `load --check`: something breaks. `agent`: the server could not be reached or refused the request |
+| 3 | `load --check`: something breaks or a goal is missed. `agent`: the server could not be reached or refused the request |
 | 4 | `agent scan --wait`: the scan failed on the server |
