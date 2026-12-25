@@ -39,6 +39,7 @@ class StackFiles:
         self.root = root.resolve()
         self.read: set[str] = set()
         self.warnings: list[StackWarning] = []
+        self._warned: set[tuple[str, str, Origin]] = set()
         self._bytes = 0
         self._raw: dict[str, bytes] = {}
 
@@ -85,6 +86,8 @@ class StackFiles:
             raise EvalError(f"file {path} is not text") from None
 
     def warn(self, code: str, message: str, file: str, line: int | None = None) -> None:
-        """Record a problem and where it is."""
+        """Record a problem and where it is, once."""
         origin = Origin(file=file, line=line)
-        self.warnings.append(StackWarning(code=code, message=message, origin=origin))
+        if (code, message, origin) not in self._warned:
+            self._warned.add((code, message, origin))
+            self.warnings.append(StackWarning(code=code, message=message, origin=origin))

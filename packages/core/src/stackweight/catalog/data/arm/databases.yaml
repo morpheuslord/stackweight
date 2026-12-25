@@ -261,9 +261,9 @@ types:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cache/redis
     type: azurerm_redis_cache
     attributes:
-      sku_name: [properties.sku.name, sku.name]
-      family: [properties.sku.family, sku.family]
-      capacity: [properties.sku.capacity, sku.capacity]
+      sku_name: properties.sku.name
+      family: properties.sku.family
+      capacity: properties.sku.capacity
       shard_count: properties.shardCount
       replicas_per_primary: [properties.replicasPerPrimary, properties.replicasPerMaster]
       redis_version: properties.redisVersion

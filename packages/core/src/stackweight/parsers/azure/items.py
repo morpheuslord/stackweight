@@ -206,9 +206,23 @@ def _key(instance: Instance) -> str:
         level = level.parent
     if symbols and level is None:
         base = "/".join(reversed(symbols))
-        return base if instance.index is None else f"{base}[{instance.index}]"
+        index = _index(instance)
+        return base if index is None else f"{base}[{index}]"
     shown = _fit(instance.deployment.engine.blanks.show(instance.name)) or "unnamed"
     return f"{shown}[*]" if instance.index == "*" else shown
+
+
+def _index(instance: Instance) -> str | None:
+    """Return the index of a copy, with those of the loops around it (``2,0``)."""
+    found: list[str] = []
+    level: Instance | None = instance
+    while level is not None:
+        if level.index is not None:
+            found.append(str(level.index))
+        level = level.parent
+    if not found:
+        return None
+    return "*" if "*" in found else ",".join(reversed(found))
 
 
 def _fit(text: str) -> str:

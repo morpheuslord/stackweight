@@ -204,14 +204,21 @@ class _Parser:
                 self.recover(start)
 
     def recover(self, start: int) -> None:
-        """Go to the next line that starts with a statement or a decorator."""
-        self.at = max(self.at, start + 1) if self.at < len(self.tokens) - 1 else self.at
+        """Go to the next line that starts with a statement or a decorator.
+
+        It may be a line that was taken for a part of the broken statement, because a missing
+        bracket shows only further down. Decorators that were read already are left behind:
+        they belong to the broken statement.
+        """
+        reached = self.at
+        self.at = min(start + 1, len(self.tokens) - 1)
         while self.token.kind != "end":
             token = self.token
             if self.tokens[self.at - 1].kind == "newline" and token.column == 0:
-                if token.kind == "word" and token.text in _STATEMENTS:
+                named = self.tokens[self.at + 1].text == ":"  # a property called like a keyword
+                if token.kind == "word" and token.text in _STATEMENTS and not named:
                     return
-                if token.kind == "mark" and token.text == "@":
+                if token.kind == "mark" and token.text == "@" and self.at >= reached:
                     return
             self.at += 1
 

@@ -205,6 +205,16 @@ class Builtin:
     text: bool = False
 
 
+def _null_safe(node: Member | Index) -> bool:
+    """Whether ``null`` ends the chain here: after ``.?`` or ``[?`` the rest is not read."""
+    link: Node = node
+    while isinstance(link, Member | Index):
+        if link.safe:
+            return True
+        link = link.target
+    return False
+
+
 class Evaluator:
     """Evaluates syntax trees, counting the work done against the limits."""
 
@@ -389,7 +399,7 @@ class Evaluator:
 
     def _member(self, node: Member, env: Env) -> Value:
         target = self.eval(node.target, env)
-        if node.safe and target is None:
+        if target is None and _null_safe(node):
             return None
         value = self.member(target, node.name)
         if value is MISSING:
@@ -425,7 +435,7 @@ class Evaluator:
     def _index(self, node: Index, env: Env) -> Value:
         target = self.eval(node.target, env)
         key = self.eval(node.key, env)
-        if node.safe and target is None:
+        if target is None and _null_safe(node):
             return None
         value = self.item(target, key, from_end=node.from_end)
         if value is MISSING:

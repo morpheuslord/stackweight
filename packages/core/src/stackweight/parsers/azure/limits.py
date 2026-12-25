@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Final
 
-MAX_STEPS: Final = 4_000_000
+MAX_STEPS: Final = 2_000_000
 """Expressions evaluated for one stack root. A 5,000 resource template needs about 500,000."""
 
 MAX_TEXT: Final = 1_048_576

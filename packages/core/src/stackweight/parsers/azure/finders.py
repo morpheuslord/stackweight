@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import string
 from collections.abc import Iterable, Mapping
 from pathlib import Path, PurePosixPath
 from typing import Final
@@ -14,14 +15,17 @@ from stackweight.parsers.azure.arm.template import template_scope
 __all__ = ["find_arm", "find_bicep", "is_compiled_bicep", "is_written_by"]
 
 _SCHEMA: Final = re.compile(r"deploymentTemplate\.json", re.IGNORECASE)
-_JSON_NAME: Final = re.compile(r"[\w./ -]*[\w-]\.json\b", re.IGNORECASE)
-_COMMENTS: Final = re.compile(r"^\s*//[^\n]*|/\*.*?\*/", re.DOTALL | re.MULTILINE)
+_JSON_END: Final = re.compile(r"\.json\b", re.IGNORECASE)
+_PATH_MARKS: Final = "./ -_" + string.ascii_letters + string.digits
+_LONGEST_PATH: Final = 400
+_PIECE: Final = re.compile(r"'''|'(?:[^'\\\n]|\\.)*'|//|/\*")
+"""What decides whether ``//`` and ``/*`` start a comment: they do not inside a string."""
 _USES: Final = re.compile(
-    r"^\s*(?:module\s+\w+|import\s[^'\n]*?from|import\s+\{[^}]*\}\s*from|\}\s*from|using|extends)"
-    r"\s+'([^'$]+)'",
+    r"^[ \t]*(?:module\s+\w+|import\s[^'\n]*?from|import\s+\{[^}]{0,4000}\}\s*from|\}\s*from"
+    r"|using|extends)\s+'([^'$]+)'",
     re.MULTILINE,
 )
-_DEPLOYS: Final = re.compile(r"^\s*(?:resource|module)\s+\w+\s+'", re.MULTILINE)
+_DEPLOYS: Final = re.compile(r"^[ \t]*(?:resource|module)\s+\w+\s+'", re.MULTILINE)
 _LINKED_FOLDERS: Final = frozenset(
     {"nested", "nestedtemplates", "nestedtemplate", "linked", "linkedtemplates", "nested_templates"}
 )
@@ -32,7 +36,7 @@ def find_bicep(tree: Tree) -> list[Path]:
 
     The JSON a file compiles to is claimed, so it is not read a second time as a template.
     """
-    texts = {p: _COMMENTS.sub("", t) for p in tree.files(".bicep") if (t := tree.text(p))}
+    texts = {p: _without_comments(t) for p in tree.files(".bicep") if (t := tree.text(p))}
     used = {p: _targets(p, _USES.findall(t)) & texts.keys() for p, t in texts.items()}
     roots = _unused(used)
     found = [p for p in roots if _DEPLOYS.search(texts[p])]
@@ -48,6 +52,29 @@ def find_arm(tree: Tree) -> list[Path]:
         if text and _SCHEMA.search(text) and _is_template(text):
             texts[path] = text
     return _unused(_links(texts))
+
+
+def _without_comments(text: str) -> str:
+    out: list[str] = []
+    at = 0
+    while (match := _PIECE.search(text, at)) is not None:
+        mark, end = match[0], match.end()
+        if mark == "//":
+            out.append(text[at : match.start()])
+            end = text.find("\n", end)
+        elif mark == "/*":
+            out.append(text[at : match.start()])
+            end = text.find("*/", end)
+            end = end + 2 if end >= 0 else end
+        else:
+            if mark == "'''":
+                end = text.find("'''", end)
+                end = end + 3 if end >= 0 else end
+            out.append(text[at:end] if end >= 0 else text[at:])
+        if end < 0:
+            return "".join(out)
+        at = end
+    return "".join([*out, text[at:]])
 
 
 def _is_template(text: str) -> bool:
@@ -95,7 +122,7 @@ def _links(templates: Mapping[Path, str]) -> dict[Path, set[Path]]:
             by_end.setdefault(path.parts[start:], []).append(path)
     out: dict[Path, set[Path]] = {p: set() for p in templates}
     for path, text in templates.items():
-        for name in set(_JSON_NAME.findall(text)):
+        for name in _json_names(text):
             parts = PurePosixPath(name.lstrip("./ ")).parts
             out[path].update(by_end.get(parts, ()))
             ends = (path.parent.joinpath(*parts[start:]) for start in range(len(parts)))
@@ -105,6 +132,17 @@ def _links(templates: Mapping[Path, str]) -> dict[Path, set[Path]]:
                 for above in by_folder.get(Path(*path.parts[:depth]), ()):
                     out[above].add(path)
     return {path: found - {path} for path, found in out.items()}
+
+
+def _json_names(text: str) -> set[str]:
+    """Return everything in a text that looks like the path of a JSON file."""
+    out = set()
+    for match in _JSON_END.finditer(text):
+        before = text[max(0, match.start() - _LONGEST_PATH) : match.start()]
+        path = before[len(before.rstrip(_PATH_MARKS)) :]
+        if path:
+            out.add(path + match[0])
+    return out
 
 
 def _unused(uses: Mapping[Path, set[Path]]) -> list[Path]:
