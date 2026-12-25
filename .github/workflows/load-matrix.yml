@@ -1,0 +1,36 @@
+name: Load matrix
+
+# The load model against requests played one by one, in every named combination of
+# packages/core/tests/support/load_matrix.py and system_matrix.py. Every build checks a quick part.
+
+on:
+  schedule:
+    - cron: "41 2 * * 6"
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    name: Play ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [load, system]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv sync --frozen
+      - name: Play every combination
+        run: >-
+          uv run --frozen pytest --agreement -m agreement -rx --durations=10
+          "packages/core/tests/matrix/test_${{ matrix.part }}_matrix.py"

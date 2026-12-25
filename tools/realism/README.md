@@ -94,3 +94,12 @@ PYTHONPATH=packages/core/tests uv run python tools/realism/simulated.py --system
 `--shapes cache,pods` picks shapes, `--processes 4` uses more cores, and `--keep FOLDER` stores what
 was counted, so that a changed model is judged again within minutes. 300 systems of every shape take
 two hours on two cores.
+
+`matrix.py` runs the named combinations of `support/load_matrix.py` (`--matrix load`) and
+`support/system_matrix.py` (`--matrix system`) and prints one line for each, with what missed its
+target. The tests in `packages/core/tests/matrix` run the same: a quick part in every build, all of it
+with `--agreement`.
+
+```sh
+PYTHONPATH=packages/core/tests uv run python tools/realism/matrix.py --matrix system
+```

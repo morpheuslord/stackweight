@@ -11,6 +11,10 @@ came before it are summed up in its entry.
 
 ### Added
 
+- Two test matrices for load, 140 named combinations: twelve ways load changes over time at six levels,
+  and 68 shapes of systems on every platform. Each is compared with a simulation of every request, with
+  arithmetic or with a rule that must hold. A quick part runs with every build, all of it weekly and
+  before a release (`tools/realism/matrix.py` prints the table).
 - Response times come with a range where something is more than 85% busy (`certain`, `mean_low_ms`,
   `mean_high_ms`, `p95_low_ms`, `p95_high_ms`): eight of ten measurements of ten minutes should fall
   in it. `stackweight load` prints it and the Over time page shows it.
