@@ -26,6 +26,7 @@ from stackweight.models.values import AttrValue, Origin, Source
 from stackweight.parsers.base import ParseOptions, RootParse
 from stackweight.parsers.cloudformation.assemble import assemble, new_builder
 from stackweight.parsers.cloudformation.files import StackFiles
+from stackweight.parsers.cloudformation.loader import well_formed
 from stackweight.parsers.cloudformation.mappings import as_mapping, builtin_mappings
 from stackweight.parsers.cloudformation.parser import Given, given_values
 from stackweight.parsers.cloudformation.stacks import Group, Stack, open_all
@@ -129,7 +130,8 @@ def _json(group: Group, path: Path) -> Any:  # noqa: ANN401
     group.files_read.add(file)
     try:
         if path.stat().st_size <= MAX_TEMPLATE_BYTES:
-            return json.loads(path.read_text(encoding="utf-8-sig"))
+            text = path.read_text(encoding="utf-8-sig")
+            return well_formed(json.loads(text), text)
         problem = "it is too large"
     except (OSError, ValueError, RecursionError):
         problem = "it is not valid JSON"

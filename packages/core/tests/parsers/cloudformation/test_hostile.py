@@ -164,6 +164,35 @@ def large(count: int) -> str:
     return "\n".join(out) + "\n"
 
 
+@pytest.mark.parametrize(
+    "path",
+    ["a\0b.yaml", "\ud800.yaml", "x" * 5000, "../" * 3000 + "x"],
+    ids=["nul", "surrogate", "long", "deep"],
+)
+def test_paths_no_file_system_takes(tmp_path: Path, path: str) -> None:
+    nested = {"Type": "AWS::CloudFormation::Stack", "Properties": {"TemplateURL": path}}
+    stack = parse(tmp_path, json.dumps({"Resources": {"App": nested}}))
+    assert codes(stack) == ["nested_template_missing"]
+
+
+def test_halves_of_characters(tmp_path: Path) -> None:
+    stack = parse(tmp_path, stack_of({"Half": queue("a\ud800b"), "Pair": queue("\ud83d\ude80")}))
+    stack.model_dump_json()
+    found = by_address(stack)
+    assert value(found["aws_sqs_queue.Half"], "name") == "a\ufffdb"
+    assert value(found["aws_sqs_queue.Pair"], "name") == "\U0001f680"
+
+
+def test_lists_of_a_launch_template_that_are_not_known(tmp_path: Path) -> None:
+    template = {
+        "Type": "AWS::EC2::LaunchTemplate",
+        "Properties": {"LaunchTemplateData": {"TagSpecifications": {"Ref": "Given"}}},
+    }
+    given = {"Given": {"Type": "String"}}
+    stack = parse(tmp_path, json.dumps({"Parameters": given, "Resources": {"Web": template}}))
+    assert [r.type for r in stack.resources] == ["aws_launch_template"]
+
+
 @pytest.mark.perf
 def test_five_thousand_resources_parse_in_seconds(tmp_path: Path) -> None:
     text = large(5001)

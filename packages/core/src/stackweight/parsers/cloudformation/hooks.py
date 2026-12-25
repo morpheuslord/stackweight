@@ -40,6 +40,11 @@ def _get(properties: Properties, path: str) -> Any:  # noqa: ANN401
     return None if is_absent(found) else found
 
 
+def _items(value: Any) -> list[Properties]:  # noqa: ANN401
+    """Return the objects of a list; anything else has none."""
+    return [v for v in value if isinstance(v, Mapping)] if isinstance(value, list) else []
+
+
 # Compute
 
 
@@ -74,8 +79,7 @@ def _devices(properties: Properties) -> list[Properties] | Unknown:
     found = properties.get("BlockDeviceMappings")
     if isinstance(found, Unknown):
         return found
-    listed = found if isinstance(found, list) else []
-    return [d for d in listed if isinstance(d, Mapping) and "NoDevice" not in d]
+    return [d for d in _items(found) if "NoDevice" not in d]
 
 
 def _is_root(device: Properties) -> bool:
@@ -105,15 +109,10 @@ def extra_volumes(properties: Properties) -> Any:  # noqa: ANN401
 
 def template_tags(properties: Properties) -> Any:  # noqa: ANN401
     """The tags a launch template gives its instances."""
-    for item in _get(properties, "LaunchTemplateData.TagSpecifications") or []:
-        if isinstance(item, Mapping) and item.get("ResourceType") == "instance":
-            tags = item.get("Tags")
-            if isinstance(tags, list):
-                return {
-                    str(t["Key"]): t.get("Value")
-                    for t in tags
-                    if isinstance(t, Mapping) and isinstance(t.get("Key"), str)
-                }
+    for item in _items(_get(properties, "LaunchTemplateData.TagSpecifications")):
+        if item.get("ResourceType") == "instance":
+            tags = _items(item.get("Tags"))
+            return {t["Key"]: t.get("Value") for t in tags if isinstance(t.get("Key"), str)}
     return None
 
 
@@ -140,11 +139,7 @@ def mixed_instances(properties: Properties) -> Any:  # noqa: ANN401
         "launch_template_id": specification.get("LaunchTemplateId"),
         "launch_template_name": specification.get("LaunchTemplateName"),
     }
-    types = [
-        {"instance_type": o["InstanceType"]}
-        for o in (overrides if isinstance(overrides, list) else [])
-        if isinstance(o, Mapping) and "InstanceType" in o
-    ]
+    types = [{"instance_type": o["InstanceType"]} for o in _items(overrides) if "InstanceType" in o]
     return [
         {
             "instances_distribution": [{k: v for k, v in distribution.items() if v is not None}],
@@ -183,9 +178,7 @@ def launch_type(properties: Properties) -> Any:  # noqa: ANN401
 def provider_launch_type(strategy: Any) -> str | None:  # noqa: ANN401
     """Return the launch type a capacity provider strategy gives tasks, when it says."""
     names = [
-        str(plain(s.get("CapacityProvider", s.get("capacity_provider"))))
-        for s in (strategy if isinstance(strategy, list) else [])
-        if isinstance(s, Mapping)
+        str(plain(s.get("CapacityProvider", s.get("capacity_provider")))) for s in _items(strategy)
     ]
     if not names:
         return None
@@ -217,9 +210,7 @@ def apprunner_source(properties: Properties) -> Any:  # noqa: ANN401
     if not isinstance(image, Mapping):
         return None
     settings = _get(image, "ImageConfiguration.RuntimeEnvironmentVariables")
-    variables = {
-        str(s.get("Name")): s.get("Value") for s in settings or [] if isinstance(s, Mapping)
-    }
+    variables = {str(s.get("Name")): s.get("Value") for s in _items(settings)}
     return [
         {
             "image_repository": [
@@ -275,11 +266,7 @@ def node_group_replicas(properties: Properties) -> Any:  # noqa: ANN401
     count = cast_value(properties.get("ReplicasPerNodeGroup"), "number")
     if count is not None:
         return count
-    counts = [
-        cast_value(g.get("ReplicaCount"), "number")
-        for g in _node_groups(properties)
-        if isinstance(g, Mapping)
-    ]
+    counts = [cast_value(g.get("ReplicaCount"), "number") for g in _items(_node_groups(properties))]
     known = {c for c in counts if isinstance(c, int)}
     return known.pop() if len(known) == 1 and len(counts) == len(_node_groups(properties)) else None
 

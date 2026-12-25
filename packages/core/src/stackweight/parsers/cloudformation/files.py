@@ -47,9 +47,12 @@ class StackFiles:
     def local(self, path: Path) -> Path | None:
         """Return ``path`` when it is a regular file inside the stack."""
         resolved = Path(os.path.normpath(path))
-        if resolved.is_relative_to(self.root) and resolved.resolve().is_relative_to(self.root):
-            return resolved if resolved.is_file() else None
-        return None
+        try:
+            inside = resolved.resolve().is_relative_to(self.root)
+            found = inside and resolved.is_relative_to(self.root) and resolved.is_file()
+        except (OSError, ValueError):  # a name no file system takes: a NUL, or 5,000 letters
+            return None
+        return resolved if found else None
 
     def find(self, location: str | Unknown, directory: Path) -> Path | None:
         """Return the file a template in ``directory`` names as ``location``, or ``None``."""

@@ -21,7 +21,15 @@ from stackweight.ingest.finders import MAX_TEMPLATE_BYTES
 from stackweight.models.values import Origin
 from stackweight.yamlsafe import YamlLoadError, compose_yaml
 
-__all__ = ["MAX_DEPTH", "SECTIONS", "Template", "TemplateError", "load_template", "parse_template"]
+__all__ = [
+    "MAX_DEPTH",
+    "SECTIONS",
+    "Template",
+    "TemplateError",
+    "load_template",
+    "parse_template",
+    "well_formed",
+]
 
 MAX_DEPTH: Final = 100
 """Deepest nesting of a template, and of the intrinsic functions in it."""
@@ -38,6 +46,8 @@ _INT: Final = re.compile(r"[-+]?(?:0|[1-9][0-9]*)")
 _PLAIN_TAGS: Final = frozenset({"Ref", "Condition"})
 _JSON_MARK: Final = re.compile(r'"(?:[^"\\\n]|\\.)*"|[{}\[\]:\n]')
 _LINE: Final = re.compile(r"line (\d+)")
+_SURROGATE: Final = re.compile(r"\\u[dD][89a-fA-F]")
+"""An escape for half a character outside Unicode's first plane."""
 
 
 class TemplateError(StackweightError):
@@ -115,7 +125,7 @@ def parse_template(text: str) -> tuple[dict[str, Any], dict[tuple[str, str], int
         except (ValueError, RecursionError):
             loaded = None  # a YAML flow mapping, or JSON whose error YAML describes as well
         if isinstance(loaded, dict):
-            return _checked(loaded), _json_lines(text)
+            return well_formed(_checked(loaded), text), _json_lines(text)
     try:
         node = compose_yaml(text, max_bytes=MAX_TEMPLATE_BYTES, max_depth=MAX_DEPTH)
     except YamlLoadError as exc:
@@ -126,6 +136,23 @@ def parse_template(text: str) -> tuple[dict[str, Any], dict[tuple[str, str], int
         raise TemplateError(msg)
     document = _Builder().build(node)
     return document, _node_lines(node)
+
+
+def well_formed[T](data: T, text: str) -> T:
+    r"""Return the data read from ``text`` without halves of characters.
+
+    An escape such as ``\ud83d`` alone is valid JSON, but the character it makes cannot be
+    written to a file. Two halves that belong together are joined. YAML refuses such escapes.
+    """
+    return _joined_halves(data) if _SURROGATE.search(text) else data
+
+
+def _joined_halves(data: Any) -> Any:  # noqa: ANN401
+    if isinstance(data, str):
+        return data.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+    if isinstance(data, dict):
+        return {_joined_halves(k): _joined_halves(v) for k, v in data.items()}
+    return [_joined_halves(v) for v in data] if isinstance(data, list) else data
 
 
 def _checked(document: dict[str, Any]) -> dict[str, Any]:
