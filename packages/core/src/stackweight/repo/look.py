@@ -18,7 +18,7 @@ from stackweight.repo.pricing import LocalPricer, Side
 from stackweight.repo.reading import Flags, Reading, read_system
 from stackweight.repo.remote import Offline, Refused, Remote
 from stackweight.repo.store import Commit
-from stackweight.repo.work import Delta, Session, deltas, index_path
+from stackweight.repo.work import Delta, Session, counts, deltas, index_path
 
 __all__ = ["Look", "as_json", "examine", "missing", "nothing_here"]
 
@@ -85,7 +85,7 @@ class Look:
     @property
     def resources(self) -> int:
         """How many resources were read."""
-        return sum(r.mode == "managed" for r in self.stack.resources)
+        return sum(counts(r) for r in self.stack.resources)
 
 
 def _decided(stack: ParsedStack) -> object:

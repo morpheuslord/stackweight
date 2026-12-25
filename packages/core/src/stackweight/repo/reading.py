@@ -133,11 +133,26 @@ def settings_for(project: Project, owners: Mapping[str, str]) -> SystemSettings:
     return SystemSettings(
         roles={e.name: e.role for e in entries if e.role is not None},
         copy_of={e.name: e.copy_of for e in entries if e.copy_of is not None},
-        order=[e.name for e in entries],
+        order=_order(entries),
         owners=dict(owners),
-        clusters={e.name: e.cluster for e in entries if e.cluster is not None},
+        clusters={e.name: on for e in entries if (on := e.cluster or _service(e)) is not None},
         names=names,
     )
+
+
+def _order(entries: Sequence[DeploymentEntry]) -> list[str]:
+    """Return the order of the deployments. The base stays first while it is not listed."""
+    names = [e.name for e in entries]
+    return names if not names or BASE in names else [BASE, *names]
+
+
+def _service(entry: DeploymentEntry) -> str | None:
+    """Return the service a deployment was said to run on, such as ``gke``."""
+    if entry.runs_on is None:
+        return None
+    given = dict(part.partition("=")[::2] for part in entry.runs_on.split(","))
+    found = given.get("service", "").strip().lower().replace("-", "_")
+    return found if found in ("eks", "aks", "gke", "self_managed") else None
 
 
 def _choice(entry: DeploymentEntry) -> ClusterChoice:

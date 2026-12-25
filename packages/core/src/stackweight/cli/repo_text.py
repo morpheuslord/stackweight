@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
+from pathlib import PurePosixPath
 from typing import Final
 
 from stackweight.cli.repo_basics import users
@@ -53,8 +54,16 @@ def holds_line(before: float | None, after: float | None) -> str | None:
 # -- the system --------------------------------------------------------------------------------
 
 
-def place(root: str) -> str:
-    """Return a deployment's folder as a path one can type."""
+def place(root: str, others: Iterable[str] = ()) -> str:
+    """Return a deployment's folder as a path one can type.
+
+    A template that is the only thing deployed from its folder is shown as the folder.
+    """
+    path = PurePosixPath(root)
+    if path.suffix and path.parent.name:
+        beside = [o for o in others if o != root and PurePosixPath(o).parent == path.parent]
+        if not beside:
+            root = path.parent.as_posix()
     return root if root.startswith(("..", "/")) or ":" in root else f"./{root}".removesuffix("/.")
 
 

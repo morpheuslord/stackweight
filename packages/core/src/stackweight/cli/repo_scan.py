@@ -58,7 +58,7 @@ from stackweight.repo.saving import (
 )
 from stackweight.repo.store import Refs
 from stackweight.repo.sync import DEPTH, fetch, pull, send_waiting
-from stackweight.repo.work import Session
+from stackweight.repo.work import Session, parts_of
 
 __all__ = ["project_options", "push_cmd", "scan_cmd"]
 
@@ -196,11 +196,7 @@ def _status(look: Look, name: str) -> str:
 def _system(look: Look) -> list[str]:
     """Return the deployments and how they fit together."""
     stack = look.stack
-    counts: dict[str, int] = {}
-    only = stack.deployments[0].name if len(stack.deployments) == 1 else ""
-    for r in stack.resources:
-        if r.mode == "managed":
-            counts[r.deployment or only] = counts.get(r.deployment or only, 0) + 1
+    sizes = {p.name: p.resources for p in parts_of(stack)}
     count = len(stack.deployments)
     head = f"{look.session.project.name}, {deployments(count)} read"
     rows = [
@@ -208,8 +204,8 @@ def _system(look: Look) -> list[str]:
             d.name,
             framework(d.framework),
             cloud_of(d),
-            place(d.root),
-            str(counts.get(d.name, 0)),
+            place(d.root, [o.root for o in stack.deployments]),
+            str(sizes[d.name]),
             _status(look, d.name),
         )
         for d in stack.deployments
@@ -453,7 +449,9 @@ def _ask(look: Look) -> tuple[bool, str | None]:
     say(f"  1  the next commit on {refs.head}, {after}")
     say("  2  a new scan, with a history of its own")
     while True:
-        answer = str(typer.prompt("", default="1", prompt_suffix="", show_default=True)).strip()
+        answer = str(
+            typer.prompt("[1]", default="1", show_default=False, prompt_suffix=" ")
+        ).strip()
         if answer == "1":
             return False, None
         if answer == "2":
@@ -642,6 +640,8 @@ def push_cmd(
         if saved.waiting == "later" and not offline:
             typer.echo(f"You are not signed in to {session.project.server}.", err=True)
         _after(look, saved, target, keep or (), as_json_)
+        if asked:
+            say(typer.style("Skip the question with --commit or --new-scan.", dim=True))
 
 
 def _check(session: Session, remote: Remote) -> None:
