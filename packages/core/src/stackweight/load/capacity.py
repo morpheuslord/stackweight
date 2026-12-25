@@ -21,7 +21,7 @@ from typing import Final, Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict
 
-from stackweight.benchmarks.model import CapacityFigure
+from stackweight.benchmarks.model import CapacityFigure, FigureSource
 from stackweight.benchmarks.source import BenchmarkSource
 from stackweight.catalog.activation import plain_attributes
 from stackweight.estimate.machine import machine_type_name
@@ -31,6 +31,7 @@ from stackweight.load.trace import TraceStore
 from stackweight.models.resource import Resource
 from stackweight.models.values import Unknown
 from stackweight.pricing.source import InstanceSpec, PriceSource
+from stackweight.timeline.sizes import Size, Sizes
 
 __all__ = [
     "BAND_LOW_BELOW",
@@ -172,15 +173,28 @@ class _Lookup:
     """Capacity lookups for one graph, caching instance sizes per address."""
 
     def __init__(
-        self, graph: CapacityGraph, benchmarks: BenchmarkSource, prices: PriceSource
+        self,
+        graph: CapacityGraph,
+        benchmarks: BenchmarkSource,
+        prices: PriceSource,
+        sizes: Sizes,
     ) -> None:
         self.graph = graph
         self.benchmarks = benchmarks
         self.prices = prices
+        self.sizes = sizes
         self.specs: dict[str, InstanceSpec | None] = {}
 
     def find(self, address: str, dimension: str) -> CapacityFigure | str:
         """Return the capacity, or the reason there is none."""
+        found, size = self._look_up(address, dimension), self.sizes.get((address, dimension))
+        if size is None or size.value <= 0:
+            return found
+        if isinstance(found, CapacityFigure) and math.isclose(found.value, size.value):
+            return found
+        return _figure(size, dimension)
+
+    def _look_up(self, address: str, dimension: str) -> CapacityFigure | str:
         resource = self.graph.resources.get(address)
         if resource is None:
             return f"{address} is not in the graph"
@@ -192,12 +206,25 @@ class _Lookup:
         return capacity_for(resource, dimension, self.specs[address], self.benchmarks)
 
 
+def _figure(size: Size, dimension: str) -> CapacityFigure:
+    """Return a size of the load model as a capacity figure."""
+    return CapacityFigure(
+        value=size.value,
+        entry_id=size.source,
+        method="derived",
+        source=FigureSource(title=size.source),
+        unit=DIMENSION_UNITS[Dimension(dimension)],
+        scope="instance",
+    )
+
+
 def utilisation(
     routing: RoutingResult,
     graph: CapacityGraph,
     benchmarks: BenchmarkSource,
     prices: PriceSource,
     trace: TraceStore,
+    sizes: Sizes | None = None,
 ) -> list[Utilisation]:
     """Compare every demand figure with its capacity.
 
@@ -207,11 +234,12 @@ def utilisation(
         benchmarks: Where capacities come from.
         prices: Used only for published instance sizes (``spec`` in formula entries).
         trace: Where capacity and utilisation nodes are added.
+        sizes: What the load model knows about machines and groups; it wins over the library.
 
     Returns:
         One figure per demand pair, sorted by address and dimension.
     """
-    lookup = _Lookup(graph, benchmarks, prices)
+    lookup = _Lookup(graph, benchmarks, prices, sizes or {})
     out: list[Utilisation] = []
     for (address, dimension), demand in sorted(routing.demand.items()):
         found = lookup.find(address, dimension)

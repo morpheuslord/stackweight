@@ -21,24 +21,24 @@
       "dimension": "cpu_ms_per_s",
       "rank": 3,
       "saturation_method": "linear",
-      "saturation_scale": 0.08,
-      "util_peak": 12.5
+      "saturation_scale": 0.1,
+      "util_peak": 10.0
     },
     {
       "address": "aws_instance.api[1]",
       "dimension": "cpu_ms_per_s",
       "rank": 4,
       "saturation_method": "linear",
-      "saturation_scale": 0.08,
-      "util_peak": 12.5
+      "saturation_scale": 0.1,
+      "util_peak": 10.0
     },
     {
       "address": "aws_instance.api[2]",
       "dimension": "cpu_ms_per_s",
       "rank": 5,
       "saturation_method": "linear",
-      "saturation_scale": 0.08,
-      "util_peak": 12.5
+      "saturation_scale": 0.1,
+      "util_peak": 10.0
     },
     {
       "address": "aws_s3_bucket.media",
@@ -47,6 +47,30 @@
       "saturation_method": "linear",
       "saturation_scale": 2.3333333333333335,
       "util_peak": 0.42857142857142855
+    },
+    {
+      "address": "aws_instance.api[0]",
+      "dimension": "network_bps",
+      "rank": 7,
+      "saturation_method": "linear",
+      "saturation_scale": 2.422030009920635,
+      "util_peak": 0.4128768
+    },
+    {
+      "address": "aws_instance.api[1]",
+      "dimension": "network_bps",
+      "rank": 8,
+      "saturation_method": "linear",
+      "saturation_scale": 2.422030009920635,
+      "util_peak": 0.4128768
+    },
+    {
+      "address": "aws_instance.api[2]",
+      "dimension": "network_bps",
+      "rank": 9,
+      "saturation_method": "linear",
+      "saturation_scale": 2.422030009920635,
+      "util_peak": 0.4128768
     }
   ],
   "diagnostics": [],
@@ -108,7 +132,8 @@
       "complete": true,
       "idle_ms": 40.0,
       "limited_by": [
-        "aws_db_instance.main: query capacity"
+        "aws_db_instance.main: query capacity",
+        "aws_db_instance.main#standby: query capacity"
       ],
       "load": "average",
       "mean_high_ms": null,
@@ -129,7 +154,8 @@
       "idle_ms": 40.0,
       "limited_by": [
         "aws_instance.api: CPU",
-        "aws_db_instance.main: query capacity"
+        "aws_db_instance.main: query capacity",
+        "aws_db_instance.main#standby: query capacity"
       ],
       "load": "average",
       "mean_high_ms": null,
@@ -167,7 +193,8 @@
       "complete": true,
       "idle_ms": 40.0,
       "limited_by": [
-        "aws_db_instance.main: query capacity"
+        "aws_db_instance.main: query capacity",
+        "aws_db_instance.main#standby: query capacity"
       ],
       "load": "peak",
       "mean_high_ms": null,
@@ -188,7 +215,8 @@
       "idle_ms": 40.0,
       "limited_by": [
         "aws_instance.api: CPU",
-        "aws_db_instance.main: query capacity"
+        "aws_db_instance.main: query capacity",
+        "aws_db_instance.main#standby: query capacity"
       ],
       "load": "peak",
       "mean_high_ms": null,
@@ -250,13 +278,13 @@
       "account_wide": false,
       "address": "aws_db_instance.main#standby",
       "capacity": 1.0,
-      "holds_until": 1.0000000000000002,
+      "holds_until": 0.9999999999999998,
       "label": "query capacity",
       "limit": "queries",
       "source": "fixture-only.aws.db.writes.t3-medium-newer",
       "unit": "share of capacity",
-      "use_average": 0.9999999999999999,
-      "use_peak": 0.9999999999999999
+      "use_average": 1.0000000000000002,
+      "use_peak": 1.0000000000000009
     },
     {
       "account_wide": false,
@@ -268,7 +296,7 @@
       "source": "published bandwidth",
       "unit": "B/s",
       "use_average": 0.04205226666666668,
-      "use_peak": 0.0442368
+      "use_peak": 0.04423679999999999
     },
     {
       "account_wide": false,
@@ -280,7 +308,7 @@
       "source": "fixture-only.aws.s3.puts",
       "unit": "per second",
       "use_average": 0.008970099667774088,
-      "use_peak": 0.0031358885017421607
+      "use_peak": 0.00313588850174216
     }
   ],
   "places": {},
@@ -1481,12 +1509,12 @@
     },
     "n44": {
       "children": [],
-      "expression": "benchmark fixture-only.aws.ec2.cpu (derived, per_resource)",
+      "expression": "benchmark vCPUs of one instance (derived, instance)",
       "id": "n44",
       "label": "cpu_ms_per_s capacity of aws_instance.api[0]",
-      "ref": "fixture-only.aws.ec2.cpu",
+      "ref": "vCPUs of one instance",
       "unit": "ms/s",
-      "value": 1600.0
+      "value": 2000.0
     },
     "n45": {
       "children": [
@@ -1498,49 +1526,49 @@
       "label": "cpu_ms_per_s utilisation of aws_instance.api[0] (peak)",
       "ref": "aws_instance.api[0]",
       "unit": "ratio",
-      "value": 12.5
+      "value": 10.0
     },
     "n46": {
       "children": [],
-      "expression": "benchmark fixture-only.aws.ec2.cpu (derived, per_resource)",
+      "expression": "benchmark published bandwidth (derived, instance)",
       "id": "n46",
-      "label": "cpu_ms_per_s capacity of aws_instance.api[1]",
-      "ref": "fixture-only.aws.ec2.cpu",
-      "unit": "ms/s",
-      "value": 1600.0
+      "label": "network_bps capacity of aws_instance.api[0]",
+      "ref": "published bandwidth",
+      "unit": "B/s",
+      "value": 625000000.0
     },
     "n47": {
       "children": [
-        "n29",
+        "n27",
         "n46"
       ],
       "expression": "peak demand / capacity",
       "id": "n47",
-      "label": "cpu_ms_per_s utilisation of aws_instance.api[1] (peak)",
-      "ref": "aws_instance.api[1]",
+      "label": "network_bps utilisation of aws_instance.api[0] (peak)",
+      "ref": "aws_instance.api[0]",
       "unit": "ratio",
-      "value": 12.5
+      "value": 0.4128768
     },
     "n48": {
       "children": [],
-      "expression": "benchmark fixture-only.aws.ec2.cpu (derived, per_resource)",
+      "expression": "benchmark vCPUs of one instance (derived, instance)",
       "id": "n48",
-      "label": "cpu_ms_per_s capacity of aws_instance.api[2]",
-      "ref": "fixture-only.aws.ec2.cpu",
+      "label": "cpu_ms_per_s capacity of aws_instance.api[1]",
+      "ref": "vCPUs of one instance",
       "unit": "ms/s",
-      "value": 1600.0
+      "value": 2000.0
     },
     "n49": {
       "children": [
-        "n32",
+        "n29",
         "n48"
       ],
       "expression": "peak demand / capacity",
       "id": "n49",
-      "label": "cpu_ms_per_s utilisation of aws_instance.api[2] (peak)",
-      "ref": "aws_instance.api[2]",
+      "label": "cpu_ms_per_s utilisation of aws_instance.api[1] (peak)",
+      "ref": "aws_instance.api[1]",
       "unit": "ratio",
-      "value": 12.5
+      "value": 10.0
     },
     "n5": {
       "children": [
@@ -1556,20 +1584,83 @@
     },
     "n50": {
       "children": [],
-      "expression": "benchmark fixture-only.aws.s3.puts (vendor_documented, per_prefix)",
+      "expression": "benchmark published bandwidth (derived, instance)",
       "id": "n50",
+      "label": "network_bps capacity of aws_instance.api[1]",
+      "ref": "published bandwidth",
+      "unit": "B/s",
+      "value": 625000000.0
+    },
+    "n51": {
+      "children": [
+        "n30",
+        "n50"
+      ],
+      "expression": "peak demand / capacity",
+      "id": "n51",
+      "label": "network_bps utilisation of aws_instance.api[1] (peak)",
+      "ref": "aws_instance.api[1]",
+      "unit": "ratio",
+      "value": 0.4128768
+    },
+    "n52": {
+      "children": [],
+      "expression": "benchmark vCPUs of one instance (derived, instance)",
+      "id": "n52",
+      "label": "cpu_ms_per_s capacity of aws_instance.api[2]",
+      "ref": "vCPUs of one instance",
+      "unit": "ms/s",
+      "value": 2000.0
+    },
+    "n53": {
+      "children": [
+        "n32",
+        "n52"
+      ],
+      "expression": "peak demand / capacity",
+      "id": "n53",
+      "label": "cpu_ms_per_s utilisation of aws_instance.api[2] (peak)",
+      "ref": "aws_instance.api[2]",
+      "unit": "ratio",
+      "value": 10.0
+    },
+    "n54": {
+      "children": [],
+      "expression": "benchmark published bandwidth (derived, instance)",
+      "id": "n54",
+      "label": "network_bps capacity of aws_instance.api[2]",
+      "ref": "published bandwidth",
+      "unit": "B/s",
+      "value": 625000000.0
+    },
+    "n55": {
+      "children": [
+        "n33",
+        "n54"
+      ],
+      "expression": "peak demand / capacity",
+      "id": "n55",
+      "label": "network_bps utilisation of aws_instance.api[2] (peak)",
+      "ref": "aws_instance.api[2]",
+      "unit": "ratio",
+      "value": 0.4128768
+    },
+    "n56": {
+      "children": [],
+      "expression": "benchmark fixture-only.aws.s3.puts (vendor_documented, per_prefix)",
+      "id": "n56",
       "label": "object_put_per_s capacity of aws_s3_bucket.media",
       "ref": "fixture-only.aws.s3.puts",
       "unit": "ops/s",
       "value": 3500.0
     },
-    "n51": {
+    "n57": {
       "children": [
         "n39",
-        "n50"
+        "n56"
       ],
       "expression": "peak demand / capacity",
-      "id": "n51",
+      "id": "n57",
       "label": "object_put_per_s utilisation of aws_s3_bucket.media (peak)",
       "ref": "aws_s3_bucket.media",
       "unit": "ratio",
@@ -1784,16 +1875,16 @@
       "address": "aws_instance.api[0]",
       "band": "high",
       "capacity": {
-        "entry_id": "fixture-only.aws.ec2.cpu",
+        "entry_id": "vCPUs of one instance",
         "method": "derived",
-        "scope": "per_resource",
+        "scope": "instance",
         "source": {
-          "retrieved": "2026-01-01",
-          "title": "fixture-only cpu",
-          "url": "https://example.com/fixture"
+          "retrieved": null,
+          "title": "vCPUs of one instance",
+          "url": null
         },
         "unit": "ms/s",
-        "value": 1600.0
+        "value": 2000.0
       },
       "demand": {
         "by_action": {
@@ -1806,13 +1897,24 @@
       "dimension": "cpu_ms_per_s",
       "reason": null,
       "trace_id": "n45",
-      "util_avg": 4.166666666666666,
-      "util_peak": 12.5
+      "util_avg": 3.333333333333333,
+      "util_peak": 10.0
     },
     {
       "address": "aws_instance.api[0]",
-      "band": "not_assessable",
-      "capacity": null,
+      "band": "low",
+      "capacity": {
+        "entry_id": "published bandwidth",
+        "method": "derived",
+        "scope": "instance",
+        "source": {
+          "retrieved": null,
+          "title": "published bandwidth",
+          "url": null
+        },
+        "unit": "B/s",
+        "value": 625000000.0
+      },
       "demand": {
         "by_action": {
           "send_message": 682666.6666666666,
@@ -1823,10 +1925,10 @@
         "trace_id": "n27"
       },
       "dimension": "network_bps",
-      "reason": "not assessable: no benchmark for aws_instance on network_bps",
-      "trace_id": null,
-      "util_avg": null,
-      "util_peak": null
+      "reason": null,
+      "trace_id": "n47",
+      "util_avg": 0.1376256,
+      "util_peak": 0.4128768
     },
     {
       "address": "aws_instance.api[1]",
@@ -1851,16 +1953,16 @@
       "address": "aws_instance.api[1]",
       "band": "high",
       "capacity": {
-        "entry_id": "fixture-only.aws.ec2.cpu",
+        "entry_id": "vCPUs of one instance",
         "method": "derived",
-        "scope": "per_resource",
+        "scope": "instance",
         "source": {
-          "retrieved": "2026-01-01",
-          "title": "fixture-only cpu",
-          "url": "https://example.com/fixture"
+          "retrieved": null,
+          "title": "vCPUs of one instance",
+          "url": null
         },
         "unit": "ms/s",
-        "value": 1600.0
+        "value": 2000.0
       },
       "demand": {
         "by_action": {
@@ -1872,14 +1974,25 @@
       },
       "dimension": "cpu_ms_per_s",
       "reason": null,
-      "trace_id": "n47",
-      "util_avg": 4.166666666666666,
-      "util_peak": 12.5
+      "trace_id": "n49",
+      "util_avg": 3.333333333333333,
+      "util_peak": 10.0
     },
     {
       "address": "aws_instance.api[1]",
-      "band": "not_assessable",
-      "capacity": null,
+      "band": "low",
+      "capacity": {
+        "entry_id": "published bandwidth",
+        "method": "derived",
+        "scope": "instance",
+        "source": {
+          "retrieved": null,
+          "title": "published bandwidth",
+          "url": null
+        },
+        "unit": "B/s",
+        "value": 625000000.0
+      },
       "demand": {
         "by_action": {
           "send_message": 682666.6666666666,
@@ -1890,10 +2003,10 @@
         "trace_id": "n30"
       },
       "dimension": "network_bps",
-      "reason": "not assessable: no benchmark for aws_instance on network_bps",
-      "trace_id": null,
-      "util_avg": null,
-      "util_peak": null
+      "reason": null,
+      "trace_id": "n51",
+      "util_avg": 0.1376256,
+      "util_peak": 0.4128768
     },
     {
       "address": "aws_instance.api[2]",
@@ -1918,16 +2031,16 @@
       "address": "aws_instance.api[2]",
       "band": "high",
       "capacity": {
-        "entry_id": "fixture-only.aws.ec2.cpu",
+        "entry_id": "vCPUs of one instance",
         "method": "derived",
-        "scope": "per_resource",
+        "scope": "instance",
         "source": {
-          "retrieved": "2026-01-01",
-          "title": "fixture-only cpu",
-          "url": "https://example.com/fixture"
+          "retrieved": null,
+          "title": "vCPUs of one instance",
+          "url": null
         },
         "unit": "ms/s",
-        "value": 1600.0
+        "value": 2000.0
       },
       "demand": {
         "by_action": {
@@ -1939,14 +2052,25 @@
       },
       "dimension": "cpu_ms_per_s",
       "reason": null,
-      "trace_id": "n49",
-      "util_avg": 4.166666666666666,
-      "util_peak": 12.5
+      "trace_id": "n53",
+      "util_avg": 3.333333333333333,
+      "util_peak": 10.0
     },
     {
       "address": "aws_instance.api[2]",
-      "band": "not_assessable",
-      "capacity": null,
+      "band": "low",
+      "capacity": {
+        "entry_id": "published bandwidth",
+        "method": "derived",
+        "scope": "instance",
+        "source": {
+          "retrieved": null,
+          "title": "published bandwidth",
+          "url": null
+        },
+        "unit": "B/s",
+        "value": 625000000.0
+      },
       "demand": {
         "by_action": {
           "send_message": 682666.6666666666,
@@ -1957,10 +2081,10 @@
         "trace_id": "n33"
       },
       "dimension": "network_bps",
-      "reason": "not assessable: no benchmark for aws_instance on network_bps",
-      "trace_id": null,
-      "util_avg": null,
-      "util_peak": null
+      "reason": null,
+      "trace_id": "n55",
+      "util_avg": 0.1376256,
+      "util_peak": 0.4128768
     },
     {
       "address": "aws_lb.api",
@@ -2079,7 +2203,7 @@
       },
       "dimension": "object_put_per_s",
       "reason": null,
-      "trace_id": "n51",
+      "trace_id": "n57",
       "util_avg": 0.14285714285714285,
       "util_peak": 0.42857142857142855
     }

@@ -70,13 +70,13 @@ def test_table_output(snapshot: Path) -> None:
     assert out.startswith("Scenario: baseline\n")
     assert f"Total: {float(total):.2f} USD per month" in out
     assert "Coverage:" in out
-    assert "Bottlenecks (6 of 6, by peak use):" in out
+    assert "Bottlenecks (9 of 9, by peak use):" in out
     header = next(line for line in out.splitlines() if line.lstrip().startswith("RANK"))
     assert header.split() == ["RANK", "RESOURCE", "DIMENSION", "PEAK", "USE", "SATURATION", "SCALE"]
     first = next(line for line in out.splitlines() if line.lstrip().startswith("1 "))
     assert first.split() == ["1", "aws_db_instance.main", "db_write_per_s", "1666.7%", "0.06x"]
     assert "Unserved demand: none" in out
-    assert "Not assessable: 14 resource dimensions" in out
+    assert "Not assessable: 11 resource dimensions" in out
     assert "no benchmark for aws_lb on network_bps" in out
     assert "not assessable: not assessable" not in out
     assert "Prices: aws aws-20261201T000000Z-" in out
@@ -86,7 +86,7 @@ def test_table_output(snapshot: Path) -> None:
 def test_top_limits_the_bottleneck_rows(snapshot: Path) -> None:
     result = run(*base(snapshot, "--top", "2"))
     assert result.exit_code == 0, result.output
-    assert "Bottlenecks (2 of 6, by peak use):" in result.stdout
+    assert "Bottlenecks (2 of 9, by peak use):" in result.stdout
 
 
 def test_scenario_file_toggles_and_unserved_demand(snapshot: Path, tmp_path: Path) -> None:
