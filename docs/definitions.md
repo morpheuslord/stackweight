@@ -56,6 +56,9 @@ evaluation uses the version the scenario names, then the project's default set, 
 most recently changed set. Without a definition set an evaluation prices cost only, and
 usage-based cost components stay unpriced.
 
+A key given twice in one place is a mistake that YAML readers pass over: only the last one counts.
+Stackweight warns about it with the key and its line.
+
 ### How values are written
 
 | Value | Written as |
@@ -362,10 +365,10 @@ the source to the gateway when the two are not known to share a zone.
 When a scenario switches a target off, a split over several targets moves its share to the
 ones still on. When every target is off, the demand is reported as not served with the
 reason `target_excluded`, and the bottlenecks list it, so it does not vanish. A relation
-whose target matches nothing in the scan is reported with the reason `no_match`. When `runs_on`
-matches nothing, nobody does that work, so all of it is reported that way and it puts no load on
-anything else. Replicas
-and `all` splits do not move shares: a switched-off replica's share is not served.
+whose target matches nothing in the scan is reported with the reason `no_match`. When `runs_on`,
+or the `at` of a request, matches nothing, nobody does that work, so all of it is reported that way
+and it puts no load and no traffic on anything else. Replicas and `all` splits do not move shares: a
+switched-off replica's share is not served.
 
 ## Requests
 
