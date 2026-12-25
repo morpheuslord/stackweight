@@ -13356,6 +13356,14 @@
             },
             "type": "object",
             "title": "Security Group Hulls"
+          },
+          "traffic": {
+            "items": {
+              "$ref": "#/components/schemas/TrafficChange"
+            },
+            "type": "array",
+            "title": "Traffic",
+            "default": []
           }
         },
         "type": "object",
@@ -19340,6 +19348,14 @@
             "type": "array",
             "title": "Fixes",
             "default": []
+          },
+          "day": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Day",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -22217,7 +22233,7 @@
           "status"
         ],
         "title": "ResourceChange",
-        "description": "One resource before and after.\n\n``status`` is ``same`` for a resource whose cost and settings did not change; those are only\nlisted when asked for. ``before_address`` is set when the resource was matched under another\naddress: it moved to another file, module or framework."
+        "description": "One resource before and after.\n\n``status`` is ``same`` for a resource whose cost and settings did not change; those are only\nlisted when they have another address now. ``before_address`` is set when the resource was\nmatched under another address: it moved to another file, module or framework."
       },
       "ResourceState": {
         "type": "string",
@@ -22275,13 +22291,33 @@
             "title": "Attributes",
             "default": []
           },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "scan"
+              },
+              {
+                "$ref": "#/components/schemas/EventKind"
+              }
+            ],
+            "title": "Kind",
+            "default": "scan"
+          },
           "scan_id": {
             "type": "string",
             "format": "uuid",
             "title": "Scan Id"
           },
           "number": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Number"
           },
           "branch": {
@@ -22320,7 +22356,7 @@
           "author"
         ],
         "title": "ResourceVersionOut",
-        "description": "One version in the life of a resource, with the scan it was in."
+        "description": "One version in the life of a resource, with the scan it was in.\n\nSomething that moved its price while no code changed is listed too, with its own ``kind``."
       },
       "ResourceView": {
         "properties": {
@@ -25452,6 +25488,55 @@
         ],
         "title": "TraceNode",
         "description": "One step of a derivation.\n\nAttributes:\n    id: The node's id within its store.\n    label: What the value is, in plain words.\n    value: The value, or None when it could not be computed.\n    unit: The value's unit, such as ``events/s``.\n    expression: The expression that produced the value, if any.\n    children: Ids of the nodes the value was computed from.\n    ref: A benchmark entry id, price SKU or resource address the value comes from."
+      },
+      "TrafficChange": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "before_per_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Per S"
+          },
+          "after_per_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Per S"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "target",
+          "unit",
+          "before_per_s",
+          "after_per_s"
+        ],
+        "title": "TrafficChange",
+        "description": "What goes from one part to another at the peak, on both sides.\n\nA side is ``None`` when it has no load definition, which is not the same as no traffic."
       },
       "Unavailable": {
         "type": "string",

@@ -3337,6 +3337,11 @@ export interface components {
             security_group_hulls: {
                 [key: string]: string[];
             };
+            /**
+             * Traffic
+             * @default []
+             */
+            traffic: components["schemas"]["TrafficChange"][];
         };
         /**
          * ChangePendingOut
@@ -5966,6 +5971,11 @@ export interface components {
              * @default []
              */
             fixes: components["schemas"]["LoadFix"][];
+            /**
+             * Day
+             * @default []
+             */
+            day: number[];
         };
         /**
          * LoadVersionOut
@@ -7226,8 +7236,8 @@ export interface components {
          * @description One resource before and after.
          *
          *     ``status`` is ``same`` for a resource whose cost and settings did not change; those are only
-         *     listed when asked for. ``before_address`` is set when the resource was matched under another
-         *     address: it moved to another file, module or framework.
+         *     listed when they have another address now. ``before_address`` is set when the resource was
+         *     matched under another address: it moved to another file, module or framework.
          */
         ResourceChange: {
             /** Address */
@@ -7268,6 +7278,8 @@ export interface components {
         /**
          * ResourceVersionOut
          * @description One version in the life of a resource, with the scan it was in.
+         *
+         *     Something that moved its price while no code changed is listed too, with its own ``kind``.
          */
         ResourceVersionOut: {
             /** Version */
@@ -7291,12 +7303,17 @@ export interface components {
              */
             attributes: components["schemas"]["AttributeChange"][];
             /**
+             * Kind
+             * @default scan
+             */
+            kind: "scan" | components["schemas"]["EventKind"];
+            /**
              * Scan Id
              * Format: uuid
              */
             scan_id: string;
             /** Number */
-            number: number;
+            number: number | null;
             /** Branch */
             branch: string | null;
             author: components["schemas"]["AuthorOut"] | null;
@@ -8680,6 +8697,24 @@ export interface components {
             children?: string[];
             /** Ref */
             ref?: string | null;
+        };
+        /**
+         * TrafficChange
+         * @description What goes from one part to another at the peak, on both sides.
+         *
+         *     A side is ``None`` when it has no load definition, which is not the same as no traffic.
+         */
+        TrafficChange: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Unit */
+            unit: string;
+            /** Before Per S */
+            before_per_s: number | null;
+            /** After Per S */
+            after_per_s: number | null;
         };
         /** @enum {string} */
         Unavailable: "instance_off" | "not_configured" | "org_off" | "agent_key";

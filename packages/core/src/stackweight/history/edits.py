@@ -160,9 +160,7 @@ def framework_of(stack: ParsedStack) -> Callable[[Resource], str]:
     return find
 
 
-def _side(
-    stack: ParsedStack, names: Mapping[str, str], homes: Mapping[str, str | None]
-) -> _Side:
+def _side(stack: ParsedStack, names: Mapping[str, str], homes: Mapping[str, str | None]) -> _Side:
     """Index one version, renamed.
 
     ``homes`` is the deployment of each paired resource in the later version. A system that had

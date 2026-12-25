@@ -7,8 +7,10 @@ from typing import Literal
 
 from stackweight.graph.build import StackGraph
 from stackweight.graph.grouping import group_tree, security_group_hulls
-from stackweight.history.model import Change
-from stackweight.models.graph import Edge
+from stackweight.history.model import Change, TrafficChange
+from stackweight.history.traffic import traffic_between
+from stackweight.load.engine import LoadResult
+from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.resource import Resource
 from stackweight_server.history.views import ChangeDiagram, DiagramEdge, DiagramNode, NodeStatus
 
@@ -56,11 +58,48 @@ def _key(edge: Edge, names: dict[str, str]) -> tuple[str, str, str, str | None]:
     return source, target, edge.kind.value, edge.attribute
 
 
+def _derived_names(before: StackGraph, after: StackGraph, names: dict[str, str]) -> dict[str, str]:
+    """Return the names with those of the parts a resource brings along, such as its disk.
+
+    ``web#root`` belongs to ``web``, so it moves when ``web`` does.
+    """
+    out = dict(names)
+    for address in before.resources:
+        owner, found, part = address.partition("#")
+        moved = f"{names[owner]}#{part}" if found and owner in names else None
+        if moved is not None and address not in out and moved in after.resources:
+            out[address] = moved
+    return out
+
+
+def _traffic_edges(
+    traffic: list[TrafficChange], known: set[tuple[str, str]], nodes: dict[str, NodeStatus]
+) -> list[DiagramEdge]:
+    """Return a link for traffic between two parts that no link in the code joins.
+
+    The code rarely says that a server reads a database; the load definition does.
+    """
+    out = []
+    for flow in traffic:
+        ends = flow.source, flow.target
+        if ends in known or not set(ends) <= nodes.keys():
+            continue
+        state: Literal["added", "removed", "same"] = "same"
+        if "added" in (nodes[ends[0]], nodes[ends[1]]) or flow.before_per_s == 0:
+            state = "added"
+        elif "removed" in (nodes[ends[0]], nodes[ends[1]]) or flow.after_per_s == 0:
+            state = "removed"
+        edge = {"from": ends[0], "to": ends[1], "kind": EdgeKind.DATA_FLOW, "status": state}
+        out.append(DiagramEdge.model_validate(edge))
+    return out
+
+
 def change_diagram(
     before: StackGraph,
     after: StackGraph,
     change: Change | None,
     costs: tuple[dict[str, Decimal], dict[str, Decimal]],
+    loads: tuple[LoadResult | None, LoadResult | None] = (None, None),
 ) -> ChangeDiagram:
     """Return both sides on one diagram.
 
@@ -70,6 +109,7 @@ def change_diagram(
         change: The comparison, once it is worked out. Without it resources are paired by
             address and only additions and removals are marked.
         costs: The monthly cost per address of either side.
+        loads: The load either side was worked out with.
     """
     listed = {r.address: r for r in change.resources} if change is not None else {}
     names = {
@@ -77,6 +117,7 @@ def change_diagram(
         for r in listed.values()
         if r.before_address is not None and r.status != "removed"
     }
+    names = _derived_names(before, after, names)
     olds = {names.get(a, a): a for a in before.resources}
     nodes: list[DiagramNode] = []
     for address, resource in after.resources.items():
@@ -113,10 +154,14 @@ def change_diagram(
                 {"from": key[0], "to": key[1], "kind": key[2], "attribute": key[3], "status": state}
             )
         )
+    traffic = traffic_between(*loads, names)
+    drawn = {n.address: n.status for n in nodes}
+    edges.extend(_traffic_edges(traffic, {(e.source, e.target) for e in edges}, drawn))
     both = _joined(before, after, names)
     return ChangeDiagram(
         resources=nodes,
         edges=edges,
         groups=group_tree(both),
         security_group_hulls=security_group_hulls(both),
+        traffic=[t for t in traffic if t.source in drawn and t.target in drawn],
     )

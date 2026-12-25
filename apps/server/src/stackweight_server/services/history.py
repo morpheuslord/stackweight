@@ -217,7 +217,7 @@ class HistoryService:
         ]
         rows.sort(key=lambda r: (r[0], r[1]), reverse=True)
         kept = rows[:limit]
-        entries = await self._entries([r[2] for r in kept], shown.name)
+        entries = await self._entries([r[2] for r in kept], shown, told=events)
         more = len(rows) > limit
         return HistoryPage(
             branches=await self._branches(project_id),
@@ -226,8 +226,14 @@ class HistoryService:
         )
 
     async def _entries(
-        self, rows: Sequence[Scan | HistoryEvent], branch: str
+        self, rows: Sequence[Scan | HistoryEvent], branch: Branch, *, told: bool
     ) -> list[ScanEntry | EventEntry]:
+        """Return the rows with what each did to the month.
+
+        With ``told`` the events between two scans have rows of their own, so a scan's
+        difference starts where the last of them left the total. The rows then add up, and
+        nothing is counted twice.
+        """
         scans = [r for r in rows if isinstance(r, Scan)]
         extras = await scan_extras(self.ctx.db, scans)
         firsts = {e.parents[0] for e in extras.values() if e.parents}
@@ -235,6 +241,7 @@ class HistoryService:
             select(Scan.id, Scan.total_usd, Scan.recorded_evaluation_id).where(Scan.id.in_(firsts))
         )
         before = {i: (total, recorded) for i, total, recorded in totals.all()}
+        moved = await self.repo.events_on(firsts, branch.id) if told else {}
         found = [r for r in rows if isinstance(r, HistoryEvent)]
         who = await authors(self.ctx.db, ((e.by_user_id, None) for e in found))
         out: list[ScanEntry | EventEntry] = []
@@ -243,13 +250,16 @@ class HistoryService:
             if isinstance(row, HistoryEvent):
                 author = who.get((row.by_user_id, None))
                 name = author.name if author is not None else _WHO[row.kind]
-                out.append(EventEntry(row, name, branch))
+                out.append(EventEntry(row, name, branch.name))
                 continue
             seen = extras[row.id]
             was = before.get(seen.parents[0], (None, None)) if seen.parents else (None, None)
-            delta = (
-                row.total_usd - was[0] if row.total_usd is not None and was[0] is not None else None
-            )
+            told_usd = [
+                e.after_usd
+                for e in moved.get(seen.parents[0] if seen.parents else row.id, ())
+                if e.at < row.created_at
+            ]
+            delta = difference(row.total_usd, told_usd[-1] if told_usd else was[0])
             headline = str((row.comparison or {}).get("headline", ""))
             state = comparison_state(row, seen.parents)
             out.append(ScanEntry(row, seen, delta, headline, state))
@@ -370,7 +380,7 @@ class HistoryService:
         await self.require(project_id, Permission.SCAN_READ)
         found = await self.branch(project_id, branch)
         line = first_line(await self.repo.links(project_id), found.head_scan_id)[:MOST_VERSIONS]
-        versions = await resource_life(self.ctx.db, line, address)
+        versions = await resource_life(self.ctx.db, line, address, found)
         if not versions:
             raise NotFoundProblem(
                 "No scan on this branch has the resource.", extra={"code": "resource_not_found"}

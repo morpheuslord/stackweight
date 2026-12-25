@@ -28,6 +28,7 @@ from sqlalchemy.orm import defer
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.history.model import Change, Step
 from stackweight.load.definitions import CompiledDefinitions
+from stackweight.load.engine import LoadResult
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight_server.db.base import new_id
 from stackweight_server.db.models import (
@@ -72,6 +73,7 @@ _COSTS: Final = text(
 )
 
 _HALF_A_CENT: Final = Decimal("0.005")
+_FROM_CODE: Final = ("add", "remove", "change", "follow")
 
 type Tick = Callable[[int, int], None]
 
@@ -102,11 +104,13 @@ def headline(change: Change) -> str:
     """Return the largest causes of a change in one line, such as ``api-3 added +$73``.
 
     What was edited comes with what it did; what only moved is named like the rest, and what
-    moved by less than half a cent is left out. Parts without a price are named when there is
-    nothing else to say.
+    moved by less than half a cent is left out. The load, the prices and an update have rows of
+    their own in the history, so they are only named when the code did nothing. Parts without a
+    price are named when there is nothing else to say.
     """
     sums: dict[str, tuple[Decimal, Step]] = {}
-    for step in change.steps:
+    coded = [s for s in change.steps if s.kind in _FROM_CODE]
+    for step in coded if any(abs(s.usd or Decimal(0)) >= _HALF_A_CENT for s in coded) else change.steps:
         if step.usd:
             name = step.address or step.label
             usd, first = sums.get(name, (Decimal(0), step))
@@ -322,6 +326,15 @@ class Comparisons:
         """Return the monthly cost per address, as it was worked out for the history."""
         rows = await self.db.execute(_COSTS, {"id": scan.recorded_evaluation_id})
         return {str(address): Decimal(usd) for address, usd in rows.all()}
+
+    async def load_of(self, scan: Scan) -> LoadResult | None:
+        """Return the load a scan was worked out with for the history; None without one."""
+        found = await self.db.scalar(
+            select(EvaluationRecord.load["result"]).where(
+                EvaluationRecord.id == scan.recorded_evaluation_id
+            )
+        )
+        return await asyncio.to_thread(LoadResult.model_validate, found) if found else None
 
     async def compute(self, pair: Pair, *, same_inputs: bool, progress: Tick | None) -> Change:
         """Compare two versions in the executor."""

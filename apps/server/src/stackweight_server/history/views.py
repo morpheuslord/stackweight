@@ -10,7 +10,7 @@ from typing import Annotated, Final, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.graph.grouping import GroupNode
-from stackweight.history.model import Capacity, Change, Limit, ResourceVersion
+from stackweight.history.model import Capacity, Change, Limit, ResourceVersion, TrafficChange
 from stackweight.models.graph import EdgeKind
 from stackweight.models.parsed_stack import Framework
 from stackweight.models.resource import ProviderName, Resource
@@ -114,13 +114,22 @@ class ChangeDiagram(BaseModel):
     edges: list[DiagramEdge]
     groups: list[GroupNode]
     security_group_hulls: dict[str, list[str]]
+    traffic: list[TrafficChange] = []
+    """What goes between the resources at the peak, the busiest first; empty without a load
+    definition."""
 
 
 class ResourceVersionOut(ResourceVersion):
-    """One version in the life of a resource, with the scan it was in."""
+    """One version in the life of a resource, with the scan it was in.
 
+    Something that moved its price while no code changed is listed too, with its own ``kind``.
+    """
+
+    kind: Literal["scan"] | EventKind = "scan"
     scan_id: uuid.UUID
-    number: int
+    """The scan it was in; for an event, the newest scan at the time."""
+    number: int | None
+    """The scan's number; null for an event."""
     branch: str | None
     author: AuthorOut | None
 

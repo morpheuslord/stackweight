@@ -148,7 +148,7 @@ async def test_code_from_files_only_for_those_who_may_see_them(repo: Repo) -> No
 
 async def test_the_diagram_shows_both_sides(repo: Repo) -> None:
     await repo.commit(code(server(), server("old")))
-    await repo.commit(code(server(size="t3.small"), server("new")))
+    await repo.commit(code(server(size="t3.small"), server("new", "t3.medium")))
     found = await repo.get("changes/diagram?from=1&to=2")
     nodes = {r["address"]: r for r in found["resources"]}
     assert nodes["aws_instance.api"]["status"] == "changed"
@@ -156,6 +156,15 @@ async def test_the_diagram_shows_both_sides(repo: Repo) -> None:
     assert nodes["aws_instance.new"]["status"] == "added"
     assert nodes["aws_instance.old"]["status"] == "removed"
     assert Decimal(nodes["aws_instance.old"]["before_usd"]) == Decimal("7.3")
+
+
+async def test_a_resource_with_another_name_is_one_box(repo: Repo) -> None:
+    await repo.commit(code(server("old")))
+    await repo.commit(code(server("new")))
+    found = await repo.get("changes/diagram?from=1&to=2")
+    (node,) = [r for r in found["resources"] if r["type"] == "aws_instance"]
+    assert (node["address"], node["before_address"]) == ("aws_instance.new", "aws_instance.old")
+    assert node["status"] == "same"
 
 
 async def test_only_one_row_per_comparison(repo: Repo) -> None:

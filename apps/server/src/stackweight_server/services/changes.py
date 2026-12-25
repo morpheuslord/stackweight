@@ -205,4 +205,5 @@ class ChangeService:
         views = EvaluationService(self.ctx)
         graphs = await views.drawn(old, None), await views.drawn(new, None)
         costs = await self.work.costs(old), await self.work.costs(new)
-        return await asyncio.to_thread(change_diagram, graphs[0], graphs[1], change, costs)
+        loads = await self.work.load_of(old), await self.work.load_of(new)
+        return await asyncio.to_thread(change_diagram, graphs[0], graphs[1], change, costs, loads)
