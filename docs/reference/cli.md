@@ -465,6 +465,30 @@ writes a load file for the other commands.
 Exit code 0 when the file is complete; 1 when the stack or the file cannot be read or an answer does not
 fit; 2 when something is missing and there is no terminal to ask on.
 
+## `stackweight scan` and `push` in a build
+
+| Option | Meaning |
+| --- | --- |
+| `--ci` | Never ask, show no progress, and print JSON |
+| `--fail-if LIMIT` | End with exit code 5 when a limit is passed, as for `compare`. `push` then records nothing. Repeat for more |
+| `--markdown FILE` | Also write what changed and why to `FILE`, for a comment on a pull request |
+
+The JSON has the branch, the scan before (`since`), each deployment with what was added, changed and removed,
+what is still to be filled in, the figures `before` and `after`, and `limits_passed`, one line for each. `push`
+adds `saved`: the number, the branch, whether it was sent, and the address of its page. It is `null` when nothing
+was recorded.
+
+A limit on a change needs a scan to compare with. When the server has one and this machine can't get it, the
+command ends with an error instead of keeping the limit.
+
+| Exit code | When |
+| --- | --- |
+| 0 | Done, and every limit was kept |
+| 1 | Something could not be read, so nothing was recorded |
+| 2 | Usage error, or a limit that cannot be read |
+| 3 | The server could not be reached or refused |
+| 5 | A limit was passed |
+
 ## `stackweight login`, `logout` and `whoami`
 
 ```text
