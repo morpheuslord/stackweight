@@ -13,7 +13,7 @@ const LETTER: Record<ResourceVersion["kind"], string> = {
   load: "L",
   prices: "$",
   update: "?",
-  settings: "S",
+  settings: "D",
 };
 
 /** One resource's price as steps, with a link to what each scan changed. */

@@ -6,7 +6,14 @@
  * has a price, but no test expects a certain amount.
  */
 import AxeBuilder from "@axe-core/playwright";
-import { type APIRequestContext, type Page, expect, request, test } from "@playwright/test";
+import {
+  type APIRequestContext,
+  type Cookie,
+  type Page,
+  expect,
+  request,
+  test,
+} from "@playwright/test";
 import {
   ADMIN_PASSWORD,
   Api,
@@ -68,12 +75,21 @@ test.afterAll(async () => {
   contexts = [];
 });
 
+/** One session for each role: the server lets nobody sign in over and over again. */
+const sessions = new Map<RoleName, Cookie[]>();
+
 async function signIn(page: Page, role: RoleName): Promise<void> {
+  const known = sessions.get(role);
+  if (known) {
+    await page.context().addCookies(known);
+    return;
+  }
   await page.goto("/sign-in");
   await page.getByLabel("Email").fill(world().users[role].email);
   await page.getByLabel("Password").fill(world().password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/projects$/);
+  sessions.set(role, await page.context().cookies());
 }
 
 /** Uploads through the API and waits until the scan is read and priced. */

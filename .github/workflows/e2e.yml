@@ -5,7 +5,7 @@ name: End-to-end
 #   and the stack smoke test.
 # - compose: images built from this commit, the full compose stack with Caddy, an agent
 #   smoke test (`stackweight agent scan` with a key made through the API), and the stack
-#   smoke and RBAC specs against it. See tools/ci/compose-e2e.sh.
+#   smoke, RBAC and history specs against it. See tools/ci/compose-e2e.sh.
 # Traces of failed tests are uploaded; they hold only throwaway data from this run.
 
 on:

@@ -360,7 +360,7 @@ class HistoryService:
                     value=figure,
                 )
             )
-        points.sort(key=lambda p: (p.at, p.number or 0))
+        points.sort(key=lambda p: (p.at, p.ref))  # ids are in the order they were made
         needs = next((n for *_, name, _, n in rows if name == main.name and n is not None), None)
         return ChartData(metric, points[-MOST_CHART_POINTS:], needs if metric == "load" else None)
 

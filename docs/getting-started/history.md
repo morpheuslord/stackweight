@@ -49,7 +49,9 @@ A ring where two lines meet is a merge.
 
 **Price and load changes** shows or hides the rows in between. These are the times when the
 price moved although nobody changed the code: the provider's prices, your load definition, the
-project's settings, or an update of Stackweight.
+project's settings, or an update of Stackweight. Each row says only what it did itself, so the rows
+add up to the newest price. Without the rows in between, a scan shows the whole difference to the
+scan before it.
 
 Red is a higher price or a limit that is passed. Green is a lower price. What was added,
 changed or removed has a black and white mark, never a colour.
@@ -141,9 +143,9 @@ corner to zoom, and pick a resource to see its whole past.
 The lines that changed, each with what it did to the price. **Black and white** marks them with a
 plus or a minus. **Git green and red** uses the colours you know from git.
 
-When no code was sent, the lines are rebuilt from the settings that the scan holds, and the page
-says so. A maintainer can allow the agent to send the code files, on the **Agent** page under
-**What a push sends**.
+When no code was kept, the lines are rebuilt from the settings that the scan holds, and the page
+says so. A maintainer can keep uploaded files in the project's settings, and allow the agent to send
+the code files on the **Agent** page under **What a push sends**.
 
 ### Load
 
@@ -154,10 +156,12 @@ It shows:
 
 - how many users the old and the new version hold, and how many the scenario asks for;
 - which part breaks first on both sides;
-- **the map**: where in the system the load was too high, and where a correction went in;
+- **the map**: where in the system the load was too high, and where a correction went in. Thicker
+  lines carry more requests at the peak;
 - **the corrections**, one after the other, with the part that was the fullest after each one
   and what it costs;
-- the load through the day against each limit, when the scenario has one;
+- the load through the day against each limit, when the load definition has a
+  [`time_profile`](../definitions.md);
 - every limit in a table, before and after.
 
 ## Branches
@@ -193,7 +197,8 @@ as one system.
 
 The page shows them in the order in which they are deployed, with the price of each, where it runs
 and what it takes from the others. Data that goes from one cloud to another has a row of its own,
-with what both clouds charge for it. If the order is wrong, move a deployment with **Deployed
+with what both clouds charge for it, and so does what they all share, such as free allowances. The
+rows add up to the price of the whole system. If the order is wrong, move a deployment with **Deployed
 earlier** and **Deployed later** in its `...` menu.
 
 Kubernetes has a different name at each provider: EKS on AWS, AKS on Azure, GKE on Google Cloud.
@@ -247,7 +252,10 @@ the version it was worked out with.
 ## One resource through all scans
 
 Click a resource in a comparison or in the request flow. The page shows its price in each scan, who set each value
-last and in which scan, and every change to its price with the reason. Choose a branch at the top.
+last and in which scan, and every change to its price with the reason. A price pull or a new load
+version that moved its price is on the list too, marked `$` or `L`. A resource keeps its past when a
+second folder joins the project or when it moves to another file, module or framework. Choose a
+branch at the top.
 
 ## Load over time
 

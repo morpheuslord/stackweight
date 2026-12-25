@@ -17,7 +17,7 @@ from stackweight.catalog.defaults import apply_defaults
 from stackweight.history.matching import Matching, local_address, match_stacks
 from stackweight.history.model import AttributeChange
 from stackweight.models.graph import Edge
-from stackweight.models.parsed_stack import Framework, ParsedStack, UnknownRecord
+from stackweight.models.parsed_stack import Deployment, Framework, ParsedStack, UnknownRecord
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, JSONValue, Source
 
@@ -85,6 +85,8 @@ class Both:
     old: dict[str, Resource] = field(default_factory=dict)
     """The earlier resources as they were written, by their later address."""
     readers: tuple[Reader, Reader] | None = None
+    gone: list[Deployment] = field(default_factory=list)
+    """Deployments that only the earlier version has."""
 
     @classmethod
     def of(cls, before: ParsedStack, after: ParsedStack) -> Both:
@@ -105,7 +107,9 @@ class Both:
         readers = _reader(names), _reader({a: a for a in new})
         homes = {b: new[b].deployment for b in matching.pairs.values()}
         sides = _side(before, moved, homes), _side(after, {}, {})
-        return cls(*sides, names, matching, after, crossed, written, readers)
+        kept = {d.name for d in after.deployments}
+        gone = [d for d in before.deployments if d.name not in kept]
+        return cls(*sides, names, matching, after, crossed, written, readers, gone)
 
     @property
     def addresses(self) -> set[str]:
@@ -139,8 +143,16 @@ class Both:
             if edge.target in resources
         ]
         unknowns = [u for address, side in chosen for u in side.unknowns.get(address, ())]
+        # What is written without its deployment is looked up in the deployments that are there.
+        homes = {r.deployment for r in resources.values()}
+        left = [d for d in self.gone if d.name in homes]
         return self.template.model_copy(
-            update={"resources": list(resources.values()), "edges": edges, "unknowns": unknowns}
+            update={
+                "resources": list(resources.values()),
+                "edges": edges,
+                "unknowns": unknowns,
+                "deployments": [*self.template.deployments, *left],
+            }
         )
 
 

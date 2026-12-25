@@ -146,6 +146,34 @@ async def test_a_load_version_is_an_event_with_what_it_did(repo: Repo) -> None:
     assert rows[0]["holds_after"] == 400
 
 
+async def test_an_earlier_load_brought_back_is_the_one_in_force(repo: Repo) -> None:
+    """Its evaluation is older than the one it takes over from, and stored under v1."""
+    await repo.commit(code(server()))
+    await _save_load(repo, LOAD, "First load")
+    await _save_load(repo, BUSIER, "Four times the users")
+    await _save_load(repo, LOAD, "Back to the first load")
+    rows = (await repo.get("history"))["rows"]
+    assert [(r["title"], r["detail"]) for r in rows[:3]] == [
+        ("Load definition v3", "Back to the first load"),
+        ("Load definition v2", "Four times the users"),
+        ("Load definition v1", "First load"),
+    ]
+    assert [r["holds_after"] for r in rows[:3]] == [400, 400, 400]
+    (newest, *_) = await repo.get("load/versions")
+    assert (newest["version"], [s["number"] for s in newest["used_by"]]) == (3, [1])
+    chart = await repo.get("history/chart?metric=load")
+    assert [p["kind"] for p in chart["points"]] == ["scan", "load", "load", "load"]
+    ids = [r["id"] for r in rows[:3]][::-1]
+    assert [p["ref"] for p in chart["points"][1:]] == ids
+    async with services(repo.app).sessionmaker() as db:
+        latest = await db.scalar(
+            select(EvaluationRecord).order_by(EvaluationRecord.computed_at.desc()).limit(1)
+        )
+    assert latest is not None
+    hops = latest.load["result"]["routing"]["hops"]
+    assert [h["per_s_avg"] for h in hops if h["operation"] == "api_request"] == [100]
+
+
 async def test_an_upgrade_is_an_event_when_the_total_moved(repo: Repo) -> None:
     await repo.commit(code(server()))
     async with services(repo.app).sessionmaker() as db:

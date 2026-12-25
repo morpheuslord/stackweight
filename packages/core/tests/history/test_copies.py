@@ -186,6 +186,25 @@ def test_traffic_is_counted_at_the_peak_between_the_real_parts(
     )
 
 
+def test_a_deployment_that_goes_had_the_price_it_was_recorded_with(
+    evaluator: Evaluator, load: CompiledDefinitions
+) -> None:
+    """The base alone names no deployment, so ``aws_lambda_function.resize`` must still be found."""
+    alone = parse_stack(PHOTO_SHOP / "infra", ParseOptions())
+    whole = arrange(
+        parse_stack(PHOTO_SHOP, ParseOptions()), SystemSettings(roles={"staging": "copy"})
+    )
+    stored = evaluator.evaluate(whole, BASELINE, load, with_sweep=False)
+    change = explain(
+        Version(whole, load, BASELINE, evaluator, stored),
+        Version(alone, load, BASELINE, evaluator),
+    )
+    assert {s.kind for s in change.steps} <= {"remove", "follow"}
+    resize = next(s for s in change.steps if s.title == "resize removed")
+    assert resize.usd is not None
+    assert resize.usd < -100
+
+
 def test_several_like_servers_of_one_deployment_are_named_as_people_would(
     evaluator: Evaluator, load: CompiledDefinitions, tmp_path: Path
 ) -> None:

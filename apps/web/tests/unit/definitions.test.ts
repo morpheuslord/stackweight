@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { lineDiff } from "@/lib/history/diff";
 import { describe, expect, it } from "vitest";
 import {
   addDriver,
@@ -8,6 +11,7 @@ import {
   readRelations,
   setDriverField,
   targetLabel,
+  textLike,
 } from "@/lib/definitions/yamlDoc";
 import { relationsFor } from "@/lib/definitions/preview";
 import { mockDefinitionYaml } from "@/lib/mocks/definitions";
@@ -96,5 +100,23 @@ describe("relations with actions and selectors", () => {
     expect(relationsFor("sync", "object_get", rel).map((r) => r.index)).toEqual([1]);
     expect(relationsFor("view", "object_get", rel).map((r) => r.index)).toEqual([0, 2]);
     expect(relationsFor("view", "db_read", rel)).toEqual([]);
+  });
+
+  it("changes only the line somebody edits, whatever spaces the file uses", () => {
+    const source = readFileSync(
+      join(
+        import.meta.dirname,
+        "../../../../packages/core/tests/fixtures/systems/photo_shop/load.yaml",
+      ),
+      "utf8",
+    );
+    const doc = parse(source);
+    setDriverField(doc, "users", "value", 300000);
+    const text = textLike(doc, source);
+    expect(lineDiff(source, text)).toEqual([
+      { op: "-", text: "  users: {kind: count, value: 200000, unit: users}" },
+      { op: "+", text: "  users: {kind: count, value: 300000, unit: users}" },
+    ]);
+    expect(parse(text).toJS()).toEqual(doc.toJS());
   });
 });

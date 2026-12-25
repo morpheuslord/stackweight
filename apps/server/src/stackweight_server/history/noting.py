@@ -64,6 +64,7 @@ async def note(
     branch: Branch | None,
     *,
     watched: bool,
+    load_version: uuid.UUID | None = None,
 ) -> list[uuid.UUID]:
     """Write down a baseline evaluation; return the scans whose comparison is due.
 
@@ -75,6 +76,8 @@ async def note(
         output: What it holds.
         branch: The branch whose newest scan this is, if it is one.
         watched: Whether it is a branch's newest scan or the live scan.
+        load_version: The load version it was made for, when ``record`` is an earlier one's with
+            the same text.
     """
     if scan.recorded_evaluation_id is None or scan.total_usd is None:
         figures = await _figures(db, scenario, record, output)
@@ -88,7 +91,8 @@ async def note(
         await db.flush()
         return [scan.id, *children.scalars()]
     if watched:
-        await _event(db, scan, scenario, record, output, branch)
+        load = load_version or record.definition_set_version_id
+        await _event(db, scan, scenario, record, output, branch, load)
     return []
 
 
@@ -99,6 +103,7 @@ async def _event(
     record: EvaluationRecord,
     output: EvaluationOutput,
     branch: Branch | None,
+    load: uuid.UUID | None,
 ) -> None:
     """Record what moved the total since it was last written down, if anything did."""
     last = await HistoryRepository(db).last_event(scan.id)
@@ -111,12 +116,15 @@ async def _event(
     now = await _figures(db, scenario, record, output)
     if now.total_usd is None or before_usd is None:
         return
-    kind = _cause(before, record)
+    had = before.definition_set_version_id if before is not None else None
+    if last is not None and last.kind is HistoryEventKind.LOAD:
+        had = last.definition_set_version_id
+    kind = _cause(before, record, load_changed=had != load)
     moved = now.total_usd != before_usd or not _close(now.holds_users, holds)
     on_main = branch is not None and branch.protected
     if not moved and not (kind is HistoryEventKind.LOAD and on_main):
         return
-    title, detail, user_id = await _words(db, scan, kind, before, record, output)
+    title, detail, user_id = await _words(db, scan, kind, before, record, output, load)
     db.add(
         HistoryEvent(
             project_id=scan.project_id,
@@ -127,9 +135,7 @@ async def _event(
             title=title[:200],
             detail=detail,
             by_user_id=user_id,
-            definition_set_version_id=(
-                record.definition_set_version_id if kind is HistoryEventKind.LOAD else None
-            ),
+            definition_set_version_id=load if kind is HistoryEventKind.LOAD else None,
             evaluation_id=record.id,
             before_usd=before_usd,
             after_usd=now.total_usd,
@@ -150,7 +156,9 @@ def _close(a: float | None, b: float | None) -> bool:
     return abs(a - b) <= 1e-6 * max(abs(a), abs(b), 1.0)
 
 
-def _cause(before: EvaluationRecord | None, after: EvaluationRecord) -> HistoryEventKind:
+def _cause(
+    before: EvaluationRecord | None, after: EvaluationRecord, *, load_changed: bool
+) -> HistoryEventKind:
     """Return why two evaluations of one scan differ, the likeliest of several first.
 
     An upgrade also brings new prices for what it can now price, so it comes before a price
@@ -160,7 +168,7 @@ def _cause(before: EvaluationRecord | None, after: EvaluationRecord) -> HistoryE
         return HistoryEventKind.PRICES
     if before.engine_id != after.engine_id:
         return HistoryEventKind.UPDATE
-    if before.definition_set_version_id != after.definition_set_version_id:
+    if load_changed:
         return HistoryEventKind.LOAD
     if (before.snapshot_ids or {}) != (after.snapshot_ids or {}):
         return HistoryEventKind.PRICES
@@ -181,6 +189,7 @@ async def _words(
     before: EvaluationRecord | None,
     record: EvaluationRecord,
     output: EvaluationOutput,
+    load: uuid.UUID | None,
 ) -> tuple[str, str, uuid.UUID | None]:
     moves = ""
     if before is not None:
@@ -189,11 +198,7 @@ async def _words(
         labels = engine.labels_of(stack.resources) if stack is not None else {}
         moves = largest_moves(output_of(before).estimate, output.estimate, labels)
     if kind is HistoryEventKind.LOAD:
-        version = (
-            await db.get(DefinitionSetVersion, record.definition_set_version_id)
-            if record.definition_set_version_id is not None
-            else None
-        )
+        version = await db.get(DefinitionSetVersion, load) if load is not None else None
         if version is None:
             return "Load definition removed", moves, None
         return (

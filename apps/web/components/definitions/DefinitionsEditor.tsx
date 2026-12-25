@@ -11,6 +11,7 @@ import {
   addDriver,
   lineOf,
   parse,
+  textLike,
   readActions,
   readDrivers,
   readRelations,
@@ -103,7 +104,7 @@ export function DefinitionsEditor({
   const edit = (fn: (d: DefDoc) => void) => {
     const next = parse(text);
     fn(next);
-    setText(next.toString());
+    setText(textLike(next, text));
     setSaved(null);
   };
   const lineDiagnostics = (diagnostics.data ?? []).map((d) => ({

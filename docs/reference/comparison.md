@@ -13,9 +13,9 @@ decimals, not as floating point numbers, and they match exactly.
 | `delta_usd` | `after` less `before` |
 | `same_inputs` | True when both sides were priced with the later side's prices and load, so only edits in the code are left |
 | `steps` | The causes, in the order they were applied. Their `usd` add up to `delta_usd` exactly |
-| `resources` | Every resource that differs |
+| `resources` | Every resource that differs. One with only another address now, because a folder joined or it was renamed, has the status `same` and a `before_address` |
 | `deployments` | The deployments of either side: `name`, `status`, `framework_before`, `framework_after`, `before_usd`, `after_usd` |
-| `scenes` | The load of both sides; empty without a load definition |
+| `scenes` | The load of both sides; empty without a load definition. `day` is the load of each hour as a share of the peak, when the definition has a `time_profile` |
 | `match` | How resources were paired: `matched`, `renamed` (matched under another address), `only_before`, `only_after` |
 | `summary` | Two or three plain sentences |
 | `grouped` | True when a step may stand for several edits, because there were too many to price one by one |
