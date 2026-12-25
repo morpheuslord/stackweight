@@ -32,7 +32,11 @@ BASE_URL = "https://sw.test"
 
 @pytest.fixture(scope="session")
 def postgres_container() -> Iterator[PostgresContainer]:
-    with PostgresContainer(POSTGRES_IMAGE, driver=None) as pg:
+    # Nothing here outlives the container, so it need not wait for the disk.
+    server = PostgresContainer(POSTGRES_IMAGE, driver=None).with_command(
+        "postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off"
+    )
+    with server as pg:
         yield pg
 
 

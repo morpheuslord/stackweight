@@ -23,10 +23,10 @@ from stackweight.catalog.activation import plain_value
 from stackweight.catalog.schema import FlatRatePlan
 from stackweight.estimate.account_charges import global_price
 from stackweight.estimate.inputs import EstimateGraph
+from stackweight.estimate.memo import PricingMemo
 from stackweight.estimate.model import ZERO, Alternative, LineItem, UsageMap
 from stackweight.estimate.swaps import Reprice, swaps
 from stackweight.models.values import Unknown
-from stackweight.pricing.day import pricing_day
 from stackweight.pricing.source import PriceSource
 
 __all__ = ["alternatives"]
@@ -47,11 +47,14 @@ def alternatives(
     prices: PriceSource,
     excluded: frozenset[str] = frozenset(),
     reprice: Reprice | None = None,
+    memo: PricingMemo | None = None,
 ) -> list[Alternative]:
     """Return the alternatives for an estimate's line items (see the module docstring).
 
-    Without ``reprice`` no cheaper settings are looked for.
+    Without ``reprice`` no cheaper settings are looked for. ``memo`` holds what pricing already
+    read of the graph's resources.
     """
+    memo = memo if memo is not None else PricingMemo()
     by_address: dict[str, list[LineItem]] = {}
     for item in items:
         by_address.setdefault(item.address, []).append(item)
@@ -66,8 +69,9 @@ def alternatives(
             if found is not None:
                 out.append(found)
         if reprice is not None and catalog.swaps(resource.type):
-            day = pricing_day(prices, resource.provider)
-            out.extend(swaps(resource, catalog, day, reprice))
+            day = memo.outcomes.day(prices, resource.provider)
+            attrs = memo.facts_of(resource, graph).attrs
+            out.extend(swaps(resource, attrs, catalog, day, reprice))
     out.extend(_s3_endpoint(graph, items, excluded))
     return out
 

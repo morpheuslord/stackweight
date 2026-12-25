@@ -91,16 +91,17 @@ def resolve_target(target: Target, resources: Mapping[str, Resource]) -> list[st
         exact = resources.get(target)
         if exact is not None and exact.mode == "managed":
             return stand_ins(target, resources) if exact.type in ENTRY_TYPES else [target]
-    managed = {a: r for a, r in resources.items() if r.mode == "managed"}
-    named = _named(target, managed)
-    if any(managed[a].type in ENTRY_TYPES for a in named):
+    named = _named(target, resources)
+    if any(resources[a].type in ENTRY_TYPES for a in named):
+        managed = {a: r for a, r in resources.items() if r.mode == "managed"}
         return sorted({s for a in named for s in stand_ins(a, managed)})
     return named
 
 
-def _named(target: Target, managed: Mapping[str, Resource]) -> list[str]:
+def _named(target: Target, resources: Mapping[str, Resource]) -> list[str]:
     """Return the sorted addresses that ``target`` itself matches."""
     if isinstance(target, SelectorDef):
+        managed = {a: r for a, r in resources.items() if r.mode == "managed"}
         wanted = canonical_type(target.type)
         chosen = {
             a
@@ -116,7 +117,12 @@ def _named(target: Target, managed: Mapping[str, Resource]) -> list[str]:
             if r.derived_from in chosen and a.removeprefix(r.derived_from).startswith(prefix)
         )
     regex = _pattern(target) if "*" in target else _indexed(target)
-    return sorted(a for a in managed if regex.fullmatch(a))
+    start = target.split("*", 1)[0]  # rules most addresses out without the pattern
+    return sorted(
+        a
+        for a, r in resources.items()
+        if a.startswith(start) and r.mode == "managed" and regex.fullmatch(a)
+    )
 
 
 def target_key(target: Target) -> str:

@@ -44,7 +44,6 @@ from stackweight_server.evaluation.store import (
     Evaluated,
     EvaluationInputError,
     Evaluations,
-    output_of,
 )
 from stackweight_server.jobs.events import (
     EVALUATION_RETENTION_SECONDS,
@@ -260,9 +259,11 @@ def graph_view(
     for group, members in hulls.items():
         for member in members:
             groups_of.setdefault(member, []).append(group)
+    # The resources were validated with the stack; doing it again for the view took half the
+    # time of this answer.
     resources = [
-        ResourceView(
-            **resource.model_dump(),
+        ResourceView.model_construct(
+            **dict(resource),
             state=states.get(address),
             security_groups=sorted(groups_of.get(address, [])),
         )
@@ -495,16 +496,14 @@ class EvaluationService:
 
     async def _baseline_states(self, scan: Scan) -> dict[str, ResourceState]:
         query = (
-            select(EvaluationRecord)
+            select(EvaluationRecord.estimate["resource_states"])
             .join(ScenarioRecord, ScenarioRecord.id == EvaluationRecord.scenario_id)
             .where(ScenarioRecord.scan_id == scan.id, ScenarioRecord.is_baseline.is_(True))
             .order_by(EvaluationRecord.computed_at.desc())
             .limit(1)
         )
-        found = (await self.ctx.db.execute(query)).scalar_one_or_none()
-        if found is None:
-            return {}
-        return dict(output_of(found).estimate.resource_states)
+        found = (await self.ctx.db.execute(query)).scalar_one_or_none() or {}
+        return {address: ResourceState(state) for address, state in found.items()}
 
     async def unknowns(self, scan_id: uuid.UUID) -> UnknownsView:
         """Return the scan's unknowns and warnings."""

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dramatiq
 
+from stackweight.collector import collect_rarely
 from stackweight_server.jobs.actors import register_actors
 from stackweight_server.jobs.broker import create_broker
 from stackweight_server.jobs.pricing_job import register_pricing_actors
@@ -20,3 +21,4 @@ configure_logging(settings)
 broker = create_broker(settings)
 dramatiq.set_broker(broker)
 actors = {**register_actors(broker, settings), **register_pricing_actors(broker, settings)}
+collect_rarely()

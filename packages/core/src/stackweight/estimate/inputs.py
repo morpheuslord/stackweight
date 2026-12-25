@@ -8,13 +8,16 @@ CEL come from :mod:`stackweight.catalog.activation`, shared with defaults and ex
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from typing import Protocol
+from functools import cached_property, lru_cache
+from typing import Any, Protocol
 
+from stackweight.catalog.activation import plain_attributes, subnet_count
 from stackweight.models.resource import Resource
 from stackweight.models.values import Source, Unknown
 
 __all__ = [
     "EstimateGraph",
+    "ResourceFacts",
     "assumed_keys",
     "input_sources",
     "mark_assumed",
@@ -70,6 +73,54 @@ def with_resources(graph: EstimateGraph, replaced: Mapping[str, Resource]) -> Es
     return _Replaced(graph, replaced) if replaced else graph
 
 
+class ResourceFacts:
+    """What expressions read of one resource, worked out once for all its rules.
+
+    Args:
+        resource: The resource; it may differ from the graph's copy at its address.
+        graph: The graph that says where it sits.
+    """
+
+    def __init__(self, resource: Resource, graph: EstimateGraph) -> None:
+        """Read the resource's attributes and place."""
+        self.resource = resource
+        self.attrs: dict[str, Any] = plain_attributes(resource.attributes)
+        self.region = graph.region_of(resource.address)
+        self.zone = graph.zone_of(resource.address)
+        self.subnet_count = subnet_count(resource)
+
+    @cached_property
+    def attribute_sources(self) -> dict[str, tuple[tuple[str, Source], ...]]:
+        """The source of each attribute, dotted defaults listed under their block's name."""
+        out: dict[str, tuple[tuple[str, Source], ...]] = {}
+        for name, value in self.resource.attributes.items():
+            root = name.split(".", 1)[0]
+            out[root] = (*out.get(root, ()), (name, value.source))
+        return out
+
+    def shape(self, attributes: Iterable[str]) -> tuple[object, ...]:
+        """Return all that expressions that read only ``attributes`` can tell of the resource.
+
+        Text stays as it is and other values become their ``repr`` in a tuple, which keeps
+        ``1``, ``True`` and ``"1"`` apart.
+        """
+        resource, place = self.resource, self.resource.placement
+        out: list[object] = [resource.provider, resource.type, self.region, self.zone]
+        out += [repr(self.subnet_count), place.subnet_id.source]
+        for known, value in ((self.region, place.region), (self.zone, place.zone)):
+            out.append(value.source)
+            if known is None:
+                out.append((repr(value.value), value.reason))
+        for name in attributes:
+            if name in self.attrs:
+                value = self.attrs[name]
+                out.append(value if type(value) is str else (repr(value),))
+            else:
+                out.append(None)
+            out.append(self.attribute_sources.get(name, ()))
+        return tuple(out)
+
+
 def usage_activation(
     figures: Mapping[str, float | Unknown], keys: Iterable[str], address: str
 ) -> dict[str, float | Unknown]:
@@ -87,9 +138,12 @@ def usage_activation(
     return out
 
 
-def assumed_keys(assumed: frozenset[tuple[str, str]], address: str) -> frozenset[str]:
-    """Return the usage keys of ``address`` whose derived figure rests on an assumption."""
-    return frozenset(key for a, key in assumed if a == address)
+def assumed_keys(assumed: Iterable[tuple[str, str]]) -> dict[str, frozenset[str]]:
+    """Return the usage keys whose derived figure rests on an assumption, by address."""
+    out: dict[str, set[str]] = {}
+    for address, key in assumed:
+        out.setdefault(address, set()).add(key)
+    return {address: frozenset(keys) for address, keys in out.items()}
 
 
 def mark_assumed(sources: dict[str, Source], keys: frozenset[str]) -> dict[str, Source]:
@@ -100,35 +154,44 @@ def mark_assumed(sources: dict[str, Source], keys: frozenset[str]) -> dict[str, 
     return sources
 
 
-def input_sources(references: Iterable[str], resource: Resource) -> dict[str, Source]:
+@lru_cache(maxsize=4096)
+def _inputs_named(references: frozenset[str]) -> tuple[tuple[str, str], ...]:
+    """Return the kind and name of every input ``references`` read."""
+    out: list[tuple[str, str]] = []
+    for ref in references:
+        head, _, rest = ref.partition(".")
+        if head == "resource":
+            # Hidden rules read the resource as ``resource.attrs``, ``resource.zone`` ...
+            head, _, rest = rest.partition(".")
+        if head in ("attrs", "usage"):
+            if rest:
+                out.append((head, rest.split(".", 1)[0]))
+        elif head in ("region", "zone", "subnet_count"):
+            out.append((head, head))
+    return tuple(sorted(set(out)))
+
+
+def input_sources(references: Iterable[str], facts: ResourceFacts) -> dict[str, Source]:
     """Return where each input read by ``references`` came from.
 
     Args:
         references: Dotted paths read by a component's expressions (``attrs.size``,
             ``usage.requests``, ``region``).
-        resource: The resource the component prices.
+        facts: The resource the component prices.
 
     Returns:
         Attribute names, ``usage.<key>``, ``region``, ``zone`` and ``subnet_count`` mapped to
         their source.
     """
     out: dict[str, Source] = {}
-    for ref in references:
-        head, _, rest = ref.partition(".")
-        if head == "resource":
-            # Hidden rules read the resource as ``resource.attrs``, ``resource.zone`` ...
-            head, _, rest = rest.partition(".")
-            if head == "type":
-                continue
-        if head == "attrs" and rest:
-            name = rest.split(".", 1)[0]
-            for attr, value in resource.attributes.items():
-                if attr == name or attr.startswith(name + "."):
-                    out[attr] = value.source
-        elif head == "usage" and rest:
-            out[f"usage.{rest.split('.', 1)[0]}"] = Source.USAGE
-        elif head in ("region", "zone"):
-            out[head] = getattr(resource.placement, head).source
-        elif head == "subnet_count":
-            out[head] = resource.placement.subnet_id.source
+    placement = facts.resource.placement
+    for kind, name in _inputs_named(frozenset(references)):
+        if kind == "attrs":
+            out.update(facts.attribute_sources.get(name, ()))
+        elif kind == "usage":
+            out[f"usage.{name}"] = Source.USAGE
+        elif kind == "subnet_count":
+            out[kind] = placement.subnet_id.source
+        else:
+            out[kind] = placement.region.source if kind == "region" else placement.zone.source
     return dict(sorted(out.items()))

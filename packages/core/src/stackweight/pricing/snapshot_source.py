@@ -1,8 +1,9 @@
 """A price source over snapshot files, for the command line and for offline use.
 
 :meth:`SnapshotPriceSource.load` reads one snapshot file per provider in full (the hash and
-row count are checked before any price is used) and keeps the rows in memory, indexed by
-provider, service, region and term. Lookups never fall back to another region.
+row count are checked before any price is used) and keeps the rows in memory, grouped by
+provider, service, region and term (:mod:`stackweight.pricing.price_rows`). Lookups never fall
+back to another region.
 
 Machine sizes (:meth:`SnapshotPriceSource.instance_spec`) come from the price rows'
 attributes where the provider publishes them there: AWS price lists carry ``vcpu``,
@@ -14,14 +15,13 @@ with the package (:mod:`stackweight.pricing.published_specs`).
 from __future__ import annotations
 
 import re
-from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Final
 
 from stackweight.pricing.errors import PricingError
 from stackweight.pricing.fetchers.base import PriceRow
-from stackweight.pricing.matcher import filters_match
+from stackweight.pricing.price_rows import PriceRows
 from stackweight.pricing.published_specs import PUBLISHED_PROVIDERS, published_spec
 from stackweight.pricing.snapshot_file import SnapshotHeader, read_snapshot
 from stackweight.pricing.source import InstanceSpec, PricePoint, PriceQuery
@@ -59,15 +59,29 @@ class SnapshotPriceSource:
 
     def __init__(self, headers: Mapping[str, SnapshotHeader], rows: Iterable[PriceRow]) -> None:
         """Index the rows."""
-        self.headers: dict[str, SnapshotHeader] = dict(sorted(headers.items()))
-        self._ids = {provider: snapshot_id(h) for provider, h in self.headers.items()}
-        self._rows: dict[_Key, list[PriceRow]] = defaultdict(list)
+        self.headers: dict[str, SnapshotHeader] = {}
+        self._ids: dict[str, str] = {}
+        self._rows: dict[_Key, PriceRows] = {}
+        self._layouts: dict[tuple[str, ...], dict[str, int]] = {}
+        self._specs: dict[tuple[str, str], InstanceSpec | None] = {}
+        for _, header in sorted(headers.items()):
+            self._add_header(header)
+        self._add_rows(rows)
+
+    def _add_header(self, header: SnapshotHeader) -> None:
+        self.headers[header.provider] = header
+        self._ids[header.provider] = snapshot_id(header)
+
+    def _add_rows(self, rows: Iterable[PriceRow]) -> None:
         for row in rows:
-            if row.provider not in self.headers:
-                msg = f"price row for {row.provider} without a snapshot header"
-                raise PricingError(msg)
-            self._rows[(row.provider, row.service, row.region, row.term)].append(row)
-        self._specs: dict[tuple[str, str], dict[str, InstanceSpec]] = {}
+            key = (row.provider, row.service, row.region, row.term)
+            group = self._rows.get(key)
+            if group is None:
+                if row.provider not in self.headers:
+                    msg = f"price row for {row.provider} without a snapshot header"
+                    raise PricingError(msg)
+                group = self._rows[key] = PriceRows(self._layouts)
+            group.add(row)
 
     @classmethod
     def load(cls, paths: Iterable[Path]) -> SnapshotPriceSource:
@@ -84,17 +98,16 @@ class SnapshotPriceSource:
             SnapshotCorrupt: When a file is damaged or does not match its header.
             PricingError: When two files hold prices for the same provider.
         """
-        headers: dict[str, SnapshotHeader] = {}
-        rows: list[PriceRow] = []
+        source = cls({}, ())
         for path in paths:
-            header, iterator = read_snapshot(path)
-            file_rows = list(iterator)  # reading to the end checks the hash and closes the file
-            if header.provider in headers:
+            header, rows = read_snapshot(path)
+            if header.provider in source.headers:
                 msg = f"two price snapshots for {header.provider}; give one file per provider"
                 raise PricingError(msg)
-            rows.extend(file_rows)
-            headers[header.provider] = header
-        return cls(headers, rows)
+            source._add_header(header)
+            source._add_rows(rows)  # reading to the end checks the hash and closes the file
+        source.headers = dict(sorted(source.headers.items()))
+        return source
 
     @property
     def providers(self) -> tuple[str, ...]:
@@ -106,21 +119,8 @@ class SnapshotPriceSource:
         snapshot = self._ids.get(query.provider)
         if snapshot is None:
             return []
-        key = (query.provider, query.service, query.region, query.term)
-        return [
-            PricePoint(
-                sku=row.sku,
-                usd_per_unit=row.usd_per_unit,
-                unit=row.unit,
-                tier_start=row.tier_start,
-                tier_end=row.tier_end,
-                attributes=row.attributes,
-                snapshot_id=snapshot,
-            )
-            for row in self._rows.get(key, ())
-            if (query.unit is None or row.unit == query.unit)
-            and filters_match(row.attributes, query.filters)
-        ]
+        rows = self._rows.get((query.provider, query.service, query.region, query.term))
+        return rows.find(query.unit, query.filters, snapshot) if rows is not None else []
 
     def attribute_values(
         self,
@@ -142,10 +142,8 @@ class SnapshotPriceSource:
                 continue
             if region is not None and row_region != region:
                 continue
-            for row in rows:
-                if not filters_match(row.attributes, filters):
-                    continue
-                value = row_region if key == "region" else row.attributes.get(key)
+            for _, attributes in rows.matching(filters):
+                value = row_region if key == "region" else attributes.get(key)
                 if value:
                     values.add(value)
         return sorted(values)[:limit]
@@ -174,22 +172,22 @@ class SnapshotPriceSource:
             return published_spec(provider, instance_type)
         if provider != "aws":
             return None
-        specs = self._specs.get((provider, region))
-        if specs is None:
-            specs = self._aws_specs(region)
-            self._specs[(provider, region)] = specs
-        return specs.get(instance_type)
+        asked = (region, instance_type)
+        if asked not in self._specs:
+            self._specs[asked] = self._aws_size(instance_type, region)
+        return self._specs[asked]
 
-    def _aws_specs(self, region: str) -> dict[str, InstanceSpec]:
-        out: dict[str, InstanceSpec] = {}
-        for (provider, _service, row_region, _term), rows in sorted(self._rows.items()):
+    def _aws_size(self, instance_type: str, region: str) -> InstanceSpec | None:
+        """Return the size in the first row of the type that gives one."""
+        for provider, service, row_region, term in sorted(self._rows):
             if provider != "aws" or row_region != region:
                 continue
-            for row in rows:
-                name = row.attributes.get("instanceType")
-                if name and name not in out and (spec := _aws_spec(row.attributes)) is not None:
-                    out[name] = spec
-        return out
+            rows = self._rows[(provider, service, row_region, term)]
+            for position in rows.with_value("instanceType", instance_type):
+                spec = _aws_spec(rows.attributes(position))
+                if spec is not None:
+                    return spec
+        return None
 
 
 def _aws_spec(attributes: Mapping[str, str]) -> InstanceSpec | None:

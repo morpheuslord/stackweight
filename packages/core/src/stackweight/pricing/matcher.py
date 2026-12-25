@@ -19,6 +19,7 @@ __all__ = [
     "TierError",
     "filters_match",
     "normalise_tiers",
+    "operator_attribute",
     "select_price",
     "tiered_cost",
     "wildcard_match",
@@ -84,6 +85,14 @@ def wildcard_match(pattern: str, actual: str) -> bool:
     if ends:
         return actual.startswith(core)
     return actual == pattern
+
+
+def operator_attribute(key: str) -> str | None:
+    """Return the attribute a filter key with an operator reads, or ``None`` without one."""
+    for op in _OPERATORS:
+        if key.endswith(op):
+            return key[: -len(op)]
+    return None
 
 
 def _operator_match(attributes: Mapping[str, str], key: str, wanted: str) -> bool:

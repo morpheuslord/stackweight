@@ -44,7 +44,7 @@ from dataclasses import dataclass, field, replace
 from decimal import ROUND_CEILING, Decimal
 
 from stackweight.catalog.schema import AccountCharge, FreeAllowance
-from stackweight.estimate.components import PricedComponent
+from stackweight.estimate.components import PoolKey, PricedComponent
 from stackweight.estimate.model import LineItem, TierPool
 from stackweight.models.resource import Resource
 from stackweight.models.values import Source
@@ -61,7 +61,6 @@ __all__ = [
     "Allowances",
     "allowance_label",
     "allowances_for",
-    "is_pool_member",
 ]
 
 FREE_ALLOWANCE_ID = "adjustment:free_allowance"
@@ -69,7 +68,6 @@ ACCOUNT_CREDIT_ID = "adjustment:account_credit"
 _ZERO = Decimal(0)
 
 type Allowances = Sequence[tuple[str, FreeAllowance]]
-type _PoolKey = tuple[str, str, str, str, str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,21 +118,9 @@ def allowances_for(
     return out
 
 
-def is_pool_member(pc: PricedComponent) -> bool:
-    """Whether ``pc`` is a priced, tiered line item that account-wide tiers apply to."""
-    item = pc.item
-    return (
-        item.priced
-        and item.quantity is not None
-        and item.monthly_usd is not None
-        and bool(pc.tiers)
-        and not item.component_id.startswith("adjustment:")
-    )
-
-
 @dataclass(slots=True)
 class _Pool:
-    key: _PoolKey
+    key: PoolKey
     members: list[int]
     tiers: list[PricePoint]
     stripped: bool
@@ -178,7 +164,7 @@ class AccountPricing:
     """The pools and allowances of one set of priced components.
 
     Args:
-        components: Priced components; only :func:`is_pool_member` ones are pooled.
+        components: Priced components; only those with a ``pool`` are pooled.
         allowances: Free allowances with their provider, as
             :meth:`~stackweight.catalog.Catalog.free_allowances` returns them.
         account_credits: Monthly credits of the plans the stack uses.
@@ -194,10 +180,10 @@ class AccountPricing:
         self._credits = list(account_credits)
         self._components = list(components)
         self._allowances = list(allowances)
-        groups: dict[_PoolKey, list[int]] = {}
+        groups: dict[PoolKey, list[int]] = {}
         for index, pc in enumerate(self._components):
-            if is_pool_member(pc):
-                groups.setdefault(_key(pc), []).append(index)
+            if pc.pool is not None:
+                groups.setdefault(pc.pool, []).append(index)
         self._pools: list[_Pool] = []
         for key in sorted(groups):
             members = groups[key]
@@ -441,11 +427,6 @@ def _credit_line(credit: AccountCredit, amount: Decimal) -> PricedComponent:
         input_sources={"plan": Source.ASSUMED},
     )
     return PricedComponent(item, credit.provider, credit.charge.price.service)
-
-
-def _key(pc: PricedComponent) -> _PoolKey:
-    first = pc.tiers[0]
-    return (pc.provider, pc.region or "", first.sku, first.unit, pc.item.unit)
 
 
 def _sum(quantities: Mapping[int, Decimal], pool: _Pool) -> Decimal:

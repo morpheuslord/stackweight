@@ -18,6 +18,7 @@ the source of each item.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol, cast
@@ -254,6 +255,40 @@ _LOADERS: dict[tuple[bool, bool], type[_LimitedLoader]] = {
 }
 
 
+class _FastLoader(
+    _LimitedComposer,
+    _Events,  # type: ignore[misc]
+    yaml.constructor.SafeConstructor,
+    yaml.resolver.Resolver,
+):
+    """``_LimitedLoader`` with libyaml reading the text."""
+
+    def __init__(self, stream: str, limits: _Limits) -> None:
+        _Events.__init__(self, stream)
+        Composer.__init__(self)
+        yaml.constructor.SafeConstructor.__init__(self)
+        yaml.resolver.Resolver.__init__(self)
+        self._limit(limits)
+
+
+def _fast(loader_class: type[_LimitedLoader]) -> type[_FastLoader]:
+    """Return a loader with the tags and value rules of ``loader_class``."""
+    rules = {
+        "yaml_constructors": loader_class.yaml_constructors,
+        "yaml_implicit_resolvers": loader_class.yaml_implicit_resolvers,
+    }
+    return type(f"{loader_class.__name__}Fast", (_FastLoader,), rules)
+
+
+_FAST_LOADERS: dict[type[_LimitedLoader], type[_FastLoader]] = (
+    {loader: _fast(loader) for loader in _LOADERS.values()} if yaml.__with_libyaml__ else {}
+)
+
+
+_READ_DIFFERENTLY = re.compile(r"[\t\ufeff]|!(?![^\s,\]}])")
+"""Tabs, a byte order mark inside the text and a tag that is only ``!``."""
+
+
 class _Mark(Protocol):
     @property
     def line(self) -> int: ...
@@ -299,7 +334,30 @@ def _check_limits(text: str, limits: _Limits, max_bytes: int) -> None:
 
 
 def _load(text: str, limits: _Limits, *, every: bool, loader_class: type[_LimitedLoader]) -> Any:  # noqa: ANN401
-    loader: _LimitedLoader | None = None
+    """Load with libyaml, and again with PyYAML's own reader when that finds a mistake.
+
+    PyYAML reads some text libyaml refuses, and its messages are the ones documented. Text
+    the two are known to read differently goes to PyYAML's reader at once.
+    """
+    fast = _FAST_LOADERS.get(loader_class)
+    if fast is not None and not _READ_DIFFERENTLY.search(text):
+        try:
+            return _read(text, limits, every=every, loader_class=fast)
+        except YamlLimitExceeded:
+            raise
+        except YamlLoadError:
+            pass
+    return _read(text, limits, every=every, loader_class=loader_class)
+
+
+def _read(
+    text: str,
+    limits: _Limits,
+    *,
+    every: bool,
+    loader_class: type[_LimitedLoader] | type[_FastLoader],
+) -> Any:  # noqa: ANN401
+    loader: _LimitedLoader | _FastLoader | None = None
     try:
         loader = loader_class(text, limits)
         if every:

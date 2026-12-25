@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import cmath
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Final, Protocol
@@ -28,6 +28,7 @@ __all__ = [
     "Sum",
     "fitted_percentile",
     "gamma_quantile",
+    "gamma_quantiles",
     "gamma_share",
     "percentiles",
     "slowest",
@@ -38,6 +39,13 @@ _EULER_TERMS: Final = 15
 _EULER_AVERAGE: Final = 11
 _BINOMIAL: Final = tuple(math.comb(_EULER_AVERAGE, k) / 2**_EULER_AVERAGE for k in range(12))
 _A: Final = 18.4
+_EULER_STEPS: Final = tuple(
+    (k, (-1) ** k, k * math.pi) for k in range(1, _EULER_TERMS + _EULER_AVERAGE + 1)
+)
+"""Each term's number, sign and angle."""
+
+
+type Transform = Callable[[complex], complex]
 
 
 class Part(Protocol):
@@ -58,8 +66,12 @@ class Part(Protocol):
         """The least it can be; :meth:`transform` leaves it out."""
         ...
 
-    def transform(self, s: complex) -> complex:
-        """Return the Laplace transform of the part above its offset."""
+    def transform(self) -> Transform | None:
+        """Return the Laplace transform of the part above its offset, ``None`` when it is 1.
+
+        Reading one percentile takes hundreds of points of it, so what does not depend on the
+        point is worked out here, once.
+        """
         ...
 
 
@@ -84,9 +96,9 @@ class Fixed:
         """The value."""
         return self.value
 
-    def transform(self, s: complex) -> complex:
-        """Return 1: nothing is left above the offset."""
-        return 1 + 0j
+    def transform(self) -> Transform | None:
+        """Return ``None``: nothing is left above the offset."""
+        return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,12 +127,14 @@ class Gamma:
     def _rigid(self) -> bool:
         return self.spread <= 1e-6 * self.average * self.average
 
-    def transform(self, s: complex) -> complex:
+    def transform(self) -> Transform | None:
         """Return ``(1 + s * scale) ** -shape``."""
         if self._rigid or self.average <= 0:
-            return 1 + 0j
+            return None
         scale = self.spread / self.average
-        return cmath.exp(-self.average / scale * cmath.log(1 + s * scale))
+        power = -self.average / scale
+        exp, log = cmath.exp, cmath.log
+        return lambda s: exp(power * log(1 + s * scale))
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,9 +160,10 @@ class Delayed:
         """Zero."""
         return 0.0
 
-    def transform(self, s: complex) -> complex:
+    def transform(self) -> Transform | None:
         """Return the transform of the mixture."""
-        return 1 - self.chance + self.chance / (1 + s * self.mean_if_waiting)
+        chance, mean, none = self.chance, self.mean_if_waiting, 1 - self.chance
+        return lambda s: none + chance / (1 + s * mean)
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,12 +187,20 @@ class Sum:
         """The sum of the offsets."""
         return sum(p.offset for p in self.parts)
 
-    def transform(self, s: complex) -> complex:
+    def transform(self) -> Transform | None:
         """Return the product of the transforms."""
-        out = 1 + 0j
-        for part in self.parts:
-            out *= part.transform(s)
-        return out
+        found = [t for part in self.parts if (t := part.transform()) is not None]
+        if len(found) < 2:
+            return found[0] if found else None
+        first, *others = found
+
+        def product(s: complex) -> complex:
+            out = first(s)
+            for other in others:
+                out *= other(s)
+            return out
+
+        return product
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,24 +226,33 @@ class Mixed:
         """Zero, as some requests skip it."""
         return self.part.offset if self.share >= 1 else 0.0
 
-    def transform(self, s: complex) -> complex:
+    def transform(self) -> Transform | None:
         """Return the transform of the mixture."""
-        if self.share >= 1:
-            return self.part.transform(s)
-        inner = self.part.transform(s) * cmath.exp(-s * self.part.offset)
-        return 1 - self.share + self.share * inner
+        inner, share, none = self.part.transform(), self.share, 1 - self.share
+        if share >= 1:
+            return inner
+        offset, exp = self.part.offset, cmath.exp
+        if inner is None:
+            return lambda s: none + share * exp(-s * offset)
+        if offset == 0:
+            return lambda s: none + share * inner(s)
+        return lambda s: none + share * (inner(s) * exp(-s * offset))
 
 
-def _distribution(part: Part, time: float) -> float:
-    """Return the chance that the part above its offset is at most ``time`` (Euler method)."""
+def _one(s: complex) -> complex:
+    return 1 + 0j
+
+
+def _distribution(transform: Transform, time: float) -> float:
+    """Return the chance that a part above its offset is at most ``time`` (Euler method)."""
     if time <= 0:
         return 0.0
     half = _A / (2 * time)
-    total = 0.5 * (part.transform(complex(half, 0)) / half).real
+    total = 0.5 * (transform(complex(half, 0)) / half).real
     partial: list[float] = []
-    for k in range(1, _EULER_TERMS + _EULER_AVERAGE + 1):
-        s = complex(half, k * math.pi / time)
-        total += (-1) ** k * (part.transform(s) / s).real
+    for k, sign, angle in _EULER_STEPS:
+        s = complex(half, angle / time)
+        total += sign * (transform(s) / s).real
         if k >= _EULER_TERMS:
             partial.append(total)
     value = math.exp(_A / 2) / time * sum(b * p for b, p in zip(_BINOMIAL, partial, strict=True))
@@ -229,12 +261,16 @@ def _distribution(part: Part, time: float) -> float:
 
 def survival(part: Part, time: float) -> float:
     """Return the chance that ``part`` takes longer than ``time``."""
-    above = time - part.offset
+    return _survival(part.transform() or _one, part.offset, part.variance, time)
+
+
+def _survival(transform: Transform, offset: float, variance: float, time: float) -> float:
+    above = time - offset
     if above <= 0:
         return 1.0
-    if part.variance <= 0:
+    if variance <= 0:
         return 0.0
-    return 1.0 - _distribution(part, above)
+    return 1.0 - _distribution(transform, above)
 
 
 def percentiles(part: Part, levels: Sequence[float]) -> list[float]:
@@ -247,17 +283,18 @@ def percentiles(part: Part, levels: Sequence[float]) -> list[float]:
     spread = part.variance
     if spread <= 1e-12 * max(part.mean, 1e-12) ** 2:
         return [part.mean for _ in levels]
+    transform = part.transform() or _one
     out: list[float] = []
     for level in levels:
         guess = max(fitted_percentile(part.mean, spread, level, part.offset) - part.offset, 1e-9)
         low, high = 0.0, guess
         for _ in range(60):
-            if _distribution(part, high) >= level:
+            if _distribution(transform, high) >= level:
                 break
             low, high = high, high * 1.6
         for _ in range(26):
             middle = (low + high) / 2
-            if _distribution(part, middle) >= level:
+            if _distribution(transform, middle) >= level:
                 high = middle
             else:
                 low = middle
@@ -316,20 +353,28 @@ def _gamma_factor(shape_step: int, level: float) -> float:
     return high / shape
 
 
-def gamma_quantile(mean: float, variance: float, level: float) -> float:
-    """Return the ``level`` quantile of a gamma time with this average and variance."""
+def gamma_quantiles(mean: float, variance: float, levels: Sequence[float]) -> list[float]:
+    """Return quantiles of a gamma time with this average and variance."""
     if mean <= 0:
-        return 0.0
+        return [0.0] * len(levels)
     if variance <= 1e-6 * mean * mean:
-        return mean
+        return [mean] * len(levels)
     shape = min(max(mean * mean / variance, 0.02), 1e6)
     position = 40 * math.log(shape)
     low = math.floor(position)
     share = position - low
-    first = _gamma_factor(low, level)
-    if share < 1e-9:
-        return mean * first
-    return mean * (first + share * (_gamma_factor(low + 1, level) - first))
+    out: list[float] = []
+    for level in levels:
+        first = _gamma_factor(low, level)
+        if share >= 1e-9:
+            first += share * (_gamma_factor(low + 1, level) - first)
+        out.append(mean * first)
+    return out
+
+
+def gamma_quantile(mean: float, variance: float, level: float) -> float:
+    """Return the ``level`` quantile of a gamma time with this average and variance."""
+    return gamma_quantiles(mean, variance, (level,))[0]
 
 
 def gamma_share(mean: float, variance: float, limit: float) -> float:
@@ -362,11 +407,12 @@ def slowest(parts: Sequence[Part]) -> Part:
     if width <= 0:
         return Fixed(top)
     first = second = 0.0
+    prepared = [(p.transform() or _one, p.offset, p.variance) for p in parts]
     for i in range(steps):
         t = least + (i + 0.5) * width
         inside = 1.0
-        for part in parts:
-            inside *= 1.0 - survival(part, t)
+        for transform, offset, variance in prepared:
+            inside *= 1.0 - _survival(transform, offset, variance, t)
         above = 1.0 - inside
         first += above * width
         second += 2 * (t - least) * above * width

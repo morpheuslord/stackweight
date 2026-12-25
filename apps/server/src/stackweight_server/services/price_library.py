@@ -21,7 +21,7 @@ from typing import Any, Final, Literal
 
 from apscheduler.triggers.cron import CronTrigger
 from pydantic import BaseModel
-from sqlalchemy import Text, cast, func, or_, select, text, tuple_
+from sqlalchemy import Text, cast, collate, func, or_, select, text, tuple_
 from sqlalchemy.exc import DBAPIError
 
 from stackweight.providers import PRICED_PROVIDERS, PricedProvider, provider_label
@@ -560,9 +560,13 @@ class PriceLibraryService:
             query = query.where(Price.term == term)
         if q:
             pattern = _like(q)
+            document = cast(Price.attributes, Text)
+            # Ignoring case by the rules of a language takes PostgreSQL more than twice as
+            # long, over a quarter of a million rows for EC2 in one region.
+            searched = collate(document, "C") if q.isascii() else document
             query = query.where(
                 or_(
-                    cast(Price.attributes, Text).ilike(pattern, escape="\\"),
+                    searched.ilike(pattern, escape="\\"),
                     Price.sku.ilike(pattern, escape="\\"),
                 )
             )

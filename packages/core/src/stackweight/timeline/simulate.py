@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Final
 
-from stackweight.timeline.distribution import fitted_percentile, gamma_share
+from stackweight.timeline.distribution import gamma_quantiles, gamma_share
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.nodes import ClusterNodes, Share
@@ -26,6 +26,7 @@ from stackweight.timeline.system import Outcome, System
 
 __all__ = ["Happening", "Run", "Series", "simulate"]
 
+_LEVELS: Final = (0.5, 0.95, 0.99)
 _SETTLE_S: Final = 3 * 3600.0
 _SETTLE_STEPS: Final = 600
 
@@ -90,6 +91,15 @@ class Series:
     worker_use: dict[int, list[float]]
     occupied: dict[int, list[float]]
     cold: dict[int, list[float]]
+
+    @property
+    def by_action(self) -> list[tuple[list[float], ...]]:
+        """The figures of each action, one list per figure."""
+        figures = (
+            *(self.offered, self.attempts, self.served, self.errors),
+            *(self.mean, self.p50, self.p95, self.p99),
+        )
+        return list(zip(*figures, strict=True))
 
     @staticmethod
     def of(model: LoadModel) -> Series:
@@ -173,6 +183,8 @@ class _OnDemand:
 
 def _same(state: Sequence[float], before: Sequence[float]) -> bool:
     """Whether two states are equal to about ten digits."""
+    if state == before:
+        return True
     return all(a == b or abs(a - b) <= 1e-10 * abs(b) for a, b in zip(state, before, strict=True))
 
 
@@ -219,6 +231,8 @@ class _Simulation:
         self.owed = [0.0] * len(model.actions)
         self.retries = model.clients.retries
         self.last: tuple[list[float], Outcome] | None = None
+        self.recorded: list[tuple[tuple[float, ...], tuple[float, ...]] | None]
+        self.recorded = [None] * len(model.actions)
 
     def _room(self, p: int, pool: Pool) -> Room | None:
         """Return the machines a pool's instances need: its own, or a cluster's nodes."""
@@ -492,23 +506,15 @@ class _Simulation:
         offered: Sequence[float],
         outcome: Outcome,
     ) -> None:
-        system, limit = self.system, self.system.patience_s * 1000
-        for i, action in enumerate(self.model.actions):
-            failing = (1 - outcome.kept[i]) ** (self.retries + 1) if action.external else 0.0
-            series.offered[i].append(base[i])
-            series.attempts[i].append(offered[i])
-            series.served[i].append(
-                base[i] * (1 - failing) if action.external else outcome.served[i]
-            )
-            series.errors[i].append(failing)
-            mean = outcome.mean[i]
-            spread = outcome.variance[i]
-            if action.external and mean > limit:
-                mean, spread = limit, 0.0
-            series.mean[i].append(mean)
-            for level, out in ((0.5, series.p50), (0.95, series.p95), (0.99, series.p99)):
-                value = fitted_percentile(mean, spread, level)
-                out[i].append(min(value, limit) if action.external else value)
+        system = self.system
+        for i, columns in enumerate(series.by_action):
+            asked = (base[i], offered[i], outcome.kept[i], outcome.served[i], outcome.mean[i],
+                     outcome.variance[i])  # fmt: skip
+            last = self.recorded[i]
+            if last is None or last[0] != asked:  # it stays the same in the flat parts
+                last = self.recorded[i] = (asked, self._figures(i, *asked))
+            for column, value in zip(columns, last[1], strict=True):
+                column.append(value)
         for p, pool in enumerate(self.model.pools):
             scaler = self.scalers.get(p)
             series.ready[p].append(system.ready[p])
@@ -550,6 +556,20 @@ class _Simulation:
                 series.surplus[s].append(system.surplus[s])
             if s in series.capacity:
                 series.capacity[s].append(system.capacity[s])
+
+    def _figures(
+        self, i: int, base: float, offered: float, kept: float, served: float, mean: float,
+        spread: float,
+    ) -> tuple[float, ...]:  # fmt: skip
+        """Return an action's figures of one step, in the order of :attr:`Series.by_action`."""
+        limit = self.system.patience_s * 1000
+        if not self.model.actions[i].external:
+            return base, offered, served, 0.0, mean, *gamma_quantiles(mean, spread, _LEVELS)
+        failing = (1 - kept) ** (self.retries + 1)
+        if mean > limit:
+            mean, spread = limit, 0.0
+        within = (min(q, limit) for q in gamma_quantiles(mean, spread, _LEVELS))
+        return base, offered, base * (1 - failing), failing, mean, *within
 
 
 def simulate(

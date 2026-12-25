@@ -3,17 +3,17 @@ from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
-from support.estimating import resource
+from support.estimating import SimpleGraph, resource
 
 from stackweight.estimate.adjustments import Commitment, DisplayCurrency, PricingAdjustments
-from stackweight.estimate.inputs import input_sources
+from stackweight.estimate.inputs import ResourceFacts, input_sources
 from stackweight.models.values import Source
 
 
 def test_input_sources_for_hidden_rule_paths():
     r = resource("aws_instance.web", attrs={"public": True}, zone="us-east-1a")
     refs = {"resource.type", "resource.attrs.public", "resource.zone", "usage.gb", "unit_bytes"}
-    assert input_sources(refs, r) == {
+    assert input_sources(refs, ResourceFacts(r, SimpleGraph([r]))) == {
         "public": Source.CODE,
         "usage.gb": Source.USAGE,
         "zone": Source.CODE,

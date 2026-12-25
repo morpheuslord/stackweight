@@ -17,10 +17,12 @@ from __future__ import annotations
 
 import json
 from enum import StrEnum
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import hcl2
+from hcl2.transformer import RuleTransformer
 from hcl2.utils import SerializationOptions
 from lark.exceptions import LarkError, UnexpectedInput
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,6 +31,7 @@ from stackweight.models.parsed_stack import StackWarning
 from stackweight.models.values import Origin
 from stackweight.parsers.terraform.overrides import apply_overrides, is_override_file
 from stackweight.parsers.terraform.textscan import quote_template
+from stackweight.parsers.terraform.transforming import bind_rules
 
 BLOCK_MARKER = "__is_block__"
 LABELS_KEY = "__labels__"
@@ -135,8 +138,20 @@ def load_tfvars(path: Path) -> dict[str, Any]:
     if path.name.endswith(".json"):
         data = json.loads(text)
         return {k: _json_value(v) for k, v in data.items() if k != "//"}
-    raw = hcl2.loads(text, serialization_options=_HCL_OPTIONS)
+    raw = _read_hcl(text)
     return {k: _normalise(v) for k, v in raw.items() if k not in _META_KEYS}
+
+
+@lru_cache(maxsize=1)
+def _rules() -> RuleTransformer:
+    return bind_rules(RuleTransformer())
+
+
+def _read_hcl(text: str) -> dict[str, Any]:
+    """Return what ``hcl2.loads`` returns, with one transformer for every file."""
+    rules = _rules().transform(hcl2.parses_to_tree(text))
+    read: dict[str, Any] = hcl2.serialize(rules, serialization_options=_HCL_OPTIONS)
+    return read
 
 
 def _is_config_file(name: str) -> bool:
@@ -154,7 +169,7 @@ def _load_file(file: Path, rel: str, config: ModuleConfig) -> list[RawBlock] | N
     try:
         if file.name.endswith(".json"):
             return _blocks_from_json(json.loads(text), rel)
-        return _blocks_from_hcl(hcl2.loads(text, serialization_options=_HCL_OPTIONS), rel)
+        return _blocks_from_hcl(_read_hcl(text), rel)
     except (LarkError, ValueError, RuntimeError) as exc:  # hcl2 raises RuntimeError on repeats
         line = exc.line if isinstance(exc, UnexpectedInput) else getattr(exc, "lineno", None)
         message = _syntax_message(exc)

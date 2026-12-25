@@ -166,3 +166,46 @@ async def test_0005_numbers_existing_scans_by_age(empty_database_url: str) -> No
         "00000000-0000-0000-0000-00000000000c": 1,
     }
     assert counts == {projects[0]: 2, projects[1]: 1}
+
+
+async def test_0009_copies_figures_out_of_stored_evaluations(empty_database_url: str) -> None:
+    """Rows stored before get them, and a document replaced later changes them with it."""
+    await migrate.upgrade_async(empty_database_url, "0008")
+    engine = create_async_engine(empty_database_url, poolclass=pool.NullPool)
+    names = ("org", "project", "scan", "scenario", "evaluation")
+    ids = {name: f"00000000-0000-0000-0000-00000000000{n}" for n, name in enumerate(names)}
+    figures = text("SELECT totals, range_usd, coverage, top_bottleneck FROM evaluations")
+    try:
+        async with engine.begin() as conn:
+            for statement in (
+                "INSERT INTO organisations (id, name, slug, settings) "
+                "VALUES (:org, 'A', 'a', '{}')",
+                "INSERT INTO projects (id, org_id, name, slug, settings) "
+                "VALUES (:project, :org, 'P', 'p', '{}')",
+                "INSERT INTO scans (id, project_id, source, status, stats, number) "
+                "VALUES (:scan, :project, 'upload', 'done', '{}', 1)",
+                "INSERT INTO scenarios (id, scan_id, name, is_baseline, overrides, toggles, "
+                "added_resources, unknown_fills, load_inputs, pricing_adjustments) "
+                "VALUES (:scenario, :scan, 'B', true, '{}', '{}', '[]', '{}', "
+                "'{}', '{}')",
+                "INSERT INTO evaluations (id, scenario_id, input_hash, estimate, load, "
+                "computed_at, duration_ms) VALUES (:evaluation, :scenario, 'h', "
+                """'{"totals": {"total_usd": "12.50"}, "range_usd": ["10", "15"], """
+                """"coverage": {"score": 0.5}, "line_items": []}', """
+                """'{"result": {"bottlenecks": [{"address": "a.b"}, {"address": "c.d"}]}}', """
+                "now(), 1)",
+            ):
+                wanted = text(statement)
+                await conn.execute(wanted, {k: ids[k] for k in wanted.compile().params})
+        await migrate.upgrade_async(empty_database_url, "0009")
+        async with engine.begin() as conn:
+            before = tuple((await conn.execute(figures)).one())
+            await conn.exec_driver_sql(
+                """UPDATE evaluations SET estimate = '{"totals": {"total_usd": "9"}}', """
+                """load = '{"result": null}'"""
+            )
+            after = tuple((await conn.execute(figures)).one())
+    finally:
+        await engine.dispose()
+    assert before == ({"total_usd": "12.50"}, ["10", "15"], {"score": 0.5}, {"address": "a.b"})
+    assert after == ({"total_usd": "9"}, None, None, None)

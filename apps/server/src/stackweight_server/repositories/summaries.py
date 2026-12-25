@@ -13,7 +13,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight_server.db.models import EvaluationRecord, Scan, ScenarioRecord
 
-_TOP = ("result", "bottlenecks", "0")
 _HIDDEN_ITEMS: Final[ColumnElement[Any]] = literal_column(
     """'$.line_items[*] ? (@.category == "hidden")'::jsonpath"""
 )
@@ -81,31 +80,37 @@ class SummaryRepository:
         """
         if not project_ids:
             return {}
-        est, load = EvaluationRecord.estimate, EvaluationRecord.load
-        query = (
+        # The latest evaluation of each project is picked first, so the hidden-cost items are
+        # read out of one estimate per project and not out of every estimate it ever had.
+        latest = (
             select(
-                Scan.project_id,
-                Scan.id,
-                EvaluationRecord.computed_at,
-                est[("totals", "total_usd")].astext,
-                est[("range_usd", "0")].astext,
-                est[("range_usd", "1")].astext,
-                est[("totals", "by_category", "hidden")].astext,
-                est[("coverage", "score")].astext,
-                est[("coverage", "counts", "unpriced")].astext,
-                est[("coverage", "counts", "priced_with_assumptions")].astext,
-                load[(*_TOP, "address")].astext,
-                load[(*_TOP, "dimension")].astext,
-                load[(*_TOP, "util_peak")].astext,
-                load[(*_TOP, "saturation_scale")].astext,
-                _hidden_items(),
+                Scan.project_id, Scan.id.label("scan_id"), EvaluationRecord.id.label("evaluation")
             )
             .join(ScenarioRecord, ScenarioRecord.id == EvaluationRecord.scenario_id)
             .join(Scan, Scan.id == ScenarioRecord.scan_id)
             .where(Scan.project_id.in_(project_ids), ScenarioRecord.is_baseline.is_(True))
             .ext(distinct_on(Scan.project_id))
             .order_by(Scan.project_id, Scan.created_at.desc(), EvaluationRecord.computed_at.desc())
+            .subquery()
         )
+        ev = EvaluationRecord
+        query = select(
+            latest.c.project_id,
+            latest.c.scan_id,
+            ev.computed_at,
+            ev.totals["total_usd"].astext,
+            ev.range_usd[0].astext,
+            ev.range_usd[1].astext,
+            ev.totals[("by_category", "hidden")].astext,
+            ev.coverage["score"].astext,
+            ev.coverage[("counts", "unpriced")].astext,
+            ev.coverage[("counts", "priced_with_assumptions")].astext,
+            ev.top_bottleneck["address"].astext,
+            ev.top_bottleneck["dimension"].astext,
+            ev.top_bottleneck["util_peak"].astext,
+            ev.top_bottleneck["saturation_scale"].astext,
+            _hidden_items(),
+        ).join(latest, latest.c.evaluation == ev.id)
         rows = (await self.session.execute(query)).all()
         out: dict[uuid.UUID, BaselineSummary] = {}
         for row in rows:
@@ -151,23 +156,23 @@ class SummaryRepository:
         """
         if not scan_ids:
             return {}
-        est, load = EvaluationRecord.estimate, EvaluationRecord.load
+        ev = EvaluationRecord
         query = (
             select(
                 ScenarioRecord.scan_id,
-                EvaluationRecord.computed_at,
-                est[("totals", "total_usd")].astext,
-                est[("coverage", "score")].astext,
-                load[(*_TOP, "address")].astext,
-                load[(*_TOP, "dimension")].astext,
-                load[(*_TOP, "util_peak")].astext,
-                load[(*_TOP, "saturation_scale")].astext,
-                est[("coverage", "counts", "unpriced")].astext,
+                ev.computed_at,
+                ev.totals["total_usd"].astext,
+                ev.coverage["score"].astext,
+                ev.top_bottleneck["address"].astext,
+                ev.top_bottleneck["dimension"].astext,
+                ev.top_bottleneck["util_peak"].astext,
+                ev.top_bottleneck["saturation_scale"].astext,
+                ev.coverage[("counts", "unpriced")].astext,
             )
-            .join(ScenarioRecord, ScenarioRecord.id == EvaluationRecord.scenario_id)
+            .join(ScenarioRecord, ScenarioRecord.id == ev.scenario_id)
             .where(ScenarioRecord.scan_id.in_(scan_ids), ScenarioRecord.is_baseline.is_(True))
             .ext(distinct_on(ScenarioRecord.scan_id))
-            .order_by(ScenarioRecord.scan_id, EvaluationRecord.computed_at.desc())
+            .order_by(ScenarioRecord.scan_id, ev.computed_at.desc())
         )
         rows = (await self.session.execute(query)).all()
         return {row[0]: ScanFigures(*row[1:]) for row in rows}

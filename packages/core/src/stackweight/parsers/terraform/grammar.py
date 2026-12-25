@@ -12,10 +12,12 @@ A parenthesised bare name used as an object key, ``{(k) = 1}``, is read as the l
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from functools import lru_cache
+from typing import Final
 
-from lark import Lark, Token, Transformer, v_args
+from lark import Lark, ParseTree, Token, Transformer, v_args
 from lark.exceptions import LarkError
 
 from stackweight.parsers.terraform.hclvalues import EvalError, normalise_number
@@ -38,6 +40,7 @@ from stackweight.parsers.terraform.syntax import (
 )
 from stackweight.parsers.terraform.template_parser import TemplateParser
 from stackweight.parsers.terraform.textscan import UnbalancedBraces, matching_brace
+from stackweight.parsers.terraform.transforming import bind_rules
 
 _GRAMMAR = r"""
 ?start: expr
@@ -136,7 +139,7 @@ def parse_expression(source: str) -> Node:
     try:
         cut, templates = _cut_templates(source)
         tree = _lark().parse(cut)
-        return _ToNodes(templates).transform(tree)
+        return _to_nodes().transform_with(tree, templates)
     except (LarkError, UnbalancedBraces) as exc:
         first = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
         raise ExpressionSyntaxError(f"syntax error in expression: {first}") from exc
@@ -177,19 +180,23 @@ def _string_end(source: str, start: int) -> int:
     raise UnbalancedBraces(f"unterminated string at offset {start}")
 
 
+def _binary(op: str) -> Callable[[Node, Node], Node]:
+    return v_args(inline=True)(lambda left, right: Binary(op, left, right))
+
+
 @v_args(inline=True)
 class _ToNodes(Transformer[Token, Node]):  # pylint: disable=too-many-public-methods  # one per rule
-    """Turn the Lark tree into ``syntax`` nodes."""
+    """Turn the Lark tree into ``syntax`` nodes. One per thread: it holds the templates."""
 
-    def __init__(self, templates: list[Template]) -> None:
+    def __init__(self) -> None:
         super().__init__()
-        self.templates = templates
+        self.templates: list[Template] = []
         for rule, op in _BINARY_OPS.items():
-            setattr(self, rule, self._binary(op))
+            setattr(self, rule, _binary(op))
 
-    @staticmethod
-    def _binary(op: str) -> Callable[[Node, Node], Node]:
-        return v_args(inline=True)(lambda left, right: Binary(op, left, right))
+    def transform_with(self, tree: ParseTree, templates: list[Template]) -> Node:
+        self.templates = templates
+        return self.transform(tree)
 
     def number(self, tok: Token) -> Node:
         text = str(tok)
@@ -272,6 +279,20 @@ class _ToNodes(Transformer[Token, Node]):  # pylint: disable=too-many-public-met
         return ForExpr(
             key_var, value_var, coll, value, key=key, cond=conds[0] if conds else None, group=group
         )
+
+
+class _PerThread(threading.local):
+    """The transformer of one thread, built when the thread first parses an expression."""
+
+    def __init__(self) -> None:
+        self.nodes = bind_rules(_ToNodes())
+
+
+_per_thread: Final = _PerThread()
+
+
+def _to_nodes() -> _ToNodes:
+    return _per_thread.nodes
 
 
 def _extend(obj: Node, step: Callable[[Node], Node]) -> Node:
