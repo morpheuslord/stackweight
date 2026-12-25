@@ -9,8 +9,9 @@ on every change to the infrastructure code.
 The agent runs the same parsers as the server and sends one
 [`ParsedStack`](../reference/parsed-stack.md) document, compressed with gzip, to
 `POST /api/v1/projects/{project_id}/scans/agent`. The document holds resources, their
-resolved attributes, edges, unknowns, warnings and file and line references. It never holds
-file contents: comments, variable files and templates stay on the machine.
+resolved attributes, edges, unknowns, warnings and file and line references. Your files stay on
+the machine, and passwords, keys and scripts are
+[replaced by `***`](../reference/parsed-stack.md#what-is-hidden) before anything is sent.
 
 To see exactly what would be sent, without a server or a key:
 

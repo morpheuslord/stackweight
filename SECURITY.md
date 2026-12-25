@@ -2,13 +2,12 @@
 
 ## Supported versions
 
-Stackweight is in alpha and has not had a release yet. Once releases start, security fixes
-go into the latest release only.
+Security fixes go into the latest release only.
 
 | Version | Supported |
 | --- | --- |
 | `main` branch | Yes |
-| Latest `0.x` release (once published) | Yes |
+| Latest release | Yes |
 | Older releases | No |
 
 ## Reporting a vulnerability

@@ -239,6 +239,9 @@ In a zip, include that folder. Provider plugins and state files are not needed.
 `file()` and `templatefile()` read only files inside the stack. Terragrunt configuration and
 `.tofu` files are not read.
 
+The values of `sensitive` variables, passwords, keys and start scripts never reach the result. See
+[What is hidden](../reference/parsed-stack.md#what-is-hidden).
+
 These functions are evaluated. Any other one leaves the value unknown, with the reason
 `function not supported: <name>`:
 

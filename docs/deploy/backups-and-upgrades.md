@@ -132,6 +132,21 @@ The scans of each project become the history of its branch `main`, in number ord
 500 of them are compared with one another in the background. See
 [See what changed between scans](../getting-started/history.md).
 
+### Secrets in scans from 1.0.1 and earlier
+
+Up to 1.0.1 a parsed result kept the values the code sets: the defaults of `sensitive` variables,
+passwords written in the code, environment variables and the text of start scripts. Agents sent them, and
+the server stored them in its database, where everybody who may read the project's results could
+download them. From 1.0.2 on they are hidden first, but **upgrading does not change scans that are already
+stored**, nor backups. If your code held secrets:
+
+1. Upgrade the server and the agents. A 1.0.2 server also hides what an older agent sends.
+2. Change the passwords, keys and tokens that were in the code. This is the step that counts: deleting a copy
+   does not make a secret unknown again.
+3. Scan again, then [delete](../getting-started/web.md#managing-scans) the older scans. Their stored results go with
+   them. The project's history then starts at the new scan.
+4. Delete backups and `ParsedStack` files made before, or keep them as safe as the code.
+
 ## Roll back
 
 Migrations only move forward. To go back to an older version, set `STACKWEIGHT_VERSION` to it, check out

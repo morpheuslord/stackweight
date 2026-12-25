@@ -233,6 +233,24 @@ came before it are summed up in its entry.
   counted as if they came from outside.
 - Functions are recognised in a stack with several roots, so requests to them count as invocations.
 
+### Security
+
+- Secrets in the code no longer reach the parsed result. In 1.0.1 and earlier, the values of Terraform's
+  `sensitive` variables, passwords and tokens written in the code or in variable files, environment variables
+  and the text of start scripts (`user_data`, also when read with `file()`) stayed in it. `stackweight parse`
+  wrote them to its file, the agent sent them, and the server stored them and gave them to everybody
+  who may read the project's results. They are now replaced by `***` before anything is written, sent or
+  stored, for every format, and the server hides them again in what an older agent sends. Prices, load
+  and links are the same. See
+  [What is hidden](https://morpheuslord.github.io/stackweight/reference/parsed-stack/#what-is-hidden).
+- Scans that a server stored before keep those values. If your code held secrets, change them, scan
+  again and delete the older scans and backups:
+  [what to do](https://morpheuslord.github.io/stackweight/deploy/backups-and-upgrades/#secrets-in-scans-from-101-and-earlier).
+- A server that would not start because of a wrong setting printed parts of its other settings, which could
+  include the database password, the Redis password or the single sign-on client secret, to its log. It
+  now names the setting only. If a server of 1.0.1 or earlier failed to start that way, look through its log.
+- A failed database statement no longer puts its values into the error.
+
 ## [1.0.1] - 2026-12-24
 
 Maps the app from the client to the last service it calls: Cloudflare, Vercel, hosted databases,

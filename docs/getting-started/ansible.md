@@ -162,6 +162,9 @@ scenario or a load definition.
   `include_tasks` with a plain file name.
 - Tasks with `state: absent` remove something, so they make no resource.
 - Files encrypted with Ansible Vault are not read; values that depend on them stay unknown.
+- Variables with a secret's name, such as `db_password`, are shown as `***`, and so is the
+  environment of a task with `no_log`. See
+  [What is hidden](../reference/parsed-stack.md#what-is-hidden).
 
 ## Modules covered
 

@@ -56,12 +56,33 @@ some attributes and origins left out:
 }
 ```
 
-### What it can reveal
+### What is hidden
 
-Attributes hold their values, whatever they are. A start script that Terraform reads with `file()` into
-`user_data` is an attribute value, and so is a password written into the code or given as a variable.
-Only the values of Kubernetes Secrets are left out. Look through the file before you give it to
-somebody, and keep it where you would keep the code.
+A secret is replaced by `***` before the result is written, sent or stored. The command line, the agent
+and the server all do this, for every format:
+
+| What | How it is recognised |
+| --- | --- |
+| Variables and parameters declared secret | `sensitive` or `ephemeral` in Terraform, `NoEcho` in CloudFormation, `securestring` and `secureObject` in ARM, `@secure()` in Bicep, `set_sensitive` of a `helm_release` |
+| Values with a secret's name | `password`, `DB_PASSWORD`, `api_key`, `clientSecret`, `auth_token`, `connection_string` and the like, for variables, locals, attributes, environment variables, Helm values and Ansible variables, at any depth |
+| Resources that hold a secret | The values of Kubernetes Secrets, `SecureString` parameters, Key Vault, Secrets Manager and Secret Manager secrets |
+| Secrets inside a longer text | The login in an address, `Password=` in a connection string, `--password` in a command, private keys, and the tokens of AWS, GitHub, GitLab, Slack, Stripe and others |
+| Scripts | `user_data`, `custom_data` and startup scripts become `(script hidden: 12 lines)` |
+| Files read with `file()` | Secret values in JSON and YAML; any other text whole |
+| Ansible | Files and values encrypted with Ansible Vault are never read. Tasks with `no_log` keep no environment |
+| Copies | A secret found in one place is hidden everywhere else in the result, warnings and reasons included |
+
+What decides the price and the links stays: sizes, regions, versions, names, ARNs, ids, private network
+ranges and the host of an address. `postgres://app:hunter2@db.example.com:5432/shop` in a sensitive
+variable becomes `postgres://***@db.example.com:5432/***`. Below a hidden script come the addresses,
+ARNs, buckets and queues that it names, because the diagram needs them.
+
+A secret that nothing marks as one can't be recognised, such as `COLOR = "hunter2"`. Declare the
+variable `sensitive`, or give it a name that says what it is. To see everything a result holds, write it to
+a file with `stackweight parse` or `stackweight agent scan --dry-run --out stack.json`.
+
+Up to version 1.0.1 only Kubernetes Secrets, `NoEcho` and secure parameters were hidden. See
+[what to do with older scans](../deploy/backups-and-upgrades.md#secrets-in-scans-from-101-and-earlier).
 
 ## Top level
 

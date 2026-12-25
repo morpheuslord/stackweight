@@ -33,6 +33,11 @@ see the [security policy](project/security.md).
 - **Safe YAML.** Aliases, alias expansion, nesting and document size are limited, and
   Python object tags are refused. Ansible Vault values become unknowns and their ciphertext
   is not kept.
+- **Secrets hidden.** Passwords, tokens, private keys, connection strings and scripts are replaced by `***`
+  before a parsed result is written, sent or stored, in every format. The server does it again with
+  what an agent sends, so an older agent can't store one. See
+  [What is hidden](reference/parsed-stack.md#what-is-hidden). An upload that a project keeps is the code
+  itself, with everything in it.
 - **Sandboxed expressions.** CEL expressions have limits on source length, nesting and
   evaluation cost, and only an allow-listed set of functions with no I/O.
 - **Fuzzing.** Atheris fuzz targets exercise the extractor, YAML loader, expression engine,
@@ -50,6 +55,8 @@ see the [security policy](project/security.md).
 - Secrets come from environment variables or from files named by `<NAME>_FILE` (Docker and
   Kubernetes secrets). Setting both is refused. Logs redact fields named like passwords,
   secrets, tokens, keys, cookies and authorization headers, and any agent key in a string.
+  An error about a setting names the setting and never prints a value, and a failed database
+  statement is reported without its values.
 - `SECRET_KEY_ENCRYPTION` holds one or more Fernet keys, separated by commas. Values are
   sealed with the first key and opened with any of them, so a key can be rotated by putting
   the new one first.
