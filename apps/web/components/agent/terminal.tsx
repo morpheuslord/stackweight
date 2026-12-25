@@ -63,7 +63,7 @@ export const LESSONS: Lesson[] = [
         <L>
           <b>{"  From events, when a photo is shared"}</b>
         </L>
-        <L>How many followers see each photo? [25]</L>
+        <L>How many times does feed run for each photo? [1]</L>
         <L>
           <b>{"  25"}</b>
         </L>

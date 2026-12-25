@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Sequence
 from typing import Final, NamedTuple
 
 import typer
@@ -23,6 +24,7 @@ from stackweight.cli.evaluate_cmd import read_scenario
 from stackweight.cli.stack_inputs import InputFailure
 from stackweight.define import AnswerError, CopyPlan, Plan, Written, parts_of, write_load
 from stackweight.history.system import SystemSettings, arrange
+from stackweight.history.words import join
 from stackweight.load.definitions import compile_definitions
 from stackweight.load.schema import DefinitionError
 from stackweight.models.parsed_stack import ParsedStack
@@ -73,6 +75,7 @@ class Defined(NamedTuple):
     stack: ParsedStack
     settings: SystemSettings
     written: Written
+    file: str = LOAD_FILE
 
     @property
     def new_copies(self) -> list[str]:
@@ -116,7 +119,7 @@ def define(
     stack = arrange(stack, settings) if roles else stack
     plan = _plan(stack, text, how)
     answers = check_given(plan, {k: v for k, v in how.given.items() if k not in roles})
-    return Defined(stack, settings, write_load(plan, _ask(plan, answers, how)))
+    return Defined(stack, settings, write_load(plan, _ask(plan, answers, how)), how.file)
 
 
 def _plan(stack: ParsedStack, text: str | None, how: Asking) -> Plan:
@@ -149,6 +152,12 @@ def _read(front: str) -> str:
         raise AnswerError(msg) from None
 
 
+def _assumed(names: Sequence[str]) -> str:
+    """Say which figures nobody gave: how long the new work takes and how much it moves."""
+    what = join(names) if len(names) < 4 else f"the {len(names)} new actions"
+    return f"The times and sizes of {what} are starting figures. Set your own"
+
+
 def show_result(done: Defined, following: str) -> None:
     """Print where the new load goes and whether something is over its limit.
 
@@ -171,6 +180,8 @@ def show_result(done: Defined, following: str) -> None:
             parts_of(stack, catalog), stack, evaluation, definitions, scenario, written.follow
         )
         typer.echo("\n".join(["", *lines]) if lines else "")
+    if written.assumed:
+        typer.echo(f"\n{_assumed(written.assumed)}, in {done.file}.")
     for found in evaluation.load.diagnostics if evaluation.load is not None else ():
         typer.echo(f"note: {found.path}: {found.message}", err=True)
     limits = limits_line(stack, evaluation, definitions, scenario)

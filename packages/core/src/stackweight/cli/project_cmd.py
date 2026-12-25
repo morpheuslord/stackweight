@@ -62,7 +62,7 @@ def tell_server(session: Session) -> None:
             if send_settings(session.repo, remote):
                 typer.echo("The server knows it too.")
     except RepoError as exc:
-        why = str(exc)
+        why = str(exc).rstrip(".")
         typer.echo(f"note: the server was not told: {why}. It is kept here.", err=True)
         if getattr(exc, "status", None) == 403:
             typer.echo(
