@@ -561,6 +561,14 @@ _ALL: Final[tuple[Fact, ...]] = (
     ),
     # The application
     _assumed(
+        "cache.popularity",
+        0.8,
+        "exponent",
+        "How unevenly the keys of a cache are asked for (Zipf's law)",
+        "Breslau and others (1999) found 0.64 to 0.83 in the requests of six web proxies; set "
+        "cold_cache.popularity for yours",
+    ),
+    _assumed(
         "app.wait_cv",
         0.5,
         "ratio",

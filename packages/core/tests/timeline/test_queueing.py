@@ -131,18 +131,18 @@ def test_the_rest_of_a_group_is_at_the_database_too() -> None:
 
 
 def test_an_overloaded_queue_grows_by_what_is_not_served() -> None:
-    present, use = settle(lambda x: in_system(2, x), 0.0, 150.0, 100.0, 60.0)
+    present, use, *_ = settle(lambda x: in_system(2, x), 0.0, 150.0, 100.0, 60.0)
     assert present == pytest.approx(50 * 60, rel=0.01)
     assert use == pytest.approx(1.0, abs=0.01)
 
 
 def test_a_backlog_drains_at_the_spare_rate() -> None:
-    present, _ = settle(lambda x: in_system(2, x), 6000.0, 50.0, 100.0, 60.0)
+    present, *_ = settle(lambda x: in_system(2, x), 6000.0, 50.0, 100.0, 60.0)
     assert present == pytest.approx(3000, rel=0.02)
 
 
 def test_a_long_step_lands_on_the_steady_state() -> None:
-    present, use = settle(lambda x: in_system(4, x), 0.0, 80.0, 100.0, 1e6)
+    present, use, *_ = settle(lambda x: in_system(4, x), 0.0, 80.0, 100.0, 1e6)
     assert use == pytest.approx(0.8, abs=1e-4)
     assert present == pytest.approx(in_system(4, 0.8), rel=1e-2)
 
@@ -151,10 +151,38 @@ def test_a_long_step_lands_on_the_steady_state() -> None:
 def test_nothing_is_created_or_lost(
     present: float, arriving: float, full: float, step: float
 ) -> None:
-    after, use = settle(lambda x: in_system(3, x), present, arriving, full, step)
+    after, use, *_ = settle(lambda x: in_system(3, x), present, arriving, full, step)
     assert after >= 0
     assert 0 <= use <= 1
     assert after + use * full * step == pytest.approx(present + arriving * step, abs=0.1, rel=1e-3)
+
+
+@pytest.mark.parametrize(("seconds", "wanted"), [(100, 11.3), (400, 22.6), (1600, 45.1)])
+def test_a_queue_at_exactly_full_grows_with_the_root_of_the_time(
+    seconds: int, wanted: float
+) -> None:
+    """A reflected random walk: ``sqrt(4 * rate * time / pi)`` requests after some time."""
+    present = 0.0
+    for _ in range(seconds):
+        present, *_ = settle(lambda x: in_system(1, x), present, 1.0, 1.0, 1.0)
+    assert present == pytest.approx(wanted, rel=0.07)
+
+
+def test_a_full_queue_with_room_for_100_is_half_full_and_refuses_one_in_a_hundred() -> None:
+    """M/M/1/K at 100%: every length is as likely as another."""
+    present = refused = 0.0
+    for _ in range(4000):
+        present, _, refused, _ = settle(lambda x: in_system(1, x), present, 1.0, 1.0, 20.0, 100.0)
+    assert present == pytest.approx(50, rel=0.08)
+    assert refused == pytest.approx(1 / 101, rel=0.25)
+
+
+@pytest.mark.parametrize("load", [0.3, 0.7, 0.9])
+@pytest.mark.parametrize("size", [2, 10, 60])
+def test_requests_that_come_together_wait_for_each_other(load: float, size: int) -> None:
+    """With one server the average is known: ``load * (1 + size) / (2 * (1 - load))`` there."""
+    present, _, _ = Workers((1.0,), size).at(load)
+    assert present == pytest.approx(load * (1 + size) / (2 * (1 - load)), rel=4e-3)
 
 
 def test_enough_workers_give_the_plain_queue() -> None:

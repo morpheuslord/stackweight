@@ -29,7 +29,15 @@ from support.modelled import model_from
 from support.scenarios import make_stack
 from support.shape_simulator import Counted
 
-__all__ = ["Compared", "compare", "compare_spike", "counted", "counted_spike", "table"]
+__all__ = [
+    "Compared",
+    "compare",
+    "compare_spike",
+    "counted",
+    "counted_spike",
+    "evaluator",
+    "table",
+]
 
 FIGURES: Final = ("average", "median", "95th", "99th")
 _OVER: Final = 1.35
@@ -47,6 +55,8 @@ class Compared:
 
     Attributes:
         times: Average, median, 95th and 99th percentile of each kind of request, as shares.
+        noise: Two standard errors of what was counted, of the same figures.
+        inside: Whether the 95th percentile of each run is in the range that is given.
         chance: How far two runs of the simulator itself are apart in the average.
         breaks: How far off the most it carries is, as a share.
         first: Whether the first limit is named right.
@@ -57,6 +67,8 @@ class Compared:
 
     use: float = 0.0
     times: list[tuple[float, ...]] = field(default_factory=list)
+    noise: list[tuple[float, ...]] = field(default_factory=list)
+    inside: list[bool] = field(default_factory=list)
     chance: float = 0.0
     breaks: float | None = None
     first: bool | None = None
@@ -77,20 +89,24 @@ def _by_kind(run: Counted) -> dict[int, tuple[float, ...]]:
     return {kind: _figures(times) for kind, times in found.items()}
 
 
-def counted(kind: str, seed: int, requests: int) -> dict[str, Any]:
-    """Play a random system three times: overloaded, and twice at a random load."""
+def counted(
+    kind: str, seed: int, requests: int, use: float | None = None, runs: int = 2
+) -> dict[str, Any]:
+    """Play a random system overloaded once, and ``runs`` times at a load, a random one if not
+    given.
+    """
     shape = shapes.draw(kind, seed)
     over = shape.play(_OVER * shape.full, requests, seed)
     full = over.throughput if kind in _HOLDS_BACK else shape.full
-    use = random.Random(seed).uniform(0.3, 0.93)
-    runs = [shape.play(use * full, requests, seed + n) for n in (1, 2)]
+    use = random.Random(seed).uniform(0.3, 0.93) if use is None else use
+    played = [shape.play(use * full, requests, seed + n + 1) for n in range(runs)]
     return {
         "kind": kind,
         "seed": seed,
         "use": use,
         "rate": use * full,
         "over": (over.throughput, over.use, over.failed / max(over.offered, 1)),
-        "runs": [(_by_kind(r), r.use, r.failed / max(r.offered, 1)) for r in runs],
+        "runs": [(_by_kind(r), r.use, r.failed / max(r.offered, 1)) for r in played],
     }
 
 
@@ -124,22 +140,28 @@ def compare(data: dict[str, Any]) -> Compared:
     settled = steady_state(model, rates)
     found = {entry.action: entry for entry in steady_latency(model, rates, "average", settled)}
     out = Compared(use=data["use"])
-    one, two = (run[0] for run in data["runs"])
+    every = [run[0] for run in data["runs"]]
+    one, two = every[:2]
     for n, name in enumerate(shape.kinds):
-        if n not in one or n not in two:
+        if any(n not in run for run in every):
             continue
         entry = found[name]
         out.chance = max(out.chance, abs(one[n][0] / two[n][0] - 1))
         if entry.mean_ms is None:
             out.times.append((1.0,) * 4)
+            out.noise.append((0.0,) * 4)
             continue
         figures = (entry.mean_ms, entry.p50_ms or 0, entry.p95_ms or 0, entry.p99_ms or 0)
-        out.times.append(
-            tuple(
-                2 * ms / 1000 / (a + b) - 1
-                for ms, a, b in zip(figures, one[n], two[n], strict=True)
-            )
+        counts = [[run[n][k] for run in every] for k in range(len(FIGURES))]
+        wanted = [statistics.mean(c) for c in counts]
+        out.times.append(tuple(ms / 1000 / w - 1 for ms, w in zip(figures, wanted, strict=True)))
+        root = len(every) ** 0.5
+        out.noise.append(
+            tuple(2 * statistics.stdev(c) / root / w for c, w in zip(counts, wanted, strict=True))
         )
+        if entry.p95_low_ms is not None and entry.p95_high_ms is not None:
+            low, high = entry.p95_low_ms / 1000, entry.p95_high_ms / 1000
+            out.inside += [low <= tail <= high for tail in counts[2]]
     most, first = _broken(kind, data)
     top = limits_at(model, settled, settled)[0]
     out.first = (top.address.partition("[")[0].partition("#")[0], top.limit) == shape.limits[first]
@@ -177,7 +199,8 @@ def counted_spike(kind: str, seed: int, runs: int = 2) -> dict[str, Any]:
 _EVALUATOR: list[Evaluator] = []
 
 
-def _evaluator() -> Evaluator:
+def evaluator() -> Evaluator:
+    """Return an evaluator without prices, made once."""
     if not _EVALUATOR:
         _EVALUATOR.append(
             Evaluator(Catalog.load_builtin(), MemoryPrices(), LibraryBenchmarks.load_builtin())
@@ -196,7 +219,7 @@ def compare_spike(data: dict[str, Any]) -> Compared:
     profile = LoadProfileDef.model_validate(spike.profile)
     scenario = Scenario(name="x", load_inputs=LoadInputs(load_profile=profile))
     timeline = (
-        _evaluator()
+        evaluator()
         .evaluate(
             make_stack(spike.resources),
             scenario,

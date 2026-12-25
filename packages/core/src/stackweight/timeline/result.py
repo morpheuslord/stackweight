@@ -16,11 +16,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.pricing.money import Amount
 from stackweight.timeline.certainty import CERTAIN_BELOW, busiest, limits_of, on_way
+from stackweight.timeline.distribution import time_quantiles
 from stackweight.timeline.facts import FACTS
 from stackweight.timeline.infra import NODE_POOL
 from stackweight.timeline.model import LoadModel
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.simulate import Run, Series
+from stackweight.timeline.system import System
 
 __all__ = [
     "MOST_POINTS",
@@ -420,7 +422,10 @@ def _ranges(model: LoadModel, series: Series, i: int) -> tuple[list[float], list
         busy.append(series.worker_use[handler])
     if max((max(u, default=0.0) for u in busy), default=0.0) < CERTAIN_BELOW:
         return None
-    idle, everyone = min(times), range(len(model.pools))
+    # A profile may be busy from its first step to its last, so its quietest step says nothing.
+    rest = System(model)
+    idle = time_quantiles(rest.at_rest[i], rest.rest_variance[i], (0.95,))[0]
+    everyone = range(len(model.pools))
     low, high, changed = list(times), list(times), False
     for n, time in enumerate(times):
         if all(u[n] < CERTAIN_BELOW for u in busy):
@@ -433,6 +438,8 @@ def _ranges(model: LoadModel, series: Series, i: int) -> tuple[list[float], list
                 [use[n] for use in series.use],
                 [series.worker_use[p][n] if p in series.worker_use else 0.0 for p in everyone],
                 [ready[n] for ready in series.ready],
+                [wobble[n] for wobble in series.wobble],
+                [wobble[n] for wobble in series.door_wobble],
             )
         )
         if crowded is not None:

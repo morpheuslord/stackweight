@@ -48,20 +48,23 @@ class Crowded:
         use: The share of it in use.
         per_s: Requests a second it finishes when it is full.
         spread: How uneven arrivals and work are, ``(Ca² + Cs²) / 2``.
+        wobble: How much of its queue is chance, the standard deviation over the average: 1 for a
+            queue that has settled, less for one that grows because there is too much work.
     """
 
     use: float
     per_s: float
     spread: float = 1.0
+    wobble: float = 1.0
 
     def deviation(self, window_s: float = WINDOW_S) -> float:
         """Return the relative standard deviation of the time spent queueing."""
+        # A window shorter than a busy period shows a part of it, not many times the average.
         if self.use >= 1:
-            return _OVERLOAD
+            return math.hypot(self.wobble, _OVERLOAD)
         requests = max(self.per_s * self.use * window_s, 1.0)
         chance = 2 * math.sqrt(self.spread / requests) / (1 - self.use)
-        # A window shorter than a busy period shows a part of it, not many times the average.
-        return math.hypot(min(chance, 1.0), _MODEL)
+        return math.hypot(min(chance, self.wobble), _MODEL)
 
 
 def busiest(found: Iterable[Crowded]) -> Crowded | None:
@@ -77,6 +80,8 @@ def on_way(
     use: Sequence[float],
     worker_use: Sequence[float],
     ready: Sequence[float],
+    wobble: Sequence[float] | None = None,
+    door_wobble: Sequence[float] | None = None,
 ) -> list[Crowded]:
     """Return what the requests of an action wait for: queues and places for requests.
 
@@ -87,6 +92,8 @@ def on_way(
         use: Use of each station.
         worker_use: Use of the places for requests, by pool.
         ready: Instances by pool.
+        wobble: How much of the queue at each station is chance; all of it when None.
+        door_wobble: The same of the queue for a place, by pool.
     """
     handler = model.actions[action].handler
     out: list[Crowded] = []
@@ -96,12 +103,14 @@ def on_way(
             continue
         visits = sum(rates[a] * n for a, n in station.visits.items()) or rates[action]
         count = ready[station.pool] if station.per_instance else 1.0
-        out.append(Crowded(use[s], visits / use[s] / max(count, 1e-9), (1 + station.spread) / 2))
+        out.append(Crowded(use[s], visits / use[s] / max(count, 1e-9), (1 + station.spread) / 2,
+                           wobble[s] if wobble is not None else 1.0))  # fmt: skip
     if handler >= 0 and model.pools[handler].workers is not None:
         taken = worker_use[handler]
         if taken >= CERTAIN_BELOW:
             here = sum(r for r, a in zip(rates, model.actions, strict=True) if a.handler == handler)
-            out.append(Crowded(taken, here / taken / max(ready[handler], 1e-9)))
+            chance = door_wobble[handler] if door_wobble is not None else 1.0
+            out.append(Crowded(taken, here / taken / max(ready[handler], 1e-9), wobble=chance))
     return out
 
 

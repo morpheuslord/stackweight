@@ -3670,13 +3670,18 @@ export interface components {
          *
          *     Attributes:
          *         at: When it is emptied.
-         *         warms_in: How long until about 95% of the usual hits are back.
+         *         warms_in: How long until about 95% of the usual hits are back, on a quiet day. A database
+         *             that can't keep up makes it longer; that is worked out.
+         *         popularity: How unevenly the keys are asked for: the exponent of Zipf's law. 0 asks for
+         *             all alike; web pages, products and profiles are near 0.8.
          */
         "ColdCacheDef-Input": {
             /** @default 0 */
             at: components["schemas"]["Seconds-Input"];
             /** @default 900 */
             warms_in: components["schemas"]["Seconds-Input"];
+            /** Popularity */
+            popularity?: number | null;
         };
         /**
          * ColdCacheDef
@@ -3687,13 +3692,18 @@ export interface components {
          *
          *     Attributes:
          *         at: When it is emptied.
-         *         warms_in: How long until about 95% of the usual hits are back.
+         *         warms_in: How long until about 95% of the usual hits are back, on a quiet day. A database
+         *             that can't keep up makes it longer; that is worked out.
+         *         popularity: How unevenly the keys are asked for: the exponent of Zipf's law. 0 asks for
+         *             all alike; web pages, products and profiles are near 0.8.
          */
         "ColdCacheDef-Output": {
             /** @default 0 */
             at: components["schemas"]["Seconds-Output"];
             /** @default 900 */
             warms_in: components["schemas"]["Seconds-Output"];
+            /** Popularity */
+            popularity?: number | null;
         };
         /**
          * Commitment

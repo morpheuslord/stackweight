@@ -186,6 +186,8 @@ class ActionModel:
             the time is only CPU work and queueing.
         queues: Addresses of the queues it takes its work from.
         feeds: Addresses of the queues it puts messages on.
+        together: How many of its events come at the same moment, because one event of another
+            action sets them all off.
     """
 
     name: str
@@ -196,6 +198,7 @@ class ActionModel:
     timed: bool = True
     queues: frozenset[str] = frozenset()
     feeds: frozenset[str] = frozenset()
+    together: float = 1.0
 
 
 @dataclass(frozen=True, slots=True)

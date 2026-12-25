@@ -49,3 +49,14 @@ def test_only_the_busy_part_of_a_day_has_a_range() -> None:
     assert action.p95_high_ms is not None
     assert action.p95_low_ms[5] == action.p95_ms[5] == action.p95_high_ms[5]
     assert action.p95_low_ms[18] < action.p95_ms[18] < action.p95_high_ms[18]
+
+
+def test_a_load_that_is_busy_all_the_time_has_a_range_all_the_time() -> None:
+    """The quietest step of a steady profile is no measure of what a request takes at rest."""
+    model = model_of(one_machine(92), 92)
+    curve = Curve(60.0, [1.0] * 20, False)
+    action = series_of(model, simulate(model, curve), curve, "steady").actions[0]
+    assert action.p95_low_ms is not None
+    assert action.p95_high_ms is not None
+    assert action.p95_low_ms[9] < 0.9 * action.p95_ms[9] < action.p95_ms[9]
+    assert action.p95_high_ms[9] > 1.1 * action.p95_ms[9]

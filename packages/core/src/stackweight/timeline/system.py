@@ -19,8 +19,10 @@ from functools import lru_cache, partial
 from typing import Final
 
 from stackweight.timeline.facts import value_of
+from stackweight.timeline.growing import refused_at_rest
 from stackweight.timeline.model import LoadModel, Pool, Station
 from stackweight.timeline.queueing import (
+    Moved,
     Server,
     Workers,
     crowd_behind,
@@ -39,6 +41,8 @@ __all__ = ["Outcome", "System"]
 
 _QUIET: Final = 0.9
 """Under this utilisation a queue settles within a step, so its state needs no history."""
+_SHEDS: Final = 0.05
+"""A queue that refuses this much is full most of the time, not by chance."""
 _LONGEST_MS: Final = 1e9
 _CONNECTIONS: Final = "pool_connections"
 _ALL_BUSY: Final = 0.98
@@ -121,6 +125,10 @@ class System:
             New instances take new requests; those that already wait stay where they are.
         left_at: The number of those instances.
         joined: How many of them, per instance, became part of the common queue this step.
+        wobble: How much of the queue at each station is chance (:class:`Moved`); the rest is there
+            for sure, so a measurement of it is too.
+        door_wobble: The same for the queue before the instances of a pool with limited workers.
+        door_scv: How much the wait of those that wait there varies.
         shed: Actions whose requests met a full queue this step.
     """
 
@@ -149,8 +157,11 @@ class System:
         self.joined = [0.0] * len(pools)
         self.warmth = self._shown = 0.0
         self.actions = model.actions
+        self.wobble = [1.0] * len(stations)
+        self.door_wobble = [1.0] * len(pools)
+        self.door_scv = [1.0] * len(pools)
         self.shed: set[int] = set()
-        self.bounded: dict[int, tuple[float, float, float]] = {}
+        self.bounded: dict[int, tuple[float, float, float, float | None]] = {}
         self.pressed: dict[int, float] = {}
         self.streams: dict[int, _Stream] = {}
         arrivals = model.clients.arrivals
@@ -168,7 +179,7 @@ class System:
 
     def conditions(self) -> Conditions:
         """Return what response times depend on right now."""
-        return Conditions(self.busy, self.waiting, self.slower, self.cold)
+        return Conditions(self.busy, self.waiting, self.slower, self.cold, self.door_scv)
 
     def _held(self, i: int) -> dict[int, tuple[float, float]]:
         """Return how long one event holds each connection pool: average and variance."""
@@ -202,6 +213,75 @@ class System:
             else action
             for action in self.model.actions
         ]
+
+    def usual_misses(self) -> tuple[float, float]:
+        """Return the requests a second that ask a cache, and the share of them that miss.
+
+        Both are those of the average load, with the caches as they usually are.
+        """
+        asked = missed = 0.0
+        for i, action in enumerate(self.model.actions):
+            shares = [leg.share for leg in action.legs if leg.on_miss]
+            shares += [
+                self.model.stations[s].work[i] / cold
+                for (s, a), cold in self.model.cold_work.items()
+                if a == i and cold > 0 and not shares
+            ]
+            if shares:
+                asked += action.rate
+                missed += action.rate * max(shares)
+        return (asked, min(missed / asked, 0.999)) if asked > 0 else (0.0, 0.0)
+
+    def _meets(self, index: int, action: int) -> float:
+        """Return the chance that a request comes to a station at all, 1 at most."""
+        station = self.model.stations[index]
+        if station.dimension == _CONNECTIONS:
+            legs = self.actions[action].legs
+            return max((leg.share for leg in legs if leg.connections == index), default=0.0)
+        return min(self._visits(index, action), 1.0)
+
+    def _visits(self, index: int, action: int) -> float:
+        """Return how often a request comes to a station, with the caches as they are."""
+        station = self.model.stations[index]
+        visits, usual = station.visits.get(action, 1.0), station.work.get(action, 0.0)
+        return visits * self.work_of(index, action) / usual if self.warmth > 0 and usual else visits
+
+    def _pass_on(self, index: int, users: Sequence[int], flow: list[float], passed: float) -> None:
+        """Let only a part of what comes to a station go on; the other requests don't notice."""
+        for a in users:
+            flow[a] *= 1 - self._meets(index, a) * (1 - passed)
+
+    def misses(self, offered: Sequence[float]) -> tuple[float, float, float]:
+        """Say what the requests that miss a cache do now.
+
+        Returns:
+            How many wait for their answer, how many a second are let in to wait for one, and
+            how many requests of any kind are let in, as a multiple of the average load.
+        """
+        there = coming = passed = usual = 0.0
+        for i, action in enumerate(self.actions):
+            legs = [leg for leg in action.legs if leg.on_miss]
+            # With a connection pool the requests at the service behind it are counted there.
+            stations = {leg.connections if leg.connections >= 0 else leg.station for leg in legs}
+            stations.discard(-1)
+            share = max((leg.share for leg in legs), default=0.0)
+            if not legs:  # reads given as operations: the queues they go to
+                stations = {s for s, a in self.model.cold_work if a == i}
+                share = max((self._meets(s, i) for s in stations), default=0.0)
+            if not stations and not legs:
+                continue
+            let_in = offered[i] * math.prod(1 - self.lost[s] for s in stations)
+            usual += self.model.actions[i].rate
+            passed += let_in
+            coming += let_in * share
+            there += let_in * sum(leg.share * leg.base_ms for leg in legs if leg.station < 0) / 1000
+            for s in stations:
+                station = self.model.stations[s]
+                count = self.ready[station.pool] if station.per_instance else 1.0
+                mine = offered[i] * self._visits(s, i)
+                all_of_it = sum(offered[a] * self._visits(s, a) for a in station.work) or mine
+                there += self.level[s] * count * (mine / all_of_it if all_of_it > 0 else 0.0)
+        return there, coming, passed / usual if usual > 0 else 1.0
 
     def work_of(self, index: int, action: int) -> float:
         """Return the units one event puts on a station now, with the caches as they are."""
@@ -455,7 +535,7 @@ class System:
         for a, holds in enumerate(self.held):
             mean, variance = holds.get(index, (0.0, 0.0))
             if mean > 0 and flow[a] > 0:
-                visits += flow[a]
+                visits += flow[a] * self._meets(index, a)
                 total += flow[a] * mean
                 square += flow[a] * (variance + mean * mean)
         if visits <= 0 or total <= 0:
@@ -489,7 +569,7 @@ class System:
         speed, lasting = self._speed(index, station, length)
         if visits <= 0 and self.level[index] <= 0:
             self.use[index] = busy.chance = busy.wait_ms = busy.stretch = busy.use = 0.0
-            busy.backlog_ms = 0.0
+            busy.backlog_ms = busy.certain = 0.0
             self.used[index] = self.lost[index] = 0.0
             if length is not None:
                 self._spend(index, station, count, 0.0, lasting, length)
@@ -513,23 +593,47 @@ class System:
         else:
             spreads = (gaps + spread) / 2
             busy.wait_scv = wait_scv(demanded, spread)
-        busy.residual_ms = mean * servers / self.capacity[index] * 1000 * (1 + spread) / 2
+        # An event, or CPU credits that are gone, make the work itself take longer.
+        slowed = self.capacity[index] / speed if speed > 0 else 1.0
+        busy.residual_ms = slowed * mean * servers / self.capacity[index] * 1000 * (1 + spread) / 2
         level = partial(in_system, servers, spread=spreads)
+        together = self._at_once(users, flow)
+        if together > 1:
+            crowd = Workers(tuple(k / servers for k in range(1, servers + 1)), together)
+            level = partial(_level_at_once, crowd, (together - 1 + 2 * spreads) / (together + 1))
         if sliced:
             level = partial(_sliced_level, speed / 1000, mean / 1000, spread)
         over = False
+        room = _room(pool, servers)
+        refused, wobble = 0.0, None
         if length is None:
             over = demanded >= 1
             present, share_used = (0.0 if over else level(demanded)), min(demanded, 1.0)
         elif demanded < _QUIET and self.level[index] <= level(_QUIET):
             present, share_used = level(demanded), demanded
+            if room < math.inf:
+                waits = erlang_c(servers, demanded)
+                refused = arriving * refused_at_rest(waits, demanded, room - servers)
         else:
-            present, share_used = settle(level, self.level[index], arriving, full, length)
+            present, share_used, refused, wobble = settle(
+                level, self.level[index], arriving, full, length, room
+            )
+        if together > 1 and wobble is None:
+            wobble = 1.0  # what came together is no backlog
+        self.wobble[index] = 1.0 if wobble is None else wobble
         finished = share_used * full
         dropped = 0.0
         if length is not None and not pool.backlog_only:
             present, dropped = self._give_up(
-                users, kept, present, arriving, full, servers, length, pool
+                {a: self._meets(index, a) for a in users},
+                kept,
+                present,
+                arriving,
+                full,
+                servers,
+                length,
+                pool,
+                refused,
             )
         if index in self.bounded:
             present = min(present, self.bounded[index][2])
@@ -539,13 +643,20 @@ class System:
         if sliced and not over and finished > 0:
             self._stands(busy, speed / 1000, mean / 1000, spread, present, share_used, demanded)
         else:
-            self._waits(busy, station, present, share_used, finished, full, spreads, over, demanded)
+            self._waits(busy, station, present, share_used, finished, full, spreads, over, demanded,
+                        wobble, slowed)  # fmt: skip
         if index in self.bounded and not over:
             # Its callers have only so many workers, so its queue cannot grow past them.
-            wait_ms, stretch, _ = self.bounded[index]
-            if wait_ms < busy.mean_ms:
+            wait_ms, stretch, _, settling = self.bounded[index]
+            if settling is not None:
+                # Most of the queue is held back before this station, so only the queue of both
+                # together knows how long it is.
+                busy.wait_ms = wait_ms * settling / busy.chance
+                busy.backlog_ms = wait_ms * (1 - settling)
+                busy.stretch, busy.certain = stretch, stretch * (1 - settling)
+            elif wait_ms < busy.mean_ms:
                 busy.wait_ms, busy.backlog_ms = wait_ms / busy.chance, 0.0
-                busy.stretch = stretch
+                busy.stretch, busy.certain = stretch, 0.0
         self.used[index] = finished * mean * count
         if length is not None:
             extra = 0.0
@@ -555,15 +666,14 @@ class System:
                 self.used[index] += extra * mean
                 busy.backlog_ms += ahead
                 busy.stretch += ahead * full / 1000 / servers
+                busy.certain += ahead * full / 1000 / servers
             self._spend(index, station, count, self.used[index] / count, lasting, length)
             # More than arrives passes while a backlog is worked off.
             passed = finished / arriving if arriving > 0 else 1.0
             passed += extra / visits if visits > 0 else 0.0
-            for a in users:
-                flow[a] *= passed
+            self._pass_on(index, users, flow, passed)
         elif over:
-            for a in users:
-                flow[a] *= 1 / demanded
+            self._pass_on(index, users, flow, 1 / demanded)
         return over
 
     def _pooled(
@@ -582,7 +692,7 @@ class System:
         The service never gets more requests than there are connections, so its queue and the
         pool are one closed network, as with workers.
         """
-        visits = sum(flow[a] for a in users)
+        visits = sum(flow[a] * self._meets(index, a) for a in users)
         count = self.ready[station.pool]
         waiting_ms = 0.0
         for a in users:
@@ -597,18 +707,33 @@ class System:
         full = inside.full_rate
         demanded = arriving / full if full > 0 else math.inf
         over = length is None and demanded >= 1
-        present, used = self._level(inside, demanded, self.level[index], arriving, length)
+        present, used, refused, wobble = self._level(
+            inside, demanded, self.level[index], arriving, length, _room(pool, station.servers)
+        )
         dropped = 0.0
         if length is not None and not pool.backlog_only:
             present, dropped = self._give_up(
-                users, kept, present, arriving, full, station.servers, length, pool
+                {a: self._meets(index, a) for a in users},
+                kept,
+                present,
+                arriving,
+                full,
+                station.servers,
+                length,
+                pool,
+                refused,
             )
         finished = used * full
         _, within, taken = inside.at(used)
+        if wobble is not None:
+            within, taken = inside.holding(present, wobble)
+        self.wobble[index] = 1.0 if wobble is None else wobble
         usually, held, _ = inside.at(_usual(demanded))
         busy, each_ms = self.busy[index], 1000 / finished if finished > 0 else 0.0
         outside = max(0.0, present - within)
         random = min(outside, max(0.0, usually - held))
+        if wobble is not None:
+            random = outside * wobble
         busy.use, busy.chance = used, max(taken, 1e-12)
         busy.wait_ms = random * each_ms / busy.chance
         busy.backlog_ms = (outside - random) * each_ms
@@ -618,25 +743,43 @@ class System:
         self.used[index] = within * 1000 * count
         queued = within * each_ms - waiting_ms - sum(own for own, _ in behind.values())
         customers = station.servers * count
-        self._share_wait(None, 0.0, behind, max(queued, 0.0), users, customers)
+        self._share_wait(None, 0.0, behind, max(queued, 0.0), users, customers, wobble)
         self._press(behind, full * count, demanded)
         passed = 1 / demanded if over else 1.0
         if length is not None:
             passed = finished / arriving if arriving > 0 else 1.0
-        for a in users:
-            flow[a] *= passed
+        self._pass_on(index, users, flow, passed)
         return over
 
     @staticmethod
     def _level(
-        inside: Workers, demanded: float, before: float, arriving: float, length: float | None
-    ) -> tuple[float, float]:
-        """Return the requests in and before a closed network, and the share of its rate used."""
+        inside: Workers,
+        demanded: float,
+        before: float,
+        arriving: float,
+        length: float | None,
+        room: float,
+    ) -> Moved:
+        """Move the requests in and before a closed network."""
         if length is None:
-            return (0.0, 1.0) if demanded >= 1 else (inside.at(demanded)[0], demanded)
+            return Moved(0.0, 1.0) if demanded >= 1 else Moved(inside.at(demanded)[0], demanded)
         if demanded < _QUIET and before <= inside.at(_QUIET)[0]:
-            return inside.at(demanded)[0], demanded
-        return settle(lambda x: inside.at(x)[0], before, arriving, inside.full_rate, length)
+            present, _, taken = inside.at(demanded)
+            if room == math.inf:
+                return Moved(present, demanded)
+            waiting = max(room - len(inside.rates), 0.0)
+            lost = arriving * refused_at_rest(taken, demanded, waiting)
+            return Moved(present, demanded, lost)
+        return settle(lambda x: inside.at(x)[0], before, arriving, inside.full_rate, length, room)
+
+    def _at_once(self, users: Sequence[int], flow: Sequence[float]) -> int:
+        """Return how many requests come at the same moment, on average over the requests."""
+        if all(self.actions[a].together <= 1 for a in users):
+            return 1
+        total = sum(flow[a] for a in users)
+        if total <= 0:
+            return 1
+        return max(1, round(sum(flow[a] * self.actions[a].together for a in users) / total))
 
     def _network(
         self,
@@ -720,7 +863,7 @@ class System:
 
     def _give_up(
         self,
-        users: Sequence[int],
+        users: dict[int, float],
         kept: list[float],
         present: float,
         arriving: float,
@@ -728,8 +871,14 @@ class System:
         servers: int,
         length: float,
         pool: Pool,
+        refused: float = 0.0,
     ) -> tuple[float, float]:
         """Apply a queue's limit and the callers' patience to a queue that has grown.
+
+        ``users`` holds the chance that a request of each action is in this queue.
+
+        Requests ``refused`` a second met a queue that was full at that moment, by chance or
+        because it nearly always is.
 
         The queue holds as many requests as can still be answered in time (or its own limit
         when that is less) and refuses the rest. An application that goes on working on
@@ -740,17 +889,23 @@ class System:
         in_time = max(max(self.patience_s - rest, 0.0) * full, servers)
         limited = pool.queue_limit is not None
         most = min(in_time, (pool.queue_limit or 0.0) + servers) if limited else in_time
+        lost = min(refused / arriving, 1.0) if arriving > 0 else 0.0
+        if lost > 0:
+            for a, meets in users.items():
+                kept[a] *= 1 - meets * lost
+            if lost > _SHEDS:
+                self.shed.update(users)
         if present <= most:
-            return present, 0.0
+            return present, lost
         if self.model.clients.abandoned_work and not (limited and most < in_time):
-            for a in users:
-                kept[a] = 0.0
-            return present, 0.0
+            for a, meets in users.items():
+                kept[a] *= 1 - meets
+            return present, lost
         gone = min(1.0, (present - most) / (arriving * length)) if arriving > 0 else 1.0
         self.shed.update(users)
-        for a in users:
-            kept[a] *= 1 - gone
-        return most, gone
+        for a, meets in users.items():
+            kept[a] *= 1 - meets * gone
+        return most, 1 - (1 - lost) * (1 - gone)
 
     @staticmethod
     def _waits(
@@ -763,6 +918,8 @@ class System:
         spread: float,
         over: bool,
         demanded: float,
+        wobble: float | None = None,
+        slowed: float = 1.0,
     ) -> None:
         """Turn a queue's length into the wait of one visit."""
         servers = station.servers
@@ -770,16 +927,23 @@ class System:
         busy.backlog_ms = 0.0
         if over or finished <= 0:
             busy.chance, busy.wait_ms = 1.0, _LONGEST_MS
-            busy.stretch = _LONGEST_MS
+            busy.stretch, busy.certain = _LONGEST_MS, 0.0
             return
         waiting = max(0.0, present - servers * used)
         usual = _usual(demanded)
         random = min(waiting, max(0.0, in_system(servers, usual, spread=spread) - servers * usual))
+        if wobble is not None:
+            random = waiting * wobble
         busy.chance = max(erlang_c(servers, used), 1e-12)
         busy.wait_ms = random / finished * 1000 / busy.chance
         busy.backlog_ms = (waiting - random) / finished * 1000
-        each_ms = servers / full * 1000
-        busy.stretch = waiting / finished * 1000 / each_ms if each_ms > 0 else 0.0
+        each_ms = servers / full * 1000 / slowed
+        busy.stretch = busy.certain = slowed - 1
+        if each_ms > 0:
+            busy.stretch += waiting / finished * 1000 / each_ms
+            busy.certain += (waiting - random) / finished * 1000 / each_ms
+        if station.order != "shared":
+            busy.backlog_ms += (slowed - 1) * each_ms
 
     @staticmethod
     def _stands(
@@ -796,7 +960,7 @@ class System:
         busy.wait_ms = random / finished * 1000 / busy.chance
         busy.wait_scv = found.spread
         busy.backlog_ms = (waiting - random) / finished * 1000
-        busy.stretch = waiting / (used * limit)
+        busy.stretch, busy.certain = waiting / (used * limit), 0.0
 
     # Workers and functions -------------------------------------------------------------------
 
@@ -844,20 +1008,39 @@ class System:
             behind, places, stations, waiting_ms, arriving, count, 2 * spread - self.arrival_scv
             if in_order else 1.0, rest_ms / speed if speed > 0 else 0.0,
         )  # fmt: skip
+        # A balancer spreads what comes together over the instances; a queue hands it to all.
+        at_once = max(1, round(self._at_once(here, flow) / count))
+        if at_once > 1:
+            inside, plain = replace(inside, together=at_once), replace(plain, together=at_once)
         full = inside.full_rate
         demanded = arriving / full if full > 0 else math.inf
         self.worker_use[p] = demanded
         over = length is None and demanded >= 1
-        present, used = self._level(inside, demanded, self.crowd[p] * together, arriving, length)
+        present, used, refused, wobble = self._level(
+            inside, demanded, self.crowd[p] * together, arriving, length, _room(pool, places)
+        )
         dropped = 0.0
         finished = used * full
         if length is not None and not pool.backlog_only and total > 0:
             present, dropped = self._give_up(
-                here, kept, present, arriving, full, places, length, pool
+                dict.fromkeys(here, 1.0),
+                kept,
+                present,
+                arriving,
+                full,
+                places,
+                length,
+                pool,
+                refused,
             )
         self._press(behind, full * count, demanded)
         self.crowd[p] = present / together
         _, within, taken = inside.at(used)
+        if wobble is not None:
+            within, taken = inside.holding(present, wobble)
+        self.door_wobble[p] = 1.0 if wobble is None else wobble
+        if cpu is not None:
+            self.wobble[cpu] = self.door_wobble[p]
         self.occupied[p] = 1.0 if over else min(within / places, 1.0)
         extra, ahead = self._work_off(p, full / together, finished / together, length)
         self.crowd[p] += self.joined[p]
@@ -866,8 +1049,13 @@ class System:
             usually, held, _ = inside.at(_usual(demanded))
             outside = max(0.0, present - within)
             random = min(outside, max(0.0, usually - held))
+            if wobble is not None:
+                random = outside * wobble
             each_ms = 1000 / finished if finished > 0 else 0.0
-            waits = random * self._door_spread(here, flow, cpu, full / together, spread) * each_ms
+            uneven = self._door_spread(here, flow, cpu, full / together, spread)
+            uneven = (at_once - 1 + 2 * uneven) / (at_once + 1)
+            waits = random * uneven * each_ms
+            self.door_scv[p] = inside.wait_scv(used)
             self.waiting[p] = (
                 taken if taken > 1e-9 else 0.0,
                 waits / taken if taken > 1e-9 else 0.0,
@@ -1093,12 +1281,12 @@ class System:
             station = self.model.stations[s]
             if needs <= 0 or any(a not in here for a in station.work):
                 continue
-            each = station.visits.values()
-            visits = max(sum(each) / len(each), 1e-9) if each else 1.0
+            visits = self._visits_each(s)
             share = own * erlang_c(n, min(self.use[s], 0.99)) / n / needs
             wait = queued * share / visits
             count = self.ready[station.pool] if station.per_instance else 1.0
-            self.bounded[s] = (wait, wait / max(own * 1000, 1e-9), customers / count)
+            self.bounded[s] = (wait, wait / max(own * 1000 / visits, 1e-9), customers / count,
+                               None)  # fmt: skip
         return queued
 
     def _pool_inside(self, index: int, station: Station, flow: Sequence[float]) -> None:
@@ -1112,10 +1300,15 @@ class System:
         self.use[index] = used * self.pressed.get(index, 1.0)
         busy.use, busy.chance, self.level[index] = used, 0.0, used * station.servers
         if index in self.bounded and visits > 0:
-            wait_ms, busy.stretch, _ = self.bounded[index]
+            wait_ms, busy.stretch, *_ = self.bounded[index]
             busy.chance = max(erlang_c(station.servers, min(used, 0.999)), 1e-12)
             busy.wait_ms = wait_ms / busy.chance
             self.level[index] += visits / count * wait_ms / 1000
+
+    def _visits_each(self, index: int) -> float:
+        """Return how often a request that uses a station does so, on average."""
+        users = self.model.stations[index].work
+        return max(sum(self._visits(index, a) for a in users) / len(users), 1e-9) if users else 1.0
 
     def _share_wait(
         self,
@@ -1125,6 +1318,7 @@ class System:
         queued: float,
         here: Sequence[int],
         customers: float,
+        settling: float | None = None,
     ) -> float:
         """Divide the queueing inside a pool between the CPU and what is behind it.
 
@@ -1135,6 +1329,7 @@ class System:
             queued: The queueing of a request in all.
             here: The actions that use the pool.
             customers: Most requests the pool lets through at once.
+            settling: How much of the queue is chance while it grows or shrinks.
 
         Returns:
             The part at the CPU.
@@ -1156,11 +1351,13 @@ class System:
         for s, (own, _) in behind.items():
             station = self.model.stations[s]
             if all(a in here for a in station.work):
-                each = station.visits.values()
-                visits = max(sum(each) / len(each), 1e-9) if each else 1.0
+                visits = self._visits_each(s)
+                if cpu is None:  # only those that need a connection are counted
+                    visits /= max(max(self._meets(s, a) for a in station.work), 1e-9)
                 wait = queued * guesses[s] / total / visits
                 count = self.ready[station.pool] if station.per_instance else 1.0
-                self.bounded[s] = (wait, wait / max(own, 1e-9), customers / count)
+                self.bounded[s] = (wait, wait / max(own / visits, 1e-9), customers / count,
+                                   settling)  # fmt: skip
         return queued * guesses[cpu] / total if cpu is not None else 0.0
 
     def _away(self, i: int, cpu: int | None) -> float:
@@ -1240,6 +1437,12 @@ def _sliced_level(limit: float, work: float, spread: float, use: float) -> float
     return use * limit * (1 + found.chance * found.mean / work) if use < 0.999 else math.inf
 
 
+def _level_at_once(crowd: Workers, spread: float, use: float) -> float:
+    """Return the average number of requests in a system to which several come at once."""
+    present, inside, _ = crowd.at(use)
+    return inside + (present - inside) * spread
+
+
 def _refused(room: float, need: float) -> float:
     """Return the share of random requests that find ``room`` places taken."""
     return _loss(max(1, round(room)), round(min(need / room, 100.0) * 500))
@@ -1257,6 +1460,13 @@ def _together(pool: Pool, count: float) -> int:
     """Return how many instances work on one line of requests."""
     whole = max(1, round(count))
     return whole if pool.backlog_only and whole * int(pool.workers or 1) <= _ONE_LINE else 1
+
+
+def _room(pool: Pool, servers: int) -> float:
+    """Return the most requests one instance holds, in service and waiting."""
+    if pool.queue_limit is None or pool.backlog_only:
+        return math.inf
+    return pool.queue_limit + servers
 
 
 def _usual(demanded: float) -> float:
