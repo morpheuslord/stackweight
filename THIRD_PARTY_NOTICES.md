@@ -34,6 +34,16 @@ templates of the AWS Serverless Application Model
 their statements. It is licensed under the Apache License 2.0, whose text is above. Copyright
 Amazon.com, Inc. or its affiliates.
 
+## Microsoft's public names for Azure
+
+Two files hold lists of names taken from Microsoft's public sources, with no other content:
+
+- `packages/core/src/stackweight/parsers/azure/roles.py`: the names and ids of Azure's built-in
+  roles, from the Azure documentation (<https://github.com/MicrosoftDocs/azure-docs>, CC-BY-4.0).
+- `packages/core/tests/parsers/azure/schema_names.jsonl`: resource type and property names, used
+  by the tests only, from <https://github.com/Azure/bicep-types-az> (MIT, Copyright (c)
+  Microsoft Corporation).
+
 ## Dependencies under copyleft licences
 
 Stackweight's own code is Apache-2.0. Most runtime dependencies use permissive licences (MIT,

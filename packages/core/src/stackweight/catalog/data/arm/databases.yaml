@@ -1,0 +1,337 @@
+# SQL, PostgreSQL, MySQL, Cosmos DB and Redis: Azure resource types mapped to canonical (Terraform) types.
+# Paths starting with _ are facts worked out in parsers/azure/facts.py and build.py.
+format: arm
+provider: azure
+docs: https://learn.microsoft.com/en-us/azure/templates/
+common:
+  name_from: [_.name]
+  attributes:
+    name: _.name
+    resource_group_name: _.groupName
+    location: location
+    tags: tags
+  references:
+    - {path: _.group, type: azurerm_resource_group, attribute: resource_group_name}
+types:
+  Microsoft.Sql/servers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.sql/servers
+    type: azurerm_mssql_server
+    attributes:
+      version: properties.version
+      administrator_login: properties.administratorLogin
+      public_network_access_enabled: {from: properties.publicNetworkAccess, values: {Enabled: true, Disabled: false}}
+      minimum_tls_version: properties.minimalTlsVersion
+  Microsoft.Sql/servers/databases:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.sql/servers/databases
+    type: azurerm_mssql_database
+    attributes:
+      server_id: _.parent
+      sku_name: {from: _.sku, missing: "no SKU is set; Azure picks one for the server"}
+      max_size_gb: _.gigabytes
+      elastic_pool_id: properties.elasticPoolId
+      auto_pause_delay_in_minutes: properties.autoPauseDelay
+      min_capacity: properties.minCapacity
+      read_scale: {from: properties.readScale, values: {Enabled: true, Disabled: false}}
+      read_replica_count: properties.highAvailabilityReplicaCount
+      zone_redundant: properties.zoneRedundant
+      license_type: properties.licenseType
+      storage_account_type: {from: properties.requestedBackupStorageRedundancy, values: {}}
+      collation: properties.collation
+      create_mode: properties.createMode
+      creation_source_database_id: properties.sourceDatabaseId
+      enclave_type: properties.preferredEnclaveType
+  Microsoft.Sql/servers/elasticPools:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.sql/servers/elasticpools
+    type: azurerm_mssql_elasticpool
+    attributes:
+      server_name: _.parentName
+      sku: {object: {name: sku.name, tier: sku.tier, family: sku.family, capacity: sku.capacity}}
+      max_size_gb: _.gigabytes
+      per_database_settings:
+        object: {min_capacity: properties.perDatabaseSettings.minCapacity, max_capacity: properties.perDatabaseSettings.maxCapacity}
+      zone_redundant: properties.zoneRedundant
+      license_type: properties.licenseType
+    references: [{path: _.parent, type: azurerm_mssql_server, attribute: server_name}]
+  Microsoft.Sql/servers/firewallRules:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.sql/servers/firewallrules
+    type: azurerm_mssql_firewall_rule
+    attributes:
+      server_id: _.parent
+      start_ip_address: properties.startIpAddress
+      end_ip_address: properties.endIpAddress
+  Microsoft.Sql/servers/virtualNetworkRules:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.sql/servers/virtualnetworkrules
+    type: azurerm_mssql_virtual_network_rule
+    attributes: {server_id: _.parent, subnet_id: properties.virtualNetworkSubnetId}
+  Microsoft.Sql/servers/failoverGroups:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.sql/servers/failovergroups
+    type: azurerm_mssql_failover_group
+    attributes: {server_id: _.parent, databases: properties.databases}
+  Microsoft.Sql/managedInstances:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.sql/managedinstances
+    type: azurerm_mssql_managed_instance
+    attributes:
+      sku_name: sku.name
+      vcores: [properties.vCores, sku.capacity]
+      storage_size_in_gb: properties.storageSizeInGB
+      license_type: properties.licenseType
+      subnet_id: properties.subnetId
+      zone_redundant_enabled: properties.zoneRedundant
+      administrator_login: properties.administratorLogin
+      storage_account_type: properties.requestedBackupStorageRedundancy
+    placement: {subnet: [properties.subnetId]}
+  Microsoft.Sql/managedInstances/databases:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.sql/managedinstances/databases
+    type: azurerm_mssql_managed_database
+    attributes: {managed_instance_id: _.parent}
+  Microsoft.DBforPostgreSQL/flexibleServers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.dbforpostgresql/flexibleservers
+    type: azurerm_postgresql_flexible_server
+    attributes: &flexible
+      version: properties.version
+      sku_name: _.sku
+      storage_mb: _.megabytes
+      storage_tier: properties.storage.tier
+      storage_type: properties.storage.type
+      auto_grow_enabled: {from: properties.storage.autoGrow, values: {Enabled: true, Disabled: false}}
+      backup_retention_days: properties.backup.backupRetentionDays
+      geo_redundant_backup_enabled: {from: properties.backup.geoRedundantBackup, values: {Enabled: true, Disabled: false}}
+      high_availability: {object: {mode: _.ha, standby_availability_zone: _.haZone}}
+      administrator_login: properties.administratorLogin
+      zone: properties.availabilityZone
+      delegated_subnet_id: properties.network.delegatedSubnetResourceId
+      private_dns_zone_id: properties.network.privateDnsZoneArmResourceId
+      create_mode: properties.createMode
+      source_server_id: properties.sourceServerResourceId
+    placement:
+      zone: [properties.availabilityZone]
+      subnet: [properties.network.delegatedSubnetResourceId]
+  Microsoft.DBforPostgreSQL/flexibleServers/databases:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.dbforpostgresql/flexibleservers/databases
+    type: azurerm_postgresql_flexible_server_database
+    attributes: {server_id: _.parent, charset: properties.charset, collation: properties.collation}
+  Microsoft.DBforPostgreSQL/flexibleServers/firewallRules:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.dbforpostgresql/flexibleservers/firewallrules
+    type: azurerm_postgresql_flexible_server_firewall_rule
+    attributes: {server_id: _.parent, start_ip_address: properties.startIpAddress, end_ip_address: properties.endIpAddress}
+  Microsoft.DBforPostgreSQL/flexibleServers/configurations:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.dbforpostgresql/flexibleservers/configurations
+    type: azurerm_postgresql_flexible_server_configuration
+    attributes: {server_id: _.parent, value: properties.value}
+  # Single servers, the generation before flexible servers.
+  Microsoft.DBforPostgreSQL/servers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.dbforpostgresql/servers
+    type: azurerm_postgresql_server
+    attributes: &single
+      version: properties.version
+      sku_name: sku.name
+      storage_mb: properties.storageProfile.storageMB
+      backup_retention_days: properties.storageProfile.backupRetentionDays
+      geo_redundant_backup_enabled: {from: properties.storageProfile.geoRedundantBackup, values: {Enabled: true, Disabled: false}}
+  Microsoft.DBforMySQL/servers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.dbformysql/servers
+    type: azurerm_mysql_server
+    attributes: *single
+  Microsoft.DBforMariaDB/servers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.dbformariadb/servers
+    type: azurerm_mariadb_server
+    attributes: *single
+  Microsoft.DBforMySQL/flexibleServers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.dbformysql/flexibleservers
+    type: azurerm_mysql_flexible_server
+    attributes:
+      version: properties.version
+      sku_name: _.sku
+      storage: {object: {size_gb: properties.storage.storageSizeGB, iops: properties.storage.iops, auto_grow_enabled: _.autoGrow, io_scaling_enabled: _.ioScaling}}
+      backup_retention_days: properties.backup.backupRetentionDays
+      geo_redundant_backup_enabled: {from: properties.backup.geoRedundantBackup, values: {Enabled: true, Disabled: false}}
+      high_availability: {object: {mode: _.ha, standby_availability_zone: _.haZone}}
+      administrator_login: properties.administratorLogin
+      zone: properties.availabilityZone
+      delegated_subnet_id: properties.network.delegatedSubnetResourceId
+      private_dns_zone_id: properties.network.privateDnsZoneResourceId
+      create_mode: properties.createMode
+      source_server_id: properties.sourceServerResourceId
+    placement:
+      zone: [properties.availabilityZone]
+      subnet: [properties.network.delegatedSubnetResourceId]
+  Microsoft.DBforMySQL/flexibleServers/databases:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.dbformysql/flexibleservers/databases
+    type: azurerm_mysql_flexible_database
+    attributes: {server_name: _.parentName, charset: properties.charset, collation: properties.collation}
+    references: [{path: _.parent, type: azurerm_mysql_flexible_server, attribute: server_name}]
+  Microsoft.DBforMySQL/flexibleServers/firewallRules:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.dbformysql/flexibleservers/firewallrules
+    type: azurerm_mysql_flexible_server_firewall_rule
+    attributes: {server_name: _.parentName, start_ip_address: properties.startIpAddress, end_ip_address: properties.endIpAddress}
+    references: [{path: _.parent, type: azurerm_mysql_flexible_server, attribute: server_name}]
+  Microsoft.DBforMySQL/flexibleServers/configurations:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.dbformysql/flexibleservers/configurations
+    type: azurerm_mysql_flexible_server_configuration
+    attributes: {server_name: _.parentName, value: properties.value}
+    references: [{path: _.parent, type: azurerm_mysql_flexible_server, attribute: server_name}]
+  Microsoft.DocumentDB/databaseAccounts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.documentdb/databaseaccounts
+    type: azurerm_cosmosdb_account
+    attributes:
+      kind: kind
+      offer_type: properties.databaseAccountOfferType
+      consistency_policy: {object: {consistency_level: properties.consistencyPolicy.defaultConsistencyLevel}}
+      geo_location:
+        each: _.locations
+        object: {location: locationName, failover_priority: failoverPriority, zone_redundant: isZoneRedundant}
+      capabilities: {each: properties.capabilities, object: {name: name}}
+      capacity: {object: {total_throughput_limit: properties.capacity.totalThroughputLimit}}
+      free_tier_enabled: properties.enableFreeTier
+      automatic_failover_enabled: properties.enableAutomaticFailover
+      multiple_write_locations_enabled: properties.enableMultipleWriteLocations
+      analytical_storage_enabled: properties.enableAnalyticalStorage
+      backup:
+        object:
+          type: properties.backupPolicy.type
+          interval_in_minutes: properties.backupPolicy.periodicModeProperties.backupIntervalInMinutes
+          retention_in_hours: properties.backupPolicy.periodicModeProperties.backupRetentionIntervalInHours
+          storage_redundancy: properties.backupPolicy.periodicModeProperties.backupStorageRedundancy
+          tier: properties.backupPolicy.continuousModeProperties.tier
+      public_network_access_enabled: {from: properties.publicNetworkAccess, values: {Enabled: true, Disabled: false}}
+  Microsoft.DocumentDB/databaseAccounts/sqlDatabases:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.documentdb/databaseaccounts/sqldatabases
+    type: azurerm_cosmosdb_sql_database
+    attributes: &cosmos_database
+      account_name: _.parentName
+      throughput: properties.options.throughput
+      autoscale_settings: {object: {max_throughput: properties.options.autoscaleSettings.maxThroughput}}
+    references: &cosmos_parent [{path: _.parent, type: azurerm_cosmosdb_account, attribute: account_name}]
+  Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.documentdb/databaseaccounts/sqldatabases/containers
+    type: azurerm_cosmosdb_sql_container
+    attributes:
+      account_name: _.accountName
+      database_name: _.parentName
+      partition_key_paths: properties.resource.partitionKey.paths
+      throughput: properties.options.throughput
+      autoscale_settings: {object: {max_throughput: properties.options.autoscaleSettings.maxThroughput}}
+      default_ttl: properties.resource.defaultTtl
+    references: [{path: _.parent, type: azurerm_cosmosdb_sql_database, attribute: database_name}, {path: _.account, type: azurerm_cosmosdb_account, attribute: account_name}]
+  Microsoft.DocumentDB/databaseAccounts/mongodbDatabases:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.documentdb/databaseaccounts/mongodbdatabases
+    type: azurerm_cosmosdb_mongo_database
+    attributes: *cosmos_database
+    references: *cosmos_parent
+  Microsoft.DocumentDB/databaseAccounts/mongodbDatabases/collections:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.documentdb/databaseaccounts/mongodbdatabases/collections
+    type: azurerm_cosmosdb_mongo_collection
+    attributes: &cosmos_child
+      account_name: _.accountName
+      database_name: _.parentName
+      throughput: properties.options.throughput
+      autoscale_settings: {object: {max_throughput: properties.options.autoscaleSettings.maxThroughput}}
+    references: [{path: _.parent, type: azurerm_cosmosdb_mongo_database, attribute: database_name}, {path: _.account, type: azurerm_cosmosdb_account, attribute: account_name}]
+  Microsoft.DocumentDB/databaseAccounts/gremlinDatabases:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.documentdb/databaseaccounts/gremlindatabases
+    type: azurerm_cosmosdb_gremlin_database
+    attributes: *cosmos_database
+    references: *cosmos_parent
+  Microsoft.DocumentDB/databaseAccounts/gremlinDatabases/graphs:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.documentdb/databaseaccounts/gremlindatabases/graphs
+    type: azurerm_cosmosdb_gremlin_graph
+    attributes: *cosmos_child
+    references: [{path: _.parent, type: azurerm_cosmosdb_gremlin_database, attribute: database_name}, {path: _.account, type: azurerm_cosmosdb_account, attribute: account_name}]
+  Microsoft.DocumentDB/databaseAccounts/tables:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.documentdb/databaseaccounts/tables
+    type: azurerm_cosmosdb_table
+    attributes: *cosmos_database
+    references: *cosmos_parent
+  Microsoft.DocumentDB/databaseAccounts/cassandraKeyspaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.documentdb/databaseaccounts/cassandrakeyspaces
+    type: azurerm_cosmosdb_cassandra_keyspace
+    attributes: *cosmos_database
+    references: *cosmos_parent
+  Microsoft.DocumentDB/databaseAccounts/cassandraKeyspaces/tables:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.documentdb/databaseaccounts/cassandrakeyspaces/tables
+    type: azurerm_cosmosdb_cassandra_table
+    attributes:
+      cassandra_keyspace_id: _.parent
+      throughput: properties.options.throughput
+      autoscale_settings: {object: {max_throughput: properties.options.autoscaleSettings.maxThroughput}}
+  Microsoft.DocumentDB/mongoClusters:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.documentdb/mongoclusters
+    type: azurerm_mongo_cluster
+    attributes:
+      compute_tier: [properties.compute.tier, properties.nodeGroupSpecs.0.sku]
+      storage_size_in_gb: [properties.storage.sizeGb, properties.nodeGroupSpecs.0.diskSizeGB]
+      shard_count: [properties.sharding.shardCount, properties.nodeGroupSpecs.0.nodeCount]
+      high_availability_mode: properties.highAvailability.targetMode
+      version: properties.serverVersion
+  Microsoft.DBforPostgreSQL/serverGroupsv2:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.dbforpostgresql/servergroupsv2
+    type: azurerm_cosmosdb_postgresql_cluster
+    attributes:
+      coordinator_vcore_count: properties.coordinatorVCores
+      coordinator_storage_quota_in_mb: properties.coordinatorStorageQuotaInMb
+      coordinator_server_edition: properties.coordinatorServerEdition
+      node_count: properties.nodeCount
+      node_vcores: properties.nodeVCores
+      node_storage_quota_in_mb: properties.nodeStorageQuotaInMb
+      node_server_edition: properties.nodeServerEdition
+      ha_enabled: properties.enableHa
+  Microsoft.Cache/redis:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cache/redis
+    type: azurerm_redis_cache
+    attributes:
+      sku_name: properties.sku.name
+      family: properties.sku.family
+      capacity: properties.sku.capacity
+      shard_count: properties.shardCount
+      replicas_per_primary: [properties.replicasPerPrimary, properties.replicasPerMaster]
+      redis_version: properties.redisVersion
+      non_ssl_port_enabled: properties.enableNonSslPort
+      subnet_id: properties.subnetId
+      zones: zones
+    placement: {zone: [zones], subnet: [properties.subnetId]}
+  Microsoft.Cache/redis/firewallRules:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cache/redis/firewallrules
+    type: azurerm_redis_firewall_rule
+    attributes: {redis_cache_name: _.parentName, start_ip: properties.startIP, end_ip: properties.endIP}
+    references: [{path: _.parent, type: azurerm_redis_cache, attribute: redis_cache_name}]
+  Microsoft.Cache/redisEnterprise:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cache/redisenterprise
+    type: azurerm_managed_redis
+    attributes:
+      sku_name: _.sku
+      high_availability_enabled: {from: properties.highAvailability, values: {Enabled: true, Disabled: false}}
+free:
+  - Microsoft.Sql/servers/administrators
+  - Microsoft.Sql/servers/azureADOnlyAuthentications
+  - Microsoft.Sql/servers/auditingSettings
+  - Microsoft.Sql/servers/auditingPolicies
+  - Microsoft.Sql/servers/connectionPolicies
+  - Microsoft.Sql/servers/devOpsAuditingSettings
+  - Microsoft.Sql/servers/databases/auditingSettings
+  - Microsoft.Sql/servers/databases/transparentDataEncryption
+  - Microsoft.Sql/servers/databases/extensions
+  - Microsoft.Sql/servers/databases/dataMaskingPolicies
+  - Microsoft.Sql/servers/databases/dataMaskingPolicies/rules
+  - Microsoft.Sql/servers/databases/backupShortTermRetentionPolicies
+  - Microsoft.Sql/servers/databases/backupLongTermRetentionPolicies
+  - Microsoft.Sql/servers/databases/securityAlertPolicies
+  - Microsoft.Sql/servers/databases/vulnerabilityAssessments
+  - Microsoft.Sql/servers/encryptionProtector
+  - Microsoft.Sql/servers/extendedAuditingSettings
+  - Microsoft.Sql/servers/keys
+  - Microsoft.Sql/servers/outboundFirewallRules
+  - Microsoft.Sql/servers/securityAlertPolicies
+  - Microsoft.Sql/servers/sqlVulnerabilityAssessments
+  - Microsoft.Sql/servers/vulnerabilityAssessments
+  - Microsoft.Sql/servers/privateEndpointConnections
+  - Microsoft.Sql/managedInstances/administrators
+  - Microsoft.DBforPostgreSQL/flexibleServers/administrators
+  - Microsoft.DBforMySQL/flexibleServers/administrators
+  - Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers/storedProcedures
+  - Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers/triggers
+  - Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers/userDefinedFunctions
+  - Microsoft.DocumentDB/databaseAccounts/sqlRoleAssignments
+  - Microsoft.DocumentDB/databaseAccounts/sqlRoleDefinitions
+  - Microsoft.DocumentDB/mongoClusters/firewallRules
+  - Microsoft.Cache/redisEnterprise/databases
+  - Microsoft.Cache/redis/accessPolicyAssignments

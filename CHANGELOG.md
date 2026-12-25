@@ -64,6 +64,17 @@ came before it are summed up in its entry.
 - `--var` and `--var-file` take template parameters, and a region that a template leaves open is
   one unknown that is filled in for the whole stack.
 - Guides for CloudFormation and SAM and for the CDK in the documentation, with worked examples.
+- Azure ARM templates and Bicep files: `stackweight parse`, `estimate`, `evaluate` and `access`,
+  uploads and the agent read them without the Azure or Bicep tools. Parameters, variables,
+  functions, loops, conditions, nested and linked templates, local modules, `existing` resources
+  and all deployment scopes are evaluated; about 300 Azure resource types become the `azurerm`
+  types the catalog prices. Values that only Azure can work out stay unknown with a reason.
+- `--var-file` takes `.bicepparam` and parameter `.json` files, and `--var` sets ARM and Bicep
+  parameters. `location` says where the resource group is.
+- An application setting that holds the address of an Azure server, storage account, cache or
+  vault of the same template links to it.
+- Azure types without a charge of their own, such as web apps on a plan, Front Door routes and
+  Service Bus queues, are shown as free instead of not priced.
 
 ### Changed
 
@@ -99,6 +110,7 @@ came before it are summed up in its entry.
   the default capacity providers of its cluster.
 - Attributes set to `null`, numbers and flags written as text, and blocks with one unknown argument
   no longer leave a resource without a price.
+- An Azure PostgreSQL server inside a subnet is no longer shown as open to the internet.
 
 ## [1.0.1] - 2026-12-24
 

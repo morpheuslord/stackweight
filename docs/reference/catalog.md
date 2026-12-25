@@ -31,6 +31,7 @@ manual_usage_keys.yaml        usage figures entered by hand
     plans.yaml                flat-rate plans offered as an alternative (optional)
     swaps.yaml                settings that cost less for the same work (optional)
 cloudformation/*.yaml         CloudFormation types and properties, see Mapping files
+arm/*.yaml                    Azure resource types and properties, see Mapping files
 ```
 
 Types use Terraform resource type names for all three providers (`aws_instance`,
@@ -491,8 +492,9 @@ does.
 
 A format that names its types differently from Terraform has mapping files. They turn a source
 type into a canonical type, so the cost models, defaults and benchmarks above serve every format.
-CloudFormation, SAM and CDK stacks share the files in `cloudformation/`, one for each group of
-services. A file is read only when a stack of that format is parsed.
+CloudFormation, SAM and CDK stacks share the files in `cloudformation/`, and ARM and Bicep those
+in `arm/`, one for each group of services. A file is read only when a stack of that format is
+parsed.
 
 ```yaml
 format: cloudformation
@@ -513,6 +515,28 @@ free:
   - AWS::EC2::VPCCidrBlock
 ```
 
+A file for Azure, where every resource has a name, tags and a location, says that once:
+
+```yaml
+format: arm
+provider: azure
+docs: https://learn.microsoft.com/en-us/azure/templates/
+common:                                  # what every type of the file gets unless it sets its own
+  name_from: [_.name]
+  attributes: {name: _.name, location: location, tags: tags}
+types:
+  Microsoft.Compute/disks:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/disks
+    type: azurerm_managed_disk
+    attributes:
+      storage_account_type: sku.name
+      disk_size_gb: properties.diskSizeGB
+      create_option: properties.creationData.createOption
+    placement: {zone: [zones.0]}
+```
+
+`common` takes `attributes`, `references` and `name_from`.
+
 Each entry under `types` has these fields:
 
 | Field | Meaning |
@@ -523,13 +547,17 @@ Each entry under `types` has these fields:
 | `mode` | `managed` (default), or `data` for something that is only looked up |
 | `name_from` | Properties holding a display name, tried in order |
 | `attributes` | Canonical attribute names and where each value comes from, see below |
-| `references` | Properties whose text names another resource of the stack by its cloud name: `{path: SubnetId, type: aws_subnet, attribute: subnet_id}`. A `Ref` or `Fn::GetAtt` needs no entry |
+| `references` | Properties whose text names another resource of the stack by its cloud name: `{path: SubnetId, type: aws_subnet, attribute: subnet_id}`. A value that comes from a resource of the template, such as a `Ref`, links to that resource without an entry |
 | `placement` | Properties holding the `region`, `zone`, `network` and `subnet` |
 | `children` | Extra resources made from a property, one for each item of `each`, linked back through `link`. Terraform writes these as resources of their own, such as target group attachments |
 | `count` | A property that repeats the resource |
 | `rest` | Keep every other property too, its name in snake case, for types without a cost model. Properties that may hold a secret are left out. It can be set for the whole file |
 
 `free` lists types that cost nothing and are not worth showing.
+
+Names of Azure types and properties are compared without case. A path that starts with `_` is a
+fact worked out in `parsers/azure/facts.py`, such as whether a machine runs Linux, or, for
+CloudFormation, by the parser.
 
 A property path is written `A.B.0.C`. `*` takes every item of a list, `.` is the item itself, and
 a path starting with `^` is read from the resource instead of the item. An attribute takes one of
@@ -542,17 +570,24 @@ these forms:
 | `{value: default}` | A constant. It is shown as a default |
 | `{from: Size, as: number}` | The property read as `number`, `bool`, `text`, `list` or `json`. Templates often write numbers as text. `default` is the provider's documented value when the property is not set and Terraform's default is another |
 | `{from: Class, values: {STANDARD: standard}, otherwise: as_is}` | The property looked up in a table. `otherwise` says what an unlisted value becomes: itself (`as_is`), nothing (`drop`) or an unknown (`unknown`) |
+| `{from: sku.tier, values: {...}, default: Hot}` | The same, with the value the service uses when the property is not set. `values` can be left out. `missing: <reason>` instead of `default` makes it an unknown with that reason |
 | `{tags: Tags}` | A list of `Key` and `Value` pairs as a map |
 | `{object: {volume_size: Ebs.VolumeSize}}` | A nested block |
 | `{each: BlockDeviceMappings, object: {...}}` | One nested block for each item of a list |
-| `{hook: root_volume, reads: [BlockDeviceMappings]}` | A Python function in `parsers/cloudformation/hooks.py`, for a shape that no other form can express. `reads` lists every property it uses |
+| `{hook: root_volume, reads: [BlockDeviceMappings]}` | A Python function, for CloudFormation in `parsers/cloudformation/hooks.py`, for a shape that no other form can express. `reads` lists every property it uses |
 
 A value that is not known stays unknown through every form, with its reason.
 
 ### Check a mapping
 
-Every type name, property path and kind of value is compared with the resource schemas AWS
-publishes, so a typing error fails a test. The names are cut out of the schemas into
+Every type name, property path and kind of value is compared with the resource schemas the
+provider publishes, so a typing error fails a test.
+
+For Azure the names are in `packages/core/tests/parsers/azure/schema_names.jsonl`, from
+[bicep-types-az](https://github.com/Azure/bicep-types-az). Add the names a new path needs, then run
+`uv run pytest packages/core/tests/parsers/azure/test_mappings.py`.
+
+For AWS the names are cut out of the schemas into
 `packages/core/tests/fixtures/cloudformation/schema_names.json`. After you add a type, make that
 file again:
 
@@ -564,4 +599,4 @@ uv run pytest packages/core/tests/parsers/cloudformation/test_mappings.py
 ```
 
 The canonical type needs a cost model or an entry in `free.yaml`. A type that has neither is listed
-in `types_without_price.txt` next to the extract. It is shown in the diagram as not priced.
+in `types_without_price.txt` next to the names. It is shown in the diagram as not priced.

@@ -80,10 +80,13 @@ class Unknown:
             a reference or a string built from references. The access map reads it to follow
             ``"${aws_s3_bucket.media.arn}/*"`` to the bucket. Two unknowns with the same
             reasons are equal whatever their text.
+        params: Parameters without a value that it depends on. Giving them one makes the value
+            known.
     """
 
     reasons: frozenset[str]
     text: str | None = field(default=None, compare=False)
+    params: frozenset[str] = field(default=frozenset(), compare=False)
 
     @staticmethod
     def of(reason: str) -> Unknown:
@@ -91,8 +94,12 @@ class Unknown:
         return Unknown(frozenset({reason}))
 
     def merge(self, other: Unknown) -> Unknown:
-        """Return an ``Unknown`` holding the reasons of both."""
-        return Unknown(self.reasons | other.reasons)
+        """Return an ``Unknown`` holding the reasons and parameters of both."""
+        return Unknown(self.reasons | other.reasons, params=self.params | other.params)
+
+    def with_text(self, text: str) -> Unknown:
+        """Return the same unknown inside a longer text."""
+        return Unknown(self.reasons, text, self.params)
 
     def reason_text(self) -> str:
         """Return the reasons sorted and joined, for display and records."""

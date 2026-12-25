@@ -16,7 +16,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from stackweight.ingest.finders import FINDERS, Tree
+from stackweight.ingest.finders import FINDERS
+from stackweight.ingest.tree import Tree
 from stackweight.models.parsed_stack import Framework
 from stackweight.yamlsafe import MAX_YAML_BYTES, YamlLoadError, load_yaml
 

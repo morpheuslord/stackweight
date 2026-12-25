@@ -247,7 +247,7 @@ class Evaluator:
         if isinstance(items, Unknown):
             # Two items of one unknown list are two different values.
             inner = (items.text or "").removeprefix("${").removesuffix("}")
-            return Unknown(items.reasons, text=f"${{{inner or 'unknown'}.{position}}}")
+            return items.with_text(f"${{{inner or 'unknown'}.{position}}}")
         if not isinstance(items, list) or not 0 <= position < len(items):
             msg = f"the list has no item {position}"
             raise _MisusedError(msg)
@@ -283,7 +283,7 @@ class Evaluator:
         first, second = self.value(yes), self.value(no)
         if first is not NO_VALUE and find_unknown(first) is None and first == second:
             return first
-        return Unknown(decided.reasons, text="${unknown}")
+        return decided.with_text("${unknown}")
 
     def _cidr(self, argument: Any) -> Any:  # noqa: ANN401
         if not isinstance(argument, list) or len(argument) < 2:
@@ -499,7 +499,7 @@ def _lookup(table: Any, keys: list[str | Unknown]) -> Any:  # noqa: ANN401
     if not found:
         return None
     if missing is not None and any(f != found[0] for f in found[1:]):
-        return Unknown(missing.reasons, text="${unknown}")
+        return missing.with_text("${unknown}")
     return found[0]
 
 

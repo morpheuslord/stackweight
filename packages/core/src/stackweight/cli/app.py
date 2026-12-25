@@ -19,7 +19,7 @@ from stackweight.version import __version__
 
 app = typer.Typer(
     name="stackweight",
-    help="Estimate cost, load and bottlenecks for Terraform and Ansible stacks.",
+    help="Estimate cost, load and bottlenecks from infrastructure code.",
     no_args_is_help=True,
     add_completion=False,
 )
@@ -53,7 +53,11 @@ def root(  # pylint: disable=unused-argument  # --version is handled by its call
         ),
     ] = False,
 ) -> None:
-    """Estimate cost, load and bottlenecks for Terraform and Ansible stacks."""
+    """Estimate cost, load and bottlenecks from infrastructure code.
+
+    Reads Terraform, Ansible, CloudFormation, SAM, CDK, Azure ARM and Bicep, one format or
+    several in one stack.
+    """
 
 
 def main() -> None:

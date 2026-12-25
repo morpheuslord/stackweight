@@ -184,7 +184,7 @@ def canonical_types() -> set[str]:
 def test_canonical_types_are_ones_the_catalog_knows() -> None:
     lines = WITHOUT_PRICE.read_text(encoding="utf-8").splitlines()
     unpriced = {line for line in lines if not line.startswith("#")}
-    assert canonical_types() - known_types() - unpriced - set(NOT_IN_TERRAFORM) == set()
+    assert canonical_types() - known_types() - set(NOT_IN_TERRAFORM) == unpriced
 
 
 NO_CLOUDFORMATION_TYPE: Final = {

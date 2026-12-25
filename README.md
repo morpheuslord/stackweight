@@ -81,6 +81,11 @@ stackweight estimate ./my-terraform --prices aws.jsonl.gz
   expanded with their events and policies; and the `cdk.out` that `cdk synth` writes, stages
   included. More than 300 AWS types map to the same resource types as Terraform. No macro and
   no app code is run.
+- **ARM and Bicep parsing.** Azure templates and Bicep files with parameters and parameter files,
+  variables, loops, conditions, every function that does not ask Azure, nested and linked
+  templates, local modules and `existing` resources. About 300 Azure types map to the same
+  resource types as Terraform. The Bicep and Azure tools are not needed and nothing is
+  downloaded.
 - **`stackweight parse`.** Parses a directory or a zip holding any of these formats, or
   several, into one `ParsedStack` file. Addresses of each format have their own prefix, so
   they never collide.

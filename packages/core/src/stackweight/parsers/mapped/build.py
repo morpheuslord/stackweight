@@ -17,7 +17,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final, Protocol
 
-from stackweight.models.graph import Edge
+from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.parsed_stack import UnknownRecord
 from stackweight.models.resource import Placement, ProviderName, Resource
 from stackweight.models.values import AttrValue, JSONValue, Origin, Source, Unknown
@@ -51,6 +51,7 @@ _SECRET: Final = re.compile(
 )
 _WORD: Final = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
 _NOT_SET: Final = "not set"
+
 
 type HookFunction = Callable[[Mapping[str, Any]], Any]
 """A mapping hook: gets the resource's properties, returns a value or ``None`` to leave out."""
@@ -93,12 +94,14 @@ class Declared:
         origin: Where it is declared.
         region: The region it is deployed to, unknown with a reason when not given.
         conditional: Whether a condition can leave it out.
-        variable_paths: Top-level properties whose value came from a parameter, with the
-            parameter's name.
-        default_paths: Top-level properties whose value is a parameter's default.
-        missing: Parameters with no value that each top-level property depends on.
-        prefix: What its address starts with after the builder's own prefix, for the
-            declarations of a nested template or another root.
+        variable_paths: Properties whose value came from a parameter, with the parameter's
+            name. A key is a top-level property or a longer path (``properties.sku.name``),
+            which then covers everything inside it.
+        default_paths: Properties, written the same way, whose value is a parameter's default.
+        prefix: What goes before the canonical type in the address, such as the modules
+            around the declaration (``module.network.``).
+        existing: Whether it only refers to a resource made elsewhere, which then takes part
+            in the graph and carries no cost.
     """
 
     key: str
@@ -109,8 +112,8 @@ class Declared:
     conditional: bool = False
     variable_paths: Mapping[str, str] = field(default_factory=dict)
     default_paths: frozenset[str] = frozenset()
-    missing: Mapping[str, Sequence[str]] = field(default_factory=dict)
     prefix: str = ""
+    existing: bool = False
 
 
 @dataclass(slots=True)
@@ -225,7 +228,7 @@ class MappedBuilder:
                 continue
             _One(self, item, *found, out, names, pending).run()
         linker = Linker(out.resources, names, {})
-        out.edges = linker.link(pending)
+        out.edges = _with_direct(linker.link(pending), pending, out.resources)
         out.resources = linker.resources
         return out
 
@@ -257,7 +260,8 @@ class _One:
         type_ = _type_of(self.spec, self.root)
         base = f"{self.prefix}{type_}.{self.item.key}"
         for address in self._addresses(base):
-            resource = self._resource(address, type_, self.item.key, self.spec.mode, self.root, "")
+            mode = "data" if self.item.existing else self.spec.mode
+            resource = self._resource(address, type_, self.item.key, mode, self.root, "")
             name = self._cloud_name()
             if name is not None:
                 self.names[address] = name
@@ -309,7 +313,9 @@ class _One:
             if value is _ABSENT or value is None:
                 continue
             if isinstance(value, Documented):
-                attributes[attribute] = AttrValue(value=value.value, source=Source.DEFAULT)
+                attributes[attribute] = AttrValue(
+                    value=value.value, source=Source.DEFAULT, origin=self.item.origin
+                )
                 continue
             attributes[attribute] = self._value(value, spec, within)
             unknown = _find_unknown(value)
@@ -377,12 +383,15 @@ class _One:
             address, child.type, parent.name, "managed", scope, within, child.attributes
         )
         attributes = dict(resource.attributes)
+        placement = parent.placement
         if child.link is not None:
             attributes[child.link] = AttrValue.unknown(
                 f"{AFTER_APPLY}{parent.address}", self.item.origin
             )
+            if child.link == "subnet_id":  # what a subnet is linked with is in that subnet
+                placement = placement.model_copy(update={"subnet_id": attributes[child.link]})
         self.out.resources[address] = resource.model_copy(
-            update={"attributes": attributes, "placement": parent.placement}
+            update={"attributes": attributes, "placement": placement}
         )
         for ref in child.references:
             self._reference(address, ref, scope)
@@ -391,6 +400,13 @@ class _One:
         found = self._read(ref.path, scope)
         values = found if isinstance(found, list) else [found]
         texts = [v for v in values if isinstance(v, str)]
+        texts.extend(
+            reason
+            for v in values
+            if isinstance(v, Unknown)
+            for reason in sorted(v.reasons)
+            if reason.startswith(AFTER_APPLY)
+        )
         if texts:
             self.pending.append(PendingReference(address, ref.attribute, ref.type, texts))
 
@@ -434,6 +450,10 @@ class _One:
 
     def _lookup(self, spec: Lookup, scope: Any) -> Any:  # noqa: ANN401
         value = self._first(spec.source, scope)
+        if value is _ABSENT and spec.default is not None:
+            return Documented(spec.default)
+        if value is _ABSENT and spec.missing is not None:
+            return Unknown.of(spec.missing)
         if value is _ABSENT or isinstance(value, Unknown):
             return value
         key = str(value).lower() if isinstance(value, bool) else str(value)
@@ -460,9 +480,10 @@ class _One:
             if isinstance(item, Unknown):
                 blocks.append(item)
                 continue
-            block = {k: _undefault(self._resolve(v, item)) for k, v in spec.attributes.items()}
+            block = {k: self._resolve(v, item) for k, v in spec.attributes.items()}
             block = {k: v for k, v in block.items() if v is not _ABSENT and v is not None}
-            if block:
+            if any(not isinstance(v, Documented) for v in block.values()):
+                block = {k: v.value if isinstance(v, Documented) else v for k, v in block.items()}
                 blocks.append(block)
         return blocks or _ABSENT
 
@@ -479,12 +500,17 @@ class _One:
             return AttrValue(
                 value=plain, source=Source.ASSUMED, reason=assumed.reason, origin=origin
             )
-        head = within or _first_path(spec).split(".", 1)[0].lstrip("^")
         source = Source.CODE
-        if isinstance(spec, Constant) or head in self.item.default_paths:
+        if isinstance(spec, Constant):
             source = Source.DEFAULT
-        elif head in self.item.variable_paths:
-            source = Source.VARIABLE
+        else:
+            path = within or _first_path(spec).lstrip("^")
+            while path and source is Source.CODE:
+                if path in self.item.default_paths:
+                    source = Source.DEFAULT
+                elif path in self.item.variable_paths:
+                    source = Source.VARIABLE
+                path = path.rpartition(".")[0]
         return AttrValue(value=plain, source=source, origin=origin)
 
     def _placement(self, spec: PlacementSpec) -> Placement:
@@ -501,15 +527,16 @@ class _One:
         return placement
 
     def _record(self, address: str, attribute: str, unknown: Unknown, path: str) -> None:
-        head = path.split(".", 1)[0].lstrip("^")
-        missing = sorted(self.item.missing.get(head, ()))
+        path = path.lstrip("^")
+        head = path.split(".", 1)[0]
+        missing = sorted(unknown.params)
         self.out.unknowns.append(
             UnknownRecord(
                 address=address,
                 attribute=attribute,
                 reason=unknown.reason_text(),
                 fillable=bool(missing),
-                variable=self.item.variable_paths.get(head),
+                variable=self.item.variable_paths.get(path, self.item.variable_paths.get(head)),
                 depends_on_vars=missing,
             )
         )
@@ -559,10 +586,6 @@ def _type_of(spec: TypeSpec, properties: Mapping[str, Any]) -> str:
     return spec.type
 
 
-def _undefault(value: Any) -> Any:  # noqa: ANN401
-    return value.value if isinstance(value, Documented) else value
-
-
 class _Rest(str):
     """The path of a property kept by :attr:`~.schema.TypeSpec.rest`."""
 
@@ -608,7 +631,7 @@ def cast_value(value: Any, kind: str) -> Any:  # noqa: ANN401
         case _:
             text = value if isinstance(value, str) else _json_text(value)
             unknown = _find_unknown(value)
-            return text if unknown is None else Unknown(unknown.reasons, text=text)
+            return text if unknown is None else unknown.with_text(text)
 
 
 def _json_text(value: Any) -> str:  # noqa: ANN401
@@ -740,6 +763,27 @@ def _find_assumed(value: Any) -> Assumed | None:  # noqa: ANN401
     if not isinstance(value, Mapping | list):
         return None
     return next((a for a in map(_find_assumed, children) if a is not None), None)
+
+
+def _with_direct(
+    edges: list[Edge], pending: Sequence[PendingReference], resources: Mapping[str, Resource]
+) -> list[Edge]:
+    """Add the references that name a resource of the template instead of a cloud name."""
+    found = {(e.source, e.target, e.attribute): e for e in edges}
+    for ref in pending:
+        for text in ref.values:
+            target = text.removeprefix(AFTER_APPLY)
+            if target != text and target in resources and target != ref.source:
+                found.setdefault(
+                    (ref.source, target, ref.attribute),
+                    Edge(
+                        source=ref.source,
+                        target=target,
+                        kind=EdgeKind.REFERENCE,
+                        attribute=ref.attribute,
+                    ),
+                )
+    return [found[k] for k in sorted(found, key=lambda k: (k[0], k[1], k[2] or ""))]
 
 
 def _strip_unknown(value: Any) -> JSONValue:  # noqa: ANN401

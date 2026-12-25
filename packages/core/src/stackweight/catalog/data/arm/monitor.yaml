@@ -1,0 +1,159 @@
+# Log Analytics, Application Insights and alerts: Azure resource types mapped to canonical (Terraform) types.
+# Paths starting with _ are facts worked out in parsers/azure/facts.py and build.py.
+format: arm
+provider: azure
+docs: https://learn.microsoft.com/en-us/azure/templates/
+common:
+  name_from: [_.name]
+  attributes:
+    name: _.name
+    resource_group_name: _.groupName
+    location: location
+    tags: tags
+  references:
+    - {path: _.group, type: azurerm_resource_group, attribute: resource_group_name}
+types:
+  Microsoft.OperationalInsights/workspaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.operationalinsights/workspaces
+    type: azurerm_log_analytics_workspace
+    attributes:
+      sku: properties.sku.name
+      retention_in_days: properties.retentionInDays
+      daily_quota_gb: properties.workspaceCapping.dailyQuotaGb
+      reservation_capacity_in_gb_per_day: properties.sku.capacityReservationLevel
+  Microsoft.OperationalInsights/workspaces/tables:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.operationalinsights/workspaces/tables
+    type: azurerm_log_analytics_workspace_table
+    attributes:
+      workspace_id: _.parent
+      plan: properties.plan
+      retention_in_days: properties.retentionInDays
+      total_retention_in_days: properties.totalRetentionInDays
+  Microsoft.OperationalInsights/clusters:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.operationalinsights/clusters
+    type: azurerm_log_analytics_cluster
+    attributes: {size_gb: sku.capacity}
+  Microsoft.OperationsManagement/solutions:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.operationsmanagement/solutions
+    type: azurerm_log_analytics_solution
+    attributes: {solution_name: plan.product, workspace_resource_id: properties.workspaceResourceId}
+  Microsoft.SecurityInsights/onboardingStates:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.securityinsights/onboardingstates
+    type: azurerm_sentinel_log_analytics_workspace_onboarding
+    attributes: {workspace_id: _.parent}
+  Microsoft.Insights/components:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/components
+    type: azurerm_application_insights
+    attributes:
+      application_type: properties.Application_Type
+      workspace_id: properties.WorkspaceResourceId
+      retention_in_days: properties.RetentionInDays
+      sampling_percentage: properties.SamplingPercentage
+  Microsoft.Insights/webtests:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/webtests
+    type: azurerm_application_insights_web_test
+    type_choice: {path: properties.Kind, values: {standard: azurerm_application_insights_standard_web_test}}
+    attributes: {frequency: properties.Frequency, geo_locations: properties.Locations.*.Id, enabled: properties.Enabled}
+  Microsoft.Insights/diagnosticSettings:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/diagnosticsettings
+    type: azurerm_monitor_diagnostic_setting
+    attributes:
+      target_resource_id: _.parent
+      log_analytics_workspace_id: properties.workspaceId
+      storage_account_id: properties.storageAccountId
+      eventhub_name: properties.eventHubName
+      eventhub_authorization_rule_id: properties.eventHubAuthorizationRuleId
+      enabled_log: {each: _.logs, object: {category: category, category_group: categoryGroup}}
+      enabled_metric: {each: _.metrics, object: {category: category}}
+  Microsoft.Insights/autoscaleSettings:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/autoscalesettings
+    type: azurerm_monitor_autoscale_setting
+    attributes:
+      target_resource_id: [properties.targetResourceUri]
+      enabled: properties.enabled
+      profile:
+        each: properties.profiles
+        object:
+          name: name
+          capacity: {object: {default: capacity.default, minimum: capacity.minimum, maximum: capacity.maximum}}
+  Microsoft.Insights/metricAlerts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/metricalerts
+    type: azurerm_monitor_metric_alert
+    attributes:
+      scopes: properties.scopes
+      severity: properties.severity
+      frequency: properties.evaluationFrequency
+      window_size: properties.windowSize
+      enabled: properties.enabled
+      criteria: {each: properties.criteria.allOf, object: {metric_name: metricName, operator: operator, threshold: threshold}}
+  Microsoft.Insights/scheduledQueryRules:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/scheduledqueryrules
+    type: azurerm_monitor_scheduled_query_rules_alert_v2
+    attributes: {scopes: properties.scopes, evaluation_frequency: properties.evaluationFrequency, window_duration: properties.windowSize, severity: properties.severity, enabled: properties.enabled}
+  Microsoft.Insights/activityLogAlerts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/activitylogalerts
+    type: azurerm_monitor_activity_log_alert
+    attributes: {scopes: properties.scopes}
+  Microsoft.Insights/actionGroups:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/actiongroups
+    type: azurerm_monitor_action_group
+    attributes:
+      short_name: properties.groupShortName
+      enabled: properties.enabled
+      email_receiver: {each: properties.emailReceivers, object: {name: name}}
+      sms_receiver: {each: properties.smsReceivers, object: {name: name}}
+  Microsoft.Insights/dataCollectionRules:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/datacollectionrules
+    type: azurerm_monitor_data_collection_rule
+    attributes: {destinations: {object: {log_analytics: {each: properties.destinations.logAnalytics, object: {name: name, workspace_resource_id: workspaceResourceId}}}}}
+  Microsoft.Insights/dataCollectionRuleAssociations:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/datacollectionruleassociations
+    type: azurerm_monitor_data_collection_rule_association
+    attributes: {target_resource_id: _.parent, data_collection_rule_id: properties.dataCollectionRuleId}
+  Microsoft.Insights/dataCollectionEndpoints:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/datacollectionendpoints
+    type: azurerm_monitor_data_collection_endpoint
+  Microsoft.Insights/workbooks:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/workbooks
+    type: azurerm_application_insights_workbook
+  Microsoft.Monitor/accounts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.monitor/accounts
+    type: azurerm_monitor_workspace
+  Microsoft.Dashboard/grafana:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.dashboard/grafana
+    type: azurerm_dashboard_grafana
+    attributes: {sku: sku.name, zone_redundancy_enabled: {from: properties.zoneRedundancy, values: {Enabled: true, Disabled: false}}}
+  Microsoft.Portal/dashboards:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.portal/dashboards
+    type: azurerm_portal_dashboard
+  Microsoft.OperationalInsights/workspaces/dataExports:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.operationalinsights/workspaces/dataexports
+    type: azurerm_log_analytics_data_export_rule
+    attributes: {workspace_resource_id: _.parent, destination_resource_id: properties.destination.resourceId, table_names: properties.tableNames}
+  Microsoft.AlertsManagement/smartDetectorAlertRules:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.alertsmanagement/smartdetectoralertrules
+    type: azurerm_monitor_smart_detector_alert_rule
+    attributes: {scope_resource_ids: properties.scope, frequency: properties.frequency}
+  Microsoft.AlertsManagement/prometheusRuleGroups:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.alertsmanagement/prometheusrulegroups
+    type: azurerm_monitor_alert_prometheus_rule_group
+    attributes: {scopes: properties.scopes, interval: properties.interval}
+free:
+  - Microsoft.OperationalInsights/workspaces/dataSources
+  - Microsoft.OperationalInsights/workspaces/savedSearches
+  - Microsoft.OperationalInsights/workspaces/linkedServices
+  - Microsoft.OperationalInsights/workspaces/linkedStorageAccounts
+  - Microsoft.OperationalInsights/workspaces/storageInsightConfigs
+  - Microsoft.OperationalInsights/queryPacks
+  - Microsoft.OperationalInsights/queryPacks/queries
+  - Microsoft.SecurityInsights/alertRules
+  - Microsoft.SecurityInsights/dataConnectors
+  - Microsoft.SecurityInsights/settings
+  - Microsoft.Insights/privateLinkScopes
+  - Microsoft.Insights/privateLinkScopes/scopedResources
+  - Microsoft.Insights/components/ProactiveDetectionConfigs
+  - Microsoft.Insights/components/CurrentBillingFeatures
+  - Microsoft.Insights/myWorkbooks
+  - Microsoft.Insights/workbooktemplates
+  - Microsoft.AlertsManagement/actionRules
+  - Microsoft.Consumption/budgets

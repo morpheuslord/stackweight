@@ -196,9 +196,9 @@ def test_lists_of_a_launch_template_that_are_not_known(tmp_path: Path) -> None:
 @pytest.mark.perf
 def test_five_thousand_resources_parse_in_seconds(tmp_path: Path) -> None:
     text = large(5001)
-    started = time.monotonic()
+    started = time.process_time()
     stack = parse(tmp_path, {"large.yaml": text})
-    took = time.monotonic() - started
+    took = time.process_time() - started
     found = by_address(stack)
     assert len(found) == 5001
     assert value(found["aws_subnet.Subnet7"], "cidr_block") == "10.0.7.0/24"

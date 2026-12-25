@@ -1,0 +1,218 @@
+# Kubernetes, container apps, instances and registries: Azure resource types mapped to canonical (Terraform) types.
+# Paths starting with _ are facts worked out in parsers/azure/facts.py and build.py.
+format: arm
+provider: azure
+docs: https://learn.microsoft.com/en-us/azure/templates/
+common:
+  name_from: [_.name]
+  attributes:
+    name: _.name
+    resource_group_name: _.groupName
+    location: location
+    tags: tags
+  references:
+    - {path: _.group, type: azurerm_resource_group, attribute: resource_group_name}
+types:
+  Microsoft.ContainerService/managedClusters:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.containerservice/managedclusters
+    type: azurerm_kubernetes_cluster
+    type_choice: {path: sku.name, values: {Automatic: azurerm_kubernetes_automatic_cluster}}
+    attributes:
+      sku_tier: _.tier
+      kubernetes_version: properties.kubernetesVersion
+      dns_prefix: properties.dnsPrefix
+      private_cluster_enabled: properties.apiServerAccessProfile.enablePrivateCluster
+      support_plan: properties.supportPlan
+      default_node_pool:
+        object:
+          name: _.pool.name
+          vm_size: _.pool.vmSize
+          node_count: {from: _.pool.count, default: 1}
+          min_count: _.pool.minCount
+          max_count: _.pool.maxCount
+          auto_scaling_enabled: _.pool.enableAutoScaling
+          os_disk_size_gb: _.pool.osDiskSizeGB
+          os_disk_type: _.pool.osDiskType
+          type: _.pool.type
+          zones: _.pool.availabilityZones
+          vnet_subnet_id: _.pool.vnetSubnetID
+          pod_subnet_id: _.pool.podSubnetID
+          max_pods: _.pool.maxPods
+      network_profile:
+        object:
+          network_plugin: properties.networkProfile.networkPlugin
+          network_policy: properties.networkProfile.networkPolicy
+          outbound_type: properties.networkProfile.outboundType
+          load_balancer_sku: properties.networkProfile.loadBalancerSku
+          service_cidr: properties.networkProfile.serviceCidr
+          dns_service_ip: properties.networkProfile.dnsServiceIP
+          pod_cidr: properties.networkProfile.podCidr
+      identity: {object: {type: identity.type, identity_ids: _.identityIds}}
+      oms_agent:
+        object:
+          log_analytics_workspace_id: properties.addonProfiles.omsagent.config.logAnalyticsWorkspaceResourceID
+      ingress_application_gateway:
+        object: {gateway_id: properties.addonProfiles.ingressApplicationGateway.config.applicationGatewayId}
+    placement:
+      zone: [_.pool.availabilityZones]
+      subnet: [_.pool.vnetSubnetID]
+  Microsoft.ContainerService/managedClusters/agentPools:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.containerservice/managedclusters/agentpools
+    type: azurerm_kubernetes_cluster_node_pool
+    attributes:
+      kubernetes_cluster_id: _.parent
+      vm_size: properties.vmSize
+      node_count: {from: _.count, default: 1}
+      min_count: properties.minCount
+      max_count: properties.maxCount
+      auto_scaling_enabled: properties.enableAutoScaling
+      mode: properties.mode
+      os_type: properties.osType
+      os_sku: properties.osSKU
+      os_disk_size_gb: properties.osDiskSizeGB
+      os_disk_type: properties.osDiskType
+      priority: properties.scaleSetPriority
+      eviction_policy: properties.scaleSetEvictionPolicy
+      spot_max_price: properties.spotMaxPrice
+      zones: properties.availabilityZones
+      vnet_subnet_id: properties.vnetSubnetID
+      pod_subnet_id: properties.podSubnetID
+      max_pods: properties.maxPods
+      node_labels: properties.nodeLabels
+      node_taints: properties.nodeTaints
+    placement:
+      zone: [properties.availabilityZones]
+      subnet: [properties.vnetSubnetID]
+  Microsoft.KubernetesConfiguration/extensions:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.kubernetesconfiguration/extensions
+    type: azurerm_kubernetes_cluster_extension
+    attributes: {cluster_id: _.parent, extension_type: properties.extensionType}
+  Microsoft.ContainerService/fleets:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.containerservice/fleets
+    type: azurerm_kubernetes_fleet_manager
+  Microsoft.ContainerRegistry/registries:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.containerregistry/registries
+    type: azurerm_container_registry
+    attributes:
+      sku: sku.name
+      admin_enabled: properties.adminUserEnabled
+      georeplications: {each: _.replicas, object: {location: location, zone_redundancy_enabled: zoneRedundancy}}
+      zone_redundancy_enabled: {from: properties.zoneRedundancy, values: {Enabled: true, Disabled: false}}
+      public_network_access_enabled: {from: properties.publicNetworkAccess, values: {Enabled: true, Disabled: false}}
+  Microsoft.ContainerRegistry/registries/agentPools:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.containerregistry/registries/agentpools
+    type: azurerm_container_registry_agent_pool
+    attributes:
+      container_registry_name: _.parentName
+      instance_count: properties.count
+      tier: properties.tier
+    references: [{path: _.parent, type: azurerm_container_registry, attribute: container_registry_name}]
+  Microsoft.ContainerInstance/containerGroups:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.containerinstance/containergroups
+    type: azurerm_container_group
+    attributes:
+      os_type: properties.osType
+      sku: properties.sku
+      priority: properties.priority
+      restart_policy: properties.restartPolicy
+      ip_address_type: properties.ipAddress.type
+      zones: zones
+      subnet_ids: properties.subnetIds.*.id
+      container:
+        each: properties.containers
+        object:
+          name: name
+          image: properties.image
+          cpu: properties.resources.requests.cpu
+          memory: properties.resources.requests.memoryInGB
+          cpu_limit: properties.resources.limits.cpu
+          memory_limit: properties.resources.limits.memoryInGB
+    placement:
+      zone: [zones]
+      subnet: [properties.subnetIds.0.id]
+  Microsoft.App/managedEnvironments:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.app/managedenvironments
+    type: azurerm_container_app_environment
+    attributes:
+      log_analytics_workspace_id: properties.appLogsConfiguration.logAnalyticsConfiguration.customerId
+      infrastructure_subnet_id: properties.vnetConfiguration.infrastructureSubnetId
+      internal_load_balancer_enabled: properties.vnetConfiguration.internal
+      zone_redundancy_enabled: properties.zoneRedundant
+      workload_profile:
+        each: properties.workloadProfiles
+        object:
+          name: name
+          workload_profile_type: workloadProfileType
+          minimum_count: minimumCount
+          maximum_count: maximumCount
+    placement: {subnet: [properties.vnetConfiguration.infrastructureSubnetId]}
+  Microsoft.App/containerApps:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.app/containerapps
+    type: azurerm_container_app
+    attributes:
+      container_app_environment_id: [properties.managedEnvironmentId, properties.environmentId]
+      revision_mode: properties.configuration.activeRevisionsMode
+      workload_profile_name: properties.workloadProfileName
+      template:
+        object:
+          min_replicas: properties.template.scale.minReplicas
+          max_replicas: properties.template.scale.maxReplicas
+          container:
+            each: properties.template.containers
+            object:
+              name: name
+              image: image
+              cpu: resources.cpu
+              memory: resources.memory
+              env:
+                each: env
+                object: {name: name, value: value, secret_name: secretRef}
+      ingress:
+        object:
+          external_enabled: properties.configuration.ingress.external
+          target_port: properties.configuration.ingress.targetPort
+          transport: properties.configuration.ingress.transport
+      identity: {object: {type: identity.type, identity_ids: _.identityIds}}
+  Microsoft.App/jobs:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.app/jobs
+    type: azurerm_container_app_job
+    attributes:
+      container_app_environment_id: properties.environmentId
+      workload_profile_name: properties.workloadProfileName
+      replica_timeout_in_seconds: properties.configuration.replicaTimeout
+      schedule_trigger_config:
+        object: {cron_expression: properties.configuration.scheduleTriggerConfig.cronExpression, parallelism: properties.configuration.scheduleTriggerConfig.parallelism}
+      template:
+        object:
+          container:
+            each: properties.template.containers
+            object: {name: name, image: image, cpu: resources.cpu, memory: resources.memory}
+  Microsoft.App/managedEnvironments/storages:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.app/managedenvironments/storages
+    type: azurerm_container_app_environment_storage
+    attributes: {container_app_environment_id: _.parent, share_name: properties.azureFile.shareName, account_name: properties.azureFile.accountName}
+  Microsoft.App/managedEnvironments/daprComponents:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.app/managedenvironments/daprcomponents
+    type: azurerm_container_app_environment_dapr_component
+    attributes: {container_app_environment_id: _.parent, component_type: properties.componentType}
+  Microsoft.RedHatOpenShift/openShiftClusters:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.redhatopenshift/openshiftclusters
+    type: azurerm_redhat_openshift_cluster
+    attributes:
+      cluster_profile: {object: {version: properties.clusterProfile.version, domain: properties.clusterProfile.domain}}
+      main_profile: {object: {vm_size: properties.masterProfile.vmSize, subnet_id: properties.masterProfile.subnetId}}
+      worker_profile: {object: {vm_size: properties.workerProfiles.0.vmSize, node_count: properties.workerProfiles.0.count, disk_size_gb: properties.workerProfiles.0.diskSizeGB, subnet_id: properties.workerProfiles.0.subnetId}}
+  Microsoft.ServiceFabric/clusters:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.servicefabric/clusters
+    type: azurerm_service_fabric_cluster
+    attributes: {reliability_level: properties.reliabilityLevel}
+free:
+  - Microsoft.ContainerRegistry/registries/replications  # read as part of the registry
+  - Microsoft.ContainerService/managedClusters/maintenanceConfigurations
+  - Microsoft.ContainerService/fleets/members
+  - Microsoft.ContainerRegistry/registries/webhooks
+  - Microsoft.ContainerRegistry/registries/scopeMaps
+  - Microsoft.ContainerRegistry/registries/tokens
+  - Microsoft.App/managedEnvironments/certificates
+  - Microsoft.App/managedEnvironments/managedCertificates
+  - Microsoft.KubernetesConfiguration/fluxConfigurations

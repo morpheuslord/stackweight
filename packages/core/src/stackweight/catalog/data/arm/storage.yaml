@@ -1,0 +1,142 @@
+# Storage accounts, NetApp Files and backup: Azure resource types mapped to canonical (Terraform) types.
+# Paths starting with _ are facts worked out in parsers/azure/facts.py and build.py.
+format: arm
+provider: azure
+docs: https://learn.microsoft.com/en-us/azure/templates/
+common:
+  name_from: [_.name]
+  attributes:
+    name: _.name
+    resource_group_name: _.groupName
+    location: location
+    tags: tags
+  references:
+    - {path: _.group, type: azurerm_resource_group, attribute: resource_group_name}
+types:
+  Microsoft.Storage/storageAccounts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.storage/storageaccounts
+    type: azurerm_storage_account
+    attributes:
+      account_tier: _.tier
+      account_replication_type: _.replication
+      account_kind: kind
+      access_tier: properties.accessTier
+      is_hns_enabled: properties.isHnsEnabled
+      sftp_enabled: properties.isSftpEnabled
+      nfsv3_enabled: properties.isNfsV3Enabled
+      large_file_share_enabled: {from: properties.largeFileSharesState, values: {Enabled: true, Disabled: false}}
+      https_traffic_only_enabled: properties.supportsHttpsTrafficOnly
+      public_network_access_enabled: {from: properties.publicNetworkAccess, values: {Enabled: true, Disabled: false}}
+      allow_nested_items_to_be_public: properties.allowBlobPublicAccess
+      network_rules:
+        object:
+          default_action: properties.networkAcls.defaultAction
+          bypass: properties.networkAcls.bypass
+          ip_rules: properties.networkAcls.ipRules.*.value
+          virtual_network_subnet_ids: properties.networkAcls.virtualNetworkRules.*.id
+  Microsoft.Storage/storageAccounts/blobServices/containers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.storage/storageaccounts/blobservices/containers
+    type: azurerm_storage_container
+    attributes:
+      storage_account_id: _.account
+      container_access_type: {from: properties.publicAccess, values: {None: private, Blob: blob, Container: container}}
+  Microsoft.Storage/storageAccounts/fileServices/shares:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.storage/storageaccounts/fileservices/shares
+    type: azurerm_storage_share
+    attributes:
+      storage_account_id: _.account
+      quota: properties.shareQuota
+      access_tier: properties.accessTier
+      enabled_protocol: properties.enabledProtocols
+  Microsoft.Storage/storageAccounts/queueServices/queues:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.storage/storageaccounts/queueservices/queues
+    type: azurerm_storage_queue
+    attributes: {storage_account_id: _.account}
+  Microsoft.Storage/storageAccounts/tableServices/tables:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.storage/storageaccounts/tableservices/tables
+    type: azurerm_storage_table
+    attributes: {storage_account_name: _.accountName}
+    references: [{path: _.account, type: azurerm_storage_account, attribute: storage_account_name}]
+  Microsoft.Storage/storageAccounts/managementPolicies:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.storage/storageaccounts/managementpolicies
+    type: azurerm_storage_management_policy
+    attributes: {storage_account_id: _.parent}
+  Microsoft.StorageSync/storageSyncServices:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.storagesync/storagesyncservices
+    type: azurerm_storage_sync
+  Microsoft.StorageSync/storageSyncServices/syncGroups:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.storagesync/storagesyncservices/syncgroups
+    type: azurerm_storage_sync_group
+    attributes: {storage_sync_id: _.parent}
+  Microsoft.NetApp/netAppAccounts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.netapp/netappaccounts
+    type: azurerm_netapp_account
+  Microsoft.NetApp/netAppAccounts/capacityPools:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.netapp/netappaccounts/capacitypools
+    type: azurerm_netapp_pool
+    attributes: {account_name: _.parentName, service_level: properties.serviceLevel, size_in_tb: _.terabytes, qos_type: properties.qosType}
+    references: [{path: _.parent, type: azurerm_netapp_account, attribute: account_name}]
+  Microsoft.NetApp/netAppAccounts/capacityPools/volumes:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.netapp/netappaccounts/capacitypools/volumes
+    type: azurerm_netapp_volume
+    attributes: {pool_name: _.parentName, service_level: properties.serviceLevel, storage_quota_in_gb: _.gigabytes, subnet_id: properties.subnetId}
+    references: [{path: _.parent, type: azurerm_netapp_pool, attribute: pool_name}]
+  Microsoft.Storage/storageAccounts/encryptionScopes:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.storage/storageaccounts/encryptionscopes
+    type: azurerm_storage_encryption_scope
+    attributes: {storage_account_id: _.parent, source: properties.source}
+  Microsoft.RecoveryServices/vaults:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.recoveryservices/vaults
+    type: azurerm_recovery_services_vault
+    attributes:
+      sku: sku.name
+      storage_mode_type: properties.redundancySettings.standardTierStorageRedundancy
+      cross_region_restore_enabled: {from: properties.redundancySettings.crossRegionRestore, values: {Enabled: true, Disabled: false}}
+  Microsoft.RecoveryServices/vaults/replicationFabrics/replicationProtectionContainers/replicationProtectedItems:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.recoveryservices/vaults/replicationfabrics/replicationprotectioncontainers/replicationprotecteditems
+    type: azurerm_site_recovery_replicated_vm
+    attributes: {recovery_replication_policy_id: properties.policyId}
+  Microsoft.RecoveryServices/vaults/backupPolicies:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.recoveryservices/vaults/backuppolicies
+    type: azurerm_backup_policy_vm
+    type_choice: {path: properties.backupManagementType, values: {AzureStorage: azurerm_backup_policy_file_share, AzureWorkload: azurerm_backup_policy_vm_workload}}
+    attributes: {recovery_vault_name: _.parentName}
+    references: [{path: _.parent, type: azurerm_recovery_services_vault, attribute: recovery_vault_name}]
+  Microsoft.RecoveryServices/vaults/backupFabrics/protectionContainers/protectedItems:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.recoveryservices/vaults/backupfabrics/protectioncontainers/protecteditems
+    type: azurerm_backup_protected_vm
+    type_choice: {path: properties.protectedItemType, values: {AzureFileShareProtectedItem: azurerm_backup_protected_file_share}}
+    attributes:
+      recovery_vault_name: _.vaultName
+      source_vm_id: [properties.sourceResourceId, properties.virtualMachineId]
+      backup_policy_id: properties.policyId
+    references: [{path: _.vault, type: azurerm_recovery_services_vault, attribute: recovery_vault_name}]
+  Microsoft.DataProtection/backupVaults:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.dataprotection/backupvaults
+    type: azurerm_data_protection_backup_vault
+    attributes: {datastore_type: properties.storageSettings.0.datastoreType, redundancy: properties.storageSettings.0.type}
+  Microsoft.ElasticSan/elasticSans:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.elasticsan/elasticsans
+    type: azurerm_elastic_san
+    attributes: {base_size_in_tib: properties.baseSizeTiB, extended_size_in_tib: properties.extendedCapacitySizeTiB, sku: {object: {name: properties.sku.name, tier: properties.sku.tier}}}
+  Microsoft.StorageCache/amlFilesystems:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.storagecache/amlfilesystems
+    type: azurerm_managed_lustre_file_system
+    attributes: {sku_name: sku.name, storage_capacity_in_tb: properties.storageCapacityTiB, subnet_id: properties.filesystemSubnet}
+free:
+  - Microsoft.Storage/storageAccounts/blobServices
+  - Microsoft.Storage/storageAccounts/fileServices
+  - Microsoft.Storage/storageAccounts/queueServices
+  - Microsoft.Storage/storageAccounts/tableServices
+  - Microsoft.Storage/storageAccounts/blobServices/containers/immutabilityPolicies
+  - Microsoft.Storage/storageAccounts/inventoryPolicies
+  - Microsoft.Storage/storageAccounts/localUsers
+  - Microsoft.Storage/storageAccounts/objectReplicationPolicies
+  - Microsoft.Storage/storageAccounts/privateEndpointConnections
+  - Microsoft.RecoveryServices/vaults/backupstorageconfig
+  - Microsoft.RecoveryServices/vaults/backupconfig
+  - Microsoft.RecoveryServices/vaults/backupFabrics
+  - Microsoft.RecoveryServices/vaults/backupFabrics/protectionContainers
+  - Microsoft.RecoveryServices/vaults/replicationPolicies
+  - Microsoft.RecoveryServices/vaults/replicationFabrics
+  - Microsoft.DataProtection/backupVaults/backupPolicies

@@ -28,8 +28,6 @@ from stackweight.parsers.cloudformation.settle import settle
 from stackweight.parsers.cloudformation.stacks import REGION, REGION_REASON, Group, Stack
 from stackweight.parsers.cloudformation.values import (
     NO_VALUE,
-    find_unknown,
-    missing_parameters,
     unknown,
 )
 from stackweight.parsers.mapped.build import Declared, Mappings
@@ -100,7 +98,6 @@ def _declare(stack: Stack, name: str) -> Declared | None:
         return None
     raw = _properties(stack, body)
     properties: dict[str, Any] = {}
-    missing: dict[str, list[str]] = {}
     variables: dict[str, str] = {}
     defaults: set[str] = set()
     for key, node in raw.items():
@@ -111,10 +108,6 @@ def _declare(stack: Stack, name: str) -> Declared | None:
         if value is NO_VALUE:
             continue
         properties[key] = value
-        gap = find_unknown(value)
-        needed = missing_parameters(gap) if gap is not None else []
-        if needed:
-            missing[key] = needed
         source, variable = stack.origin_of(node)
         if variable is not None:
             variables[key] = variable
@@ -129,7 +122,6 @@ def _declare(stack: Stack, name: str) -> Declared | None:
         conditional=stack.conditional or isinstance(stack.present(name), Unknown),
         variable_paths=variables,
         default_paths=frozenset(defaults),
-        missing=missing,
         prefix=stack.prefix,
     )
 
@@ -188,7 +180,7 @@ def _conditional(stack: Stack, name: str, decided: Unknown) -> UnknownRecord:
         attribute=None,
         reason=f"created only when condition {condition} holds: {decided.reason_text()}",
         fillable=False,
-        depends_on_vars=missing_parameters(decided),
+        depends_on_vars=sorted(decided.params),
     )
 
 

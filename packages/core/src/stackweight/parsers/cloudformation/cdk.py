@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
-from stackweight.ingest.finders import MAX_TEMPLATE_BYTES
+from stackweight.ingest.tree import MAX_TEMPLATE_BYTES
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import AttrValue, Origin, Source
 from stackweight.parsers.base import ParseOptions, RootParse

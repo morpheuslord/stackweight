@@ -25,6 +25,11 @@ resource "azurerm_mssql_server" "sql" {
   name = "sql"
   public_network_access_enabled = false
 }
+resource "azurerm_postgresql_flexible_server" "inside" {
+  name = "inside"
+  delegated_subnet_id = azurerm_subnet.s.id
+}
+resource "azurerm_postgresql_flexible_server" "outside" { name = "outside" }
 resource "azurerm_network_interface" "n" {
   name = "n"
   ip_configuration {
@@ -84,6 +89,8 @@ def test_azure_rules_and_role_assignments(tmp_path: Path) -> None:
     levels = {r.address: r.level for r in found.reach}
     assert levels["azurerm_storage_account.files"] == "addresses"
     assert levels["azurerm_mssql_server.sql"] == "network"
+    assert levels["azurerm_postgresql_flexible_server.inside"] == "network"
+    assert levels["azurerm_postgresql_flexible_server.outside"] == "internet"
     (permission,) = found.permissions
     assert permission.actions == ["Storage Blob Data Reader"]
     assert permission.targets == ["azurerm_storage_account.files"]

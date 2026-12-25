@@ -24,7 +24,7 @@ uv run stackweight --version
 | `stackweight --version` | Prints the version |
 | `stackweight schema export PATH` | Writes the `ParsedStack` JSON Schema to `PATH` |
 | `stackweight schema export-definitions PATH` | Writes the definition file JSON Schema to `PATH` |
-| `stackweight parse PATH --out FILE` | Parses a Terraform, Ansible, CloudFormation, SAM, CDK or mixed stack (a directory or a zip) into `ParsedStack` JSON |
+| `stackweight parse PATH --out FILE` | Parses a Terraform, Ansible, CloudFormation, SAM, CDK, ARM, Bicep or mixed stack (a directory or a zip) into `ParsedStack` JSON |
 | `stackweight prices fetch`, `import`, `verify` | Builds and checks price snapshot files |
 | `stackweight estimate PATH --prices FILE` | Estimates a stack's monthly cost from price snapshots |
 | `stackweight catalog validate`, `coverage` | Checks the cost catalog and reports what it covers |
@@ -32,5 +32,6 @@ uv run stackweight --version
 
 See the [command-line reference](../reference/cli.md) for every option.
 The guides for [Terraform](terraform.md), [Ansible](ansible.md),
-[CloudFormation and SAM](cloudformation.md) and [CDK](cdk.md) say how to prepare each kind of
-stack, and [Estimate monthly cost](estimate.md) covers pricing a stack.
+[CloudFormation and SAM](cloudformation.md), [CDK](cdk.md), [Azure ARM](azure-arm.md) and
+[Bicep](bicep.md) say how to prepare each kind of stack, and
+[Estimate monthly cost](estimate.md) covers pricing a stack.

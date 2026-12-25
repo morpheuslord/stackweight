@@ -1,0 +1,621 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "A hub network with a firewall, a VPN gateway and a bastion host, and one spoke network per workload."
+  },
+  "parameters": {
+    "location": {
+      "type": "string",
+      "defaultValue": "westeurope"
+    },
+    "adminPassword": {
+      "type": "securestring"
+    },
+    "sshPublicKey": {
+      "type": "string",
+      "defaultValue": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIexample admin"
+    },
+    "spokes": {
+      "type": "array",
+      "defaultValue": [
+        {
+          "name": "orders",
+          "prefix": "10.1.0.0/16",
+          "vmSize": "Standard_D2s_v5",
+          "machines": 2,
+          "diskGb": 128
+        },
+        {
+          "name": "billing",
+          "prefix": "10.2.0.0/16",
+          "vmSize": "Standard_E2s_v5",
+          "machines": 1,
+          "diskGb": 512
+        }
+      ]
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Resources/resourceGroups",
+      "apiVersion": "2024-03-01",
+      "name": "rg-hub",
+      "location": "[parameters('location')]"
+    },
+    {
+      "type": "Microsoft.Resources/resourceGroups",
+      "apiVersion": "2024-03-01",
+      "name": "[concat('rg-', parameters('spokes')[copyIndex()].name)]",
+      "location": "[parameters('location')]",
+      "copy": {
+        "name": "spokeGroups",
+        "count": "[length(parameters('spokes'))]"
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "hub",
+      "resourceGroup": "rg-hub",
+      "dependsOn": [
+        "[subscriptionResourceId('Microsoft.Resources/resourceGroups', 'rg-hub')]"
+      ],
+      "properties": {
+        "mode": "Incremental",
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {
+            "location": {
+              "type": "string"
+            }
+          },
+          "variables": {
+            "uses": [
+              "firewall",
+              "bastion",
+              "vpn"
+            ],
+            "subnets": [
+              {
+                "name": "AzureFirewallSubnet",
+                "prefix": "10.0.0.0/26"
+              },
+              {
+                "name": "AzureBastionSubnet",
+                "prefix": "10.0.1.0/26"
+              },
+              {
+                "name": "GatewaySubnet",
+                "prefix": "10.0.2.0/27"
+              }
+            ]
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Network/virtualNetworks",
+              "apiVersion": "2024-05-01",
+              "name": "vnet-hub",
+              "location": "[parameters('location')]",
+              "properties": {
+                "addressSpace": {
+                  "addressPrefixes": [
+                    "10.0.0.0/16"
+                  ]
+                },
+                "copy": [
+                  {
+                    "name": "subnets",
+                    "count": "[length(variables('subnets'))]",
+                    "input": {
+                      "name": "[variables('subnets')[copyIndex('subnets')].name]",
+                      "properties": {
+                        "addressPrefix": "[variables('subnets')[copyIndex('subnets')].prefix]"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Microsoft.Network/publicIPAddresses",
+              "apiVersion": "2024-05-01",
+              "name": "[concat('pip-', variables('uses')[copyIndex()])]",
+              "location": "[parameters('location')]",
+              "copy": {
+                "name": "addresses",
+                "count": "[length(variables('uses'))]"
+              },
+              "sku": {
+                "name": "Standard"
+              },
+              "properties": {
+                "publicIPAllocationMethod": "Static"
+              }
+            },
+            {
+              "type": "Microsoft.Network/azureFirewalls",
+              "apiVersion": "2024-05-01",
+              "name": "afw-hub",
+              "location": "[parameters('location')]",
+              "dependsOn": [
+                "addresses",
+                "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-hub')]"
+              ],
+              "properties": {
+                "sku": {
+                  "name": "AZFW_VNet",
+                  "tier": "Standard"
+                },
+                "ipConfigurations": [
+                  {
+                    "name": "primary",
+                    "properties": {
+                      "subnet": {
+                        "id": "[resourceId('Microsoft.Network/virtualNetworks/subnets', 'vnet-hub', 'AzureFirewallSubnet')]"
+                      },
+                      "publicIPAddress": {
+                        "id": "[resourceId('Microsoft.Network/publicIPAddresses', 'pip-firewall')]"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Microsoft.Network/bastionHosts",
+              "apiVersion": "2024-05-01",
+              "name": "bas-hub",
+              "location": "[parameters('location')]",
+              "sku": {
+                "name": "Standard"
+              },
+              "dependsOn": [
+                "addresses",
+                "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-hub')]"
+              ],
+              "properties": {
+                "scaleUnits": 2,
+                "ipConfigurations": [
+                  {
+                    "name": "primary",
+                    "properties": {
+                      "subnet": {
+                        "id": "[resourceId('Microsoft.Network/virtualNetworks/subnets', 'vnet-hub', 'AzureBastionSubnet')]"
+                      },
+                      "publicIPAddress": {
+                        "id": "[resourceId('Microsoft.Network/publicIPAddresses', 'pip-bastion')]"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Microsoft.Network/virtualNetworkGateways",
+              "apiVersion": "2024-05-01",
+              "name": "vgw-hub",
+              "location": "[parameters('location')]",
+              "dependsOn": [
+                "addresses",
+                "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-hub')]"
+              ],
+              "properties": {
+                "gatewayType": "Vpn",
+                "vpnType": "RouteBased",
+                "sku": {
+                  "name": "VpnGw1AZ",
+                  "tier": "VpnGw1AZ"
+                },
+                "ipConfigurations": [
+                  {
+                    "name": "primary",
+                    "properties": {
+                      "subnet": {
+                        "id": "[resourceId('Microsoft.Network/virtualNetworks/subnets', 'vnet-hub', 'GatewaySubnet')]"
+                      },
+                      "publicIPAddress": {
+                        "id": "[resourceId('Microsoft.Network/publicIPAddresses', 'pip-vpn')]"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "outputs": {
+            "networkId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.Network/virtualNetworks', 'vnet-hub')]"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "[concat('spoke-', parameters('spokes')[copyIndex()].name)]",
+      "resourceGroup": "[concat('rg-', parameters('spokes')[copyIndex()].name)]",
+      "copy": {
+        "name": "spoke",
+        "count": "[length(parameters('spokes'))]"
+      },
+      "dependsOn": [
+        "spokeGroups"
+      ],
+      "properties": {
+        "mode": "Incremental",
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "spoke": {
+            "value": "[parameters('spokes')[copyIndex()]]"
+          },
+          "hubId": {
+            "value": "[reference(resourceId(subscription().subscriptionId, 'rg-hub', 'Microsoft.Resources/deployments', 'hub')).outputs.networkId.value]"
+          },
+          "sshPublicKey": {
+            "value": "[parameters('sshPublicKey')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "spoke": {
+              "type": "object"
+            },
+            "hubId": {
+              "type": "string"
+            },
+            "sshPublicKey": {
+              "type": "string"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Network/routeTables",
+              "apiVersion": "2024-05-01",
+              "name": "[concat('rt-', parameters('spoke').name)]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "routes": [
+                  {
+                    "name": "internet-through-firewall",
+                    "properties": {
+                      "addressPrefix": "0.0.0.0/0",
+                      "nextHopType": "VirtualAppliance",
+                      "nextHopIpAddress": "10.0.0.4"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Microsoft.Network/virtualNetworks",
+              "apiVersion": "2024-05-01",
+              "name": "[concat('vnet-', parameters('spoke').name)]",
+              "location": "[parameters('location')]",
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/routeTables', concat('rt-', parameters('spoke').name))]"
+              ],
+              "properties": {
+                "addressSpace": {
+                  "addressPrefixes": [
+                    "[parameters('spoke').prefix]"
+                  ]
+                },
+                "subnets": [
+                  {
+                    "name": "snet-workload",
+                    "properties": {
+                      "addressPrefix": "[cidrSubnet(parameters('spoke').prefix, 24, 1)]",
+                      "routeTable": {
+                        "id": "[resourceId('Microsoft.Network/routeTables', concat('rt-', parameters('spoke').name))]"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Microsoft.Network/virtualNetworks/virtualNetworkPeerings",
+              "apiVersion": "2024-05-01",
+              "name": "[format('vnet-{0}/to-hub', parameters('spoke').name)]",
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/virtualNetworks', concat('vnet-', parameters('spoke').name))]"
+              ],
+              "properties": {
+                "remoteVirtualNetwork": {
+                  "id": "[parameters('hubId')]"
+                }
+              }
+            },
+            {
+              "type": "Microsoft.Network/networkInterfaces",
+              "apiVersion": "2024-05-01",
+              "name": "[concat('nic-', parameters('spoke').name, '-', copyIndex())]",
+              "location": "[parameters('location')]",
+              "copy": {
+                "name": "nics",
+                "count": "[parameters('spoke').machines]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/virtualNetworks', concat('vnet-', parameters('spoke').name))]"
+              ],
+              "properties": {
+                "ipConfigurations": [
+                  {
+                    "name": "internal",
+                    "properties": {
+                      "subnet": {
+                        "id": "[resourceId('Microsoft.Network/virtualNetworks/subnets', concat('vnet-', parameters('spoke').name), 'snet-workload')]"
+                      },
+                      "privateIPAllocationMethod": "Dynamic"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Microsoft.Compute/virtualMachines",
+              "apiVersion": "2024-07-01",
+              "name": "[concat('vm-', parameters('spoke').name, '-', copyIndex())]",
+              "location": "[parameters('location')]",
+              "zones": [
+                "[string(add(copyIndex(), 1))]"
+              ],
+              "copy": {
+                "name": "machines",
+                "count": "[parameters('spoke').machines]"
+              },
+              "dependsOn": [
+                "nics"
+              ],
+              "properties": {
+                "hardwareProfile": {
+                  "vmSize": "[parameters('spoke').vmSize]"
+                },
+                "osProfile": {
+                  "computerName": "[concat(parameters('spoke').name, copyIndex())]",
+                  "adminUsername": "azureuser",
+                  "linuxConfiguration": {
+                    "disablePasswordAuthentication": true,
+                    "ssh": {
+                      "publicKeys": [
+                        {
+                          "path": "/home/azureuser/.ssh/authorized_keys",
+                          "keyData": "[parameters('sshPublicKey')]"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "storageProfile": {
+                  "imageReference": {
+                    "publisher": "Canonical",
+                    "offer": "ubuntu-24_04-lts",
+                    "sku": "server",
+                    "version": "latest"
+                  },
+                  "osDisk": {
+                    "createOption": "FromImage",
+                    "caching": "ReadWrite",
+                    "diskSizeGB": 64,
+                    "managedDisk": {
+                      "storageAccountType": "StandardSSD_LRS"
+                    }
+                  },
+                  "dataDisks": [
+                    {
+                      "name": "[format('disk-{0}-{1}', parameters('spoke').name, copyIndex())]",
+                      "lun": 0,
+                      "createOption": "Empty",
+                      "caching": "ReadOnly",
+                      "diskSizeGB": "[parameters('spoke').diskGb]",
+                      "managedDisk": {
+                        "storageAccountType": "Premium_LRS"
+                      }
+                    }
+                  ]
+                },
+                "networkProfile": {
+                  "networkInterfaces": [
+                    {
+                      "id": "[resourceId('Microsoft.Network/networkInterfaces', concat('nic-', parameters('spoke').name, '-', copyIndex()))]"
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "outputs": {
+            "networkId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.Network/virtualNetworks', concat('vnet-', parameters('spoke').name))]"
+            },
+            "subnetId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.Network/virtualNetworks/subnets', concat('vnet-', parameters('spoke').name), 'snet-workload')]"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "[concat('peering-', parameters('spokes')[copyIndex()].name)]",
+      "resourceGroup": "rg-hub",
+      "copy": {
+        "name": "peerings",
+        "count": "[length(parameters('spokes'))]"
+      },
+      "dependsOn": [
+        "spoke"
+      ],
+      "properties": {
+        "mode": "Incremental",
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "parameters": {
+          "name": {
+            "value": "[concat('to-', parameters('spokes')[copyIndex()].name)]"
+          },
+          "remoteId": {
+            "value": "[reference(resourceId(subscription().subscriptionId, concat('rg-', parameters('spokes')[copyIndex()].name), 'Microsoft.Resources/deployments', concat('spoke-', parameters('spokes')[copyIndex()].name))).outputs.networkId.value]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {
+            "name": {
+              "type": "string"
+            },
+            "remoteId": {
+              "type": "string"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Network/virtualNetworks/virtualNetworkPeerings",
+              "apiVersion": "2024-05-01",
+              "name": "[concat('vnet-hub/', parameters('name'))]",
+              "properties": {
+                "remoteVirtualNetwork": {
+                  "id": "[parameters('remoteId')]"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "jump",
+      "resourceGroup": "rg-hub",
+      "dependsOn": [
+        "spoke"
+      ],
+      "properties": {
+        "mode": "Incremental",
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "subnetId": {
+            "value": "[reference(resourceId(subscription().subscriptionId, concat('rg-', parameters('spokes')[0].name), 'Microsoft.Resources/deployments', concat('spoke-', parameters('spokes')[0].name))).outputs.subnetId.value]"
+          },
+          "adminPassword": {
+            "value": "[parameters('adminPassword')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "subnetId": {
+              "type": "string"
+            },
+            "adminPassword": {
+              "type": "securestring"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Network/networkInterfaces",
+              "apiVersion": "2024-05-01",
+              "name": "nic-jump",
+              "location": "[parameters('location')]",
+              "properties": {
+                "ipConfigurations": [
+                  {
+                    "name": "internal",
+                    "properties": {
+                      "subnet": {
+                        "id": "[parameters('subnetId')]"
+                      },
+                      "privateIPAllocationMethod": "Dynamic"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Microsoft.Compute/virtualMachines",
+              "apiVersion": "2024-07-01",
+              "name": "vm-jump",
+              "location": "[parameters('location')]",
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/networkInterfaces', 'nic-jump')]"
+              ],
+              "properties": {
+                "hardwareProfile": {
+                  "vmSize": "Standard_B2ms"
+                },
+                "osProfile": {
+                  "computerName": "jump",
+                  "adminUsername": "azureuser",
+                  "adminPassword": "[parameters('adminPassword')]",
+                  "windowsConfiguration": {
+                    "provisionVMAgent": true
+                  }
+                },
+                "storageProfile": {
+                  "imageReference": {
+                    "publisher": "MicrosoftWindowsServer",
+                    "offer": "WindowsServer",
+                    "sku": "2022-datacenter-azure-edition",
+                    "version": "latest"
+                  },
+                  "osDisk": {
+                    "createOption": "FromImage",
+                    "caching": "ReadWrite",
+                    "diskSizeGB": 127,
+                    "managedDisk": {
+                      "storageAccountType": "StandardSSD_LRS"
+                    }
+                  }
+                },
+                "networkProfile": {
+                  "networkInterfaces": [
+                    {
+                      "id": "[resourceId('Microsoft.Network/networkInterfaces', 'nic-jump')]"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

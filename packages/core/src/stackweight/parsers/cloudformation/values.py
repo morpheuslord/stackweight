@@ -10,7 +10,6 @@ has a text.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Iterable, Mapping
 from typing import Any, Final
 
@@ -27,7 +26,6 @@ __all__ = [
     "document_text",
     "find_unknown",
     "joined",
-    "missing_parameters",
     "no_parameter",
     "pieces",
     "plain",
@@ -44,8 +42,6 @@ HIDDEN_TEXT: Final = "***"
 
 MAX_TEXT: Final = 1_000_000
 """Longest string a function may build."""
-
-_MISSING: Final = re.compile(r"parameter ([A-Za-z0-9:]+) has no value")
 
 
 class Hidden(str):
@@ -70,17 +66,13 @@ def unknown(reason: str, text: str = UNKNOWN_TEXT) -> Unknown:
 
 def no_parameter(name: str, note: str = "") -> Unknown:
     """Return the value of a parameter nobody gave; ``note`` says more, such as its choices."""
-    return unknown(f"parameter {name} has no value{note}", f"${{param.{name}}}")
+    reason = f"parameter {name} has no value{note}"
+    return Unknown(frozenset({reason}), f"${{param.{name}}}", frozenset({name}))
 
 
 def deployed(what: str, text: str) -> Unknown:
     """Return a value AWS only decides while deploying, such as the account id."""
     return unknown(f"{AFTER_APPLY}{what}", text)
-
-
-def missing_parameters(value: Unknown) -> list[str]:
-    """Return the parameters without a value that an unknown comes from."""
-    return sorted({m for reason in value.reasons for m in _MISSING.findall(reason)})
 
 
 def find_unknown(value: Any) -> Unknown | None:  # noqa: ANN401
@@ -114,7 +106,7 @@ def joined(pieces: Iterable[str | Unknown], delimiter: str = "") -> str | Unknow
     missing = first_unknown(*found)
     if len(text) > MAX_TEXT:
         return unknown(f"text longer than {MAX_TEXT} characters")
-    return text if missing is None else Unknown(missing.reasons, text=text)
+    return text if missing is None else missing.with_text(text)
 
 
 def pieces(value: Unknown, delimiter: str) -> list[str | Unknown] | None:
@@ -137,7 +129,7 @@ def pieces(value: Unknown, delimiter: str) -> list[str | Unknown] | None:
             out.append(piece)
             continue
         own = {r for r in value.reasons if f"${{{r.removeprefix(AFTER_APPLY)}." in piece}
-        out.append(Unknown(frozenset(own) or value.reasons, text=piece))
+        out.append(Unknown(frozenset(own) or value.reasons, piece, value.params))
     return out
 
 
@@ -158,4 +150,4 @@ def document_text(value: Any) -> str | Unknown:  # noqa: ANN401
     missing = find_unknown(value)
     if len(text) > MAX_TEXT:
         return unknown(f"text longer than {MAX_TEXT} characters")
-    return text if missing is None else Unknown(missing.reasons, text=text)
+    return text if missing is None else missing.with_text(text)

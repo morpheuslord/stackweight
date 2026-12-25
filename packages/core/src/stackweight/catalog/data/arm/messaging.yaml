@@ -1,0 +1,179 @@
+# Service Bus, Event Hubs, Event Grid, Relay and IoT: Azure resource types mapped to canonical (Terraform) types.
+# Paths starting with _ are facts worked out in parsers/azure/facts.py and build.py.
+format: arm
+provider: azure
+docs: https://learn.microsoft.com/en-us/azure/templates/
+common:
+  name_from: [_.name]
+  attributes:
+    name: _.name
+    resource_group_name: _.groupName
+    location: location
+    tags: tags
+  references:
+    - {path: _.group, type: azurerm_resource_group, attribute: resource_group_name}
+types:
+  Microsoft.ServiceBus/namespaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.servicebus/namespaces
+    type: azurerm_servicebus_namespace
+    attributes:
+      sku: {from: sku.name, default: Standard}
+      capacity: sku.capacity
+      premium_messaging_partitions: properties.premiumMessagingPartitions
+      minimum_tls_version: properties.minimumTlsVersion
+  Microsoft.ServiceBus/namespaces/queues:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.servicebus/namespaces/queues
+    type: azurerm_servicebus_queue
+    attributes:
+      namespace_id: _.parent
+      max_size_in_megabytes: properties.maxSizeInMegabytes
+      partitioning_enabled: properties.enablePartitioning
+      requires_session: properties.requiresSession
+      max_delivery_count: properties.maxDeliveryCount
+  Microsoft.ServiceBus/namespaces/topics:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.servicebus/namespaces/topics
+    type: azurerm_servicebus_topic
+    attributes: {namespace_id: _.parent, max_size_in_megabytes: properties.maxSizeInMegabytes, partitioning_enabled: properties.enablePartitioning}
+  Microsoft.ServiceBus/namespaces/topics/subscriptions:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.servicebus/namespaces/topics/subscriptions
+    type: azurerm_servicebus_subscription
+    attributes: {topic_id: _.parent, max_delivery_count: properties.maxDeliveryCount}
+  Microsoft.EventHub/namespaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.eventhub/namespaces
+    type: azurerm_eventhub_namespace
+    attributes:
+      sku: {from: sku.name, default: Standard}
+      capacity: {from: sku.capacity, default: 1}
+      auto_inflate_enabled: properties.isAutoInflateEnabled
+      maximum_throughput_units: properties.maximumThroughputUnits
+      dedicated_cluster_id: properties.clusterArmId
+  Microsoft.EventHub/namespaces/eventhubs:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.eventhub/namespaces/eventhubs
+    type: azurerm_eventhub
+    attributes:
+      namespace_id: _.parent
+      partition_count: properties.partitionCount
+      message_retention: _.retentionDays
+      capture_description:
+        object:
+          enabled: properties.captureDescription.enabled
+          encoding: properties.captureDescription.encoding
+          interval_in_seconds: properties.captureDescription.intervalInSeconds
+          size_limit_in_bytes: properties.captureDescription.sizeLimitInBytes
+          destination:
+            object:
+              blob_container_name: properties.captureDescription.destination.properties.blobContainer
+              storage_account_id: properties.captureDescription.destination.properties.storageAccountResourceId
+  Microsoft.EventHub/namespaces/eventhubs/consumergroups:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.eventhub/namespaces/eventhubs/consumergroups
+    type: azurerm_eventhub_consumer_group
+    attributes: {eventhub_name: _.parentName}
+    references: [{path: _.parent, type: azurerm_eventhub, attribute: eventhub_name}]
+  Microsoft.EventHub/namespaces/eventhubs/authorizationRules:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.eventhub/namespaces/eventhubs/authorizationrules
+    type: azurerm_eventhub_authorization_rule
+    attributes: {eventhub_name: _.parentName}
+    references: [{path: _.parent, type: azurerm_eventhub, attribute: eventhub_name}]
+  Microsoft.EventHub/namespaces/authorizationRules:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.eventhub/namespaces/authorizationrules
+    type: azurerm_eventhub_namespace_authorization_rule
+    attributes: {namespace_name: _.parentName}
+    references: [{path: _.parent, type: azurerm_eventhub_namespace, attribute: namespace_name}]
+  Microsoft.EventHub/clusters:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.eventhub/clusters
+    type: azurerm_eventhub_cluster
+    attributes: {sku_name: _.sku}
+  Microsoft.EventGrid/topics:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.eventgrid/topics
+    type: azurerm_eventgrid_topic
+    attributes: {input_schema: properties.inputSchema}
+  Microsoft.EventGrid/domains:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.eventgrid/domains
+    type: azurerm_eventgrid_domain
+  Microsoft.EventGrid/systemTopics:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.eventgrid/systemtopics
+    type: azurerm_eventgrid_system_topic
+    attributes: {source_resource_id: properties.source, topic_type: properties.topicType}
+  Microsoft.EventGrid/namespaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.eventgrid/namespaces
+    type: azurerm_eventgrid_namespace
+    attributes: {sku: sku.name, capacity: sku.capacity}
+  Microsoft.EventGrid/eventSubscriptions:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.eventgrid/eventsubscriptions
+    type: azurerm_eventgrid_event_subscription
+    attributes: &subscription
+      scope: _.parent
+      included_event_types: properties.filter.includedEventTypes
+      azure_function_endpoint: {object: {function_id: _.functionTarget}}
+      service_bus_queue_endpoint_id: _.queueTarget
+      service_bus_topic_endpoint_id: _.topicTarget
+      eventhub_endpoint_id: _.hubTarget
+      storage_queue_endpoint: {object: {storage_account_id: _.storageTarget, queue_name: properties.destination.properties.queueName}}
+      webhook_endpoint: {object: {url: properties.destination.properties.endpointUrl}}
+  Microsoft.EventGrid/systemTopics/eventSubscriptions:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.eventgrid/systemtopics/eventsubscriptions
+    type: azurerm_eventgrid_system_topic_event_subscription
+    attributes:
+      system_topic: _.parentName
+      included_event_types: properties.filter.includedEventTypes
+      azure_function_endpoint: {object: {function_id: _.functionTarget}}
+      service_bus_queue_endpoint_id: _.queueTarget
+      service_bus_topic_endpoint_id: _.topicTarget
+      eventhub_endpoint_id: _.hubTarget
+      storage_queue_endpoint: {object: {storage_account_id: _.storageTarget, queue_name: properties.destination.properties.queueName}}
+      webhook_endpoint: {object: {url: properties.destination.properties.endpointUrl}}
+    references: [{path: _.parent, type: azurerm_eventgrid_system_topic, attribute: system_topic}]
+  Microsoft.Relay/namespaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.relay/namespaces
+    type: azurerm_relay_namespace
+    attributes: {sku_name: {from: sku.name, default: Standard}}
+  Microsoft.Relay/namespaces/hybridConnections:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.relay/namespaces/hybridconnections
+    type: azurerm_relay_hybrid_connection
+    attributes: {relay_namespace_name: _.parentName}
+    references: [{path: _.parent, type: azurerm_relay_namespace, attribute: relay_namespace_name}]
+  Microsoft.NotificationHubs/namespaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.notificationhubs/namespaces
+    type: azurerm_notification_hub_namespace
+    attributes: {sku_name: sku.name, namespace_type: properties.namespaceType}
+  Microsoft.NotificationHubs/namespaces/notificationHubs:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.notificationhubs/namespaces/notificationhubs
+    type: azurerm_notification_hub
+    attributes: {namespace_name: _.parentName}
+    references: [{path: _.parent, type: azurerm_notification_hub_namespace, attribute: namespace_name}]
+  Microsoft.Devices/IotHubs:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.devices/iothubs
+    type: azurerm_iothub
+    attributes:
+      sku: {object: {name: sku.name, capacity: sku.capacity}}
+  Microsoft.Devices/provisioningServices:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.devices/provisioningservices
+    type: azurerm_iothub_dps
+    attributes: {sku: {object: {name: sku.name, capacity: sku.capacity}}}
+  Microsoft.DigitalTwins/digitalTwinsInstances:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.digitaltwins/digitaltwinsinstances
+    type: azurerm_digital_twins_instance
+  Microsoft.Communication/communicationServices:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.communication/communicationservices
+    type: azurerm_communication_service
+    attributes: {data_location: properties.dataLocation}
+  Microsoft.Communication/emailServices:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.communication/emailservices
+    type: azurerm_email_communication_service
+    attributes: {data_location: properties.dataLocation}
+free:
+  - Microsoft.ServiceBus/namespaces/authorizationRules
+  - Microsoft.ServiceBus/namespaces/queues/authorizationRules
+  - Microsoft.ServiceBus/namespaces/topics/authorizationRules
+  - Microsoft.ServiceBus/namespaces/topics/subscriptions/rules
+  - Microsoft.ServiceBus/namespaces/networkRuleSets
+  - Microsoft.ServiceBus/namespaces/disasterRecoveryConfigs
+  - Microsoft.EventHub/namespaces/networkRuleSets
+  - Microsoft.EventHub/namespaces/disasterRecoveryConfigs
+  - Microsoft.EventHub/namespaces/schemagroups
+  - Microsoft.EventGrid/domains/topics
+  - Microsoft.Relay/namespaces/authorizationRules
+  - Microsoft.Relay/namespaces/hybridConnections/authorizationRules
+  - Microsoft.Relay/namespaces/wcfRelays
+  - Microsoft.Devices/IotHubs/eventhubEndpoints/ConsumerGroups
+  - Microsoft.Communication/emailServices/domains

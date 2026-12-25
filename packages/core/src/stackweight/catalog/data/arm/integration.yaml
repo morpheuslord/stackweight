@@ -1,0 +1,102 @@
+# Logic Apps, Automation, desktops and other services: Azure resource types mapped to canonical (Terraform) types.
+# Paths starting with _ are facts worked out in parsers/azure/facts.py and build.py.
+format: arm
+provider: azure
+docs: https://learn.microsoft.com/en-us/azure/templates/
+common:
+  name_from: [_.name]
+  attributes:
+    name: _.name
+    resource_group_name: _.groupName
+    location: location
+    tags: tags
+  references:
+    - {path: _.group, type: azurerm_resource_group, attribute: resource_group_name}
+types:
+  Microsoft.Logic/workflows:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.logic/workflows
+    type: azurerm_logic_app_workflow
+    attributes: {enabled: {from: properties.state, values: {Enabled: true, Disabled: false}}, logic_app_integration_account_id: properties.integrationAccount.id, integration_service_environment_id: properties.integrationServiceEnvironment.id}
+  Microsoft.Logic/integrationAccounts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.logic/integrationaccounts
+    type: azurerm_logic_app_integration_account
+    attributes: {sku_name: sku.name}
+  Microsoft.Automation/automationAccounts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.automation/automationaccounts
+    type: azurerm_automation_account
+    attributes: {sku_name: properties.sku.name}
+  Microsoft.Automation/automationAccounts/runbooks:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.automation/automationaccounts/runbooks
+    type: azurerm_automation_runbook
+    attributes: {automation_account_name: _.parentName, runbook_type: properties.runbookType}
+    references: [{path: _.parent, type: azurerm_automation_account, attribute: automation_account_name}]
+  Microsoft.DevCenter/devcenters:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.devcenter/devcenters
+    type: azurerm_dev_center
+  Microsoft.DevCenter/projects:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.devcenter/projects
+    type: azurerm_dev_center_project
+    attributes: {dev_center_id: properties.devCenterId}
+  Microsoft.DevTestLab/labs:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.devtestlab/labs
+    type: azurerm_dev_test_lab
+  Microsoft.LoadTestService/loadTests:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.loadtestservice/loadtests
+    type: azurerm_load_test
+  Microsoft.Maps/accounts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.maps/accounts
+    type: azurerm_maps_account
+    attributes: {sku_name: sku.name}
+  Microsoft.HealthcareApis/workspaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.healthcareapis/workspaces
+    type: azurerm_healthcare_workspace
+  Microsoft.HealthcareApis/workspaces/fhirservices:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.healthcareapis/workspaces/fhirservices
+    type: azurerm_healthcare_fhir_service
+    attributes: {workspace_id: _.parent, kind: kind}
+  Microsoft.HealthcareApis/services:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.healthcareapis/services
+    type: azurerm_healthcare_service
+    attributes: {kind: kind, cosmosdb_throughput: properties.cosmosDbConfiguration.offerThroughput}
+  Microsoft.DesktopVirtualization/hostPools:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.desktopvirtualization/hostpools
+    type: azurerm_virtual_desktop_host_pool
+    attributes: {type: properties.hostPoolType, load_balancer_type: properties.loadBalancerType, maximum_sessions_allowed: properties.maxSessionLimit}
+  Microsoft.DesktopVirtualization/workspaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.desktopvirtualization/workspaces
+    type: azurerm_virtual_desktop_workspace
+  Microsoft.DesktopVirtualization/applicationGroups:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.desktopvirtualization/applicationgroups
+    type: azurerm_virtual_desktop_application_group
+    attributes: {type: properties.applicationGroupType, host_pool_id: properties.hostPoolArmPath}
+  Microsoft.DesktopVirtualization/scalingPlans:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.desktopvirtualization/scalingplans
+    type: azurerm_virtual_desktop_scaling_plan
+  Microsoft.AAD/domainServices:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.aad/domainservices
+    type: azurerm_active_directory_domain_service
+    attributes: {sku: properties.sku, domain_name: properties.domainName}
+free:
+  - Microsoft.Logic/workflows/triggers
+  - Microsoft.Logic/integrationAccounts/partners
+  - Microsoft.Logic/integrationAccounts/agreements
+  - Microsoft.Logic/integrationAccounts/schemas
+  - Microsoft.Logic/integrationAccounts/maps
+  - Microsoft.Logic/integrationAccounts/certificates
+  - Microsoft.Automation/automationAccounts/modules
+  - Microsoft.Automation/automationAccounts/variables
+  - Microsoft.Automation/automationAccounts/schedules
+  - Microsoft.Automation/automationAccounts/jobSchedules
+  - Microsoft.Automation/automationAccounts/credentials
+  - Microsoft.Automation/automationAccounts/certificates
+  - Microsoft.Automation/automationAccounts/connections
+  - Microsoft.Automation/automationAccounts/compilationjobs
+  - Microsoft.Automation/automationAccounts/configurations
+  - Microsoft.Automation/automationAccounts/webhooks
+  - Microsoft.Automation/automationAccounts/softwareUpdateConfigurations
+  - Microsoft.DevCenter/devcenters/catalogs
+  - Microsoft.DevCenter/devcenters/environmentTypes
+  - Microsoft.DevCenter/projects/environmentTypes
+  - Microsoft.DevTestLab/labs/virtualNetworks
+  - Microsoft.DevTestLab/labs/policySets/policies
+  - Microsoft.DevTestLab/labs/schedules

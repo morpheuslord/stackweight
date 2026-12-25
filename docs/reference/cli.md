@@ -98,8 +98,10 @@ one format or several, and the format of each part is found from the files:
 | Ansible | Playbooks | [Ansible](../getting-started/ansible.md) |
 | CloudFormation and SAM | YAML or JSON files with `AWSTemplateFormatVersion` or resources of an AWS type | [CloudFormation](../getting-started/cloudformation.md) |
 | AWS CDK | `cdk.json`, or a `cdk.out` folder | [CDK](../getting-started/cdk.md) |
+| Azure ARM | JSON files whose `$schema` is a deployment template's | [ARM templates](../getting-started/azure-arm.md) |
+| Bicep | `.bicep` files that deploy something and that no other file uses | [Bicep](../getting-started/bicep.md) |
 
-Nothing in the stack is run. Terraform and CloudFormation are evaluated by Stackweight's own
+Nothing in the stack is run. Terraform, CloudFormation, ARM and Bicep are evaluated by Stackweight's own
 evaluators, Ansible templates by a sandboxed Jinja environment with no lookups, and a CDK app is
 read from the `cdk.out` that `cdk synth` wrote.
 
@@ -107,8 +109,8 @@ read from the `cdk.out` that `cdk synth` wrote.
 |---|---|---|
 | `PATH` | yes | A stack directory or a `.zip` archive. A zip is checked and extracted into a temporary directory that is removed afterwards |
 | `--out FILE` | yes | File to write the JSON to. Its directory must exist; an existing file is replaced |
-| `--var-file F` | no | Terraform variable file (`.tfvars`, `.tfvars.json`), or a parameter file for CloudFormation, SAM and CDK (`.json`, `.yaml`, `samconfig.toml`). A path that exists from the current directory is used as given; otherwise it is looked up from each root inside the stack and must stay inside it. Repeat for several files, applied in order |
-| `--var KEY=VALUE` | no | Terraform variable or template parameter that wins over every file. `AWS::Region`, `AWS::AccountId` and `AWS::StackName` can be given too. In a stack of several formats, each takes the names it knows. A value starting with `[` or `{` is read as JSON; anything else is a string |
+| `--var-file F` | no | Terraform variable file (`.tfvars`, `.tfvars.json`), or a parameter file for CloudFormation, SAM and CDK (`.json`, `.yaml`, `samconfig.toml`) or for ARM and Bicep (`.json`, `.bicepparam`). A path that exists from the current directory is used as given; otherwise it is looked up from each root inside the stack and must stay inside it. Repeat for several files, applied in order |
+| `--var KEY=VALUE` | no | Terraform variable or template parameter that wins over every file. `AWS::Region`, `AWS::AccountId` and `AWS::StackName` can be given too, and for ARM and Bicep `location`, which also sets where the resource group is. In a stack of several formats, each takes the names it knows. A value starting with `[` or `{` is read as JSON; anything else is a string |
 | `--workspace W` | no | Value of `terraform.workspace`; default `default` |
 | `--extra-var KEY=VALUE` | no | Ansible extra var that wins over every other Ansible variable. Values are read the same way as `--var` |
 
@@ -128,7 +130,11 @@ more than one, and `frameworks` lists them all. Addresses never collide:
   colon follow the prefix (`cloudformation.app.yaml:aws_instance.Web`);
 - CDK addresses start with `cdk.` and hold the construct's path
   (`cdk.aws_instance.ShopApp/Api/Server0`); with several apps the app's path and a colon
-  follow the prefix.
+  follow the prefix;
+- ARM and Bicep addresses start with `arm.` and `bicep.`, then name the modules, the type and
+  the resource: `arm.azurerm_linux_virtual_machine.vm-web-0`,
+  `bicep.module.web[0].azurerm_public_ip.address`. With several templates the file's path and a
+  colon follow the prefix (`bicep.envs/prod/main.bicep:azurerm_virtual_network.vnet`).
 
 Problems inside the stack do not stop the parse. Syntax errors, unreadable or
 vault-encrypted files, unmapped cloud modules and types, and skipped archive entries become

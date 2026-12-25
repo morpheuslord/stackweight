@@ -1,0 +1,50 @@
+"""The files of a stack as the finders see them."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Iterator
+from pathlib import Path
+from typing import Final
+
+__all__ = ["MAX_TEMPLATE_BYTES", "Tree"]
+
+MAX_TEMPLATE_BYTES: Final = 5 * 1024 * 1024
+"""Largest template a finder reads."""
+
+
+class Tree:
+    """The regular files of a stack, with a size limit on what is read and claims on files."""
+
+    def __init__(self, base: Path) -> None:
+        """Start an empty tree rooted at ``base``."""
+        self.base = base
+        self._files: list[Path] = []
+        self._claimed: set[Path] = set()
+        self._texts: dict[Path, str | None] = {}
+
+    def add(self, directory: Path, files: Iterable[Path]) -> None:
+        """Add the regular files of ``directory``, given as absolute paths."""
+        self._files.extend(f.relative_to(self.base) for f in files)
+
+    def files(self, *suffixes: str) -> Iterator[Path]:
+        """Yield unclaimed files, relative to the base, whose name ends with a suffix."""
+        for path in self._files:
+            if path not in self._claimed and (not suffixes or path.name.endswith(suffixes)):
+                yield path
+
+    def claim(self, paths: Iterable[Path]) -> None:
+        """Keep later finders away from ``paths``."""
+        self._claimed.update(paths)
+
+    def text(self, path: Path) -> str | None:
+        """Return a file's text, or ``None`` when it is too large or not UTF-8."""
+        if path not in self._texts:
+            full = self.base / path
+            text: str | None = None
+            if full.stat().st_size <= MAX_TEMPLATE_BYTES:
+                try:
+                    text = full.read_text(encoding="utf-8-sig")
+                except UnicodeDecodeError:
+                    text = None
+            self._texts[path] = text
+        return self._texts[path]

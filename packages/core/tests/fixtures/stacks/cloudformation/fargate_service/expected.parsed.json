@@ -949,7 +949,10 @@
      "value": "${cloudformation.aws_ecs_cluster.Cluster.id}"
     },
     "desired_count": {
-     "origin": null,
+     "origin": {
+      "file": "service.json",
+      "line": 285
+     },
      "reason": null,
      "source": "default",
      "value": 1

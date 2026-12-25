@@ -37,7 +37,11 @@ checklist for a change.
 5. When a shape of the type has no public price, add a `gaps` entry that says what the person can
    do, instead of leaving it out.
 6. Add a worked example, see below.
-7. Run the checks below.
+7. Map the type of each template format to it, with the address of its page: CloudFormation in
+   `data/cloudformation/`, ARM and Bicep in `data/arm/`
+   ([format](../reference/catalog.md#mapping-files)). Tests compare every property name with the
+   published schemas; see [Check a mapping](../reference/catalog.md#check-a-mapping).
+8. Run the checks below.
 
 ## Adding a worked example
 
@@ -75,6 +79,7 @@ as an alternative next to the total.
 ```bash
 uv run stackweight catalog validate
 uv run pytest packages/core/tests/catalog packages/core/tests/realism
+uv run pytest packages/core/tests/parsers -k test_mappings
 uv run stackweight catalog coverage --out docs/catalog/coverage.md
 ```
 

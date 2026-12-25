@@ -1,0 +1,79 @@
+# Cognitive Services, Search and Machine Learning: Azure resource types mapped to canonical (Terraform) types.
+# Paths starting with _ are facts worked out in parsers/azure/facts.py and build.py.
+format: arm
+provider: azure
+docs: https://learn.microsoft.com/en-us/azure/templates/
+common:
+  name_from: [_.name]
+  attributes:
+    name: _.name
+    resource_group_name: _.groupName
+    location: location
+    tags: tags
+  references:
+    - {path: _.group, type: azurerm_resource_group, attribute: resource_group_name}
+types:
+  Microsoft.CognitiveServices/accounts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cognitiveservices/accounts
+    type: azurerm_cognitive_account
+    attributes:
+      kind: kind
+      sku_name: sku.name
+      custom_subdomain_name: properties.customSubDomainName
+      public_network_access_enabled: {from: properties.publicNetworkAccess, values: {Enabled: true, Disabled: false}}
+  Microsoft.CognitiveServices/accounts/deployments:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cognitiveservices/accounts/deployments
+    type: azurerm_cognitive_deployment
+    attributes:
+      cognitive_account_id: _.parent
+      model: {object: {format: properties.model.format, name: properties.model.name, version: properties.model.version}}
+      sku: {object: {name: [sku.name, properties.scaleSettings.scaleType], capacity: [sku.capacity, properties.scaleSettings.capacity]}}
+  Microsoft.CognitiveServices/accounts/projects:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cognitiveservices/accounts/projects
+    type: azurerm_cognitive_account_project
+    attributes: {cognitive_account_id: _.parent}
+  Microsoft.Search/searchServices:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.search/searchservices
+    type: azurerm_search_service
+    attributes:
+      sku: sku.name
+      replica_count: {from: properties.replicaCount, default: 1}
+      partition_count: {from: properties.partitionCount, default: 1}
+      hosting_mode: properties.hostingMode
+      semantic_search_sku: properties.semanticSearch
+  Microsoft.MachineLearningServices/workspaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.machinelearningservices/workspaces
+    type: azurerm_machine_learning_workspace
+    attributes:
+      kind: kind
+      sku_name: sku.name
+      storage_account_id: properties.storageAccount
+      key_vault_id: properties.keyVault
+      application_insights_id: properties.applicationInsights
+      container_registry_id: properties.containerRegistry
+  Microsoft.MachineLearningServices/workspaces/computes:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.machinelearningservices/workspaces/computes
+    type: azurerm_machine_learning_compute_cluster
+    type_choice: {path: properties.computeType, values: {ComputeInstance: azurerm_machine_learning_compute_instance, AKS: azurerm_machine_learning_inference_cluster}}
+    attributes:
+      machine_learning_workspace_id: _.parent
+      vm_size: properties.properties.vmSize
+      virtual_machine_size: _.instanceSize
+      vm_priority: properties.properties.vmPriority
+      scale_settings:
+        object: {min_node_count: properties.properties.scaleSettings.minNodeCount, max_node_count: properties.properties.scaleSettings.maxNodeCount, scale_down_nodes_after_idle_duration: properties.properties.scaleSettings.nodeIdleTimeBeforeScaleDown}
+  Microsoft.BotService/botServices:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.botservice/botservices
+    type: azurerm_bot_service_azure_bot
+    attributes: {sku: sku.name, endpoint: properties.endpoint}
+free:
+  - Microsoft.CognitiveServices/accounts/raiPolicies
+  - Microsoft.CognitiveServices/accounts/connections
+  - Microsoft.CognitiveServices/accounts/projects/connections
+  - Microsoft.CognitiveServices/accounts/capabilityHosts
+  - Microsoft.CognitiveServices/accounts/projects/capabilityHosts
+  - Microsoft.MachineLearningServices/workspaces/connections
+  - Microsoft.MachineLearningServices/workspaces/datastores
+  - Microsoft.MachineLearningServices/workspaces/datasets
+  - Microsoft.Search/searchServices/sharedPrivateLinkResources
+  - Microsoft.BotService/botServices/channels

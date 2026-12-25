@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import functools
 import importlib
+import re
 from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -46,7 +47,9 @@ from stackweight.models.parsed_stack import (
     UnknownRecord,
 )
 from stackweight.models.resource import Resource
+from stackweight.models.values import AttrValue, JSONValue
 from stackweight.parsers.ansible.parser import AnsibleParser
+from stackweight.parsers.ansible.templating import AFTER_APPLY
 from stackweight.parsers.base import GroupParser, ParseOptions, RootParse, RootParser
 from stackweight.parsers.errors import StackNotFound
 from stackweight.parsers.terraform.parser import TerraformParser
@@ -58,6 +61,8 @@ ANSIBLE_PREFIX = "ansible."
 FRAMEWORK_PARSERS: Final[Mapping[Framework, str]] = {
     "cloudformation": "stackweight.parsers.cloudformation.parser:CloudFormationParser",
     "cdk": "stackweight.parsers.cloudformation.cdk:CdkParser",
+    "arm": "stackweight.parsers.azure.parser:ArmParser",
+    "bicep": "stackweight.parsers.azure.parser:BicepParser",
 }
 """Where the parser class of each framework besides Terraform and Ansible is, as
 ``module:Class``. A module is imported when a stack first needs it."""
@@ -72,6 +77,8 @@ FRAMEWORK_LABELS: Final[Mapping[Framework, str]] = {
     "kubernetes": "Kubernetes",
 }
 """The name people see for each framework."""
+
+_REFERENCE: Final = re.compile(r"\$\{([^{}]+)\}")
 
 _SKIP_MESSAGES = {
     "symlink": "link not extracted",
@@ -165,8 +172,7 @@ class StackParser:
             if framework not in ("terraform", "ansible"):
                 own = _framework_options(base, roots, options, allow_external_var_files, warnings)
                 parts.extend(self._framework_parts(framework, base, roots, own))
-        if len(inventory.roots) > 1:
-            parts = [_without_unused(part) for part in parts]
+        parts = _really_unused(parts, several_formats=len(inventory.roots) > 1)
         return _merge(inventory, parts, warnings, created_at)
 
     def _ansible_parts(
@@ -293,10 +299,29 @@ def _terraform_options(
     return options.model_copy(update={"var_files": kept})
 
 
-def _without_unused(part: RootParse) -> RootParse:
-    """Drop the warnings about unused values: another framework of the stack may use them."""
-    kept = [w for w in part.stack.warnings if w.code != "unknown_parameter"]
-    return RootParse(part.stack.model_copy(update={"warnings": kept}), part.files_parsed)
+def _really_unused(parts: list[RootParse], *, several_formats: bool) -> list[RootParse]:
+    """Keep the warning about a value for no parameter only when no root of the stack has one.
+
+    With several formats it is left out: the value may be a variable of Terraform or Ansible,
+    which do not say which names they know.
+    """
+
+    def unused(part: RootParse) -> set[str]:
+        return {w.message for w in part.stack.warnings if w.code == "unknown_parameter"}
+
+    everywhere = set.intersection(*map(unused, parts)) if parts and not several_formats else set()
+    out = []
+    for part in parts:
+        if unused(part) - everywhere:
+            kept = [
+                w
+                for w in part.stack.warnings
+                if w.code != "unknown_parameter" or w.message in everywhere
+            ]
+            stack = part.stack.model_copy(update={"warnings": kept})
+            part = RootParse(stack, part.files_parsed)
+        out.append(part)
+    return out
 
 
 def _framework_options(
@@ -350,15 +375,13 @@ def _infixer(infix: str) -> Callable[[str], str]:
 
 
 def _rename(stack: ParsedStack, rename: Callable[[str], str]) -> ParsedStack:
-    resources = [
-        r.model_copy(
-            update={
-                "address": rename(r.address),
-                "derived_from": rename(r.derived_from) if r.derived_from else None,
-            }
-        )
-        for r in stack.resources
-    ]
+    """Give every address of a root its place in the merged stack, wherever it is written.
+
+    Placement names networks and subnets by address, and a value that refers to another
+    resource holds its address in ``${...}`` and in its reason.
+    """
+    names = {r.address: rename(r.address) for r in stack.resources}
+    resources = [_renamed_resource(r, names, rename) for r in stack.resources]
     edges = [
         Edge(source=rename(e.source), target=rename(e.target), kind=e.kind, attribute=e.attribute)
         for e in stack.edges
@@ -368,6 +391,65 @@ def _rename(stack: ParsedStack, rename: Callable[[str], str]) -> ParsedStack:
         for u in stack.unknowns
     ]
     return stack.model_copy(update={"resources": resources, "edges": edges, "unknowns": unknowns})
+
+
+def _renamed_resource(
+    resource: Resource, names: Mapping[str, str], rename: Callable[[str], str]
+) -> Resource:
+    attributes = {
+        k: _renamed_value(v, names) if v.is_unknown else v for k, v in resource.attributes.items()
+    }
+    placement = resource.placement
+    places = {
+        key: _renamed_place(getattr(placement, key), names) for key in ("network_id", "subnet_id")
+    }
+    return resource.model_copy(
+        update={
+            "address": rename(resource.address),
+            "derived_from": rename(resource.derived_from) if resource.derived_from else None,
+            "attributes": attributes,
+            "placement": placement.model_copy(update=places),
+        }
+    )
+
+
+def _renamed_place(value: AttrValue, names: Mapping[str, str]) -> AttrValue:
+    if value.is_unknown:
+        return _renamed_value(value, names)
+    found = value.value
+    if isinstance(found, str) and found in names:
+        return value.model_copy(update={"value": names[found]})
+    if isinstance(found, list) and any(isinstance(v, str) and v in names for v in found):
+        renamed = [names.get(v, v) if isinstance(v, str) else v for v in found]
+        return value.model_copy(update={"value": renamed})
+    return value
+
+
+def _renamed_value(value: AttrValue, names: Mapping[str, str]) -> AttrValue:
+    """Rename the addresses in an unknown value and its reason."""
+    reason = value.reason
+    if reason is not None and AFTER_APPLY in reason:
+        parts = [p.removeprefix(AFTER_APPLY) for p in reason.split("; ")]
+        reason = "; ".join(
+            f"{AFTER_APPLY}{names[p]}" if p in names else original
+            for p, original in zip(parts, reason.split("; "), strict=True)
+        )
+    return value.model_copy(update={"value": _renamed_text(value.value, names), "reason": reason})
+
+
+def _renamed_text(value: JSONValue, names: Mapping[str, str]) -> JSONValue:
+    if isinstance(value, str) and "${" in value:
+        return _REFERENCE.sub(lambda m: _renamed_reference(m, names), value)
+    if isinstance(value, list):
+        return [_renamed_text(v, names) for v in value]
+    if isinstance(value, dict):
+        return {k: _renamed_text(v, names) for k, v in value.items()}
+    return value
+
+
+def _renamed_reference(match: re.Match[str], names: Mapping[str, str]) -> str:
+    address, dot, attribute = match[1].rpartition(".")
+    return f"${{{names[address]}{dot}{attribute}}}" if address in names else match[0]
 
 
 def _merge(

@@ -11,10 +11,9 @@ import json
 import re
 from collections.abc import Iterable, Iterator
 from pathlib import Path
-from typing import TYPE_CHECKING, Final
+from typing import Final
 
-if TYPE_CHECKING:
-    from stackweight.ingest.finders import Tree
+from stackweight.ingest.tree import Tree
 
 __all__ = ["cdk_roots", "is_template", "template_roots"]
 

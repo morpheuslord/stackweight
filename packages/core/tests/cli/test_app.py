@@ -13,4 +13,4 @@ def test_version_flag() -> None:
 def test_parse_help_exists() -> None:
     r = CliRunner().invoke(app, ["parse", "--help"])
     assert r.exit_code == 0
-    assert "Parse a Terraform or Ansible stack" in r.stdout
+    assert "Parse a stack" in r.stdout

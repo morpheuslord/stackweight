@@ -256,6 +256,10 @@ def _database_rules(reader: GraphReader, resource: Resource) -> list[AccessOrigi
 def _azure_service(reader: GraphReader, resource: Resource) -> tuple[list[AccessOrigin], bool]:
     if reader.known(resource, _AZURE_PUBLIC_FLAG) is False:
         return [AccessOrigin(kind="network", name="private endpoints", via=resource.address)], False
+    if "delegated_subnet_id" in resource.attributes:
+        # A database server that is put into a subnet has no public endpoint:
+        # https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/concepts-networking-private
+        return [AccessOrigin(kind="network", name="its network", via=resource.address)], False
     rules = blocks(reader.tree(resource, "network_rules"))
     if rules and str(rules[0].get("default_action")).lower() == "deny":
         return address_origins(

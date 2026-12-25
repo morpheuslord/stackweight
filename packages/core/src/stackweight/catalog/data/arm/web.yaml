@@ -1,0 +1,212 @@
+# App Service, Functions, API Management, SignalR and App Configuration: Azure resource types mapped to canonical (Terraform) types.
+# Paths starting with _ are facts worked out in parsers/azure/facts.py and build.py.
+format: arm
+provider: azure
+docs: https://learn.microsoft.com/en-us/azure/templates/
+common:
+  name_from: [_.name]
+  attributes:
+    name: _.name
+    resource_group_name: _.groupName
+    location: location
+    tags: tags
+  references:
+    - {path: _.group, type: azurerm_resource_group, attribute: resource_group_name}
+types:
+  Microsoft.Web/serverfarms:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.web/serverfarms
+    type: azurerm_service_plan
+    attributes:
+      os_type: _.os
+      sku_name: _.sku
+      worker_count: _.workers
+      app_service_environment_id: properties.hostingEnvironmentProfile.id
+      maximum_elastic_worker_count: properties.maximumElasticWorkerCount
+      per_site_scaling_enabled: properties.perSiteScaling
+      zone_balancing_enabled: properties.zoneRedundant
+  Microsoft.Web/sites:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.web/sites
+    type: azurerm_windows_web_app
+    type_choice:
+      path: _.role
+      values:
+        linux-web: azurerm_linux_web_app
+        windows-web: azurerm_windows_web_app
+        linux-function: azurerm_linux_function_app
+        windows-function: azurerm_windows_function_app
+        flex: azurerm_function_app_flex_consumption
+        logic: azurerm_logic_app_standard
+    attributes: &site
+      service_plan_id: _.plan
+      app_service_plan_id: _.logicPlan
+      app_settings: _.settings
+      connection_string:
+        each: properties.siteConfig.connectionStrings
+        object: {name: name, type: type, value: connectionString}
+      https_only: properties.httpsOnly
+      virtual_network_subnet_id: properties.virtualNetworkSubnetId
+      instance_memory_in_mb: properties.functionAppConfig.scaleAndConcurrency.instanceMemoryMB
+      maximum_instance_count: properties.functionAppConfig.scaleAndConcurrency.maximumInstanceCount
+      runtime_name: properties.functionAppConfig.runtime.name
+      identity: {object: {type: identity.type, identity_ids: _.identityIds}}
+      site_config:
+        object:
+          always_on: properties.siteConfig.alwaysOn
+          minimum_tls_version: properties.siteConfig.minTlsVersion
+          app_scale_limit: properties.siteConfig.functionAppScaleLimit
+          elastic_instance_minimum: properties.siteConfig.minimumElasticInstanceCount
+          vnet_route_all_enabled: properties.siteConfig.vnetRouteAllEnabled
+          worker_count: properties.siteConfig.numberOfWorkers
+          ip_restriction:
+            each: properties.siteConfig.ipSecurityRestrictions
+            object: {name: name, ip_address: ipAddress, action: action, priority: priority}
+    placement: {subnet: [properties.virtualNetworkSubnetId]}
+  Microsoft.Web/sites/slots:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.web/sites/slots
+    type: azurerm_windows_web_app_slot
+    type_choice:
+      path: _.role
+      values:
+        linux-web-slot: azurerm_linux_web_app_slot
+        windows-web-slot: azurerm_windows_web_app_slot
+        linux-function-slot: azurerm_linux_function_app_slot
+        windows-function-slot: azurerm_windows_function_app_slot
+        logic-slot: azurerm_windows_function_app_slot
+    attributes:
+      app_service_id: _.webParent
+      function_app_id: _.functionParent
+      app_settings: _.settings
+  Microsoft.Web/staticSites:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.web/staticsites
+    type: azurerm_static_web_app
+    attributes: {sku_tier: {from: sku.tier, default: Free}, sku_size: {from: sku.name, default: Free}}
+  Microsoft.Web/hostingEnvironments:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.web/hostingenvironments
+    type: azurerm_app_service_environment_v3
+    attributes:
+      subnet_id: properties.virtualNetwork.id
+      zone_redundant: properties.zoneRedundant
+      dedicated_host_count: properties.dedicatedHostCount
+    placement: {subnet: [properties.virtualNetwork.id]}
+  Microsoft.Web/certificates:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.web/certificates
+    type: azurerm_app_service_certificate
+  Microsoft.CertificateRegistration/certificateOrders:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.certificateregistration/certificateorders
+    type: azurerm_app_service_certificate_order
+    attributes: {product_type: properties.productType, validity_in_years: properties.validityInYears}
+  Microsoft.Web/connections:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.web/connections
+    type: azurerm_api_connection
+    attributes: {managed_api_id: properties.api.id, display_name: properties.displayName}
+  Microsoft.Web/sites/virtualNetworkConnections:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.web/sites/virtualnetworkconnections
+    type: azurerm_app_service_virtual_network_swift_connection
+    attributes: {app_service_id: _.parent, subnet_id: properties.vnetResourceId}
+  Microsoft.Web/sites/networkConfig:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.web/sites/networkconfig
+    type: azurerm_app_service_virtual_network_swift_connection
+    attributes: {app_service_id: _.parent, subnet_id: properties.subnetResourceId}
+  Microsoft.SignalRService/signalR:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.signalrservice/signalr
+    type: azurerm_signalr_service
+    attributes: {sku: {object: {name: sku.name, capacity: sku.capacity}}}
+  Microsoft.SignalRService/webPubSub:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.signalrservice/webpubsub
+    type: azurerm_web_pubsub
+    attributes: {sku: sku.name, capacity: sku.capacity}
+  Microsoft.AppConfiguration/configurationStores:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.appconfiguration/configurationstores
+    type: azurerm_app_configuration
+    attributes:
+      sku: sku.name
+      replica: {each: _.replicas, object: {name: name, location: location}}
+  Microsoft.AppConfiguration/configurationStores/keyValues:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.appconfiguration/configurationstores/keyvalues
+    type: azurerm_app_configuration_key
+    attributes: {configuration_store_id: _.parent}
+  Microsoft.ApiManagement/service:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.apimanagement/service
+    type: azurerm_api_management
+    attributes:
+      sku_name: _.sku
+      publisher_name: properties.publisherName
+      publisher_email: properties.publisherEmail
+      virtual_network_type: properties.virtualNetworkType
+      virtual_network_configuration: {object: {subnet_id: properties.virtualNetworkConfiguration.subnetResourceId}}
+      additional_location: {each: properties.additionalLocations, object: {location: location, capacity: sku.capacity}}
+      zones: zones
+    placement: {subnet: [properties.virtualNetworkConfiguration.subnetResourceId]}
+  Microsoft.ApiManagement/service/apis:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.apimanagement/service/apis
+    type: azurerm_api_management_api
+    attributes:
+      api_management_name: _.parentName
+      service_url: properties.serviceUrl
+      path: properties.path
+    references: [{path: _.parent, type: azurerm_api_management, attribute: api_management_name}]
+  Microsoft.ApiManagement/service/gateways:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.apimanagement/service/gateways
+    type: azurerm_api_management_gateway
+    attributes: {api_management_id: _.parent}
+  Microsoft.AppPlatform/Spring:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.appplatform/spring
+    type: azurerm_spring_cloud_service
+    attributes: {sku_name: sku.name}
+  Microsoft.AppPlatform/Spring/apps:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.appplatform/spring/apps
+    type: azurerm_spring_cloud_app
+    attributes: {service_name: _.parentName}
+    references: [{path: _.parent, type: azurerm_spring_cloud_service, attribute: service_name}]
+free:
+  - Microsoft.AppConfiguration/configurationStores/replicas  # read as part of the store
+  - Microsoft.Web/sites/config
+  - Microsoft.Web/sites/slots/config
+  - Microsoft.Web/sites/basicPublishingCredentialsPolicies
+  - Microsoft.Web/sites/slots/basicPublishingCredentialsPolicies
+  - Microsoft.Web/sites/extensions
+  - Microsoft.Web/sites/functions
+  - Microsoft.Web/sites/hostNameBindings
+  - Microsoft.Web/sites/sourcecontrols
+  - Microsoft.Web/sites/siteextensions
+  - Microsoft.Web/sites/privateEndpointConnections
+  - Microsoft.Web/sites/domainOwnershipIdentifiers
+  - Microsoft.Web/sites/hybridConnectionNamespaces/relays
+  - Microsoft.Web/sites/deployments
+  - Microsoft.Web/staticSites/config
+  - Microsoft.Web/staticSites/customDomains
+  - Microsoft.Web/staticSites/linkedBackends
+  - Microsoft.Web/sourcecontrols
+  - Microsoft.Web/customApis
+  - Microsoft.SignalRService/webPubSub/hubs
+  - Microsoft.ApiManagement/service/apis/operations
+  - Microsoft.ApiManagement/service/apis/operations/policies
+  - Microsoft.ApiManagement/service/apis/policies
+  - Microsoft.ApiManagement/service/apis/schemas
+  - Microsoft.ApiManagement/service/apis/diagnostics
+  - Microsoft.ApiManagement/service/apis/releases
+  - Microsoft.ApiManagement/service/apis/tags
+  - Microsoft.ApiManagement/service/apiVersionSets
+  - Microsoft.ApiManagement/service/authorizationServers
+  - Microsoft.ApiManagement/service/backends
+  - Microsoft.ApiManagement/service/caches
+  - Microsoft.ApiManagement/service/certificates
+  - Microsoft.ApiManagement/service/diagnostics
+  - Microsoft.ApiManagement/service/groups
+  - Microsoft.ApiManagement/service/groups/users
+  - Microsoft.ApiManagement/service/identityProviders
+  - Microsoft.ApiManagement/service/loggers
+  - Microsoft.ApiManagement/service/namedValues
+  - Microsoft.ApiManagement/service/openidConnectProviders
+  - Microsoft.ApiManagement/service/policies
+  - Microsoft.ApiManagement/service/policyFragments
+  - Microsoft.ApiManagement/service/portalsettings
+  - Microsoft.ApiManagement/service/products
+  - Microsoft.ApiManagement/service/products/apis
+  - Microsoft.ApiManagement/service/products/groups
+  - Microsoft.ApiManagement/service/products/policies
+  - Microsoft.ApiManagement/service/properties
+  - Microsoft.ApiManagement/service/subscriptions
+  - Microsoft.ApiManagement/service/tags
+  - Microsoft.ApiManagement/service/templates
+  - Microsoft.ApiManagement/service/users

@@ -13,8 +13,8 @@
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](https://www.python.org/)
 [![Conventional Commits](https://img.shields.io/badge/commits-conventional-informational)](https://www.conventionalcommits.org/)
 
-Stackweight estimates what a Terraform or Ansible stack will cost per month on AWS, Azure,
-Google Cloud, Cloudflare, Vercel and the hosted databases and services it uses, how much load each component carries for a given amount of business activity, and
+Stackweight estimates what a Terraform, Ansible, CloudFormation, CDK, ARM or Bicep stack will
+cost per month on AWS, Azure, Google Cloud, Cloudflare, Vercel and the hosted databases and services it uses, how much load each component carries for a given amount of business activity, and
 which component saturates first. It reads infrastructure code without running it, and it
 runs on your own hardware.
 
@@ -33,6 +33,9 @@ runs on your own hardware.
 - A [CloudFormation and SAM](getting-started/cloudformation.md) parser that evaluates
   parameters, conditions and functions and follows nested stacks, and a
   [CDK](getting-started/cdk.md) parser that reads what `cdk synth` writes.
+- Parsers for [Azure ARM templates](getting-started/azure-arm.md) and
+  [Bicep files](getting-started/bicep.md), with modules, loops, conditions and parameter files,
+  that need no Azure tools and give the same figures as the same stack in Terraform.
 - Values that no parser can know become explicit unknowns with a reason.
 - A `ParsedStack` resource graph with a published JSON Schema.
 - A catalog of cost models, defaults, derived resources and hidden-cost rules for AWS, Azure

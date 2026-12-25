@@ -1,0 +1,356 @@
+# Parse an Azure ARM template
+
+Stackweight reads Azure Resource Manager (ARM) JSON templates and prices what they deploy. It
+evaluates parameters, variables, functions, copy loops, conditions and nested templates itself:
+nothing is deployed, no Azure account is asked and nothing is downloaded. Every Azure resource
+type becomes the type the `azurerm` Terraform provider uses for it
+(`Microsoft.Network/loadBalancers` becomes `azurerm_lb`), so a template is priced, sized and
+drawn by the same catalog as a Terraform stack and gives the same figures.
+
+If the template was written in Bicep, upload the Bicep files instead:
+[Parse a Bicep file](bicep.md).
+
+## Prepare the stack
+
+Put the template and everything it needs in one directory:
+
+```text
+web-arm/
+  azuredeploy.json               the template
+  azuredeploy.parameters.json    its values, read by itself
+  nested/network.json            templates it links to, if any
+```
+
+- Any file name works. A JSON file is read as a template when its `$schema` names a deployment
+  template; other JSON files are ignored.
+- A template that another one links to is read as part of that one. Every other template is a
+  stack of its own, and all of them are added up. Leave out templates you do not deploy.
+- Keep linked templates in the directory, under the path that the end of their address has. A
+  link such as `[uri(parameters('_artifactsLocation'), 'nested/network.json')]` is then found.
+- Do not add real secrets. Values of `securestring` and `secureObject` parameters are not needed
+  for an estimate and are never kept or shown.
+
+An exported template works too: **Export template** on a resource group in the Azure portal, or
+`az group export --name my-group > azuredeploy.json`.
+
+## Parse and estimate
+
+This template makes a network and any number of machines, each with a public address and a data
+disk. Save it as `web-arm/azuredeploy.json`:
+
+```json
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "location": { "type": "string", "defaultValue": "[resourceGroup().location]" },
+    "machines": { "type": "int", "defaultValue": 1 },
+    "size": { "type": "string", "defaultValue": "Standard_B2s" },
+    "adminPassword": { "type": "securestring" }
+  },
+  "variables": {
+    "network": "vnet-web",
+    "subnetId": "[resourceId('Microsoft.Network/virtualNetworks/subnets', variables('network'), 'apps')]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Network/virtualNetworks",
+      "apiVersion": "2024-05-01",
+      "name": "[variables('network')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "addressSpace": { "addressPrefixes": ["10.0.0.0/16"] },
+        "subnets": [{ "name": "apps", "properties": { "addressPrefix": "10.0.1.0/24" } }]
+      }
+    },
+    {
+      "type": "Microsoft.Network/publicIPAddresses",
+      "apiVersion": "2024-05-01",
+      "name": "[concat('pip-web-', copyIndex())]",
+      "location": "[parameters('location')]",
+      "copy": { "name": "addresses", "count": "[parameters('machines')]" },
+      "sku": { "name": "Standard" },
+      "properties": { "publicIPAllocationMethod": "Static" }
+    },
+    {
+      "type": "Microsoft.Network/networkInterfaces",
+      "apiVersion": "2024-05-01",
+      "name": "[concat('nic-web-', copyIndex())]",
+      "location": "[parameters('location')]",
+      "copy": { "name": "interfaces", "count": "[parameters('machines')]" },
+      "dependsOn": ["addresses", "[variables('network')]"],
+      "properties": {
+        "ipConfigurations": [
+          {
+            "name": "public",
+            "properties": {
+              "subnet": { "id": "[variables('subnetId')]" },
+              "publicIPAddress": {
+                "id": "[resourceId('Microsoft.Network/publicIPAddresses', concat('pip-web-', copyIndex()))]"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Compute/virtualMachines",
+      "apiVersion": "2024-07-01",
+      "name": "[concat('vm-web-', copyIndex())]",
+      "location": "[parameters('location')]",
+      "copy": { "name": "machines", "count": "[parameters('machines')]" },
+      "dependsOn": ["interfaces"],
+      "properties": {
+        "hardwareProfile": { "vmSize": "[parameters('size')]" },
+        "osProfile": {
+          "computerName": "[concat('web', copyIndex())]",
+          "adminUsername": "azureuser",
+          "adminPassword": "[parameters('adminPassword')]",
+          "linuxConfiguration": { "disablePasswordAuthentication": false }
+        },
+        "storageProfile": {
+          "imageReference": {
+            "publisher": "Canonical",
+            "offer": "ubuntu-24_04-lts",
+            "sku": "server",
+            "version": "latest"
+          },
+          "osDisk": {
+            "createOption": "FromImage",
+            "diskSizeGB": 64,
+            "managedDisk": { "storageAccountType": "Premium_LRS" }
+          },
+          "dataDisks": [
+            {
+              "lun": 0,
+              "createOption": "Empty",
+              "diskSizeGB": 128,
+              "managedDisk": { "storageAccountType": "Premium_LRS" }
+            }
+          ]
+        },
+        "networkProfile": {
+          "networkInterfaces": [
+            {
+              "id": "[resourceId('Microsoft.Network/networkInterfaces', concat('nic-web-', copyIndex()))]"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
+```
+
+and its values as `web-arm/azuredeploy.parameters.json`:
+
+```json
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": { "machines": { "value": 2 } }
+}
+```
+
+The outputs below use the repository's price file with made-up prices for tests (every SKU
+starts with `FIXTURE-`), so they can be repeated without a network. For a real estimate, fetch
+Azure's prices as shown in [Use real prices](#use-real-prices).
+
+```sh
+stackweight prices import \
+  packages/core/tests/fixtures/pricing/snapshots/azure_stacks.rows.jsonl \
+  --out azure-fixture.jsonl.gz --source "fixture: made-up prices"
+```
+
+```text
+wrote azure-fixture.jsonl.gz: 77 azure price rows
+```
+
+Now estimate the stack. `location` says where the resource group is, because a template does
+not:
+
+```sh
+stackweight estimate web-arm --prices azure-fixture.jsonl.gz --var location=westeurope
+```
+
+```text
+RESOURCE                                    COMPONENT       CATEGORY      QUANTITY  MONTHLY USD
+arm.azurerm_linux_virtual_machine.vm-web-0  vm_hours        fixed         730 hour        36.44
+arm.azurerm_linux_virtual_machine.vm-web-0  os_disk_months  hidden    1 disk-month        11.52
+arm.azurerm_linux_virtual_machine.vm-web-1  vm_hours        fixed         730 hour        36.44
+arm.azurerm_linux_virtual_machine.vm-web-1  os_disk_months  hidden    1 disk-month        11.52
+arm.azurerm_managed_disk.vm-web-0/0         disk_months     fixed     1 disk-month        21.60
+arm.azurerm_managed_disk.vm-web-1/0         disk_months     fixed     1 disk-month        21.60
+arm.azurerm_public_ip.pip-web-0             address_hours   fixed         730 hour         3.65
+arm.azurerm_public_ip.pip-web-1             address_hours   fixed         730 hour         3.65
+
+Total: 146.42 USD per month
+Range: 146.42 to 146.42 USD per month
+Coverage: 100% of resources (6 priced, 0 with assumptions, 8 free, 0 not priced, 0 excluded)
+Prices: azure azure-20261225T080959Z-ad37781e376b
+```
+
+`stackweight parse` writes the resources, links and unknowns as
+[`ParsedStack`](../reference/parsed-stack.md) JSON, and also takes a zip:
+
+```sh
+cd web-arm && zip -r ../web-arm.zip . && cd ..
+stackweight parse web-arm.zip --out parsed.json --var location=westeurope
+```
+
+```text
+wrote parsed.json: 12 resources, 0 unknowns, 0 warnings
+```
+
+`stackweight evaluate` runs a [load definition](load.md) against the same directory or zip, and
+`stackweight access` shows who can reach what.
+
+### In the web app and with the agent
+
+Drop the zip on the project's upload page. Add a parameter file with the values you deploy with,
+because an upload has no command line. What is still open shows under the unknowns of the scan,
+where you can fill it in, `location` included.
+
+The agent takes the same options and sends only the result:
+
+```sh
+stackweight agent scan web-arm --var-file prod.parameters.json --var location=westeurope
+```
+
+## Give parameters their values
+
+From the weakest to the strongest:
+
+1. `defaultValue` in the template.
+2. `<template>.parameters.json` next to the template: `azuredeploy.parameters.json` for
+   `azuredeploy.json`. It is read by itself.
+3. `--var-file FILE`, any number of times. Use it for a file per environment, such as
+   `--var-file azuredeploy.parameters.prod.json`. A path that exists from the current directory
+   is used as given; otherwise it is looked up next to the template and must stay inside the stack.
+4. `--var NAME=VALUE`. A value that starts with `[` or `{` is read as JSON.
+
+For example, one machine instead of two:
+
+```sh
+stackweight estimate web-arm --prices azure-fixture.jsonl.gz \
+  --var location=westeurope --var machines=1
+```
+
+```text
+RESOURCE                                    COMPONENT       CATEGORY      QUANTITY  MONTHLY USD
+arm.azurerm_linux_virtual_machine.vm-web-0  vm_hours        fixed         730 hour        36.44
+arm.azurerm_linux_virtual_machine.vm-web-0  os_disk_months  hidden    1 disk-month        11.52
+arm.azurerm_managed_disk.vm-web-0/0         disk_months     fixed     1 disk-month        21.60
+arm.azurerm_public_ip.pip-web-0             address_hours   fixed         730 hour         3.65
+
+Total: 73.21 USD per month
+Range: 73.21 to 73.21 USD per month
+Coverage: 100% of resources (3 priced, 0 with assumptions, 5 free, 0 not priced, 0 excluded)
+Prices: azure azure-20261225T080959Z-ad37781e376b
+```
+
+`location` also sets where the resource group is, for `resourceGroup().location`. Write the
+region's name (`westeurope`) or its display name (`West Europe`). When it is not given and the
+rest of the template names a region, that region is used and marked as assumed; otherwise the
+region stays unknown and nothing in it is priced.
+
+A value that `allowedValues` does not list is not used, and the reason says so. A parameter that
+a parameter file takes from Key Vault stays a secret.
+
+## What is read
+
+| Part of a template | How it is read |
+|---|---|
+| Expressions | Every function of the [ARM function reference](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/template-functions) that does not ask Azure: strings, arrays, objects, numbers, dates, comparison, lambdas, CIDR, scopes and resource ids. User functions too |
+| `copy` | On resources, properties, variables and outputs, with `copyIndex()` by name and offset |
+| `condition` | False leaves a resource out. When the answer is not known, the resource is kept and marked conditional |
+| Child resources | Nested in `resources`, written as `parent/child`, or listed in the parent's properties (subnets, load balancer pools, data disks, AKS node pools) |
+| Nested and linked templates | Inner and outer expression scope, parameters and outputs between them, other resource groups, subscriptions, management groups and the tenant |
+| `languageVersion` 2.0 | Symbolic names, `existing` resources, `definitions` and nullable parameters |
+| `dependsOn` | Read, and not drawn: it says what is deployed first, not what uses what |
+
+Links come from the values: a resource id from `resourceId()`, `reference()` or an output
+connects two resources. So does a host name or connection string in an application's settings
+that names a server of the stack (`sql-shop.database.windows.net`).
+
+### Addresses
+
+An address is `arm.`, the type and the name: `arm.azurerm_linux_virtual_machine.vm-web-0`. In a
+nested template, `module.<deployment name>.` comes in between; a resource inside another one has
+both names (`arm.azurerm_subnet.vnet-web/apps`), and a copy whose count is not known ends in
+`[*]`. With several templates in one stack the file's path is added:
+`arm.network/azuredeploy.json:azurerm_virtual_network.hub`. Use addresses in usage files and
+load definitions; a name with a generated part shows it in braces (`st{uniqueString}`).
+
+### Resource types
+
+About 300 Azure resource types are mapped, with their nested parts: compute, disks, scale sets,
+AKS, container apps, networking, load balancers, application gateways, firewalls, VPN, Front
+Door, App Service and Functions, SQL, PostgreSQL, MySQL, Cosmos DB, Redis, storage, Service Bus,
+Event Hubs, Event Grid, monitoring, Key Vault, Data Factory, Synapse, Databricks, Data Explorer
+and AI services. The files are in
+`packages/core/src/stackweight/catalog/data/arm`, one entry per type with a link to its page.
+The [coverage page](../catalog/coverage.md) lists which types have a price. A mapped type without
+one is shown as not priced, never as $0.
+
+## What stays unknown, and why
+
+| Reason | What to do |
+|---|---|
+| `parameter has no value: NAME` | Add it to a parameter file or pass `--var NAME=VALUE` |
+| `the resource group's location is not in the template: set location` | Pass `--var location=REGION` |
+| `known after apply: ADDRESS` | Nothing. Azure decides the value when it deploys the resource, such as a host name or a key; the link to the resource is kept |
+| `known only once TYPE NAME is deployed` | Nothing. The value belongs to a resource outside the stack |
+| `FUNCTION asks Azure what the region offers` | Nothing. `pickZones()` and the zone functions depend on the subscription |
+
+`uniqueString()` and `guid()` give a value only Azure can work out. It is the same wherever the
+arguments are the same, so names still match, and it is shown as `{uniqueString}`.
+
+## Warnings
+
+A problem in one file never stops the scan; the rest is still read.
+
+| Code | Meaning |
+|---|---|
+| `json_syntax` | A file is not valid JSON. The message has the file and line |
+| `azure_linked_template` | A linked template is not in the stack, so its resources are missing from the estimate. Add the file |
+| `azure_parameters` | A parameter file or one of its values could not be used |
+| `azure_assumed` | A fact had to be assumed, such as Linux for a machine whose image is not known |
+| `azure_module_not_read` | A nested template could not be read, or is past the limits |
+| `azure_template_not_read` | The template itself could not be read |
+| `azure_template_limit` | The template is larger than the limits below |
+| `unknown_parameter` | `--var` names a parameter that no template has |
+| `unsupported_resource_type` | Resource types this version does not know, with how many there are |
+
+Limits per template: 5 MB per file, 50,000 resources, 5,000 nested deployments, 10,000 copies in
+one loop (Azure itself stops at 800).
+
+## Use real prices
+
+```sh
+stackweight prices fetch azure --region westeurope \
+  --service "Virtual Machines" --service Storage --service "Virtual Network" \
+  --out azure.jsonl.gz
+stackweight estimate web-arm --prices azure.jsonl.gz --var location=westeurope
+```
+
+`fetch` reads the public Azure Retail Prices API and needs no account. Name every service the
+stack uses, as Azure names it; leave out `--region` when the stack spans several regions. The
+server fetches prices by itself ([Estimate monthly cost](estimate.md)).
+
+## From Python
+
+```python
+from pathlib import Path
+
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.registry import parse_stack
+
+options = ParseOptions(var_overrides={"location": "westeurope"})
+stack = parse_stack(Path("web-arm"), options)
+for resource in stack.resources:
+    print(resource.address, resource.placement.region.value)
+```
+
+To read one template instead of a directory, use `ArmParser` from the
+[Python API](../reference/python-api.md#parsing-azure-templates).

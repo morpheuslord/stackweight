@@ -17,7 +17,7 @@ from typing import Any, Final
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
 from stackweight.errors import StackweightError
-from stackweight.ingest.finders import MAX_TEMPLATE_BYTES
+from stackweight.ingest.tree import MAX_TEMPLATE_BYTES
 from stackweight.models.values import Origin
 from stackweight.yamlsafe import YamlLoadError, compose_yaml
 
