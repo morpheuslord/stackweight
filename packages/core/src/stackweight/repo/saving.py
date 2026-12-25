@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from stackweight.repo.errors import BadProject, RepoError
 from stackweight.repo.graph import check_name
 from stackweight.repo.look import Look
-from stackweight.repo.pricing import Side, compiled
+from stackweight.repo.pricing import LocalPricer, Side, compiled
 from stackweight.repo.project import DeploymentEntry
 from stackweight.repo.remote import Offline, Refused, Remote, RemoteScan
 from stackweight.repo.store import MAIN, Commit, Kind, Refs, Sending, Store, canonical
@@ -24,6 +24,7 @@ __all__ = [
     "check_code",
     "check_latest",
     "first_branch",
+    "price_saved",
     "remember",
     "save",
     "save_look",
@@ -183,7 +184,7 @@ def save(session: Session, side: Side, wanted: Wanted, remote: Remote | None) ->
             return out
         store.save(refs)
         if remote is None:
-            out.waiting = "no key"
+            out.waiting = "later"
             return out
         try:
             sent = send_waiting(store, refs, remote)
@@ -233,6 +234,19 @@ def save_look(look: Look, wanted: Wanted, remote: Remote | None) -> Saved:
     look.index.write(index_path(session.repo))
     _write_deployments(look)
     return out
+
+
+def price_saved(session: Session, commit: Commit, snapshots: Sequence[Path]) -> None:
+    """Note what a version that no scan looked at costs, when there are price files here."""
+    if not snapshots:
+        return
+    found = LocalPricer(snapshots).figures(session.side(commit))
+    with session.store.changing() as refs:
+        note = refs.note(commit.id)
+        note.total_usd = str(found.total_usd)
+        note.holds_users = found.holds_users
+        note.unpriced = list(found.unpriced)
+        session.refs = refs
 
 
 def _write_deployments(look: Look) -> None:

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
 import json
 from collections.abc import Sequence
 from pathlib import Path
@@ -12,30 +11,28 @@ import typer
 
 from stackweight.cli.parse_cmd import ClusterSettings, ExtraVars, VarFiles, Vars, parse_options
 from stackweight.cli.progress_line import Quiet
-from stackweight.cli.repo_common import (
+from stackweight.cli.repo_basics import (
     Folder,
     Json,
     answering,
-    connect,
     fail,
+    framework,
     interactive,
-    short_step,
-    started,
+    price_line,
+    say,
+    table,
 )
+from stackweight.cli.repo_common import connect, short_step, snapshots_of, started
 from stackweight.cli.repo_text import (
     cloud_of,
     crossing_lines,
     deployments,
-    framework,
     holds,
     holds_line,
     link_lines,
     overlap_lines,
     place,
-    price_line,
     price_words,
-    say,
-    table,
     unpriced_words,
 )
 from stackweight.history.system import suggest_copies
@@ -47,7 +44,7 @@ from stackweight.repo.look import Look, as_json, examine, missing, nothing_here
 from stackweight.repo.project import DeploymentEntry
 from stackweight.repo.reading import Failure, Flags, settings_for
 from stackweight.repo.remote import Offline as Away
-from stackweight.repo.remote import Remote
+from stackweight.repo.remote import Refused, Remote, in_ci
 from stackweight.repo.saving import (
     Saved,
     Wanted,
@@ -58,7 +55,7 @@ from stackweight.repo.saving import (
     save_look,
 )
 from stackweight.repo.store import Refs
-from stackweight.repo.sync import send_waiting
+from stackweight.repo.sync import DEPTH, fetch, pull, send_waiting
 from stackweight.repo.work import Session
 
 __all__ = ["push_cmd", "scan_cmd"]
@@ -142,15 +139,9 @@ def _clusters(session: Session, look: Look, texts: Sequence[str]) -> None:
 
 
 def _snapshots(session: Session, given: Sequence[Path]) -> list[Path]:
-    project, root = session.project, session.repo.root
     if given:
-        project.prices = [session.repo.shown(p) for p in given]
-    paths = [root / p for p in project.prices]
-    for path in paths:
-        if not path.is_file():
-            msg = f"there is no price file {path}"
-            raise RepoError(msg, hint="Name the ones there are with --prices.")
-    return paths
+        session.project.prices = [session.repo.shown(p) for p in given]
+    return snapshots_of(session)
 
 
 def _options(
@@ -191,6 +182,8 @@ def _status(look: Look, name: str) -> str:
     if name in look.reading.failed:
         return "can't be read"
     text = look.deltas[name].text
+    if name in look.session.project.elsewhere:
+        return "in another folder"
     entry = next(d for d in look.stack.deployments if d.name == name)
     if entry.role == "copy":
         return f"{text}, a copy{f' of {entry.copy_of}' if entry.copy_of else ''}"
@@ -300,14 +293,11 @@ def _look(
     flags: Flags,
     *,
     prices: Sequence[Path],
-    offline: bool,
     quiet: bool,
-    remote: Remote | None = None,
+    remote: Remote | None,
 ) -> Look:
     snapshots = _snapshots(session, prices)
     tell = short_step(quiet)
-    if remote is None and not offline and not snapshots:
-        remote = connect(session.project, needed=False)
     try:
         return examine(session, flags, snapshots=snapshots, remote=remote, tell=tell)
     finally:
@@ -348,7 +338,10 @@ def scan_cmd(
         _paths(session, paths or ())
         options = _options(session, var_file, var, workspace, extra_var, cluster)
         flags = Flags(options, session.project.paths)
-        look = _look(session, flags, prices=prices or (), offline=offline, quiet=quiet)
+        remote = None if offline else connect(session.project, needed=False)
+        if remote is not None:
+            _catch_up(session, remote, quiet)
+        look = _look(session, flags, prices=prices or (), quiet=quiet, remote=remote)
         if look.reading.stack is not None:
             _clusters(session, look, cluster or ())
         _keep(session)
@@ -414,8 +407,8 @@ def _checks(look: Look) -> tuple[list[str], list[str]]:
         have, lack = price_words(after)
         good += [have] if have else []
         odd += [lack] if lack else []
-        if after.unpriced and not lack:
-            odd.append(unpriced_words(after.unpriced))
+        if not lack:
+            odd += unpriced_words(after)
     elif look.note is not None:
         odd.append(look.note[0].lower() + look.note[1:].removesuffix("."))
     if look.load_yaml is None:
@@ -504,10 +497,8 @@ def saved_line(saved: Saved, refs: Refs, branch: str) -> str:
     text = f"Saved as {name} on {branch}."
     if saved.waiting == "offline":
         return f"{text} The server can't be reached, so it goes with the next push."
-    if saved.waiting == "no key":
-        return (
-            f"{text} You aren't signed in, so it goes with the next push after stackweight login."
-        )
+    if saved.waiting == "later":
+        return f"{text} It goes to the server with the next push."
     return text
 
 
@@ -571,12 +562,12 @@ def push_cmd(
         _with(session, also or ())
         options = _options(session, var_file, var, workspace, extra_var, cluster)
         remote = None if offline else connect(session.project, needed=False)
-        if remote is not None and not new_scan:
-            _check(session, remote)
+        if remote is not None:
+            _catch_up(session, remote, quiet)
+            if not new_scan:
+                _check(session, remote)
         flags = Flags(options, session.project.paths, tuple(keep or ()))
-        look = _look(
-            session, flags, prices=prices or (), offline=offline, quiet=quiet, remote=remote
-        )
+        look = _look(session, flags, prices=prices or (), quiet=quiet, remote=remote)
         if look.reading.stack is None and not look.reading.failures:
             raise nothing_here(session.repo.root)
         if look.reading.failures:
@@ -613,13 +604,51 @@ def push_cmd(
             files=check_code(look) if with_code else None,
         )
         saved = save_look(look, wanted, remote)
+        if saved.waiting == "later" and not offline:
+            typer.echo(f"You are not signed in to {session.project.server}.", err=True)
         _after(look, saved, target, keep or (), as_json_)
 
 
 def _check(session: Session, remote: Remote) -> None:
-    """Refuse early when somebody else pushed; a server that is away is no reason to stop."""
-    with contextlib.suppress(Away):
+    """Refuse early when somebody else pushed.
+
+    A server that is away, or a key that may only send, is no reason to stop: the server checks
+    again when it gets the scan.
+    """
+    try:
         check_latest(session, remote)
+    except Away:
+        return
+    except Refused as exc:
+        if exc.status != _FORBIDDEN:
+            raise
+
+
+def _catch_up(session: Session, remote: Remote, quiet: bool) -> None:
+    """Get the scans there are when this machine has none yet: a fresh checkout, or a CI job."""
+    refs = session.refs
+    if refs.tip is not None or refs.server or refs.sending:
+        return
+    tell = short_step(quiet)
+    tell("Getting the scans there are")
+    try:
+        with session.store.changing() as changed:
+            session.refs = changed
+            got = fetch(session.store, changed, remote, depth=1 if in_ci() else DEPTH)
+            if changed.head in changed.server:
+                pull(session.repo, changed, got, {})
+            session.refs = changed
+    except Away:
+        session.refs = refs
+    except Refused as exc:
+        session.refs = refs
+        if exc.status != _FORBIDDEN:
+            raise
+    finally:
+        tell("")
+
+
+_FORBIDDEN = 403
 
 
 def _move(session: Session, branch: str) -> None:

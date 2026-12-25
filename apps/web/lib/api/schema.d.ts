@@ -4838,7 +4838,8 @@ export interface components {
          *         holds_users: Users it holds before its first limit is reached.
          *         needs_users: Users the load definition asks for.
          *         first: The limit that is reached first.
-         *         unpriced: Short names of what has a part without a price.
+         *         unpriced: Short names of what has no price at all.
+         *         partly_priced: Short names of what has a part without a price.
          *         without_prices: Clouds in the system with no price list at all.
          *         with_prices: Clouds in the system with one.
          *         deployments: Each live deployment, in order.
@@ -4856,6 +4857,11 @@ export interface components {
              * @default []
              */
             unpriced: string[];
+            /**
+             * Partly Priced
+             * @default []
+             */
+            partly_priced: string[];
             /**
              * Without Prices
              * @default []
@@ -6845,6 +6851,7 @@ export interface components {
         PreviewOut: {
             before: components["schemas"]["Figures"] | null;
             after: components["schemas"]["Figures"];
+            change: components["schemas"]["Change"] | null;
         };
         /**
          * PriceRowOut
@@ -11896,7 +11903,10 @@ export interface operations {
     };
     preview_api_v1_projects__project_id__scans_preview_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Also work out why it differs from the scan before. */
+                change?: boolean;
+            };
             header?: never;
             path: {
                 project_id: string;

@@ -29,6 +29,7 @@ __all__ = [
     "MAIN",
     "MAX_OBJECT",
     "Commit",
+    "Merging",
     "Note",
     "Part",
     "Refs",
@@ -153,6 +154,16 @@ class Sending:
 
 
 @dataclass(slots=True)
+class Merging:
+    """A merge that waits for somebody to say which side counts."""
+
+    branch: str
+    into: str
+    message: str
+    choices: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
 class Refs:
     """Everything about a history that changes.
 
@@ -165,6 +176,7 @@ class Refs:
         sending: What the server does not have yet, in order.
         notes: Numbers, totals and links by version.
         merged: The version that merged each finished branch.
+        merging: The merge that is not finished, if there is one.
     """
 
     head: str = MAIN
@@ -175,6 +187,7 @@ class Refs:
     sending: list[Sending] = field(default_factory=list)
     notes: dict[str, Note] = field(default_factory=dict)
     merged: dict[str, str] = field(default_factory=dict)
+    merging: Merging | None = None
 
     @property
     def tip(self) -> str | None:
@@ -200,6 +213,7 @@ def _refs_of(data: dict[str, Any]) -> Refs:
         sending=[Sending(**s) for s in data.get("sending", [])],
         notes={k: Note(**v) for k, v in data.get("notes", {}).items()},
         merged=dict(data.get("merged", {})),
+        merging=Merging(**data["merging"]) if data.get("merging") else None,
     )
 
 

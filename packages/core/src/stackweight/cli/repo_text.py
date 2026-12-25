@@ -2,113 +2,35 @@
 
 from __future__ import annotations
 
-import sys
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import datetime
-from decimal import Decimal
 from typing import Final
 
-import typer
-
+from stackweight.cli.repo_basics import users
 from stackweight.history.figures import Crossing, Figures
-from stackweight.history.words import FRAMEWORK_NAMES, count_word, join, labels_of, money
-from stackweight.models.parsed_stack import Deployment, Framework, ParsedStack
+from stackweight.history.words import count_word, join, labels_of, money
+from stackweight.models.parsed_stack import Deployment, ParsedStack
 from stackweight.models.resource import Resource
 from stackweight.providers import PLATFORMS
 
 __all__ = [
-    "FOLLOWS",
-    "MINUS",
     "cloud_of",
     "crossing_lines",
-    "delta",
     "deployments",
-    "framework",
     "holds",
     "holds_line",
     "link_lines",
     "overlap_lines",
     "place",
-    "plain",
-    "price_line",
     "price_words",
-    "say",
-    "table",
     "unpriced_words",
-    "users",
-    "when",
 ]
 
-_WHOLE: Final = 10
 _PLATFORMS: Final[Mapping[str, str]] = {
     "eks": "AWS",
     "aks": "Azure",
     "gke": "Google Cloud",
     "self_managed": "Own machines",
 }
-MINUS: Final = "\N{MINUS SIGN}"
-FOLLOWS: Final = "\N{DOWNWARDS ARROW WITH TIP RIGHTWARDS}"
-_ASCII: Final[Mapping[str, str]] = {MINUS: "-", FOLLOWS: ">", "…": "..."}
-
-
-def plain(text: str) -> str:
-    """Return text a terminal without these signs can still show (some of Windows' can't)."""
-    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
-    try:
-        text.encode(encoding)
-    except (UnicodeEncodeError, LookupError):
-        for sign, instead in _ASCII.items():
-            text = text.replace(sign, instead)
-    return text
-
-
-def say(text: str = "") -> None:
-    """Print a line of an answer."""
-    typer.echo(plain(text))
-
-
-def framework(name: str) -> str:
-    """Return a framework as people write it."""
-    return FRAMEWORK_NAMES.get(_known(name), name)
-
-
-def _known(name: str) -> Framework:
-    return name  # type: ignore[return-value]  # an unknown one falls back to itself
-
-
-def when(at: str) -> str:
-    """Return a time in this machine's own zone, to the minute."""
-    return datetime.fromisoformat(at).astimezone().strftime("%Y-%m-%d %H:%M")
-
-
-# -- money and users ---------------------------------------------------------------------------
-
-
-def delta(value: Decimal) -> str:
-    """Return a difference with its sign, coloured by what it means for the bill."""
-    text = money(value, signed=True).replace("-", MINUS)
-    if value == 0:
-        return "+$0"
-    return typer.style(text, fg=typer.colors.RED if value > 0 else typer.colors.GREEN)
-
-
-def users(value: float | None) -> str:
-    """Return a number of users as people say it."""
-    return "an unknown number of" if value is None else f"{value:,.0f}"
-
-
-def price_line(before: Decimal | None, after: Decimal) -> str:
-    """Return ``Price   $1,148 to $1,203    +$55``."""
-    if before is None:
-        return f"  Price   {money(after)} a month"
-    if before == after:
-        return f"  Price   {money(after)}, same as before"
-    return f"  Price   {money(before)} to {money(after)}    {delta(_shown(after) - _shown(before))}"
-
-
-def _shown(value: Decimal) -> Decimal:
-    """Return an amount as :func:`money` rounds it, so the difference shown fits the two."""
-    return round(value, 0 if abs(value) >= _WHOLE else 2)
 
 
 def holds(before: float | None, after: float | None) -> str | None:
@@ -149,21 +71,6 @@ def _clouds(providers: Iterable[str], platform: str | None) -> str:
 def cloud_of(d: Deployment) -> str:
     """Return the cloud a deployment runs on."""
     return _clouds(d.providers, d.platform)
-
-
-def table(rows: Sequence[Sequence[str]], *, right: frozenset[int] = frozenset()) -> list[str]:
-    """Return rows as columns, two spaces in and three apart."""
-    if not rows:
-        return []
-    widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
-    lines = []
-    for row in rows:
-        cells = [
-            cell.rjust(max(widths[i], 3)) if i in right else cell.ljust(widths[i])
-            for i, cell in enumerate(row)
-        ]
-        lines.append(f"  {'   '.join(cells)}".rstrip())
-    return lines
 
 
 def _things(labels: Sequence[str]) -> str:
@@ -236,11 +143,17 @@ def price_words(found: Figures) -> tuple[str | None, str | None]:
     )
 
 
-def unpriced_words(labels: Sequence[str]) -> str:
-    """Return ``mail has no price, so the total leaves it out``."""
-    if len(labels) == 1:
-        return f"{labels[0]} has no price, so the total leaves it out"
-    return f"{_things(labels)} have no price, so the total leaves them out"
+def unpriced_words(found: Figures) -> list[str]:
+    """Return ``mail has no price, so the total leaves it out``, and the same for parts."""
+    lines = []
+    whole, parts = found.unpriced, found.partly_priced
+    if whole:
+        have, them = ("has", "it") if len(whole) == 1 else ("have", "them")
+        lines.append(f"{_things(whole)} {have} no price, so the total leaves {them} out")
+    if parts:
+        have = "has" if len(parts) == 1 else "have"
+        lines.append(f"{_things(parts)} {have} a part with no price, which the total leaves out")
+    return lines
 
 
 def deployments(count: int) -> str:

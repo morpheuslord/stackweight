@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from stackweight.history.figures import Figures
-from stackweight.history.ids import stack_id
+from stackweight.history.matching import local_address
 from stackweight.kubernetes.states import CHOICE_TYPE
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.repo.errors import RepoError
@@ -45,6 +45,7 @@ class Look:
         after: What the folder's system costs and holds; ``None`` when there is nothing to price.
         priced: Whether there is money in ``before`` and ``after``.
         same: Whether nothing differs from the version before.
+        since: What people call the version before; ``None`` without one.
         note: Why there is no price, in plain words.
         index: What the files look like.
         files: The hash of every file.
@@ -58,6 +59,7 @@ class Look:
     after: Figures | None = None
     priced: bool = False
     same: bool = False
+    since: str | None = None
     note: str | None = None
     index: Index = field(default_factory=Index)
     files: dict[str, str] = field(default_factory=dict)
@@ -82,6 +84,15 @@ class Look:
     def resources(self) -> int:
         """How many resources were read."""
         return sum(r.mode == "managed" for r in self.stack.resources)
+
+
+def _decided(stack: ParsedStack) -> object:
+    """Return what people decided about a system, for telling whether they changed it."""
+    owner = {r.address: r.deployment for r in stack.resources}
+    return (
+        {d.name: (d.role, d.copy_of, d.platform) for d in stack.deployments},
+        sorted(f"{owner.get(o.address)} {local_address(o.address)}" for o in stack.overlaps),
+    )
 
 
 def _figures(
@@ -144,13 +155,19 @@ def examine(
     out.index = Index.read(index_path(repo))
     out.files = look(repo, project, out.index)
     out.index.switched = [s.name for s in reading.switches]
+    out.since = title(session.refs, tip.id) if tip is not None else None
     if reading.stack is None:
         return out
     tell("Comparing with the last scan")
     out.deltas = deltas(before, reading.stack)
     if tip is not None and before is not None:
         load = session.store.get(tip.load).decode("utf-8") if tip.load is not None else None
-        out.same = load == out.load_yaml and stack_id(before) == stack_id(reading.stack)
+        out.same = (
+            load == out.load_yaml
+            and not reading.gone
+            and not any(out.deltas.values())
+            and _decided(before) == _decided(reading.stack)
+        )
     if not reading.failures:
         tell("Working out what it costs and holds")
         _figures(out, tip, snapshots, remote)
@@ -180,12 +197,11 @@ _CLUSTER_ASKS = frozenset(
 
 def as_json(out: Look) -> dict[str, Any]:
     """Return a look as plain values, for scripts and CI."""
-    session, tip = out.session, out.session.tip
-    stack = out.reading.stack
+    session, stack = out.session, out.reading.stack
     return {
         "project": session.project.name,
         "branch": session.refs.head,
-        "since": title(session.refs, tip.id) if tip is not None else None,
+        "since": out.since,
         "changed": not out.same,
         "deployments": [
             {

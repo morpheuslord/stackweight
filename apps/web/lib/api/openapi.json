@@ -3575,6 +3575,18 @@
               "format": "uuid",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "change",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Also work out why it differs from the scan before.",
+              "default": false,
+              "title": "Change"
+            },
+            "description": "Also work out why it differs from the scan before."
           }
         ],
         "responses": {
@@ -16798,6 +16810,14 @@
             "title": "Unpriced",
             "default": []
           },
+          "partly_priced": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Partly Priced",
+            "default": []
+          },
           "without_prices": {
             "items": {
               "$ref": "#/components/schemas/ProviderName"
@@ -16836,7 +16856,7 @@
           "total_usd"
         ],
         "title": "Figures",
-        "description": "The total, what it holds, and what is missing from both.\n\nAttributes:\n    total_usd: The monthly total of the live system.\n    holds_users: Users it holds before its first limit is reached.\n    needs_users: Users the load definition asks for.\n    first: The limit that is reached first.\n    unpriced: Short names of what has a part without a price.\n    without_prices: Clouds in the system with no price list at all.\n    with_prices: Clouds in the system with one.\n    deployments: Each live deployment, in order.\n    crossings: What goes from one cloud to another, the most first."
+        "description": "The total, what it holds, and what is missing from both.\n\nAttributes:\n    total_usd: The monthly total of the live system.\n    holds_users: Users it holds before its first limit is reached.\n    needs_users: Users the load definition asks for.\n    first: The limit that is reached first.\n    unpriced: Short names of what has no price at all.\n    partly_priced: Short names of what has a part without a price.\n    without_prices: Clouds in the system with no price list at all.\n    with_prices: Clouds in the system with one.\n    deployments: Each live deployment, in order.\n    crossings: What goes from one cloud to another, the most first."
       },
       "Finding": {
         "properties": {
@@ -21456,12 +21476,23 @@
           },
           "after": {
             "$ref": "#/components/schemas/Figures"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Change"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "before",
-          "after"
+          "after",
+          "change"
         ],
         "title": "PreviewOut",
         "description": "The figures of a push that is not saved, beside those of the scan it would follow."

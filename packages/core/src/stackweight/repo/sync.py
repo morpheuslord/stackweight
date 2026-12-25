@@ -25,6 +25,7 @@ __all__ = [
     "DEPTH",
     "Fetched",
     "Pulled",
+    "bring_load",
     "fetch",
     "moved",
     "own_line",
@@ -249,7 +250,7 @@ def pull(repo: Repository, refs: Refs, fetched: Fetched, choices: Mapping[str, C
             out.moved.append(tip)
         refs.branches[name] = out.after = tip
     after = store.commit(out.after) if out.after is not None else None
-    out.load = _load_file(repo, before, after)
+    out.load = bring_load(repo, before, after)
     return out
 
 
@@ -292,7 +293,7 @@ def _on_top(
     return made.id
 
 
-def _load_file(
+def bring_load(
     repo: Repository, before: Commit | None, after: Commit | None
 ) -> Literal["updated", "kept"] | None:
     """Bring the load file up to date, unless it was edited here since the version before."""

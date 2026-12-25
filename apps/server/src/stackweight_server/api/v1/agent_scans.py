@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any, Final
+from typing import Annotated, Any, Final
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
 from stackweight.history.figures import Figures
+from stackweight.history.model import Change
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.services.previews import PreviewService
@@ -34,6 +35,8 @@ class PreviewOut(BaseModel):
     before: Figures | None
     """The scan it would follow: its ``parent``, or the newest one of its branch."""
     after: Figures
+    change: Change | None
+    """Why the two differ, when it was asked for and there is a scan before."""
 
 
 class ScanContentOut(BaseModel):
@@ -53,15 +56,22 @@ class ScanContentOut(BaseModel):
         429: {"description": "Too many comparisons this hour"},
     },
 )
-async def preview(project_id: uuid.UUID, request: Request, ctx: Context) -> PreviewOut:
+async def preview(
+    project_id: uuid.UUID,
+    request: Request,
+    ctx: Context,
+    change: Annotated[
+        bool, Query(description="Also work out why it differs from the scan before.")
+    ] = False,
+) -> PreviewOut:
     """Return what a system would cost and hold under the project's prices and settings.
 
     Nothing is saved. An agent key needs the ``results.read`` scope.
     """
-    before, after = await PreviewService(ctx).preview(
-        project_id, request.stream(), request.headers.get("content-length")
+    found = await PreviewService(ctx).preview(
+        project_id, request.stream(), request.headers.get("content-length"), explain=change
     )
-    return PreviewOut(before=before, after=after)
+    return PreviewOut(before=found.before, after=found.after, change=found.change)
 
 
 @router.get("/scans/{scan_id}/content", summary="Get what a scan holds")

@@ -33,7 +33,7 @@ from stackweight.models.values import Origin
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.registry import parse_stack
 from stackweight.repo.errors import BadProject, RepoError
-from stackweight.repo.project import DeploymentEntry, Project, Repository
+from stackweight.repo.project import DeploymentEntry, Project, Repository, slug
 
 __all__ = ["Failure", "Flags", "Reading", "Switch", "read_system", "renamed", "settings_for"]
 
@@ -281,13 +281,17 @@ def _still_has_code(path: Path) -> bool:
 
 
 def _lost(
-    repo: Repository, stack: ParsedStack | None, before: ParsedStack | None, paths: Sequence[str]
+    repo: Repository,
+    stack: ParsedStack | None,
+    before: ParsedStack | None,
+    paths: Sequence[str],
+    elsewhere: Sequence[str],
 ) -> list[Failure]:
     """Return the deployments whose folder has code in it that no longer reads as anything."""
     now = {d.name for d in stack.deployments} if stack is not None else set()
     out = []
     for d in before.deployments if before is not None else ():
-        if d.name in now or not repo.is_inside(d.root):
+        if d.name in now or d.name in elsewhere or not repo.is_inside(d.root):
             continue
         if paths and not any(_under(d.root, p) for p in paths):
             continue
@@ -374,11 +378,15 @@ def _parts(stack: ParsedStack | None) -> list[tuple[Deployment, ParsedStack]]:
     return [(d, deployment_stack(stack, d.name)) for d in stack.deployments]
 
 
-def _names_before(settings: SystemSettings, before: ParsedStack | None) -> SystemSettings:
+def _names_before(
+    settings: SystemSettings, before: ParsedStack | None, elsewhere: Sequence[str]
+) -> SystemSettings:
     """Add the names of the version before to those the project file gives."""
     if before is None:
         return settings
-    names = {f"{d.framework}:{d.root}": d.name for d in before.deployments}
+    names = {
+        f"{d.framework}:{d.root}": d.name for d in before.deployments if d.name not in elsewhere
+    }
     given = set(settings.names.values())
     kept = {key: name for key, name in names.items() if name not in given}
     order = [*settings.order, *(d.name for d in before.deployments if d.name not in settings.order)]
@@ -407,7 +415,7 @@ def read_system(
             is not valid.
     """
     owners = repo.owners()
-    settings = _names_before(settings_for(project, owners), before)
+    settings = _names_before(settings_for(project, owners), before, project.elsewhere)
     options = _clusters(project, flags.options)
     try:
         stack = _inside(repo, project, flags, options, settings)
@@ -415,6 +423,10 @@ def read_system(
         raise RepoError(str(exc)) from None
     roots = {d.name: d.root for d in stack.deployments} if stack is not None else {}
     failures = _failures(stack.warnings, roots) if stack is not None else []
+    if stack is not None and project.elsewhere:
+        stack = _own_names(repo, stack, project.elsewhere)
+        roots = {d.name: d.root for d in stack.deployments}
+        failures = _failures(stack.warnings, roots)
     parts = _parts(stack)
     apart = False
     for entry in project.deployments:
@@ -423,6 +435,13 @@ def read_system(
             parts += found
             failures += wrong
             apart = True
+    if project.elsewhere and before is not None:
+        parts = [
+            *((d, deployment_stack(before, d.name)) for d in before.deployments
+              if d.name in project.elsewhere),
+            *parts,
+        ]  # fmt: skip
+        apart = True
     if apart and parts:
         stack = arrange(joined_stack(parts, datetime.now(UTC)), settings)
     if stack is not None and before is not None:
@@ -434,7 +453,8 @@ def read_system(
                 for f in failures
             ]
     known = {f.name for f in failures}
-    failures += [f for f in _lost(repo, stack, before, flags.paths) if f.name not in known]
+    lost = _lost(repo, stack, before, flags.paths, project.elsewhere)
+    failures += [f for f in lost if f.name not in known]
     if flags.keep:
         stack = _with_kept(stack, before, flags.keep, before_name, settings)
         failures = [f for f in failures if f.name not in flags.keep]
@@ -444,6 +464,22 @@ def read_system(
         switches=_switches(stack, before),
         gone=_gone(stack, before, {f.name for f in failures}),
     )
+
+
+def _own_names(repo: Repository, stack: ParsedStack, elsewhere: Sequence[str]) -> ParsedStack:
+    """Name what is in this folder after it, when its name belongs to a part kept elsewhere."""
+    taken = {d.name for d in stack.deployments} | set(elsewhere)
+    names: dict[str, str] = {}
+    for d in stack.deployments:
+        if d.name not in elsewhere:
+            continue
+        wanted = slug(repo.root.name if d.root == "." else PurePosixPath(d.root).stem)
+        free = (
+            n for i in range(1, 1000) if (n := wanted if i == 1 else f"{wanted}-{i}") not in taken
+        )
+        names[d.name] = next(free)
+        taken.add(names[d.name])
+    return renamed(stack, names) if names else stack
 
 
 def _switches(stack: ParsedStack | None, before: ParsedStack | None) -> list[Switch]:

@@ -42,6 +42,8 @@ _LOOPBACK_NAMES = frozenset({"localhost"})
 class AgentConfigError(StackweightError):
     """The agent configuration or key is missing or not valid."""
 
+    exit_code = 2
+
 
 class KeySource(StrEnum):
     """Where the agent key was found. Shown by ``agent status``; the key itself never is."""

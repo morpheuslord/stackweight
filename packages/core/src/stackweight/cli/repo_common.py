@@ -2,83 +2,24 @@
 
 from __future__ import annotations
 
-import contextlib
 import os
-import pydoc
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Annotated
-
-import typer
 
 from stackweight.cli.agent_config import (
     ENV_CA_BUNDLE,
     ENV_PROJECT,
     ENV_URL,
-    AgentConfigError,
 )
 from stackweight.cli.signin import credentials_for
-from stackweight.errors import StackweightError
-from stackweight.repo.errors import EXIT_FAILED, EXIT_USAGE, NoRepository, RepoError
+from stackweight.repo.errors import NoRepository, RepoError
 from stackweight.repo.project import Project, Repository
 from stackweight.repo.remote import Remote
 from stackweight.repo.store import Refs
 from stackweight.repo.work import Session
 
-__all__ = [
-    "Folder",
-    "Json",
-    "answering",
-    "connect",
-    "fail",
-    "interactive",
-    "opened",
-    "page",
-    "short_step",
-]
-
-Folder = Annotated[
-    Path,
-    typer.Option(
-        "-C",
-        help="Work as if started in this folder.",
-        metavar="DIR",
-        exists=True,
-        file_okay=False,
-        show_default=False,
-    ),
-]
-Json = Annotated[bool, typer.Option("--json", help="Print the answer as JSON.")]
-
-
-def interactive() -> bool:
-    """Whether somebody is there to answer a question."""
-    return sys.stdin.isatty() and sys.stdout.isatty() and not os.environ.get("CI")
-
-
-def fail(message: str, *, hint: str | None = None, code: int = EXIT_FAILED) -> typer.Exit:
-    """Print what went wrong and what helps, and return how the command ends."""
-    typer.echo(f"error: {message}", err=True)
-    if hint is not None:
-        typer.echo(hint, err=True)
-    return typer.Exit(code=code)
-
-
-@contextlib.contextmanager
-def answering() -> Iterator[None]:
-    """End the command with a plain message when something it needs is wrong."""
-    try:
-        yield
-    except RepoError as exc:
-        raise fail(str(exc), hint=exc.hint, code=exc.exit_code) from None
-    except AgentConfigError as exc:
-        raise fail(str(exc), code=EXIT_USAGE) from None
-    except StackweightError as exc:
-        raise fail(str(exc)) from None
-    except KeyboardInterrupt:
-        typer.echo("\nstopped, nothing was changed", err=True)
-        raise typer.Exit(code=130) from None
+__all__ = ["connect", "opened", "short_step", "snapshots_of", "started", "with_environment"]
 
 
 def with_environment(project: Project) -> Project:
@@ -130,7 +71,7 @@ def connect(project: Project, *, needed: bool = True) -> Remote | None:
     if project.server is None or project.project_id is None:
         if needed:
             msg = "this project is not on a server"
-            hint = "Connect it with stackweight remote set URL, then stackweight push."
+            hint = "Connect it with stackweight remote URL, then stackweight push."
             raise RepoError(msg, hint=hint)
         return None
     found = credentials_for(project.server)
@@ -142,17 +83,18 @@ def connect(project: Project, *, needed: bool = True) -> Remote | None:
     return Remote.of(project, found.key)
 
 
-def page(text: str) -> None:
-    """Print a long answer, through the pager on a terminal as git does."""
-    lines = text.count("\n") + 1
-    height = 0
-    with contextlib.suppress(OSError):
-        height = os.get_terminal_size().lines
-    if interactive() and height and lines > height:
-        os.environ.setdefault("LESS", "FRX")
-        pydoc.pager(text)
-    else:
-        typer.echo(text)
+def snapshots_of(session: Session, given: Sequence[Path] = ()) -> list[Path]:
+    """Return the price files to use: the ones given, or those the project has.
+
+    Raises:
+        RepoError: One of the project's is not there.
+    """
+    paths = list(given) or [session.repo.root / p for p in session.project.prices]
+    for path in paths:
+        if not path.is_file():
+            msg = f"there is no price file {path}"
+            raise RepoError(msg, hint="Name the ones there are with --prices.")
+    return paths
 
 
 def short_step(quiet: bool) -> Callable[[str], None]:

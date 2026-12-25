@@ -8,6 +8,7 @@ from collections.abc import AsyncIterator, Iterable
 from dataclasses import dataclass, replace
 
 from stackweight.history.figures import Figures, figures
+from stackweight.history.model import Change
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.scenario.model import Scenario
 from stackweight_server.db.models import Branch, DefinitionSetVersion, Project, Scan
@@ -23,6 +24,7 @@ from stackweight_server.evaluation.scenario import ScenarioSpec
 from stackweight_server.evaluation.store import EngineStopped, Evaluations, output_of
 from stackweight_server.history import engine
 from stackweight_server.history.bundle import read_bundle
+from stackweight_server.history.comparing import Comparisons
 from stackweight_server.history.refs import resolve
 from stackweight_server.ingest.bodies import check_declared_length, read_gzip_body
 from stackweight_server.jobs.runtime import builtin_catalog
@@ -47,6 +49,15 @@ class Content:
 
     stack: ParsedStack
     load_yaml: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class Preview:
+    """A push that is not saved: the scan it would follow, itself, and why they differ."""
+
+    before: Figures | None
+    after: Figures
+    change: Change | None
 
 
 class PreviewService:
@@ -99,10 +110,13 @@ class PreviewService:
         project_id: uuid.UUID,
         stream: AsyncIterator[bytes],
         content_length: str | None,
-    ) -> tuple[Figures | None, Figures]:
+        *,
+        explain: bool = False,
+    ) -> Preview:
         """Return the figures of a push, and of the scan it would follow.
 
-        That is its ``parent``, or else the newest scan of its branch. Nothing is stored.
+        That is its ``parent``, or else the newest scan of its branch. ``explain`` also works
+        out why they differ. Nothing is stored.
 
         Raises:
             ForbiddenProblem: The key may not read results.
@@ -136,6 +150,11 @@ class PreviewService:
             before = await self._recorded(follows) if follows is not None else None
             stack = await asyncio.to_thread(flag_unknown_types, bundle.stack, builtin_catalog())
             after = await self._figures(await self._version(project_id, stack, source))
+            change = None
+            if explain and follows is not None:
+                work = Comparisons(self.ctx.db, self.runner)
+                pair = await work.what_if(follows, stack, source)
+                change = await work.compute(pair, same_inputs=False, progress=None)
         except EvaluationInputError as exc:
             raise UnprocessableProblem(
                 f"This cannot be worked out: {exc}.", extra={"code": "not_estimated"}
@@ -144,7 +163,7 @@ class PreviewService:
             raise ServiceUnavailableProblem(
                 "The estimate stopped. Try again.", extra={"retryable": True}
             ) from exc
-        return before, after
+        return Preview(before, after, change)
 
     async def _version(
         self, project_id: uuid.UUID, stack: ParsedStack, load_yaml: str | None

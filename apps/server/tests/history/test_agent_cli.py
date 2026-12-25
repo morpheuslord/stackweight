@@ -1,0 +1,360 @@
+"""The commands of the agent against a real server, over HTTP."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import socket
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+import uvicorn
+from click.testing import Result
+from server_support.actors import services
+from server_support.history import BUSIER, LOAD, Repo, code, run_jobs, server
+from server_support.scans import agent_token
+from sqlalchemy import update
+from typer.testing import CliRunner
+
+from stackweight.cli.app import app as cli
+from stackweight_server.db.models import AgentKey
+
+
+@dataclass
+class Machine:
+    """One person's folder and terminal."""
+
+    folder: Path
+    env: dict[str, str]
+    log: list[str] = field(default_factory=list)
+
+    def write(self, name: str, text: str) -> None:
+        path = self.folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def run(self, *args: str, ok: bool | None = True, given: str | None = None) -> Result:
+        out = CliRunner(env=self.env).invoke(cli, [*args, "-C", str(self.folder)], input=given)
+        self.log.append(f"$ stackweight {' '.join(args)}\n{out.output}")
+        if out.exception is not None and not isinstance(out.exception, SystemExit):
+            raise out.exception
+        if ok is not None:
+            assert (out.exit_code == 0) is ok, "\n".join(self.log)
+        return out
+
+
+@dataclass
+class World:
+    """The server and the machines that use it."""
+
+    repo: Repo
+    url: str
+    tmp: Path
+    uvicorn: uvicorn.Server
+
+    def machine(self, name: str, token: str | None = None) -> Machine:
+        folder = self.tmp / name / "shop"
+        folder.mkdir(parents=True)
+        env = {
+            "STACKWEIGHT_AGENT_KEY": token or self.repo.token,
+            "STACKWEIGHT_AGENT_CONFIG": str(self.tmp / name / "agent.toml"),
+            "GIT_AUTHOR_NAME": name,
+            "COLUMNS": "200",
+        }
+        made = Machine(folder, env)
+        made.write(
+            ".stackweight/project",
+            f'name = "shop"\nserver = "{self.url}"\nproject_id = "{self.repo.project.id}"\n'
+            "allow_http = true\n",
+        )
+        return made
+
+    async def do[T](self, call: Callable[..., T], *args: object, **kwargs: object) -> T:
+        """Run a command beside the server, with a worker that does the jobs."""
+        running = asyncio.create_task(asyncio.to_thread(call, *args, **kwargs))
+        while not running.done():
+            await run_jobs(self.repo.app)
+            await asyncio.sleep(0.02)
+        await run_jobs(self.repo.app)
+        return await running
+
+
+@pytest.fixture
+async def world(repo: Repo, tmp_path: Path) -> AsyncIterator[World]:
+    """The test server on a port of its own, in this loop."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    config = uvicorn.Config(
+        repo.app, host="127.0.0.1", port=port, lifespan="off", log_level="error"
+    )
+    running = uvicorn.Server(config)
+    task = asyncio.create_task(running.serve())
+    while not running.started:
+        await asyncio.sleep(0.01)
+    yield World(repo, f"http://127.0.0.1:{port}", tmp_path / "machines", running)
+    running.should_exit = True
+    await task
+
+
+def write_four(folder: Path) -> None:
+    """Write a base on AWS and three deployments beside it, on three clouds."""
+    files = {
+        "infra/main.tf": code(server()),
+        "azure/photos/main.bicep": """\
+resource store 'Microsoft.Storage/storageAccounts@2023-05-01' = {
+  name: 'shopphotos'
+  location: 'centralindia'
+  sku: {
+    name: 'Standard_LRS'
+  }
+  kind: 'StorageV2'
+}
+""",
+        "aws/reports/template.yaml": """\
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Reports:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: shop-reports
+""",
+        "k8s/feed/feed.yaml": """\
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: feed
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: feed}
+  template:
+    metadata:
+      labels: {app: feed}
+    spec:
+      containers:
+        - name: feed
+          image: example/feed:1
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+""",
+        ".stackweight/load": LOAD,
+    }
+    for name, text in files.items():
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+
+async def test_scan_and_push(world: World) -> None:
+    ana = world.machine("ana")
+    ana.write("infra/main.tf", code(server()))
+    ana.write(".stackweight/load", LOAD)
+    scan = await world.do(ana.run, "scan")
+    assert "Price   $7.30 a month" in scan.output
+    assert "Nothing is saved yet.   Next: stackweight push" in scan.output
+    assert await world.repo.get("scans") == []
+    first = await world.do(ana.run, "push", "-m", "Start")
+    assert "Sent as #1 on main." in first.output
+    ana.write("infra/main.tf", code(server(size="t3.small")))
+    second = await world.do(ana.run, "push", "-m", "Bigger")
+    assert "Price   $7.30 to $15    +$7.30" in second.output
+    assert "Sent as #2 on main." in second.output
+    scans = await world.repo.get("scans")
+    assert [s["message"] for s in scans] == ["Bigger", "Start"]
+    assert scans[0]["parents"] == [scans[1]["id"]]
+    shown = json.loads((await world.do(ana.run, "scan", "--json")).output)
+    assert shown["changed"] is False
+    assert Decimal(shown["after"]["total_usd"]) == Decimal(scans[0]["total_usd"])
+    again = await world.do(ana.run, "push")
+    assert "Nothing changed since #2." in again.output
+
+
+async def test_two_machines(world: World) -> None:
+    """One pushes, the other is told so, pulls and goes on; both changed the load and the code."""
+    ana, ben = world.machine("ana"), world.machine("ben")
+    ana.write("infra/main.tf", code(server()))
+    ana.write(".stackweight/load", LOAD)
+    await world.do(ana.run, "push", "-m", "Start")
+    got = await world.do(ben.run, "pull")
+    assert "main is at #1 now: Start" in got.output
+    assert (ben.folder / ".stackweight/load").read_text() == LOAD
+    ben.write("infra/main.tf", code(server()))
+    ben.write("photos/main.tf", code(server("worker", "t3.small")))
+    assert "Nothing is saved yet." in (await world.do(ben.run, "scan")).output
+
+    ana.write("infra/main.tf", code(server(size="t3.medium")))
+    await world.do(ana.run, "push", "-m", "Bigger")
+    late = await world.do(ben.run, "push", "-m", "Photos", ok=False)
+    assert late.exit_code == 1
+    assert "main has a newer scan, #2 by ci. Nothing was saved" in late.output
+    assert "stackweight pull" in late.output
+    assert len(await world.repo.get("scans")) == 2
+
+    # Offline work goes on top of what the other one sent.
+    away = await world.do(ben.run, "push", "-m", "Photos", "--offline")
+    assert "It goes to the server with the next push." in away.output
+    pulled = await world.do(ben.run, "pull")
+    assert "1 scan of yours on top of it" in pulled.output
+    ben.write("infra/main.tf", code(server(size="t3.medium")))
+    sent = await world.do(ben.run, "push")
+    assert "Sent as #3 on main." in sent.output
+    scans = await world.repo.get("scans")
+    assert [s["message"] for s in scans] == ["Photos", "Bigger", "Start"]
+    assert Decimal(scans[0]["total_usd"]) == Decimal("29.2") + Decimal("14.6")
+    await world.do(ana.run, "pull")
+    log = await world.do(ana.run, "log", "--json")
+    assert [c["number"] for c in json.loads(log.output)] == [3, 2, 1]
+
+
+async def test_branches_and_merges(world: World) -> None:
+    ana, ben = world.machine("ana"), world.machine("ben")
+    ana.write("infra/main.tf", code(server()))
+    ana.write("photos/main.tf", code(server("worker")))
+    ana.write(".stackweight/load", LOAD)
+    await world.do(ana.run, "push", "-m", "Start")
+    assert "On branch bigger, from scan #1." in (await world.do(ana.run, "branch", "bigger")).output
+    ana.write("photos/main.tf", code(server("worker", "t3.medium")))
+    on = await world.do(ana.run, "push", "-m", "Bigger worker")
+    assert "Sent as scan #2 on bigger." in on.output
+    await world.do(ana.run, "switch", "main")
+    ana.write("photos/main.tf", code(server("worker")))
+    ana.write("infra/main.tf", code(server(size="t3.small")))
+    await world.do(ana.run, "push", "-m", "Bigger server")
+    merged = await world.do(ana.run, "merge", "bigger")
+    assert "main takes photos from bigger." in merged.output
+    scans = await world.repo.get("scans")
+    assert scans[0]["message"] == "Merge bigger"
+    assert scans[0]["source"] == "merge"
+    assert len(scans[0]["parents"]) == 2
+    # The same to the cent as both changes together, read from the code.
+    assert Decimal(scans[0]["total_usd"]) == Decimal("14.6") + Decimal("29.2")
+
+    await world.do(ben.run, "pull")
+    listed = await world.do(ben.run, "branch")
+    assert "merged as #4" in listed.output
+    graph = await world.do(ben.run, "log", "--graph")
+    assert "Merge bigger" in graph.output
+    diff = await world.do(ben.run, "diff", "1", "main")
+    assert "Price   $15 to $44    +$29" in diff.output, diff.output
+    blame = await world.do(ben.run, "blame", "worker")
+    assert "t3.medium" in blame.output
+    back = await world.do(ben.run, "undo", "1")
+    assert "Back to #1, Start. It is #5 on main." in back.output
+    scans = await world.repo.get("scans")
+    assert scans[0]["source"] == "restore"
+    assert "v1 is #1 now." in (await world.do(ben.run, "tag", "v1", "1")).output
+    assert [t["name"] for t in await world.repo.get("tags")] == ["v1"]
+
+
+async def test_a_conflict_waits_for_a_choice(world: World) -> None:
+    ana = world.machine("ana")
+    ana.write("infra/main.tf", code(server()))
+    ana.write(".stackweight/load", LOAD)
+    await world.do(ana.run, "push", "-m", "Start")
+    await world.do(ana.run, "branch", "big")
+    ana.write("infra/main.tf", code(server(size="t3.medium")))
+    ana.write(".stackweight/load", BUSIER)
+    await world.do(ana.run, "push", "-m", "Medium")
+    await world.do(ana.run, "switch", "main")
+    ana.write("infra/main.tf", code(server(size="t3.small")))
+    ana.write(".stackweight/load", LOAD)
+    await world.do(ana.run, "push", "-m", "Small")
+    stuck = await world.do(ana.run, "merge", "big", ok=False)
+    assert "base was changed on both sides, in different ways" in stuck.output
+    assert len(await world.repo.get("scans")) == 3
+    assert "Merging big isn't finished" in (await world.do(ana.run, "status")).output
+    done = await world.do(ana.run, "merge", "--continue", "--theirs", "base")
+    assert "main takes base and the load from big." in done.output
+    scans = await world.repo.get("scans")
+    assert Decimal(scans[0]["total_usd"]) == Decimal("29.2")
+    assert (ana.folder / ".stackweight/load").read_text() == BUSIER
+
+
+async def test_a_fresh_checkout_knows_what_was_there(world: World) -> None:
+    """A CI job has the project file from git and no history: it gets the newest scan itself."""
+    ana, job = world.machine("ana"), world.machine("job")
+    ana.write("infra/main.tf", code(server()))
+    ana.write(".stackweight/load", LOAD)
+    await world.do(ana.run, "push", "-m", "Start")
+    job.env["CI"] = "true"
+    job.write("infra/main.tf", code(server(size="t3.small")))
+    job.write(".stackweight/load", LOAD)
+    out = json.loads((await world.do(job.run, "push", "-m", "From CI", "--json")).output)
+    assert out["since"] == "#1"
+    assert out["before"]["total_usd"] != out["after"]["total_usd"]
+    assert out["saved"]["number"] == 2
+    assert out["saved"]["sent"] is True
+    scans = await world.repo.get("scans")
+    assert scans[0]["parents"] == [scans[1]["id"]]
+
+
+async def test_four_deployments_in_four_frameworks_on_three_clouds(world: World) -> None:
+    ana = world.machine("ana")
+    write_four(ana.folder)
+    scan = await world.do(ana.run, "scan")
+    assert "shop, 4 deployments read together" in scan.output
+    first = await world.do(ana.run, "push", "-m", "All four")
+    assert "Sent as #1 on main." in first.output
+    (found,) = await world.repo.get("scans")
+    assert {(d["name"], d["framework"]) for d in found["deployments"]} == {
+        ("base", "terraform"),
+        ("photos", "bicep"),
+        ("reports", "cloudformation"),
+        ("feed", "kubernetes"),
+    }
+    main = ana.folder / "azure/photos/main.bicep"
+    fine = main.read_text()
+    main.write_text(fine.rstrip().removesuffix("}"))
+    stuck = await world.do(ana.run, "push", "-m", "Bigger resizer", ok=False)
+    assert "Nothing was saved, because one of the 4 couldn't be read." in stuck.output
+    assert "  stackweight push --keep photos" in stuck.output
+    assert len(await world.repo.get("scans")) == 1
+    ana.write("infra/main.tf", code(server(size="t3.small")))
+    kept = await world.do(ana.run, "push", "--keep", "photos")
+    assert "Sent as #2 on main. photos is still from #1, and says so everywhere." in kept.output
+    scans = await world.repo.get("scans")
+    assert {d["name"]: d["kept_from"] for d in scans[0]["deployments"]}["photos"] == "#1"
+
+
+async def test_when_the_server_is_away(world: World) -> None:
+    ana = world.machine("ana")
+    ana.write("infra/main.tf", code(server()))
+    await world.do(ana.run, "push", "-m", "Start")
+    project = ana.folder / ".stackweight/project"
+    there = project.read_text()
+    project.write_text(there.replace(world.url, "http://127.0.0.1:9"))
+    ana.write("infra/main.tf", code(server(size="t3.small")))
+    first = await world.do(ana.run, "push", "-m", "One")
+    assert "The server can't be reached" in first.output
+    ana.write("infra/main.tf", code(server(size="t3.medium")))
+    await world.do(ana.run, "push", "-m", "Two")
+    assert "2 scans to push." in (await world.do(ana.run, "status")).output
+    project.write_text(there)
+    sent = await world.do(ana.run, "push")
+    assert "Sent as #2 on main.\nSent as #3 on main." in sent.output
+    assert [s["message"] for s in await world.repo.get("scans")] == ["Two", "One", "Start"]
+
+
+async def test_a_key_that_was_revoked(world: World) -> None:
+    token = await agent_token(world.repo.app, world.repo.project)
+    ana = world.machine("ana", token)
+    ana.write("infra/main.tf", code(server()))
+    # This key may only send, so nothing can be shown but the push works.
+    out = await world.do(ana.run, "push", "-m", "Start")
+    assert "this key can't read results, so there is no price" in out.output
+    assert "Sent as #1 on main." in out.output
+    async with services(world.repo.app).sessionmaker() as db:
+        await db.execute(update(AgentKey).values(revoked_at=datetime.now(UTC)))
+        await db.commit()
+    ana.write("infra/main.tf", code(server(size="t3.small")))
+    refused = await world.do(ana.run, "push", "-m", "Bigger", ok=False)
+    assert refused.exit_code == 3
+    assert "stackweight login" in refused.output
+    assert token not in refused.output
+    assert "No file changed" not in (await world.do(ana.run, "status")).output
+    assert "to push" not in (await world.do(ana.run, "status")).output

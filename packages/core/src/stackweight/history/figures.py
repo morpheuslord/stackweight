@@ -77,7 +77,8 @@ class Figures(_Model):
         holds_users: Users it holds before its first limit is reached.
         needs_users: Users the load definition asks for.
         first: The limit that is reached first.
-        unpriced: Short names of what has a part without a price.
+        unpriced: Short names of what has no price at all.
+        partly_priced: Short names of what has a part without a price.
         without_prices: Clouds in the system with no price list at all.
         with_prices: Clouds in the system with one.
         deployments: Each live deployment, in order.
@@ -89,6 +90,7 @@ class Figures(_Model):
     needs_users: float | None = None
     first: Limit | None = None
     unpriced: list[str] = []
+    partly_priced: list[str] = []
     without_prices: list[ProviderName] = []
     with_prices: list[ProviderName] = []
     deployments: list[DeploymentFigures] = []
@@ -212,7 +214,8 @@ def figures(
     resources = {r.address: r for r in live.resources}
     estimate, load = evaluation.estimate, evaluation.load
     costs: dict[str, list[Decimal]] = {}
-    gaps = {_whole(a) for a, s in estimate.resource_states.items() if s is ResourceState.UNPRICED}
+    bare = {_whole(a) for a, s in estimate.resource_states.items() if s is ResourceState.UNPRICED}
+    gaps = set(bare)
     for item in estimate.line_items:
         address = _whole(item.address)
         if item.monthly_usd is None:
@@ -235,7 +238,8 @@ def figures(
         holds_users=held.holds_users if held is not None else None,
         needs_users=held.users if held is not None else None,
         first=held.first if held is not None else None,
-        unpriced=sorted(labels[a] for a in gaps if a in labels),
+        unpriced=sorted(labels[a] for a in bare if a in labels),
+        partly_priced=sorted(labels[a] for a in gaps - bare if a in labels),
         without_prices=[p for p in listed if p not in priced],
         with_prices=[p for p in listed if p in priced],
         deployments=[
