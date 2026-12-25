@@ -1,0 +1,80 @@
+# google_dataproc_cluster: the machines and disks of the masters and workers, and the Dataproc
+# fee for each vCPU.
+type: google_dataproc_cluster
+provider: gcp
+references:
+  - https://cloud.google.com/dataproc/pricing
+tables:
+  memory_per_vcpu:
+    "n1-standard": 3.75
+    "n1-highmem": 6.5
+    "n1-highcpu": 0.9
+    "n2-standard": 4.0
+    "n2-highmem": 8.0
+    "n2-highcpu": 1.0
+    "n2d-standard": 4.0
+    "n2d-highmem": 8.0
+    "n2d-highcpu": 1.0
+    "e2-standard": 4.0
+    "e2-highmem": 8.0
+    "e2-highcpu": 1.0
+    "c2-standard": 4.0
+    "n4-standard": 4.0
+    "n4-highmem": 8.0
+    "n4-highcpu": 2.0
+components:
+  - id: master_vcpu_hours
+    unit: vCPU-hour
+    quantity: "month_hours * (has(attrs.cluster_config[0].master_config[0].num_instances) ? double(attrs.cluster_config[0].master_config[0].num_instances) : 1.0) * double(attrs.cluster_config[0].master_config[0].machine_type.capture('-([0-9]+)$'))"
+    when: "has(attrs.cluster_config[0].master_config) && size(attrs.cluster_config[0].master_config) > 0"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.machine_family[attrs.cluster_config[0].master_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Core running in"
+  - id: master_memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * (has(attrs.cluster_config[0].master_config[0].num_instances) ? double(attrs.cluster_config[0].master_config[0].num_instances) : 1.0) * double(attrs.cluster_config[0].master_config[0].machine_type.capture('-([0-9]+)$')) * tables.memory_per_vcpu[attrs.cluster_config[0].master_config[0].machine_type.capture('^([a-z0-9]+-[a-z]+)-')]"
+    when: "has(attrs.cluster_config[0].master_config) && size(attrs.cluster_config[0].master_config) > 0"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.machine_family[attrs.cluster_config[0].master_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Ram running in"
+  - id: master_disks
+    unit: GiB-month
+    quantity: "(has(attrs.cluster_config[0].master_config[0].num_instances) ? double(attrs.cluster_config[0].master_config[0].num_instances) : 1.0) * (has(attrs.cluster_config[0].master_config[0].disk_config) && size(attrs.cluster_config[0].master_config[0].disk_config) > 0 && has(attrs.cluster_config[0].master_config[0].disk_config[0].boot_disk_size_gb) ? double(attrs.cluster_config[0].master_config[0].disk_config[0].boot_disk_size_gb) : 1000.0)"
+    when: "has(attrs.cluster_config[0].master_config) && size(attrs.cluster_config[0].master_config) > 0"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.disk[has(attrs.cluster_config[0].master_config[0].disk_config) && size(attrs.cluster_config[0].master_config[0].disk_config) > 0 && has(attrs.cluster_config[0].master_config[0].disk_config[0].boot_disk_type) ? attrs.cluster_config[0].master_config[0].disk_config[0].boot_disk_type : 'pd-standard']}"
+  - id: worker_vcpu_hours
+    unit: vCPU-hour
+    quantity: "month_hours * (has(attrs.cluster_config[0].worker_config[0].num_instances) ? double(attrs.cluster_config[0].worker_config[0].num_instances) : 2.0) * double(attrs.cluster_config[0].worker_config[0].machine_type.capture('-([0-9]+)$'))"
+    when: "has(attrs.cluster_config[0].worker_config) && size(attrs.cluster_config[0].worker_config) > 0"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.machine_family[attrs.cluster_config[0].worker_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Core running in"
+  - id: worker_memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * (has(attrs.cluster_config[0].worker_config[0].num_instances) ? double(attrs.cluster_config[0].worker_config[0].num_instances) : 2.0) * double(attrs.cluster_config[0].worker_config[0].machine_type.capture('-([0-9]+)$')) * tables.memory_per_vcpu[attrs.cluster_config[0].worker_config[0].machine_type.capture('^([a-z0-9]+-[a-z]+)-')]"
+    when: "has(attrs.cluster_config[0].worker_config) && size(attrs.cluster_config[0].worker_config) > 0"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.machine_family[attrs.cluster_config[0].worker_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Ram running in"
+  - id: worker_disks
+    unit: GiB-month
+    quantity: "(has(attrs.cluster_config[0].worker_config[0].num_instances) ? double(attrs.cluster_config[0].worker_config[0].num_instances) : 2.0) * (has(attrs.cluster_config[0].worker_config[0].disk_config) && size(attrs.cluster_config[0].worker_config[0].disk_config) > 0 && has(attrs.cluster_config[0].worker_config[0].disk_config[0].boot_disk_size_gb) ? double(attrs.cluster_config[0].worker_config[0].disk_config[0].boot_disk_size_gb) : 1000.0)"
+    when: "has(attrs.cluster_config[0].worker_config) && size(attrs.cluster_config[0].worker_config) > 0"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.disk[has(attrs.cluster_config[0].worker_config[0].disk_config) && size(attrs.cluster_config[0].worker_config[0].disk_config) > 0 && has(attrs.cluster_config[0].worker_config[0].disk_config[0].boot_disk_type) ? attrs.cluster_config[0].worker_config[0].disk_config[0].boot_disk_type : 'pd-standard']}"
+  - id: service_fee
+    unit: vCPU-hour
+    quantity: "month_hours * ((has(attrs.cluster_config[0].master_config) && size(attrs.cluster_config[0].master_config) > 0 ? (has(attrs.cluster_config[0].master_config[0].num_instances) ? double(attrs.cluster_config[0].master_config[0].num_instances) : 1.0) * double(attrs.cluster_config[0].master_config[0].machine_type.capture('-([0-9]+)$')) : 0.0) + (has(attrs.cluster_config[0].worker_config) && size(attrs.cluster_config[0].worker_config) > 0 ? (has(attrs.cluster_config[0].worker_config[0].num_instances) ? double(attrs.cluster_config[0].worker_config[0].num_instances) : 2.0) * double(attrs.cluster_config[0].worker_config[0].machine_type.capture('-([0-9]+)$')) : 0.0))"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "Licensing Fee for Google Cloud Dataproc (CPU cost)"

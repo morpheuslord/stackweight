@@ -1,0 +1,27 @@
+# google_pubsub_subscription: the data delivered to the subscriber, or written to BigQuery or
+# Cloud Storage, and acknowledged messages kept on purpose.
+type: google_pubsub_subscription
+provider: gcp
+references:
+  - https://cloud.google.com/pubsub/pricing
+components:
+  - id: delivery_throughput
+    unit: TiB
+    unit_bytes: 1099511627776
+    quantity: "usage.bytes_delivered_per_month / unit_bytes"
+    usage_keys: [bytes_delivered_per_month]
+    price:
+      service: Cloud Pub/Sub
+      filters:
+        description: "${has(attrs.bigquery_config) && size(attrs.bigquery_config) > 0 ? 'Message Delivery to BigQuery' : (has(attrs.cloud_storage_config) && size(attrs.cloud_storage_config) > 0 ? 'Message Delivery to Google Cloud Storage' : 'Message Delivery Basic')}"
+  - id: retained_messages
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    skip_without_usage: true
+    when: "has(attrs.retain_acked_messages) && attrs.retain_acked_messages == true"
+    price:
+      service: Cloud Pub/Sub
+      filters:
+        description: Subscriptions retained acknowledged messages

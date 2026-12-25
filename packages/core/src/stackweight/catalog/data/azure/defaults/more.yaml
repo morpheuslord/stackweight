@@ -76,3 +76,38 @@
   source: assumed
   reason: the provider asks for this argument, so only an unreadable value takes it
   reference: https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/firewall
+- type: azurerm_cosmosdb_sql_container
+  attribute: throughput
+  value: 400
+  source: assumed
+  reason: neither it nor its database sets a throughput, so it gets the smallest that can be provisioned
+  when: "!has(attrs.autoscale_settings) && has(attrs.account_serverless) && !attrs.account_serverless && has(attrs.shared_throughput) && !attrs.shared_throughput"
+  reference: https://learn.microsoft.com/en-us/azure/cosmos-db/set-throughput
+- type: azurerm_cosmosdb_mongo_collection
+  attribute: throughput
+  value: 400
+  source: assumed
+  reason: neither it nor its database sets a throughput, so it gets the smallest that can be provisioned
+  when: "!has(attrs.autoscale_settings) && has(attrs.account_serverless) && !attrs.account_serverless && has(attrs.shared_throughput) && !attrs.shared_throughput"
+  reference: https://learn.microsoft.com/en-us/azure/cosmos-db/set-throughput
+- type: azurerm_cosmosdb_cassandra_table
+  attribute: throughput
+  value: 400
+  source: assumed
+  reason: neither it nor its database sets a throughput, so it gets the smallest that can be provisioned
+  when: "!has(attrs.autoscale_settings) && has(attrs.account_serverless) && !attrs.account_serverless && has(attrs.shared_throughput) && !attrs.shared_throughput"
+  reference: https://learn.microsoft.com/en-us/azure/cosmos-db/set-throughput
+- type: azurerm_cosmosdb_gremlin_graph
+  attribute: throughput
+  value: 400
+  source: assumed
+  reason: neither it nor its database sets a throughput, so it gets the smallest that can be provisioned
+  when: "!has(attrs.autoscale_settings) && has(attrs.account_serverless) && !attrs.account_serverless && has(attrs.shared_throughput) && !attrs.shared_throughput"
+  reference: https://learn.microsoft.com/en-us/azure/cosmos-db/set-throughput
+- type: azurerm_cosmosdb_table
+  attribute: throughput
+  value: 400
+  source: assumed
+  reason: neither it nor its database sets a throughput, so it gets the smallest that can be provisioned
+  when: "!has(attrs.autoscale_settings) && has(attrs.account_serverless) && !attrs.account_serverless"
+  reference: https://learn.microsoft.com/en-us/azure/cosmos-db/set-throughput

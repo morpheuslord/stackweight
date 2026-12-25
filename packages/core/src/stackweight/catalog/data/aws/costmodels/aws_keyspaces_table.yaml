@@ -27,7 +27,7 @@ components:
         usagetype_name: WriteRequestUnits
   - id: read_capacity
     unit: RCU-hour
-    quantity: "730 * attrs.capacity_specification[0].read_capacity_units"
+    quantity: "month_hours * attrs.capacity_specification[0].read_capacity_units"
     when: "has(attrs.capacity_specification) && attrs.capacity_specification[0].throughput_mode == 'PROVISIONED'"
     filters_checked: 2026-12-25
     price:
@@ -36,7 +36,7 @@ components:
         usagetype_name: ReadCapacityUnit-Hrs
   - id: write_capacity
     unit: WCU-hour
-    quantity: "730 * attrs.capacity_specification[0].write_capacity_units"
+    quantity: "month_hours * attrs.capacity_specification[0].write_capacity_units"
     when: "has(attrs.capacity_specification) && attrs.capacity_specification[0].throughput_mode == 'PROVISIONED'"
     filters_checked: 2026-12-25
     price:

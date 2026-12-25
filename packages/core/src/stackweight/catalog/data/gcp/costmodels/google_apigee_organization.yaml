@@ -1,0 +1,12 @@
+# google_apigee_organization: environments and calls, or a yearly contract.
+type: google_apigee_organization
+provider: gcp
+references:
+  - https://cloud.google.com/apigee/pricing
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      Apigee is billed by environment and calls, or on a contract; add your monthly fee under
+      services in the load definitions

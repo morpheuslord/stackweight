@@ -1,0 +1,43 @@
+# google_firestore_database: documents read, written and deleted, and data kept.
+type: google_firestore_database
+provider: gcp
+references:
+  - https://cloud.google.com/firestore/pricing
+components:
+  - id: reads
+    unit: operation
+    quantity: "usage.document_reads_per_month"
+    usage_keys: [document_reads_per_month]
+    price:
+      service: App Engine
+      filters:
+        description_prefix: Cloud Firestore Read Ops
+        description_not_contains: named
+  - id: writes
+    unit: operation
+    quantity: "usage.document_writes_per_month"
+    usage_keys: [document_writes_per_month]
+    price:
+      service: App Engine
+      filters:
+        description_prefix: Cloud Firestore Entity Writes
+        description_not_contains: named
+  - id: deletes
+    unit: operation
+    quantity: "usage.document_deletes_per_month"
+    usage_keys: [document_deletes_per_month]
+    price:
+      service: App Engine
+      filters:
+        description_prefix: Cloud Firestore Entity Deletes
+        description_not_contains: named
+  - id: storage
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    price:
+      service: App Engine
+      filters:
+        description_prefix: Cloud Firestore Storage
+        description_not_contains: named

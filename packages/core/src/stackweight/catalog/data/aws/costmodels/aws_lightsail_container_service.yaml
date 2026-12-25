@@ -14,7 +14,7 @@ tables:
 components:
   - id: node_hours
     unit: hour
-    quantity: "730 * attrs.scale"
+    quantity: "month_hours * attrs.scale"
     when: "!(has(attrs.is_disabled) && attrs.is_disabled)"
     filters_checked: 2026-12-25
     price:

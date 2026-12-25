@@ -1,0 +1,22 @@
+# google_redis_cluster: hours of every node, shards times one plus their replicas.
+type: google_redis_cluster
+provider: gcp
+references:
+  - https://cloud.google.com/memorystore/docs/cluster/pricing
+tables:
+  node:
+    "REDIS_SHARED_CORE_NANO": "Shared Core Nano"
+    "REDIS_HIGHMEM_MEDIUM": "Default"
+    "REDIS_HIGHMEM_XLARGE": "Highmem XLarge"
+    "REDIS_HIGHMEM_2XLARGE": "Highmem 2xlarge"
+    "REDIS_STANDARD_SMALL": "Standard Small"
+    "REDIS_STANDARD_LARGE": "Standard Large"
+    "REDIS_HIGHCPU_MEDIUM": "Highcpu Medium"
+components:
+  - id: node_hours
+    unit: hour
+    quantity: "month_hours * double(attrs.shard_count) * (1.0 + (has(attrs.replica_count) ? double(attrs.replica_count) : 0.0))"
+    price:
+      service: Cloud Memorystore for Redis
+      filters:
+        description_prefix: "Redis Cluster Node ${tables.node[has(attrs.node_type) ? attrs.node_type : 'REDIS_HIGHMEM_MEDIUM']}"

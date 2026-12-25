@@ -8,7 +8,7 @@ references:
 components:
   - id: deployment_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     price:
       service: Azure Firewall
       filters:

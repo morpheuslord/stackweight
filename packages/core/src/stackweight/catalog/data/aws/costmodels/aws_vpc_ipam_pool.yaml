@@ -7,7 +7,7 @@ references:
 components:
   - id: active_addresses
     unit: IP-hour
-    quantity: "usage.active_ip_addresses * 730"
+    quantity: "usage.active_ip_addresses * month_hours"
     usage_keys: [active_ip_addresses]
     filters_checked: 2026-12-25
     price:

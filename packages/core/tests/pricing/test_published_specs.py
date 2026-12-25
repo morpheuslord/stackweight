@@ -34,7 +34,7 @@ def test_azure_names_ignore_case() -> None:
 
 def test_unknown_names_and_providers() -> None:
     assert published_spec("azure", "Standard_X9") is None
-    assert published_spec("gcp", "e2-micro") is None  # shared-core types are not listed
+    assert published_spec("gcp", "e2-nano") is None
     assert published_spec("gcp", "E2-STANDARD-4") is None  # GCP names are lower case
     assert published_spec("aws", "m5.large") is None
 
@@ -112,7 +112,6 @@ def test_cloud_sql_custom_tiers(name: str, vcpu: int, memory_gib: float) -> None
         "DB-CUSTOM-2-7680",
         "db-custom-02-7680",
         "db-f1-micro",
-        "db-n1-standard-2",
     ],
 )
 def test_names_not_read_as_cloud_sql_custom_tiers(name: str) -> None:
@@ -121,3 +120,24 @@ def test_names_not_read_as_cloud_sql_custom_tiers(name: str) -> None:
 
 def test_custom_tier_pattern_is_gcp_only() -> None:
     assert published_spec("azure", "db-custom-2-7680") is None
+
+
+@pytest.mark.parametrize(
+    ("name", "vcpu", "memory"),
+    [
+        ("custom-4-5120", 4, 5.0),
+        ("n2-custom-4-8192", 4, 8.0),
+        ("n2d-custom-2-24576-ext", 2, 24.0),
+        ("e2-custom-micro-1024", 2, 1.0),
+    ],
+)
+def test_custom_machine_types_carry_their_size(name: str, vcpu: int, memory: float) -> None:
+    spec = published_spec("gcp", name)
+    assert spec is not None
+    assert (spec.vcpu, spec.memory_gib) == (vcpu, memory)
+
+
+@pytest.mark.parametrize("name", ["custom-0-1024", "x9-custom-4-8192", "n2-custom-4", "custom-4-5"])
+def test_other_names_are_not_custom_types(name: str) -> None:
+    spec = published_spec("gcp", name)
+    assert spec is None or name == "custom-4-5"

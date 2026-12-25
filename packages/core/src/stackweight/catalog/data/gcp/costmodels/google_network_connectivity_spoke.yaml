@@ -1,0 +1,13 @@
+# google_network_connectivity_spoke: hours of a spoke by its kind.
+type: google_network_connectivity_spoke
+provider: gcp
+references:
+  - https://cloud.google.com/network-connectivity/docs/network-connectivity-center/pricing
+components:
+  - id: spoke_hours
+    unit: hour
+    quantity: "month_hours * (has(attrs.linked_vpn_tunnels) ? double(size(attrs.linked_vpn_tunnels[0].uris)) : (has(attrs.linked_interconnect_attachments) ? double(size(attrs.linked_interconnect_attachments[0].uris)) : 1.0))"
+    price:
+      service: Networking
+      filters:
+        description_prefix: "Networking Network Connectivity Center Spoke Hours ${has(attrs.linked_vpn_tunnels) ? 'VPN spoke' : (has(attrs.linked_interconnect_attachments) ? 'Interconnect Spoke' : (has(attrs.linked_router_appliance_instances) ? 'Router Appliance Spoke' : 'VPC Network Spoke'))}"

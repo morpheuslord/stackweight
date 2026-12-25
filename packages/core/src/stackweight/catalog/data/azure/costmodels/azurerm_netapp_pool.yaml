@@ -7,7 +7,7 @@ references:
 components:
   - id: capacity
     unit: GiB-hour
-    quantity: "730 * attrs.size_in_tb * 1024.0"
+    quantity: "month_hours * attrs.size_in_tb * 1024.0"
     price:
       service: Azure NetApp Files
       filters:

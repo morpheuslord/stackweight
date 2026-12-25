@@ -12,7 +12,7 @@ references:
 components:
   - id: instance_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "attrs.tenancy != 'host'"
     price:
       service: AmazonEC2

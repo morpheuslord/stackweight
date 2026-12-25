@@ -6,7 +6,7 @@ references:
 components:
   - id: vcpu_hours
     unit: hour
-    quantity: "730 * double(attrs.container[0].cpu)"
+    quantity: "month_hours * double(attrs.container[0].cpu)"
     price:
       service: Container Instances
       filters:
@@ -14,7 +14,7 @@ components:
         meterName: "Standard${false ? ' Windows Software' : ''} vCPU Duration"
   - id: memory_hours
     unit: hour
-    quantity: "730 * double(attrs.container[0].memory)"
+    quantity: "month_hours * double(attrs.container[0].memory)"
     price:
       service: Container Instances
       filters:

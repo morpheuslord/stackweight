@@ -6,7 +6,7 @@ references:
 components:
   - id: cluster_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     filters_checked: 2026-12-25
     price:
       service: AmazonMSK
@@ -14,7 +14,7 @@ components:
         usagetype_name: KafkaServerless-ClusterHours
   - id: partition_hours
     unit: hour
-    quantity: "730 * usage.partitions"
+    quantity: "month_hours * usage.partitions"
     usage_keys: [partitions]
     filters_checked: 2026-12-25
     price:

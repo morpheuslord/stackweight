@@ -11,7 +11,7 @@ references:
 components:
   - id: general_purpose_vcores
     unit: hour
-    quantity: "730 * double(attrs.sku_name.part('_', -1))"
+    quantity: "month_hours * double(attrs.sku_name.part('_', -1))"
     when: "attrs.sku_name.startsWith('GP_Gen5_')"
     filters_checked: 2026-12-25
     price:
@@ -22,7 +22,7 @@ components:
         meterName: vCore
   - id: zone_redundancy_vcores
     unit: hour
-    quantity: "730 * double(attrs.sku_name.part('_', -1))"
+    quantity: "month_hours * double(attrs.sku_name.part('_', -1))"
     when: "attrs.sku_name.startsWith('GP_Gen5_') && has(attrs.zone_redundant) && attrs.zone_redundant"
     filters_checked: 2026-12-25
     price:
@@ -33,7 +33,7 @@ components:
         meterName: Zone Redundancy vCore
   - id: business_critical_vcores
     unit: hour
-    quantity: "730 * double(attrs.sku_name.part('_', -1))"
+    quantity: "month_hours * double(attrs.sku_name.part('_', -1))"
     when: "attrs.sku_name.startsWith('BC_Gen5_')"
     filters_checked: 2026-12-25
     price:
@@ -44,7 +44,7 @@ components:
         meterName: vCore
   - id: hyperscale_vcores
     unit: hour
-    quantity: "730 * double(attrs.sku_name.part('_', -1)) * (1.0 + (has(attrs.read_replica_count) ? attrs.read_replica_count : 0.0))"
+    quantity: "month_hours * double(attrs.sku_name.part('_', -1)) * (1.0 + (has(attrs.read_replica_count) ? attrs.read_replica_count : 0.0))"
     when: "attrs.sku_name.startsWith('HS_Gen5_')"
     filters_checked: 2026-12-25
     price:
@@ -78,7 +78,7 @@ components:
         meterName: "1 vCore"
   - id: general_purpose_licence
     unit: hour
-    quantity: "730 * double(attrs.sku_name.part('_', -1))"
+    quantity: "month_hours * double(attrs.sku_name.part('_', -1))"
     when: "attrs.sku_name.startsWith('GP_Gen5_') && !(has(attrs.license_type) && attrs.license_type == 'BasePrice')"
     filters_checked: 2026-12-25
     price:
@@ -88,7 +88,7 @@ components:
         productName: SQL Database Single/Elastic Pool General Purpose - SQL License
   - id: business_critical_licence
     unit: hour
-    quantity: "730 * double(attrs.sku_name.part('_', -1))"
+    quantity: "month_hours * double(attrs.sku_name.part('_', -1))"
     when: "attrs.sku_name.startsWith('BC_Gen5_') && !(has(attrs.license_type) && attrs.license_type == 'BasePrice')"
     filters_checked: 2026-12-25
     price:
@@ -98,7 +98,7 @@ components:
         productName: SQL Database Single/Elastic Pool Business Critical - SQL License
   - id: dtu_days
     unit: day
-    quantity: "730.0 / 24.0"
+    quantity: "month_hours / 24.0"
     when: "attrs.sku_name == 'Basic' || attrs.sku_name.matches('^[SP][0-9]+$')"
     filters_checked: 2026-12-25
     price:

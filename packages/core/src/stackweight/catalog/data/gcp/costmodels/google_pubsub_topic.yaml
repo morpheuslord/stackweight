@@ -1,8 +1,6 @@
-# google_pubsub_topic: publish throughput. Delivery to each subscription is charged as more
-# throughput on the subscription and is not covered here.
+# google_pubsub_topic: the data published to the topic, and messages the topic itself keeps.
+# Each request counts as at least 1 KB. Subscriptions pay for what they deliver.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the SKU fields of the Cloud Billing Catalog API: description,
-# resourceFamily, resourceGroup and usageType (category.resourceFamily and so on).
 type: google_pubsub_topic
 provider: gcp
 derived_from_infracost: true
@@ -17,5 +15,15 @@ components:
     price:
       service: Cloud Pub/Sub
       filters:
-        usageType: OnDemand
-        description_contains: Message Delivery Basic
+        description: Message Delivery Basic
+  - id: retained_messages
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    skip_without_usage: true
+    when: "has(attrs.message_retention_duration)"
+    price:
+      service: Cloud Pub/Sub
+      filters:
+        description: Topics message backlog

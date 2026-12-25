@@ -7,7 +7,7 @@ references:
 components:
   - id: routing_rule_hours
     unit: rule-hour
-    quantity: "730 * (size(attrs.routing_rule) > 5 ? size(attrs.routing_rule) - 5 : 0)"
+    quantity: "month_hours * (size(attrs.routing_rule) > 5 ? size(attrs.routing_rule) - 5 : 0)"
     when: "size(attrs.routing_rule) > 5"
     filters_checked: 2026-12-25
     price:
@@ -18,7 +18,7 @@ components:
         meterName: Standard Overage Routing Rules
   - id: included_rule_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     filters_checked: 2026-12-25
     price:
       service: Azure Front Door Service

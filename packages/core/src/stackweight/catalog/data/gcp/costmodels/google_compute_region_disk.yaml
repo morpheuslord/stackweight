@@ -1,0 +1,46 @@
+# google_compute_region_disk: a disk kept in two zones: provisioned GiB at the regional rate,
+# which is twice the zonal one.
+type: google_compute_region_disk
+provider: gcp
+references:
+  - https://cloud.google.com/compute/disks-image-pricing
+components:
+  - id: capacity
+    unit: GiB-month
+    quantity: "attrs.size"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${attrs.type.contains('hyperdisk') ? '' : 'Regional '}${tables.disk[attrs.type.capture('([^/]+)$')]}"
+  - id: extreme_iops
+    unit: IOPS-month
+    quantity: "attrs.provisioned_iops"
+    when: "attrs.type.capture('([^/]+)$') in ['pd-extreme', 'hyperdisk-extreme'] && has(attrs.provisioned_iops)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${attrs.type.capture('([^/]+)$') == 'pd-extreme' ? 'Extreme PD IOPS' : 'Hyperdisk Extreme IOPS in'}"
+  - id: iops_above_baseline
+    unit: IOPS-month
+    quantity: "double(attrs.provisioned_iops) > 3000.0 ? double(attrs.provisioned_iops) - 3000.0 : 0.0"
+    when: "attrs.type.capture('([^/]+)$').startsWith('hyperdisk-balanced') && has(attrs.provisioned_iops)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${attrs.type.capture('([^/]+)$') == 'hyperdisk-balanced' ? 'Hyperdisk Balanced IOPS in' : 'Hyperdisk Balanced High Availability Iops in'}"
+  - id: throughput_above_baseline
+    unit: MiBps-month
+    quantity: "double(attrs.provisioned_throughput) > 140.0 ? double(attrs.provisioned_throughput) - 140.0 : 0.0"
+    when: "attrs.type.capture('([^/]+)$').startsWith('hyperdisk-balanced') && has(attrs.provisioned_throughput)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${attrs.type.capture('([^/]+)$') == 'hyperdisk-balanced' ? 'Hyperdisk Balanced Throughput in' : 'Hyperdisk Balanced High Availability Throughput in'}"
+  - id: throughput
+    unit: MiBps-month
+    quantity: "attrs.provisioned_throughput"
+    when: "attrs.type.capture('([^/]+)$') in ['hyperdisk-ml', 'hyperdisk-throughput'] && has(attrs.provisioned_throughput)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${attrs.type.capture('([^/]+)$') == 'hyperdisk-ml' ? 'Hyperdisk ML Throughput in' : 'Hyperdisk Throughput Throughput in'}"

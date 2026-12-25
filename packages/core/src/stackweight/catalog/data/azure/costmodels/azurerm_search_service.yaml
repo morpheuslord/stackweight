@@ -16,7 +16,7 @@ tables:
 components:
   - id: search_unit_hours
     unit: hour
-    quantity: "730 * (has(attrs.replica_count) ? attrs.replica_count : 1.0) * (has(attrs.partition_count) ? attrs.partition_count : 1.0)"
+    quantity: "month_hours * (has(attrs.replica_count) ? attrs.replica_count : 1.0) * (has(attrs.partition_count) ? attrs.partition_count : 1.0)"
     when: "attrs.sku != 'free'"
     price:
       service: Azure Cognitive Search

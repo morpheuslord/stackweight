@@ -9,7 +9,7 @@ references:
 components:
   - id: node_hours
     unit: hour
-    quantity: "730 * attrs.num_cache_nodes"
+    quantity: "month_hours * attrs.num_cache_nodes"
     when: "!has(attrs.replication_group_id)"
     filters_checked: 2026-12-25
     price:

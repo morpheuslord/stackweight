@@ -7,7 +7,7 @@ references:
 components:
   - id: capacity_hours
     unit: DCU-hour
-    quantity: "has(usage.capacity_unit_hours_per_month) ? usage.capacity_unit_hours_per_month : 730 * (has(attrs.compute_config[0].min_capacity_units) ? double(attrs.compute_config[0].min_capacity_units) : 1.0)"
+    quantity: "has(usage.capacity_unit_hours_per_month) ? usage.capacity_unit_hours_per_month : month_hours * (has(attrs.compute_config[0].min_capacity_units) ? double(attrs.compute_config[0].min_capacity_units) : 1.0)"
     optional_usage_keys: [capacity_unit_hours_per_month]
     filters_checked: 2026-12-25
     price:

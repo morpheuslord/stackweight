@@ -6,7 +6,7 @@ references:
 components:
   - id: objects_listed
     unit: object
-    quantity: "usage.monitored_objects * (attrs.schedule[0].frequency == 'Daily' ? 730.0 / 24.0 : 730.0 / 168.0)"
+    quantity: "usage.monitored_objects * (attrs.schedule[0].frequency == 'Daily' ? month_hours / 24.0 : month_hours / 168.0)"
     usage_keys: [monitored_objects]
     filters_checked: 2026-12-25
     price:

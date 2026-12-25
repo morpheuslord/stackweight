@@ -10,7 +10,7 @@ references:
 components:
   - id: fixed_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "attrs.sku[0].tier in ['Standard_v2', 'WAF_v2', 'Basic']"
     filters_checked: 2026-12-25
     price:
@@ -20,7 +20,7 @@ components:
         meterName: "${attrs.sku[0].tier == 'Basic' ? 'Basic' : 'Standard'} Fixed Cost"
   - id: capacity_units
     unit: capacity unit-hour
-    quantity: "730 * (has(usage.capacity_units) ? usage.capacity_units : has(attrs.sku[0].capacity) ? 10.0 * attrs.sku[0].capacity : has(attrs.autoscale_configuration) ? 10.0 * attrs.autoscale_configuration[0].min_capacity : 1.0)"
+    quantity: "month_hours * (has(attrs.sku[0].capacity) ? (has(usage.capacity_units) && usage.capacity_units > 10.0 * attrs.sku[0].capacity ? usage.capacity_units : 10.0 * attrs.sku[0].capacity) : has(attrs.autoscale_configuration) ? (has(usage.capacity_units) && usage.capacity_units > 10.0 * attrs.autoscale_configuration[0].min_capacity ? usage.capacity_units : 10.0 * attrs.autoscale_configuration[0].min_capacity) : has(usage.capacity_units) ? usage.capacity_units : 1.0)"
     optional_usage_keys: [capacity_units]
     when: "attrs.sku[0].tier in ['Standard_v2', 'WAF_v2', 'Basic']"
     filters_checked: 2026-12-25
@@ -31,7 +31,7 @@ components:
         meterName: "${attrs.sku[0].tier == 'Basic' ? 'Basic' : 'Standard'} Capacity Units"
   - id: v1_instance_hours
     unit: hour
-    quantity: "730 * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 1.0)"
+    quantity: "month_hours * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 1.0)"
     when: "!(attrs.sku[0].tier in ['Standard_v2', 'WAF_v2', 'Basic'])"
     filters_checked: 2026-12-25
     price:

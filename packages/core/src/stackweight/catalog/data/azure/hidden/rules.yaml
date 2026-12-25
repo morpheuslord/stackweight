@@ -8,7 +8,7 @@
   components:
     - id: aks_outbound_address
       unit: hour
-      quantity: "730"
+      quantity: "month_hours"
       when: "resource.type == 'azurerm_kubernetes_cluster' && !(has(resource.attrs.network_profile) && size(resource.attrs.network_profile) > 0 && has(resource.attrs.network_profile[0].outbound_type) && resource.attrs.network_profile[0].outbound_type != 'loadBalancer')"
       price:
         service: Virtual Network
@@ -18,7 +18,7 @@
           meterName: Standard IPv4 Static Public IP
     - id: scale_set_instance_addresses
       unit: hour
-      quantity: "730 * resource.attrs.instances"
+      quantity: "month_hours * resource.attrs.instances"
       when: "resource.type.endsWith('_scale_set') && has(resource.attrs.network_interface) && resource.attrs.network_interface.exists(n, has(n.ip_configuration) && n.ip_configuration.exists(i, has(i.public_ip_address)))"
       price:
         service: Virtual Network
@@ -123,7 +123,7 @@
   components:
     - id: overage_rule_hours
       unit: hour
-      quantity: "usage.rules_beyond_included * 730"
+      quantity: "usage.rules_beyond_included * month_hours"
       usage_keys: [rules_beyond_included]
       skip_without_usage: true
       filters_checked: 2026-12-25

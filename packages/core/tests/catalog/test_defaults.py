@@ -101,3 +101,8 @@ def test_types_without_defaults_and_data_sources_are_unchanged(catalog: Catalog)
     assert apply_defaults(bucket, catalog) is bucket
     data = make_resource("aws_instance.x", {}, mode="data")
     assert apply_defaults(data, catalog) is data
+
+
+def test_null_counts_as_not_set(catalog: Catalog) -> None:
+    out = apply_defaults(make_resource("aws_db_instance.a", {"multi_az": None}), catalog)
+    assert out.attributes["multi_az"].value is False

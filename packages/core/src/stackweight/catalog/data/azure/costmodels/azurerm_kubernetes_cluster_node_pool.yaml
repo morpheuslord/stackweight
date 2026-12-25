@@ -10,7 +10,7 @@ references:
 components:
   - id: linux_vm_hours
     unit: hour
-    quantity: "730 * (has(attrs.node_count) ? attrs.node_count : has(attrs.min_count) ? attrs.min_count : 1.0)"
+    quantity: "month_hours * (has(attrs.node_count) ? attrs.node_count : has(attrs.min_count) ? attrs.min_count : 1.0)"
     when: "attrs.os_type == 'Linux' && !(has(attrs.priority) && attrs.priority == 'Spot')"
     filters_checked: 2026-12-25
     price:
@@ -23,7 +23,7 @@ components:
         meterName_not_contains: Low Priority
   - id: windows_vm_hours
     unit: hour
-    quantity: "730 * (has(attrs.node_count) ? attrs.node_count : has(attrs.min_count) ? attrs.min_count : 1.0)"
+    quantity: "month_hours * (has(attrs.node_count) ? attrs.node_count : has(attrs.min_count) ? attrs.min_count : 1.0)"
     when: "attrs.os_type == 'Windows' && !(has(attrs.priority) && attrs.priority == 'Spot')"
     filters_checked: 2026-12-25
     price:
@@ -36,7 +36,7 @@ components:
         meterName_not_contains: Low Priority
   - id: spot_vm_hours
     unit: hour
-    quantity: "730 * (has(attrs.node_count) ? attrs.node_count : has(attrs.min_count) ? attrs.min_count : 1.0)"
+    quantity: "month_hours * (has(attrs.node_count) ? attrs.node_count : has(attrs.min_count) ? attrs.min_count : 1.0)"
     when: "attrs.os_type == 'Linux' && has(attrs.priority) && attrs.priority == 'Spot'"
     filters_checked: 2026-12-25
     price:

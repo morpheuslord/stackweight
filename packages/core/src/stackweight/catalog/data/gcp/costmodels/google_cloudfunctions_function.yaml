@@ -1,0 +1,41 @@
+# google_cloudfunctions_function: invocations of a 1st gen function and its vCPU and GiB
+# seconds. The memory setting gives the vCPU; time counts in steps of 100 ms.
+type: google_cloudfunctions_function
+provider: gcp
+references:
+  - https://cloud.google.com/functions/pricing-1stgen
+  - https://cloud.google.com/run/docs/configuring/services/memory-limits
+tables:
+  vcpu:
+    "128": 0.0833
+    "256": 0.1667
+    "512": 0.3333
+    "1024": 0.5833
+    "2048": 1.0
+    "4096": 2.0
+    "8192": 2.0
+components:
+  - id: invocations
+    unit: invocation
+    quantity: "usage.invocations_per_month"
+    usage_keys: [invocations_per_month]
+    price:
+      service: Cloud Run Functions
+      filters:
+        description: "Cloud Run Functions (1st Gen) Invocations"
+  - id: vcpu_seconds
+    unit: vCPU-second
+    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * tables.vcpu[string(attrs.available_memory_mb)]"
+    usage_keys: [invocations_per_month, avg_duration_ms]
+    price:
+      service: Cloud Run Functions
+      filters:
+        description_prefix: "Cloud Run functions (1st Gen) CPU"
+  - id: memory_seconds
+    unit: GiB-second
+    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * double(attrs.available_memory_mb) / 1024.0"
+    usage_keys: [invocations_per_month, avg_duration_ms]
+    price:
+      service: Cloud Run Functions
+      filters:
+        description_prefix: "Cloud Run functions (1st Gen) Memory"

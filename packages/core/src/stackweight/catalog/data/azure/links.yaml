@@ -164,3 +164,48 @@
   via: [profile_name]
   target: azurerm_cdn_profile
   value: "attrs.sku"
+- type: azurerm_cosmosdb_sql_container
+  attribute: account_serverless
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "has(attrs.capabilities) && attrs.capabilities.exists(c, c.name == 'EnableServerless')"
+- type: azurerm_cosmosdb_sql_container
+  attribute: shared_throughput
+  via: [database_name]
+  target: azurerm_cosmosdb_sql_database
+  value: "has(attrs.throughput) || has(attrs.autoscale_settings)"
+- type: azurerm_cosmosdb_mongo_collection
+  attribute: account_serverless
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "has(attrs.capabilities) && attrs.capabilities.exists(c, c.name == 'EnableServerless')"
+- type: azurerm_cosmosdb_mongo_collection
+  attribute: shared_throughput
+  via: [database_name]
+  target: azurerm_cosmosdb_mongo_database
+  value: "has(attrs.throughput) || has(attrs.autoscale_settings)"
+- type: azurerm_cosmosdb_cassandra_table
+  attribute: account_serverless
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "has(attrs.capabilities) && attrs.capabilities.exists(c, c.name == 'EnableServerless')"
+- type: azurerm_cosmosdb_cassandra_table
+  attribute: shared_throughput
+  via: [cassandra_keyspace_id]
+  target: azurerm_cosmosdb_cassandra_keyspace
+  value: "has(attrs.throughput) || has(attrs.autoscale_settings)"
+- type: azurerm_cosmosdb_gremlin_graph
+  attribute: account_serverless
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "has(attrs.capabilities) && attrs.capabilities.exists(c, c.name == 'EnableServerless')"
+- type: azurerm_cosmosdb_gremlin_graph
+  attribute: shared_throughput
+  via: [database_name]
+  target: azurerm_cosmosdb_gremlin_database
+  value: "has(attrs.throughput) || has(attrs.autoscale_settings)"
+- type: azurerm_cosmosdb_table
+  attribute: account_serverless
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "has(attrs.capabilities) && attrs.capabilities.exists(c, c.name == 'EnableServerless')"

@@ -62,3 +62,12 @@ def test_resource_activation_has_attrs_region_and_zone() -> None:
     bare = make_resource("aws_instance.b", {}, region=None)
     activation = resource_activation(bare)
     assert activation["region"] == Unknown.of("not set")
+
+
+def test_null_arguments_are_left_out() -> None:
+    attributes = {
+        "kms_key_id": AttrValue(value=None, source=Source.CODE),
+        "disk": AttrValue(value=[{"size": 20, "type": None}], source=Source.CODE),
+        "disk.type": AttrValue(value="standard", source=Source.DEFAULT),
+    }
+    assert plain_attributes(attributes) == {"disk": [{"size": 20, "type": "standard"}]}

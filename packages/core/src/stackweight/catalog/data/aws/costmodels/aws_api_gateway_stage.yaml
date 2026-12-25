@@ -16,7 +16,7 @@ tables:
 components:
   - id: cache_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "has(attrs.cache_cluster_enabled) && attrs.cache_cluster_enabled == true"
     filters_checked: 2026-12-25
     price:

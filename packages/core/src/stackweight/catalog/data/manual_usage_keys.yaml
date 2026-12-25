@@ -255,3 +255,37 @@
   description: Machines protected by backup, counted as the service bills them.
 - key: replica_bytes
   description: Snapshot data of the image version times its replicas in all regions.
+- key: pod_vcpu
+  description: vCPUs that the pods of an Autopilot cluster ask for, all pods together.
+- key: pod_memory_gib
+  description: GiB of memory that the pods of an Autopilot cluster ask for, all pods together.
+- key: pod_storage_gib
+  description: GiB of ephemeral storage that the pods of an Autopilot cluster ask for, all pods together.
+- key: bytes_processed_per_month
+  description: Bytes that pass through in a month.
+- key: other_bytes_processed_per_month
+  description: Bytes that pass through in a month besides what the load definitions send through.
+- key: bytes_delivered_per_month
+  description: Bytes the subscription delivers in a month.
+- key: backup_bytes
+  description: Bytes of backups kept on average over the month.
+- key: document_reads_per_month
+  description: Documents read in a month.
+- key: document_writes_per_month
+  description: Documents written in a month.
+- key: document_deletes_per_month
+  description: Documents deleted in a month.
+- key: certificates_issued_per_month
+  description: Certificates the pool issues in a month.
+- key: internal_steps_per_month
+  description: Workflow steps run in a month that stay inside Google Cloud.
+- key: external_steps_per_month
+  description: Workflow steps run in a month that call an outside address.
+- key: backfill_bytes_per_month
+  description: Bytes copied in a month to fill a target for the first time.
+- key: active_users
+  description: People who use the service in a month.
+- key: operations_per_month
+  description: Operations of the service in a month.
+- key: messages_per_month
+  description: Messages in a month.

@@ -7,7 +7,7 @@ references:
 components:
   - id: node_hours
     unit: hour
-    quantity: "730.0 * (has(attrs.number_of_nodes) ? double(attrs.number_of_nodes) : 1.0)"
+    quantity: "month_hours * (has(attrs.number_of_nodes) ? double(attrs.number_of_nodes) : 1.0)"
     filters_checked: 2026-12-24
     price:
       service: AmazonRedshift

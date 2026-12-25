@@ -14,31 +14,41 @@ Term attributes, as each provider's price list writes them:
 - AWS (Price List Bulk API CSV columns): ``LeaseContractLength`` (``1yr``/``3yr``),
   ``PurchaseOption`` (``No Upfront``, ``Partial Upfront``, ``All Upfront``) and
   ``OfferingClass`` ``standard``. An upfront fee is a row in unit ``Quantity`` and is spread
-  over the term's hours. AWS Savings Plans rates are not in snapshots yet.
+  over the term's hours. AWS publishes Savings Plans rates apart, in files of several hundred
+  megabytes for each region; they are not in snapshots, so a plan needs its ``discount_pct``.
 - Azure (Retail Prices API): ``reservationTerm`` (``1 Year``/``3 Years``); a reservation
   price is for the whole term and is spread over its hours. Savings plan rows carry
   ``savingsPlanTerm`` and are hourly. Azure prices do not depend on the payment option.
 - GCP (Cloud Billing Catalog): committed use SKUs have ``usageType`` ``Commit1Yr`` or
-  ``Commit3Yr`` and are hourly. GCP has no savings plan term in its catalog.
+  ``Commit3Yr`` and are hourly. They carry names of their own (``Commitment v1: E2 Cpu in``),
+  which the catalog's ``commitments.yaml`` gives for each on-demand price. GCP has no savings
+  plan term in its catalog; a flexible commitment needs its ``discount_pct``.
+
+A commitment with a ``discount_pct`` takes that percentage off the covered share of every
+machine hour instead: virtual machines, containers billed by vCPU, and for ``reserved`` also
+databases, caches and search nodes. Addresses, gateways and storage are never covered.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import re
+from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from decimal import Decimal
+from typing import Final
 
+from stackweight.catalog.schema import CommitmentName
 from stackweight.estimate.adjustments import Commitment
 from stackweight.estimate.components import PricedComponent
 from stackweight.estimate.model import LineItem, UnpricedReason
-from stackweight.pricing.matcher import select_price
+from stackweight.pricing.matcher import filters_match, select_price
 from stackweight.pricing.selector import PriceSelector
 from stackweight.pricing.source import PricePoint, PriceQuery, PriceSource
 from stackweight.units import HOURS_PER_MONTH
 
 __all__ = ["HOUR_UNITS", "commitment_components", "term_filters"]
 
-HOUR_UNITS = frozenset({"hour", "hours", "hr", "hrs"})
+HOUR_UNITS = frozenset({"hour", "hours", "hr", "hrs", "vcpu-hour", "gib-hour", "gpu-hour"})
 """Component units counted as hours when deciding what a commitment covers."""
 
 _UPFRONT_UNIT = "Quantity"
@@ -48,6 +58,20 @@ _AWS_PAYMENT = {
     "all_upfront": "All Upfront",
 }
 _HUNDRED = Decimal(100)
+
+# What a savings plan or a reservation covers, by the price's own words: AWS usage types,
+# Google Cloud SKU descriptions, Azure service names.
+_MACHINES: Final = {
+    "aws": re.compile(r"BoxUsage|Fargate"),
+    "azure": re.compile(r"^Virtual Machines"),
+    "gcp": re.compile(r"^(?!Spot).*(Instance (Core|Ram)|Compute optimized (Core|Ram))"),
+}
+_DATABASES: Final = {
+    "aws": re.compile(r"InstanceUsage|Multi-AZ\w*Usage|NodeUsage|ESInstance|Node:"),
+    "azure": re.compile(r"^(SQL Database|Azure Database|Azure Cosmos DB|Redis Cache)"),
+    "gcp": re.compile(r"^Cloud SQL .*(vCPU|RAM)|^Redis Capacity|AlloyDB Instance"),
+}
+_NAMED_BY: Final = {"aws": "usagetype", "azure": "serviceName", "gcp": "description"}
 
 
 def term_filters(commitment: Commitment) -> dict[str, str] | None:
@@ -90,38 +114,96 @@ def _eligible(pc: PricedComponent, provider: str) -> bool:
     )
 
 
+def _covered_machine(pc: PricedComponent, commitment: Commitment) -> bool:
+    attributes = pc.tiers[0].attributes if pc.tiers else {}
+    text = attributes.get(_NAMED_BY[commitment.provider]) or pc.service
+    if _MACHINES[commitment.provider].search(text):
+        return True
+    return commitment.kind == "reserved" and bool(_DATABASES[commitment.provider].search(text))
+
+
 def commitment_components(
     components: Iterable[PricedComponent],
     commitments: Iterable[Commitment],
     prices: PriceSource,
-) -> list[PricedComponent]:
+    names: Sequence[tuple[str, CommitmentName]] = (),
+) -> tuple[list[PricedComponent], dict[tuple[str, str], Decimal]]:
     """Return the line items for ``commitments`` over the priced ``components``.
 
     Args:
         components: Priced components of the estimate.
         commitments: The project's commitments.
         prices: The price source to read commitment rates from.
+        names: Where price lists file committed rates under a name of their own, with the
+            provider.
+
+    Returns:
+        The lines, and the percentage of each component they cover, by address and component.
     """
     priced = list(components)
     out: list[PricedComponent] = []
+    covered: dict[tuple[str, str], Decimal] = {}
     for commitment in commitments:
         eligible = [pc for pc in priced if _eligible(pc, commitment.provider)]
         filters = term_filters(commitment)
-        lines = (
-            [line for pc in eligible if (line := _line(pc, commitment, filters, prices))]
-            if filters is not None
-            else []
-        )
-        if eligible and not lines:
+        renamed = [name for provider, name in names if provider == commitment.provider]
+        lines: list[PricedComponent] = []
+        for pc in eligible:
+            line = None
+            if commitment.discount_pct is not None:
+                line = _agreed(pc, commitment, commitment.discount_pct)
+            elif filters is not None:
+                line = _line(pc, commitment, _filters(pc, filters, renamed), prices)
+            if line is not None:
+                lines.append(line)
+                key = (pc.item.address, pc.item.component_id)
+                covered[key] = covered.get(key, Decimal(0)) + commitment.coverage_pct
+        if eligible and not lines and commitment.discount_pct is None:
             out.append(_not_found(commitment, len(eligible), filters is None))
         out.extend(lines)
-    return out
+    return out, covered
+
+
+def _filters(
+    pc: PricedComponent, term: dict[str, str], names: Iterable[CommitmentName]
+) -> dict[str, str]:
+    """Return the filters of ``pc``'s committed rate: its own, or those of its other name."""
+    own = pc.selector.filters if pc.selector is not None else {}
+    for name in names:
+        if name.service == pc.service and filters_match(pc.tiers[0].attributes, name.price):
+            own = name.commitment
+            break
+    return {**own, **term}
+
+
+def _agreed(
+    pc: PricedComponent, commitment: Commitment, percent: Decimal
+) -> PricedComponent | None:
+    """Return the line of a commitment whose percentage the person gave."""
+    item = pc.item
+    if item.quantity is None or item.monthly_usd is None or not _covered_machine(pc, commitment):
+        return None
+    covered = item.quantity * commitment.coverage_pct / _HUNDRED
+    rate = item.monthly_usd / item.quantity
+    line = item.model_copy(
+        update={
+            "component_id": f"adjustment:{commitment.kind}",
+            "category": "fixed",
+            "quantity": covered,
+            "unit_price_usd": rate * (_HUNDRED - percent) / _HUNDRED,
+            "monthly_usd": -covered * rate * percent / _HUNDRED,
+            "price_skus": [],
+            "alternatives": [],
+            "rule_id": None,
+        }
+    )
+    return replace(pc, item=line, tiers=[], scalable=False)
 
 
 def _line(
     pc: PricedComponent,
     commitment: Commitment,
-    filters: dict[str, str],
+    wanted: dict[str, str],
     prices: PriceSource,
 ) -> PricedComponent | None:
     item = pc.item
@@ -134,7 +216,6 @@ def _line(
     ):
         return None
     od_unit = pc.tiers[0].unit
-    wanted = {**pc.selector.filters, **filters}
     query = PriceQuery(
         provider=pc.provider,
         service=pc.service,
@@ -185,7 +266,7 @@ def _upfront(candidates: list[PricePoint], selector: PriceSelector) -> PricePoin
 def _not_found(commitment: Commitment, eligible: int, no_term: bool) -> PricedComponent:
     kind = commitment.kind
     detail = (
-        f"{commitment.provider} price lists have no {kind} term"
+        f"{commitment.provider} price lists have no {kind} term; give the plan's discount_pct"
         if no_term
         else f"no {kind} prices for any of {eligible} eligible components"
     )

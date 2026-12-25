@@ -105,6 +105,33 @@ type RuleId = Annotated[str, AfterValidator(_check_id)]
 type Key = Annotated[str, AfterValidator(_check_key)]
 
 
+class Bundle(_Model):
+    """A price that covers several of a thing, with another price for each one beyond them.
+
+    Google Cloud charges one amount for up to five forwarding rules and a smaller amount for
+    every rule after the fifth. All rules of the account count together, so the bundle becomes
+    volume tiers on the component's price: the first ``charged`` units at that price, nothing
+    up to ``covers`` units, then ``beyond``.
+
+    Attributes:
+        charged: The units billed for the bundle however many of the covered ones are used, in
+            a month of 730 hours.
+        covers: The units the bundle covers in such a month.
+        beyond: Price filters of each unit after them, in the same service.
+    """
+
+    charged: Decimal = Field(gt=0)
+    covers: Decimal = Field(gt=0)
+    beyond: dict[str, str] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _covers_more(self) -> Self:
+        if self.covers <= self.charged:
+            msg = "covers must be more than charged"
+            raise ValueError(msg)
+        return self
+
+
 class CostComponent(_Model):
     """One priced part of a resource, such as instance hours or data processed.
 
@@ -122,6 +149,7 @@ class CostComponent(_Model):
             ``usage_keys`` is not set: for charges only some stacks have, such as data a CDN
             sends to the origin, or traffic from viewers in another edge geography.
         price: How to find the unit price in a price snapshot.
+        bundle: Set when the price covers several units of an account; see :class:`Bundle`.
         when: CEL condition; the component is skipped when it is false.
         filters_checked: The day the price filters were last checked against a live price
             list. Components without it are listed for checking in the coverage report.
@@ -135,6 +163,7 @@ class CostComponent(_Model):
     optional_usage_keys: list[Key] = []
     skip_without_usage: bool = False
     price: PriceSelector
+    bundle: Bundle | None = None
     when: str | None = None
     filters_checked: date | None = None
 
@@ -198,6 +227,20 @@ class Gap(_Model):
     reason: str = Field(min_length=1)
 
 
+class SharedTables(_Model):
+    """Lookup tables every cost model and hidden rule of one provider can read.
+
+    A cost model's own table of the same name comes first.
+
+    Attributes:
+        references: The provider pages the tables were written from.
+        tables: The tables, read as ``tables.<name>[key]``.
+    """
+
+    references: list[HttpUrl] = Field(min_length=1)
+    tables: dict[Key, dict[str, str | float]] = Field(min_length=1)
+
+
 class CostModel(_Model):
     """How to price one resource type.
 
@@ -208,7 +251,8 @@ class CostModel(_Model):
         derived_from_infracost: Whether the model follows an Infracost cost model.
         tables: Lookup tables the expressions read as ``tables.<name>[key]``: the name a price
             list uses for a size, or the vCPUs of a SKU. A key the table lacks leaves the
-            component unpriced, with a reason that names the key.
+            component unpriced, with a reason that names the key. The provider's ``tables.yaml``
+            holds the ones several types read.
         components: The priced parts.
         gaps: Shapes of the type that have no price, each with its reason.
     """
@@ -299,6 +343,7 @@ class HiddenRule(_Model):
             true. An unknown value lets ``when`` decide. Use it for cases that rule a charge
             out whatever ``when`` would say (a flow to a service that has no zones).
         when: CEL condition; the rule fires when it is true.
+        tables: Lookup tables a resource rule reads, as in a cost model.
         components: The line items the rule adds.
         explanation: Plain words shown in the UI.
         reference: The provider page that documents the charge.
@@ -311,6 +356,7 @@ class HiddenRule(_Model):
     applies_to: list[str] = Field(min_length=1)
     unless: str | None = None
     when: str
+    tables: dict[Key, dict[str, str | float]] = {}
     components: Components
     explanation: str = Field(min_length=1)
     reference: HttpUrl
@@ -516,6 +562,18 @@ class FreeTypes(_Model):
     types: list[str]
 
 
+class AllowanceSwitch(_Model):
+    """What turns an allowance on: an attribute that must be true on a resource of the stack.
+
+    Attributes:
+        type: The resource type, such as ``azurerm_cosmosdb_account``.
+        attributes: Names of the attribute, any of which may be true (providers rename them).
+    """
+
+    type: str = Field(min_length=1)
+    attributes: list[str] = Field(min_length=1)
+
+
 class FreeAllowance(_Model):
     """A monthly amount a provider gives every account free, such as CloudFront's first 1 TB.
 
@@ -531,9 +589,13 @@ class FreeAllowance(_Model):
             (``usagetype_suffix: DataTransfer-Out-Bytes``); every one must match.
         unit: The line item unit ``amount`` is in, such as ``GB`` or ``request``; only line
             items in this unit are matched.
-        amount: Units free each month.
+        amount: Units free each month, or each hour with ``per_hour``.
         scope: ``account`` (once for the whole stack), ``region`` (once per region) or
             ``resource`` (once per resource).
+        per_hour: The provider gives ``amount`` in every hour, so the month's amount follows
+            the hours of the month.
+        enabled_by: The setting that turns the allowance on, for one an account has to choose;
+            ``None`` for an allowance everybody gets.
         source: The provider page that states the allowance.
         checked: The day the source was read.
     """
@@ -545,12 +607,14 @@ class FreeAllowance(_Model):
     unit: str = Field(min_length=1)
     amount: Decimal = Field(gt=0)
     scope: Literal["account", "region", "resource"]
+    per_hour: bool = False
+    enabled_by: AllowanceSwitch | None = None
     source: HttpUrl
     checked: date
 
 
 class PriceMatch(_Model):
-    """Which prices an account credit pays for.
+    """Which prices an account credit pays for, or an automatic discount applies to.
 
     Attributes:
         service: The price's service code.
@@ -559,6 +623,41 @@ class PriceMatch(_Model):
 
     service: str = Field(min_length=1)
     filters: dict[str, str] = {}
+
+
+class AutomaticDiscount(_Model):
+    """A discount the provider applies by itself to a machine that runs the whole month.
+
+    Attributes:
+        id: Unique within the provider, such as ``sustained_use_n1``.
+        label: What it is, in plain words, shown on its line item.
+        levels: The percentages of the price paid in each equal part of the month, first to
+            last: ``[100, 80, 60, 40]`` averages 70% over a full month.
+        prices: The prices it applies to.
+        source: The provider page that states the discount.
+        checked: The day the source was read.
+    """
+
+    id: Key
+    label: str = Field(min_length=1)
+    levels: list[Decimal] = Field(min_length=1)
+    prices: list[PriceMatch] = Field(min_length=1)
+    source: HttpUrl
+    checked: date
+
+
+class CommitmentName(_Model):
+    """Where a price list files the committed rate of an on-demand price under another name.
+
+    Attributes:
+        service: The price's service code, the same for both.
+        price: Conditions on the on-demand price's attributes.
+        commitment: The filters of its committed rate, without the term.
+    """
+
+    service: str = Field(min_length=1)
+    price: dict[str, str] = Field(min_length=1)
+    commitment: dict[str, str] = Field(min_length=1)
 
 
 class AccountCharge(_Model):

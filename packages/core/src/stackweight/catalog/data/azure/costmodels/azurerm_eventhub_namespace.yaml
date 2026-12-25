@@ -9,7 +9,7 @@ references:
 components:
   - id: capacity
     unit: hour
-    quantity: "730.0 * (has(attrs.capacity) ? double(attrs.capacity) : 1.0)"
+    quantity: "month_hours * (has(attrs.capacity) ? double(attrs.capacity) : 1.0)"
     filters_checked: 2026-12-25
     price:
       service: Event Hubs

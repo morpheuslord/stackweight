@@ -1,0 +1,30 @@
+# google_managed_kafka_cluster: compute units by vCPU and memory, the fast disk that comes with
+# them, and data kept.
+type: google_managed_kafka_cluster
+provider: gcp
+references:
+  - https://cloud.google.com/managed-service-for-apache-kafka/pricing
+components:
+  - id: compute_units
+    unit: DCU-hour
+    quantity: "month_hours * (0.6 * double(attrs.capacity_config[0].vcpu_count) + 0.1 * double(attrs.capacity_config[0].memory_bytes) / 1073741824.0)"
+    price:
+      service: Managed Service for Apache Kafka
+      filters:
+        description_prefix: Data Compute Units in
+  - id: local_storage
+    unit: GiB-month
+    quantity: "100.0 * double(attrs.capacity_config[0].vcpu_count)"
+    price:
+      service: Managed Service for Apache Kafka
+      filters:
+        description_prefix: Local Storage in
+  - id: storage
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    price:
+      service: Managed Service for Apache Kafka
+      filters:
+        description_prefix: Long Term Regional Storage in

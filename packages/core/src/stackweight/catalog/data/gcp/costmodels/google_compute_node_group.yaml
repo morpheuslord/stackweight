@@ -1,0 +1,12 @@
+# google_compute_node_group: sole-tenant nodes by type.
+type: google_compute_node_group
+provider: gcp
+references:
+  - https://cloud.google.com/compute/sole-tenant-pricing
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      sole-tenant nodes are billed as whole machines plus a premium; add the node price under
+      services in the load definitions

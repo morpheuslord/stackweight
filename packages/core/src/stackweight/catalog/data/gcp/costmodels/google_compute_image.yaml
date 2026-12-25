@@ -1,0 +1,15 @@
+# google_compute_image: the compressed size of a custom image.
+type: google_compute_image
+provider: gcp
+references:
+  - https://cloud.google.com/compute/disks-image-pricing
+components:
+  - id: storage
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: Storage Image

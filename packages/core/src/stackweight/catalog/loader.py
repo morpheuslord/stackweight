@@ -11,11 +11,14 @@ Layout of a catalog directory::
         free.yaml                   FreeTypes
         edges.yaml                  list of EdgeRule
         links.yaml                  list of LinkRule
+        tables.yaml                 SharedTables
         usage_map.yaml              list of UsageMapping
         assumptions.yaml            list of DataSourceAssumption
         free_allowances.yaml        list of FreeAllowance
         plans.yaml                  list of FlatRatePlan
         accounts.yaml               list of AccountCharge: plan fees and credits
+        automatic_discounts.yaml    list of AutomaticDiscount
+        commitments.yaml            list of CommitmentName
         prices.yaml                 list of PricePage, for providers without a price list
 
 Loading never raises for a bad file: the problem is kept and reported by
@@ -34,6 +37,8 @@ from pydantic import BaseModel, ValidationError
 from stackweight.catalog.content import CatalogContent, CatalogIssue, Located
 from stackweight.catalog.schema import (
     AccountCharge,
+    AutomaticDiscount,
+    CommitmentName,
     CostModel,
     DataSourceAssumption,
     DefaultRule,
@@ -45,6 +50,7 @@ from stackweight.catalog.schema import (
     HiddenRule,
     LinkRule,
     ManualUsageKey,
+    SharedTables,
     UsageMapping,
 )
 from stackweight.catalog.validate import validate_content
@@ -67,6 +73,8 @@ _LIST_FILES: Final[dict[str, type[BaseModel]]] = {
     "free_allowances.yaml": FreeAllowance,
     "plans.yaml": FlatRatePlan,
     "accounts.yaml": AccountCharge,
+    "automatic_discounts.yaml": AutomaticDiscount,
+    "commitments.yaml": CommitmentName,
     "prices.yaml": PricePage,
 }
 _LIST_FILE_ATTRS: Final[dict[str, str]] = {
@@ -77,6 +85,8 @@ _LIST_FILE_ATTRS: Final[dict[str, str]] = {
     "free_allowances.yaml": "allowances",
     "plans.yaml": "plans",
     "accounts.yaml": "account_charges",
+    "automatic_discounts.yaml": "automatic",
+    "commitments.yaml": "commitment_names",
     "prices.yaml": "price_pages",
 }
 
@@ -90,7 +100,10 @@ class Catalog:
     def __init__(self, content: CatalogContent) -> None:
         """Index loaded content; use :meth:`load_builtin` or :meth:`load_dir` instead."""
         self._content = content
-        self._cost_models = {c.item.type: c.item for c in content.cost_models}
+        shared = {t.provider: t.item.tables for t in content.tables}
+        self._cost_models = {
+            c.item.type: _with_tables(c.item, shared.get(c.provider)) for c in content.cost_models
+        }
         self._defaults = _by_type(content.defaults)
         self._expansions = _by_type(content.expansions)
         self._edges = _by_type(content.edges)
@@ -98,7 +111,10 @@ class Catalog:
         self._usage_maps = _by_type(content.usage_maps)
         self._assumptions = {a.item.type: a.item for a in content.assumptions}
         self._free = frozenset(t for f in content.free for t in f.item.types)
-        self._hidden = sorted((h.item for h in content.hidden), key=lambda r: r.id)
+        self._hidden = sorted(
+            (_with_tables(h.item, shared.get(h.provider)) for h in content.hidden),
+            key=lambda r: r.id,
+        )
 
     @classmethod
     def load_builtin(cls) -> Catalog:
@@ -185,6 +201,14 @@ class Catalog:
         """Return every plan fee and credit with its provider, in file order."""
         return [(c.provider, c.item) for c in self._content.account_charges]
 
+    def automatic_discounts(self) -> list[tuple[str, AutomaticDiscount]]:
+        """Return each provider's automatic discounts with the provider."""
+        return [(d.provider, d.item) for d in self._content.automatic]
+
+    def commitment_names(self) -> list[tuple[str, CommitmentName]]:
+        """Return where price lists file committed rates under another name, by provider."""
+        return [(c.provider, c.item) for c in self._content.commitment_names]
+
     def price_pages(self, provider: str) -> list[PricePage]:
         """Return the published pages ``provider``'s prices are read from, in file order."""
         return [p.item for p in self._content.price_pages if p.provider == provider]
@@ -212,6 +236,15 @@ def _provider(located: Located[FreeAllowance]) -> str:
     return located.provider
 
 
+def _with_tables[M: (CostModel, HiddenRule)](
+    item: M, shared: dict[str, dict[str, str | float]] | None
+) -> M:
+    """Return ``item`` with the provider's tables behind its own."""
+    if not shared:
+        return item
+    return item.model_copy(update={"tables": {**shared, **item.tables}})
+
+
 def _by_type[T: (DefaultRule, ExpansionRule, EdgeRule, LinkRule, UsageMapping)](
     items: Iterable[Located[T]],
 ) -> dict[str, list[T]]:
@@ -223,7 +256,7 @@ def _by_type[T: (DefaultRule, ExpansionRule, EdgeRule, LinkRule, UsageMapping)](
 
 def _load_provider(root: Path, provider: str, content: CatalogContent) -> None:
     base = root / provider
-    expected = {"costmodels", "free.yaml", *_LIST_DIRS, *_LIST_FILES}
+    expected = {"costmodels", "free.yaml", "tables.yaml", *_LIST_DIRS, *_LIST_FILES}
     for entry in sorted(base.iterdir()):
         if entry.name not in expected:
             content.issues.append(CatalogIssue(_rel(root, entry), "unexpected file or folder"))
@@ -239,6 +272,10 @@ def _load_provider(root: Path, provider: str, content: CatalogContent) -> None:
         if (base / name).is_file():
             items = _read_list(root, base / name, provider, model_type, content)
             getattr(content, _LIST_FILE_ATTRS[name]).extend(items)
+    if (base / "tables.yaml").is_file():
+        shared = _read_one(root, base / "tables.yaml", SharedTables, content)
+        if shared is not None:
+            content.tables.append(Located(_rel(root, base / "tables.yaml"), provider, shared))
     if (base / "free.yaml").is_file():
         free = _read_one(root, base / "free.yaml", FreeTypes, content)
         if free is not None:

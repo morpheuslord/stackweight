@@ -8,7 +8,7 @@ references:
 components:
   - id: vm_hours
     unit: hour
-    quantity: "730 * attrs.instances"
+    quantity: "month_hours * attrs.instances"
     when: "has(attrs.sku_name) && !(has(attrs.os_profile) && has(attrs.os_profile[0].windows_configuration))"
     price:
       service: Virtual Machines
@@ -20,7 +20,7 @@ components:
         meterName_not_contains: Low Priority
   - id: windows_vm_hours
     unit: hour
-    quantity: "730 * attrs.instances"
+    quantity: "month_hours * attrs.instances"
     when: "has(attrs.sku_name) && has(attrs.os_profile) && has(attrs.os_profile[0].windows_configuration)"
     price:
       service: Virtual Machines

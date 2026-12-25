@@ -6,7 +6,7 @@ references:
 components:
   - id: protocol_hours
     unit: hour
-    quantity: "730 * (has(attrs.protocols) ? size(attrs.protocols) : 1)"
+    quantity: "month_hours * (has(attrs.protocols) ? size(attrs.protocols) : 1)"
     filters_checked: 2026-12-25
     price:
       service: AWSTransfer

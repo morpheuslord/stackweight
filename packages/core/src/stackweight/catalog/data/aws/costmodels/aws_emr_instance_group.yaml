@@ -6,7 +6,7 @@ references:
 components:
   - id: ec2_hours
     unit: hour
-    quantity: "730 * (has(attrs.instance_count) ? attrs.instance_count : 1.0)"
+    quantity: "month_hours * (has(attrs.instance_count) ? attrs.instance_count : 1.0)"
     filters_checked: 2026-12-25
     price:
       service: AmazonEC2
@@ -21,7 +21,7 @@ components:
         licenseModel: No License required
   - id: emr_hours
     unit: hour
-    quantity: "730 * (has(attrs.instance_count) ? attrs.instance_count : 1.0)"
+    quantity: "month_hours * (has(attrs.instance_count) ? attrs.instance_count : 1.0)"
     filters_checked: 2026-12-25
     price:
       service: ElasticMapReduce

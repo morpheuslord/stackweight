@@ -8,7 +8,7 @@ references:
 components:
   - id: endpoint_hours
     unit: hour
-    quantity: "730 * size(attrs.vpc_subnet_ids)"
+    quantity: "month_hours * size(attrs.vpc_subnet_ids)"
     filters_checked: 2026-12-25
     price:
       service: AmazonVPC

@@ -17,6 +17,12 @@
   reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_global_address
 - type: google_compute_instance
   attribute: boot_disk.initialize_params.type
+  value: hyperdisk-balanced
+  source: default
+  when: "attrs.machine_type.matches('^(c4|c4a|c4d|n4|n4a|n4d|h4d|m4)-.*')"
+  reference: https://cloud.google.com/compute/docs/disks/hyperdisks
+- type: google_compute_instance
+  attribute: boot_disk.initialize_params.type
   value: pd-standard
   source: default
   reference: https://cloud.google.com/compute/docs/reference/rest/v1/disks

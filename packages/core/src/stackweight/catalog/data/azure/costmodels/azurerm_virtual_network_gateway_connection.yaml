@@ -9,7 +9,7 @@ references:
 components:
   - id: extra_tunnel_hours
     unit: hour
-    quantity: "usage.connections_beyond_included * 730"
+    quantity: "usage.connections_beyond_included * month_hours"
     usage_keys: [connections_beyond_included]
     skip_without_usage: true
     price:

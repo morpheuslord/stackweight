@@ -8,7 +8,7 @@ references:
 components:
   - id: host_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "attrs.sku != 'Developer'"
     price:
       service: Azure Bastion

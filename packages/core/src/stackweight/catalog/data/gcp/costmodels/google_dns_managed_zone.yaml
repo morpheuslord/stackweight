@@ -1,0 +1,23 @@
+# google_dns_managed_zone: a monthly price for the zone and a price for each query to a public
+# one.
+type: google_dns_managed_zone
+provider: gcp
+references:
+  - https://cloud.google.com/dns/pricing
+components:
+  - id: zone
+    unit: zone-month
+    quantity: "1"
+    price:
+      service: Cloud DNS
+      filters:
+        description: ManagedZone
+  - id: queries
+    unit: query
+    quantity: "usage.queries_per_month"
+    usage_keys: [queries_per_month]
+    when: "!(has(attrs.visibility) && attrs.visibility == 'private')"
+    price:
+      service: Cloud DNS
+      filters:
+        description: "DNS Query (port 53)"

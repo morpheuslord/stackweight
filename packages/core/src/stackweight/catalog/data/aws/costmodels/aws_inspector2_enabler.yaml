@@ -6,7 +6,7 @@ references:
 components:
   - id: ec2_instances
     unit: instance-hour
-    quantity: "730 * usage.scanned_instances"
+    quantity: "month_hours * usage.scanned_instances"
     usage_keys: [scanned_instances]
     when: "!has(attrs.resource_types) || 'EC2' in attrs.resource_types"
     filters_checked: 2026-12-25
@@ -36,7 +36,7 @@ components:
         usagetype_name: container-image-re-scan
   - id: functions
     unit: function-hour
-    quantity: "730 * usage.scanned_functions"
+    quantity: "month_hours * usage.scanned_functions"
     usage_keys: [scanned_functions]
     when: "has(attrs.resource_types) && 'LAMBDA' in attrs.resource_types"
     filters_checked: 2026-12-25

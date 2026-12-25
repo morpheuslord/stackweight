@@ -196,7 +196,7 @@ def test_azure_and_gcp_sizes_come_from_published_data(source: SnapshotPriceSourc
     assert source.instance_spec("gcp", "e2-standard-4", "us-central1") == InstanceSpec(
         vcpu=4, memory_gib=16.0, network_gbps=None, ebs_mbps=None
     )
-    assert source.instance_spec("gcp", "e2-small", "us-central1") is None
+    assert source.instance_spec("gcp", "e2-nano", "us-central1") is None
 
 
 @pytest.mark.parametrize(

@@ -9,7 +9,7 @@ references:
 components:
   - id: endpoint_hours
     unit: hour
-    quantity: "730 * subnet_count"
+    quantity: "month_hours * subnet_count"
     when: "attrs.vpc_endpoint_type == 'Interface'"
     filters_checked: 2026-12-25
     price:
@@ -29,7 +29,7 @@ components:
         usagetype_name: VpcEndpoint-Bytes
   - id: gateway_load_balancer_hours
     unit: hour
-    quantity: "730 * subnet_count"
+    quantity: "month_hours * subnet_count"
     when: "attrs.vpc_endpoint_type == 'GatewayLoadBalancer'"
     filters_checked: 2026-12-25
     price:
@@ -49,7 +49,7 @@ components:
         usagetype_name: VpcEndpoint-GWLBE-Bytes
   - id: resource_endpoint_hours
     unit: hour
-    quantity: "730 * subnet_count"
+    quantity: "month_hours * subnet_count"
     when: "attrs.vpc_endpoint_type == 'Resource'"
     filters_checked: 2026-12-25
     price:

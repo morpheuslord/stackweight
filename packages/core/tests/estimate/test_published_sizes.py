@@ -38,8 +38,8 @@ def test_gcp_machine_type_memory_comes_from_published_sizes() -> None:
 
 
 def test_unlisted_machine_type_stays_unknown() -> None:
-    memory = item(estimate("e2-micro"), "memory_hours")
+    memory = item(estimate("e2-nano"), "memory_hours")
     assert memory.quantity is None
     assert memory.reason is not None
     assert memory.reason.startswith("unknown_input")
-    assert "no published size for e2-micro" in memory.reason
+    assert "no published size for e2-nano" in memory.reason

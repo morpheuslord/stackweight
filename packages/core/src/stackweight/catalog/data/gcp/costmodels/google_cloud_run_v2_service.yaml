@@ -1,40 +1,54 @@
-# google_cloud_run_v2_service: requests, and vCPU and memory time of the instances while they
-# serve requests (request-based billing). Instance time depends on traffic and concurrency
-# and is entered as usage. Idle minimum instances are not covered.
+# google_cloud_run_v2_service: requests, and the CPU and memory of instances while they answer
+# (request-based) or for their whole life (instance-based, when cpu_idle is false). Instances
+# kept warm pay the idle rate all month; time they spend answering is counted at the full rate
+# on top, so the total is slightly high for a busy service.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the SKU fields of the Cloud Billing Catalog API: description,
-# resourceFamily, resourceGroup and usageType (category.resourceFamily and so on).
 type: google_cloud_run_v2_service
 provider: gcp
 derived_from_infracost: true
 references:
   - https://cloud.google.com/run/pricing
-  - https://cloud.google.com/run/docs/configuring/services/memory-limits
 components:
   - id: requests
     unit: request
     quantity: "usage.requests_per_month"
     usage_keys: [requests_per_month]
+    when: "!(has(attrs.template[0].containers[0].resources[0].cpu_idle) && attrs.template[0].containers[0].resources[0].cpu_idle == false)"
     price:
       service: Cloud Run
       filters:
-        usageType: OnDemand
-        description_contains: Requests
+        description: Requests
   - id: vcpu_seconds
     unit: vCPU-second
-    quantity: "usage.instance_seconds_per_month * double(attrs.template[0].containers[0].resources[0].limits.cpu)"
+    quantity: "usage.instance_seconds_per_month * (string(attrs.template[0].containers[0].resources[0].limits.cpu).endsWith('m') ? double(string(attrs.template[0].containers[0].resources[0].limits.cpu).replace('m', '')) / 1000.0 : double(attrs.template[0].containers[0].resources[0].limits.cpu))"
     usage_keys: [instance_seconds_per_month]
     price:
       service: Cloud Run
       filters:
-        usageType: OnDemand
-        description_contains: CPU Allocation Time
+        description_prefix: Services CPU
+        description_contains: "(${(has(attrs.template[0].containers[0].resources[0].cpu_idle) && attrs.template[0].containers[0].resources[0].cpu_idle == false) ? 'Instance' : 'Request'}-based billing)"
   - id: memory_seconds
     unit: GiB-second
-    quantity: "usage.instance_seconds_per_month * (attrs.template[0].containers[0].resources[0].limits.memory == '128Mi' || attrs.template[0].containers[0].resources[0].limits.memory == '128M' ? 0.125 : (attrs.template[0].containers[0].resources[0].limits.memory == '256Mi' || attrs.template[0].containers[0].resources[0].limits.memory == '256M' ? 0.25 : (attrs.template[0].containers[0].resources[0].limits.memory == '512Mi' || attrs.template[0].containers[0].resources[0].limits.memory == '512M' ? 0.5 : (attrs.template[0].containers[0].resources[0].limits.memory == '1Gi' || attrs.template[0].containers[0].resources[0].limits.memory == '1G' ? 1.0 : (attrs.template[0].containers[0].resources[0].limits.memory == '2Gi' || attrs.template[0].containers[0].resources[0].limits.memory == '2G' ? 2.0 : (attrs.template[0].containers[0].resources[0].limits.memory == '4Gi' || attrs.template[0].containers[0].resources[0].limits.memory == '4G' ? 4.0 : (attrs.template[0].containers[0].resources[0].limits.memory == '8Gi' || attrs.template[0].containers[0].resources[0].limits.memory == '8G' ? 8.0 : (attrs.template[0].containers[0].resources[0].limits.memory == '16Gi' || attrs.template[0].containers[0].resources[0].limits.memory == '16G' ? 16.0 : (attrs.template[0].containers[0].resources[0].limits.memory == '32Gi' || attrs.template[0].containers[0].resources[0].limits.memory == '32G' ? 32.0 : double(attrs.template[0].containers[0].resources[0].limits.memory))))))))))"
+    quantity: "usage.instance_seconds_per_month * (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('Gi') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('Gi', '')) : (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('Mi') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('Mi', '')) / 1024.0 : (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('Ki') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('Ki', '')) / 1048576.0 : (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('G') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('G', '')) / 1.073741824 : (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('M') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('M', '')) / 1073.741824 : double(attrs.template[0].containers[0].resources[0].limits.memory) / 1073741824.0)))))"
     usage_keys: [instance_seconds_per_month]
     price:
       service: Cloud Run
       filters:
-        usageType: OnDemand
-        description_contains: Memory Allocation Time
+        description_prefix: Services Memory
+        description_contains: "(${(has(attrs.template[0].containers[0].resources[0].cpu_idle) && attrs.template[0].containers[0].resources[0].cpu_idle == false) ? 'Instance' : 'Request'}-based billing)"
+  - id: idle_vcpu_seconds
+    unit: vCPU-second
+    quantity: "double(attrs.template[0].scaling[0].min_instance_count) * (month_hours * 3600.0) * (string(attrs.template[0].containers[0].resources[0].limits.cpu).endsWith('m') ? double(string(attrs.template[0].containers[0].resources[0].limits.cpu).replace('m', '')) / 1000.0 : double(attrs.template[0].containers[0].resources[0].limits.cpu))"
+    when: "!(has(attrs.template[0].containers[0].resources[0].cpu_idle) && attrs.template[0].containers[0].resources[0].cpu_idle == false) && has(attrs.template[0].scaling) && size(attrs.template[0].scaling) > 0 && has(attrs.template[0].scaling[0].min_instance_count) && attrs.template[0].scaling[0].min_instance_count > 0"
+    price:
+      service: Cloud Run
+      filters:
+        description_prefix: Services Min Instance CPU
+  - id: idle_memory_seconds
+    unit: GiB-second
+    quantity: "double(attrs.template[0].scaling[0].min_instance_count) * (month_hours * 3600.0) * (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('Gi') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('Gi', '')) : (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('Mi') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('Mi', '')) / 1024.0 : (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('Ki') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('Ki', '')) / 1048576.0 : (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('G') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('G', '')) / 1.073741824 : (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('M') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('M', '')) / 1073.741824 : double(attrs.template[0].containers[0].resources[0].limits.memory) / 1073741824.0)))))"
+    when: "!(has(attrs.template[0].containers[0].resources[0].cpu_idle) && attrs.template[0].containers[0].resources[0].cpu_idle == false) && has(attrs.template[0].scaling) && size(attrs.template[0].scaling) > 0 && has(attrs.template[0].scaling[0].min_instance_count) && attrs.template[0].scaling[0].min_instance_count > 0"
+    price:
+      service: Cloud Run
+      filters:
+        description_prefix: Services Min Instance Memory

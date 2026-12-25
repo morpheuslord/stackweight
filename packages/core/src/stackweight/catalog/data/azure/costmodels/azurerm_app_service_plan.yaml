@@ -16,7 +16,7 @@ tables:
 components:
   - id: linux_worker_hours
     unit: hour
-    quantity: "730 * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 1)"
+    quantity: "month_hours * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 1)"
     when: "has(attrs.kind) && attrs.kind.matches('^[Ll]inux$') && !attrs.sku[0].size.matches('^(Y1|F1|D1|EP[1-3])$')"
     filters_checked: 2026-12-25
     price:
@@ -26,7 +26,7 @@ components:
         productName_suffix: Linux
   - id: windows_worker_hours
     unit: hour
-    quantity: "730 * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 1)"
+    quantity: "month_hours * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 1)"
     when: "!(has(attrs.kind) && attrs.kind.matches('^[Ll]inux$')) && !attrs.sku[0].size.matches('^(Y1|F1|D1|EP[1-3])$')"
     filters_checked: 2026-12-25
     price:
@@ -36,7 +36,7 @@ components:
         productName_not_contains: Linux
   - id: shared_app_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "attrs.sku[0].size == 'D1'"
     filters_checked: 2026-12-25
     price:
@@ -47,7 +47,7 @@ components:
         meterName: Shared App
   - id: elastic_premium_vcpu
     unit: hour
-    quantity: "730 * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 1) * tables.vcpu[attrs.sku[0].size]"
+    quantity: "month_hours * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 1) * tables.vcpu[attrs.sku[0].size]"
     when: "attrs.sku[0].size.startsWith('EP')"
     filters_checked: 2026-12-25
     price:
@@ -57,7 +57,7 @@ components:
         meterName: Premium vCPU Duration
   - id: elastic_premium_memory
     unit: hour
-    quantity: "730 * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 1) * tables.memory_gib[attrs.sku[0].size]"
+    quantity: "month_hours * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 1) * tables.memory_gib[attrs.sku[0].size]"
     when: "attrs.sku[0].size.startsWith('EP')"
     filters_checked: 2026-12-25
     price:

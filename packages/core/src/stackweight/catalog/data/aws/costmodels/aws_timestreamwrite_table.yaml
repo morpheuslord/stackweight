@@ -18,7 +18,7 @@ components:
   - id: memory_store
     unit: GB-hour
     unit_bytes: 1073741824
-    quantity: "730 * usage.memory_stored_bytes / unit_bytes"
+    quantity: "month_hours * usage.memory_stored_bytes / unit_bytes"
     usage_keys: [memory_stored_bytes]
     filters_checked: 2026-12-25
     price:

@@ -1,0 +1,31 @@
+# Discounts Google Cloud applies by itself to machines that run more than a quarter of the month,
+# as the percentage of the list price paid in each quarter of it. Spot machines,
+# machine families not listed here and hours that a commitment covers get none. Invoiced
+# accounts have none either: their terms are in the contract.
+- id: sustained_use_n1
+  label: sustained use discount on N1, M1 and M2 machines and their GPUs
+  levels: [100, 80, 60, 40]
+  prices:
+    - {service: Compute Engine, filters: {description_prefix: "N1 Predefined Instance"}}
+    - {service: Compute Engine, filters: {description_prefix: "Custom Instance"}}
+    - {service: Compute Engine, filters: {description_prefix: "Custom Extended Instance"}}
+    - {service: Compute Engine, filters: {description_prefix: "Memory-optimized Instance"}}
+    - {service: Compute Engine, filters: {description_prefix: "Micro Instance with burstable CPU"}}
+    - {service: Compute Engine, filters: {description_prefix: "Small Instance with 1 VCPU"}}
+    - {service: Compute Engine, filters: {description_prefix: "Nvidia Tesla T4 GPU running"}}
+    - {service: Compute Engine, filters: {description_prefix: "Nvidia Tesla P4 GPU running"}}
+    - {service: Compute Engine, filters: {description_prefix: "Nvidia Tesla P100 GPU running"}}
+    - {service: Compute Engine, filters: {description_prefix: "Nvidia Tesla V100 GPU running"}}
+  source: https://docs.cloud.google.com/compute/docs/sustained-use-discounts
+  checked: 2026-12-25
+- id: sustained_use_n2
+  label: sustained use discount on N2, N2D and C2 machines
+  levels: [100, 86.78, 73.3, 60]
+  prices:
+    - {service: Compute Engine, filters: {description_prefix: "N2 Instance"}}
+    - {service: Compute Engine, filters: {description_prefix: "N2 Custom"}}
+    - {service: Compute Engine, filters: {description_prefix: "N2D AMD Instance"}}
+    - {service: Compute Engine, filters: {description_prefix: "N2D AMD Custom"}}
+    - {service: Compute Engine, filters: {description_prefix: "Compute optimized"}}
+  source: https://docs.cloud.google.com/compute/docs/sustained-use-discounts
+  checked: 2026-12-25

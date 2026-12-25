@@ -39,8 +39,8 @@ class PricingMemo:
     ``flow_decisions`` whether each flow-scope rule fires for a flow, when its conditions do
     not read the flow's bytes (a sweep point changes only the bytes).
 
-    Use one memo only for estimates of the same graph, catalog, prices and excluded
-    addresses.
+    Use one memo only for estimates of the same graph, catalog, prices, excluded
+    addresses and month length.
     """
 
     resources: dict[UsageKey, PricedResource] = field(default_factory=dict)

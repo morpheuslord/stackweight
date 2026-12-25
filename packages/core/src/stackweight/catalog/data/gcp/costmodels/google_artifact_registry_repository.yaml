@@ -1,0 +1,15 @@
+# google_artifact_registry_repository: the data the repository keeps.
+type: google_artifact_registry_repository
+provider: gcp
+references:
+  - https://cloud.google.com/artifact-registry/pricing
+components:
+  - id: storage
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    price:
+      service: Artifact Registry
+      filters:
+        description: Artifact Registry Storage

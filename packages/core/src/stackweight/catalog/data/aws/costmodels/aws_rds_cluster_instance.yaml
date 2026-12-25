@@ -10,7 +10,7 @@ references:
 components:
   - id: instance_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "attrs.instance_class != 'db.serverless'"
     filters_checked: 2026-12-25
     price:
@@ -23,7 +23,7 @@ components:
         usagetype_contains: "${has(attrs.storage_type) && attrs.storage_type == 'aurora-iopt1' ? 'InstanceUsageIOOptimized:' : 'InstanceUsage:'}"
   - id: serverless_capacity
     unit: ACU-hour
-    quantity: "has(usage.acu_hours_per_month) ? usage.acu_hours_per_month : 730 * attrs.serverless_min_acu"
+    quantity: "has(usage.acu_hours_per_month) ? usage.acu_hours_per_month : month_hours * attrs.serverless_min_acu"
     optional_usage_keys: [acu_hours_per_month]
     when: "attrs.instance_class == 'db.serverless'"
     filters_checked: 2026-12-25
@@ -34,7 +34,7 @@ components:
         usagetype_name: "${has(attrs.storage_type) && attrs.storage_type == 'aurora-iopt1' ? 'Aurora:ServerlessV2IOOptimizedUsage' : 'Aurora:ServerlessV2Usage'}"
   - id: database_insights
     unit: vCPU-hour
-    quantity: "730 * spec.vcpu"
+    quantity: "month_hours * spec.vcpu"
     when: "has(attrs.database_insights_mode) && attrs.database_insights_mode == 'advanced' && attrs.instance_class != 'db.serverless'"
     filters_checked: 2026-12-25
     price:

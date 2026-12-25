@@ -7,7 +7,7 @@ references:
 components:
   - id: instance_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "attrs.instance_class != 'db.serverless'"
     filters_checked: 2026-12-25
     price:
@@ -19,7 +19,7 @@ components:
         usagetype_contains: "${has(attrs.storage_type) && attrs.storage_type == 'iopt1' ? 'InstanceUsageIOOptimized:' : 'InstanceUsage:'}"
   - id: serverless_capacity
     unit: DCU-hour
-    quantity: "has(usage.capacity_unit_hours_per_month) ? usage.capacity_unit_hours_per_month : 730 * attrs.serverless_min_dcu"
+    quantity: "has(usage.capacity_unit_hours_per_month) ? usage.capacity_unit_hours_per_month : month_hours * attrs.serverless_min_dcu"
     optional_usage_keys: [capacity_unit_hours_per_month]
     when: "attrs.instance_class == 'db.serverless'"
     filters_checked: 2026-12-25

@@ -1,0 +1,20 @@
+# google_cloud_run_v2_worker_pool: the CPU and memory of the instances of the pool, all month.
+type: google_cloud_run_v2_worker_pool
+provider: gcp
+references:
+  - https://cloud.google.com/run/pricing
+components:
+  - id: vcpu_seconds
+    unit: vCPU-second
+    quantity: "(month_hours * 3600.0) * (has(attrs.scaling) && size(attrs.scaling) > 0 && has(attrs.scaling[0].manual_instance_count) ? double(attrs.scaling[0].manual_instance_count) : 1.0) * (string(attrs.template[0].containers[0].resources[0].limits.cpu).endsWith('m') ? double(string(attrs.template[0].containers[0].resources[0].limits.cpu).replace('m', '')) / 1000.0 : double(attrs.template[0].containers[0].resources[0].limits.cpu))"
+    price:
+      service: Cloud Run
+      filters:
+        description_prefix: Worker Pools CPU in
+  - id: memory_seconds
+    unit: GiB-second
+    quantity: "(month_hours * 3600.0) * (has(attrs.scaling) && size(attrs.scaling) > 0 && has(attrs.scaling[0].manual_instance_count) ? double(attrs.scaling[0].manual_instance_count) : 1.0) * (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('Gi') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('Gi', '')) : (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('Mi') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('Mi', '')) / 1024.0 : (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('Ki') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('Ki', '')) / 1048576.0 : (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('G') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('G', '')) / 1.073741824 : (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('M') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('M', '')) / 1073.741824 : double(attrs.template[0].containers[0].resources[0].limits.memory) / 1073741824.0)))))"
+    price:
+      service: Cloud Run
+      filters:
+        description_prefix: Worker Pools Memory in

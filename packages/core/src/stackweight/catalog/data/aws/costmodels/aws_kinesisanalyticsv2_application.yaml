@@ -8,7 +8,7 @@ references:
 components:
   - id: processing_units
     unit: KPU-hour
-    quantity: "730 * ((has(attrs.application_configuration[0].flink_application_configuration[0].parallelism_configuration[0].parallelism) ? attrs.application_configuration[0].flink_application_configuration[0].parallelism_configuration[0].parallelism : 1.0) / (has(attrs.application_configuration[0].flink_application_configuration[0].parallelism_configuration[0].parallelism_per_kpu) ? attrs.application_configuration[0].flink_application_configuration[0].parallelism_configuration[0].parallelism_per_kpu : 1.0) + 1.0)"
+    quantity: "month_hours * ((has(attrs.application_configuration[0].flink_application_configuration[0].parallelism_configuration[0].parallelism) ? attrs.application_configuration[0].flink_application_configuration[0].parallelism_configuration[0].parallelism : 1.0) / (has(attrs.application_configuration[0].flink_application_configuration[0].parallelism_configuration[0].parallelism_per_kpu) ? attrs.application_configuration[0].flink_application_configuration[0].parallelism_configuration[0].parallelism_per_kpu : 1.0) + 1.0)"
     when: "has(attrs.application_configuration) && has(attrs.application_configuration[0].flink_application_configuration)"
     filters_checked: 2026-12-25
     price:

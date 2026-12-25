@@ -8,7 +8,7 @@ references:
 components:
   - id: unit_days
     unit: unit-day
-    quantity: "730.0 / 24.0 * attrs.sku[0].capacity"
+    quantity: "month_hours / 24.0 * attrs.sku[0].capacity"
     when: "!attrs.sku[0].name.startsWith('Free')"
     price:
       service: SignalR

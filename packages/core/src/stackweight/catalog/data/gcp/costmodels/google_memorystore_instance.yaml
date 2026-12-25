@@ -1,0 +1,23 @@
+# google_memorystore_instance: hours of every node of a Valkey instance, shards times one plus
+# their replicas.
+type: google_memorystore_instance
+provider: gcp
+references:
+  - https://cloud.google.com/memorystore/valkey/pricing
+tables:
+  node:
+    "SHARED_CORE_NANO": "Shared Core Nano"
+    "HIGHMEM_MEDIUM": "Highmem Medium"
+    "HIGHMEM_XLARGE": "Highmem XLarge"
+    "STANDARD_SMALL": "Standard Small"
+    "STANDARD_LARGE": "Standard Large"
+    "HIGHCPU_MEDIUM": "Highcpu Medium"
+    "HIGHMEM_2XLARGE": "Highmem 2xlarge"
+components:
+  - id: node_hours
+    unit: hour
+    quantity: "month_hours * double(attrs.shard_count) * (1.0 + (has(attrs.replica_count) ? double(attrs.replica_count) : 0.0))"
+    price:
+      service: Cloud Memorystore
+      filters:
+        description_prefix: "${tables.node[has(attrs.node_type) ? attrs.node_type : 'HIGHMEM_MEDIUM']} Node"

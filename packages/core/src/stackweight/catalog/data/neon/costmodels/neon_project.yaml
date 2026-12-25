@@ -8,7 +8,7 @@ references:
 components:
   - id: compute_launch
     unit: CU-hour
-    quantity: "has(usage.compute_unit_hours_per_month) ? usage.compute_unit_hours_per_month : attrs.min_compute_units * 730.0"
+    quantity: "has(usage.compute_unit_hours_per_month) ? usage.compute_unit_hours_per_month : attrs.min_compute_units * month_hours"
     optional_usage_keys: [compute_unit_hours_per_month]
     when: "attrs.plan == 'launch'"
     price:
@@ -18,7 +18,7 @@ components:
         price: launch_compute
   - id: compute_scale
     unit: CU-hour
-    quantity: "has(usage.compute_unit_hours_per_month) ? usage.compute_unit_hours_per_month : attrs.min_compute_units * 730.0"
+    quantity: "has(usage.compute_unit_hours_per_month) ? usage.compute_unit_hours_per_month : attrs.min_compute_units * month_hours"
     optional_usage_keys: [compute_unit_hours_per_month]
     when: "attrs.plan == 'scale'"
     price:

@@ -9,7 +9,7 @@ references:
 components:
   - id: vm_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "!(has(attrs.os_profile_windows_config) || (has(attrs.storage_os_disk) && has(attrs.storage_os_disk[0].os_type) && attrs.storage_os_disk[0].os_type == 'Windows'))"
     price:
       service: Virtual Machines
@@ -21,7 +21,7 @@ components:
         meterName_not_contains: Low Priority
   - id: windows_vm_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "(has(attrs.os_profile_windows_config) || (has(attrs.storage_os_disk) && has(attrs.storage_os_disk[0].os_type) && attrs.storage_os_disk[0].os_type == 'Windows')) && !(has(attrs.license_type) && attrs.license_type in ['Windows_Server', 'Windows_Client'])"
     price:
       service: Virtual Machines
@@ -33,7 +33,7 @@ components:
         meterName_not_contains: Low Priority
   - id: licence_brought_vm_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "(has(attrs.os_profile_windows_config) || (has(attrs.storage_os_disk) && has(attrs.storage_os_disk[0].os_type) && attrs.storage_os_disk[0].os_type == 'Windows')) && has(attrs.license_type) && attrs.license_type in ['Windows_Server', 'Windows_Client']"
     price:
       service: Virtual Machines

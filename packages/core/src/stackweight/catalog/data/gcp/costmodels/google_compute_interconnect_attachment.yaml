@@ -1,0 +1,37 @@
+# google_compute_interconnect_attachment: an hourly price for the VLAN attachment by its
+# capacity. The circuit of a Dedicated Interconnect has its own price.
+type: google_compute_interconnect_attachment
+provider: gcp
+references:
+  - https://cloud.google.com/network-connectivity/docs/interconnect/pricing
+tables:
+  bandwidth:
+    "BPS_50M": "50Mbps"
+    "BPS_100M": "100Mbps"
+    "BPS_200M": "200Mbps"
+    "BPS_300M": "300Mbps"
+    "BPS_400M": "400Mbps"
+    "BPS_500M": "500Mbps"
+    "BPS_1G": "1Gbps"
+    "BPS_2G": "2Gbps"
+    "BPS_5G": "5Gbps"
+    "BPS_10G": "10Gbps"
+    "BPS_20G": "20Gbps"
+    "BPS_50G": "50Gbps"
+    "BPS_100G": "100Gbps"
+    "BPS_400G": "400Gbps"
+components:
+  - id: attachment_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "!(has(attrs.type) && attrs.type == 'PARTNER' && !has(attrs.bandwidth))"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "Cloud Interconnect - ${tables.bandwidth[has(attrs.bandwidth) ? attrs.bandwidth : 'BPS_10G']} VLAN attachment via ${has(attrs.type) && attrs.type == 'PARTNER' ? 'Google partner' : 'Dedicated Interconnect'}"
+gaps:
+  - id: partner_capacity
+    when: "has(attrs.type) && attrs.type == 'PARTNER' && !has(attrs.bandwidth)"
+    reason: >-
+      the partner sets the capacity of the attachment, and its price follows from that; set
+      bandwidth to price it

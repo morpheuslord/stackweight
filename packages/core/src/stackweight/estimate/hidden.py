@@ -62,6 +62,7 @@ from stackweight.graph.hosting import Hosting, hosting_of
 from stackweight.models.resource import Resource
 from stackweight.models.values import Source, Unknown
 from stackweight.pricing.source import PriceSource
+from stackweight.units import HOURS_PER_MONTH
 
 __all__ = ["hidden_components", "hidden_line_items"]
 
@@ -96,12 +97,14 @@ def hidden_components(
     excluded: frozenset[str] = frozenset(),
     memo: PricingMemo | None = None,
     assumed: frozenset[tuple[str, str]] = frozenset(),
+    month_hours: int = HOURS_PER_MONTH,
 ) -> list[PricedComponent]:
     """Like :func:`hidden_line_items`, keeping what the engine needs for totals and range.
 
     ``memo`` keeps resource-scope items between estimates of the same graph (see
     :class:`~stackweight.estimate.memo.PricingMemo`); ``assumed`` names the ``(address,
-    key)`` usage figures the engine derived from an assumption.
+    key)`` usage figures the engine derived from an assumption; ``month_hours`` is the length
+    of the month hourly charges run for.
     """
     out: list[PricedComponent] = []
     for address in sorted(graph.resources):
@@ -116,11 +119,11 @@ def hidden_components(
             if rule.scope != "resource" or not _applies(rule, resource.type):
                 continue
             if memo is None or key is None:
-                out.extend(_resource_rule(rule, resource, graph, usage, prices, mine))
+                out.extend(_resource_rule(rule, resource, graph, usage, prices, mine, month_hours))
                 continue
             found = memo.hidden.get((rule.id, key))
             if found is None:
-                found = _resource_rule(rule, resource, graph, usage, prices, mine)
+                found = _resource_rule(rule, resource, graph, usage, prices, mine, month_hours)
                 memo.hidden[(rule.id, key)] = found
             out.extend(found)
     region_zones: Mapping[str, frozenset[str]] = {}
@@ -210,6 +213,7 @@ def _resource_rule(
     usage: UsageMap,
     prices: PriceSource,
     assumed: frozenset[str] = frozenset(),
+    month_hours: int = HOURS_PER_MONTH,
 ) -> list[PricedComponent]:
     region = _region(graph, resource)
     keys = sorted({k for c in rule.components for k in c.usage_keys})
@@ -222,6 +226,8 @@ def _resource_rule(
             "subnet_count": subnet_count(resource),
         },
         "usage": usage_activation(usage.get(resource.address, {}), keys, resource.address),
+        "tables": rule.tables,
+        "month_hours": month_hours,
     }
     figures = usage.get(resource.address, {})
     return _run_rule(

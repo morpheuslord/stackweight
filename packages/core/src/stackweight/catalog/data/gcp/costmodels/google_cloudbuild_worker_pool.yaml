@@ -1,0 +1,22 @@
+# google_cloudbuild_worker_pool: build minutes of the private pool by vCPU and memory.
+type: google_cloudbuild_worker_pool
+provider: gcp
+references:
+  - https://cloud.google.com/build/pricing
+components:
+  - id: vcpu_minutes
+    unit: vCPU-minute
+    quantity: "usage.build_minutes_per_month * double(attrs.worker_config[0].machine_type.capture('-([0-9]+)$'))"
+    usage_keys: [build_minutes_per_month]
+    price:
+      service: Cloud Build
+      filters:
+        description_prefix: E2 cpu utilization per minute in
+  - id: memory_minutes
+    unit: GiB-minute
+    quantity: "usage.build_minutes_per_month * double(attrs.worker_config[0].machine_type.capture('-([0-9]+)$')) * (attrs.worker_config[0].machine_type.contains('highmem') ? 8.0 : (attrs.worker_config[0].machine_type.contains('highcpu') ? 1.0 : 4.0))"
+    usage_keys: [build_minutes_per_month]
+    price:
+      service: Cloud Build
+      filters:
+        description_prefix: E2 ram utilization per minute in

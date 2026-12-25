@@ -10,7 +10,7 @@ references:
 components:
   - id: vm_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "!(has(attrs.priority) && attrs.priority == 'Spot')"
     price:
       service: Virtual Machines
@@ -22,7 +22,7 @@ components:
         meterName_not_contains: Low Priority
   - id: spot_vm_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "has(attrs.priority) && attrs.priority == 'Spot'"
     price:
       service: Virtual Machines

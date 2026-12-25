@@ -1,0 +1,14 @@
+# google_cloud_scheduler_job: a price for each day a job exists, whatever it runs; the price
+# list counts 31 days to a month. Three jobs of an account are free.
+type: google_cloud_scheduler_job
+provider: gcp
+references:
+  - https://cloud.google.com/scheduler/pricing
+components:
+  - id: job
+    unit: job-day
+    quantity: "31"
+    price:
+      service: Cloud Scheduler
+      filters:
+        description: Jobs

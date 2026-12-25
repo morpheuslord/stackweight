@@ -5,6 +5,8 @@
   address ``adjustment.<provider>``, equal to minus that percentage of the provider's priced
   total after commitments. Its quantity is that total in USD and its unit price the negative
   fraction, so quantity times unit price is the line's cost.
+- Credits: one line item ``adjustment:credit`` per provider with a credit this month, up to
+  what is left of its bill after the discounts.
 - Range: the totals with every usage-driven priced item (one that reads usage figures or
   prices a data flow) recosted at ``range_low`` and ``range_high`` times its quantity. The
   account-wide tiers and free allowances are settled again on the scaled quantities, so
@@ -30,11 +32,13 @@ from stackweight.estimate.account import (
 from stackweight.estimate.adjustments import DisplayCurrency, PricingAdjustments, multiplier
 from stackweight.estimate.components import PricedComponent
 from stackweight.estimate.model import DisplayTotal, LineItem
+from stackweight.providers import provider_label
 
-__all__ = ["cost_range", "discount_components", "display_total"]
+__all__ = ["cost_range", "credit_components", "discount_components", "display_total"]
 
 _HUNDRED = Decimal(100)
 DISCOUNT_ID = "adjustment:discount"
+CREDIT_ID = "adjustment:credit"
 
 
 def _by_provider(components: Iterable[PricedComponent]) -> dict[str, Decimal]:
@@ -71,6 +75,31 @@ def discount_components(
     return out
 
 
+def credit_components(
+    components: Iterable[PricedComponent], credits_usd: Mapping[str, Decimal]
+) -> list[PricedComponent]:
+    """Return one line per provider whose bill a credit of the account pays for, or part of it."""
+    subtotals = _by_provider(components)
+    out: list[PricedComponent] = []
+    for provider in sorted(credits_usd):
+        paid = min(credits_usd[provider], subtotals.get(provider, Decimal(0)))
+        if paid <= 0:
+            continue
+        item = LineItem(
+            address=f"adjustment.{provider}",
+            component_id=CREDIT_ID,
+            category="fixed",
+            quantity=paid,
+            unit="USD",
+            unit_price_usd=Decimal(-1),
+            monthly_usd=-paid,
+            priced=True,
+            label=f"{provider_label(provider)} credit",
+        )
+        out.append(PricedComponent(item, provider, "adjustment"))
+    return out
+
+
 def cost_range(
     components: Iterable[PricedComponent],
     adjustments: PricingAdjustments,
@@ -89,7 +118,7 @@ def cost_range(
     Returns:
         ``(low, high)``, or ``None`` when a scaled quantity runs past a price's last tier.
     """
-    recomputed = {DISCOUNT_ID, FREE_ALLOWANCE_ID, ACCOUNT_CREDIT_ID}
+    recomputed = {DISCOUNT_ID, CREDIT_ID, FREE_ALLOWANCE_ID, ACCOUNT_CREDIT_ID}
     kept = [pc for pc in components if pc.item.component_id not in recomputed]
     account = AccountPricing(kept, allowances, plan_credits)
     ends: list[Decimal] = []
@@ -99,7 +128,9 @@ def cost_range(
             return None
         total = sum(scaled.values(), Decimal(0))
         for provider, amount in scaled.items():
-            total -= amount * adjustments.discount_pct.get(provider, Decimal(0)) / _HUNDRED
+            off = amount * adjustments.discount_pct.get(provider, Decimal(0)) / _HUNDRED
+            left = max(amount - off, Decimal(0))
+            total -= off + min(adjustments.credits_usd.get(provider, Decimal(0)), left)
         ends.append(total)
     return ends[0], ends[1]
 

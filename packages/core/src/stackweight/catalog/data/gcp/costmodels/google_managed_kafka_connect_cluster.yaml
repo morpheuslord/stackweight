@@ -1,0 +1,13 @@
+# google_managed_kafka_connect_cluster: compute units by vCPU and memory.
+type: google_managed_kafka_connect_cluster
+provider: gcp
+references:
+  - https://cloud.google.com/managed-service-for-apache-kafka/pricing
+components:
+  - id: compute_units
+    unit: DCU-hour
+    quantity: "month_hours * (0.6 * double(attrs.capacity_config[0].vcpu_count) + 0.1 * double(attrs.capacity_config[0].memory_bytes) / 1073741824.0)"
+    price:
+      service: Managed Service for Apache Kafka
+      filters:
+        description_prefix: Managed Kafka Connect Data Compute Units in

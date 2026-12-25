@@ -16,6 +16,7 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from stackweight.pricing.money import NonNegativeAmount
+from stackweight.units import HOURS_PER_MONTH
 
 __all__ = ["Commitment", "DisplayCurrency", "PricingAdjustments", "multiplier"]
 
@@ -39,6 +40,10 @@ class Commitment(BaseModel):
         coverage_pct: The percentage (0 to 100) of eligible compute hours covered.
         term_years: 1 or 3.
         payment: How the commitment is paid.
+        discount_pct: The percentage the commitment takes off, from the provider's console or
+            pricing page. With it the price list is not asked: the way to enter a plan whose
+            rates no price list holds, such as an AWS Savings Plan or a Google Cloud flexible
+            commitment, or a rate of your own agreement.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -47,12 +52,13 @@ class Commitment(BaseModel):
     kind: Literal["savings_plan", "reserved"]
     coverage_pct: NonNegativeAmount
     term_years: Literal[1, 3]
-    payment: Literal["no_upfront", "partial_upfront", "all_upfront"]
+    payment: Literal["no_upfront", "partial_upfront", "all_upfront"] = "no_upfront"
+    discount_pct: NonNegativeAmount | None = None
 
-    @field_validator("coverage_pct")
+    @field_validator("coverage_pct", "discount_pct")
     @classmethod
-    def _pct(cls, value: Decimal) -> Decimal:
-        return _percentage(value)
+    def _pct(cls, value: Decimal | None) -> Decimal | None:
+        return None if value is None else _percentage(value)
 
 
 class DisplayCurrency(BaseModel):
@@ -93,22 +99,32 @@ class PricingAdjustments(BaseModel):
     Attributes:
         discount_pct: Percentage off per provider (0 to 100), applied after commitments.
         commitments: Savings plans or reserved capacity, at most one per provider and kind.
+        credits_usd: Dollars of credit each provider's bill gets this month: the promotional
+            credit of a new account, or one from a support or startup programme. The person
+            says how much falls in the month, because a credit ends when it is used up or its
+            date passes. It pays for what is left after every discount, never more.
         range_low: Usage multiplier for the low end of the range.
         range_high: Usage multiplier for the high end of the range.
         display: The display currency, if any.
         free_allowances: Subtract the providers' always-free monthly allowances (CloudFront's
             first 1 TB, the first 100 GB of internet egress and so on), each once per
             account. Turn off for an account whose allowance is already used elsewhere.
+        month_hours: Hours the stack runs in the month: 730, the average month, unless set. Use
+            672 to 744 for one calendar month, or fewer for a stack that is switched off at
+            night. Everything billed by the hour follows it; usage figures and what is billed
+            by the month (storage, a key, a zone) stay as given.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     discount_pct: dict[str, NonNegativeAmount] = {}
     commitments: list[Commitment] = []
+    credits_usd: dict[str, NonNegativeAmount] = {}
     range_low: float = Field(default=0.7, ge=0)
     range_high: float = Field(default=1.5, ge=0)
     display: DisplayCurrency | None = None
     free_allowances: bool = True
+    month_hours: int = Field(default=HOURS_PER_MONTH, ge=1, le=744)
 
     @field_validator("discount_pct")
     @classmethod

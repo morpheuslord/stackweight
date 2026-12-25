@@ -37,7 +37,7 @@ tables:
 components:
   - id: vcore_hours
     unit: hour
-    quantity: "730 * double(attrs.sku_name.capture('Standard_[DE]([0-9]+)')) * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
+    quantity: "month_hours * double(attrs.sku_name.capture('Standard_[DE]([0-9]+)')) * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
     when: "attrs.sku_name.startsWith('GP_') || attrs.sku_name.startsWith('MO_')"
     filters_checked: 2026-12-25
     price:
@@ -47,7 +47,7 @@ components:
         skuName: "1 vCore"
   - id: burstable_hours
     unit: hour
-    quantity: "730 * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
+    quantity: "month_hours * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
     when: "attrs.sku_name.startsWith('B_') && !attrs.sku_name.matches('_v2$')"
     filters_checked: 2026-12-25
     price:
@@ -89,7 +89,7 @@ components:
         meterName: Backup Storage LRS Data Stored
   - id: extended_support
     unit: hour
-    quantity: "730 * double(attrs.sku_name.capture('Standard_[DE]([0-9]+)')) * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
+    quantity: "month_hours * double(attrs.sku_name.capture('Standard_[DE]([0-9]+)')) * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
     when: "has(attrs.version) && attrs.version in ['11', '12', '13'] && !attrs.sku_name.startsWith('B_')"
     filters_checked: 2026-12-25
     price:

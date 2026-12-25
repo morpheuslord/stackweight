@@ -6,7 +6,7 @@ references:
 components:
   - id: node_hours
     unit: hour
-    quantity: "730 * attrs.num_shards * (attrs.num_replicas_per_shard + 1)"
+    quantity: "month_hours * attrs.num_shards * (attrs.num_replicas_per_shard + 1)"
     filters_checked: 2026-12-25
     price:
       service: AmazonMemoryDB

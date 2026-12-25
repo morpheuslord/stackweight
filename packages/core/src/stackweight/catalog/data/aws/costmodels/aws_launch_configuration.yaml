@@ -7,7 +7,7 @@ references:
 components:
   - id: instance_hours
     unit: hour
-    quantity: "730 * usage.instance_count"
+    quantity: "month_hours * usage.instance_count"
     usage_keys: [instance_count]
     skip_without_usage: true
     filters_checked: 2026-12-25

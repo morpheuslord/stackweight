@@ -8,7 +8,7 @@ references:
 components:
   - id: runs
     unit: test
-    quantity: "730.0 * 3600.0 / (has(attrs.frequency) ? attrs.frequency : 300.0) * size(attrs.geo_locations)"
+    quantity: "month_hours * 3600.0 / (has(attrs.frequency) ? attrs.frequency : 300.0) * size(attrs.geo_locations)"
     price:
       service: Azure Monitor
       filters:

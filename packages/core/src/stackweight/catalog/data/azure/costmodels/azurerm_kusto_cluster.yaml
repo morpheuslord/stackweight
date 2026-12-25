@@ -7,7 +7,7 @@ references:
 components:
   - id: engine_vm_hours
     unit: hour
-    quantity: "730 * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 2.0)"
+    quantity: "month_hours * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 2.0)"
     filters_checked: 2026-12-25
     price:
       service: Virtual Machines
@@ -19,7 +19,7 @@ components:
         meterName_not_contains: Low Priority
   - id: engine_fee
     unit: vCore-hour
-    quantity: "730 * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 2.0) * spec.vcpu"
+    quantity: "month_hours * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 2.0) * spec.vcpu"
     when: "!attrs.sku[0].name.startsWith('Dev')"
     filters_checked: 2026-12-25
     price:

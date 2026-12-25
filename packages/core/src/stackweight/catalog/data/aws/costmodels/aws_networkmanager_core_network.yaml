@@ -7,7 +7,7 @@ references:
 components:
   - id: edge_hours
     unit: hour
-    quantity: "730 * usage.edge_locations"
+    quantity: "month_hours * usage.edge_locations"
     usage_keys: [edge_locations]
     filters_checked: 2026-12-25
     price:

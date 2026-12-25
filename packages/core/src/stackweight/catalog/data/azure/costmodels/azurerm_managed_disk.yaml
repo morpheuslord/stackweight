@@ -30,7 +30,7 @@ components:
         meterName: "${(attrs.storage_account_type.startsWith('Premium') ? 'P' : attrs.storage_account_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.disk_size_gb <= 4 && !attrs.storage_account_type.startsWith('Standard_') ? '1' : attrs.disk_size_gb <= 8 && !attrs.storage_account_type.startsWith('Standard_') ? '2' : attrs.disk_size_gb <= 16 && !attrs.storage_account_type.startsWith('Standard_') ? '3' : attrs.disk_size_gb <= 32 ? '4' : attrs.disk_size_gb <= 64 ? '6' : attrs.disk_size_gb <= 128 ? '10' : attrs.disk_size_gb <= 256 ? '15' : attrs.disk_size_gb <= 512 ? '20' : attrs.disk_size_gb <= 1024 ? '30' : attrs.disk_size_gb <= 2048 ? '40' : attrs.disk_size_gb <= 4096 ? '50' : attrs.disk_size_gb <= 8192 ? '60' : attrs.disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk Operations'}"
   - id: v2_capacity
     unit: GiB-hour
-    quantity: "730 * attrs.disk_size_gb"
+    quantity: "month_hours * attrs.disk_size_gb"
     when: "attrs.storage_account_type == 'PremiumV2_LRS'"
     price:
       service: Storage
@@ -39,7 +39,7 @@ components:
         meterName: Premium LRS Provisioned Capacity
   - id: v2_iops
     unit: IOPS-hour
-    quantity: "730 * (attrs.disk_iops_read_write - 3000.0)"
+    quantity: "month_hours * (attrs.disk_iops_read_write - 3000.0)"
     when: "attrs.storage_account_type == 'PremiumV2_LRS' && has(attrs.disk_iops_read_write) && attrs.disk_iops_read_write > 3000"
     price:
       service: Storage
@@ -48,7 +48,7 @@ components:
         meterName: Premium LRS Provisioned IOPS
   - id: v2_throughput
     unit: MBps-hour
-    quantity: "730 * (attrs.disk_mbps_read_write - 125.0)"
+    quantity: "month_hours * (attrs.disk_mbps_read_write - 125.0)"
     when: "attrs.storage_account_type == 'PremiumV2_LRS' && has(attrs.disk_mbps_read_write) && attrs.disk_mbps_read_write > 125"
     price:
       service: Storage
@@ -57,7 +57,7 @@ components:
         meterName: "Premium LRS Provisioned Throughput (MBps)"
   - id: ultra_capacity
     unit: GiB-hour
-    quantity: "730 * attrs.disk_size_gb"
+    quantity: "month_hours * attrs.disk_size_gb"
     when: "attrs.storage_account_type == 'UltraSSD_LRS'"
     price:
       service: Storage
@@ -66,7 +66,7 @@ components:
         meterName: Ultra LRS Provisioned Capacity
   - id: ultra_iops
     unit: IOPS-hour
-    quantity: "730 * attrs.disk_iops_read_write"
+    quantity: "month_hours * attrs.disk_iops_read_write"
     when: "attrs.storage_account_type == 'UltraSSD_LRS'"
     price:
       service: Storage
@@ -75,7 +75,7 @@ components:
         meterName: Ultra LRS Provisioned IOPS
   - id: ultra_throughput
     unit: MBps-hour
-    quantity: "730 * attrs.disk_mbps_read_write"
+    quantity: "month_hours * attrs.disk_mbps_read_write"
     when: "attrs.storage_account_type == 'UltraSSD_LRS'"
     price:
       service: Storage

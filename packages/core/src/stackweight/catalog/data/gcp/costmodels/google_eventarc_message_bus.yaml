@@ -1,0 +1,14 @@
+# google_eventarc_message_bus: messages published to the bus.
+type: google_eventarc_message_bus
+provider: gcp
+references:
+  - https://cloud.google.com/eventarc/pricing
+components:
+  - id: messages
+    unit: event
+    quantity: "usage.messages_per_month"
+    usage_keys: [messages_per_month]
+    price:
+      service: Eventarc
+      filters:
+        description_prefix: Events Published to an Eventarc Bus

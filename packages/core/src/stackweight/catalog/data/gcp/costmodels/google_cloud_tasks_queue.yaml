@@ -1,0 +1,14 @@
+# google_cloud_tasks_queue: calls to the service and delivery attempts, counted for each 32 KB.
+type: google_cloud_tasks_queue
+provider: gcp
+references:
+  - https://cloud.google.com/tasks/pricing
+components:
+  - id: operations
+    unit: operation
+    quantity: "usage.operations_per_month"
+    usage_keys: [operations_per_month]
+    price:
+      service: Cloud Tasks
+      filters:
+        description: Operations

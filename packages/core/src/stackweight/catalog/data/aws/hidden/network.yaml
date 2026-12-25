@@ -9,7 +9,7 @@
   components:
     - id: instance_address
       unit: hour
-      quantity: "730"
+      quantity: "month_hours"
       when: "resource.type == 'aws_instance' && has(resource.attrs.associate_public_ip_address) && resource.attrs.associate_public_ip_address == true"
       price:
         service: AmazonVPC
@@ -17,7 +17,7 @@
           usagetype_suffix: PublicIPv4:InUseAddress
     - id: load_balancer_node_addresses
       unit: hour
-      quantity: "730 * resource.subnet_count"
+      quantity: "month_hours * resource.subnet_count"
       when: "resource.type == 'aws_lb' && resource.attrs.internal == false && resource.attrs.load_balancer_type != 'gateway'"
       price:
         service: AmazonVPC
@@ -167,7 +167,7 @@
     - id: application_lcu
       unit: LCU-hour
       unit_bytes: 1073741824
-      quantity: "has(usage.lcu_hours_per_month) ? usage.lcu_hours_per_month : 730 * ((usage.new_connections_per_s / 25.0) > (usage.active_connections / 3000.0) ? ((usage.new_connections_per_s / 25.0) > (usage.bytes_processed_per_month / unit_bytes / 730.0) ? ((usage.new_connections_per_s / 25.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.new_connections_per_s / 25.0) : (usage.rule_evaluations_per_s / 1000.0)) : ((usage.bytes_processed_per_month / unit_bytes / 730.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.bytes_processed_per_month / unit_bytes / 730.0) : (usage.rule_evaluations_per_s / 1000.0))) : ((usage.active_connections / 3000.0) > (usage.bytes_processed_per_month / unit_bytes / 730.0) ? ((usage.active_connections / 3000.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.active_connections / 3000.0) : (usage.rule_evaluations_per_s / 1000.0)) : ((usage.bytes_processed_per_month / unit_bytes / 730.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.bytes_processed_per_month / unit_bytes / 730.0) : (usage.rule_evaluations_per_s / 1000.0))))"
+      quantity: "has(usage.lcu_hours_per_month) ? usage.lcu_hours_per_month : month_hours * ((usage.new_connections_per_s / 25.0) > (usage.active_connections / 3000.0) ? ((usage.new_connections_per_s / 25.0) > (usage.bytes_processed_per_month / unit_bytes / month_hours) ? ((usage.new_connections_per_s / 25.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.new_connections_per_s / 25.0) : (usage.rule_evaluations_per_s / 1000.0)) : ((usage.bytes_processed_per_month / unit_bytes / month_hours) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.bytes_processed_per_month / unit_bytes / month_hours) : (usage.rule_evaluations_per_s / 1000.0))) : ((usage.active_connections / 3000.0) > (usage.bytes_processed_per_month / unit_bytes / month_hours) ? ((usage.active_connections / 3000.0) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.active_connections / 3000.0) : (usage.rule_evaluations_per_s / 1000.0)) : ((usage.bytes_processed_per_month / unit_bytes / month_hours) > (usage.rule_evaluations_per_s / 1000.0) ? (usage.bytes_processed_per_month / unit_bytes / month_hours) : (usage.rule_evaluations_per_s / 1000.0))))"
       usage_keys: [new_connections_per_s, active_connections, bytes_processed_per_month, rule_evaluations_per_s]
       optional_usage_keys: [lcu_hours_per_month, requests_per_month]
       when: "resource.attrs.load_balancer_type == 'application'"
@@ -179,7 +179,7 @@
     - id: network_lcu
       unit: NLCU-hour
       unit_bytes: 1073741824
-      quantity: "has(usage.lcu_hours_per_month) ? usage.lcu_hours_per_month : 730 * ((usage.new_connections_per_s / 800.0) > (usage.active_connections / 100000.0) ? ((usage.new_connections_per_s / 800.0) > (usage.bytes_processed_per_month / unit_bytes / 730.0) ? (usage.new_connections_per_s / 800.0) : (usage.bytes_processed_per_month / unit_bytes / 730.0)) : ((usage.active_connections / 100000.0) > (usage.bytes_processed_per_month / unit_bytes / 730.0) ? (usage.active_connections / 100000.0) : (usage.bytes_processed_per_month / unit_bytes / 730.0)))"
+      quantity: "has(usage.lcu_hours_per_month) ? usage.lcu_hours_per_month : month_hours * ((usage.new_connections_per_s / 800.0) > (usage.active_connections / 100000.0) ? ((usage.new_connections_per_s / 800.0) > (usage.bytes_processed_per_month / unit_bytes / month_hours) ? (usage.new_connections_per_s / 800.0) : (usage.bytes_processed_per_month / unit_bytes / month_hours)) : ((usage.active_connections / 100000.0) > (usage.bytes_processed_per_month / unit_bytes / month_hours) ? (usage.active_connections / 100000.0) : (usage.bytes_processed_per_month / unit_bytes / month_hours)))"
       usage_keys: [new_connections_per_s, active_connections, bytes_processed_per_month]
       optional_usage_keys: [lcu_hours_per_month, requests_per_month]
       when: "resource.attrs.load_balancer_type == 'network'"
@@ -188,6 +188,18 @@
         filters:
           productFamily: Load Balancer-Network
           usagetype_suffix: LCUUsage
+    - id: gateway_lcu
+      unit: GLCU-hour
+      unit_bytes: 1073741824
+      quantity: "has(usage.lcu_hours_per_month) ? usage.lcu_hours_per_month : month_hours * ((usage.new_connections_per_s / 600.0) > (usage.active_connections / 60000.0) ? ((usage.new_connections_per_s / 600.0) > (usage.bytes_processed_per_month / unit_bytes / month_hours) ? (usage.new_connections_per_s / 600.0) : (usage.bytes_processed_per_month / unit_bytes / month_hours)) : ((usage.active_connections / 60000.0) > (usage.bytes_processed_per_month / unit_bytes / month_hours) ? (usage.active_connections / 60000.0) : (usage.bytes_processed_per_month / unit_bytes / month_hours)))"
+      usage_keys: [new_connections_per_s, active_connections, bytes_processed_per_month]
+      optional_usage_keys: [lcu_hours_per_month, requests_per_month]
+      when: "resource.attrs.load_balancer_type == 'gateway'"
+      price:
+        service: AWSELB
+        filters:
+          productFamily: Load Balancer-Gateway
+          usagetype_name: LCUUsage
   explanation: >-
     Load balancers charge per capacity unit hour on top of their hourly charge. Each hour is
     billed on the largest of new connections, active connections, data processed and (for

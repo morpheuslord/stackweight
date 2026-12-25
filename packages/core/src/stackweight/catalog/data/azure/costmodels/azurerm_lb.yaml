@@ -9,7 +9,7 @@ references:
 components:
   - id: included_rules_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "attrs.sku == 'Standard'"
     filters_checked: 2026-12-25
     price:
@@ -31,7 +31,7 @@ components:
         meterName: "${has(attrs.sku_tier) && attrs.sku_tier == 'Global' ? 'Global' : 'Standard'} Data Processed"
   - id: gateway_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "attrs.sku == 'Gateway'"
     filters_checked: 2026-12-25
     price:

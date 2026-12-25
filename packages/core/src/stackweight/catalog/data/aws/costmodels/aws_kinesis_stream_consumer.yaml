@@ -7,7 +7,7 @@ references:
 components:
   - id: consumer_shard_hours
     unit: hour
-    quantity: "730 * usage.shards"
+    quantity: "month_hours * usage.shards"
     usage_keys: [shards]
     filters_checked: 2026-12-25
     price:

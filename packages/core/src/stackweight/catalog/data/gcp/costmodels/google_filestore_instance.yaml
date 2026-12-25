@@ -1,0 +1,31 @@
+# google_filestore_instance: provisioned capacity by service tier, used or not.
+type: google_filestore_instance
+provider: gcp
+references:
+  - https://cloud.google.com/filestore/pricing
+tables:
+  tier:
+    "STANDARD": "Basic HDD (Standard)"
+    "BASIC_HDD": "Basic HDD (Standard)"
+    "PREMIUM": "Basic SSD (Premium)"
+    "BASIC_SSD": "Basic SSD (Premium)"
+    "HIGH_SCALE_SSD": "Zonal and High Scale"
+    "ZONAL": "Zonal and High Scale"
+    "REGIONAL": "Regional and Enterprise"
+    "ENTERPRISE": "Regional and Enterprise"
+components:
+  - id: capacity
+    unit: GiB-month
+    quantity: "attrs.file_shares[0].capacity_gb"
+    price:
+      service: Cloud Filestore
+      filters:
+        description_prefix: "Filestore Capacity ${tables.tier[attrs.tier]}"
+  - id: small_instance_fee
+    unit: hour
+    quantity: "month_hours"
+    when: "attrs.tier in ['STANDARD', 'BASIC_HDD'] && attrs.file_shares[0].capacity_gb < 1024"
+    price:
+      service: Cloud Filestore
+      filters:
+        description_prefix: Filestore Small Instance Provisioning Fee

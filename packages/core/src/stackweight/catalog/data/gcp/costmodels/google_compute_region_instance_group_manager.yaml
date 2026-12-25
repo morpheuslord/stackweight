@@ -1,0 +1,150 @@
+# google_compute_region_instance_group_manager: target_size machines of the instance template
+# the group names, with the template's disks, GPUs and addresses. An autoscaler changes the
+# number: say how many usually run.
+type: google_compute_region_instance_group_manager
+provider: gcp
+references:
+  - https://cloud.google.com/compute/vm-instance-pricing
+  - https://cloud.google.com/products/compute/pricing/general-purpose
+  - https://cloud.google.com/compute/disks-image-pricing
+  - https://cloud.google.com/vpc/network-pricing#ipaddress
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "month_hours * (attrs.target_size) * (attrs.machine_type.capture('^(e2-(?:custom-)?(?:micro|small|medium))') in tables.shared_core ? tables.shared_core[attrs.machine_type.capture('^(e2-(?:custom-)?(?:micro|small|medium))')] : double(spec.vcpu))"
+    when: "!(attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.small_instance)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' + tables.spot_family[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : tables.machine_family[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Core running in"
+  - id: memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * (attrs.target_size) * (attrs.machine_type.endsWith('-ext') ? tables.extended_above_gib[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] * double(spec.vcpu) : spec.memory_gib)"
+    when: "!(attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.small_instance)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' + tables.spot_family[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : tables.machine_family[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Ram running in"
+  - id: extended_memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * (attrs.target_size) * (spec.memory_gib - tables.extended_above_gib[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] * double(spec.vcpu))"
+    when: "attrs.machine_type.endsWith('-ext')"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.extended_memory[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]}"
+  - id: instance_hours
+    unit: hour
+    quantity: "month_hours * (attrs.target_size)"
+    when: "attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.small_instance"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.small_instance[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} running in"
+  - id: large_memory_vcpu_premium
+    unit: vCPU-hour
+    quantity: "month_hours * (attrs.target_size) * double(spec.vcpu)"
+    when: "attrs.machine_type.startsWith('m2-')"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Core
+  - id: large_memory_premium
+    unit: GiB-hour
+    quantity: "month_hours * (attrs.target_size) * spec.memory_gib"
+    when: "attrs.machine_type.startsWith('m2-')"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Ram
+  - id: machine_gpu_hours
+    unit: GPU-hour
+    quantity: "month_hours * (attrs.target_size) * tables.bundled_gpus[attrs.machine_type]"
+    when: "attrs.machine_type in tables.bundled_gpus"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.gpu[tables.bundled_gpu_type[attrs.machine_type]]} running in"
+  - id: machine_local_ssd
+    unit: GiB-month
+    quantity: "1.0 * (attrs.target_size) * tables.bundled_ssd_gib[attrs.machine_type]"
+    when: "attrs.machine_type in tables.bundled_ssd_gib"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.local_ssd ? tables.local_ssd[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : 'SSD backed Local Storage'}"
+  - id: gpu_hours
+    unit: GPU-hour
+    quantity: "month_hours * (attrs.target_size) * double(attrs.guest_accelerator[0].count)"
+    when: "has(attrs.guest_accelerator) && size(attrs.guest_accelerator) > 0 && !(attrs.machine_type in tables.bundled_gpus)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.gpu[attrs.guest_accelerator[0].type.capture('([^/]+)$')]} running in"
+  - id: boot_disks
+    unit: GiB-month
+    quantity: "double(attrs.target_size) * double(attrs.disk[0].disk_size_gb)"
+    when: "has(attrs.disk) && size(attrs.disk) > 0 && has(attrs.disk[0].disk_size_gb) && !(has(attrs.disk[0].type) && attrs.disk[0].type == 'SCRATCH')"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.disk[has(attrs.disk[0].disk_type) ? attrs.disk[0].disk_type : 'pd-standard']}"
+  - id: second_disks
+    unit: GiB-month
+    quantity: "double(attrs.target_size) * double(attrs.disk[1].disk_size_gb)"
+    when: "has(attrs.disk) && size(attrs.disk) > 1 && has(attrs.disk[1].disk_size_gb) && !(has(attrs.disk[1].type) && attrs.disk[1].type == 'SCRATCH')"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.disk[has(attrs.disk[1].disk_type) ? attrs.disk[1].disk_type : 'pd-standard']}"
+  - id: third_disks
+    unit: GiB-month
+    quantity: "double(attrs.target_size) * double(attrs.disk[2].disk_size_gb)"
+    when: "has(attrs.disk) && size(attrs.disk) > 2 && has(attrs.disk[2].disk_size_gb) && !(has(attrs.disk[2].type) && attrs.disk[2].type == 'SCRATCH')"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.disk[has(attrs.disk[2].disk_type) ? attrs.disk[2].disk_type : 'pd-standard']}"
+  - id: boot_disks_from_image
+    unit: GiB-month
+    quantity: "double(attrs.target_size) * 10.0"
+    when: "has(attrs.disk) && size(attrs.disk) > 0 && !has(attrs.disk[0].disk_size_gb)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.disk[has(attrs.disk[0].disk_type) ? attrs.disk[0].disk_type : 'pd-standard']}"
+  - id: external_addresses
+    unit: hour
+    quantity: "month_hours * double(attrs.target_size) * double(size(attrs.network_interface.filter(i, has(i.access_config) && size(i.access_config) > 0)))"
+    when: "has(attrs.network_interface)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: External IP Charge on a Standard VM
+  - id: windows_licence
+    unit: vCPU-hour
+    quantity: "month_hours * (attrs.target_size) * double(spec.vcpu)"
+    when: "has(attrs.disk) && size(attrs.disk) > 0 && has(attrs.disk[0].source_image) && attrs.disk[0].source_image.contains('windows')"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "Licensing Fee for Windows Server 2019 Datacenter Edition (CPU cost)"
+  - id: rhel_licence
+    unit: vCPU-hour
+    quantity: "month_hours * (attrs.target_size) * double(spec.vcpu)"
+    when: "has(attrs.disk) && size(attrs.disk) > 0 && has(attrs.disk[0].source_image) && attrs.disk[0].source_image.contains('rhel') && !attrs.disk[0].source_image.contains('byos') && !attrs.disk[0].source_image.contains('sap') && attrs.disk[0].source_image.capture('rhel-?([0-9]+)') != ''"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "Licensing Fee for Red Hat Enterprise Linux ${attrs.disk[0].source_image.capture('rhel-?([0-9]+)')} on VM with ${spec.vcpu <= 8 ? 'up to 8' : (spec.vcpu < 128 ? '9 to 127' : '128')} VCPU"
+gaps:
+  - id: more_disks
+    when: "has(attrs.disk) && size(attrs.disk) > 3"
+    reason: >-
+      the template has more than three disks; the ones after the third are not added up
+  - id: image_licence
+    when: "has(attrs.disk) && size(attrs.disk) > 0 && has(attrs.disk[0].source_image) && (attrs.disk[0].source_image.contains('sles') || attrs.disk[0].source_image.contains('sql-') || attrs.disk[0].source_image.contains('rhel-sap'))"
+    reason: >-
+      the image carries a paid licence (SUSE, SQL Server or RHEL for SAP) that is billed by
+      vCPU; add it under services in the load definitions with the price from the premium
+      images page

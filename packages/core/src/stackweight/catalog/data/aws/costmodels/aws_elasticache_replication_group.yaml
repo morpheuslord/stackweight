@@ -11,7 +11,7 @@ references:
 components:
   - id: node_hours
     unit: hour
-    quantity: "730 * (has(attrs.num_node_groups) ? attrs.num_node_groups * (attrs.replicas_per_node_group + 1) : has(attrs.number_cache_clusters) ? attrs.number_cache_clusters : attrs.num_cache_clusters)"
+    quantity: "month_hours * (has(attrs.num_node_groups) ? attrs.num_node_groups * (attrs.replicas_per_node_group + 1) : has(attrs.number_cache_clusters) ? attrs.number_cache_clusters : attrs.num_cache_clusters)"
     filters_checked: 2026-12-25
     price:
       service: AmazonElastiCache

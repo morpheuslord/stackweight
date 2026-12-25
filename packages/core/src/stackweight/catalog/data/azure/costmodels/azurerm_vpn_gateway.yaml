@@ -8,7 +8,7 @@ references:
 components:
   - id: scale_unit_hours
     unit: hour
-    quantity: "730 * (has(attrs.scale_unit) ? attrs.scale_unit : 1.0)"
+    quantity: "month_hours * (has(attrs.scale_unit) ? attrs.scale_unit : 1.0)"
     price:
       service: Virtual WAN
       filters:

@@ -34,6 +34,7 @@ from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import EdgeRule
 from stackweight.graph.gateways import internet_gateways
 from stackweight.graph.links import apply_links
+from stackweight.graph.listener_rules import count_listener_rules
 from stackweight.graph.outside import outside_hosts
 from stackweight.graph.platforms import complete_platform
 from stackweight.models.graph import Edge, EdgeKind
@@ -127,6 +128,7 @@ def build_graph(stack: ParsedStack, catalog: Catalog) -> StackGraph:
         The graph, with derived resources added.
     """
     linked = apply_links({r.address: r for r in stack.resources}, stack.edges, catalog)
+    linked = count_listener_rules(linked, stack.edges)
     resources = {a: complete_platform(apply_defaults(r, catalog)) for a, r in linked.items()}
     edges = list(stack.edges)
     rule_edges = _rule_edges(stack.edges, resources, catalog)

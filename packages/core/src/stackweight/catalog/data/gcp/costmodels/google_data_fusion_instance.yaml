@@ -1,0 +1,14 @@
+# google_data_fusion_instance: instance hours by edition. The Dataproc clusters that run the
+# pipelines come on top.
+type: google_data_fusion_instance
+provider: gcp
+references:
+  - https://cloud.google.com/data-fusion/pricing
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "month_hours"
+    price:
+      service: Cloud Data Fusion
+      filters:
+        description: "Data Fusion ${attrs.type == 'ENTERPRISE' ? 'Enterprise' : (attrs.type == 'BASIC' ? 'Basic' : 'Developer')}"

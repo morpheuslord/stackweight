@@ -9,7 +9,7 @@ references:
 components:
   - id: data_node_hours
     unit: hour
-    quantity: "730 * attrs.cluster_config[0].instance_count"
+    quantity: "month_hours * attrs.cluster_config[0].instance_count"
     filters_checked: 2026-12-25
     price:
       service: AmazonES
@@ -19,7 +19,7 @@ components:
         usagetype_name: "ESInstance:${attrs.cluster_config[0].instance_type.replace('.search', '').replace('.elasticsearch', '')}"
   - id: master_node_hours
     unit: hour
-    quantity: "730 * attrs.cluster_config[0].dedicated_master_count"
+    quantity: "month_hours * attrs.cluster_config[0].dedicated_master_count"
     when: "attrs.cluster_config[0].dedicated_master_enabled == true"
     filters_checked: 2026-12-25
     price:
@@ -29,7 +29,7 @@ components:
         usagetype_name: "ESInstance:${attrs.cluster_config[0].dedicated_master_type.replace('.search', '').replace('.elasticsearch', '')}"
   - id: warm_node_hours
     unit: hour
-    quantity: "730 * attrs.cluster_config[0].warm_count"
+    quantity: "month_hours * attrs.cluster_config[0].warm_count"
     when: "has(attrs.cluster_config[0].warm_enabled) && attrs.cluster_config[0].warm_enabled == true"
     filters_checked: 2026-12-25
     price:

@@ -57,7 +57,7 @@ tables:
 components:
   - id: instance_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "attrs.engine in ['postgres', 'mysql', 'mariadb', 'aurora-postgresql', 'aurora-mysql']"
     filters_checked: 2026-12-25
     price:
@@ -70,7 +70,7 @@ components:
         deploymentOption: "${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}"
   - id: licensed_instance_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "!(attrs.engine in ['postgres', 'mysql', 'mariadb', 'aurora-postgresql', 'aurora-mysql'])"
     filters_checked: 2026-12-25
     price:
@@ -134,7 +134,7 @@ components:
         usagetype_suffix: GP3-Throughput
   - id: database_insights
     unit: vCPU-hour
-    quantity: "730 * spec.vcpu * (attrs.multi_az ? 2 : 1)"
+    quantity: "month_hours * spec.vcpu * (attrs.multi_az ? 2 : 1)"
     when: "has(attrs.database_insights_mode) && attrs.database_insights_mode == 'advanced'"
     filters_checked: 2026-12-25
     price:

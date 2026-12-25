@@ -8,7 +8,7 @@ references:
 components:
   - id: master_ec2
     unit: hour
-    quantity: "730 * (has(attrs.master_instance_group[0].instance_count) ? attrs.master_instance_group[0].instance_count : 1.0)"
+    quantity: "month_hours * (has(attrs.master_instance_group[0].instance_count) ? attrs.master_instance_group[0].instance_count : 1.0)"
     when: "has(attrs.master_instance_group) && size(attrs.master_instance_group) > 0"
     filters_checked: 2026-12-25
     price:
@@ -24,7 +24,7 @@ components:
         licenseModel: No License required
   - id: master_emr
     unit: hour
-    quantity: "730 * (has(attrs.master_instance_group[0].instance_count) ? attrs.master_instance_group[0].instance_count : 1.0)"
+    quantity: "month_hours * (has(attrs.master_instance_group[0].instance_count) ? attrs.master_instance_group[0].instance_count : 1.0)"
     when: "has(attrs.master_instance_group) && size(attrs.master_instance_group) > 0"
     filters_checked: 2026-12-25
     price:
@@ -33,7 +33,7 @@ components:
         usagetype_name: "BoxUsage:${attrs.master_instance_group[0].instance_type}"
   - id: core_ec2
     unit: hour
-    quantity: "730 * (has(attrs.core_instance_group[0].instance_count) ? attrs.core_instance_group[0].instance_count : 1.0)"
+    quantity: "month_hours * (has(attrs.core_instance_group[0].instance_count) ? attrs.core_instance_group[0].instance_count : 1.0)"
     when: "has(attrs.core_instance_group) && size(attrs.core_instance_group) > 0"
     filters_checked: 2026-12-25
     price:
@@ -49,7 +49,7 @@ components:
         licenseModel: No License required
   - id: core_emr
     unit: hour
-    quantity: "730 * (has(attrs.core_instance_group[0].instance_count) ? attrs.core_instance_group[0].instance_count : 1.0)"
+    quantity: "month_hours * (has(attrs.core_instance_group[0].instance_count) ? attrs.core_instance_group[0].instance_count : 1.0)"
     when: "has(attrs.core_instance_group) && size(attrs.core_instance_group) > 0"
     filters_checked: 2026-12-25
     price:

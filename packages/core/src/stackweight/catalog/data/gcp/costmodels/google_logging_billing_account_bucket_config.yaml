@@ -1,0 +1,26 @@
+# google_logging_billing_account_bucket_config: logs taken in, and storage beyond the 30 days
+# that come with them.
+type: google_logging_billing_account_bucket_config
+provider: gcp
+references:
+  - https://cloud.google.com/stackdriver/pricing
+components:
+  - id: long_retention
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.log_bytes_ingested_per_month / unit_bytes * (double(attrs.retention_days) - 30.0) / 30.0"
+    usage_keys: [log_bytes_ingested_per_month]
+    when: "has(attrs.retention_days) && attrs.retention_days > 30"
+    price:
+      service: Cloud Logging
+      filters:
+        description: Log Retention cost
+  - id: ingestion
+    unit: GiB
+    unit_bytes: 1073741824
+    quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
+    usage_keys: [log_bytes_ingested_per_month]
+    price:
+      service: Cloud Logging
+      filters:
+        description: Log Storage cost

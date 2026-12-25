@@ -1,29 +1,69 @@
-# google_kms_crypto_key: active key versions per month and cryptographic operations. Every
-# rotation adds an active version until old versions are destroyed; enter the count kept.
+# google_kms_crypto_key: active key versions and cryptographic operations, by protection level
+# and purpose. A key with rotation adds a version at every turn and pays for each until it is
+# destroyed; one version is assumed unless you say otherwise.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the SKU fields of the Cloud Billing Catalog API: description,
-# resourceFamily, resourceGroup and usageType (category.resourceFamily and so on).
 type: google_kms_crypto_key
 provider: gcp
 derived_from_infracost: true
 references:
   - https://cloud.google.com/kms/pricing
+tables:
+  version:
+    "SOFTWARE ENCRYPT_DECRYPT": "software symmetric"
+    "SOFTWARE ASYMMETRIC_SIGN": "software asymmetric"
+    "SOFTWARE ASYMMETRIC_DECRYPT": "software asymmetric"
+    "SOFTWARE MAC": "software MAC"
+    "HSM ENCRYPT_DECRYPT": "HSM symmetric"
+    "HSM MAC": "HSM MAC"
+    "EXTERNAL ENCRYPT_DECRYPT": "external symmetric"
+    "EXTERNAL ASYMMETRIC_SIGN": "external asymmetric"
+    "EXTERNAL_VPC ENCRYPT_DECRYPT": "external symmetric"
+    "EXTERNAL_VPC ASYMMETRIC_SIGN": "external asymmetric"
+  operation:
+    "SOFTWARE ENCRYPT_DECRYPT": "Cryptographic operations with a software symmetric key"
+    "SOFTWARE ASYMMETRIC_SIGN": "Software asymmetric cryptographic operations"
+    "SOFTWARE ASYMMETRIC_DECRYPT": "Software asymmetric cryptographic operations"
+    "SOFTWARE MAC": "Cryptographic operations with a software MAC key"
+    "HSM ENCRYPT_DECRYPT": "HSM symmetric cryptographic operations"
+    "HSM MAC": "HSM cryptographic operations with a MAC key"
+    "EXTERNAL ENCRYPT_DECRYPT": "External symmetric cryptographic operations"
+    "EXTERNAL ASYMMETRIC_SIGN": "External asymmetric cryptographic operations"
+    "EXTERNAL_VPC ENCRYPT_DECRYPT": "External symmetric cryptographic operations"
+    "EXTERNAL_VPC ASYMMETRIC_SIGN": "External asymmetric cryptographic operations"
 components:
-  - id: active_key_versions
-    unit: key version-month
-    quantity: "usage.active_key_versions"
-    usage_keys: [active_key_versions]
+  - id: active_versions
+    unit: version-month
+    quantity: "(has(usage.active_key_versions) ? double(usage.active_key_versions) : 1.0)"
+    optional_usage_keys: [active_key_versions]
+    when: "!((has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE') == 'HSM' && (has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT').startsWith('ASYMMETRIC'))"
     price:
-      service: Cloud Key Management Service (KMS)
+      service: Cloud Key Management Service
       filters:
-        usageType: OnDemand
-        description_prefix: "Active ${has(attrs.version_template) && size(attrs.version_template) > 0 && attrs.version_template[0].protection_level == 'HSM' ? 'HSM' : 'software'} symmetric key versions"
+        description: "Active ${tables.version[(has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE') + ' ' + (has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT')]} key versions"
   - id: operations
-    unit: 10K operations
-    quantity: "usage.operations_per_month / 10000.0"
+    unit: operation
+    quantity: "usage.operations_per_month"
     usage_keys: [operations_per_month]
+    when: "!((has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE') == 'HSM' && (has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT').startsWith('ASYMMETRIC'))"
     price:
-      service: Cloud Key Management Service (KMS)
+      service: Cloud Key Management Service
       filters:
-        usageType: OnDemand
-        description_prefix: "Cryptographic operations with a ${has(attrs.version_template) && size(attrs.version_template) > 0 && attrs.version_template[0].protection_level == 'HSM' ? 'HSM' : 'software'} symmetric key"
+        description: "${tables.operation[(has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE') + ' ' + (has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT')]}"
+  - id: hsm_asymmetric_versions
+    unit: version-month
+    quantity: "(has(usage.active_key_versions) ? double(usage.active_key_versions) : 1.0)"
+    optional_usage_keys: [active_key_versions]
+    when: "(has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE') == 'HSM' && (has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT').startsWith('ASYMMETRIC')"
+    price:
+      service: Cloud Key Management Service
+      filters:
+        description: "Active HSM ${attrs.version_template[0].algorithm.contains('RSA') ? 'RSA ' + attrs.version_template[0].algorithm.capture('_(2048|3072|4096)') + ' bit' : 'ECDSA ' + (attrs.version_template[0].algorithm.contains('P384') ? 'P-384' : 'P-256')} key versions"
+  - id: hsm_asymmetric_operations
+    unit: operation
+    quantity: "usage.operations_per_month"
+    usage_keys: [operations_per_month]
+    when: "(has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE') == 'HSM' && (has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT').startsWith('ASYMMETRIC')"
+    price:
+      service: Cloud Key Management Service
+      filters:
+        description_prefix: HSM cryptographic operations with a

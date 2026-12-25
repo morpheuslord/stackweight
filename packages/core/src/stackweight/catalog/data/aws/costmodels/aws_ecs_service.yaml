@@ -11,7 +11,7 @@ references:
 components:
   - id: fargate_vcpu
     unit: vCPU-hour
-    quantity: "730 * attrs.desired_count * attrs.task_vcpu"
+    quantity: "month_hours * attrs.desired_count * attrs.task_vcpu"
     when: "attrs.on_fargate && has(attrs.task_vcpu)"
     filters_checked: 2026-12-25
     price:
@@ -20,7 +20,7 @@ components:
         usagetype_name: "${attrs.operating_system.startsWith('WINDOWS') ? 'Fargate-Windows-vCPU-Hours:perCPU' : attrs.cpu_architecture == 'ARM64' ? 'Fargate-ARM-vCPU-Hours:perCPU' : 'Fargate-vCPU-Hours:perCPU'}"
   - id: fargate_memory
     unit: GB-hour
-    quantity: "730 * attrs.desired_count * attrs.task_memory_gib"
+    quantity: "month_hours * attrs.desired_count * attrs.task_memory_gib"
     when: "attrs.on_fargate && has(attrs.task_memory_gib)"
     filters_checked: 2026-12-25
     price:
@@ -29,7 +29,7 @@ components:
         usagetype_name: "${attrs.operating_system.startsWith('WINDOWS') ? 'Fargate-Windows-GB-Hours' : attrs.cpu_architecture == 'ARM64' ? 'Fargate-ARM-GB-Hours' : 'Fargate-GB-Hours'}"
   - id: fargate_vcpu_given
     unit: vCPU-hour
-    quantity: "730 * attrs.desired_count * usage.task_vcpu"
+    quantity: "month_hours * attrs.desired_count * usage.task_vcpu"
     usage_keys: [task_vcpu]
     when: "attrs.on_fargate && !has(attrs.task_vcpu)"
     filters_checked: 2026-12-25
@@ -39,7 +39,7 @@ components:
         usagetype_name: "Fargate-vCPU-Hours:perCPU"
   - id: fargate_memory_given
     unit: GB-hour
-    quantity: "730 * attrs.desired_count * usage.task_memory_gib"
+    quantity: "month_hours * attrs.desired_count * usage.task_memory_gib"
     usage_keys: [task_memory_gib]
     when: "attrs.on_fargate && !has(attrs.task_memory_gib)"
     filters_checked: 2026-12-25
@@ -49,7 +49,7 @@ components:
         usagetype_name: Fargate-GB-Hours
   - id: windows_licence
     unit: vCPU-hour
-    quantity: "730 * attrs.desired_count * attrs.task_vcpu"
+    quantity: "month_hours * attrs.desired_count * attrs.task_vcpu"
     when: "attrs.on_fargate && has(attrs.task_vcpu) && attrs.operating_system.startsWith('WINDOWS')"
     filters_checked: 2026-12-25
     price:
@@ -58,7 +58,7 @@ components:
         usagetype_name: "Fargate-Windows-OS-Hours:perCPU"
   - id: extra_ephemeral_storage
     unit: GB-hour
-    quantity: "730 * attrs.desired_count * (attrs.ephemeral_storage_gib - 20)"
+    quantity: "month_hours * attrs.desired_count * (attrs.ephemeral_storage_gib - 20)"
     when: "attrs.on_fargate && has(attrs.ephemeral_storage_gib) && attrs.ephemeral_storage_gib > 20"
     filters_checked: 2026-12-25
     price:

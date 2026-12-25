@@ -1,0 +1,16 @@
+# google_compute_snapshot: snapshot data kept, charged for the changed blocks alone after the
+# first one.
+type: google_compute_snapshot
+provider: gcp
+references:
+  - https://cloud.google.com/compute/disks-image-pricing
+components:
+  - id: storage
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${has(attrs.snapshot_type) && attrs.snapshot_type == 'ARCHIVE' ? 'Regional Archive Snapshot Data Storage' : 'Storage PD Snapshot'}"

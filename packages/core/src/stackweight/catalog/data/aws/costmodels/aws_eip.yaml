@@ -10,7 +10,7 @@ references:
 components:
   - id: address_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     price:
       service: AmazonVPC
       filters:

@@ -38,7 +38,7 @@ tables:
 components:
   - id: provisioned_memory
     unit: GB-hour
-    quantity: "730 * (has(attrs.min_size) ? attrs.min_size : 1.0) * tables.memory_gb[has(attrs.instance_configuration) && has(attrs.instance_configuration[0].memory) ? string(attrs.instance_configuration[0].memory) : '2048']"
+    quantity: "month_hours * (has(attrs.min_size) ? attrs.min_size : 1.0) * tables.memory_gb[has(attrs.instance_configuration) && has(attrs.instance_configuration[0].memory) ? string(attrs.instance_configuration[0].memory) : '2048']"
     filters_checked: 2026-12-25
     price:
       service: AWSAppRunner

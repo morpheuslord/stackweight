@@ -6,7 +6,7 @@ references:
 components:
   - id: reserved_capacity
     unit: DPU-hour
-    quantity: "730.0 * double(attrs.target_dpus)"
+    quantity: "month_hours * double(attrs.target_dpus)"
     filters_checked: 2026-12-24
     price:
       service: AmazonAthena

@@ -22,6 +22,7 @@ output, byte for byte, when serialised with sorted keys.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
@@ -30,10 +31,11 @@ from stackweight.catalog.activation import plain_attributes, plain_value, subnet
 from stackweight.catalog.expansions import cost_carrier
 from stackweight.catalog.filters import cached_expression
 from stackweight.catalog.schema import CostComponent, CostModel
-from stackweight.estimate.account import AccountPricing
+from stackweight.estimate.account import AccountPricing, allowances_for
 from stackweight.estimate.account_charges import account_charges
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.alternatives import alternatives
+from stackweight.estimate.automatic import automatic_discounts
 from stackweight.estimate.commitments import commitment_components
 from stackweight.estimate.components import (
     ComponentRequest,
@@ -61,13 +63,19 @@ from stackweight.estimate.model import (
     UnpricedReason,
     UsageMap,
 )
-from stackweight.estimate.settle import cost_range, discount_components, display_total
+from stackweight.estimate.settle import (
+    cost_range,
+    credit_components,
+    discount_components,
+    display_total,
+)
 from stackweight.expr import ExpressionError
 from stackweight.graph.outside import DECLARED_PRICE, OUTSIDE_TYPE
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, Source, Unknown
 from stackweight.pricing.declared import DeclaredPrices
 from stackweight.pricing.source import PriceSource
+from stackweight.units import HOURS_PER_MONTH
 
 __all__ = ["INSTANCE_TYPE_ATTRIBUTES", "EstimateEngine", "machine_type_name"]
 
@@ -75,8 +83,14 @@ INSTANCE_TYPE_ATTRIBUTES: Mapping[str, tuple[str, ...]] = {
     # instance_class: RDS; node_type: ElastiCache.
     "aws": ("instance_type", "instance_class", "node_type"),
     "azure": ("size", "sku", "vm_size", "default_node_pool.vm_size", "sku.name"),
-    # settings.tier: the Cloud SQL tier, read from the first settings block.
-    "gcp": ("machine_type", "settings.tier"),
+    # settings.tier: Cloud SQL. The others: GKE pools, reservations and notebooks.
+    "gcp": (
+        "machine_type",
+        "settings.tier",
+        "node_config.machine_type",
+        "specific_reservation.instance_properties.machine_type",
+        "gce_setup.machine_type",
+    ),
 }
 """Attributes that name a machine type, read to look up ``spec`` for component expressions.
 
@@ -164,7 +178,7 @@ class EstimateEngine:
         Returns:
             The estimate.
         """
-        context = context or UsageContext()
+        context = replace(context or UsageContext(), month_hours=adjustments.month_hours)
         derived = derive_usage(graph, usage, context)
         usage, assumed = derived.usage, derived.assumed
         components: list[PricedComponent] = []
@@ -177,7 +191,13 @@ class EstimateEngine:
             on_resource(0, total)
         for done, address in enumerate(addresses, start=1):
             state, reason, priced = self._memo_resource(
-                graph.resources[address], graph, usage, excluded, memo, assumed
+                graph.resources[address],
+                graph,
+                usage,
+                excluded,
+                memo,
+                assumed,
+                adjustments.month_hours,
             )
             states[address] = state
             if reason is not None:
@@ -187,16 +207,34 @@ class EstimateEngine:
                 on_resource(done, total)
         components.extend(
             hidden_components(
-                graph, usage, flows, self._catalog, self._prices, excluded, memo, assumed
+                graph,
+                usage,
+                flows,
+                self._catalog,
+                self._prices,
+                excluded,
+                memo,
+                assumed,
+                adjustments.month_hours,
             )
         )
-        allowances = self._catalog.free_allowances()
+        counted = (r for a, r in graph.resources.items() if a not in excluded)
+        allowances = allowances_for(
+            self._catalog.free_allowances(), counted, adjustments.month_hours
+        )
         fees, plan_credits = account_charges(graph, self._catalog, self._prices, excluded)
         components.extend(fees)
         account = AccountPricing(components, allowances, plan_credits)
         components = account.settled(adjustments.free_allowances)
-        components.extend(commitment_components(components, adjustments.commitments, self._prices))
+        committed, covered = commitment_components(
+            components, adjustments.commitments, self._prices, self._catalog.commitment_names()
+        )
+        automatic = automatic_discounts(
+            components, self._catalog.automatic_discounts(), covered, adjustments.month_hours
+        )
+        components.extend([*committed, *automatic])
         components.extend(discount_components(components, adjustments.discount_pct))
+        components.extend(credit_components(components, adjustments.credits_usd))
         components.sort(key=_order)
         line_items = [pc.item for pc in components]
         offered = alternatives(graph, usage, line_items, self._catalog, self._prices, excluded)
@@ -255,14 +293,15 @@ class EstimateEngine:
         excluded: frozenset[str],
         memo: PricingMemo | None,
         assumed: frozenset[tuple[str, str]] = frozenset(),
+        month_hours: int = HOURS_PER_MONTH,
     ) -> PricedResource:
         if memo is None:
-            return self._resource(resource, graph, usage, excluded, assumed)
+            return self._resource(resource, graph, usage, excluded, assumed, month_hours)
         mine = assumed_keys(assumed, resource.address)
         key = usage_key(resource.address, usage.get(resource.address, {}), mine)
         found = memo.resources.get(key)
         if found is None:
-            found = self._resource(resource, graph, usage, excluded, assumed)
+            found = self._resource(resource, graph, usage, excluded, assumed, month_hours)
             memo.resources[key] = found
         return found
 
@@ -273,6 +312,7 @@ class EstimateEngine:
         usage: UsageMap,
         excluded: frozenset[str],
         assumed: frozenset[tuple[str, str]] = frozenset(),
+        month_hours: int = HOURS_PER_MONTH,
     ) -> tuple[ResourceState, str | None, list[PricedComponent]]:
         if resource.address in excluded:
             return ResourceState.EXCLUDED, "excluded in this scenario", []
@@ -292,6 +332,7 @@ class EstimateEngine:
             graph,
             usage.get(resource.address, {}),
             assumed_keys(assumed, resource.address),
+            month_hours,
         )
         unpriced = [pc.item.reason for pc in priced if not pc.item.priced]
         if unpriced:
@@ -309,6 +350,7 @@ class EstimateEngine:
         graph: EstimateGraph,
         figures: Mapping[str, float | Unknown],
         assumed: frozenset[str] = frozenset(),
+        month_hours: int = HOURS_PER_MONTH,
     ) -> list[PricedComponent]:
         region = _placement(graph.region_of(resource.address), resource.placement.region)
         zone = _placement(graph.zone_of(resource.address), resource.placement.zone)
@@ -321,6 +363,7 @@ class EstimateEngine:
             "zone": zone,
             "subnet_count": subnet_count(resource),
             "tables": model.tables,
+            "month_hours": month_hours,
         }
         out: list[PricedComponent] = []
         for component in model.components:

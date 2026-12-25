@@ -1,0 +1,14 @@
+# google_eventarc_pipeline: messages sent through the pipeline.
+type: google_eventarc_pipeline
+provider: gcp
+references:
+  - https://cloud.google.com/eventarc/pricing
+components:
+  - id: messages
+    unit: event
+    quantity: "usage.messages_per_month"
+    usage_keys: [messages_per_month]
+    price:
+      service: Eventarc
+      filters:
+        description_prefix: Events sent to an Eventarc Pipeline

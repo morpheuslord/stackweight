@@ -9,7 +9,7 @@ references:
 components:
   - id: domain_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     price:
       service: Azure Active Directory Domain Services
       filters:

@@ -19,7 +19,7 @@ tables:
 components:
   - id: address_hours
     unit: hour
-    quantity: "730 * tables.addresses[string(int(has(attrs.prefix_length) ? attrs.prefix_length : 28.0))]"
+    quantity: "month_hours * tables.addresses[string(int(has(attrs.prefix_length) ? attrs.prefix_length : 28.0))]"
     when: "!(has(attrs.ip_version) && attrs.ip_version == 'IPv6')"
     filters_checked: 2026-12-25
     price:

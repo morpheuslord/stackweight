@@ -6,7 +6,7 @@ references:
 components:
   - id: active_addresses
     unit: address-hour
-    quantity: "730 * usage.active_addresses"
+    quantity: "month_hours * usage.active_addresses"
     usage_keys: [active_addresses]
     when: "!has(attrs.tier) || attrs.tier != 'free'"
     filters_checked: 2026-12-25

@@ -8,7 +8,7 @@ references:
 components:
   - id: hub_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "!(has(attrs.sku) && attrs.sku == 'Basic')"
     price:
       service: Virtual WAN

@@ -8,7 +8,7 @@ components:
   - id: cached_data
     unit: GB-hour
     unit_bytes: 1073741824
-    quantity: "730 * (usage.stored_bytes / unit_bytes > (attrs.engine == 'valkey' ? 0.1 : 1.0) ? usage.stored_bytes / unit_bytes : (attrs.engine == 'valkey' ? 0.1 : 1.0))"
+    quantity: "month_hours * (usage.stored_bytes / unit_bytes > (attrs.engine == 'valkey' ? 0.1 : 1.0) ? usage.stored_bytes / unit_bytes : (attrs.engine == 'valkey' ? 0.1 : 1.0))"
     usage_keys: [stored_bytes]
     filters_checked: 2026-12-25
     price:

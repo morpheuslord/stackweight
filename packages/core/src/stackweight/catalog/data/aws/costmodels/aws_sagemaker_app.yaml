@@ -6,7 +6,7 @@ references:
 components:
   - id: instance_hours
     unit: hour
-    quantity: "has(usage.running_hours_per_month) ? usage.running_hours_per_month : 730"
+    quantity: "has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours"
     optional_usage_keys: [running_hours_per_month]
     when: "attrs.app_type in ['JupyterLab', 'KernelGateway', 'CodeEditor'] && has(attrs.resource_spec) && has(attrs.resource_spec[0].instance_type) && attrs.resource_spec[0].instance_type != 'system'"
     filters_checked: 2026-12-25

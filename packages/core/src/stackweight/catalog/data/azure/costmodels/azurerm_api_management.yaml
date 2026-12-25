@@ -9,7 +9,7 @@ references:
 components:
   - id: unit_hours
     unit: hour
-    quantity: "730 * double(attrs.sku_name.part('_', 1)) * (1.0 + (has(attrs.additional_location) ? size(attrs.additional_location) : 0.0))"
+    quantity: "month_hours * double(attrs.sku_name.part('_', 1)) * (1.0 + (has(attrs.additional_location) ? size(attrs.additional_location) : 0.0))"
     when: "!attrs.sku_name.startsWith('Consumption')"
     price:
       service: API Management

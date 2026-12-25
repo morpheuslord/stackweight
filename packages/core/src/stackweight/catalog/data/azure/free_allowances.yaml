@@ -46,3 +46,31 @@
   scope: account
   source: https://azure.microsoft.com/en-us/pricing/details/monitor/
   checked: 2026-12-23
+- id: cosmos_throughput
+  label: Cosmos DB free tier, 1,000 RU/s
+  service: Azure Cosmos DB
+  filters:
+    meterName_contains: "100 "
+  unit: 100 RU/s-hour
+  amount: 10
+  per_hour: true
+  scope: account
+  enabled_by:
+    type: azurerm_cosmosdb_account
+    attributes: [free_tier_enabled, enable_free_tier]
+  source: https://learn.microsoft.com/en-us/azure/cosmos-db/free-tier
+  checked: 2026-12-25
+- id: cosmos_storage
+  label: Cosmos DB free tier, 25 GB
+  service: Azure Cosmos DB
+  filters:
+    productName: Azure Cosmos DB
+    meterName: Data Stored
+  unit: GB-month
+  amount: 25
+  scope: account
+  enabled_by:
+    type: azurerm_cosmosdb_account
+    attributes: [free_tier_enabled, enable_free_tier]
+  source: https://learn.microsoft.com/en-us/azure/cosmos-db/free-tier
+  checked: 2026-12-25

@@ -8,7 +8,7 @@ references:
 components:
   - id: provisioned_throughput
     unit: 100 RU/s-hour
-    quantity: "730 * attrs.throughput / 100.0 * (has(attrs.account_regions) ? attrs.account_regions : 1)"
+    quantity: "month_hours * attrs.throughput / 100.0 * (has(attrs.account_regions) ? attrs.account_regions : 1)"
     when: "has(attrs.throughput)"
     filters_checked: 2026-12-25
     price:
@@ -19,7 +19,7 @@ components:
         meterName: "100 ${has(attrs.account_multi_write) && attrs.account_multi_write ? 'Multi-master ' : ''}RU/s"
   - id: autoscale_throughput
     unit: 100 RU/s-hour
-    quantity: "730 * usage.provisioned_ru_per_s / 100.0 * (has(attrs.account_regions) ? attrs.account_regions : 1)"
+    quantity: "month_hours * usage.provisioned_ru_per_s / 100.0 * (has(attrs.account_regions) ? attrs.account_regions : 1)"
     usage_keys: [provisioned_ru_per_s]
     when: "has(attrs.autoscale_settings)"
     filters_checked: 2026-12-25

@@ -15,7 +15,7 @@ tables:
 components:
   - id: environment_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     filters_checked: 2026-12-25
     price:
       service: AmazonMWAA
@@ -23,7 +23,7 @@ components:
         usagetype_name: "Airflow-${tables.size[attrs.environment_class]}Environment"
   - id: extra_worker_hours
     unit: hour
-    quantity: "730 * (attrs.min_workers - 1)"
+    quantity: "month_hours * (attrs.min_workers - 1)"
     when: "has(attrs.min_workers) && attrs.min_workers > 1"
     filters_checked: 2026-12-25
     price:

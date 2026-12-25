@@ -1,0 +1,13 @@
+# google_cloud_ids_endpoint: endpoint hours. Traffic it inspects is billed by the GiB.
+type: google_cloud_ids_endpoint
+provider: gcp
+references:
+  - https://cloud.google.com/intrusion-detection-system/pricing
+components:
+  - id: endpoint_hours
+    unit: hour
+    quantity: "month_hours"
+    price:
+      service: Cloud IDS
+      filters:
+        description: Cloud IDS

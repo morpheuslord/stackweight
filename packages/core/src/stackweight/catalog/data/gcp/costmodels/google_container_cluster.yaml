@@ -1,49 +1,127 @@
-# google_container_cluster: the cluster management fee (Standard or Autopilot), and the
-# default node pool when it is kept: initial_node_count nodes in each of the cluster's zones
-# (three for a regional cluster unless node_locations says otherwise). Autopilot pod
-# resources are not covered.
+# google_container_cluster: the management fee, the default node pool when it is kept
+# (initial_node_count in each zone), and for Autopilot the CPU, memory and storage the pods ask
+# for.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the SKU fields of the Cloud Billing Catalog API: description,
-# resourceFamily, resourceGroup and usageType (category.resourceFamily and so on).
 type: google_container_cluster
 provider: gcp
 derived_from_infracost: true
 references:
   - https://cloud.google.com/kubernetes-engine/pricing
+  - https://cloud.google.com/compute/vm-instance-pricing
   - https://cloud.google.com/kubernetes-engine/docs/concepts/regional-clusters
 components:
   - id: management_fee
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     price:
       service: Kubernetes Engine
       filters:
-        usageType: OnDemand
         description_prefix: "${attrs.enable_autopilot ? 'Autopilot' : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 'Regional' : 'Zonal')} Kubernetes Clusters"
   - id: default_pool_vcpu_hours
     unit: vCPU-hour
-    quantity: "730 * attrs.initial_node_count * (has(attrs.node_locations) ? size(attrs.node_locations) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3 : 1)) * (attrs.node_config[0].machine_type == 'e2-micro' ? 0.25 : (attrs.node_config[0].machine_type == 'e2-small' ? 0.5 : (attrs.node_config[0].machine_type == 'e2-medium' ? 1.0 : spec.vcpu)))"
-    when: "!attrs.enable_autopilot && !(has(attrs.remove_default_node_pool) && attrs.remove_default_node_pool == true)"
+    quantity: "month_hours * (double(attrs.initial_node_count) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? double(size(attrs.node_locations)) : 1.0 + double(size(attrs.node_locations))) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0))) * (attrs.node_config[0].machine_type.capture('^(e2-(?:custom-)?(?:micro|small|medium))') in tables.shared_core ? tables.shared_core[attrs.node_config[0].machine_type.capture('^(e2-(?:custom-)?(?:micro|small|medium))')] : double(spec.vcpu))"
+    when: "!(has(attrs.enable_autopilot) && attrs.enable_autopilot == true) && !(has(attrs.remove_default_node_pool) && attrs.remove_default_node_pool == true) && !(attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.small_instance)"
     price:
       service: Compute Engine
       filters:
-        usageType: OnDemand
-        description_prefix: "${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in"
+        description_prefix: "${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) || (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' + tables.spot_family[attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : tables.machine_family[attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Core running in"
   - id: default_pool_memory_hours
     unit: GiB-hour
-    quantity: "730 * attrs.initial_node_count * (has(attrs.node_locations) ? size(attrs.node_locations) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3 : 1)) * spec.memory_gib"
-    when: "!attrs.enable_autopilot && !(has(attrs.remove_default_node_pool) && attrs.remove_default_node_pool == true)"
+    quantity: "month_hours * (double(attrs.initial_node_count) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? double(size(attrs.node_locations)) : 1.0 + double(size(attrs.node_locations))) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0))) * (attrs.node_config[0].machine_type.endsWith('-ext') ? tables.extended_above_gib[attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] * double(spec.vcpu) : spec.memory_gib)"
+    when: "!(has(attrs.enable_autopilot) && attrs.enable_autopilot == true) && !(has(attrs.remove_default_node_pool) && attrs.remove_default_node_pool == true) && !(attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.small_instance)"
     price:
       service: Compute Engine
       filters:
-        usageType: OnDemand
-        description_prefix: "${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in"
+        description_prefix: "${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) || (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' + tables.spot_family[attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : tables.machine_family[attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Ram running in"
+  - id: default_pool_extended_memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * (double(attrs.initial_node_count) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? double(size(attrs.node_locations)) : 1.0 + double(size(attrs.node_locations))) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0))) * (spec.memory_gib - tables.extended_above_gib[attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] * double(spec.vcpu))"
+    when: "!(has(attrs.enable_autopilot) && attrs.enable_autopilot == true) && !(has(attrs.remove_default_node_pool) && attrs.remove_default_node_pool == true) && attrs.node_config[0].machine_type.endsWith('-ext')"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) || (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' : ''}${tables.extended_memory[attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]}"
+  - id: default_pool_instance_hours
+    unit: hour
+    quantity: "month_hours * (double(attrs.initial_node_count) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? double(size(attrs.node_locations)) : 1.0 + double(size(attrs.node_locations))) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0)))"
+    when: "!(has(attrs.enable_autopilot) && attrs.enable_autopilot == true) && !(has(attrs.remove_default_node_pool) && attrs.remove_default_node_pool == true) && attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.small_instance"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) || (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' : ''}${tables.small_instance[attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} running in"
+  - id: default_pool_large_memory_vcpu_premium
+    unit: vCPU-hour
+    quantity: "month_hours * (double(attrs.initial_node_count) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? double(size(attrs.node_locations)) : 1.0 + double(size(attrs.node_locations))) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0))) * double(spec.vcpu)"
+    when: "!(has(attrs.enable_autopilot) && attrs.enable_autopilot == true) && !(has(attrs.remove_default_node_pool) && attrs.remove_default_node_pool == true) && attrs.node_config[0].machine_type.startsWith('m2-')"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Core
+  - id: default_pool_large_memory_premium
+    unit: GiB-hour
+    quantity: "month_hours * (double(attrs.initial_node_count) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? double(size(attrs.node_locations)) : 1.0 + double(size(attrs.node_locations))) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0))) * spec.memory_gib"
+    when: "!(has(attrs.enable_autopilot) && attrs.enable_autopilot == true) && !(has(attrs.remove_default_node_pool) && attrs.remove_default_node_pool == true) && attrs.node_config[0].machine_type.startsWith('m2-')"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Ram
+  - id: default_pool_machine_gpu_hours
+    unit: GPU-hour
+    quantity: "month_hours * (double(attrs.initial_node_count) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? double(size(attrs.node_locations)) : 1.0 + double(size(attrs.node_locations))) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0))) * tables.bundled_gpus[attrs.node_config[0].machine_type]"
+    when: "!(has(attrs.enable_autopilot) && attrs.enable_autopilot == true) && !(has(attrs.remove_default_node_pool) && attrs.remove_default_node_pool == true) && attrs.node_config[0].machine_type in tables.bundled_gpus"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) || (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' : ''}${tables.gpu[tables.bundled_gpu_type[attrs.node_config[0].machine_type]]} running in"
+  - id: default_pool_machine_local_ssd
+    unit: GiB-month
+    quantity: "1.0 * (double(attrs.initial_node_count) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? double(size(attrs.node_locations)) : 1.0 + double(size(attrs.node_locations))) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0))) * tables.bundled_ssd_gib[attrs.node_config[0].machine_type]"
+    when: "!(has(attrs.enable_autopilot) && attrs.enable_autopilot == true) && !(has(attrs.remove_default_node_pool) && attrs.remove_default_node_pool == true) && attrs.node_config[0].machine_type in tables.bundled_ssd_gib"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) || (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' : ''}${attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.local_ssd ? tables.local_ssd[attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : 'SSD backed Local Storage'}"
   - id: default_pool_boot_disks
     unit: GiB-month
-    quantity: "attrs.initial_node_count * (has(attrs.node_locations) ? size(attrs.node_locations) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3 : 1)) * attrs.node_config[0].disk_size_gb"
-    when: "!attrs.enable_autopilot && !(has(attrs.remove_default_node_pool) && attrs.remove_default_node_pool == true)"
+    quantity: "double(attrs.initial_node_count) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? double(size(attrs.node_locations)) : 1.0 + double(size(attrs.node_locations))) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0)) * double(attrs.node_config[0].disk_size_gb)"
+    when: "!(has(attrs.enable_autopilot) && attrs.enable_autopilot == true) && !(has(attrs.remove_default_node_pool) && attrs.remove_default_node_pool == true)"
     price:
       service: Compute Engine
       filters:
-        usageType: OnDemand
-        description_prefix: "${attrs.node_config[0].disk_type == 'pd-ssd' ? 'SSD backed PD Capacity' : (attrs.node_config[0].disk_type == 'pd-standard' ? 'Storage PD Capacity' : 'Balanced PD Capacity')}"
+        description_prefix: "${tables.disk[attrs.node_config[0].disk_type]}"
+  - id: default_pool_local_ssd
+    unit: GiB-month
+    quantity: "double(attrs.initial_node_count) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? double(size(attrs.node_locations)) : 1.0 + double(size(attrs.node_locations))) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0)) * 375.0 * double(attrs.node_config[0].local_ssd_count)"
+    when: "!(has(attrs.enable_autopilot) && attrs.enable_autopilot == true) && !(has(attrs.remove_default_node_pool) && attrs.remove_default_node_pool == true) && has(attrs.node_config[0].local_ssd_count) && !(attrs.node_config[0].machine_type in tables.bundled_ssd_gib)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: SSD backed Local Storage
+  - id: pod_vcpu
+    unit: mCPU-hour
+    quantity: "month_hours * 1000 * usage.pod_vcpu"
+    usage_keys: [pod_vcpu]
+    when: "has(attrs.enable_autopilot) && attrs.enable_autopilot == true"
+    price:
+      service: Kubernetes Engine
+      filters:
+        description_prefix: Autopilot Pod mCPU Requests
+  - id: pod_memory
+    unit: GiB-hour
+    quantity: "month_hours * usage.pod_memory_gib"
+    usage_keys: [pod_memory_gib]
+    when: "has(attrs.enable_autopilot) && attrs.enable_autopilot == true"
+    price:
+      service: Kubernetes Engine
+      filters:
+        description_prefix: Autopilot Pod Memory Requests
+  - id: pod_storage
+    unit: GiB-hour
+    quantity: "month_hours * usage.pod_storage_gib"
+    usage_keys: [pod_storage_gib]
+    skip_without_usage: true
+    when: "has(attrs.enable_autopilot) && attrs.enable_autopilot == true"
+    price:
+      service: Kubernetes Engine
+      filters:
+        description_prefix: Autopilot Pod Ephemeral Storage Requests

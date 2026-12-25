@@ -7,7 +7,7 @@ references:
 components:
   - id: shard_vcpu
     unit: vCPU-hour
-    quantity: "730 * attrs.shard_capacity * attrs.shard_count * (has(attrs.shard_instance_count) ? attrs.shard_instance_count : 2.0)"
+    quantity: "month_hours * attrs.shard_capacity * attrs.shard_count * (has(attrs.shard_instance_count) ? attrs.shard_instance_count : 2.0)"
     filters_checked: 2026-12-25
     price:
       service: AmazonDocDB

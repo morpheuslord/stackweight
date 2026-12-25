@@ -14,7 +14,7 @@ tables:
 components:
   - id: registry_days
     unit: day
-    quantity: "730.0 / 24.0 * (1.0 + (has(attrs.georeplications) ? size(attrs.georeplications) : 0.0))"
+    quantity: "month_hours / 24.0 * (1.0 + (has(attrs.georeplications) ? size(attrs.georeplications) : 0.0))"
     price:
       service: Container Registry
       filters:

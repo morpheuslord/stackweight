@@ -6,7 +6,7 @@ references:
 components:
   - id: cache_hours
     unit: hour
-    quantity: "730 * (has(attrs.high_availability_enabled) && !attrs.high_availability_enabled ? 1.0 : 2.0)"
+    quantity: "month_hours * (has(attrs.high_availability_enabled) && !attrs.high_availability_enabled ? 1.0 : 2.0)"
     filters_checked: 2026-12-25
     price:
       service: Redis Cache

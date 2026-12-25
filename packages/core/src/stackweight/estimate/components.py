@@ -13,14 +13,16 @@ from decimal import Decimal
 from typing import Any, Final, Literal
 
 from stackweight.catalog.filters import cached_expression, render_filters, template_sources
-from stackweight.catalog.schema import CostComponent
+from stackweight.catalog.schema import Bundle, CostComponent
 from stackweight.estimate.model import Flow, LineItem, UnpricedReason
 from stackweight.expr import ExpressionError
 from stackweight.models.values import Source, Unknown
 from stackweight.pricing.errors import TierError
-from stackweight.pricing.matcher import select_price, tiered_cost
+from stackweight.pricing.lookup import find_price
+from stackweight.pricing.matcher import tiered_cost
 from stackweight.pricing.selector import PriceSelector
 from stackweight.pricing.source import PricePoint, PriceQuery, PriceSource
+from stackweight.units import HOURS_PER_MONTH
 
 __all__ = [
     "ComponentRequest",
@@ -107,7 +109,9 @@ def to_quantity(value: object) -> Decimal | None:
         return None
     if isinstance(value, float) and not math.isfinite(value):
         return None
-    number = Decimal(value) if isinstance(value, int) else Decimal(repr(value))
+    # Figures reach expressions as doubles, so 730 hours come back as 730.0: keep them whole.
+    whole = isinstance(value, int) or value.is_integer()
+    number = Decimal(int(value)) if whole else Decimal(repr(value))
     return number if number >= 0 else None
 
 
@@ -165,7 +169,8 @@ def price_component(
         filters=filters,
         term=selector.term,
     )
-    selection = select_price(prices.find(query), selector)
+    found = find_price(prices, query, selector)
+    selection, region = found if found is not None else (None, region)
     if selection is None and "not_published" in filters.values():
         detail = (
             "there is no published price to read; give one under services in the load definitions"
@@ -174,6 +179,13 @@ def price_component(
     if selection is None:
         detail = f"{service} {_describe(filters)} in {region}"
         return unpriced(UnpricedReason.PRICE_NOT_FOUND, detail, quantity)
+    if component.bundle is not None:
+        tiers = _bundle_tiers(
+            component.bundle, selection.tiers[0], query, selector, request, prices
+        )
+        if isinstance(tiers, str):
+            return unpriced(UnpricedReason.PRICE_NOT_FOUND, tiers, quantity)
+        selection = selection.model_copy(update={"tiers": tiers})
     try:
         monthly = tiered_cost(quantity, selection.tiers)
     except TierError as exc:
@@ -205,6 +217,38 @@ def price_component(
         tiers=selection.tiers,
         scalable=scalable,
     )
+
+
+def _bundle_tiers(
+    bundle: Bundle,
+    covered: PricePoint,
+    query: PriceQuery,
+    selector: PriceSelector,
+    request: ComponentRequest,
+    prices: PriceSource,
+) -> list[PricePoint] | str:
+    """Return the volume tiers of a bundle price, or what could not be found for them."""
+    filters = render_filters(bundle.beyond, request.activation)
+    if isinstance(filters, Unknown):
+        return filters.reason_text()
+    beyond = find_price(
+        prices,
+        query.model_copy(update={"filters": filters}),
+        selector.model_copy(update={"filters": filters}),
+    )
+    if beyond is None:
+        return f"{query.service} {_describe(filters)} in {query.region}"
+    month = Decimal(request.activation.get("month_hours", HOURS_PER_MONTH)) / HOURS_PER_MONTH
+    charged, covers = bundle.charged * month, bundle.covers * month
+    rates = (
+        (Decimal(0), charged, covered.usd_per_unit),
+        (charged, covers, Decimal(0)),
+        (covers, None, beyond[0].tiers[0].usd_per_unit),
+    )
+    return [
+        covered.model_copy(update={"tier_start": start, "tier_end": end, "usd_per_unit": rate})
+        for start, end, rate in rates
+    ]
 
 
 def unpriced_component(

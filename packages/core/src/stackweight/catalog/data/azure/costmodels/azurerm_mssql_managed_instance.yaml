@@ -9,7 +9,7 @@ references:
 components:
   - id: vcore_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     price:
       service: SQL Managed Instance
       filters:
@@ -17,7 +17,7 @@ components:
         skuName: "${string(int(attrs.vcores))} vCore"
   - id: licence_hours
     unit: hour
-    quantity: "730 * attrs.vcores"
+    quantity: "month_hours * attrs.vcores"
     when: "!(has(attrs.license_type) && attrs.license_type == 'BasePrice')"
     price:
       service: SQL Managed Instance

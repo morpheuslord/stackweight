@@ -2,24 +2,29 @@
 
 from __future__ import annotations
 
-from collections import Counter
-from collections.abc import Iterator
+from collections import Counter, defaultdict
+from collections.abc import Collection, Iterator
 from pathlib import PurePosixPath
 from typing import Final
 
 from stackweight.catalog.content import CatalogContent, CatalogIssue, Located
 from stackweight.catalog.filters import cached_expression, filter_problem, template_sources
-from stackweight.catalog.schema import PROVIDER_PREFIXES, CostComponent, CostModel
+from stackweight.catalog.schema import PROVIDER_PREFIXES, CostComponent
 from stackweight.expr import ExpressionError
 from stackweight.pricing.selector import PriceSelector
 
 COMPONENT_ROOTS: Final = frozenset(
-    {"attrs", "usage", "tables", "unit_bytes", "region", "zone", "spec", "subnet_count"}
+    {
+        *("attrs", "usage", "tables", "unit_bytes", "month_hours"),
+        *("region", "zone", "spec", "subnet_count"),
+    }
 )
 """Names a cost model component's CEL may read."""
 GAP_ROOTS: Final = frozenset({"attrs", "region"})
 """Names a gap's ``when`` may read."""
-HIDDEN_RESOURCE_ROOTS: Final = frozenset({"resource", "usage", "unit_bytes", "spec"})
+HIDDEN_RESOURCE_ROOTS: Final = frozenset(
+    {"resource", "usage", "tables", "unit_bytes", "month_hours", "spec"}
+)
 """Names a resource-scope hidden rule's CEL may read."""
 HIDDEN_FLOW_ROOTS: Final = frozenset({"flow", "unit_bytes"})
 """Names a flow-scope hidden rule's CEL may read."""
@@ -39,6 +44,7 @@ def validate_content(content: CatalogContent) -> list[CatalogIssue]:
     issues += _check_rules(content)
     issues += _check_usage_keys(content)
     issues += _check_allowances(content)
+    issues += _check_automatic(content)
     issues += _check_account_charges(content)
     issues += _check_page_prices(content)
     return issues
@@ -97,6 +103,30 @@ def _check_page_prices(content: CatalogContent) -> list[CatalogIssue]:
     return issues
 
 
+def _check_automatic(content: CatalogContent) -> list[CatalogIssue]:
+    issues: list[CatalogIssue] = []
+    ids = Counter((d.provider, d.item.id) for d in content.automatic)
+    sources = [
+        (d.path, f"automatic discount {d.item.id}", [p.filters for p in d.item.prices])
+        for d in content.automatic
+    ] + [
+        (c.path, f"commitment name of {c.item.price}", [c.item.price, c.item.commitment])
+        for c in content.commitment_names
+    ]
+    for located in content.automatic:
+        if ids[(located.provider, located.item.id)] > 1:
+            where = f"automatic discount {located.item.id}"
+            issues.append(CatalogIssue(located.path, f"{where} is declared more than once"))
+    for path, where, groups in sources:
+        for key, value in ((k, v) for filters in groups for k, v in sorted(filters.items())):
+            problem = filter_problem(value)
+            if problem is None and template_sources(value):
+                problem = "templates are not allowed here"
+            if problem is not None:
+                issues.append(CatalogIssue(path, f"{where}: filter {key}: {problem}"))
+    return issues
+
+
 def _check_allowances(content: CatalogContent) -> list[CatalogIssue]:
     issues: list[CatalogIssue] = []
     ids = Counter((a.provider, a.item.id) for a in content.allowances)
@@ -144,7 +174,8 @@ def _component(
     sources = [("quantity", component.quantity)]
     if component.when is not None:
         sources.append(("when", component.when))
-    for key, value in sorted(component.price.filters.items()):
+    beyond = component.bundle.beyond if component.bundle is not None else {}
+    for key, value in [*sorted(component.price.filters.items()), *sorted(beyond.items())]:
         problem = filter_problem(value)
         if problem is not None:
             yield CatalogIssue(path, f"{where}: filter {key}: {problem}")
@@ -155,8 +186,18 @@ def _component(
         yield from _usage_refs(path, f"{where} {label}", source, component)
 
 
-def _table_refs(path: str, model: CostModel, component: CostComponent) -> Iterator[CatalogIssue]:
-    """Every table a component names must be in the model."""
+def _shared_tables(content: CatalogContent) -> defaultdict[str, set[str]]:
+    """Return the names of each provider's shared tables."""
+    names: defaultdict[str, set[str]] = defaultdict(set)
+    for located in content.tables:
+        names[located.provider].update(located.item.tables)
+    return names
+
+
+def _table_refs(
+    path: str, tables: Collection[str], component: CostComponent
+) -> Iterator[CatalogIssue]:
+    """Every table a component names must be in ``tables``."""
     sources = [component.quantity, *([component.when] if component.when else [])]
     for value in component.price.filters.values():
         sources.extend(template_sources(value))
@@ -168,7 +209,7 @@ def _table_refs(path: str, model: CostModel, component: CostComponent) -> Iterat
         for ref in sorted(refs):
             root, _, rest = ref.partition(".")
             name = rest.partition(".")[0]
-            if root == "tables" and name not in model.tables:
+            if root == "tables" and name not in tables:
                 yield CatalogIssue(path, f"component {component.id}: no table {name!r}")
 
 
@@ -190,6 +231,7 @@ def _check_cost_models(content: CatalogContent) -> list[CatalogIssue]:
     issues: list[CatalogIssue] = []
     counts = Counter(c.item.type for c in content.cost_models)
     free = {t for f in content.free for t in f.item.types}
+    shared = _shared_tables(content)
     for located in content.cost_models:
         model = located.item
         if PurePosixPath(located.path).stem != model.type:
@@ -205,7 +247,9 @@ def _check_cost_models(content: CatalogContent) -> list[CatalogIssue]:
             issues.append(CatalogIssue(located.path, msg))
         for component in model.components:
             issues += _component(located.path, model.type, component, COMPONENT_ROOTS)
-            issues += _table_refs(located.path, model, component)
+            issues += _table_refs(
+                located.path, shared[located.provider] | set(model.tables), component
+            )
         for gap in model.gaps:
             where = f"{model.type} gap {gap.id} when"
             issues += _cel(located.path, where, gap.when, GAP_ROOTS)
@@ -215,6 +259,7 @@ def _check_cost_models(content: CatalogContent) -> list[CatalogIssue]:
 def _check_hidden(content: CatalogContent) -> list[CatalogIssue]:
     issues: list[CatalogIssue] = []
     counts = Counter(h.item.id for h in content.hidden)
+    shared = _shared_tables(content)
     for located in content.hidden:
         rule = located.item
         if counts[rule.id] > 1:
@@ -231,6 +276,8 @@ def _check_hidden(content: CatalogContent) -> list[CatalogIssue]:
             issues += _cel(located.path, f"rule {rule.id} unless", rule.unless, roots)
         for component in rule.components:
             issues += _component(located.path, f"rule {rule.id}", component, roots)
+            known = shared[located.provider] | set(rule.tables)
+            issues += _table_refs(located.path, known, component)
     return issues
 
 

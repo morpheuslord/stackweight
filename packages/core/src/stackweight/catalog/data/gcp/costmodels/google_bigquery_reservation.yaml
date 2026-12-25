@@ -10,7 +10,7 @@ references:
 components:
   - id: baseline_slots
     unit: slot-hour
-    quantity: "730.0 * double(attrs.slot_capacity)"
+    quantity: "month_hours * double(attrs.slot_capacity)"
     price:
       service: BigQuery Reservation API
       filters:

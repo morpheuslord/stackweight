@@ -8,7 +8,7 @@ references:
 components:
   - id: connection_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     price:
       service: Virtual WAN
       filters:

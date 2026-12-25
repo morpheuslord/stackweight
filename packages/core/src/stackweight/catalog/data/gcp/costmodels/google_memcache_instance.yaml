@@ -1,0 +1,21 @@
+# google_memcache_instance: vCPU and memory hours of every node; memory costs more on nodes
+# above 4 GiB.
+type: google_memcache_instance
+provider: gcp
+references:
+  - https://cloud.google.com/memorystore/memcached/pricing
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "month_hours * attrs.node_count * attrs.node_config[0].cpu_count"
+    price:
+      service: Cloud Memorystore for Memcached
+      filters:
+        description_prefix: "Custom Core M${attrs.node_config[0].memory_size_mb <= 4096 ? '1' : '2'}"
+  - id: memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * double(attrs.node_count) * double(attrs.node_config[0].memory_size_mb) / 1024.0"
+    price:
+      service: Cloud Memorystore for Memcached
+      filters:
+        description_prefix: "Custom RAM M${attrs.node_config[0].memory_size_mb <= 4096 ? '1' : '2'}"

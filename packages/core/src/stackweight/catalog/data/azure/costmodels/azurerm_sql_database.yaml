@@ -6,7 +6,7 @@ references:
 components:
   - id: dtu_days
     unit: day
-    quantity: "730.0 / 24.0"
+    quantity: "month_hours / 24.0"
     when: "has(attrs.requested_service_objective_name) && attrs.requested_service_objective_name.matches('^(Basic|[SP][0-9]+)$')"
     filters_checked: 2026-12-25
     price:
@@ -17,7 +17,7 @@ components:
         meterName_contains: DTU
   - id: default_dtu_days
     unit: day
-    quantity: "730.0 / 24.0"
+    quantity: "month_hours / 24.0"
     when: "!has(attrs.requested_service_objective_name) && !(has(attrs.edition) && attrs.edition in ['GeneralPurpose', 'BusinessCritical', 'Hyperscale'])"
     filters_checked: 2026-12-25
     price:

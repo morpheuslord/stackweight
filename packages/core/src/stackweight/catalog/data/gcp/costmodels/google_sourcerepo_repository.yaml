@@ -1,0 +1,16 @@
+# google_sourcerepo_repository: repositories are free for five users; each more has a monthly
+# price.
+type: google_sourcerepo_repository
+provider: gcp
+references:
+  - https://cloud.google.com/source-repositories/pricing
+components:
+  - id: users
+    unit: user-month
+    quantity: "usage.active_users > 5 ? usage.active_users - 5 : 0"
+    usage_keys: [active_users]
+    skip_without_usage: true
+    price:
+      service: Source Repository
+      filters:
+        description: Monthly Active Users

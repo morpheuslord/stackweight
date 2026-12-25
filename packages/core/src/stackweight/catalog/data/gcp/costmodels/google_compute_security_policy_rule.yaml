@@ -1,0 +1,13 @@
+# google_compute_security_policy_rule: one rule of a Cloud Armor policy.
+type: google_compute_security_policy_rule
+provider: gcp
+references:
+  - https://cloud.google.com/armor/pricing
+components:
+  - id: rule
+    unit: rule-month
+    quantity: "1"
+    price:
+      service: Networking
+      filters:
+        description: Networking Cloud Armor Rule

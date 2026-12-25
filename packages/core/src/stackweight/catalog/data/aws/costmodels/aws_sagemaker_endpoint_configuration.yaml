@@ -8,7 +8,7 @@ references:
 components:
   - id: instance_hours
     unit: hour
-    quantity: "730 * (has(attrs.production_variants[0].initial_instance_count) ? attrs.production_variants[0].initial_instance_count : 1.0)"
+    quantity: "month_hours * (has(attrs.production_variants[0].initial_instance_count) ? attrs.production_variants[0].initial_instance_count : 1.0)"
     when: "has(attrs.production_variants[0].instance_type)"
     filters_checked: 2026-12-25
     price:

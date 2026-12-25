@@ -9,8 +9,9 @@ references:
 components:
   - id: provisioned_throughput
     unit: 100 RU/s-hour
-    quantity: "730 * usage.provisioned_ru_per_s / 100.0 * (has(attrs.geo_location) ? size(attrs.geo_location) : 1)"
+    quantity: "month_hours * usage.provisioned_ru_per_s / 100.0 * (has(attrs.geo_location) ? size(attrs.geo_location) : 1)"
     usage_keys: [provisioned_ru_per_s]
+    skip_without_usage: true
     when: "!(has(attrs.capabilities) && attrs.capabilities.exists(c, c.name == 'EnableServerless'))"
     filters_checked: 2026-12-25
     price:

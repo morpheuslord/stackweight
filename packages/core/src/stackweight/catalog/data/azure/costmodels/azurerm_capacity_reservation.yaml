@@ -7,7 +7,7 @@ references:
 components:
   - id: reserved_vm_hours
     unit: hour
-    quantity: "730 * attrs.sku[0].capacity"
+    quantity: "month_hours * attrs.sku[0].capacity"
     filters_checked: 2026-12-25
     price:
       service: Virtual Machines

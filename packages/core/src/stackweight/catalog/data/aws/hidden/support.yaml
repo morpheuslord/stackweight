@@ -10,7 +10,7 @@
   components:
     - id: extended_support_hours
       unit: hour
-      quantity: "730"
+      quantity: "month_hours"
       price:
         service: AmazonEKS
         filters:
@@ -33,7 +33,7 @@
   components:
     - id: extended_support_vcpu_hours
       unit: vCPU-hour
-      quantity: "730 * spec.vcpu * (has(resource.attrs.multi_az) && resource.attrs.multi_az == true ? 2 : 1)"
+      quantity: "month_hours * spec.vcpu * (has(resource.attrs.multi_az) && resource.attrs.multi_az == true ? 2 : 1)"
       price:
         service: AmazonRDS
         filters:

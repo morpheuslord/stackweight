@@ -121,7 +121,7 @@
   service: AmazonDynamoDB
   filters:
     productFamily: Database Storage
-    usagetype_suffix: TimedStorage-ByteHrs
+    usagetype_name: TimedStorage-ByteHrs
   unit: GB-month
   amount: 25
   scope: region
@@ -149,3 +149,104 @@
   scope: region
   source: https://aws.amazon.com/dynamodb/pricing/provisioned/
   checked: 2026-12-23
+- id: step_functions_transitions
+  label: Step Functions 4,000 state transitions
+  service: AmazonStates
+  filters:
+    usagetype_name: StateTransition
+  unit: transition
+  amount: 4000
+  scope: account
+  source: https://aws.amazon.com/step-functions/pricing/
+  checked: 2026-12-25
+- id: cloudwatch_alarms
+  label: CloudWatch 10 standard alarms
+  service: AmazonCloudWatch
+  filters:
+    usagetype_name: "CW:AlarmMonitorUsage"
+  unit: alarm-month
+  amount: 10
+  scope: account
+  source: https://aws.amazon.com/cloudwatch/pricing/
+  checked: 2026-12-25
+- id: cloudwatch_dashboards
+  label: CloudWatch 3 dashboards
+  service: AmazonCloudWatch
+  filters:
+    usagetype_name: DashboardsUsageHour
+  unit: dashboard-month
+  amount: 3
+  scope: account
+  source: https://aws.amazon.com/cloudwatch/pricing/
+  checked: 2026-12-25
+- id: synthetics_canary_runs
+  label: CloudWatch Synthetics 100 canary runs
+  service: AmazonCloudWatch
+  filters:
+    usagetype_name: "CW:Canary-runs"
+  unit: run
+  amount: 100
+  scope: account
+  source: https://aws.amazon.com/cloudwatch/pricing/
+  checked: 2026-12-25
+- id: codeartifact_storage
+  label: CodeArtifact 2 GB stored
+  service: AWSCodeArtifact
+  filters:
+    usagetype_name: TimedStorage-ByteHrs
+  unit: GB-month
+  amount: 2
+  scope: account
+  source: https://aws.amazon.com/codeartifact/pricing/
+  checked: 2026-12-25
+- id: codeartifact_requests
+  label: CodeArtifact 100,000 requests
+  service: AWSCodeArtifact
+  filters:
+    usagetype_name: Requests
+  unit: request
+  amount: 100000
+  scope: account
+  source: https://aws.amazon.com/codeartifact/pricing/
+  checked: 2026-12-25
+- id: codepipeline_pipeline
+  label: CodePipeline 1 active pipeline
+  service: AWSCodePipeline
+  filters:
+    usagetype_name: activePipeline
+  unit: pipeline-month
+  amount: 1
+  scope: account
+  source: https://aws.amazon.com/codepipeline/pricing/
+  checked: 2026-12-25
+- id: codepipeline_minutes
+  label: CodePipeline 100 action minutes
+  service: AWSCodePipeline
+  filters:
+    usagetype_name: actionExecutionMinute
+  unit: minute
+  amount: 100
+  scope: account
+  source: https://aws.amazon.com/codepipeline/pricing/
+  checked: 2026-12-25
+- id: xray_traces
+  label: X-Ray 100,000 traces stored
+  service: AWSXRay
+  filters:
+    usagetype_name: XRay-TracesStored
+  unit: trace
+  amount: 100000
+  scope: account
+  source: https://aws.amazon.com/xray/pricing/
+  checked: 2026-12-25
+- id: cognito_users
+  label: Cognito 10,000 monthly users of the Lite and Essentials plans
+  service: AmazonCognito
+  filters:
+    productFamily_prefix: "Amazon Cognito - "
+    productFamily_not_contains: Plus
+  unit: user
+  amount: 10000
+  scope: account
+  source: https://aws.amazon.com/cognito/pricing/
+  checked: 2026-12-25

@@ -1,0 +1,249 @@
+# Names the Cloud Billing Catalog API gives the parts of a virtual machine, read by every type
+# that runs machines: instances, instance groups, node pools and reservations. Machine types
+# that bring GPUs or local SSDs with them are listed with what they bring.
+references:
+  - https://cloud.google.com/compute/vm-instance-pricing
+  - https://cloud.google.com/products/compute/pricing/accelerator-optimized
+  - https://cloud.google.com/products/compute/pricing/general-purpose
+  - https://cloud.google.com/compute/disks-image-pricing
+tables:
+  machine_family:
+    "e2": "E2 Instance"
+    "e2-custom": "E2 Custom Instance"
+    "n1": "N1 Predefined Instance"
+    "custom": "Custom Instance"
+    "n2": "N2 Instance"
+    "n2-custom": "N2 Custom Instance"
+    "n2d": "N2D AMD Instance"
+    "n2d-custom": "N2D AMD Custom Instance"
+    "n4": "N4 Instance"
+    "n4-custom": "N4 Custom Instance"
+    "n4a": "N4A Instance"
+    "n4a-custom": "N4A Custom Instance"
+    "n4d": "N4D Instance"
+    "n4d-custom": "N4D Custom Instance"
+    "c2": "Compute optimized"
+    "c2d": "C2D AMD Instance"
+    "c3": "C3 Instance"
+    "c3d": "C3D Instance"
+    "c4": "C4 Instance"
+    "c4a": "C4A Arm Instance"
+    "c4d": "C4D Instance"
+    "t2d": "T2D AMD Instance"
+    "t2a": "T2A Arm Instance"
+    "h3": "H3 Instance"
+    "h4d": "H4D Instance"
+    "m1": "Memory-optimized Instance"
+    "m2": "Memory-optimized Instance"
+    "m3": "M3 Memory-optimized Instance"
+    "m4": "M4 Instance"
+    "m4-ultramem-224": "M4Ultramem224 Instance"
+    "a2": "A2 Instance"
+    "a3": "A3 Instance"
+    "a3-mega": "A3Plus Instance"
+    "a3-ultra": "A3Ultra Instance"
+    "g2": "G2 Instance"
+    "g2-custom": "G2 Custom Instance"
+    "z3": "Z3 Instance"
+  spot_family:
+    "e2": "E2 Instance"
+    "e2-custom": "E2 Instance"
+    "n1": "N1 Predefined Instance"
+    "custom": "Custom Instance"
+    "n2": "N2 Instance"
+    "n2-custom": "N2 Custom Instance"
+    "n2d": "N2D AMD Instance"
+    "n2d-custom": "N2D AMD Custom Instance"
+    "n4": "N4 Instance"
+    "n4-custom": "N4 Custom Instance"
+    "n4a": "N4A Instance"
+    "n4a-custom": "N4A Custom Instance"
+    "n4d": "N4D Instance"
+    "n4d-custom": "N4D Custom Instance"
+    "c2": "Compute optimized"
+    "c2d": "C2D AMD Instance"
+    "c3": "C3 Instance"
+    "c3d": "C3D Instance"
+    "c4": "C4 Instance"
+    "c4a": "C4A Arm Instance"
+    "c4d": "C4D Instance"
+    "t2d": "T2D AMD Instance"
+    "t2a": "T2A Arm Instance"
+    "h3": "H3 Instance"
+    "h4d": "H4D Instance"
+    "m1": "Memory-optimized Instance"
+    "m2": "Memory-optimized Instance"
+    "m3": "M3 Memory-optimized Instance"
+    "m4": "M4 Instance"
+    "m4-ultramem-224": "M4Ultramem224 Instance"
+    "a2": "A2 Instance"
+    "a3": "A3 Instance"
+    "a3-mega": "A3Plus Instance"
+    "a3-ultra": "A3Ultra Instance"
+    "g2": "G2 Instance"
+    "g2-custom": "G2 Custom Instance"
+    "z3": "Z3 Instance"
+  shared_core:
+    "e2-micro": 0.25
+    "e2-small": 0.5
+    "e2-medium": 1.0
+    "e2-custom-micro": 0.25
+    "e2-custom-small": 0.5
+    "e2-custom-medium": 1.0
+  small_instance:
+    "f1-micro": "Micro Instance with burstable CPU"
+    "g1-small": "Small Instance with 1 VCPU"
+  extended_memory:
+    "custom": "Custom Extended"
+    "n2-custom": "N2 Custom Extended"
+    "n2d-custom": "N2D AMD Custom Extended"
+    "n4-custom": "N4 Custom Extended"
+  extended_above_gib:
+    "custom": 6.5
+    "n2-custom": 8.0
+    "n2d-custom": 8.0
+    "n4-custom": 8.0
+  bundled_gpus:
+    "a2-highgpu-1g": 1.0
+    "a2-highgpu-2g": 2.0
+    "a2-highgpu-4g": 4.0
+    "a2-highgpu-8g": 8.0
+    "a2-megagpu-16g": 16.0
+    "a2-ultragpu-1g": 1.0
+    "a2-ultragpu-2g": 2.0
+    "a2-ultragpu-4g": 4.0
+    "a2-ultragpu-8g": 8.0
+    "a3-highgpu-8g": 8.0
+    "a3-megagpu-8g": 8.0
+    "a3-ultragpu-8g": 8.0
+    "g2-standard-12": 1.0
+    "g2-standard-16": 1.0
+    "g2-standard-24": 2.0
+    "g2-standard-32": 1.0
+    "g2-standard-4": 1.0
+    "g2-standard-48": 4.0
+    "g2-standard-8": 1.0
+    "g2-standard-96": 8.0
+  bundled_gpu_type:
+    "a2-highgpu-1g": "nvidia-tesla-a100"
+    "a2-highgpu-2g": "nvidia-tesla-a100"
+    "a2-highgpu-4g": "nvidia-tesla-a100"
+    "a2-highgpu-8g": "nvidia-tesla-a100"
+    "a2-megagpu-16g": "nvidia-tesla-a100"
+    "a2-ultragpu-1g": "nvidia-a100-80gb"
+    "a2-ultragpu-2g": "nvidia-a100-80gb"
+    "a2-ultragpu-4g": "nvidia-a100-80gb"
+    "a2-ultragpu-8g": "nvidia-a100-80gb"
+    "a3-highgpu-8g": "nvidia-h100-80gb"
+    "a3-megagpu-8g": "nvidia-h100-mega-80gb"
+    "a3-ultragpu-8g": "nvidia-h200-141gb"
+    "g2-standard-12": "nvidia-l4"
+    "g2-standard-16": "nvidia-l4"
+    "g2-standard-24": "nvidia-l4"
+    "g2-standard-32": "nvidia-l4"
+    "g2-standard-4": "nvidia-l4"
+    "g2-standard-48": "nvidia-l4"
+    "g2-standard-8": "nvidia-l4"
+    "g2-standard-96": "nvidia-l4"
+  bundled_ssd_gib:
+    "a2-ultragpu-1g": 375.0
+    "a2-ultragpu-2g": 750.0
+    "a2-ultragpu-4g": 1500.0
+    "a2-ultragpu-8g": 3000.0
+    "a3-highgpu-8g": 6000.0
+    "a3-megagpu-8g": 6000.0
+    "a3-ultragpu-8g": 12000.0
+    "c4-highmem-144-lssd": 9000.0
+    "c4-highmem-16-lssd": 750.0
+    "c4-highmem-192-lssd": 12000.0
+    "c4-highmem-24-lssd": 1500.0
+    "c4-highmem-288-lssd": 18000.0
+    "c4-highmem-288-lssd-metal": 18000.0
+    "c4-highmem-32-lssd": 1875.0
+    "c4-highmem-4-lssd": 375.0
+    "c4-highmem-48-lssd": 3000.0
+    "c4-highmem-8-lssd": 375.0
+    "c4-highmem-96-lssd": 6000.0
+    "c4-standard-144-lssd": 9000.0
+    "c4-standard-16-lssd": 750.0
+    "c4-standard-192-lssd": 12000.0
+    "c4-standard-24-lssd": 1500.0
+    "c4-standard-288-lssd": 18000.0
+    "c4-standard-288-lssd-metal": 18000.0
+    "c4-standard-32-lssd": 1875.0
+    "c4-standard-4-lssd": 375.0
+    "c4-standard-48-lssd": 3000.0
+    "c4-standard-8-lssd": 375.0
+    "c4-standard-96-lssd": 6000.0
+    "c4a-highmem-16-lssd": 1500.0
+    "c4a-highmem-32-lssd": 2250.0
+    "c4a-highmem-4-lssd": 375.0
+    "c4a-highmem-48-lssd": 3750.0
+    "c4a-highmem-64-lssd": 5250.0
+    "c4a-highmem-72-lssd": 6000.0
+    "c4a-highmem-8-lssd": 750.0
+    "c4a-standard-16-lssd": 1500.0
+    "c4a-standard-32-lssd": 2250.0
+    "c4a-standard-4-lssd": 375.0
+    "c4a-standard-48-lssd": 3750.0
+    "c4a-standard-64-lssd": 5250.0
+    "c4a-standard-72-lssd": 6000.0
+    "c4a-standard-8-lssd": 750.0
+    "c4d-highmem-16-lssd": 375.0
+    "c4d-highmem-192-lssd": 6000.0
+    "c4d-highmem-32-lssd": 750.0
+    "c4d-highmem-384-lssd": 12000.0
+    "c4d-highmem-384-lssd-metal": 12000.0
+    "c4d-highmem-48-lssd": 1500.0
+    "c4d-highmem-64-lssd": 2250.0
+    "c4d-highmem-8-lssd": 375.0
+    "c4d-highmem-96-lssd": 3000.0
+    "c4d-standard-16-lssd": 375.0
+    "c4d-standard-192-lssd": 6000.0
+    "c4d-standard-32-lssd": 750.0
+    "c4d-standard-384-lssd": 12000.0
+    "c4d-standard-384-lssd-metal": 12000.0
+    "c4d-standard-48-lssd": 1500.0
+    "c4d-standard-64-lssd": 2250.0
+    "c4d-standard-8-lssd": 375.0
+    "c4d-standard-96-lssd": 3000.0
+    "h4d-highmem-192-lssd": 3750.0
+    "z3-highmem-14-standardlssd": 3000.0
+    "z3-highmem-16-highlssd": 6000.0
+    "z3-highmem-176-standardlssd": 36000.0
+    "z3-highmem-192-highlssd-metal": 72000.0
+    "z3-highmem-22-highlssd": 9000.0
+    "z3-highmem-22-standardlssd": 6000.0
+    "z3-highmem-32-highlssd": 12000.0
+    "z3-highmem-44-highlssd": 18000.0
+    "z3-highmem-44-standardlssd": 9000.0
+    "z3-highmem-8-highlssd": 3000.0
+    "z3-highmem-88-highlssd": 36000.0
+    "z3-highmem-88-standardlssd": 18000.0
+  gpu:
+    "nvidia-tesla-t4": "Nvidia Tesla T4 GPU"
+    "nvidia-tesla-p4": "Nvidia Tesla P4 GPU"
+    "nvidia-tesla-p100": "Nvidia Tesla P100 GPU"
+    "nvidia-tesla-v100": "Nvidia Tesla V100 GPU"
+    "nvidia-tesla-a100": "Nvidia Tesla A100 GPU"
+    "nvidia-a100-80gb": "Nvidia Tesla A100 80GB GPU"
+    "nvidia-l4": "Nvidia L4 GPU"
+    "nvidia-h100-80gb": "Nvidia H100 80GB GPU"
+    "nvidia-h100-mega-80gb": "Nvidia H100 80GB Plus GPU"
+    "nvidia-h200-141gb": "H200 141GB GPU"
+  local_ssd:
+    "c4": "C4 Instance Local SSD"
+    "c4a": "C4A Instance Local SSD"
+    "c4d": "C4D Instance Local SSD"
+    "h4d": "H4D Instance Local SSD"
+    "z3": "Z3 Instance Local SSD"
+  disk:
+    "pd-standard": "Storage PD Capacity"
+    "pd-ssd": "SSD backed PD Capacity"
+    "pd-balanced": "Balanced PD Capacity"
+    "pd-extreme": "Extreme PD Capacity"
+    "hyperdisk-balanced": "Hyperdisk Balanced Capacity in"
+    "hyperdisk-balanced-high-availability": "Hyperdisk Balanced High Availability Capacity in"
+    "hyperdisk-extreme": "Hyperdisk Extreme Capacity in"
+    "hyperdisk-throughput": "Hyperdisk Throughput Capacity in"
+    "hyperdisk-ml": "Hyperdisk ML Capacity in"

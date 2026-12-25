@@ -54,7 +54,7 @@ components:
         usagetype_name: "Aurora:BacktrackUsage"
   - id: multi_az_cluster_instances
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "!attrs.engine.startsWith('aurora')"
     filters_checked: 2026-12-25
     price:

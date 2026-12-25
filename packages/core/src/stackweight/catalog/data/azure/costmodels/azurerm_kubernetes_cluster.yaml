@@ -10,7 +10,7 @@ references:
 components:
   - id: standard_tier_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "attrs.sku_tier in ['Standard', 'Premium', 'Paid']"
     filters_checked: 2026-12-25
     price:
@@ -20,7 +20,7 @@ components:
         meterName: Standard Uptime SLA
   - id: long_term_support_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "attrs.sku_tier == 'Premium'"
     filters_checked: 2026-12-25
     price:
@@ -30,7 +30,7 @@ components:
         meterName: Standard Long Term Support
   - id: default_pool_vm_hours
     unit: hour
-    quantity: "730 * (has(attrs.default_node_pool[0].node_count) ? attrs.default_node_pool[0].node_count : has(attrs.default_node_pool[0].min_count) ? attrs.default_node_pool[0].min_count : 1.0)"
+    quantity: "month_hours * (has(attrs.default_node_pool[0].node_count) ? attrs.default_node_pool[0].node_count : has(attrs.default_node_pool[0].min_count) ? attrs.default_node_pool[0].min_count : 1.0)"
     filters_checked: 2026-12-25
     price:
       service: Virtual Machines

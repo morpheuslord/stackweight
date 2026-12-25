@@ -7,7 +7,7 @@ references:
 components:
   - id: control_plane_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     filters_checked: 2026-12-25
     price:
       service: Azure Kubernetes Service

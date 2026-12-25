@@ -10,13 +10,14 @@ references:
 components:
   - id: node_hours
     unit: node-hour
-    quantity: "730.0 * (has(attrs.cluster) && size(attrs.cluster) > 0 ? (has(attrs.cluster[0].autoscaling_config) && size(attrs.cluster[0].autoscaling_config) > 0 ? double(attrs.cluster[0].autoscaling_config[0].min_nodes) : has(attrs.cluster[0].num_nodes) ? double(attrs.cluster[0].num_nodes) : 1.0) + (size(attrs.cluster) > 1 ? (has(attrs.cluster[1].autoscaling_config) && size(attrs.cluster[1].autoscaling_config) > 0 ? double(attrs.cluster[1].autoscaling_config[0].min_nodes) : has(attrs.cluster[1].num_nodes) ? double(attrs.cluster[1].num_nodes) : 1.0) : 0.0) + (size(attrs.cluster) > 2 ? (has(attrs.cluster[2].autoscaling_config) && size(attrs.cluster[2].autoscaling_config) > 0 ? double(attrs.cluster[2].autoscaling_config[0].min_nodes) : has(attrs.cluster[2].num_nodes) ? double(attrs.cluster[2].num_nodes) : 1.0) : 0.0) + (size(attrs.cluster) > 3 ? (has(attrs.cluster[3].autoscaling_config) && size(attrs.cluster[3].autoscaling_config) > 0 ? double(attrs.cluster[3].autoscaling_config[0].min_nodes) : has(attrs.cluster[3].num_nodes) ? double(attrs.cluster[3].num_nodes) : 1.0) : 0.0) : 1.0)"
+    quantity: "month_hours * (has(attrs.cluster) && size(attrs.cluster) > 0 ? (has(attrs.cluster[0].autoscaling_config) && size(attrs.cluster[0].autoscaling_config) > 0 ? double(attrs.cluster[0].autoscaling_config[0].min_nodes) : has(attrs.cluster[0].num_nodes) ? double(attrs.cluster[0].num_nodes) : 1.0) + (size(attrs.cluster) > 1 ? (has(attrs.cluster[1].autoscaling_config) && size(attrs.cluster[1].autoscaling_config) > 0 ? double(attrs.cluster[1].autoscaling_config[0].min_nodes) : has(attrs.cluster[1].num_nodes) ? double(attrs.cluster[1].num_nodes) : 1.0) : 0.0) + (size(attrs.cluster) > 2 ? (has(attrs.cluster[2].autoscaling_config) && size(attrs.cluster[2].autoscaling_config) > 0 ? double(attrs.cluster[2].autoscaling_config[0].min_nodes) : has(attrs.cluster[2].num_nodes) ? double(attrs.cluster[2].num_nodes) : 1.0) : 0.0) + (size(attrs.cluster) > 3 ? (has(attrs.cluster[3].autoscaling_config) && size(attrs.cluster[3].autoscaling_config) > 0 ? double(attrs.cluster[3].autoscaling_config[0].min_nodes) : has(attrs.cluster[3].num_nodes) ? double(attrs.cluster[3].num_nodes) : 1.0) : 0.0) : 1.0)"
     when: "!has(attrs.cluster) || size(attrs.cluster) <= 4"
     price:
       service: Cloud Bigtable
       filters:
         usageType: OnDemand
-        description_prefix: Server Node in
+        description_prefix: Server Node
+        description_not_contains: trial
   - id: storage
     unit: GiB-month
     unit_bytes: 1073741824
@@ -26,4 +27,5 @@ components:
       service: Cloud Bigtable
       filters:
         usageType: OnDemand
-        description_prefix: "${has(attrs.cluster) && size(attrs.cluster) > 0 && has(attrs.cluster[0].storage_type) && attrs.cluster[0].storage_type == 'HDD' ? 'HDD storage in' : 'SSD storage in'}"
+        description_prefix: "${has(attrs.cluster) && size(attrs.cluster) > 0 && has(attrs.cluster[0].storage_type) && attrs.cluster[0].storage_type == 'HDD' ? 'HDD storage' : 'SSD storage'}"
+        description_not_contains: trial

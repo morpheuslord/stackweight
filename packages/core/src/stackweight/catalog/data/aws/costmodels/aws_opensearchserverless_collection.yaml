@@ -8,7 +8,7 @@ references:
 components:
   - id: indexing_units
     unit: OCU-hour
-    quantity: "has(usage.indexing_unit_hours_per_month) ? usage.indexing_unit_hours_per_month : 730 * (has(attrs.standby_replicas) && attrs.standby_replicas == 'DISABLED' ? 0.5 : 1.0)"
+    quantity: "has(usage.indexing_unit_hours_per_month) ? usage.indexing_unit_hours_per_month : month_hours * (has(attrs.standby_replicas) && attrs.standby_replicas == 'DISABLED' ? 0.5 : 1.0)"
     optional_usage_keys: [indexing_unit_hours_per_month]
     filters_checked: 2026-12-25
     price:
@@ -17,7 +17,7 @@ components:
         usagetype_name: IndexingOCU
   - id: search_units
     unit: OCU-hour
-    quantity: "has(usage.search_unit_hours_per_month) ? usage.search_unit_hours_per_month : 730 * (has(attrs.standby_replicas) && attrs.standby_replicas == 'DISABLED' ? 0.5 : 1.0)"
+    quantity: "has(usage.search_unit_hours_per_month) ? usage.search_unit_hours_per_month : month_hours * (has(attrs.standby_replicas) && attrs.standby_replicas == 'DISABLED' ? 0.5 : 1.0)"
     optional_usage_keys: [search_unit_hours_per_month]
     filters_checked: 2026-12-25
     price:
