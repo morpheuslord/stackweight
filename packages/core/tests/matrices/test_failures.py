@@ -9,6 +9,7 @@ out is worked out by hand here, or is the message a person needs.
 from __future__ import annotations
 
 import math
+import time
 from collections.abc import Callable, Mapping
 from decimal import Decimal
 from pathlib import Path
@@ -22,8 +23,12 @@ from support.matrix_checks import evaluate, holds, price_source, read, waits_of_
 
 from stackweight.benchmarks.source import LibraryBenchmarks
 from stackweight.catalog import Catalog
+from stackweight.graph.build import build_graph
 from stackweight.load.definitions import compile_definitions
+from stackweight.load.drivers import LoadInputs
+from stackweight.load.engine import LoadEngine
 from stackweight.load.schema import DefinitionError
+from stackweight.load.trace import TraceStore
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.parsers.errors import StackNotFound
 from stackweight.scenario.evaluator import Evaluation, Evaluator
@@ -505,6 +510,28 @@ def test_an_action_given_twice_is_said() -> None:
 
 
 # -- no load and too much of it ------------------------------------------------------------------
+
+
+def test_eight_times_the_actions_take_eight_times_as_long(system: ParsedStack) -> None:
+    """Imported traffic brings hundreds of actions, and each brings relations of its own."""
+    engine = LoadEngine(Catalog.load_builtin(), LibraryBenchmarks.load_builtin(), price_source())
+    graph = build_graph(system, Catalog.load_builtin())
+
+    def routed(count: int) -> float:
+        document = yaml.safe_load(small.load_text("aws", 1))
+        view = document["actions"]["view"]
+        document["actions"] = {f"view_{n}": view for n in range(count)}
+        definitions = compile_definitions(yaml.safe_dump(document))
+        times = []
+        for _ in range(3):
+            started = time.process_time()
+            engine.route(graph, definitions, LoadInputs(), frozenset(), TraceStore())
+            times.append(time.process_time() - started)
+        return min(times)
+
+    routed(10)
+    small_one, large = routed(50), routed(400)
+    assert large < 14 * small_one, large / small_one
 
 
 def test_no_load_costs_what_is_there(system: ParsedStack) -> None:

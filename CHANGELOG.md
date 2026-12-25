@@ -256,6 +256,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- A load definition with hundreds of actions, as imported traffic gives, is worked out in a time
+  that grows with their number, not with its square.
 - Bringing back an earlier scan on the server brings its load back too, as `stackweight restore`
   does. The old code was worked out with the present load.
 - A comparison knows a group of like servers under another name, or in another framework, as the

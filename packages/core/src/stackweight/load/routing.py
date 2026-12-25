@@ -355,7 +355,11 @@ class _Starts:
     ) -> None:
         self.defs = defs
         self.resolver = resolver
-        self.api_relations = api_relations
+        self.entries: dict[str | None, list[tuple[int, RelationDef]]] = {}
+        """Where API requests go, by action; ``None`` holds the relations that name none."""
+        for index, relation in api_relations:
+            for name in sorted(set(relation.actions)) if relation.actions else [None]:
+                self.entries.setdefault(name, []).append((index, relation))
         self.api_named = named.get(Operation.API_REQUEST, frozenset())
         self.state = state
         self.homes: dict[tuple[int, ...], tuple[dict[str, float], set[str]]] = {}
@@ -390,7 +394,7 @@ class _Starts:
         return self.nowhere[action]
 
     def _home(self, action: str) -> tuple[dict[str, float], set[str]]:
-        relations = [(i, r) for i, r in self.api_relations if r.applies_to(action, self.api_named)]
+        relations = self.entries.get(action if action in self.api_named else None, [])
         key = tuple(i for i, _ in relations)
         if key not in self.homes:
             self.homes[key] = _home(relations, self.resolver)
@@ -460,8 +464,12 @@ class Router:
         api_actions = {action for action, _, _ in units.get(Operation.API_REQUEST, [])}
         for op in sorted(units.keys() & by_op.keys()):
             relations = by_op[op]
-            for action, _, _ in units[op]:
-                if not any(r.applies_to(action, named[op]) for _, r in relations):
+            # A request gives each action relations of its own, so an action is looked up.
+            by_action = {unit[0]: unit for unit in units[op]}
+            others = [unit for unit in units[op] if unit[0] not in named[op]]
+            for_others = any(not r.actions for _, r in relations)
+            for action in by_action:
+                if action not in named[op] and not for_others:
                     message = (
                         f"no relation routes {op} for {action}; the relations name other actions"
                     )
@@ -472,9 +480,12 @@ class Router:
             for index, relation in relations:
                 first = resolver.resolve(relation.to) if relation.to is not None else []
                 walks: dict[tuple[tuple[str, float], ...], tuple[Walk, Mapping[str, float]]] = {}
-                for action, value, node in units[op]:
-                    if not relation.applies_to(action, named[op]):
-                        continue
+                mine = (
+                    [by_action[a] for a in sorted(set(relation.actions)) if a in by_action]
+                    if relation.actions
+                    else others
+                )
+                for action, value, node in mine:
                     nowhere = starts.missing(action)
                     if nowhere is not None:
                         state.lose(op, index, action, "no_match", nowhere, value)
