@@ -471,7 +471,10 @@ def find_clusters(resources: Mapping[str, Resource], edges: Iterable[Edge]) -> l
         return []
     refers: dict[tuple[str, str], str] = {}
     for edge in edges:
-        if edge.target in clusters and edge.attribute is not None:
+        source = resources.get(edge.source)
+        if edge.target not in clusters or edge.attribute is None or source is None:
+            continue
+        if clusters[edge.target].cloud == source.provider:  # a name can be on every cloud
             refers.setdefault((edge.source, edge.attribute), edge.target)
     for address, resource in sorted(resources.items()):
         if resource.type not in _POOL_TYPES or resource.mode != "managed":
