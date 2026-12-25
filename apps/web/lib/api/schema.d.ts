@@ -2527,6 +2527,13 @@ export interface components {
          *         limited_by: The limits over 100%, when there is no steady state.
          *         complete: False when the definition does not say how long the action waits for other
          *             services, so only CPU work and queueing are counted.
+         *         certain: False when something on its way is more than 85% busy. Then the times depend on
+         *             chance, and the ``low`` and ``high`` ones say how far: eight of ten measurements of
+         *             ten minutes should be between them.
+         *         mean_low_ms: The low end of the average.
+         *         mean_high_ms: The high end of it.
+         *         p95_low_ms: The low end of the 95th percentile.
+         *         p95_high_ms: The high end of it.
          */
         ActionLatency: {
             /** Action */
@@ -2560,6 +2567,19 @@ export interface components {
              * @default true
              */
             complete: boolean;
+            /**
+             * Certain
+             * @default true
+             */
+            certain: boolean;
+            /** Mean Low Ms */
+            mean_low_ms?: number | null;
+            /** Mean High Ms */
+            mean_high_ms?: number | null;
+            /** P95 Low Ms */
+            p95_low_ms?: number | null;
+            /** P95 High Ms */
+            p95_high_ms?: number | null;
         };
         /**
          * ActionSeries
@@ -2576,6 +2596,10 @@ export interface components {
          *         p50_ms: Half of the requests are faster.
          *         p95_ms: 95% are faster.
          *         p99_ms: 99% are faster.
+         *         p95_low_ms: The low end of the 95th percentile, where something on the action's way is more
+         *             than 85% busy and chance decides; the same figure elsewhere. None when that never
+         *             happens.
+         *         p95_high_ms: The high end of it.
          */
         ActionSeries: {
             /** Action */
@@ -2601,6 +2625,10 @@ export interface components {
             p95_ms: number[];
             /** P99 Ms */
             p99_ms: number[];
+            /** P95 Low Ms */
+            p95_low_ms?: number[] | null;
+            /** P95 High Ms */
+            p95_high_ms?: number[] | null;
         };
         Address: string;
         /**

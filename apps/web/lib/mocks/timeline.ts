@@ -68,6 +68,7 @@ export function timelineMock(e: Evaluation, p: LoadProfile | null | undefined): 
   const top = Math.max(...m);
   const topAt = m.indexOf(top);
   const wait = (x: number) => Math.min(20, 1 / Math.max(0.05, 1 - Math.min(0.95, x * full)));
+  const near = (x: number) => x * full > 0.85;
   const actions = Object.entries(load.actions).map(([action, rate], i) => {
     const base = [38, 120, 24][i] ?? 40;
     const mean = m.map((x) => round(base * (0.8 + 0.2 * wait(x)), 1));
@@ -82,6 +83,8 @@ export function timelineMock(e: Evaluation, p: LoadProfile | null | undefined): 
       p50_ms: mean.map((x) => round(x * 0.8, 1)),
       p95_ms: mean.map((x) => round(x * 2.6, 1)),
       p99_ms: mean.map((x) => round(x * 4.2, 1)),
+      p95_low_ms: mean.map((x, k) => round(x * 2.6 * (near(m[k] ?? 0) ? 0.8 : 1), 1)),
+      p95_high_ms: mean.map((x, k) => round(x * 2.6 * (near(m[k] ?? 0) ? 1.3 : 1), 1)),
     };
   });
   const asked = actions.reduce((n, a) => n + a.offered_per_s.reduce((x, y) => x + y, 0), 0) * step;
@@ -237,6 +240,11 @@ export function latencyMock(load: Evaluation["load"]): NonNullable<Evaluation["l
         p50_ms: at(0.8),
         p95_ms: at(2.6),
         p99_ms: at(4.2),
+        certain: use <= 0.85,
+        mean_low_ms: use > 0.85 ? at(0.8) : null,
+        mean_high_ms: use > 0.85 ? at(1.3) : null,
+        p95_low_ms: use > 0.85 ? at(2.1) : null,
+        p95_high_ms: use > 0.85 ? at(3.4) : null,
         parts: [
           { name: "db primary", work_ms: idle * 0.6, queue_ms: mean - idle, share: 0.64 },
           { name: "api", work_ms: idle * 0.4, queue_ms: 0, share: 0.36 },

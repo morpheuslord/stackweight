@@ -1,0 +1,122 @@
+"""How sure a response time near the limit can be.
+
+Close to full, a queue lives from chance. Two runs of the same system at 95% for ten minutes can
+show averages that differ by half, and one percent more or less capacity moves them as much. One
+number then says more than anybody can know, so the result gives a range as well.
+
+The range has two parts:
+
+- chance: the average over a time of ``n`` requests at a use of ``p`` has a relative standard
+  deviation of about ``2 / ((1 - p) * sqrt(n))`` for random arrivals and work (Whitt, 1989,
+  "Planning queueing simulations"), more for uneven work;
+- the model: how far it was off against simulated systems this busy
+  (``tools/realism/simulated.py``).
+
+Eight of ten measurements of ten minutes should fall inside it, on a machine that does nothing
+else. It does not cover what the definition gets wrong: work that takes 5% longer than it says
+matters more than all of this.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Final
+
+if TYPE_CHECKING:
+    from stackweight.timeline.model import LoadModel
+
+__all__ = ["CERTAIN_BELOW", "WINDOW_S", "Crowded", "busiest", "limits_of", "on_way"]
+
+CERTAIN_BELOW: Final = 0.85
+"""Under this use a response time is given without a range."""
+WINDOW_S: Final = 600.0
+"""The range is that of measurements this long."""
+_MODEL: Final = 0.08
+"""Standard deviation of the model's own error in the time spent queueing."""
+_OVERLOAD: Final = 0.2
+"""The same for a queue that grows: against simulated spikes."""
+_EIGHT_OF_TEN: Final = 1.28
+
+
+@dataclass(frozen=True, slots=True)
+class Crowded:
+    """The fullest thing on a request's way.
+
+    Attributes:
+        use: The share of it in use.
+        per_s: Requests a second it finishes when it is full.
+        spread: How uneven arrivals and work are, ``(Ca² + Cs²) / 2``.
+    """
+
+    use: float
+    per_s: float
+    spread: float = 1.0
+
+    def deviation(self, window_s: float = WINDOW_S) -> float:
+        """Return the relative standard deviation of the time spent queueing."""
+        if self.use >= 1:
+            return _OVERLOAD
+        requests = max(self.per_s * self.use * window_s, 1.0)
+        chance = 2 * math.sqrt(self.spread / requests) / (1 - self.use)
+        # A window shorter than a busy period shows a part of it, not many times the average.
+        return math.hypot(min(chance, 1.0), _MODEL)
+
+
+def busiest(found: Iterable[Crowded]) -> Crowded | None:
+    """Return the fullest one when it is close enough to its limit to matter."""
+    top = max(found, key=lambda c: c.use, default=None)
+    return top if top is not None and top.use >= CERTAIN_BELOW else None
+
+
+def on_way(
+    model: LoadModel,
+    action: int,
+    rates: Sequence[float],
+    use: Sequence[float],
+    worker_use: Sequence[float],
+    ready: Sequence[float],
+) -> list[Crowded]:
+    """Return what the requests of an action wait for: queues and places for requests.
+
+    Args:
+        model: The model.
+        action: The action's position.
+        rates: Events per second by action.
+        use: Use of each station.
+        worker_use: Use of the places for requests, by pool.
+        ready: Instances by pool.
+    """
+    handler = model.actions[action].handler
+    out: list[Crowded] = []
+    for s in {leg.station for leg in model.actions[action].legs if leg.station >= 0}:
+        station = model.stations[s]
+        if station.kind != "queue" or use[s] < CERTAIN_BELOW:
+            continue
+        visits = sum(rates[a] * n for a, n in station.visits.items()) or rates[action]
+        count = ready[station.pool] if station.per_instance else 1.0
+        out.append(Crowded(use[s], visits / use[s] / max(count, 1e-9), (1 + station.spread) / 2))
+    if handler >= 0 and model.pools[handler].workers is not None:
+        taken = worker_use[handler]
+        if taken >= CERTAIN_BELOW:
+            here = sum(r for r, a in zip(rates, model.actions, strict=True) if a.handler == handler)
+            out.append(Crowded(taken, here / taken / max(ready[handler], 1e-9)))
+    return out
+
+
+def limits_of(
+    value: float, idle: float, crowded: Crowded, window_s: float = WINDOW_S
+) -> tuple[float, float]:
+    """Return the low and the high end of a response time.
+
+    Args:
+        value: The time the model gives.
+        idle: What of it is there with nothing else running, which is certain.
+        crowded: What it waits for.
+        window_s: The length of the measurement it is for.
+    """
+    fixed = min(idle, value)
+    queued = value - fixed
+    factor = math.exp(_EIGHT_OF_TEN * crowded.deviation(window_s))
+    return fixed + queued / factor, fixed + queued * factor

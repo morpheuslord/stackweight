@@ -426,6 +426,18 @@ function Basis({ t }: { t: Timeline }) {
 
 const whole2 = (n: number) => (n >= 100 ? whole(n) : String(Math.round(n * 100) / 100));
 
+type Answer = NonNullable<Evaluation["load"]["latency"]>[number];
+
+/** Over 85% busy chance decides, so one figure would say more than anybody can know. */
+function Between({ of: l }: { of: Answer | undefined }) {
+  if (l?.p95_low_ms == null || l.p95_high_ms == null) return null;
+  return (
+    <span className="block text-caption font-normal text-ink-3">
+      {ms(l.p95_low_ms)} to {ms(l.p95_high_ms)}
+    </span>
+  );
+}
+
 /** Response times at average load and at peak, from the same queues. */
 function Latency({ evaluation }: { evaluation: Evaluation }) {
   const rows = (evaluation.load.latency ?? []).filter((l) => l.load === "peak");
@@ -464,9 +476,13 @@ function Latency({ evaluation }: { evaluation: Evaluation }) {
                   <th scope="row" className="text-left font-medium">
                     {humanise(l.action)}
                   </th>
-                  <td className="num">{before === null ? "over its limit" : ms(before)}</td>
+                  <td className="num">
+                    {before === null ? "over its limit" : ms(before)}
+                    <Between of={average.get(l.action)} />
+                  </td>
                   <td className={cn("num", l.p95_ms === null && "font-semibold text-band-high")}>
                     {l.p95_ms === null ? "over its limit" : ms(l.p95_ms)}
+                    <Between of={l} />
                   </td>
                   <td className="text-ink-2">
                     {l.limited_by.length
@@ -482,6 +498,12 @@ function Latency({ evaluation }: { evaluation: Evaluation }) {
           </tbody>
         </table>
       </div>
+      {rows.some((l) => l.p95_low_ms != null) ? (
+        <p className="border-t border-line px-4 py-2 text-caption text-ink-3">
+          Two figures: something is more than 85% busy, so chance decides. Eight of ten measurements
+          of ten minutes should be between them.
+        </p>
+      ) : null}
     </section>
   );
 }

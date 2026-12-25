@@ -104,6 +104,7 @@ class Group:
         disk_bytes: Its volume's bytes per second.
         scaling: How the number of instances changes.
         elastic: How a serverless platform adds capacity.
+        sliced: Whether its CPUs are a limit that the kernel enforces in slices of time.
         concurrency: Requests one instance takes at once.
         ready_after: Seconds from launch to the first request.
         cold_start_ms: Wait of the first request of a new environment.
@@ -129,6 +130,7 @@ class Group:
     disk_bytes: Burst | None = None
     scaling: Scaling | None = None
     elastic: Elastic | None = None
+    sliced: bool = False
     concurrency: float | None = None
     ready_after: float = 0.0
     cold_start_ms: float = 0.0
@@ -333,6 +335,7 @@ def _ecs(group: Group, links: Links) -> None:
         own = links.attrs(task)
         cpu, memory = number(own.get("cpu")), number(own.get("memory"))
         group.vcpus = cpu / 1024 if cpu else None
+        group.sliced = bool(cpu)
         group.memory = memory * _MIB if memory else None
     group.ready_after = value_of("ecs.task_ready_s")
     group.facts.append("ecs.task_ready_s")
@@ -345,6 +348,7 @@ def _pods(group: Group, links: Links) -> None:
     group.vcpus_requested = number(attrs.get("pod_cpu_request")) or None
     # A pod without a limit may use what its node has free, but can only count on its request.
     group.vcpus = cores or group.vcpus_requested
+    group.sliced = bool(cores)
     asked = number(attrs.get("pod_memory_request_gib"))
     group.memory_requested = asked * _GIB if asked else None
     group.memory = memory * _GIB if memory else group.memory_requested

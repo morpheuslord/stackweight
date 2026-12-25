@@ -1,20 +1,26 @@
 # Measuring a real system
 
 This runs a small real application under CPU limits, measures it, describes the same system to
-Stackweight and compares the two. It is not part of the tests or of CI: it needs Docker, a few minutes and a machine that is not too busy.
+Stackweight and compares the two. It is not part of the tests or of CI: it needs Docker, a few
+hours and a machine that does nothing else.
 
 ## What runs
 
-- `app.py`: an API on Starlette and uvicorn with four endpoints: CPU work, a heavy query, a slow
-  query that only waits, and a page that does a bit of everything.
+- `app.py`: an API on Starlette and uvicorn. Its endpoints do CPU work, a heavy query, a slow query
+  that only waits, a page with a bit of everything, a read that asks the cache first, and a job for
+  a queue.
+- `worker.py`: takes jobs from the queue, one at a time. In one system more of these containers are
+  started while jobs pile up, as an autoscaler would do.
 - PostgreSQL (`postgres:16-alpine`) and Redis (`redis:8-alpine`), the images the tests use. The API
   runs in `python:3.13-slim` with this repository's own environment mounted read-only, so the
   package versions are those of `uv.lock`.
 - `loadgen.py`: an open-loop load generator. Requests start at random moments at the given rate,
   whatever the server does, and their time counts from the moment they were due.
+- `quiet.py`: tells whether the machine is quiet enough.
 
-Each container has a CPU limit (`--cpus`) and a core of its own. It needs four cores and Linux,
-because it calls the API on its container address.
+The API and the database have a CPU limit (`--cpus`) and a core of their own. The cache and
+the workers, which mostly wait, share one. It needs four cores and Linux, because it calls the API
+on its container address.
 
 ## Run it
 
@@ -25,14 +31,31 @@ uv run python run.py --json results.json
 
 | Option | Meaning |
 | --- | --- |
-| `--seconds 10` | Length of one run |
-| `--repeats 3` | Runs per figure; the median counts |
-| `--only page` | Only the cases whose endpoint has this name |
+| `--seconds 30` | Length of one run, without its warm-up |
+| `--warm 5` | Seconds at the start of each run that do not count |
+| `--repeats 5` | Runs per figure; the median counts, and how far they are apart is shown with it |
+| `--retries 3` | Disturbed runs that are thrown away and played again, for each figure |
+| `--anyway` | Measure on a busy machine as well, to try the tool out |
+| `--only page` | Only the cases with this in their endpoint or name |
 | `--shares 0.5 0.8` | The loads to play, as a share of the predicted capacity |
 | `--json FILE` | Also write everything that was measured |
 
-The default takes about 20 minutes. It prints three tables in Markdown: where each system is full,
-its response times on the way there, and what a burst of ten seconds does.
+Plan two and a half hours for everything. It prints three tables in Markdown: where each system is
+full, its response times on the way there, and what a burst does. Runs that something disturbed are
+listed below them.
+
+To check quickly that it works, not to measure:
+
+```sh
+uv run python run.py --anyway --seconds 5 --warm 1 --repeats 1 --retries 0 --shares 0.5
+```
+
+## A quiet machine
+
+Before anything else the tool watches the machine for three seconds, and it stops when other
+programs use more than 0.15 CPUs, the hypervisor takes CPU time away, or a fixed piece of work takes
+8% longer than at its best. The same is watched during every run, together with how late the load
+generator started its requests. A run that was disturbed does not count and is played again.
 
 ## How it compares
 
@@ -43,10 +66,27 @@ its response times on the way there, and what a burst of ten seconds does.
    would write it (`definition()` in `run.py`). Nothing else about the system is given.
 3. Stackweight predicts the first limit, the requests a second at which it is full, the response
    times at each load and what the burst does.
-4. The same loads are played against the containers. A short run sends a few percent more or less
+4. For the cache, the share of requests that found nothing is read off the application at each load,
+   as its owner would read it off the metrics. For workers that are added, the time a new one takes
+   to start is measured once and given.
+5. The same loads are played against the containers. A short run sends a few percent more or less
    than it was asked to, so response times are predicted for what was sent.
 
 `generator_late` in the JSON is how late the generator started its requests at the 99th
 percentile. When it is more than a few milliseconds, the machine was too busy to measure on.
 
 Containers and networks are named `swr-` and a random part, and are removed at the end.
+
+## Against a simulator
+
+`simulated.py` needs no Docker. It plays random systems of every shape request by request and
+compares them with the model.
+
+```sh
+cd ../..
+PYTHONPATH=packages/core/tests uv run python tools/realism/simulated.py --systems 20
+```
+
+`--shapes cache,pods` picks shapes, `--processes 4` uses more cores, and `--keep FOLDER` stores what
+was counted, so that a changed model is judged again within minutes. 300 systems of every shape take
+two hours on two cores.

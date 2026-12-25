@@ -17,6 +17,7 @@ import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
+from statistics import NormalDist
 from typing import Final, Protocol
 
 __all__ = [
@@ -33,6 +34,7 @@ __all__ = [
     "percentiles",
     "slowest",
     "survival",
+    "time_quantiles",
 ]
 
 _EULER_TERMS: Final = 15
@@ -139,10 +141,15 @@ class Gamma:
 
 @dataclass(frozen=True, slots=True)
 class Delayed:
-    """A wait: none, or an exponential time (:class:`~stackweight.timeline.queueing.Wait`)."""
+    """A wait: none, or an exponential time (:class:`~stackweight.timeline.queueing.Wait`).
+
+    With another ``spread`` (squared coefficient of variation) those that wait do so for a gamma
+    time.
+    """
 
     chance: float
     mean_if_waiting: float
+    spread: float = 1.0
 
     @property
     def mean(self) -> float:
@@ -153,7 +160,7 @@ class Delayed:
     def variance(self) -> float:
         """The variance over everyone."""
         m = self.mean_if_waiting
-        return 2 * self.chance * m * m - (self.chance * m) ** 2
+        return (1 + self.spread) * self.chance * m * m - (self.chance * m) ** 2
 
     @property
     def offset(self) -> float:
@@ -163,7 +170,12 @@ class Delayed:
     def transform(self) -> Transform | None:
         """Return the transform of the mixture."""
         chance, mean, none = self.chance, self.mean_if_waiting, 1 - self.chance
-        return lambda s: none + chance / (1 + s * mean)
+        if self.spread == 1.0 or mean <= 0:
+            return lambda s: none + chance / (1 + s * mean)
+        waited = Gamma(mean, self.spread * mean * mean).transform()
+        if waited is None:
+            return lambda s: none + chance * cmath.exp(-s * mean)
+        return lambda s: none + chance * waited(s)
 
 
 @dataclass(frozen=True, slots=True)
@@ -370,6 +382,32 @@ def gamma_quantiles(mean: float, variance: float, levels: Sequence[float]) -> li
             first += share * (_gamma_factor(low + 1, level) - first)
         out.append(mean * first)
     return out
+
+
+def time_quantiles(mean: float, variance: float, levels: Sequence[float]) -> list[float]:
+    """Return quantiles of a response time of which only the average and the variance are known.
+
+    It is a gamma time while the variation is that of an exponential one or less. Times that
+    vary more come from uneven work on a shared CPU. Against :class:`~stackweight.timeline.
+    sharing.Shared` a gamma time is then too low in the middle and too high at the top, and a
+    lognormal one the other way round; a third of the way between them both fit.
+    """
+    found = gamma_quantiles(mean, variance, levels)
+    uneven = variance / (mean * mean) - 1 if mean > 0 else 0.0
+    if uneven <= 0:
+        return found
+    share = min(uneven, 1.0) / 3
+    width = math.log(2 + uneven)
+    return [
+        gamma ** (1 - share)
+        * (mean * math.exp(_normal_quantile(level) * math.sqrt(width) - width / 2)) ** share
+        for gamma, level in zip(found, levels, strict=True)
+    ]
+
+
+@lru_cache(maxsize=64)
+def _normal_quantile(level: float) -> float:
+    return NormalDist().inv_cdf(level)
 
 
 def gamma_quantile(mean: float, variance: float, level: float) -> float:

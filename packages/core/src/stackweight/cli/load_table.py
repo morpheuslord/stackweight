@@ -11,6 +11,7 @@ from stackweight.load.engine import LoadResult
 from stackweight.scenario.evaluator import Evaluation
 from stackweight.timeline.findings import clock, span
 from stackweight.timeline.result import CostSeries, Finding, Fix, Timeline
+from stackweight.timeline.steady import ActionLatency
 
 __all__ = ["render_load", "timeline_lines"]
 
@@ -25,10 +26,20 @@ def _ms(value: float | None) -> str:
     return f"{value:.1f}" if value < 100 else f"{value:,.0f}"
 
 
+def _range(entry: ActionLatency) -> str:
+    if entry.p95_low_ms is None or entry.p95_high_ms is None:
+        return ""
+    return f"{_ms(entry.p95_low_ms)} to {_ms(entry.p95_high_ms)}"
+
+
 def _latency(load: LoadResult) -> list[str]:
     if not load.latency:
         return ["Response time: no action is under load"]
-    rows = [("ACTION", "LOAD", "PER S", "IDLE", "MEAN", "P50", "P95", "P99")]
+    unsure = any(not entry.certain for entry in load.latency)
+    more = ("P95 RANGE",) if unsure else ()
+    rows: list[tuple[str, ...]] = [
+        ("ACTION", "LOAD", "PER S", "IDLE", "MEAN", "P50", "P95", "P99", *more)
+    ]
     rows.extend(
         (
             entry.action,
@@ -39,11 +50,17 @@ def _latency(load: LoadResult) -> list[str]:
             _ms(entry.p50_ms),
             _ms(entry.p95_ms),
             _ms(entry.p99_ms),
+            *((_range(entry),) if unsure else ()),
         )
         for entry in load.latency
         if entry.idle_ms > 0.001
     )
-    lines = ["Response time in ms, steady load:", *columns(rows, frozenset(range(2, 8)))]
+    lines = ["Response time in ms, steady load:", *columns(rows, frozenset(range(2, 9)))]
+    if unsure:
+        lines += [
+            "Range: over 85% busy, chance decides. 8 of 10 measurements of ten minutes",
+            "should be in it.",
+        ]
     for entry in load.latency:
         if entry.limited_by:
             where = ", ".join(entry.limited_by)

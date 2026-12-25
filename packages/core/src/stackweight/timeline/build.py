@@ -119,6 +119,7 @@ class _Builder(Limits):
         previous = -1
         seen: set[int] = set()
         for n, step in enumerate(plan.steps):
+            begun = len(action.legs)
             at_handler = step.target == plan.at
             if step.do == "compute" and at_handler:
                 self._cpu_leg(
@@ -164,6 +165,9 @@ class _Builder(Limits):
                             share=step.share,
                         )
                     )
+            if n < len(doc_steps) and doc_steps[n].on_miss:
+                for leg in action.legs[begun:]:
+                    leg.on_miss = leg.share < 1
             if n and n < len(doc_steps) and doc_steps[n].alongside and previous >= first:
                 action.legs[main].beside = previous
             previous = main
