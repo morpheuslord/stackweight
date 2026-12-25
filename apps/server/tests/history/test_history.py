@@ -181,3 +181,16 @@ async def test_the_number_of_queries_does_not_grow_with_the_history(repo: Repo) 
     await grow(3)
     assert {p: await count(p) for p in paths} == before
     assert queued(repo.app) == []
+
+
+async def test_a_discount_is_an_event(repo: Repo) -> None:
+    await repo.commit(code(server()))
+    path = f"/api/v1/projects/{repo.project.id}"
+    await repo.send("PATCH", path, {"settings": {"retain_uploads": True}}, repo.world.maintainer)
+    assert queued(repo.app) == []  # changes no estimate
+    changed = {"settings": {"discounts": {"aws": "50"}}}
+    await repo.send("PATCH", path, changed, repo.world.maintainer)
+    await run_jobs(repo.app)
+    row = (await repo.get("history"))["rows"][0]
+    assert (row["kind"], row["title"]) == ("settings", "Project settings changed")
+    assert Decimal(row["delta_usd"]) == Decimal("-3.65")

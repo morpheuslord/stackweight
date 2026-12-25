@@ -319,3 +319,13 @@ async def test_restore_makes_a_new_scan(repo: Repo) -> None:
     newest = await repo.send("POST", "restores", {"scan": "main"})
     assert (newest.status_code, newest.json()["code"]) == (409, "already_newest")
     assert "scan.restored" in await _actions(repo)
+
+
+async def test_scans_a_key_makes_without_a_push_count_too(repo: Repo) -> None:
+    await repo.commit(code(server()))
+    await repo.commit(code(server(size="t3.small")))
+    services(repo.app).settings.agent_submissions_per_hour = 2
+    async with repo.agent() as http:
+        refused = await http.post(repo.url("restores"), json={"scan": "1"})
+    assert refused.status_code == 429
+    assert (await repo.send("POST", "restores", {"scan": "1"})).status_code == 202
