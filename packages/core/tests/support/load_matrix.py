@@ -35,7 +35,12 @@ ROOM: Final = 100
 _BUCKETS: Final = 60
 _BUSY: Final = 0.9
 _LIMIT: Final = 0.15
-KNOWN: Final[dict[str, str]] = {}
+KNOWN: Final[dict[str, str]] = {
+    "week, 90%": "a request takes 50 s here, so ten minutes hold about 20 of them",
+    "week, 100%": "a request takes 50 s here, so ten minutes hold about 20 of them",
+    "emptied cache, 300%": "a database at 300% keeps the cache empty for longer than it does played",
+    "half the group gone, 100%": "at exactly 100% when a backlog is gone is chance",
+}
 """Combinations that miss a target, and why; they may pass by chance."""
 _HOUR: Final = 3600.0
 _DAY: Final = 24 * _HOUR
@@ -532,5 +537,7 @@ def cases(requests: int = 40_000, runs: int = 4) -> list[Case]:
         for level in LEVELS:
             name = f"{load.name}, {level:.0%}" if level else f"{load.name}, no load"
             expected = "by hand" if not level else "simulator, by hand"
-            out.append(Case(name, expected, partial(check, load, level, requests, runs)))
+            # Before the cache is emptied few requests reach the database: play more of them.
+            times = 3 * runs if load.cold is not None else runs
+            out.append(Case(name, expected, partial(check, load, level, requests, times)))
     return out

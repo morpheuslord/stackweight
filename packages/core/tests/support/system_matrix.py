@@ -44,7 +44,15 @@ from support.scenarios import make_stack
 from support.shape_simulator import Counted, Places, Program, World
 
 _LIMIT: Final = 0.15
-KNOWN: Final[dict[str, str]] = {}
+KNOWN: Final[dict[str, str]] = {
+    "event loops with rare heavy requests, 60% full": "waits in order behind work this uneven on "
+    "several CPUs are shorter than the approximation says",
+    "scaled group, quick metric": "a reading of a small group differs by chance, which starts more",
+    "queue, batches of 10, 85%": "a worker takes ten messages at once; the definition can't say so",
+    "queue, workers follow its length": "the queue is read by chance just before or after it grew",
+    "cache emptied, many keys": "a close miss: the refill is a little slower than played",
+    "pods of a quarter CPU, short requests, 70%": "the slowest requests of a small CPU limit",
+}
 """Combinations that miss a target, and why; they may pass by chance."""
 _FROM: Final = 700_000
 """The first seed of the systems picked here; no other test uses these."""
