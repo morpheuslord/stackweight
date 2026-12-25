@@ -432,7 +432,9 @@ def _ask(look: Look) -> tuple[bool, str | None]:
     say(f"  1  the next commit on {refs.head}, {after}")
     say("  2  a new scan, with a history of its own")
     while True:
-        answer = str(typer.prompt("", default="1", prompt_suffix="", show_default=True)).strip()
+        answer = str(
+            typer.prompt("[1]", default="1", show_default=False, prompt_suffix=" ")
+        ).strip()
         if answer == "1":
             return False, None
         if answer == "2":
@@ -607,6 +609,8 @@ def push_cmd(
         if saved.waiting == "later" and not offline:
             typer.echo(f"You are not signed in to {session.project.server}.", err=True)
         _after(look, saved, target, keep or (), as_json_)
+        if asked:
+            say(typer.style("Skip the question with --commit or --new-scan.", dim=True))
 
 
 def _check(session: Session, remote: Remote) -> None:

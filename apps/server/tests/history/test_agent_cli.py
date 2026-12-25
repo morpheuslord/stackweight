@@ -14,9 +14,9 @@ from pathlib import Path
 import pytest
 import uvicorn
 from click.testing import Result
-from server_support.actors import services
+from server_support.actors import client_for, services
 from server_support.history import BUSIER, LOAD, Repo, code, run_jobs, server
-from server_support.scans import agent_token
+from server_support.scans import agent_token, bearer
 from sqlalchemy import update
 from typer.testing import CliRunner
 
@@ -36,6 +36,12 @@ class Machine:
         path = self.folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
+
+    def run_in(self, *args: str) -> Result:
+        """Run a command that takes the folder as an argument and not with -C."""
+        out = CliRunner(env=self.env).invoke(cli, [*args[:2], str(self.folder), *args[2:]])
+        assert out.exit_code == 0, out.output
+        return out
 
     def run(self, *args: str, ok: bool | None = True, given: str | None = None) -> Result:
         out = CliRunner(env=self.env).invoke(cli, [*args, "-C", str(self.folder)], input=given)
@@ -61,6 +67,7 @@ class World:
         folder.mkdir(parents=True)
         env = {
             "STACKWEIGHT_AGENT_KEY": token or self.repo.token,
+            "STACKWEIGHT_AGENT_URL": self.url,
             "STACKWEIGHT_AGENT_CONFIG": str(self.tmp / name / "agent.toml"),
             "GIT_AUTHOR_NAME": name,
             "COLUMNS": "200",
@@ -321,20 +328,79 @@ async def test_four_deployments_in_four_frameworks_on_three_clouds(world: World)
     assert {d["name"]: d["kept_from"] for d in scans[0]["deployments"]}["photos"] == "#1"
 
 
+async def _personal(world: World, who: str = "editor") -> str:
+    """Sign in as somebody with a short code and return the key."""
+    app = world.repo.app
+    async with client_for(app) as machine:
+        codes = (await machine.post("/api/v1/auth/device", json={"client_name": "laptop"})).json()
+        async with client_for(app, getattr(world.repo.world, who)) as person:
+            body = {"user_code": codes["user_code"], "approve": True}
+            assert (await person.post("/api/v1/auth/device/decide", json=body)).status_code == 204
+        asked = {"device_code": codes["device_code"]}
+        answer = await machine.post("/api/v1/auth/device/token", json=asked)
+    return str(answer.json()["key"])
+
+
+async def test_a_history_made_alone_goes_to_a_new_project(world: World) -> None:
+    """Start with no server, then connect one: every scan goes there in order."""
+    ana = world.machine("ana", await _personal(world, "admin"))
+    (ana.folder / ".stackweight/project").unlink()
+    ana.write("infra/main.tf", code(server()))
+    ana.write(".stackweight/load", LOAD)
+    url = ana.env.pop("STACKWEIGHT_AGENT_URL")
+    assert "Next: stackweight scan" in (await world.do(ana.run_in, "init")).output
+    alone = await world.do(ana.run, "push", "-m", "One")
+    assert "Saved as #1 on main." in alone.output
+    ana.write("infra/main.tf", code(server(size="t3.small")))
+    await world.do(ana.run, "push", "-m", "Two")
+    ana.env["STACKWEIGHT_AGENT_URL"] = url
+    joined = await world.do(ana.run, "remote", url, "--project", "shop-two", "--allow-http")
+    assert "Send your 2 scans with stackweight push." in joined.output
+    sent = await world.do(ana.run, "push")
+    assert "Sent as #1 on main.\nSent as #2 on main." in sent.output
+    found = json.loads((await world.do(ana.run, "remote", "--json")).output)
+    async with bearer(world.repo.app, ana.env["STACKWEIGHT_AGENT_KEY"]) as http:
+        scans = (await http.get(f"/api/v1/projects/{found['project_id']}/scans")).json()
+    assert [s["message"] for s in scans] == ["Two", "One"]
+
+
+async def test_a_deployment_kept_in_another_repository(world: World) -> None:
+    """Cloned into a repository with only the feed in it, a push adds that and keeps the rest."""
+    ana, ben = world.machine("ana"), world.machine("feed-repo", await _personal(world))
+    ana.write("infra/main.tf", code(server()))
+    ana.write("photos/main.tf", code(server("worker")))
+    ana.write(".stackweight/load", LOAD)
+    await world.do(ana.run, "push", "-m", "Start")
+    (ben.folder / ".stackweight/project").unlink()
+    ben.write("deploy/main.tf", code(server("feed", "t3.small")))
+    slug = world.repo.project.slug
+    got = await world.do(ben.run_in, "clone", slug, "--server", world.url, "--allow-http")
+    assert "1 scan here." in got.output
+    assert "base and photos: the code isn't in this folder." in got.output
+    scan = await world.do(ben.run, "scan")
+    assert "in another folder" in scan.output
+    pushed = await world.do(ben.run, "push", "-m", "Add the feed")
+    assert "Sent as #2 on main." in pushed.output
+    scans = await world.repo.get("scans")
+    assert [d["name"] for d in scans[0]["deployments"]] == ["base", "photos", "deploy"]
+    assert Decimal(scans[0]["total_usd"]) == Decimal("7.3") * 2 + Decimal("14.6")
+    # And the first folder doesn't lose what the other one added.
+    await world.do(ana.run, "pull")
+    assert "deploy" in (await world.do(ana.run, "scan")).output
+
+
 async def test_when_the_server_is_away(world: World) -> None:
     ana = world.machine("ana")
     ana.write("infra/main.tf", code(server()))
     await world.do(ana.run, "push", "-m", "Start")
-    project = ana.folder / ".stackweight/project"
-    there = project.read_text()
-    project.write_text(there.replace(world.url, "http://127.0.0.1:9"))
+    ana.env["STACKWEIGHT_AGENT_URL"] = "http://127.0.0.1:9"
     ana.write("infra/main.tf", code(server(size="t3.small")))
     first = await world.do(ana.run, "push", "-m", "One")
     assert "The server can't be reached" in first.output
     ana.write("infra/main.tf", code(server(size="t3.medium")))
     await world.do(ana.run, "push", "-m", "Two")
     assert "2 scans to push." in (await world.do(ana.run, "status")).output
-    project.write_text(there)
+    ana.env["STACKWEIGHT_AGENT_URL"] = world.url
     sent = await world.do(ana.run, "push")
     assert "Sent as #2 on main.\nSent as #3 on main." in sent.output
     assert [s["message"] for s in await world.repo.get("scans")] == ["Two", "One", "Start"]

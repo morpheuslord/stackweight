@@ -15,8 +15,9 @@ from stackweight.cli.repo_common import connect, opened, short_step, with_enviro
 from stackweight.cli.signin import credentials_for, default_server
 from stackweight.history.plain import count_word, join
 from stackweight.repo.errors import EXIT_USAGE, BadProject, RefNotFound, RepoError
+from stackweight.repo.files_index import code_files
 from stackweight.repo.graph import line, title
-from stackweight.repo.project import Project, Repository, slug
+from stackweight.repo.project import FOLDER, Project, Repository, slug
 from stackweight.repo.remote import Remote, RemoteProject
 from stackweight.repo.store import Sending
 from stackweight.repo.sync import DEPTH, Fetched, Pulled, fetch, pull, take_settings
@@ -182,19 +183,14 @@ def clone_cmd(
 def _elsewhere(session: Session) -> None:
     """Note which deployments have their code in another folder, so a push keeps them."""
     tip = session.refs.tip
-    if tip is None:
-        return
-    parts = session.store.commit(tip).parts
-    root = session.repo.root
-    here = [p.name for p in parts if p.root not in ("", ".") and (root / p.root).exists()]
-    # A root called "." says nothing about which folder it was.
-    whole = len(parts) == 1 or any(p.root in ("", ".") for p in parts)
-    away = [p.name for p in parts if p.name not in here]
     project = session.repo.project()
-    project.elsewhere = [] if whole and not here and len(parts) == 1 else away
-    if len(project.elsewhere) != len(parts) or any(root.iterdir()):
-        session.repo.save_project(project)
-        session.project.elsewhere = project.elsewhere
+    files = [f for f in code_files(session.repo, project) if not f.startswith(FOLDER)]
+    if tip is None or not files:
+        return  # the code is still to come, so nothing can be said about it
+    root = session.repo.root
+    parts = session.store.commit(tip).parts
+    project.elsewhere = [p.name for p in parts if not (root / p.root).exists()]
+    session.repo.save_project(project)
 
 
 # -- fetch and pull ----------------------------------------------------------------------------
