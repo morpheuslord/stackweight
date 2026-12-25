@@ -202,8 +202,7 @@ stackweight parse web-arm.zip --out parsed.json --var location=westeurope
 wrote parsed.json: 12 resources, 0 unknowns, 0 warnings
 ```
 
-`stackweight evaluate` runs a [load definition](load.md) against the same directory or zip, and
-`stackweight access` shows who can reach what.
+`stackweight access web-arm` shows who can reach what.
 
 ### In the web app and with the agent
 
@@ -215,6 +214,114 @@ The agent takes the same options and sends only the result:
 
 ```sh
 stackweight agent scan web-arm --var-file prod.parameters.json --var location=westeurope
+```
+
+## Put a load on it
+
+A [load definition](../definitions.md) says what the users do and which resources do the work. Save
+this as `load.yaml`, next to the directory. `vm-web-*` in the
+[address](#addresses) stands for every machine of the copy loop:
+
+```yaml title="load.yaml"
+version: 1
+drivers:
+  users: {kind: count, value: 10000}
+  pages: {kind: rate, value: 50, per: users, every: day}
+  peak_factor: {kind: count, value: 3}
+
+actions:
+  view_page:
+    rate: "drivers.users * drivers.pages"
+    request:
+      at: "arm.azurerm_linux_virtual_machine.vm-web-*"
+      reply: 80KB
+      steps:
+        - {do: compute, time: 30ms}
+```
+
+`stackweight evaluate` works out the traffic, prices what it causes and compares it with what each
+resource can take:
+
+```sh
+stackweight evaluate web-arm --prices azure-fixture.jsonl.gz --var location=westeurope \
+  --definitions load.yaml
+```
+
+```text
+Scenario: baseline
+Total: 146.42 USD per month
+Range: 146.42 to 146.42 USD per month
+Coverage: 100% of resources (6 priced, 0 with assumptions, 8 free, 0 not priced, 0 excluded)
+
+Bottlenecks (2 of 2, by peak use):
+RANK  RESOURCE                                    DIMENSION     PEAK USE  SATURATION SCALE
+   1  arm.azurerm_linux_virtual_machine.vm-web-0  cpu_ms_per_s     13.0%             7.68x
+   2  arm.azurerm_linux_virtual_machine.vm-web-1  cpu_ms_per_s     13.0%             7.68x
+Saturation scale: the multiple of today's drivers at which peak use reaches 100%.
+
+Unserved demand: none
+Not assessable: 4 resource dimensions
+  2  no benchmark for azurerm_linux_virtual_machine on api_request_per_s
+  2  no benchmark for azurerm_linux_virtual_machine on network_bps
+
+Prices: azure azure-20261225T163702Z-fc6281458dfc
+```
+
+`stackweight load` adds the response times and plays a load over time. Here the traffic rises to 12
+times the average within five minutes and stays there for three hours:
+
+```sh
+stackweight load web-arm --prices azure-fixture.jsonl.gz --var location=westeurope \
+  --definitions load.yaml --profile spike:to=12,rise=5m,hold=3h
+```
+
+```text
+...
+Response time in ms, steady load:
+ACTION     LOAD     PER S  IDLE  MEAN   P50   P95  P99
+view_page  average  5.787  30.0  30.1  20.8  90.1  139
+view_page  peak     17.36  30.0  30.5  21.0  91.9  142
+
+Limits (2 of 2, the first to be full on top):
+RESOURCE                                    LIMIT  AVERAGE   PEAK  HOLDS UNTIL
+arm.azurerm_linux_virtual_machine.vm-web-0  CPU      21.7%  65.1%        4.61x
+arm.azurerm_linux_virtual_machine.vm-web-1  CPU      21.7%  65.1%        4.61x
+Holds until: the multiple of the average load at which it is full, with every
+instance its scaling may add.
+
+Profile: spike, 5.2 h in steps of 13 s, peak 12x the average at 00:35
+Requests: 814,240, 0 failed (0.0%)
+Breaks first: nothing breaks
+
+...
+Cost of this time: 1.04 USD, 0.00 USD more than at the usual load
+Without a profile: 146.42 USD per month
+...
+```
+
+The two commands count a burstable size differently. `evaluate` compares the load with both vCPUs of
+a `Standard_B2s`. The table of `load` compares it with the fifth of them that the size may use all
+day, so its figure is the higher one. A machine saves up credits while it does less, and they carry
+it through these three hours. [Evaluate load and bottlenecks](load.md#load-over-time) explains the
+rest of the output and the other profiles.
+
+The replies of 80 KB go out to the internet, which Azure charges for. The made-up price file has no
+price for that, so it is not in the total. With real prices it is, when you fetch the service
+`Bandwidth`. The table of `evaluate` does not list costs without a price; this does:
+
+```sh
+stackweight evaluate web-arm --prices azure-fixture.jsonl.gz --var location=westeurope \
+  --definitions load.yaml --format json |
+  jq -r '.estimate.line_items[] | select(.monthly_usd == null) | "\(.address): \(.reason)"'
+```
+
+A larger example is in the repository: a web tier in a scale set, a load balancer, PostgreSQL and
+storage, with a definition whose targets are types in place of addresses. The same file fits the
+ARM, [Bicep](bicep.md) and Terraform versions of the stack:
+
+```sh
+stackweight evaluate packages/core/tests/fixtures/stacks/arm/azure_web \
+  --prices azure-fixture.jsonl.gz --definitions packages/core/tests/fixtures/definitions/azure_web.yaml
 ```
 
 ## Give parameters their values
@@ -253,6 +360,41 @@ Prices: azure azure-20261225T080959Z-ad37781e376b
 region's name (`westeurope`) or its display name (`West Europe`). When it is not given and the
 rest of the template names a region, that region is used and marked as assumed; otherwise the
 region stays unknown and nothing in it is priced.
+
+To see what other values change, parse the template once with each and compare the results:
+
+```sh
+stackweight parse web-arm --out two.json --var location=westeurope
+stackweight parse web-arm --out three.json --var location=westeurope --var machines=3
+stackweight compare two.json three.json --prices azure-fixture.jsonl.gz --load load.yaml
+```
+
+```text
+$73 a month more ($146 to $220, 50%)
+The largest rise is vm-web-2 (+$48). The system now holds up to 23,040 users, up from 15,360.
+
+A MONTH  WHAT              WHY                                WHERE
+ +47.96  vm-web-2 added    Standard_B2s server in westeurope  azuredeploy.json:55
+ +21.60  vm-web-2/0 added  Managed disk in westeurope         azuredeploy.json:55
+  +3.65  pip-web-2 added   Standard public ip in westeurope   azuredeploy.json:25
+ +73.21  together
+
+Load, baseline:
+  Holds 23,040 users, 15,360 before.
+  Would break first: vm-web-0, CPU, 43% full with 10,000 users at the peak.
+  vm-web-2 added: helps. vm-web-0, CPU, 65% to 43%
+
+STATUS  RESOURCE                                                     BEFORE  AFTER
+added   arm.azurerm_linux_virtual_machine.vm-web-2                        -    $48
+added   arm.azurerm_managed_disk.vm-web-2/0                               -    $22
+added   arm.azurerm_public_ip.pip-web-2                                   -  $3.65
+added   arm.azurerm_network_interface.nic-web-2                           -     $0
+added   arm.azurerm_virtual_machine_data_disk_attachment.vm-web-2/0       -     $0
+
+With a part that has no price: vm-web-0, vm-web-1, vm-web-2
+```
+
+[Compare two versions](compare.md) explains the output and compares two versions of the files.
 
 A value that `allowedValues` does not list is not used, and the reason says so. A parameter that
 a parameter file takes from Key Vault stays a secret.
@@ -308,7 +450,14 @@ arguments are the same, so names still match, and it is shown as `{uniqueString}
 
 ## Warnings
 
-A problem in one file never stops the scan; the rest is still read.
+A problem in one file never stops the scan. The rest is still read. `stackweight parse` counts them and
+writes them to its file; `estimate`, `evaluate` and `load` do not show them. Read them with:
+
+```sh
+jq -r '.warnings[] | "\(.code): \(.message)"' parsed.json
+```
+
+In the web app they are on the scan's Unknowns list.
 
 | Code | Meaning |
 |---|---|
@@ -330,7 +479,7 @@ one loop (Azure itself stops at 800).
 ```sh
 stackweight prices fetch azure --region westeurope \
   --service "Virtual Machines" --service Storage --service "Virtual Network" \
-  --out azure.jsonl.gz
+  --service Bandwidth --out azure.jsonl.gz
 stackweight estimate web-arm --prices azure.jsonl.gz --var location=westeurope
 ```
 

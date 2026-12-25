@@ -113,7 +113,8 @@ Give both, and the stack can be priced. Fetch the list prices of the region once
 ```console
 $ stackweight prices fetch aws --region eu-west-1 \
     --service AmazonEC2 --service AmazonRDS --service AWSELB --service AmazonVPC \
-    --service AWSSecretsManager --out aws.jsonl.gz
+    --service AWSDataTransfer --service AWSSecretsManager --out aws.jsonl.gz
+wrote aws.jsonl.gz: 403636 aws price rows
 $ stackweight estimate shop --prices aws.jsonl.gz \
     --var AWS::Region=eu-west-1 --var ImageId=ami-0123456789abcdef0
 RESOURCE                                 COMPONENT                     CATEGORY        QUANTITY  MONTHLY USD
@@ -136,7 +137,7 @@ Range: 161.02 to 161.02 USD per month
 Coverage: 100% of resources (1 priced, 3 with assumptions, 12 free, 0 not priced, 0 excluded)
 Not priced:
   cloudformation.aws_lb.LoadBalancer (aws.lb_capacity_units): unknown_input: usage figure active_connections is not set ...
-Prices: aws aws-20261225T080544Z-f482b14662d6
+Prices: aws aws-20261225T163110Z-e2af6acbf855
 ```
 
 The template has a condition for production. Put the production values in a file next to the
@@ -173,11 +174,148 @@ Range: 469.96 to 469.96 USD per month
 Coverage: 100% of resources (1 priced, 3 with assumptions, 13 free, 0 not priced, 0 excluded)
 Not priced:
   cloudformation.aws_lb.LoadBalancer (aws.lb_capacity_units): unknown_input: usage figure active_connections is not set ...
-Prices: aws aws-20261225T080544Z-f482b14662d6
+Prices: aws aws-20261225T163110Z-e2af6acbf855
 ```
 
 These are the AWS list prices of 25 December 2026. Yours will differ when AWS changes them.
-Load definitions work as with any stack: see [Evaluate load and bottlenecks](load.md).
+The load balancer's capacity units have no price yet, because they depend on the traffic.
+
+## Put a load on it
+
+A [load definition](../definitions.md) says what the users do and which resources do the work.
+Save this as `load.yaml`, next to the `shop` folder. The resources are named by their
+[addresses](#addresses), and `Server*` stands for both servers:
+
+```yaml title="load.yaml"
+version: 1
+drivers:
+  users: {kind: count, value: 20000}
+  pages: {kind: rate, value: 40, per: users, every: day}
+  peak_factor: {kind: count, value: 3}
+
+actions:
+  view_page:
+    rate: "drivers.users * drivers.pages"
+    request:
+      path: [cloudformation.aws_lb.LoadBalancer]
+      at: "cloudformation.aws_instance.Server*"
+      body: 1KB
+      reply: 60KB
+      steps:
+        - {do: compute, time: 25ms}
+        - {do: db_read, to: cloudformation.aws_db_instance.Database, times: 4, wait: 3ms}
+        - {do: compute, to: cloudformation.aws_db_instance.Database, time: 6ms}
+
+usage:
+  - target: cloudformation.aws_lb.LoadBalancer
+    figures: {active_connections: 300}
+```
+
+`stackweight evaluate` works out the traffic, prices what it causes and compares it with what
+each resource can take:
+
+```console
+$ stackweight evaluate shop --prices aws.jsonl.gz --var AWS::Region=eu-west-1 \
+    --definitions load.yaml
+Scenario: baseline
+Total: 596.48 USD per month
+Range: 555.82 to 664.24 USD per month
+Coverage: 100% of resources (1 priced, 3 with assumptions, 13 free, 0 not priced, 0 excluded)
+
+Bottlenecks (5 of 5, by peak use):
+RANK  RESOURCE                                 DIMENSION     PEAK USE  SATURATION SCALE
+   1  cloudformation.aws_instance.ServerA      cpu_ms_per_s     17.4%             5.76x
+   2  cloudformation.aws_instance.ServerB      cpu_ms_per_s     17.4%             5.76x
+   3  cloudformation.aws_db_instance.Database  cpu_ms_per_s      8.3%               12x
+   4  cloudformation.aws_instance.ServerA      network_bps       0.1%                 -
+   5  cloudformation.aws_instance.ServerB      network_bps       0.1%                 -
+Saturation scale: the multiple of today's drivers at which peak use reaches 100%.
+
+Unserved demand: none
+Not assessable: 5 resource dimensions
+  2  no benchmark for aws_instance on api_request_per_s
+  1  no benchmark for aws_db_instance on db_read_per_s
+  1  no benchmark for aws_lb on api_request_per_s
+  1  no benchmark for aws_lb on network_bps
+
+Prices: aws aws-20261225T163110Z-e2af6acbf855
+```
+
+The total went from 469.96 to 596.48 USD. Most of the difference is the 1,360 GB a month that the
+pages send to the internet. The two servers are full first, at 5.76 times today's users.
+
+`stackweight load` shows the response times, and what a rush of visitors does. Here the traffic
+rises to 20 times the average within two minutes and stays there for half an hour:
+
+```console
+$ stackweight load shop --prices aws.jsonl.gz --var AWS::Region=eu-west-1 \
+    --definitions load.yaml --profile spike:to=20,rise=2m,hold=30m
+...
+Profile: spike, 1.6 h in steps of 4 s, peak 20x the average at 00:32
+Requests: 407,500, 60,683 failed (14.9%)
+Breaks first: cloudformation.aws_instance.ServerA: CPU is over capacity from 00:32 for 31 min, needing 116% at the worst. Nothing adds instances.
+
+...
+What happens:
+  00:32  BREAKS  cloudformation.aws_instance.ServerA: CPU is over capacity from 00:32 for 31 min, needing 116% at the worst. Nothing adds instances.
+                 try: cloudformation.aws_instance.ServerA: run 2 instances instead of 1, 80.87 USD more per month: holds
+  00:32  BREAKS  view_page: up to 41% of requests fail from 00:32 for 33 min.
+
+What holds together, 161.73 USD more per month:
+  1. cloudformation.aws_instance.ServerA: run 2 instances instead of 1, 80.87 USD more per month
+  2. cloudformation.aws_instance.ServerB: run 2 instances instead of 1, 80.86 USD more per month
+
+Cost of this time: 3.29 USD, 1.97 USD more than at the usual load
+Without a profile: 596.48 USD per month
+...
+```
+
+The servers are too small for that, and nothing in the template adds more. The command played
+each `try` through the same spike and says whether it holds. How to read the rest of the output, and the
+other profiles, are in [Evaluate load and bottlenecks](load.md#load-over-time).
+
+The table of `evaluate` does not list costs that have no price. If you left a service out of the
+price file, see them with:
+
+```sh
+stackweight evaluate shop --prices aws.jsonl.gz --var AWS::Region=eu-west-1 \
+  --definitions load.yaml --format json |
+  jq -r '.estimate.line_items[] | select(.monthly_usd == null) | "\(.address): \(.reason)"'
+```
+
+## Compare two sets of parameters
+
+`stackweight compare` takes the same options for both sides. To compare environments, parse each
+with its own values, then compare the results:
+
+```console
+$ stackweight parse shop --out staging.json --var AWS::Region=eu-west-1 \
+    --var Environment=staging --var InstanceType=t3.medium
+wrote staging.json: 12 resources, 0 unknowns, 0 warnings
+$ stackweight parse shop --out production.json --var AWS::Region=eu-west-1
+wrote production.json: 12 resources, 0 unknowns, 0 warnings
+$ stackweight compare staging.json production.json --prices aws.jsonl.gz --load load.yaml
+$309 a month more ($288 to $596, 107%)
+The largest rise is Database (+$219).
+
+A MONTH  WHAT                  WHY                                                                 WHERE
++219.29  Database made bigger  instance_class: db.t4g.medium to db.m6g.large; multi_az: off to on  web.yaml:66
+ +44.82  ServerA made bigger   instance_type: t3.medium to m6i.large                               web.yaml:49
+ +44.82  ServerB made bigger   instance_type: t3.medium to m6i.large                               web.yaml:58
++308.93  together
+
+Load, baseline:
+  Still holds 115,200 users.
+  Would break first: ServerA, CPU, 17% full with 20,000 users at the peak.
+
+STATUS   RESOURCE                                 BEFORE  AFTER
+changed  cloudformation.aws_db_instance.Database     $65   $285
+changed  cloudformation.aws_instance.ServerA         $36    $81
+changed  cloudformation.aws_instance.ServerB         $36    $81
+```
+
+Two versions of a template are compared in the same way, as folders: see
+[Compare two versions](compare.md).
 
 ## Prepare an upload
 
@@ -286,7 +424,7 @@ never counted as 0.
 with `Globals` applied. This includes the implicit APIs, the role and the policies of each
 function, versions and aliases with provisioned concurrency, function URLs, dead-letter queues
 and failure destinations. Each event becomes the resource that sends it: an event source mapping
-for SQS, Kinesis, DynamoDB, MSK and MQ, a rule or schedule, a topic subscription, a log
+for SQS, Kinesis, DynamoDB, DocumentDB, Kafka and MQ, a rule or schedule, a topic subscription, a log
 subscription, or a notification on the bucket.
 
 The ids are the ones SAM gives, so `!Ref ServerlessRestApi` works. Run `sam build` only if you
@@ -323,7 +461,16 @@ change when a logical id does.
 | `exported by another stack as X, which is not in the upload` | Add the template that exports it |
 | `known after apply: ...` | Nothing: AWS decides the value while deploying. The link to the resource is kept |
 
-Problems with files are warnings. The rest of the stack is still read.
+Problems with files are warnings. The rest of the stack is still read. `stackweight parse` counts
+them and writes them to its file; `estimate`, `evaluate` and `load` do not show them. Read them when
+the count is not 0:
+
+```sh
+stackweight parse shop --out shop.json
+jq -r '.warnings[] | "\(.code): \(.message)"' shop.json
+```
+
+In the web app they are on the scan's Unknowns list.
 
 | Warning | Meaning |
 |---|---|

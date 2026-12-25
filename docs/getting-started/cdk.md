@@ -52,6 +52,7 @@ ones, run `stackweight prices fetch aws --region ap-south-1 --out aws.jsonl.gz` 
 $ stackweight prices import \
     packages/core/tests/fixtures/pricing/snapshots/aws_realistic.rows.jsonl \
     --out prices.jsonl.gz --source "fixture: made-up prices"
+wrote prices.jsonl.gz: 45 aws price rows
 $ stackweight estimate packages/core/tests/fixtures/stacks/cdk/aws_realistic --prices prices.jsonl.gz
 RESOURCE                                                      COMPONENT                     CATEGORY        QUANTITY  MONTHLY USD
 cdk.aws_db_instance.ShopData/Database                         instance_hours                fixed           730 hour       372.30
@@ -87,23 +88,146 @@ Prices: aws aws-20261225T081215Z-005fb3e524e1
 ```
 
 The rows of the other servers, the CDN, the logs, the bucket and the queues are left out here. What
-is not priced waits for the traffic. A load definition gives it, and the total becomes 2,652.83 USD
-per month:
+is not priced waits for the traffic, which the next step gives.
 
-```console
-$ stackweight evaluate packages/core/tests/fixtures/stacks/cdk/aws_realistic --prices prices.jsonl.gz \
-    --definitions packages/core/tests/fixtures/definitions/aws_realistic.yaml
+## Put a load on it
+
+A [load definition](../definitions.md) says what the users do and which resources do the work.
+Save this as `load.yaml`. It names the resources by the paths of their constructs, as under
+[Addresses](#addresses); `Server*` stands for the four API servers:
+
+```yaml title="load.yaml"
+version: 1
+drivers:
+  users: {kind: count, value: 50000}
+  pages: {kind: rate, value: 60, per: users, every: day}
+  peak_factor: {kind: count, value: 2.5}
+
+actions:
+  view_page:
+    rate: "drivers.users * drivers.pages"
+    request:
+      path: [cdk.aws_cloudfront_distribution.ShopApp/Cdn, cdk.aws_lb.ShopApp/Edge]
+      at: "cdk.aws_instance.ShopApp/Api/Server*"
+      reply: 25KB
+      steps:
+        - {do: cache_read, to: cdk.aws_elasticache_cluster.ShopData/Cache}
+        - {do: db_read, to: cdk.aws_db_instance.ShopData/Replica, times: 2, wait: 3ms}
+        - {do: compute, time: 20ms}
 ```
 
-The same shop written in Terraform, Ansible and CloudFormation gives the same figure. See
-[A realistic example](realistic-example.md).
+```console
+$ stackweight evaluate packages/core/tests/fixtures/stacks/cdk/aws_realistic \
+    --prices prices.jsonl.gz --definitions load.yaml
+Scenario: baseline
+Total: 1478.90 USD per month
+Range: 1374.48 to 1652.94 USD per month
+Coverage: 91% of resources (6 priced, 7 with assumptions, 36 free, 5 not priced, 0 excluded)
+Could save 143.20 USD per month: CloudFront Business flat-rate plan for cdk.aws_cloudfront_distribution.ShopApp/Cdn (200.00 instead of 343.20; not in the total)
+
+Bottlenecks (10 of 10, by peak use):
+RANK  RESOURCE                                     DIMENSION          PEAK USE  SATURATION SCALE
+   1  cdk.aws_instance.ShopApp/Api/Server0         cpu_ms_per_s          21.7%             4.61x
+   2  cdk.aws_instance.ShopApp/Api/Server1         cpu_ms_per_s          21.7%             4.61x
+   3  cdk.aws_instance.ShopApp/Api/Server2         cpu_ms_per_s          21.7%             4.61x
+   4  cdk.aws_instance.ShopApp/Api/Server3         cpu_ms_per_s          21.7%             4.61x
+   5  cdk.aws_cloudfront_distribution.ShopApp/Cdn  api_request_per_s      0.0%                 -
+...
+Saturation scale: the multiple of today's drivers at which peak use reaches 100%.
+
+Unserved demand: none
+Not assessable: 8 resource dimensions
+  4  no benchmark for aws_instance on api_request_per_s
+  1  no benchmark for aws_db_instance on db_read_per_s
+  1  no benchmark for aws_elasticache_cluster on cache_read_per_s
+  1  no benchmark for aws_lb on api_request_per_s
+  1  no benchmark for aws_lb on network_bps
+
+Prices: aws aws-20261225T163315Z-005fb3e524e1
+```
+
+The servers' CPU is full first, at 4.61 times today's users. `stackweight load` shows the response
+times and plays a rush through the stack, here 15 times the average for 20 minutes:
+
+```console
+$ stackweight load packages/core/tests/fixtures/stacks/cdk/aws_realistic \
+    --prices prices.jsonl.gz --definitions load.yaml --profile spike:to=15,rise=2m,hold=20m
+...
+Profile: spike, 87 min in steps of 4 s, peak 15x the average at 00:32
+Requests: 866,670, 185,580 failed (21.4%)
+Breaks first: cdk.aws_instance.ShopApp/Api/Server0: CPU is over capacity from 00:31 for 22 min, needing 130% at the worst. Nothing adds instances.
+
+...
+What happens:
+  00:31  BREAKS  cdk.aws_instance.ShopApp/Api/Server0: CPU is over capacity from 00:31 for 22 min, needing 130% at the worst. Nothing adds instances.
+                 try: cdk.aws_instance.ShopApp/Api/Server0: run 2 instances instead of 1, 75.86 USD more per month: holds
+  00:32  BREAKS  view_page: up to 52% of requests fail from 00:32 for 24 min.
+
+What holds together, 303.44 USD more per month:
+  1. cdk.aws_instance.ShopApp/Api/Server0: run 2 instances instead of 1, 75.86 USD more per month
+  2. cdk.aws_instance.ShopApp/Api/Server1: run 2 instances instead of 1, 75.86 USD more per month
+  3. cdk.aws_instance.ShopApp/Api/Server2: run 2 instances instead of 1, 75.86 USD more per month
+  4. cdk.aws_instance.ShopApp/Api/Server3: run 2 instances instead of 1, 75.86 USD more per month
+
+Cost of this time: 5.55 USD, 2.61 USD more than at the usual load
+Without a profile: 1478.90 USD per month
+...
+```
+
+[Evaluate load and bottlenecks](load.md#load-over-time) explains the output and the other
+profiles.
+
+This small definition has only page views. The repository also holds a full one, with logins, orders,
+uploads and the queue. Its targets are types and tags in place of addresses, so the same file fits the
+shop in Terraform, Ansible, CloudFormation and the CDK, and gives 2,652.83 USD a month for each. See
+[A realistic example](realistic-example.md):
+
+```sh
+stackweight evaluate packages/core/tests/fixtures/stacks/cdk/aws_realistic --prices prices.jsonl.gz \
+  --definitions packages/core/tests/fixtures/definitions/aws_realistic.yaml
+```
+
+## See what a change does
+
+Keep the last result, change the code, write the new one and compare the two. Here the four API
+servers become `c6i.large`:
+
+```console
+$ cp -r cdk.out cdk.before
+$ npx cdk synth
+$ stackweight compare cdk.before cdk.out --prices prices.jsonl.gz --load load.yaml
+$44 a month less ($1,479 to $1,435, 3%)
+The largest saving is ShopApp/Api/Server3 (-$11).
+
+A MONTH  WHAT                              WHY                                    WHERE
+ -10.95  ShopApp/Api/Server3 made smaller  instance_type: m6i.large to c6i.large  ShopApp.template.json:117
+ -10.95  ShopApp/Api/Server2 made smaller  instance_type: m6i.large to c6i.large  ShopApp.template.json:79
+ -10.95  ShopApp/Api/Server1 made smaller  instance_type: m6i.large to c6i.large  ShopApp.template.json:41
+ -10.95  ShopApp/Api/Server0 made smaller  instance_type: m6i.large to c6i.large  ShopApp.template.json:3
+ -43.80  together
+
+Load, baseline:
+  Still holds 230,400 users.
+  Would break first: ShopApp/Api/Server0, CPU, 22% full with 50,000 users at the peak.
+
+STATUS   RESOURCE                              BEFORE  AFTER
+changed  cdk.aws_instance.ShopApp/Api/Server0     $76    $65
+changed  cdk.aws_instance.ShopApp/Api/Server1     $76    $65
+changed  cdk.aws_instance.ShopApp/Api/Server2     $76    $65
+changed  cdk.aws_instance.ShopApp/Api/Server3     $76    $65
+
+With a part that has no price: ShopApp/Api/Logs, ShopApp/Worker/Logs, ShopApp/Edge, ShopData/Uploads, ShopData/Jobs, ShopData/JobsDeadLetters
+```
+
+`cdk.before` is not read as part of the app; delete it when you no longer need it. More is in
+[Compare two versions](compare.md).
 
 ## What is read
 
 | Part of `cdk.out` | What Stackweight does |
 |---|---|
 | `manifest.json` | Gives the stacks, their names, parameters, account and region |
-| Stages (`assembly-Prod` and so on) | Every stage is read, however deep. `Beta` and `Prod` are counted together, as both are deployed. To see one alone, upload only its folder |
+| Stages (`assembly-Prod` and so on) | Every stage is read, however deep. `Beta` and `Prod` are counted together, as both are deployed. To see one alone, see [Stages](#stages) |
 | Stack templates | Read as [CloudFormation](cloudformation.md), with the same functions, mappings and limits |
 | Nested stacks | Found through the asset files and read with their parameters |
 | References between stacks | An export and the import of it are linked, so the diagram shows one graph |
@@ -112,6 +236,23 @@ The same shop written in Terraform, Ansible and CloudFormation gives the same fi
 The app's own code, `node_modules` and the templates that `cdk.out` does not name are ignored. Two
 apps in one upload are both read. A CDK app may be in the same upload as any other
 format.
+
+### Stages
+
+Each stage has a folder of its own in `cdk.out`. Name it to read that stage alone, or upload only
+that folder:
+
+```sh
+stackweight estimate cdk.out/assembly-Prod --prices aws.jsonl.gz
+```
+
+When one stage is there for testing, count it apart. It stays out of the total and gets its own
+(see [Live, or a copy](deployments.md#live-or-a-copy)):
+
+```sh
+stackweight estimate cdk.out/assembly-Prod --with beta=cdk.out/assembly-Beta --copy beta \
+  --prices aws.jsonl.gz
+```
 
 ## Region and account
 
@@ -143,13 +284,21 @@ The `Resource` that the CDK puts at the end of its own paths is left out. The pa
 metadata that `cdk synth` writes by default. With `--no-path-metadata`, the logical id is used
 instead.
 
+To list every address of your app:
+
+```sh
+stackweight parse . --out app.json
+jq -r '.resources[].address' app.json
+```
+
 An L2 construct often makes more than you wrote: roles, log retention functions, custom resource
 handlers. They are in the diagram and priced, since they are deployed.
 
 ## What stays unknown, and what to do
 
 Everything on the [CloudFormation page](cloudformation.md#what-stays-unknown-and-what-to-do)
-applies. These warnings are only for the CDK:
+applies, also how to read the warnings. The most important is `cdk_not_synthesised`: without `cdk.out`
+the estimate is empty, with a total of 0.00 USD. These warnings are only for the CDK:
 
 | Warning | Meaning |
 |---|---|
