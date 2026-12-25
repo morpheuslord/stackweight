@@ -1,45 +1,183 @@
-# Web app
+# Use the web app
 
-The web app in `apps/web` talks to the Stackweight server on its own origin. Every screen
-uses the server's data except the instance user list, which the server does not serve yet.
-Mock mode runs every screen on a sample stack (a dating app on AWS) without a server and
-labels it "Mock data".
+The web app shows a stack as a diagram with its load and its monthly cost, lets you try changes
+before you make them, and keeps every scan you send. This page starts with a first project, then
+explains every screen: what it is for, how to get there and what to do on it. Running the app
+from its source, and how it is built, comes at the end.
 
-## Screens
+You need a running server: [Run Stackweight with Docker Compose](../deploy/homelab.md) sets one up
+and creates the first administrator. To look around without a server, use [mock mode](#mock-mode).
 
-Captured in mock mode at 1440 by 900 with `pnpm screenshots` (see
-[Refreshing the screenshots](#refreshing-the-screenshots)).
+## Your first project
+
+1. Open the address of your site and sign in. The administrator the server was set up with is
+   asked to **Create an organisation** first: give it a name; the slug, the short name in
+   addresses, fills itself in. Everybody else joins with an invitation link.
+2. Choose **New project**, give it a name and choose **Create project**.
+3. On the project's page, under **Upload a stack**, choose a zip of your infrastructure code, up
+   to 200 MiB. Nothing in it is run. The page shows how far the scan is: uploaded, extracted,
+   parsing, building graph, evaluating.
+4. Choose **Open scan 1**. The diagram shows what the scan read, and the bar above it the monthly
+   price. Parts that cost by use, such as requests or stored data, have no price yet, so the total
+   says it is partial.
+5. Say what your users do: choose **Edit definitions** at the foot of the left column, or
+   **Load**, then **Describe your load**. Replace the example with your own and choose **Save as
+   v1**. [Load definitions](../definitions.md) explains the file. The project is estimated again by
+   itself, now with load, bottlenecks and what use costs.
+6. Go back to the scan and move the drivers on the left. The diagram, the price and the first
+   bottleneck follow.
+
+If every price reads "Unknown", the server has no prices yet. An administrator sees why under
+[Prices](#prices).
+
+## Every screen
+
+| Screen | Where it is | What it is for |
+| --- | --- | --- |
+| [Projects](#projects) | `/{org}/projects`, or the logo | All projects with their price, coverage and first bottleneck. |
+| [Overview](#the-overview-of-a-project) | `/{org}/p/{project}` | One project at a glance, an upload box and the agent's commands. |
+| [Deployments](history.md#deployments) | `/{org}/p/{project}/deployments` | The parts of the system, their order, copies, and what two of them share. |
+| [Request flow](history.md#request-flow) | `/{org}/p/{project}/load`, the **Load** tab | What one action of a user sets off. |
+| [Load versions](history.md#load-versions) | `/{org}/p/{project}/load/versions` | Every version of the load definition, and what it did to the price. |
+| [Load definition](#the-load-definition) | `/{org}/p/{project}/definitions` | The editor for what your users do. |
+| [History](history.md#the-history) | `/{org}/p/{project}/scans` | Every scan, what it changed and what that cost. |
+| [Compare](history.md#what-changed) | `/{org}/p/{project}/compare` | What changed between two scans, branches or tags. |
+| [Branches](history.md#branches) | `/{org}/p/{project}/branches` | Try something beside `main`, then merge it. |
+| [One resource](history.md#one-resource-through-all-scans) | `/{org}/p/{project}/resource?address=` | The price and settings of one resource in every scan. |
+| [Scan workspace](#the-scan-workspace) | `/{org}/p/{project}/scans/{scan}` | The diagram, drivers, inspector, scenarios and charts of one scan. |
+| [Files of a scan](#managing-scans) | `/{org}/p/{project}/scans/{scan}/files` | Edit the code of an upload and save it as a new scan. |
+| [Agent](agent.md) | `/{org}/p/{project}/agent` | The commands for the terminal, what is sent and the ways to sign in. |
+| [Benchmarks](#benchmarks) | `/{org}/p/{project}/benchmarks` | The capacity figures, and your own test results. |
+| [Coverage](#coverage) | `/{org}/p/{project}/coverage` | What has no price and why, and fields to fill the gaps. |
+| [Access](#access-and-agent-keys) | `/{org}/p/{project}/access` | Who can use the project, and its agent keys. |
+| [Project settings](#project-settings) | `/{org}/p/{project}/settings` | Regions, discounts, commitments, credits, uploads. |
+| [Organisation](#the-organisation) | `/{org}/members`, `teams`, `invitations`, `audit`, `settings` | People, teams, invitations, the audit log and the rules. |
+| [Account](#your-account) | `/account` | Password, two-step sign-in, connected terminals. |
+| [Connect a terminal](history.md#let-a-terminal-in) | `/activate` | Let a machine in with a short code. |
+| [Instance administration](#instance-administration) | `/admin` | Prices, users, organisations, mail, AI and the instance's audit log. |
+
+The bar at the top is the same everywhere. It has the organisation (its menu switches to another
+one), the project, the search box, the light and dark theme, and your account menu. **Search or run
+a command**, or Ctrl+K (Cmd+K on a Mac), jumps to any screen, and in a scan to any resource.
+Ctrl+Shift+L switches the theme.
+
+Buttons you may not use are not shown, and a settings page you may only read has its fields
+greyed out. [Access control](../rbac.md) lists what each role can do.
+
+The pictures on this page come from the app's sample project, so they say "Mock data".
+
+## Projects
+
+![The projects of an organisation with their price, coverage and first bottleneck.](../assets/screenshots/projects-light.png)
+
+Everything in the organisation you have access to. The figures at the top add up all projects.
+Each row is a project's baseline at its latest scan: the monthly price with its range, how much of
+it is priced, and the resource that fills up first. **At risk** keeps the projects with something
+over 90%, **Mine** the ones you were given access to, and the list can be sorted by price,
+coverage, latest scan or name. A project without a scan says so.
+
+**New project** is there for owners and admins, and for members when the organisation allows it.
+**Upload a stack** opens a project at its upload box.
+
+## The overview of a project
+
+![A project's page: price, hidden costs, coverage and first bottleneck, with its latest scans.](../assets/screenshots/project-home-light.png)
+
+- **Monthly estimate** with its range. When parts have no price it says how many, and **See why**
+  opens the coverage page.
+- **Hidden costs**: charges the code does not name, such as NAT gateway processing, traffic between
+  zones, public addresses and log ingestion.
+- **Coverage**: how much is priced, and how many items to review.
+- **First bottleneck**: what fills up first at peak, and how full it is.
+- **Latest scans**, with **Compare** and **See the history**.
+- **Upload a stack** scans a zip onto `main`. To write a message or pick a branch, use
+  [New scan](history.md#new-scan) on the history instead.
+- **Agent** has the commands that scan from your machine, and the last time an agent called.
+
+## The scan workspace
 
 ![The scan workspace with the Load lens: drivers, the diagram and the inspector.](../assets/screenshots/workspace-load-light.png)
 
-The scan workspace. Drivers on the left set the business activity; the diagram draws the
-stack as nested frames with a capacity meter on each resource; the inspector shows the
-selected resource's settings, load at peak and the derivation of each figure.
+One scan, with everything known about it. Open it from the overview (**Open scan 3**), or in the
+history from the scan's `...` menu (**Open the diagram**).
 
-![The same workspace in the dark theme with the inspector open on db primary.](../assets/screenshots/inspector-dark.png)
+| Part | What it does |
+| --- | --- |
+| Bar at the top | The scenario, the view (load, cost and so on), the monthly price with its range, coverage, the first bottleneck, and **Compare**, **Save as scenario** and the exports. |
+| **Drivers**, left | What your business does: users, actions per user, the peak. Move a slider and everything follows. |
+| Middle | The stack, drawn in one of [six ways](#six-ways-to-draw-the-stack). |
+| Inspector, right | The [selected resource](#the-inspector), or the whole stack in plain sentences. |
+| Status bar, foot | How many resources there are, how many are free or have no price, the version of the load definition, and **Charts**. |
 
-The dark theme, with a resource found through the search box and opened in the inspector.
+Pick a resource by clicking it, or type its name into **Jump to a resource** (press `/` to get
+there) and press Enter. The arrow keys move from one resource to the next, Enter goes to the
+inspector and Escape clears the selection. Groups fold with the button on their frame, and all
+zones at once with the button beside the zoom. Free resources are folded into chips such as
+`+ 5 free`; click one to open it.
+
+### What if: change something and see
+
+Nothing you change here touches the scan or your infrastructure. Your edits make a draft of the
+scenario you have open:
+
+- **Move a driver**, or type its value. Rates are per user per day, or whatever the definition says;
+  the line under it is the total per second.
+- **peak_factor** is how many times the average the busiest moment is. It moves utilisation and
+  bottlenecks, not the price. **Time profile** spreads the load over the day: flat, an evening peak
+  or business hours.
+- **Another size**: select a resource, open **Attributes** and pick another class, such as another
+  instance type.
+- **Without it**: switch **Included** off in the inspector to see the stack without that resource.
+- **Fill a gap**: open the coverage figure in the bar and enter a value that is missing.
+
+**Discard changes** goes back. **Save as scenario** keeps the draft beside the baseline, for
+everybody in the project. It is called "Copy of" and the name of the scenario it came from; the name
+can't be changed in the app. In a saved scenario **Save changes** writes your edits into it, and the bin
+deletes it. The baseline itself is never changed. If somebody else saved the same scenario
+meanwhile, you choose whose version stays. Viewers can try everything but not save.
+
+**Compare** puts another scenario beside the open one: each resource shows what it costs more or
+less, and the [Waterfall](#charts) chart steps from one total to the other. The `...` button at the
+end of the bar exports the line items as CSV or the scenario as JSON.
+
+### Lenses
+
+A lens is what the drawing shows. Pick one with the buttons in the bar or the keys 1 to 5.
 
 ![The Cost lens: each resource shows its monthly cost, and billable paths between zones are dashed.](../assets/screenshots/workspace-cost-light.png)
 
-The Cost lens. Lenses switch with the buttons above the diagram, and Combine overlays them.
+| Lens | What it shows |
+| --- | --- |
+| **Load** (1) | How full each resource on a traffic path is at peak. |
+| **Cost** (2) | What each resource costs a month, with billable paths between zones dashed. |
+| **Bottlenecks** (3) | What fills up first, in order. |
+| **Division** (4) | Which action loads which resource, drawn as flows. |
+| **Access** (5) | [Who can reach what](#who-can-reach-what). |
+
+**Combine** above the diagram lays several over each other.
+
+Under the Load lens a resource with a capacity figure shows its utilisation at peak with its band
+(under 60%, 60 to 90%, over 90%). One without a capacity figure shows its share of the stack's
+traffic instead, for example `15% · 1,500/s`: 15% of all the requests the stack's resources handle,
+1,500 per second at average load. A resource no traffic reaches says "no traffic".
+
+### Six ways to draw the stack
+
+The buttons next to the search box choose how the stack is drawn. The choice is remembered in the
+browser for each person.
+
+| View | What it draws |
+| --- | --- |
+| **Network** | Nested frames: provider, region, network, zone, subnet. |
+| **Flow** | Request flow only, without frames. |
+| **Load flow** | The traffic your load definition sends, from where it enters to where it ends. |
+| **Over time** | The load played hour by hour, and what gives in. |
+| **Requests** | One request, step by step. |
+| **Flat** | A table of the resources with their load and monthly cost. Click a heading to sort. |
 
 ![The Flow view: the same stack without frames, laid out by request flow.](../assets/screenshots/workspace-flow-light.png)
 
-Next to the search box, Network, Flow, Load flow, Over time, Requests and Flat pick how the stack
-is drawn: nested frames (provider, region, network, zone, subnet), request flow only with no
-frames, the traffic your load definition sends (below), the load played hour by hour (below), each
-request step by step (below), or a sortable table of the resources with their load and monthly cost. The choice is remembered in the browser for each person. The
-charts open from the status bar at the foot.
-
-Under the Load lens every resource on a traffic path shows how loaded it is. A resource with
-a capacity figure shows its utilisation at peak with its band (under 60%, 60 to 90%, over
-90%). One without a capacity figure shows its share of the stack's traffic instead, for
-example `15% · 1,500/s`: 15% of all the requests the stack's resources handle, 1,500 per
-second at average load. A resource no traffic reaches says "no traffic"; free resources stay
-folded into their chips.
-
-### Load flow
+#### Load flow
 
 ![The Load flow view: drivers on the left, the services the load definition names, and where the traffic ends.](../assets/screenshots/workspace-loadflow-light.png)
 
@@ -47,12 +185,12 @@ Load flow draws the traffic itself. Traffic enters on the left, moves through th
 your load definition names, and ends at storage or outside. Thicker lines carry more
 requests.
 
-- **Entries** (first column) are your drivers, one node each, with the events per second
+- **Where traffic enters** (first column) has your drivers, one node each, with the events per second
   their actions add up to and the actions they start. An action is drawn from the rate
   driver it reads (`page_views` per user), or from its count driver when it reads no rate.
 - **Processing** columns follow the relations in the load definition hop by hop (load
   balancer, API instances, cache, database, NAT gateway). Each node shows its utilisation at
-  peak with its band, or a share bar when it has no capacity figure, and its share of the
+  peak with its band, or "no cap." when it has no capacity figure, and its share of the
   stack's traffic with its rate (`25% of traffic · 2,500/s`).
 - **Where it ends** (last column) holds the outputs: storage, databases and anything outside
   the stack (the internet through a gateway, or a third-party service).
@@ -60,10 +198,10 @@ requests.
   visible. The busiest lines print their rate. A dashed line carries only bytes (logs, for
   example), with no counted request alongside.
 - The top three bottlenecks carry their rank; rank 1 is marked "most load".
-- Resources the definition sends no traffic to sit in "Not on a traffic path" under the
-  flow, managed ones first. Pick one to open it in the inspector.
+- Resources the definition sends no traffic to are listed under "Not on a traffic path", managed
+  ones first. Pick one to open it in the inspector.
 
-To follow one driver, pick it under **Trace** above the flow, hover its entry, or focus the
+To follow one driver, pick it under **Trace**, hover its entry, or focus the
 entry and press Enter. Only that driver's path stays drawn in full, with its own rate on
 each line; everything else recedes. Arrow keys move between entries and resources, Enter on
 a resource opens the inspector and Escape clears the trace and the selection. With reduced
@@ -73,7 +211,7 @@ Rates on the lines are averages; utilisation on the nodes is at peak (the peak f
 the key). With no load definition, or one that routes nothing to this stack, the view says
 so instead of drawing an empty canvas.
 
-### Over time
+#### Over time
 
 ![The load played hour by hour: what breaks, when, why and what helps.](../assets/screenshots/workspace-overtime-light.png)
 
@@ -82,13 +220,13 @@ ramp, a launch or steady), change its few numbers, and read what breaks first, w
 would help and what that time costs. Under it is how long each action takes at average load and at
 the peak. [Load over time](history.md#load-over-time) explains every part of it.
 
-### Requests
+#### Requests
 
 ![One request step by step: the way in, the work and the waiting on a time axis, the bytes, the cost and the rules.](../assets/screenshots/workspace-requests-light.png)
 
 Requests draws what happens inside one action, when the load definition gives it a
-[`request`](../definitions.md#requests). The list on the left holds every request with its
-monthly cost, its rate and its time. The drawing on the right shows the chosen one:
+[`request`](../definitions.md#requests). The list above the drawing (beside it on a wide screen)
+holds every request with its monthly cost, its rate and its time. The drawing shows the chosen one:
 
 - **The way in**: the client, each thing the request passes through (a CDN, a load
   balancer) and what handles it, with the bytes that arrive.
@@ -101,6 +239,7 @@ monthly cost, its rate and its time. The drawing on the right shows the chosen o
 
 A cost that leaves out something with no known price reads "at least", and a step with no
 known price reads "unknown". Pick a resource in the drawing to open it in the inspector.
+When no action has a request the view says so, and what to add.
 
 ### Who can reach what
 
@@ -125,34 +264,48 @@ client through every platform to the last service. See
 
 ### The inspector
 
+![The same workspace in the dark theme with the inspector open on db primary.](../assets/screenshots/inspector-dark.png)
+
+The column on the right explains what you are looking at in plain sentences. With a resource
+selected, **Selected resource** and **Whole stack** at its top switch between the two, and
+picking another resource shows that resource again. Every resource it names is a button that
+selects that resource.
+
+A selected resource opens with a few sentences on what and where it is, how busy it gets at
+peak, whether it is a bottleneck and what it costs. Under them are five tabs:
+
+| Tab | What it shows |
+| --- | --- |
+| **Load** | The load at peak for each limit (CPU, connections, requests and so on) against its capacity, and the source of that figure. For the first bottleneck, and anything over 90%, it suggests a bigger class with its load and price difference, or says that none is needed. |
+| **Cost** | Each line of its price. **Price used** under a line has the SKU, the price per unit, the snapshot and the day it was pulled. |
+| **Access** | Who can reach it, the rules that say so, and the steps of the load checked against them. |
+| **Attributes** | Each setting in words ("Instance class", "Multi AZ") and where its value came from: the code, a default, assumed, or unknown. The class can be changed here. The names as the code spells them are under **The raw values**. |
+| **Why** | How the load figure was worked out, from the drivers down to the capacity. |
+
 ![The inspector summing up the whole stack under the Load view.](../assets/screenshots/inspector-summary-light.png)
 
-The column on the right explains what you are looking at in plain sentences. With nothing
-selected it sums up the whole stack for the view picked above the diagram; with a resource
-selected, **Selected resource** and **Whole stack** at its top switch between the two, and
-picking another resource shows that resource again. With views combined, it shows one
-summary per view. Every resource it names is a button that selects that resource, and
-**The figures behind this** opens the raw numbers the sentences come from.
+With nothing selected, or with **Whole stack**, it sums up the stack for the lens you picked. With
+lenses combined it shows one summary for each. **The figures behind this** opens the raw numbers
+the sentences come from.
 
 - **Load**: how many requests a second enter the stack at peak and on average, where each
   driver's traffic comes in, the busiest resources with how close each is to its capacity
   ("getting close to its limit", "over its capacity"), and what carries traffic without a
   capacity figure, with the reason.
 - **Cost**: the monthly total and its range, the biggest costs with their share, the costs
-  that are easy to miss (NAT processing, cross-zone transfer, public addresses), and what has
-  no price and why. A total with unpriced parts reads "at least"; with nothing priced it
-  reads unknown, never $0.
+  that are easy to miss (NAT processing, cross-zone transfer, public addresses), what has
+  no price and why, cheaper ways to pay, and what the price assumes. A total with unpriced parts
+  reads "at least"; with nothing priced it reads unknown, never $0.
 - **Bottlenecks**: what runs out first, on which dimension, and at what multiple of today's
   load it fills up; what would help, including a bigger class with its load at peak and its
   price difference where one is known; and what runs out next.
 - **Division**: how cost and traffic split by region, network, subnet, kind of service
   (servers, databases, load balancers) and driver.
+- **Access**: what the internet can reach, and the steps of the load the stack's rules block.
 
-A selected resource opens with a few sentences on what and where it is, how busy it gets at
-peak, whether it is a bottleneck and what it costs. Its **Attributes** tab names each setting
-in words ("Instance class", "Multi AZ") with where the value came from; the names as the code
-spells them sit under **The raw values**. The text is worked out from the estimate in the
-browser, the same way every time.
+The text is worked out from the estimate in the browser, the same way every time. **Explain with
+AI**, below it, is optional and off until an administrator turns it on; see
+[Explain results with AI](ai-explanations.md).
 
 The diagram keeps every node in place when the estimate changes: moving a driver updates the
 meters, costs and the inspector without laying the stack out again, so the zoom, scroll and
@@ -160,8 +313,10 @@ selection stay where you left them.
 
 ### Charts
 
-The Charts switch at the right of the status bar opens a sheet of charts over the scenario
-as it is edited. Every chart has "Show table" with the same numbers, and a chart with nothing
+![The charts sheet: the division of load, capacity used at peak and the load sweep.](../assets/screenshots/charts-light.png)
+
+**Charts**, at the right of the status bar, opens a sheet of charts over the scenario
+as it is edited. Every chart has **Show table** with the same numbers, and a chart with nothing
 to draw says why in a sentence instead of drawing an empty frame.
 
 - **Overview** puts the division sankey, the capacity chart and the load sweep side by side.
@@ -186,32 +341,54 @@ to draw says why in a sentence instead of drawing an empty frame.
   A scale where nothing is priced leaves a gap in the cost line rather than reading $0.
   The sweep is computed when the charts are open; its first five points (both ends, the
   middle and the quarters) are drawn as soon as they arrive, and the rest fill in.
-- **Waterfall** steps from one scenario's total to another's when Compare is on: the ten
+- **Waterfall** steps from one scenario's total to another's when **Compare** is on: the ten
   largest changes each get a step, and the rest are summed in "Other changes".
+- **Time of day** is there when the load has a time profile. It shows the actions per second in
+  each hour.
 
-![Sign in, with a section drawing of load on a stack.](../assets/screenshots/sign-in-light.png)
+### Coverage
 
-![Instance administration: the price library with each provider's pull, coverage and search.](../assets/screenshots/admin-dark.png)
+![The coverage drawer: how much is priced, what is not and why.](../assets/screenshots/coverage-light.png)
 
-### Refreshing the screenshots
+Coverage is the share of the resources that is priced or known to be free. What is missing is never
+counted as $0: it is named and left out of the total. There are two ways to it. The **Coverage** tab
+of a project shows the latest scan's baseline. The coverage figure in the bar of the scan workspace
+opens the same list for the scenario you have open.
 
-```sh
-cd apps/web
-NEXT_PUBLIC_STACKWEIGHT_MOCK=1 pnpm build
-pnpm screenshots
-```
+- **Why some items have no price** gives each reason in a sentence with the resources it
+  concerns: a usage figure is missing, a variable has no value, the provider lists no price in that
+  region, or Stackweight does not price this kind of resource.
+- **Variables without a value**, **Usage not provided** and **Assumptions** have a field where a value
+  can be typed in, or say what to change in the stack. A folder whose name sounds like a test system
+  is pointed out here too, so that you can [mark it as a copy](history.md#test-and-staging-copies).
+- **If you apply** shows what your values do to the price before you save anything.
 
-`pnpm screenshots` starts `next start` in mock mode if nothing listens on port 3210, and
-writes every main screen in light and dark to `docs/assets/screenshots/`. Where no browser
-can be installed, run Playwright from its container image against a server on the host:
+**Apply fills** on the Coverage tab saves them as a new scenario; pick it in the scan to see its
+figures. In the workspace they go into your draft. The scan itself stays as it was read. A missing
+usage figure (requests, bytes stored) is better given in the
+[load definition](../definitions.md#usage-figures), where every later scan uses it too.
 
-```sh
-NEXT_PUBLIC_STACKWEIGHT_MOCK=1 pnpm start -p 3210 &
-root="$(git rev-parse --show-toplevel)"
-docker run --rm --network host --ipc host --user "$(id -u):$(id -g)" -e HOME=/tmp \
-  -v "$root:$root" -w "$root/apps/web" mcr.microsoft.com/playwright:v1.66.0-noble \
-  node node_modules/@playwright/test/cli.js test --project=screenshots
-```
+## The load definition
+
+![The definitions editor: the script on the left, the form on the right.](../assets/screenshots/definitions-light.png)
+
+The load definition says what your users do and which resource does the work. Without one a project
+has prices but no load. Choose **Load**, then **Edit the load** (or **Describe your load** the first
+time), or **Edit definitions** in a scan. Send a scan first: the editor checks your targets against
+the latest one.
+
+- **Script** is the file itself, in YAML. Mistakes are underlined and listed under it, and nothing can
+  be saved while there are errors. [Load definitions](../definitions.md) explains everything it can
+  hold.
+- **Drivers**, **Actions**, **Outside services** and **Relations** on the right are a form for the same
+  file. You can change values, rates, the sizes and times of a request, prices of outside services and
+  the target of a relation there, and add a driver. New actions and relations are written in the
+  script.
+- **Preview against** your latest scan shows, for one action, what each event causes and where it goes.
+- **Save as v2** makes the next version. The project's latest scan is estimated again with it.
+  Every version stays: see [Load versions](history.md#load-versions).
+
+To change only the numbers, use [Change the load](history.md#load-versions).
 
 ## The history of a project
 
@@ -225,18 +402,19 @@ one of these screens.
 
 Each scan has a number in its project (`Scan #14`) that never changes and is never reused,
 even after other scans are deleted. On the project's **History** page every row has a menu
-(the `...` button at its end), and the scan workspace has the same menu beside the scan's
-name in the header:
+(the `...` button at its end). Its last three choices are here; the others are in
+[What you can do with a scan](history.md#what-you-can-do-with-a-scan). The scan workspace has these
+three beside the scan's name at the top:
 
 - **Rename** gives the scan a display name, shown in the list and the workspace. An empty
   name goes back to `Scan #N`. Editors and maintainers can rename (`scan.update`).
 - **Edit files** opens the scan's source files: a file tree on the left and the same code
   editor as the definitions page, with HCL, YAML and INI highlighting. Change a file, add one
   (**New file**, with a path the parsers read, such as `envs/staging.tfvars`) or delete one,
-  then **Save as new scan**. The edited files become a new scan, for example `Scan #17`,
-  edited from `Scan #12`, that is parsed and estimated like an upload. The original scan is
-  not changed, so both results stay, and a click on the new scan's row shows what the edit
-  did. Files larger than 1 MiB
+  then **Save as new scan**, with a name if you like. The edited files become a new scan, for example
+  `Scan #17`, that is parsed and estimated like an upload and becomes the newest one of its branch.
+  The original scan is not changed. To see what the edit did, compare the two: tick both rows in the
+  history and choose **Compare them**. Files larger than 1 MiB
   or not UTF-8 text are listed and kept as they are. Reading and editing files needs
   `scan.create` (editors and maintainers), since files can hold values the results do not
   show.
@@ -248,15 +426,217 @@ name in the header:
 Every rename, revision and delete is written to the audit log (`scan.renamed`,
 `scan.revised`, `scan.deleted`).
 
-Files can be edited only while the server still has them. By default a project deletes an
-uploaded archive once it is parsed; turn on **Keep uploaded archives after parsing** in the
-project settings so that new uploads can be edited later. A scan sent by the agent never has files on the
-server, because the agent sends only the parsed result; its page says so and shows the
-command to scan again with the agent. Edited files go through the same limits as an upload:
-the upload size limit, the safe extractor (no paths outside the archive, no links, only the
-file types the parsers read) and the parser's sandbox. Nothing in them is run.
+Files can be edited only while the server still has them. By default a project deletes an uploaded
+archive once it is parsed; turn on **Keep uploaded archives after parsing** in the project settings so
+that new uploads can be edited later. A scan sent by the agent never has files on the server, because
+the agent sends only the parsed result; its page says so and shows the command to scan again with the
+agent. Edited files go through the same limits as an upload: the upload size limit, the safe extractor
+(no paths outside the archive, no links, only the file types the parsers read) and the parser's
+sandbox. Nothing in them is run.
 
-## Run it against a server
+## Benchmarks
+
+![The benchmark library with its sources and the import form.](../assets/screenshots/benchmarks-light.png)
+
+The benchmarks screen lists the capacity figures the load engine uses, each with its source
+document and retrieval date, and marks how the figure was obtained: vendor documented,
+measured in public, derived from a formula, or measured by this project. Filter by
+provider, dimension, method or text, and open a row for its notes, conditions and formula.
+
+A limit without a figure is never guessed: the inspector says "not assessable: no benchmark". That is
+when a test of your own helps. Editors and maintainers import theirs under **Import results**:
+
+1. Pick the tool.
+2. Say what was tested: the provider, the resource type (such as `aws_db_instance`), and an optional
+   attribute with its value (such as `instance_class` and `db.m6i.large`), and when.
+3. Paste the output or choose a file, and choose **Read output**. It shows the entries it found;
+   nothing is stored until you choose **Save**.
+
+The entries are then under **This project**, and the next estimate uses them.
+
+| Tool | Output to import | Dimensions |
+| --- | --- | --- |
+| pgbench | Standard output of a built-in script run | `db_write_per_s` and `db_read_per_s` (TPC-B, simple update), `db_read_per_s` (select only) |
+| sysbench | Standard output of an OLTP run | `db_read_per_s`, `db_write_per_s` |
+| k6 | Summary JSON (`--summary-export` or `handleSummary`) | `api_request_per_s` |
+| JMeter | Results file (`.jtl` as CSV) or Summary Report CSV | `api_request_per_s` |
+
+Saved entries replace library entries for the same configuration and dimension in this project.
+
+## Access and agent keys
+
+![Who can use a project, and its agent keys.](../assets/screenshots/access-and-agent-keys-light.png)
+
+The **Access** tab says who can use a project. Only maintainers can open it. Organisation owners and
+admins are maintainers of every project; everybody else needs a grant. For others the project does
+not exist: they get "not found".
+
+- **Add access**: choose a member or a team and a role. A viewer reads, an editor also sends scans
+  and changes the load, a maintainer also changes settings and access. Change a role in the list, or
+  **Remove** it. The people have to be [members](#the-organisation) first.
+- **New key** makes a key for the [agent](agent.md) in CI: a name, how long it works (30, 90, 180 or
+  365 days) and what it may do. **Send scans** is enough to push. **Read results** lets CI fail a build
+  over a limit, **Manage scans** renames and deletes, **Change the history** starts, merges and tags
+  branches. The key is shown once, so copy it then. It works on this project only.
+- **Revoke** ends a key at once. The list shows when each one was last used.
+- **Recent changes** lists the last changes to the project, with who made them.
+
+## Project settings
+
+The **Settings** tab of a project. Everybody who can see the project can read it; maintainers change it.
+A change is saved with **Save settings**, the latest scan is estimated again, and the history gets a row
+for it. It holds:
+
+- The name. The slug is part of every address and does not change.
+- A default region for each cloud, used when the stack does not say where a resource runs. Leave it
+  blank to keep such resources unpriced.
+- **Keep uploaded archives after parsing.** Off by default, so the server deletes each archive
+  once the stack is parsed. Turn it on to edit the files of new uploads later
+  ([Managing scans](#managing-scans)).
+- **Apply free allowances.** On by default: estimates take off the providers' always-free
+  monthly allowances (CloudFront's first 1 TB, the first 100 GB of internet egress and so on)
+  once each, as their own negative lines. Turn it off when the cloud account already uses
+  them for something else. The Inspector's cost summary lists each allowance taken off.
+- A discount per provider, as a percentage of list prices. Leave it blank for none. It is
+  your own figure (an enterprise or partner discount), shown as an adjustment, not a price
+  Stackweight looks up.
+- Commitments: savings plans or reserved capacity, each with a provider, a coverage
+  percentage, a one or three year term and how it is paid (nothing, part or all up front).
+  Leave Saving (%) blank to look the committed rate up in the price list. Fill it in for a
+  commitment the price list does not hold, such as an AWS Savings Plan.
+- Credits, in dollars a month for each provider: the credit of a new account, or one from a
+  startup or support programme. They are taken off last, and never below zero.
+- Hours in the month. 730 is the average month; use 672 to 744 to compare with one bill, or
+  fewer for a stack that is switched off at night. Usage and storage figures do not change.
+- The month of the stack's life to price (1 by default). Buckets, tables and logs that keep
+  what users upload hold their starting figure plus that many months of growth, so later
+  months cost more. A scenario's own month (`load_inputs.month`) wins.
+- Where the users are, as a percentage per place (United States, Europe, India and so on)
+  adding up to 100. A CDN prices data out, requests and uploads by the place it serves each
+  viewer from. Leave every field blank when the users are near the stack's region. A
+  scenario's own `load_inputs.viewers` wins over the project's, and the project's over the
+  definition set's `viewers`.
+- **Delete project**, with everything in it. This cannot be undone.
+
+Discounts and commitments apply to the project's estimates as adjustments next to the list
+price.
+
+The Inspector's cost summary says which month is priced and where the users are, under
+"What this price assumes", and lists cheaper ways to pay under "Cheaper ways to pay": a
+CloudFront flat-rate plan the usage fits, an S3 gateway endpoint where S3 traffic pays NAT
+processing, Valkey instead of Redis OSS, gp3 instead of gp2 volumes, or a version that is still
+in standard support, each with what it would save. Those savings are not in the total.
+
+## The organisation
+
+An organisation holds projects and people. Its tabs are in the bar at the top when no project is
+open.
+
+| Tab | What to do there |
+| --- | --- |
+| **Members** | See who belongs. Owners and admins add somebody who already has an account, change roles and remove people. |
+| **Teams** | Group people, so that a project can be shared with all of them in one grant. |
+| **Invitations** | Invite by e-mail address and role. With [mail](../deploy/email.md) on, the person gets an e-mail; without it, copy the link and send it yourself. A link is shown once, works once and expires after 7 days. **Resend** makes a new one, **Withdraw** ends it. |
+| **Audit log** | Who changed what, newest first, filtered by person, kind, action, target and time. For owners and admins. |
+| **Settings** | The name and the rules below. |
+
+The rules in **Settings**: whether every member needs two-step sign-in, whether members can create
+projects, whether people who sign in with single sign-on join as members, and whether members can ask
+[AI to explain results](ai-explanations.md). A **Display currency** with its rate can be saved here, but
+the screens still show US dollars.
+
+A new member sees no projects until somebody [gives them access](#access-and-agent-keys). The roles
+are explained in [Access control](../rbac.md).
+
+## Your account
+
+**Account and two-step sign-in** in the menu under your initials:
+
+- **Two-step sign-in**: choose **Set up an authenticator app**, add the key to your app, save the
+  recovery codes (they are shown once, and each signs you in once if you lose the app) and enter a
+  code from the app.
+- **Password**: changing it signs you out everywhere else. If you forgot it, the sign-in page says
+  what to do: [with mail on](../deploy/email.md#password-resets) it sends a link, otherwise an
+  administrator resets it.
+- **Connected terminals**: machines that got in with `stackweight login`. **Disconnect** ends one.
+
+## Instance administration
+
+![Instance administration: the price library with each provider's pull, coverage and search.](../assets/screenshots/admin-dark.png)
+
+For superadmins, in the account menu. It is about the whole installation, not one organisation.
+
+| Tab | What it is for |
+| --- | --- |
+| **Prices** | What this installation has pulled from each provider, and pulling or importing more. |
+| **Users** | Every account, with its organisations, two-step sign-in and instance role. |
+| **Organisations** | Every organisation with its members and projects. |
+| **Mail** | Whether e-mail is set up, and **Send test email**. It is configured on the server: [Email](../deploy/email.md). |
+| **AI** | The provider, model and key for [AI explanations](../deploy/ai-explanations.md), and a test prompt. |
+| **Audit log** | Administration, sign-ins, mail and price pulls. Each organisation has its own log for the rest. |
+
+### Prices
+
+Prices are never bundled with Stackweight. Each installation pulls them from the providers' official
+sources: the AWS Price List bulk files, the Azure Retail Prices API and the Google Cloud Billing
+Catalog API (with a key in `GCP_PRICING_API_KEY`). Cloudflare, Vercel, Netlify, Supabase, Neon,
+MongoDB Atlas and Upstash publish no price list, so their pricing pages are read. The scheduler pulls
+every configured provider on `PRICING_REFRESH_CRON` (UTC) and when it first starts.
+
+- **Pulls.** One card per cloud, and a table for the platforms: the active snapshot (rows, when it was
+  pulled, its source and id, services, disk used, and whether `PRICING_REGIONS` limits the regions), a
+  pull in progress, the last failed pull with the reason in plain words, and **Pull now**, which
+  queues a pull of that provider on the pricing worker and is disabled while one runs. A pull replaces
+  the active prices only when it passes the row count check, so a failed or partial download never
+  replaces good prices. The line above the cards gives the next scheduled pull in UTC and in your own
+  time. Kept snapshots lists every snapshot kept per provider (`PRICING_KEEP_SNAPSHOTS`), newest
+  first. The worker does not report how far a pull has got; the page checks again every 10 seconds
+  while one runs.
+- **Coverage.** For the active snapshot of a provider: rows per service and per region, and
+  the disk the prices take with their indexes. When `PRICING_REGIONS` is set, a warning
+  names the regions pulled and any of them that came back empty. Choose a service or region
+  to search its prices.
+- **Search prices.** Give the provider and a service, a region or a SKU; then narrow by text
+  in any attribute (such as `m6i.large` or `NatGateway-Bytes`) and by term. Each row shows
+  the SKU, the description and usage type, the price per unit, the tier, the term, the date
+  it took effect and the key attributes, with every attribute under All attributes. Results
+  come 50 at a time. A search stops after five seconds; on the full AWS table a service and
+  region search takes tens of milliseconds and a SKU lookup under one millisecond.
+- **Pull with options** pulls several providers at once or skips the row count check, for
+  when a large change in a provider's price list is expected. **Import a snapshot file**
+  loads prices on an instance without internet access, from a file written by
+  `stackweight pricing snapshot` elsewhere (`.jsonl.gz`). The pricing worker reads it in the
+  background; the card shows the new snapshot when it is done.
+
+In a scan workspace, each priced cost line in the Inspector has **Price used**: the SKU, the
+price per unit, the snapshot and the day it was pulled. Anyone who can see the scan can open
+it; superadmins also get **Open in Prices**, which opens that row in the search.
+
+### Users
+
+**Disable** signs a person out and blocks sign-in until you enable them again; **Make admin** and
+**Remove admin** grant and revoke instance administration. Both ask once before they act. The
+last enabled superadmin cannot be disabled or demoted, and you cannot disable yourself; the
+buttons are greyed out and the server refuses too.
+
+## When something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| Prices read "Unknown", or everything is unpriced | The server has no price list for that provider or region. An administrator looks at [Prices](#prices): a failed pull says why. |
+| "Partial: 14 items not priced" | Open [Coverage](#coverage). Most often a usage figure is missing, which a [load definition](#the-load-definition) gives. |
+| "None assessable" as the first bottleneck, or no load on the diagram | The project has no load definition, or it reaches no resource with a known limit. |
+| "not assessable: no benchmark" | There is no capacity figure for that limit. Import a test of your own under [Benchmarks](#benchmarks). |
+| A scan was not read | The history says why on its row. Fix the file and send it again. |
+| **Edit files** says the server has no files | Uploads are deleted after parsing unless the project keeps them. See [Managing scans](#managing-scans). |
+| "Could not load the project" | It does not exist, or nobody gave you access. Ask a maintainer. |
+| A price did not follow a change of the settings or the load at once | It is worked out in the background. Load the page again after a few seconds. |
+
+## Run it from the source
+
+The rest of this page is for people who run or change the app itself.
+
+### Run it against a server
 
 In production Caddy serves the web app and routes `/api` to the server on the same origin,
 so the session cookie stays first-party. For development, start the server on port 8000
@@ -282,39 +662,7 @@ from it.
 | `NEXT_PUBLIC_STACKWEIGHT_SSO_LABEL` | build time | Label of the single sign-on button, for example `Company SSO`. Set it when the server has OIDC configured; unset means no button. The server has no endpoint that says whether OIDC is on. |
 | `NEXT_PUBLIC_STACKWEIGHT_MOCK` | build time | `1` serves fixture data and calls no server. The container image takes it as the `STACKWEIGHT_MOCK` build argument, `0` by default. |
 
-## Which screens use the API
-
-| Screen | Path | Data |
-| --- | --- | --- |
-| Sign in, with the single sign-on button and its error messages | `/sign-in` | API |
-| Code step (TOTP or a recovery code), after a password or single sign-on | `/sign-in/totp` | API |
-| Create a first organisation, or open the first one you belong to | `/` | API |
-| Invitation accept, signed in or by creating an account | `/invite/{token}` | API |
-| Account: password change, TOTP enrolment and removal, connected terminals, sign out | `/account` | API |
-| Organisation switcher and account menu in the header | every signed-in page | API |
-| Organisation settings: members, invitations, teams, audit log, general settings | `/{org}/settings` | API |
-| Project list and New project | `/{org}/projects` | API. Cards show the latest baseline evaluation: monthly total and range, coverage, top bottleneck and when it was evaluated. A project with no evaluated scan shows "No estimate yet". |
-| Project home: latest scans, uploads with progress, agent setup and agent keys | `/{org}/p/{project}` | API |
-| History: price or users held after each scan, branches, tags, live mark, New scan | `/{org}/p/{project}/scans` | API (`GET /projects/{id}/history`, `/history/chart`), 50 rows at a time |
-| What changed between two scans, branches or tags: price, resources, diagram, code, load | `/{org}/p/{project}/compare?from=&to=` | API (`GET /projects/{id}/changes`, `/changes/code`, `/changes/diagram`). The first answer can be a 202 while the server works it out; the page asks again every second. |
-| Branches: start, compare, merge with choices, rename, close, delete | `/{org}/p/{project}/branches` | API (`/projects/{id}/branches`, `POST /projects/{id}/merges`) |
-| Deployments: order, copies, clusters and what two of them share | `/{org}/p/{project}/deployments` | API (`GET`/`PUT /projects/{id}/deployments`, with `If-Match`) |
-| Request flow: one action through every deployment and cloud | `/{org}/p/{project}/load` | API (`GET /scans/{id}/flow`) |
-| Load versions | `/{org}/p/{project}/load/versions` | API (`GET /projects/{id}/load/versions`, `/load/changes`) |
-| One resource through all scans | `/{org}/p/{project}/resource?address=` | API (`GET /projects/{id}/resources/history`) |
-| Agent: every step in the terminal, what is sent, ways to sign in, keys | `/{org}/p/{project}/agent` | API for the keys and the setting |
-| Let a terminal in with a short code | `/activate` | API (`POST /auth/device/lookup`, `/auth/device/decide`) |
-| Project settings: access grants, upload retention, discounts and commitments, agent keys and recent changes | `/{org}/p/{project}/settings` | API. Anyone who can read the project sees the settings; only maintainers can change them. |
-| Scan workspace: diagram, lenses, inspector, drivers, charts, coverage, scenarios, compare and export | `/{org}/p/{project}/scans/{scan}` | API. Load lenses and charts need a definition set; without one the evaluation prices cost only. |
-| Definitions editor | `/{org}/p/{project}/definitions` | API. Opens the project's default set, or the most recently changed one. A project without a set starts empty and the first save creates it. |
-| Benchmarks: library with sources, this project's entries, import of pgbench, sysbench, k6 and JMeter output | `/{org}/p/{project}/benchmarks` | API. Read output is checked in the browser first; on save the server reads it again and stores its own entries. |
-| Instance administration: price library (pulls, Pull now, coverage, search) and snapshot import | `/admin`, Prices tab (superadmins, from the account menu) | API (`GET /pricing/library`, `GET /pricing/coverage`, `GET /pricing/search`, `POST /pricing/refresh`, `POST /pricing/import`) |
-| Price used, under each priced cost line in the Inspector | `/{org}/p/{project}/scans/{scan}` | API (`GET /pricing/rows/{provider}/{sku}`) |
-| Instance administration: users and organisations | `/admin`, Users and Organisations tabs | API (`GET /admin/users`, `PATCH /admin/users/{user_id}`, `GET /admin/orgs`) |
-| Instance administration: AI explanations (provider, model, key, test prompt) | `/admin`, AI tab | API (`GET`/`PUT /admin/ai`, `POST /admin/ai/models`, `POST /admin/ai/test`) |
-| Explain with AI, under the scan workspace's inspector | `/{org}/p/{project}/scans/{scan}` | API (`GET /scans/{id}/ai-status`, `POST /scans/{id}/explain/preview`, `POST /scans/{id}/explain`). Off until an administrator sets up a provider and the organisation turns it on; see [Explain results with AI](ai-explanations.md). |
-
-## Load results in the workspace
+### Load results in the workspace
 
 The workspace draws the server's load result: utilisation per resource and dimension, with
 the benchmark behind each capacity and the derivation trace in the inspector's "why" panel,
@@ -328,7 +676,7 @@ scenario. A peak factor left unset uses the definition's `peak_factor` driver. T
 profile is flat, or one of the named shapes (evening peak, business hours) sent as 24
 hourly multipliers that average 1.0.
 
-## Sessions and CSRF
+### Sessions and CSRF
 
 - `POST /api/v1/auth/login` answers with a session, or with `{mfa_required, mfa_token}`
   when a second factor is on. The token is kept in session storage for the code step and
@@ -349,115 +697,7 @@ hourly multipliers that average 1.0.
 - Controls follow the `my_permissions` lists the server returns for organisations and
   projects. The server still enforces every check.
 
-## Benchmarks
-
-The benchmarks screen lists the capacity figures the load engine uses, each with its source
-document and retrieval date, and marks how the figure was obtained: vendor documented,
-measured in public, derived from a formula, or measured by this project. Filter by
-provider, dimension, method or text, and open a row for its notes, conditions and formula.
-
-Editors and maintainers import their own runs. Pick the tool, say what was tested (provider,
-resource type and an optional attribute such as `instance_class`), the run date, and paste
-the output or choose a file:
-
-| Tool | Output to import | Dimensions |
-| --- | --- | --- |
-| pgbench | Standard output of a built-in script run | `db_write_per_s` and `db_read_per_s` (TPC-B, simple update), `db_read_per_s` (select only) |
-| sysbench | Standard output of an OLTP run | `db_read_per_s`, `db_write_per_s` |
-| k6 | Summary JSON (`--summary-export` or `handleSummary`) | `api_request_per_s` |
-| JMeter | Results file (`.jtl` as CSV) or Summary Report CSV | `api_request_per_s` |
-
-Read output shows the parsed entries first; nothing is stored until you save them. Saved
-entries replace library entries for the same configuration and dimension in this project.
-
-## Instance administration
-
-Superadmins see Instance administration in the account menu. The Prices tab is the price
-library: what this installation has pulled from each provider and what it holds.
-
-### Prices page
-
-Prices are never bundled with Stackweight. Each installation pulls them from the providers'
-official sources: the AWS Price List bulk files, the Azure Retail Prices API and the Google
-Cloud Billing Catalog API (with a key in `GCP_PRICING_API_KEY`). The scheduler pulls every
-configured provider on `PRICING_REFRESH_CRON` (UTC) and when it first starts.
-
-- **Pulls.** One card per provider: the active snapshot (rows, when it was pulled, its source
-  and id, services, disk used, and whether `PRICING_REGIONS` limits the regions), a pull in
-  progress, the last failed pull with the reason in plain words, and **Pull now**, which
-  queues a pull of that provider on the pricing worker and is disabled while one runs. A pull
-  replaces the active prices only when it passes the row count check, so a failed or partial
-  download never replaces good prices. The line above the cards gives the next scheduled
-  pull in UTC and in your own time. Kept snapshots lists every snapshot kept per provider
-  (`PRICING_KEEP_SNAPSHOTS`), newest first. The worker does not report how far a pull has
-  got; the page checks again every 10 seconds while one runs.
-- **Coverage.** For the active snapshot of a provider: rows per service and per region, and
-  the disk the prices take with their indexes. When `PRICING_REGIONS` is set, a warning
-  names the regions pulled and any of them that came back empty. Choose a service or region
-  to search its prices.
-- **Search prices.** Give the provider and a service, a region or a SKU; then narrow by text
-  in any attribute (such as `m6i.large` or `NatGateway-Bytes`) and by term. Each row shows
-  the SKU, the description and usage type, the price per unit, the tier, the term, the date
-  it took effect and the key attributes, with every attribute under All attributes. Results
-  come 50 at a time. A search stops after five seconds; on the full AWS table a service and
-  region search takes tens of milliseconds and a SKU lookup under one millisecond.
-- **Pull with options** pulls several providers at once or skips the row count check, for
-  when a large change in a provider's price list is expected. **Import a snapshot file**
-  loads prices on an instance without internet access, from a file written by
-  `stackweight pricing snapshot` elsewhere.
-
-In a scan workspace, each priced cost line in the Inspector has **Price used**: the SKU, the
-price per unit, the snapshot and the day it was pulled. Anyone who can see the scan can open
-it; superadmins also get **Open in Prices**, which opens that row in the search.
-
-The Users tab lists every account with its organisations, two-step sign-in and instance role.
-Disable signs a person out and blocks sign-in until you enable them again; Make admin and
-Remove admin grant and revoke instance administration. Both ask once before they act. The
-last enabled superadmin cannot be disabled or demoted, and you cannot disable yourself; the
-buttons are greyed out and the server refuses too. The Organisations tab lists every
-organisation with its member and project counts.
-
-## Project settings
-
-The project settings page holds, under Estimates and uploads:
-
-- Keep uploaded archives after parsing. Off by default, so the server deletes each archive
-  once the stack is parsed. Turn it on to edit the files of new uploads later
-  ([Managing scans](#managing-scans)).
-- Apply free allowances. On by default: estimates take off the providers' always-free
-  monthly allowances (CloudFront's first 1 TB, the first 100 GB of internet egress and so on)
-  once each, as their own negative lines. Turn it off when the cloud account already uses
-  them for something else. The Inspector's cost summary lists each allowance taken off.
-- A discount per provider, as a percentage of list prices. Leave it blank for none. It is
-  your own figure (an enterprise or partner discount), shown as an adjustment, not a price
-  Stackweight looks up.
-- Commitments: savings plans or reserved capacity, each with a provider, a coverage
-  percentage, a one or three year term and how it is paid (nothing, part or all up front).
-  Leave Saving (%) blank to look the committed rate up in the price list. Fill it in for a
-  commitment the price list does not hold, such as an AWS Savings Plan.
-- Credits, in dollars a month for each provider: the credit of a new account, or one from a
-  startup or support programme. They are taken off last, and never below zero.
-- Hours in the month. 730 is the average month; use 672 to 744 to compare with one bill, or
-  fewer for a stack that is switched off at night. Usage and storage figures do not change.
-- The month of the stack's life to price (1 by default). Buckets, tables and logs that keep
-  what users upload hold their starting figure plus that many months of growth, so later
-  months cost more. A scenario's own month (`load_inputs.month`) wins.
-- Where the users are, as a percentage per place (United States, Europe, India and so on)
-  adding up to 100. A CDN prices data out, requests and uploads by the place it serves each
-  viewer from. Leave every field blank when the users are near the stack's region. A
-  scenario's own `load_inputs.viewers` wins over the project's, and the project's over the
-  definition set's `viewers`.
-
-Discounts and commitments apply to the project's estimates as adjustments next to the list
-price. Viewers and editors see the values but cannot change them.
-
-The Inspector's cost summary says which month is priced and where the users are, under
-"What this price assumes", and lists cheaper ways to pay under "Cheaper ways to pay": a
-CloudFront flat-rate plan the usage fits, an S3 gateway endpoint where S3 traffic pays NAT
-processing, Valkey instead of Redis OSS, gp3 instead of gp2 volumes, or a version that is still
-in standard support, each with what it would save. Those savings are not in the total.
-
-## The definitions script editor
+### The definitions script editor
 
 The script view of the definitions screen is [Monaco](https://microsoft.github.io/monaco-editor/),
 bundled with the app (`monaco-editor` and `@monaco-editor/react`, no CDN):
@@ -470,8 +710,7 @@ bundled with the app (`monaco-editor` and `@monaco-editor/react`, no CDN):
   Ctrl+Space lists the keys allowed where the cursor is.
 - The server's diagnostics (checked 400 ms after you stop typing) are markers on the lines
   their paths point at, and are listed under the editor as well.
-- Its theme follows the app's light and dark themes, on the dark code surface that
-  DESIGN.md uses for scripts in both.
+- Its theme follows the app's light and dark themes.
 - Keyboard: Tab indents. Press Escape, then Tab or Shift+Tab, to move focus out of the
   editor. Ctrl+M (Ctrl+Shift+M on macOS) switches Tab to moving focus until you press it
   again, as in other Monaco editors. Monaco's screen reader mode turns on when the browser
@@ -483,7 +722,7 @@ script is a plain textarea with line numbers and the same underlines: in the uni
 (jsdom has no web workers), when the chunk fails to load, or when the page's policy refuses
 Monaco's styles (below). The plain editor says why when it is not just loading.
 
-## Security headers
+### Security headers
 
 `proxy.ts` sets a Content-Security-Policy with a new nonce on every page. Scripts run only
 with that nonce (Next.js adds it to its own scripts), inline styles need it too, and the
@@ -506,7 +745,7 @@ upgrade insecure requests. Every response carries `X-Content-Type-Options: nosni
 `Cross-Origin-Opener-Policy: same-origin` and a `Permissions-Policy` that turns off camera,
 microphone, location, payment and similar features.
 
-## The API layer
+### The API layer
 
 `lib/api/client.ts` is an [openapi-fetch](https://openapi-ts.dev/openapi-fetch/) client
 typed by the server's OpenAPI document. Types come from one import site,
@@ -527,17 +766,38 @@ pnpm vitest run tests/unit/live-server.test.ts
 
 Without `STACKWEIGHT_LIVE_API` the test is skipped, so `pnpm test` needs no server.
 
-## Mock mode
+### Mock mode
 
 ```sh
 cd apps/web
 NEXT_PUBLIC_STACKWEIGHT_MOCK=1 pnpm dev
 ```
 
-Sign in with any email and the password `correct horse battery staple`. An email that
-starts with `totp@` gets the code step; the code is `246810`. The invitation link
-`/invite/inv-mock-token-0001` works. Organisation settings, account settings, project
-access, benchmark imports and price refreshes change the fixtures in memory until the page
-reloads. The mock user is a superadmin, so Instance administration is in the account menu.
+Sign in with any email and the password `correct horse battery staple`. An email that starts with
+`totp@` gets the code step; the code is `246810`. The invitation link `/invite/inv-mock-token-0001`
+works. Organisation settings, account settings, project access, benchmark imports and price refreshes
+change the fixtures in memory until the page reloads. The mock user is a superadmin, so Instance
+administration is in the account menu. Nothing is parsed or priced in mock mode: every figure comes
+from a small model of the sample stack.
 
 The design direction and tokens are described in `apps/web/DESIGN.md` in the repository.
+
+### Refreshing the screenshots
+
+```sh
+cd apps/web
+NEXT_PUBLIC_STACKWEIGHT_MOCK=1 pnpm build
+pnpm screenshots
+```
+
+`pnpm screenshots` starts `next start` in mock mode if nothing listens on port 3210, and
+writes every main screen in light and dark to `docs/assets/screenshots/`. Where no browser
+can be installed, run Playwright from its container image against a server on the host:
+
+```sh
+NEXT_PUBLIC_STACKWEIGHT_MOCK=1 pnpm start -p 3210 &
+root="$(git rev-parse --show-toplevel)"
+docker run --rm --network host --ipc host --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -v "$root:$root" -w "$root/apps/web" mcr.microsoft.com/playwright:v1.66.0-noble \
+  node node_modules/@playwright/test/cli.js test --project=screenshots
+```
