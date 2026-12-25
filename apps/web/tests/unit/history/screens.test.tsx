@@ -306,6 +306,33 @@ describe("deployments", () => {
     ]);
   });
 
+  it("offers a list to pick the owner from when many deployments declare one thing", async () => {
+    const system = await history.deployments("prj_7f3a");
+    const names = Array.from({ length: 40 }, (_, i) => `team-${String(i)}-with-a-long-name`);
+    vi.spyOn(history, "deployments").mockResolvedValue({
+      ...system,
+      overlaps: [
+        {
+          address: "base:aws_s3_bucket.media",
+          label: "media in base",
+          reason: "all are the bucket media",
+          choices: names.map((deployment) => ({ deployment, address: "aws_s3_bucket.media" })),
+          owner: names[0] ?? "",
+          usd: 3,
+          decided: false,
+        },
+      ],
+    });
+    const save = vi.spyOn(history, "saveDeployments").mockResolvedValue(system);
+    renderWithClient(<DeploymentsScreen {...at} />);
+    const list = await screen.findByRole("combobox", { name: "Who owns media in base" });
+    expect(within(list).getAllByRole("option")).toHaveLength(41);
+    await userEvent.selectOptions(list, `${names[7] ?? ""} owns it`);
+    expect(save.mock.lastCall?.[1]).toMatchObject({
+      owners: { "base:aws_s3_bucket.media": names[7] },
+    });
+  });
+
   it("explains itself before the first scan", async () => {
     renderWithClient(<DeploymentsScreen org="atlas-team" slug="storefront" />);
     expect(await screen.findByRole("heading", { name: "Deployments" })).toBeVisible();

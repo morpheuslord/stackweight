@@ -354,8 +354,8 @@ its number (`14`), its short id, a tag, or a branch, which means its newest scan
 | `GET /projects/{project_id}/changes?from=REF&to=REF` | `scan.read` | What differs and why the price moved. `same_inputs=true` prices both sides with today's prices and load, so only edits are left |
 | `GET /projects/{project_id}/changes/{job}/events` | `scan.read` | Progress of a comparison as server-sent events |
 | `GET /projects/{project_id}/changes/code?from=REF&to=REF` | `scan.read` | The changed lines, with what each edit costs |
-| `GET /projects/{project_id}/changes/diagram?from=REF&to=REF` | `scan.read` | Both versions on one diagram, each resource and edge with its `status` |
-| `GET /projects/{project_id}/resources/history?address=` | `scan.read` | What each version on `branch` did to one resource, oldest first |
+| `GET /projects/{project_id}/changes/diagram?from=REF&to=REF` | `scan.read` | Both versions on one diagram, each resource and edge with its `status`. `traffic` says how many operations a second go from one part to another at the peak, before and after |
+| `GET /projects/{project_id}/resources/history?address=` | `scan.read` | What each version on `branch` did to one resource, oldest first. What moved its price in between is listed too, with its own `kind` (`prices`, `load`, `update`, `settings`) and no `number` |
 | `GET,POST /projects/{project_id}/branches` | `scan.read` / `history.write` | Branches with `ahead`, `behind` and `delta_usd` against `main`; `POST {name, from: REF}` starts one |
 | `PATCH,DELETE /branches/{branch_id}` | `history.write` | Rename, close or open (`{name?, state?}`); delete |
 | `POST /projects/{project_id}/merges` | `history.write` | `{from, into?, message?, choices?, dry_run?}` |
@@ -364,8 +364,9 @@ its number (`14`), its short id, a tag, or a branch, which means its newest scan
 
 **History rows.** `kind` is `scan` for a version. Other rows are events in which no code changed: a
 `load` definition was saved, a `prices` pull or a Stackweight `update` moved the total of the newest
-scan, or the `settings` of the deployments did. A scan's row has `headline`, `delta_usd` against the
-scan before, and `comparison`: `none` for a first scan, `working`, `ready` or `failed`.
+scan, or the `settings` of the deployments did. A scan's row has `headline` (what the code did),
+`delta_usd` against the row before it on its line, so the rows add up and an event is never counted
+twice, or against the scan before with `events=false`, and `comparison`: `none` for a first scan, `working`, `ready` or `failed`.
 
 ```json
 {
@@ -497,7 +498,7 @@ version, and `POST /projects/{project_id}/restores` with `{"scan": "launch"}` ma
 
 | Method and path | Permission | Purpose |
 | --- | --- | --- |
-| `GET /projects/{project_id}/deployments` | `scan.read` | The deployments of a branch's newest scan (`main` by default): framework, clouds, what Kubernetes runs on, role, cost and what each uses of the others; `overlaps`, `crossings` between clouds and the `settings` |
+| `GET /projects/{project_id}/deployments` | `scan.read` | The deployments of a branch's newest scan (`main` by default): framework, clouds, what Kubernetes runs on, role, cost and what each uses of the others; `overlaps`, `crossings` between clouds and the `settings`. The live deployments, the `crossings` and `shared_usd` (free allowances and charges for the whole account) add up to `total_usd` |
 | `PUT /projects/{project_id}/deployments` | `project.settings.update` | Replace the settings; needs `If-Match` with the version from `ETag` |
 | `GET /scans/{scan_id}/copies` | `scan.read` | Total, coverage and load of each test or staging copy |
 | `GET /scans/{scan_id}/flow` | `scan.read` | One action of the load definition followed through every deployment and cloud |

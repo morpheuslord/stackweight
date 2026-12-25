@@ -34,6 +34,7 @@ import type { ChartPoint, ConnectedTerminal, HistoryRow, ScanSummary, SystemView
 const PROJECT = "prj_7f3a";
 const NO_SYSTEM: SystemView = {
   total_usd: null,
+  shared_usd: null,
   scan: null,
   scan_id: null,
   read_at: null,

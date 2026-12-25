@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 
+from stackweight.history.measure import minus
+from stackweight.history.measure import total as sum_of
 from stackweight.models.parsed_stack import Deployment, ParsedStack
 from stackweight_server.db.models import DeploymentSettings, Scan
 from stackweight_server.evaluation.cache import OutputCache
@@ -23,9 +25,10 @@ from stackweight_server.evaluation.store import (
 )
 from stackweight_server.history import engine
 from stackweight_server.history.comparing import Comparisons
-from stackweight_server.history.crossings import crossings_of
+from stackweight_server.history.crossings import crossings_of, is_in
 from stackweight_server.history.figures import by_address, total_of
 from stackweight_server.history.views import (
+    CloudCrossing,
     CopyOut,
     DeploymentOut,
     DeploymentsOut,
@@ -57,11 +60,20 @@ def _belongs(stack: ParsedStack, address: str, owners: Mapping[str, str | None])
     return owners.get(address) or owners.get(address.partition("#")[0])
 
 
-def _costs(stack: ParsedStack, output: EvaluationOutput) -> dict[str, Decimal]:
-    """Return the monthly cost of each live deployment. What belongs to none is left out."""
+def _costs(
+    stack: ParsedStack, output: EvaluationOutput, crossings: Sequence[CloudCrossing]
+) -> dict[str, Decimal]:
+    """Return the monthly cost of each live deployment.
+
+    What belongs to none is left out, and so is the data between two clouds, which has a row of
+    its own.
+    """
     owners = {r.address: r.deployment for r in stack.resources}
+    resources = {r.address: r for r in stack.resources}
+    own = [i for i in output.estimate.line_items if not is_in(i, crossings, resources)]
+    estimate = output.estimate.model_copy(update={"line_items": own})
     out: dict[str, Decimal] = {}
-    for address, usd in by_address(output.estimate).items():
+    for address, usd in by_address(estimate).items():
         name = _belongs(stack, address, owners)
         if name is not None:
             out[name] = out.get(name, Decimal(0)) + usd
@@ -143,6 +155,7 @@ class DeploymentService:
                 deployments=[],
                 overlaps=[],
                 crossings=[],
+                shared_usd=None,
                 total_usd=None,
             )
         _, stack = await self.runner.stack_of(scan)
@@ -150,9 +163,20 @@ class DeploymentService:
         output = await self._latest(scan)
         labels = engine.labels_of(stack.resources)
         costs = by_address(output.estimate) if output is not None else {}
+        crossings = (
+            crossings_of(output.estimate, output.load, {r.address: r for r in stack.resources})
+            if output is not None
+            else []
+        )
         totals: dict[str, Decimal | None] = {}
+        shared: Decimal | None = None
+        total = total_of(output.estimate) if output is not None else None
         if output is not None:
-            totals.update(await asyncio.to_thread(_costs, stack, output))
+            own = await asyncio.to_thread(_costs, stack, output, crossings)
+            totals.update(own)
+            if total is not None:
+                apart = [*own.values(), *(c.usd for c in crossings if c.usd is not None)]
+                shared = minus(total, sum_of(apart))
             copies = await self._copies(scan)
             totals.update({name: total_of(o.estimate) for name, (_, o) in copies.items()})
         uses = _uses(stack, labels)
@@ -160,11 +184,6 @@ class DeploymentService:
             self._deployment(d, stack, settings, totals, uses, estimated=output is not None)
             for d in stack.deployments
         ]
-        crossings = (
-            crossings_of(output.estimate, output.load, {r.address: r for r in stack.resources})
-            if output is not None
-            else []
-        )
         return DeploymentsOut(
             scan_id=scan.id,
             number=scan.number,
@@ -174,7 +193,8 @@ class DeploymentService:
             deployments=shown,
             overlaps=_overlaps(stack, labels, costs),
             crossings=crossings,
-            total_usd=total_of(output.estimate) if output is not None else None,
+            shared_usd=shared,
+            total_usd=total,
         )
 
     @staticmethod

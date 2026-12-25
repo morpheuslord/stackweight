@@ -218,7 +218,8 @@ function toDiagram(d: Schema<"ChangeDiagram">): DiagramChange {
         return id && e.status !== "same" ? [[id, e.status]] : [];
       }),
     ),
-    traffic: [],
+    traffic: d.traffic,
+    // Each side's figures are for the users of its own load definition.
     traffic_users: null,
   };
 }
@@ -227,6 +228,7 @@ function toSystem(s: Schema<"DeploymentsOut">): SystemView {
   const set = s.settings;
   return {
     total_usd: num(s.total_usd),
+    shared_usd: num(s.shared_usd),
     scan: s.number,
     scan_id: s.scan_id,
     read_at: s.read_at,
@@ -362,6 +364,8 @@ export function createHttpHistory(client: JsonClient): HistorySource {
       return {
         address,
         versions: d.map((v) => ({
+          id: v.version,
+          kind: v.kind,
           scan: v.scan_id,
           number: v.number,
           branch: v.branch ?? GONE_BRANCH,

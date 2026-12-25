@@ -39,7 +39,7 @@ export function TagDialog({
           {tags.length ? (
             <ul className="flex flex-wrap gap-2" aria-label="Tags">
               {tags.map((t) => (
-                <li key={t} className="hx-tag !h-7 gap-1 !pr-1">
+                <li key={t} className="hx-tag !inline-flex !h-7 items-center gap-1 !pr-1">
                   {t}
                   <button
                     type="button"

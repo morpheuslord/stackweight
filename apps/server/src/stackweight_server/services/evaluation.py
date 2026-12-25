@@ -24,6 +24,7 @@ from stackweight.estimate.model import Estimate, ResourceState
 from stackweight.graph.build import StackGraph, build_graph
 from stackweight.graph.grouping import GroupNode, group_tree, security_group_hulls
 from stackweight.graph.services import with_services
+from stackweight.history.system import live_stack
 from stackweight.load.services_schema import ServiceDef
 from stackweight.load.upsize import ClassSuggestion
 from stackweight.models.graph import Edge
@@ -479,9 +480,16 @@ class EvaluationService:
         graph = await self.drawn(scan, version_id)
         return await asyncio.to_thread(lambda: access_map(graph)[0])
 
-    async def drawn(self, scan: Scan, version_id: uuid.UUID | None) -> StackGraph:
-        """Return the scan's graph with the services its load definitions name."""
+    async def drawn(
+        self, scan: Scan, version_id: uuid.UUID | None, *, live: bool = False
+    ) -> StackGraph:
+        """Return the scan's graph with the services its load definitions name.
+
+        With ``live`` without test and staging copies, as a comparison counts it.
+        """
         stack = await self._stack(scan)
+        if live:
+            stack = await asyncio.to_thread(live_stack, stack)
         source = await self._definitions(scan, version_id)
         return await asyncio.to_thread(drawn_graph, stack, source)
 

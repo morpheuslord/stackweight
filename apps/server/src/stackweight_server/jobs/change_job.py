@@ -133,7 +133,10 @@ async def run_compare_scan(rt: JobRuntime, scan_id: uuid.UUID) -> None:
         scan = await db.get(Scan, scan_id)
         if scan is None:
             return
-        scan.comparison = (
-            summary_of(found[1], found[0]) if found is not None else {"state": "failed"}
-        )
+        if found is None:
+            scan.comparison = {"state": "failed"}
+        else:
+            told = await HistoryRepository(db).last_event(before, until=scan.created_at)
+            since = told.after_usd if told is not None else None
+            scan.comparison = summary_of(found[1], found[0], since)
         await db.commit()

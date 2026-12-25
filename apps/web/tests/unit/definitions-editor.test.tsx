@@ -26,7 +26,7 @@ describe("definitions editor", () => {
     const users = screen.getByLabelText("users value");
     await userEvent.clear(users);
     await userEvent.type(users, "2500");
-    expect(script().value).toContain("users: { kind: count, value: 2500 }");
+    expect(script().value).toContain("users: {kind: count, value: 2500}");
     expect(script().value).toContain("# sessions cache is planned; not in the stack yet");
   });
 

@@ -175,6 +175,14 @@ class Repo:
         """Return the address of something in the project."""
         return f"/api/v1/projects/{self.project.id}/{path}"
 
+    def folders(self, **folders: str) -> ParsedStack:
+        """Parse a repository with one Terraform file in each folder, as an upload is."""
+        root = self.tmp / uuid.uuid4().hex
+        for name, text in folders.items():
+            (root / name).mkdir(parents=True)
+            (root / name / "main.tf").write_text(text)
+        return parse_stack(root, ParseOptions())
+
     def agent(self) -> AsyncClient:
         """Return a client that sends the project's key."""
         return bearer(self.app, self.token)

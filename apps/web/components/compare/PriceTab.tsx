@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { gsap } from "gsap";
 import { Delta, Facts, Mark, Verdict } from "@/components/history/parts";
 import type { Change, Step } from "@/lib/api/types";
-import { bridgeOf, highlights, type BridgeRow } from "@/lib/history/bridge";
+import { bridgeOf, highlights, outside, type BridgeRow } from "@/lib/history/bridge";
 import { dollars, listed, plural, users } from "@/lib/history/format";
 import { limitWords } from "@/lib/history/load";
 import type { Side } from "@/lib/history/sides";
@@ -72,7 +72,16 @@ export function Say({ change }: { change: Change }) {
           ).{" "}
         </>
       ) : null}
-      {!h.rise && !h.saving && !h.first ? <>No edit moved the price by itself. </> : null}
+      {!h.rise && !h.saving && !h.first ? (
+        <>
+          No edit moved the price by itself.{" "}
+          {outside(change).map((x) => (
+            <span key={x.what}>
+              {x.what} changed it by <Delta value={x.usd} />.{" "}
+            </span>
+          ))}
+        </>
+      ) : null}
       {h.first && Math.abs(h.first.usd) >= 0.5 ? (
         <>
           {dollars(Math.abs(h.first.usd))} of the difference is not new spending:{" "}

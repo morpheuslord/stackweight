@@ -60,6 +60,69 @@ async def test_a_price_pull_that_moves_the_newest_scan_is_an_event(repo: Repo) -
     assert [r["kind"] for r in (await repo.get("history?events=false"))["rows"]] == ["scan"] * 2
 
 
+async def _pull(repo: Repo, **hourly: str) -> None:
+    changed = {k.replace("_", "."): v for k, v in hourly.items()}
+    set_prices(repo.app, {**HOURLY, **changed})
+    services(repo.app).jobs.reprice_baselines("aws", delay_ms=None)
+    await run_jobs(repo.app)
+
+
+async def test_the_rows_of_the_history_add_up(repo: Repo) -> None:
+    """A price pull has a row of its own, so the next scan doesn't count it again."""
+    await repo.commit(code(server()))
+    await _pull(repo, t3_micro="0.05")
+    await repo.commit(code(server(), server("web")))
+    page = await repo.get("history")
+    assert [r["kind"] for r in page["rows"]] == ["scan", "prices", "scan"]
+    assert [r["delta_usd"] and Decimal(r["delta_usd"]) for r in page["rows"]] == [
+        Decimal("36.5"),
+        Decimal("29.2"),
+        None,
+    ]
+    assert "web" in page["rows"][0]["headline"]
+    assert "cheaper" not in page["rows"][0]["headline"]
+    # Without the rows in between, a scan is measured against the scan before it.
+    (newest, _) = (await repo.get("history?events=false"))["rows"]
+    assert Decimal(newest["delta_usd"]) == Decimal("65.7")
+
+
+async def test_a_price_no_row_told_of_is_named_in_the_headline(repo: Repo) -> None:
+    """A scan sent before the pull was worked out carries what the pull did too."""
+    await repo.commit(code(server()))
+    await _pull(repo, t3_micro="0.05")
+    set_prices(repo.app, {**HOURLY, "t3.micro": "0.5"})
+    await repo.commit(code(server(), server("web")))
+    rows = (await repo.get("history"))["rows"]
+    assert [r["kind"] for r in rows] == ["scan", "prices", "scan"]
+    assert "web added" in rows[0]["headline"]
+    assert "api +" in rows[0]["headline"]
+
+
+async def test_the_life_of_a_resource_has_the_prices_that_moved_it(repo: Repo) -> None:
+    await repo.commit(code(server()))
+    await _pull(repo, t3_small="0.5")  # another size: nothing to say here
+    await _pull(repo, t3_micro="0.05")
+    await repo.commit(code(server(), server("web")))
+    life = await repo.get("resources/history?address=aws_instance.api")
+    assert [(v["kind"], v["number"], v["status"], v["title"]) for v in life] == [
+        ("scan", 1, "added", "api added"),
+        ("prices", None, "follows", "AWS prices pulled"),
+        ("scan", 2, "same", "Not changed"),
+    ]
+    assert [Decimal(v["usd"]) for v in life] == [Decimal("7.3"), Decimal("36.5"), Decimal("36.5")]
+
+
+async def test_a_resource_keeps_its_past_when_a_deployment_joins(repo: Repo) -> None:
+    """With a second folder every address gets its folder in front."""
+    await repo.commit(repo.folders(infra=code(server())))
+    await repo.commit(repo.folders(infra=code(server()), extra=code(server("web"))))
+    life = await repo.get("resources/history?address=infra:aws_instance.api")
+    assert [(v["number"], v["status"], v["title"]) for v in life] == [
+        (1, "added", "api added"),
+        (2, "same", "Not changed"),
+    ]
+
+
 async def test_a_price_pull_that_moves_nothing_is_no_event(repo: Repo) -> None:
     await repo.commit(code(server()))
     set_prices(repo.app, {**HOURLY, "t3.small": "0.5"})
@@ -93,6 +156,34 @@ async def test_a_load_version_is_an_event_with_what_it_did(repo: Repo) -> None:
     ]
     assert rows[0]["by"] == "editor"
     assert rows[0]["holds_after"] == 400
+
+
+async def test_an_earlier_load_brought_back_is_the_one_in_force(repo: Repo) -> None:
+    """Its evaluation is older than the one it takes over from, and stored under v1."""
+    await repo.commit(code(server()))
+    await _save_load(repo, LOAD, "First load")
+    await _save_load(repo, BUSIER, "Four times the users")
+    await _save_load(repo, LOAD, "Back to the first load")
+    rows = (await repo.get("history"))["rows"]
+    assert [(r["title"], r["detail"]) for r in rows[:3]] == [
+        ("Load definition v3", "Back to the first load"),
+        ("Load definition v2", "Four times the users"),
+        ("Load definition v1", "First load"),
+    ]
+    assert [r["holds_after"] for r in rows[:3]] == [400, 400, 400]
+    (newest, *_) = await repo.get("load/versions")
+    assert (newest["version"], [s["number"] for s in newest["used_by"]]) == (3, [1])
+    chart = await repo.get("history/chart?metric=load")
+    assert [p["kind"] for p in chart["points"]] == ["scan", "load", "load", "load"]
+    ids = [r["id"] for r in rows[:3]][::-1]
+    assert [p["ref"] for p in chart["points"][1:]] == ids
+    async with services(repo.app).sessionmaker() as db:
+        latest = await db.scalar(
+            select(EvaluationRecord).order_by(EvaluationRecord.computed_at.desc()).limit(1)
+        )
+    assert latest is not None
+    hops = latest.load["result"]["routing"]["hops"]
+    assert [h["per_s_avg"] for h in hops if h["operation"] == "api_request"] == [100]
 
 
 async def test_an_upgrade_is_an_event_when_the_total_moved(repo: Repo) -> None:

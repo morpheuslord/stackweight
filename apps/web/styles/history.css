@@ -31,9 +31,13 @@
     line-height: 1.2;
   }
   .hx-tag {
-    display: inline-flex;
-    align-items: center;
+    display: inline-block;
+    max-width: 100%;
     height: 20px;
+    line-height: 18px;
+    vertical-align: middle;
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding: 0 7px;
     border-radius: 4px;
     font-size: 11.5px;
@@ -810,7 +814,7 @@
   }
   .hx-bullets {
     position: absolute;
-    top: -14px;
+    top: -19px;
     right: -10px;
     display: flex;
     gap: 3px;
@@ -1119,8 +1123,17 @@
   }
   .hx-parts {
     display: flex;
+    min-width: 0;
     gap: 3px;
     height: 34px;
+  }
+  /* Many of them stand close together, so that each still shows. */
+  .hx-parts.many {
+    gap: 1px;
+  }
+  .hx-parts.many > i {
+    min-width: 2px;
+    border-radius: 1px;
   }
   .hx-parts > i {
     border-radius: 3px;

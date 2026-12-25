@@ -132,6 +132,9 @@ came before it are summed up in its entry.
   that try other numbers.
 - Load versions in the web app, with what each one did to the price, and an answer to "was it the
   code or the load?".
+- The comparison shows how much goes from one part to another at the peak, as thicker lines on the
+  load map, and the load through the day against each limit when the definition has a `time_profile`.
+  A resource's past also lists the price pulls and load versions that moved it.
 - Over time, a new view of a scan: choose a day, a week, a spike, a ramp or a launch and see what
   breaks, when, why, what helps and what it costs.
 - A page to let a terminal in with a short code (`/activate`), and a list of the terminals that can
@@ -232,6 +235,10 @@ came before it are summed up in its entry.
 - An action whose `runs_on` matches nothing puts no load on anything else. Its reads and writes were
   counted as if they came from outside.
 - Functions are recognised in a stack with several roots, so requests to them count as invocations.
+- After going back to an earlier load definition, setting or price list, a project and its scans
+  show the price they have now. They kept showing the one in between.
+- A form that changes one number of a load definition changes only that line of its text. It wrote
+  every line with spaces of its own.
 
 ### Security
 

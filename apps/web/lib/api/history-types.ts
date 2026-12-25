@@ -323,10 +323,14 @@ export interface DiagramChange extends GraphView {
 
 /* ---------- One resource through the scans ---------- */
 
-/** One scan of the branch, seen from one resource. */
+/** One scan of the branch, or something between two that moved the price, seen from one resource. */
 export interface ResourceVersion {
+  id: string;
+  kind: "scan" | EventRow["kind"];
+  /** The scan it was in; for an event, the newest one at the time. */
   scan: string;
-  number: number;
+  /** Null for an event. */
+  number: number | null;
   branch: string;
   author: Author;
   at: string;
@@ -379,6 +383,8 @@ export interface Crossing {
 export interface SystemView {
   /** The live system, without copies. */
   total_usd: number | null;
+  /** Free allowances and account-wide charges; with the deployments and crossings it makes the total. */
+  shared_usd: number | null;
   /** The number of the scan it is read from. */
   scan: number | null;
   scan_id: string | null;

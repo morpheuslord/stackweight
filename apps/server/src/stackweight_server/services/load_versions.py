@@ -178,7 +178,12 @@ class LoadVersionService:
     async def _used_by(
         self, project_id: uuid.UUID, ids: list[uuid.UUID]
     ) -> dict[uuid.UUID, list[ScanRefOut]]:
-        rows = await self.ctx.db.execute(
+        """Return the scans worked out with each version.
+
+        A version with the text of an earlier one shares its evaluations; the event of the day
+        it was saved says which scan it took over.
+        """
+        evaluated = (
             select(EvaluationRecord.definition_set_version_id, Scan.id, Scan.number)
             .join(ScenarioRecord, ScenarioRecord.id == EvaluationRecord.scenario_id)
             .join(Scan, Scan.id == ScenarioRecord.scan_id)
@@ -187,9 +192,17 @@ class LoadVersionService:
                 ScenarioRecord.is_baseline.is_(True),
                 EvaluationRecord.definition_set_version_id.in_(ids),
             )
-            .distinct()
-            .order_by(Scan.number)
         )
+        told = (
+            select(HistoryEvent.definition_set_version_id, Scan.id, Scan.number)
+            .join(Scan, Scan.id == HistoryEvent.scan_id)
+            .where(
+                HistoryEvent.project_id == project_id,
+                HistoryEvent.definition_set_version_id.in_(ids),
+            )
+        )
+        both = evaluated.union(told).subquery()
+        rows = await self.ctx.db.execute(select(both).order_by(both.c.number))
         out: dict[uuid.UUID, list[ScanRefOut]] = {}
         for version_id, scan_id, number in rows.all():
             if version_id is not None:

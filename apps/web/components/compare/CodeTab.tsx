@@ -77,10 +77,8 @@ export function CodeTab({ projectId, from, to }: { projectId: string; from: Side
       </div>
       <p className="hx-foot">
         {code.data?.source === "settings"
-          ? "No code was sent with these scans, so the lines are rebuilt from the settings they hold. "
-          : ""}
-        Uploads show your files. The agent sends no code unless a project owner allows it, so
-        without that these lines are rebuilt from the settings it read.
+          ? "The code of these scans wasn't kept, so the lines are rebuilt from the settings they hold. To see your own lines from the next scan on, a maintainer can keep uploaded files in the project's settings, and allow the agent to send code on the Agent page."
+          : "These are the files that were sent. Who may only view the project sees lines rebuilt from the settings."}
       </p>
     </section>
   );

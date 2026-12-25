@@ -10,7 +10,7 @@ import { NumberField } from "@/components/ui/NumberField";
 import { QueryState } from "@/components/ui/QueryState";
 import { useDefinitionSet, useSaveDefinitions } from "@/lib/api/hooks/definitions";
 import type { DriverDef } from "@/lib/definitions/yamlDoc";
-import { parse, readDrivers, setDriverField } from "@/lib/definitions/yamlDoc";
+import { parse, readDrivers, setDriverField, textLike } from "@/lib/definitions/yamlDoc";
 import { lineDiff } from "@/lib/history/diff";
 import { toast } from "@/lib/toast";
 import { DiffLines } from "./LoadVersionsScreen";
@@ -46,9 +46,9 @@ export function ChangeLoadDialog({
       const v = values[d.name];
       if (v !== undefined && v !== d.value) setDriverField(doc, d.name, "value", v);
     }
-    return doc.toString();
+    return textLike(doc, source);
   }, [source, drivers, values]);
-  const lines = lineDiff(parse(source).toString(), edited);
+  const lines = lineDiff(source, edited);
   return (
     <Dialog
       open

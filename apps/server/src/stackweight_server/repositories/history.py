@@ -236,13 +236,31 @@ class HistoryRepository:  # pylint: disable=too-many-public-methods  # one per q
         query = query.order_by(HistoryEvent.at.desc(), HistoryEvent.id.desc()).limit(limit)
         return list((await self.session.execute(query)).scalars())
 
-    async def last_event(self, scan_id: uuid.UUID) -> HistoryEvent | None:
-        """Return the newest event measured on a scan."""
+    async def events_on(
+        self, scan_ids: Collection[uuid.UUID], branch_id: uuid.UUID
+    ) -> dict[uuid.UUID, list[HistoryEvent]]:
+        """Return the events of a branch by the scan whose total they moved, the oldest first."""
+        out: dict[uuid.UUID, list[HistoryEvent]] = {}
+        if not scan_ids:
+            return out
         found = await self.session.execute(
             select(HistoryEvent)
-            .where(HistoryEvent.scan_id == scan_id)
-            .order_by(HistoryEvent.at.desc(), HistoryEvent.id.desc())
-            .limit(1)
+            .where(HistoryEvent.scan_id.in_(scan_ids), HistoryEvent.branch_id == branch_id)
+            .order_by(HistoryEvent.at, HistoryEvent.id)
+        )
+        for event in found.scalars():
+            out.setdefault(event.scan_id, []).append(event)
+        return out
+
+    async def last_event(
+        self, scan_id: uuid.UUID, *, until: datetime | None = None
+    ) -> HistoryEvent | None:
+        """Return the newest event measured on a scan, or the newest before ``until``."""
+        query = select(HistoryEvent).where(HistoryEvent.scan_id == scan_id)
+        if until is not None:
+            query = query.where(HistoryEvent.at < until)
+        found = await self.session.execute(
+            query.order_by(HistoryEvent.at.desc(), HistoryEvent.id.desc()).limit(1)
         )
         return found.scalar_one_or_none()
 

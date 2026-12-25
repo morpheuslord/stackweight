@@ -158,7 +158,10 @@ def _inputs(
             continue
         unit = driver.unit or (f"per {driver.every}" if driver.every else None)
         if driver.per:
-            unit = f"{driver.unit or 'times'} for each of {driver.per} per {driver.every}"
+            unit = f"{driver.unit or 'times'} a {driver.every}"
+            one = driver.per.removesuffix("s").replace("_", " ")
+            if one not in name.replace("_", " "):
+                unit = f"{unit} for each {one}"
         value = given.get(name, driver.value)
         out.append(
             FlowInput(name=name, title=title_of(name), value=value, default=driver.value, unit=unit)

@@ -39,6 +39,13 @@ export function pressure(flow: RequestFlow): { over: FlowHop[]; closest: FlowHop
   return { over, closest: rest[0] ?? null };
 }
 
+/** A part's name without its deployment, for where that stands beside it anyway. */
+export function plainLabel(hop: Pick<FlowHop, "label" | "deployment">): string {
+  return hop.deployment && hop.label.endsWith(` in ${hop.deployment}`)
+    ? hop.label.slice(0, -` in ${hop.deployment}`.length)
+    : hop.label;
+}
+
 /** The deployment and cloud the action comes in through. */
 export const entryOf = (flow: RequestFlow): FlowHop | null =>
   flow.hops.find((h) => h.kind === "resource") ?? null;

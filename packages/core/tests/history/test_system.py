@@ -491,8 +491,10 @@ def test_a_second_deployment_only_adds(tmp_path: Path) -> None:
     change = explain(version(alone), version(together))
     assert_adds_up(change)
     assert change.match.only_before == 0
-    assert {r.status for r in change.resources} == {"added"}
-    assert {r.deployment for r in change.resources} == {"photos"}
+    moved = [r for r in change.resources if r.status == "same"]
+    assert {r.before_address for r in moved} == {r.address for r in alone.resources}
+    others = [r for r in change.resources if r.status != "same"]
+    assert {(r.status, r.deployment) for r in others} == {("added", "photos")}
     assert [(d.name, d.status) for d in change.deployments] == [
         ("base", "same"),
         ("photos", "added"),

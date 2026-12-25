@@ -165,11 +165,14 @@ class Writer:
 
     def _several(self, addresses: Sequence[str], leg: Leg) -> str:
         resource = self._resource(addresses[0], leg)
-        name = re.sub(r"[- ]\d+$", "", self._label(addresses[0]))
+        home = resource.deployment if resource is not None else None
+        label = self._label(addresses[0])
+        where = f" in {home}" if home and label.endswith(f" in {home}") else ""
+        name = re.sub(r"[- ]\d+$", "", label.removesuffix(where))
         noun = noun_of(resource.type) if resource is not None else "resource"
         noun = "" if name.endswith((noun, noun + "s")) else f" {noun}"
         plural = "" if (name + noun).endswith("s") else "s"
-        return f"{len(addresses)} {name}{noun}{plural}"
+        return f"{len(addresses)} {name}{noun}{plural}{where}"
 
     def _rest(
         self, small: list[tuple[str, Decimal]], kind: StepKind, why: str, cause: str | None = None

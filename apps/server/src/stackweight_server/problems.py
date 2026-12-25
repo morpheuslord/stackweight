@@ -4,15 +4,19 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from http import HTTPStatus
-from typing import Any
+from typing import Any, Final
 
 import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from sqlalchemy.exc import DBAPIError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 PROBLEM_MEDIA_TYPE = "application/problem+json"
+
+_BAD_TEXT: Final = frozenset({"22021", "22P05"})
+"""PostgreSQL's codes for a character that its text and JSON types can't hold."""
 
 _log = structlog.get_logger(__name__)
 
@@ -197,6 +201,16 @@ async def _handle_validation(request: Request, exc: Exception) -> JSONResponse:
     return problem_response(problem, request)
 
 
+async def _handle_database(request: Request, exc: Exception) -> Response:
+    """Answer 422 for text that the database can't hold, such as a NUL; the caller sent it."""
+    if isinstance(exc, DBAPIError) and getattr(exc.orig, "sqlstate", None) in _BAD_TEXT:
+        problem = UnprocessableProblem(
+            "The request holds a character that cannot be stored.", extra={"code": "bad_character"}
+        )
+        return problem_response(problem, request)
+    raise exc
+
+
 async def _handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
     # Process boundary: log the error type only and return a generic problem.
     _log.error("unhandled_error", error_type=type(exc).__name__, path=request.url.path)
@@ -208,4 +222,5 @@ def install_problem_handlers(app: FastAPI) -> None:
     app.add_exception_handler(Problem, _handle_problem)
     app.add_exception_handler(StarletteHTTPException, _handle_http)
     app.add_exception_handler(RequestValidationError, _handle_validation)
+    app.add_exception_handler(DBAPIError, _handle_database)
     app.add_exception_handler(Exception, _handle_unexpected)

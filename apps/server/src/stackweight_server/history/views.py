@@ -10,7 +10,7 @@ from typing import Annotated, Final, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.graph.grouping import GroupNode
-from stackweight.history.model import Capacity, Change, Limit, ResourceVersion
+from stackweight.history.model import Capacity, Change, Limit, ResourceVersion, TrafficChange
 from stackweight.models.graph import EdgeKind
 from stackweight.models.parsed_stack import Framework
 from stackweight.models.resource import ProviderName, Resource
@@ -114,13 +114,22 @@ class ChangeDiagram(BaseModel):
     edges: list[DiagramEdge]
     groups: list[GroupNode]
     security_group_hulls: dict[str, list[str]]
+    traffic: list[TrafficChange] = []
+    """What goes between the resources at the peak, the busiest first; empty without a load
+    definition."""
 
 
 class ResourceVersionOut(ResourceVersion):
-    """One version in the life of a resource, with the scan it was in."""
+    """One version in the life of a resource, with the scan it was in.
 
+    Something that moved its price while no code changed is listed too, with its own ``kind``.
+    """
+
+    kind: Literal["scan"] | EventKind = "scan"
     scan_id: uuid.UUID
-    number: int
+    """The scan it was in; for an event, the newest scan at the time."""
+    number: int | None
+    """The scan's number; null for an event."""
     branch: str | None
     author: AuthorOut | None
 
@@ -193,7 +202,8 @@ class DeploymentOut(BaseModel):
     """The scan it was carried over from, because it could not be read."""
     resources: int
     total_usd: Decimal | None
-    """Its share of the monthly total (a copy's own total); null before the first estimate."""
+    """Its share of the monthly total, without the data it sends to another cloud, which is
+    under ``crossings`` (for a copy, its own total); null before the first estimate."""
     uses: list[DeploymentUse]
 
 
@@ -245,6 +255,9 @@ class DeploymentsOut(BaseModel):
     deployments: list[DeploymentOut]
     overlaps: list[OverlapOut]
     crossings: list[CloudCrossing]
+    shared_usd: Decimal | None
+    """What belongs to no single deployment: free allowances (negative) and charges for the
+    whole account. With the live deployments and the crossings it adds up to ``total_usd``."""
     total_usd: Decimal | None
     """The live system: copies left out, overlaps counted once."""
 

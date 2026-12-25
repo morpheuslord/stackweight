@@ -244,113 +244,119 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
         </Dialog>
       </header>
       <ErrorNote error={revoke.error} />
-      <div className="relative overflow-x-auto">
-        <table className="sw-table compact min-w-[820px]">
-          <caption className="sr-only">Agent keys</caption>
-          <thead>
-            <tr>
-              {["Name", "Key", "Allowed to", "Status", "Expires", "Last used", "Created by"].map(
-                (h) => (
-                  <th key={h} scope="col">
-                    {h}
-                  </th>
-                ),
-              )}
-              <th scope="col">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((k) => {
-              const expired = !k.revoked_at && new Date(k.expires_at) < now();
-              return (
-                <tr key={k.id} className={k.revoked_at || expired ? "text-ink-3" : ""}>
-                  <th scope="row" className="font-mono text-[12.5px] whitespace-nowrap">
-                    {k.name}
-                  </th>
-                  <td className="font-mono text-[12px]">{k.prefix}…</td>
-                  <td>
-                    <ul
-                      className="flex flex-wrap gap-1"
-                      aria-label={`${k.name} ${describeScopes(k.scopes)}`}
-                    >
-                      {SCOPES.filter((s) => k.scopes.includes(s.id)).map((s) => (
-                        <li key={s.id}>
-                          <Badge>{s.label}</Badge>
-                        </li>
-                      ))}
-                    </ul>
-                  </td>
-                  <td>
-                    {k.revoked_at ? (
-                      <Badge>Revoked {shortDate(k.revoked_at)}</Badge>
-                    ) : expired ? (
-                      <Badge tone="mid">expired</Badge>
-                    ) : (
-                      <Badge tone="low" dot>
-                        active
-                      </Badge>
-                    )}
-                  </td>
-                  <td className="fig">{shortDate(k.expires_at)}</td>
-                  <td>
-                    {k.last_used_at ? (
-                      <>
-                        <span className="block">{ago(k.last_used_at, now())}</span>
-                        <span className="block font-mono text-[11px] text-ink-3">
-                          {k.last_used_ip ?? ""}
+      {list.length ? (
+        <div className="relative overflow-x-auto">
+          <table className="sw-table compact min-w-[820px]">
+            <caption className="sr-only">Agent keys</caption>
+            <thead>
+              <tr>
+                {["Name", "Key", "Allowed to", "Status", "Expires", "Last used", "Created by"].map(
+                  (h) => (
+                    <th key={h} scope="col">
+                      {h}
+                    </th>
+                  ),
+                )}
+                <th scope="col">
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((k) => {
+                const expired = !k.revoked_at && new Date(k.expires_at) < now();
+                return (
+                  <tr key={k.id} className={k.revoked_at || expired ? "text-ink-3" : ""}>
+                    <th scope="row" className="font-mono text-[12.5px] whitespace-nowrap">
+                      {k.name}
+                    </th>
+                    <td className="font-mono text-[12px]">{k.prefix}…</td>
+                    <td>
+                      <ul
+                        className="flex flex-wrap gap-1"
+                        aria-label={`${k.name} ${describeScopes(k.scopes)}`}
+                      >
+                        {SCOPES.filter((s) => k.scopes.includes(s.id)).map((s) => (
+                          <li key={s.id}>
+                            <Badge>{s.label}</Badge>
+                          </li>
+                        ))}
+                      </ul>
+                    </td>
+                    <td>
+                      {k.revoked_at ? (
+                        <Badge>Revoked {shortDate(k.revoked_at)}</Badge>
+                      ) : expired ? (
+                        <Badge tone="mid">expired</Badge>
+                      ) : (
+                        <Badge tone="low" dot>
+                          active
+                        </Badge>
+                      )}
+                    </td>
+                    <td className="fig">{shortDate(k.expires_at)}</td>
+                    <td>
+                      {k.last_used_at ? (
+                        <>
+                          <span className="block">{ago(k.last_used_at, now())}</span>
+                          <span className="block font-mono text-[11px] text-ink-3">
+                            {k.last_used_ip ?? ""}
+                          </span>
+                        </>
+                      ) : (
+                        "Never"
+                      )}
+                    </td>
+                    <td>{k.created_by}</td>
+                    <td className="text-right whitespace-nowrap">
+                      {k.revoked_at ? null : k.personal ? (
+                        <span className="text-caption text-ink-3">Ended in their account</span>
+                      ) : confirming === k.id ? (
+                        <span className="inline-flex gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            onClick={() => {
+                              revoke.mutate(k.id);
+                              setConfirming(null);
+                            }}
+                          >
+                            Revoke {k.name}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              setConfirming(null);
+                            }}
+                          >
+                            Keep key
+                          </Button>
                         </span>
-                      </>
-                    ) : (
-                      "Never"
-                    )}
-                  </td>
-                  <td>{k.created_by}</td>
-                  <td className="text-right whitespace-nowrap">
-                    {k.revoked_at ? null : k.personal ? (
-                      <span className="text-caption text-ink-3">Ended in their account</span>
-                    ) : confirming === k.id ? (
-                      <span className="inline-flex gap-1.5">
+                      ) : (
                         <Button
                           size="sm"
                           variant="danger"
                           onClick={() => {
-                            revoke.mutate(k.id);
-                            setConfirming(null);
+                            setConfirming(k.id);
                           }}
                         >
-                          Revoke {k.name}
+                          <Trash2 aria-hidden size={12} />
+                          Revoke
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => {
-                            setConfirming(null);
-                          }}
-                        >
-                          Keep key
-                        </Button>
-                      </span>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        onClick={() => {
-                          setConfirming(k.id);
-                        }}
-                      >
-                        <Trash2 aria-hidden size={12} />
-                        Revoke
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="px-5 py-5 text-control text-ink-2">
+          No keys yet. People sign in with <code>stackweight login</code>; a key is for CI.
+        </p>
+      )}
     </section>
   );
 }

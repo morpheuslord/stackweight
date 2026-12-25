@@ -88,6 +88,18 @@ export function bridgeOf(change: Change, open: ReadonlySet<string> = new Set()):
 
 const EDITS = new Set<StepKind>(["add", "remove", "change"]);
 
+const OUTSIDE = { load: "What your users do", price: "What the providers charge" } as const;
+
+/** What moved the price without an edit in the code: the load and the providers' prices. */
+export function outside(change: Change): { what: string; usd: number }[] {
+  return (["load", "price"] as const)
+    .map((kind) => ({
+      what: OUTSIDE[kind],
+      usd: total(change.steps.filter((s) => s.kind === kind)),
+    }))
+    .filter((x) => Math.abs(x.usd) >= 0.5);
+}
+
 /** The largest rise and saving among the edits, and what was priced for the first time. */
 export function highlights(change: Change): {
   rise: Step | null;
