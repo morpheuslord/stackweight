@@ -421,7 +421,8 @@ async def flow(
 ) -> FlowOut:
     """Return everything one action sets off, hop by hop, in every deployment and cloud.
 
-    Without ``action`` the first one of the load definition is followed. ``scale`` multiplies
-    how often it happens. A project without load definitions answers 409.
+    Without ``action`` the busiest one is followed. ``scale`` multiplies how often it happens,
+    at today's price per unit; ``set`` works everything out again with other numbers. A project
+    without load definitions answers 409.
     """
     return await FlowService(ctx).flow(scan_id, action, scale, change or [])

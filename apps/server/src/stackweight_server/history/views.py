@@ -282,8 +282,12 @@ class FlowHop(BaseModel):
     level: int
     """How deep it is, from 0."""
     kind: Literal["resource", "crossing"]
+    action: str
+    """The action it belongs to: the one asked for, or one that this sets off."""
     address: str | None
-    """The resource, or null for a crossing."""
+    """The resource, the first of several like ones, or null for a crossing."""
+    addresses: list[str]
+    """All of the like ones."""
     label: str
     deployment: str | None
     provider: ProviderName | None
@@ -294,14 +298,16 @@ class FlowHop(BaseModel):
     detail: str
     """What is sent or done, in a few words."""
     used: float | None
-    """Share of its fullest limit in use at the peak; 1 is full."""
+    """Share of its fullest limit in use at the peak, by everything; 1 is full."""
+    own_used: float | None
+    """The part of ``used`` that this hop brings."""
     limit: Limit | None
     adds_ms: float | None
     """Time it adds to the answer, for a crossing or a waited step."""
     waits: bool
     """Whether the user waits for it."""
     usd: Decimal | None
-    """The action's share of what it costs a month."""
+    """The action's share of what it costs a month; null when that is not known."""
     fixed: bool = False
     """It costs the same however busy it is."""
 
@@ -321,8 +327,12 @@ class FlowOut(BaseModel):
     total_usd: Decimal
     calls_per_s: float
     """Everything it sets off together, a second."""
+    waited_ms: float | None
+    """How long whoever started it waits when nothing queues; null when it is not said."""
     over: list[str]
     """Ids of the hops over their limit, the fullest first."""
+    unpriced: list[str]
+    """Names of what has a part without a known price."""
     notes: list[str] = []
 
 

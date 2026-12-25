@@ -14,6 +14,8 @@ from typing import Final
 from stackweight.estimate.model import Estimate
 from stackweight.history.capacity import capacity_of, holds_users, users_of
 from stackweight.history.explain import explain as core_explain
+from stackweight.history.flow import Flow
+from stackweight.history.flow import flow as core_flow
 from stackweight.history.ids import content_id
 from stackweight.history.measure import State, state_of
 from stackweight.history.merge import MergeResult, MergeSide, Side, merge_systems
@@ -39,6 +41,7 @@ __all__ = [
     "copy_stack",
     "deployments",
     "explain",
+    "flow",
     "labels_of",
     "live_stack",
     "merge",
@@ -159,6 +162,30 @@ def explain(
 def _as_price(step: Step) -> Step:
     title = price_title(step.label, step.usd or Decimal(0))
     return step.model_copy(update={"kind": "price", "title": title, "why": _LOST_PRICES})
+
+
+def flow(
+    estimate: Estimate,
+    load: LoadResult | None,
+    action: str | None,
+    scale: float,
+    stack: ParsedStack,
+    definitions: CompiledDefinitions,
+    inputs: LoadInputs,
+) -> Flow:
+    """Follow one action through everything it sets off.
+
+    Raises:
+        ValueError: There is no load, or no such action.
+    """
+    return core_flow(
+        stored(estimate, load),
+        action,
+        scale,
+        stack=stack,
+        definitions=definitions,
+        inputs=inputs,
+    )
 
 
 def merge(
