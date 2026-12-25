@@ -69,11 +69,12 @@ class HistoryRepository:
         return rows
 
     async def branch(self, project_id: uuid.UUID, name: str) -> Branch | None:
-        """Return a branch by name."""
+        """Return a branch by name. ``main`` finds the first branch, whatever it is called now."""
         found = await self.session.execute(
             select(Branch).where(Branch.project_id == project_id, Branch.name == name)
         )
-        return found.scalar_one_or_none()
+        branch = found.scalar_one_or_none()
+        return await self.main(project_id) if branch is None and name == MAIN_BRANCH else branch
 
     async def main(self, project_id: uuid.UUID) -> Branch:
         """Return the project's first branch, whatever it is called now.

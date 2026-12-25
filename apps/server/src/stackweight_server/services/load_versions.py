@@ -9,7 +9,6 @@ from decimal import Decimal
 from typing import Final
 
 from pydantic import BaseModel
-
 from sqlalchemy import select
 
 from stackweight.history.definition_diff import yaml_changes
@@ -147,9 +146,7 @@ class LoadVersionService:
         ids = [v.id for v in found]
         used = await self._used_by(project_id, ids)
         moved = await self._moved(project_id, ids)
-        who = await authors(
-            self.ctx.db, ((v.created_by, v.created_by_agent_key_id) for v in found)
-        )
+        who = await authors(self.ctx.db, ((v.created_by, v.created_by_agent_key_id) for v in found))
         branches = {b.id: b.name for b in await self.history.repo.branches(project_id)}
         out: list[LoadVersionOut] = []
         for i, version in enumerate(found):
@@ -213,8 +210,11 @@ class LoadVersionService:
             )
             .order_by(HistoryEvent.at.desc())
         )
-        return {e.definition_set_version_id: e for e in rows.scalars()
-                if e.definition_set_version_id is not None}
+        return {
+            e.definition_set_version_id: e
+            for e in rows.scalars()
+            if e.definition_set_version_id is not None
+        }
 
     async def _named(self, project: Project, ref: str) -> DefinitionSetVersion:
         found, _ = await self._all(project)

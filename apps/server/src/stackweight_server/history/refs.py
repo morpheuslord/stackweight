@@ -8,8 +8,9 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from stackweight_server.db.models import Branch, Scan, ScanTag
+from stackweight_server.db.models import Scan, ScanTag
 from stackweight_server.problems import ConflictProblem, NotFoundProblem
+from stackweight_server.repositories.history import HistoryRepository
 
 REF_NOT_FOUND = "There is no scan, branch or tag with this name in the project."
 _NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._/-]*[A-Za-z0-9])?$")
@@ -37,21 +38,13 @@ def check_name(value: str) -> str:
     return value
 
 
-async def branch_named(db: AsyncSession, project_id: uuid.UUID, name: str) -> Branch | None:
-    """Return a project's branch by name."""
-    found = await db.execute(
-        select(Branch).where(Branch.project_id == project_id, Branch.name == name)
-    )
-    return found.scalar_one_or_none()
-
-
 async def _by_name(db: AsyncSession, project_id: uuid.UUID, ref: str) -> uuid.UUID | None:
     tag = await db.scalar(
         select(ScanTag.scan_id).where(ScanTag.project_id == project_id, ScanTag.name == ref)
     )
     if tag is not None:
         return tag
-    branch = await branch_named(db, project_id, ref)
+    branch = await HistoryRepository(db).branch(project_id, ref)
     if branch is not None and branch.head_scan_id is None:
         raise ConflictProblem(
             f"The branch {branch.name} has no scan yet.", extra={"code": "empty_branch"}

@@ -1,0 +1,183 @@
+"""The list of versions, the events between them, the chart, and what upgrades leave to do."""
+
+from decimal import Decimal
+
+import pytest
+from server_support.actors import client_for, services
+from server_support.history import BUSIER, HOURLY, LOAD, Repo, code, run_jobs, server, set_prices
+from server_support.scans import queued
+from sqlalchemy import event, select, update
+
+from stackweight_server.db.models import EvaluationRecord, HistoryEvent, Scan
+
+SIZES = ("t3.micro", "t3.small", "t3.medium")
+
+
+async def _save_load(repo: Repo, text: str, message: str) -> None:
+    body = {"source_yaml": text, "message": message}
+    sets = await repo.get("definition-sets")
+    if sets:
+        response = await repo.send(
+            "PUT",
+            f"/api/v1/definition-sets/{sets[0]['id']}",
+            {"source_yaml": text, "message": message},
+        )
+    else:
+        response = await repo.send("POST", "definition-sets", {"name": "Load", **body})
+    assert response.status_code in (200, 201), response.text
+    await run_jobs(repo.app)
+
+
+async def test_pages_of_the_history(repo: Repo) -> None:
+    for size in SIZES:
+        await repo.commit(code(server(size=size)))
+    first = await repo.get("history?limit=2")
+    assert [r["scan"]["number"] for r in first["rows"]] == [3, 2]
+    assert [Decimal(r["delta_usd"]) for r in first["rows"]] == [Decimal("14.6"), Decimal("7.3")]
+    rest = await repo.get(f"history?limit=2&cursor={first['next']}")
+    assert [r["scan"]["number"] for r in rest["rows"]] == [1]
+    assert rest["next"] is None
+    bad = await repo.send("GET", "history?cursor=nonsense")
+    assert (bad.status_code, bad.json()["code"]) == (400, "bad_cursor")
+
+
+async def test_a_price_pull_that_moves_the_newest_scan_is_an_event(repo: Repo) -> None:
+    await repo.commit(code(server()))
+    await repo.commit(code(server(size="t3.small")))
+    set_prices(repo.app, {**HOURLY, "t3.micro": "0.05", "t3.small": "0.03"})
+    services(repo.app).jobs.reprice_baselines("aws", delay_ms=None)
+    ran = await run_jobs(repo.app)
+    assert ran == ["reprice_baselines", "evaluate_scenario"]  # the older scan is left alone
+    rows = (await repo.get("history"))["rows"]
+    assert [r["kind"] for r in rows] == ["prices", "scan", "scan"]
+    pulled = rows[0]
+    assert pulled["title"] == "AWS prices pulled"
+    assert Decimal(pulled["delta_usd"]) == Decimal("7.3")
+    assert pulled["by"] == "schedule"
+    assert "api" in pulled["detail"]
+    # Both scans keep the price of their time.
+    assert [Decimal(r["scan"]["total_usd"]) for r in rows[1:]] == [Decimal("14.6"), Decimal("7.3")]
+    assert [r["kind"] for r in (await repo.get("history?events=false"))["rows"]] == ["scan"] * 2
+
+
+async def test_a_price_pull_that_moves_nothing_is_no_event(repo: Repo) -> None:
+    await repo.commit(code(server()))
+    set_prices(repo.app, {**HOURLY, "t3.small": "0.5"})
+    services(repo.app).jobs.reprice_baselines("aws", delay_ms=None)
+    await run_jobs(repo.app)
+    assert [r["kind"] for r in (await repo.get("history"))["rows"]] == ["scan"]
+
+
+async def test_the_live_scan_is_kept_up_to_date_too(repo: Repo) -> None:
+    await repo.commit(code(server()))
+    await repo.commit(code(server(size="t3.small")))
+    await repo.send("PUT", "tags/live", {"scan": "1"}, repo.world.maintainer)
+    await run_jobs(repo.app)
+    set_prices(repo.app, {**HOURLY, "t3.micro": "0.05"})
+    services(repo.app).jobs.reprice_baselines("aws", delay_ms=None)
+    await run_jobs(repo.app)
+    async with services(repo.app).sessionmaker() as db:
+        (moved,) = (await db.execute(select(HistoryEvent))).scalars()
+    assert moved.branch_id is None
+    assert moved.after_usd - moved.before_usd == Decimal("29.2")
+
+
+async def test_a_load_version_is_an_event_with_what_it_did(repo: Repo) -> None:
+    await repo.commit(code(server()))
+    await _save_load(repo, LOAD, "First load")
+    await _save_load(repo, BUSIER, "Four times the users")
+    rows = (await repo.get("history"))["rows"]
+    assert [(r["kind"], r.get("detail")) for r in rows[:2]] == [
+        ("load", "Four times the users"),
+        ("load", "First load"),
+    ]
+    assert rows[0]["by"] == "editor"
+    assert rows[0]["holds_after"] == 400
+
+
+async def test_an_upgrade_is_an_event_when_the_total_moved(repo: Repo) -> None:
+    await repo.commit(code(server()))
+    async with services(repo.app).sessionmaker() as db:
+        await db.execute(
+            update(EvaluationRecord).values(engine_id="core/0.9.0", input_hash="0" * 64)
+        )
+        await db.execute(update(Scan).values(total_usd=Decimal("5")))
+        await db.commit()
+    services(repo.app).jobs.refresh_history()
+    assert await run_jobs(repo.app) == ["refresh_history", "evaluate_scenario"]
+    rows = (await repo.get("history"))["rows"]
+    assert [r["kind"] for r in rows] == ["update", "scan"]
+    assert rows[0]["title"].startswith("Stackweight ")
+    services(repo.app).jobs.refresh_history()
+    assert await run_jobs(repo.app) == ["refresh_history"]
+
+
+async def test_the_history_of_one_branch(repo: Repo) -> None:
+    await repo.commit(code(server()))
+    await repo.send("POST", "branches", {"name": "try", "from": "main"})
+    await repo.commit(code(server(size="t3.small")), branch="try")
+    await repo.commit(code(server(size="t3.medium")))
+    page = await repo.get("history?branch=try")
+    assert [r["scan"]["number"] for r in page["rows"]] == [2, 1]
+    branches = {b["name"]: b for b in page["branches"]}
+    assert (branches["try"]["ahead"], branches["try"]["behind"]) == (1, 1)
+    assert Decimal(branches["try"]["delta_usd"]) == Decimal("-14.6")
+    missing = await repo.send("GET", "history?branch=nope")
+    assert missing.status_code == 404
+
+
+async def test_the_chart(repo: Repo) -> None:
+    await repo.commit(code(server()), load_yaml=LOAD)
+    await repo.commit(code(server(size="t3.medium")))
+    price = await repo.get("history/chart?metric=price")
+    assert [p["value"] for p in price["points"]] == [7.3, 29.2]
+    load = await repo.get("history/chart?metric=load")
+    assert [p["value"] for p in load["points"]] == [400, 800]
+    assert load["needs"] == 100
+
+
+@pytest.mark.parametrize(
+    "path", ["history", "history/chart", "branches", "tags", "load/versions", "deployments"]
+)
+async def test_reading_needs_access(repo: Repo, path: str) -> None:
+    await repo.get(path)
+    for actor in (repo.world.member, repo.world.other_admin):
+        assert (await repo.send("GET", path, None, actor)).status_code == 404
+    async with client_for(repo.app) as http:
+        assert (await http.get(repo.url(path))).status_code == 401
+    async with repo.agent() as http:
+        assert (await http.get(repo.url(path))).status_code == 200
+
+
+async def test_the_number_of_queries_does_not_grow_with_the_history(repo: Repo) -> None:
+    engine = services(repo.app).sessionmaker.kw["bind"].sync_engine
+
+    async def count(path: str) -> int:
+        seen: list[str] = []
+
+        def record(*args: object) -> None:
+            seen.append(str(args[2]))
+
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            await repo.get(path)
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+        return len(seen)
+
+    paths = ("history", "branches", "scans", "history/chart", "load/versions")
+
+    async def grow(n: int) -> None:
+        for i in range(n):
+            await repo.send("POST", "branches", {"name": f"b{n}{i}", "from": "main"})
+            text = LOAD.replace("value: 100", f"value: {n * 10 + i}")
+            size = SIZES[i % 3]
+            await repo.commit(code(server(size=size)), branch=f"b{n}{i}", load_yaml=text)
+            await repo.commit(code(server(size=size), server(f"s{n}{i}")), load_yaml=text)
+
+    await repo.commit(code(server()))
+    await grow(1)
+    before = {p: await count(p) for p in paths}
+    await grow(3)
+    assert {p: await count(p) for p in paths} == before
+    assert queued(repo.app) == []

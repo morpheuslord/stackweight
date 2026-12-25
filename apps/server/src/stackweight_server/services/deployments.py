@@ -281,6 +281,7 @@ class DeploymentService:
                 "Somebody changed these settings since you read them. Load them again.",
                 extra={"code": "version_conflict", "version": now or 0},
             )
+        shown = main.name
         await self._relabel(project_id, body)
         await self.ctx.audit(
             "project.deployments.updated",
@@ -292,7 +293,7 @@ class DeploymentService:
         await self.ctx.commit()
         self.ctx.db.expire_all()
         await asyncio.to_thread(self.ctx.services.jobs.refresh_project, project_id)
-        return await self.get(project_id, main.name)
+        return await self.get(project_id, shown)
 
     async def _check(self, head: uuid.UUID | None, body: SystemSettingsBody) -> None:
         selves = [name for name, of in body.copy_of.items() if name == of]

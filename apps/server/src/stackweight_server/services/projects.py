@@ -107,9 +107,7 @@ class ProjectService:
 
     async def create(self, org_id: uuid.UUID, name: str, slug: str) -> Project:
         """Create a project. A member who creates one becomes its maintainer."""
-        await self.ctx.authorizer.require_org(
-            self.ctx.principal, org_id, Permission.PROJECT_CREATE
-        )
+        await self.ctx.authorizer.require_org(self.ctx.principal, org_id, Permission.PROJECT_CREATE)
         return await self.add(org_id, name, slug, self.ctx.user_id)
 
     async def add(self, org_id: uuid.UUID, name: str, slug: str, person: uuid.UUID) -> Project:

@@ -334,11 +334,7 @@ class PersonalKeyService:
         principal = self.ctx.principal
         key = await AgentKeyRepository(self.ctx.db).get(key_id)
         itself = principal.agent_key_id == key_id
-        if (
-            key is None
-            or key.user_id is None
-            or not (itself or key.user_id == principal.user_id)
-        ):
+        if key is None or key.user_id is None or not (itself or key.user_id == principal.user_id):
             raise NotFoundProblem("The key does not exist.")
         await AgentKeyService(self.ctx.db).revoke(key_id)
         await self.ctx.audit(
