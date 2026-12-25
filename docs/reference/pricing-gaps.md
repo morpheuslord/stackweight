@@ -68,7 +68,7 @@ not change by itself.
 | 1. Always-free allowances | Closed | More than 50 allowances of the three clouds, each taken off once per account, region or resource as its own line. 1.0.2 adds Step Functions, alarms, dashboards, canaries, CodeArtifact, CodePipeline, X-Ray, Cognito, Cosmos DB's free tier and most of Google Cloud's |
 | 2. CloudFront data to the origin | Closed | Priced per edge location; the same for Front Door |
 | 3. Volume tiers per line | Closed | Tiers run on the account's total for a price |
-| 4. Stored data that grows | Closed | Month N holds the starting figure plus N months of growth. Logs and backups follow their retention |
+| 4. Stored data that grows | Closed | Month N is billed on its average: the starting figure plus the growth up to the middle of the month. Logs and backups follow their retention |
 | 5. Cross-zone leg to a NAT gateway | Closed | Charged for every route through a gateway in another zone |
 | 6. Bytes of database and cache calls | Closed | 2 KiB for a read and 1 KiB for a write unless given, shown as assumed |
 | 7. Serverless compute time | Closed | Worked out from the request's time and rate |

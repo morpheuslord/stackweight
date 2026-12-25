@@ -3632,6 +3632,9 @@ export interface components {
          *             pricing page. With it the price list is not asked: the way to enter a plan whose
          *             rates no price list holds, such as an AWS Savings Plan or a Google Cloud flexible
          *             commitment, or a rate of your own agreement.
+         *         used_pct: The percentage of the commitment that is used: 100 unless set, and above 0. A
+         *             commitment is paid for in every hour of its term, so what nights, weekends and a
+         *             smaller fleet leave unused is on the bill as well, at the committed rate.
          */
         "Commitment-Input": {
             /**
@@ -3659,6 +3662,11 @@ export interface components {
             payment: "no_upfront" | "partial_upfront" | "all_upfront";
             /** Discount Pct */
             discount_pct?: number | string | null;
+            /**
+             * Used Pct
+             * @default 100
+             */
+            used_pct: number | string;
         };
         /**
          * Comparison
@@ -4465,7 +4473,7 @@ export interface components {
          *         alternatives: Cheaper ways to pay for some lines (a flat-rate plan, a free gateway
          *             endpoint), with the saving; not in the totals.
          *         month: The month of the stack's life priced: stored data is its starting figure plus
-         *             that many months of growth.
+         *             the growth up to the middle of that month.
          *         clusters: For stacks with Kubernetes workloads: how many nodes the pods need, how full
          *             the nodes are and each workload's share of their cost. The shares are part of the
          *             line items, not on top of them. Left out of JSON when there is no cluster.
@@ -5668,8 +5676,9 @@ export interface components {
          *             :attr:`~stackweight.load.schema.DefinitionDoc.viewers`); replaces the
          *             definitions' own.
          *         month: Which month of the stack's life to price, from 1. Stored data is the starting
-         *             figure plus that many months of growth (see :mod:`stackweight.estimate.derived`).
-         *             ``None`` means month 1 (a server uses the project's setting).
+         *             figure plus the growth up to the middle of that month (see
+         *             :mod:`stackweight.estimate.derived`). ``None`` means month 1 (a server uses
+         *             the project's setting).
          *         load_profile: How the load changes over time; replaces the definitions' own. With one,
          *             an evaluation has a :attr:`~stackweight.scenario.evaluator.Evaluation.timeline`.
          */
@@ -5711,8 +5720,9 @@ export interface components {
          *             :attr:`~stackweight.load.schema.DefinitionDoc.viewers`); replaces the
          *             definitions' own.
          *         month: Which month of the stack's life to price, from 1. Stored data is the starting
-         *             figure plus that many months of growth (see :mod:`stackweight.estimate.derived`).
-         *             ``None`` means month 1 (a server uses the project's setting).
+         *             figure plus the growth up to the middle of that month (see
+         *             :mod:`stackweight.estimate.derived`). ``None`` means month 1 (a server uses
+         *             the project's setting).
          *         load_profile: How the load changes over time; replaces the definitions' own. With one,
          *             an evaluation has a :attr:`~stackweight.scenario.evaluator.Evaluation.timeline`.
          */
@@ -6929,7 +6939,8 @@ export interface components {
          *             account, as negative line items. Turn off when the cloud account already uses
          *             them for something else.
          *         estimate_month: Which month of the stack's life scenarios price when they do not
-         *             say: stored data is the starting figure plus that many months of growth.
+         *             say: stored data is the starting figure plus the growth up to the middle
+         *             of that month.
          *         viewers: Where the project's users are, as a share per edge geography adding up to
          *             1, for scenarios and definitions that do not say; ``None`` means near the
          *             stack's region.
@@ -8915,6 +8926,9 @@ export interface components {
          *             pricing page. With it the price list is not asked: the way to enter a plan whose
          *             rates no price list holds, such as an AWS Savings Plan or a Google Cloud flexible
          *             commitment, or a rate of your own agreement.
+         *         used_pct: The percentage of the commitment that is used: 100 unless set, and above 0. A
+         *             commitment is paid for in every hour of its term, so what nights, weekends and a
+         *             smaller fleet leave unused is on the bill as well, at the committed rate.
          */
         "stackweight__estimate__adjustments__Commitment-Output": {
             /**
@@ -8942,6 +8956,11 @@ export interface components {
             payment: "no_upfront" | "partial_upfront" | "all_upfront";
             /** Discount Pct */
             discount_pct?: string | null;
+            /**
+             * Used Pct
+             * @default 100
+             */
+            used_pct: string;
         };
         /**
          * Commitment
@@ -8956,6 +8975,7 @@ export interface components {
          *         discount_percent: What the commitment takes off, from the provider's console or pricing
          *             page. With it the price list is not asked, which is how to enter a savings plan or a
          *             flexible commitment whose rates no price list holds.
+         *         used_percent: How much of the commitment is used, above 0. The unused rest is paid too.
          */
         stackweight_server__project_settings__Commitment: {
             /**
@@ -8983,6 +9003,11 @@ export interface components {
             payment: "no_upfront" | "partial_upfront" | "all_upfront";
             /** Discount Percent */
             discount_percent?: string | null;
+            /**
+             * Used Percent
+             * @default 100
+             */
+            used_percent: string;
         };
         /** @description An error, as RFC 9457 problem details. */
         Problem: {

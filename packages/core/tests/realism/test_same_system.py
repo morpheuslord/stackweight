@@ -127,8 +127,8 @@ def _system(*parts: Part) -> ParsedStack:
 @pytest.mark.parametrize(
     ("versions", "load", "at_rest", "with_load"),
     [
-        (SHOP, "aws_realistic", "1254.58", "2644.22"),
-        (SITE, "azure_web", "271.89", "277.96"),
+        (SHOP, "aws_realistic", "1254.58", "2637.15"),
+        (SITE, "azure_web", "271.89", "277.62"),
     ],
     ids=["shop", "site"],
 )

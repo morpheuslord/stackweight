@@ -9,7 +9,12 @@ import pytest
 
 from stackweight.catalog import Catalog
 from stackweight.estimate.adjustments import Commitment, PricingAdjustments
-from stackweight.estimate.automatic import AUTOMATIC_DISCOUNT_ID, full_month_share
+from stackweight.estimate.automatic import (
+    AUTOMATIC_DISCOUNT_ID,
+    RUNNING_SHARES,
+    full_month_share,
+    running_shares,
+)
 from stackweight.estimate.engine import EstimateEngine
 from stackweight.estimate.model import Estimate
 from stackweight.graph import build_graph
@@ -153,6 +158,7 @@ N2_LEVELS = [D(100), D("86.78"), D("73.3"), D(60)]
     [
         (N1_LEVELS, 730, "0.30"),
         (N1_LEVELS, 744, "0.30"),
+        (N1_LEVELS, 672, "0.30"),  # all of February
         (N1_LEVELS, 365, "0.10"),  # the page: half a month earns 10%
         (N1_LEVELS, 182, "0"),
         (N2_LEVELS, 730, "0.20"),
@@ -160,6 +166,33 @@ N2_LEVELS = [D(100), D("86.78"), D("73.3"), D(60)]
 )
 def test_the_discount_grows_with_the_hours_run(levels: list[Decimal], hours: int, off: str) -> None:
     assert full_month_share(levels, hours) == pytest.approx(D(off), abs=D("0.0005"))
+
+
+def test_running_shares_follow_how_long_each_size_lasts() -> None:
+    assert running_shares([4, 4, 4, 4]) == [0.25] * 4
+    # Two machines all day, six more for a quarter of it: 12 of 24 machine quarters are theirs.
+    assert running_shares([2, 8, 2, 2]) == pytest.approx([8 / 14, 2 / 14, 2 / 14, 2 / 14])
+    # It does not matter which hour of the day is the busy one, or how many hours there are.
+    assert running_shares([2, 2, 2, 8]) == running_shares([2, 8, 2, 2])
+    assert running_shares([1, 1, 5]) == pytest.approx([3.75 / 7, 1.75 / 7, 0.75 / 7, 0.75 / 7])
+    assert running_shares([0, 0]) == [0.25] * 4
+
+
+def test_machines_that_come_for_the_busy_hours_earn_less_discount() -> None:
+    # Two machines all day and four more for ten hours: 48 + 40 machine hours a day.
+    counts = [6] * 10 + [2] * 14
+    shares = running_shares(counts)
+    group = google(
+        "google_compute_instance_group_manager",
+        "web",
+        machine_type="n1-standard-4",
+        target_size=sum(counts) / 24,
+        **{RUNNING_SHARES: shares},
+    )
+    machine = 730 * (4 * D("0.031611") + 15 * D("0.004237"))
+    # 30% off the two; the four run 10 of 24 hours: 6 at the full price and 4 at 80%.
+    by_hand = -(2 * D("0.3") + 4 * D(10) / 24 * (1 - (6 + 4 * D("0.8")) / 10)) * machine
+    assert total(estimate([group]), AUTOMATIC_DISCOUNT_ID) == pytest.approx(by_hand)
 
 
 def test_a_shorter_month_shortens_what_is_billed_by_the_hour() -> None:

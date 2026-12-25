@@ -251,7 +251,8 @@ def test_month_grows_stored_data(tmp_path: Path) -> None:
         line = next(i for i in items if i["component_id"] == "standard_storage")
         return float(line["quantity"])
 
-    # 900 GiB to start with, and about 557 GB of uploads and thumbnails each month.
+    # 900 GiB to start with, and about 557 GB of uploads and thumbnails each month. A month is
+    # billed on its average: half of its own growth, and all of that of the months before.
     first, sixth = bucket_gb(), bucket_gb("--month", "6")
-    assert first == pytest.approx(900 + 556.64, abs=0.01)
-    assert sixth - 900 == pytest.approx(6 * (first - 900))
+    assert first == pytest.approx(900 + 556.64 / 2, abs=0.01)
+    assert sixth - 900 == pytest.approx(11 * (first - 900))

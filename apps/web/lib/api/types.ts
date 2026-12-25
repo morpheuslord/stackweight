@@ -227,7 +227,7 @@ export interface Estimate {
   unpriced_notes: UnpricedNote[];
   /** Cheaper ways to pay for some lines (a flat-rate plan, a free endpoint); not in the total. */
   alternatives: PricingAlternative[];
-  /** The month of the stack's life priced: stored data is its start plus this many months of growth. */
+  /** The month of the stack's life priced: stored data is its start plus the growth up to the middle of this month. */
   month: number;
   /** Where the users are, as a share per edge geography; null when near the stack's region. */
   viewers: Record<string, number> | null;

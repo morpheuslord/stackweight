@@ -43,6 +43,8 @@ came before it are summed up in its entry.
 - Hours in the month, monthly credits, and a saving percentage for commitments the price lists do
   not hold (AWS Savings Plans, Google Cloud flexible commitments): in the project settings, in the
   API and in `--adjustments` (`month_hours`, `credits_usd`, `discount_pct`).
+- How much of a commitment is used (`used_pct`, Used (%) in the project settings). The idle rest of
+  a savings plan or reservation is on the bill as well.
 - Extended support for old versions of EKS, RDS, Aurora, DocumentDB, ElastiCache, OpenSearch, Azure
   Database for PostgreSQL and Cloud SQL, charged from the day it starts.
 - Google Cloud's sustained use discount, committed use rates, GPUs, local SSDs and paid images.
@@ -239,6 +241,11 @@ came before it are summed up in its entry.
 - An action whose `runs_on` matches nothing puts no load on anything else. Its reads and writes were
   counted as if they came from outside.
 - Functions are recognised in a stack with several roots, so requests to them count as invocations.
+- Stored data that grows is billed on its average over the month, as the providers do: half of the
+  month's growth, not all of it. Logs follow the same rule until their retention is reached.
+- Google Cloud's sustained use discount for a machine that runs all of February, and for groups
+  that a load profile makes larger and smaller: the machines added for the busy hours earn only
+  what the time they run gives.
 
 ## [1.0.1] - 2026-12-24
 

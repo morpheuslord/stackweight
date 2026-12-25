@@ -133,18 +133,30 @@ def test_stored_data_is_the_starting_figure_plus_growth_for_each_month() -> None
         "aws_dynamodb_table.t": {GROWTH_KEY: 2 * GIB},
     }
     month1 = derive_usage(graph, usage, UsageContext()).usage
-    assert month1["aws_s3_bucket.b"] == {"stored_bytes": 950 * GIB}
-    assert month1["aws_dynamodb_table.t"] == {"stored_bytes": 2 * GIB}
+    # Half of the month's 50 GiB is there on average.
+    assert month1["aws_s3_bucket.b"] == {"stored_bytes": 925 * GIB}
+    assert month1["aws_dynamodb_table.t"] == {"stored_bytes": 1 * GIB}
     month12 = derive_usage(graph, usage, UsageContext(month=12)).usage
-    assert month12["aws_s3_bucket.b"]["stored_bytes"] == 1500 * GIB
+    assert month12["aws_s3_bucket.b"]["stored_bytes"] == 1475 * GIB
 
 
 @pytest.mark.parametrize(
     ("retention", "month", "months_kept"),
-    [(30, 1, 30 / DAYS_PER_MONTH), (30, 6, 30 / DAYS_PER_MONTH), (0, 6, 6), (365, 3, 3)],
+    [
+        # Kept longer than the month: from nothing to a month's worth, half of it on average.
+        (0, 1, 0.5),
+        (0, 6, 5.5),
+        (365, 3, 2.5),
+        # Kept half a month: it fills up for half of the first month and then stays full.
+        (DAYS_PER_MONTH / 2, 1, 0.5 * 0.25 + 0.5 * 0.5),
+        (DAYS_PER_MONTH / 2, 2, 0.5),
+        # Kept a month and a half: the second month starts with one and ends with one and a half.
+        (DAYS_PER_MONTH * 1.5, 2, 0.5 * 1.25 + 0.5 * 1.5),
+        (30, 6, 30 / DAYS_PER_MONTH),
+    ],
 )
 def test_log_storage_follows_retention_and_compression(
-    retention: int, month: int, months_kept: float
+    retention: float, month: int, months_kept: float
 ) -> None:
     group = resource("aws_cloudwatch_log_group.api", attrs={"retention_in_days": retention})
     usage = {group.address: {"log_bytes_ingested_per_month": 10 * GIB}}

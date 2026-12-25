@@ -353,8 +353,9 @@ def evaluate_cmd(
         typer.Option(
             "--month",
             help=(
-                "Month of the stack's life to price: stored data is the starting figure plus "
-                "this many months of growth. Replaces the scenario's; 1 when neither says."
+                "Month of the stack's life to price: stored data is the starting figure plus the "
+                "growth up to the middle of this month. Replaces the scenario's; 1 when "
+                "neither says."
             ),
             min=1,
             max=MAX_MONTH,

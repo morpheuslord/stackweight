@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import pytest
 from support.estimating import MemoryPrices, resource
@@ -10,6 +12,7 @@ from support.scenarios import make_stack
 
 from stackweight.benchmarks.source import LibraryBenchmarks
 from stackweight.catalog import Catalog
+from stackweight.estimate.automatic import RUNNING_SHARES, automatic_discounts
 from stackweight.load.definitions import compile_definitions
 from stackweight.load.drivers import LoadInputs
 from stackweight.models.parsed_stack import ParsedStack
@@ -228,3 +231,41 @@ def test_reads_and_writes_share_a_containers_request_units() -> None:
     assert "1,000 RU/s" in found.message
     scaled = resource(box, attrs={"autoscale_settings": [{"max_throughput": 4000}]})
     assert play([items[0], scaled], 50, request, "spike:to=3").summary.holds
+
+
+def test_a_scaled_google_group_keeps_how_long_each_size_lasts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its sustained use discount follows from that, not from the average number of machines."""
+    seen: list[list[float]] = []
+
+    def keep(resources: Mapping[str, Resource]) -> None:
+        for found in resources.values():
+            shares = found.attributes.get(RUNNING_SHARES)
+            if shares is not None and isinstance(shares.value, list):
+                seen.append([float(str(n)) for n in shares.value])
+
+    def discounts(*args: Any, **kwargs: Any) -> list[Any]:
+        keep(args[4])
+        return automatic_discounts(*args, **kwargs)
+
+    monkeypatch.setattr("stackweight.estimate.engine.automatic_discounts", discounts)
+    group = resource(
+        "google_compute_instance_group_manager.web",
+        attrs={"target_size": 2, "machine_type": "n1-standard-4"},
+    )
+    extra = """runtime:
+  - target: google_compute_instance_group_manager.web
+    scaling: {min: 2, max: 20, metric: requests, target: 250}
+"""
+    request = (
+        "request: {at: google_compute_instance_group_manager.web, "
+        "steps: [{do: compute, time: 20ms}]}"
+    )
+    timeline = play([group], 800, request, "day:peak=2", extra)
+    grown = next(p for p in timeline.pools if p.address == group.address)
+    assert max(grown.serving) > min(grown.serving)
+    shares = seen[-1]
+    assert sum(shares) == pytest.approx(1)
+    assert shares == sorted(shares, reverse=True)
+    assert shares[0] > 0.3

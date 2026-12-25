@@ -140,10 +140,12 @@ providers' always-free monthly allowances off estimates, on by default), `discou
 (percent per provider, for example `{"aws": "8"}`; the map is replaced whole, so `{}`
 clears it), `credits` (dollars a month per provider, for example `{"aws": "100"}`, replaced
 whole too), `month_hours` (1 to 744, 730 by default) and `commitments`
-(up to 20 of `{provider, kind, coverage_percent, term_years, payment, discount_percent}`, with
+(up to 20 of
+`{provider, kind, coverage_percent, term_years, payment, discount_percent, used_percent}`, with
 `kind` `savings_plan` or `reserved`, `term_years` 1 or 3 and `payment` `no_upfront`,
 `partial_upfront` or `all_upfront`; `discount_percent` is optional and says what the
-commitment saves when the price list does not hold its rate). Percentages run from 0 to 100;
+commitment saves when the price list does not hold its rate; `used_percent`, 100 by default and
+above 0, says how much of it is used, because the rest is paid too). Percentages run from 0 to 100;
 anything else, or an unknown key, answers 422.
 
 A project's `baseline` comes from the newest scan with a stored baseline evaluation, and that

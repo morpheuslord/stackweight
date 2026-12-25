@@ -175,6 +175,17 @@ two ways to say what it saves:
   provider's console show the rate for your machine: `100 x (1 - committed rate / on-demand
   rate)`.
 
+A commitment is paid for in every hour of its term, used or not. When nights, weekends or a
+smaller fleet leave part of it idle, say how much is used with `used_pct` (100 unless set). The
+provider's console shows the figure as the utilization of the plan or reservation. The unused
+hours are then added to the bill at the committed rate. A plan that takes 27% off but is only
+70% used costs more than it saves, and its line is above zero.
+
+```yaml
+commitments:
+  - {provider: aws, kind: reserved, coverage_pct: 80, term_years: 1, used_pct: 90}
+```
+
 ### Credits
 
 A new AWS account gets up to 200 dollars of credit, a new Google Cloud account 300 dollars, and

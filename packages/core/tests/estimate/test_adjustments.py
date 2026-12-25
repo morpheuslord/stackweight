@@ -201,6 +201,27 @@ def test_commitment_covers_fraction_of_eligible_hours():
     assert est.totals.total_usd == Decimal("73.00") + reserved.monthly_usd
 
 
+def test_the_unused_part_of_a_commitment_is_paid_too():
+    # Half of the 730 hours at 0.06; 80% used, so 456.25 committed hours are paid.
+    est = run([web()], PricingAdjustments(commitments=[commitment(used_pct=Decimal(80))]))
+    reserved = est.line_items[1]
+    assert reserved.unit_price_usd == Decimal("0.075")
+    assert reserved.monthly_usd == Decimal("456.25") * Decimal("0.06") - Decimal("36.5")
+
+
+def test_a_commitment_hardly_used_costs_more_than_it_saves():
+    plan = commitment(kind="savings_plan", discount_pct=Decimal(20), used_pct=Decimal(50))
+    est = run([web()], PricingAdjustments(commitments=[plan]))
+    # 365 covered hours at 0.10 on demand; 730 are paid at 0.08.
+    assert est.line_items[1].monthly_usd == Decimal("21.900")
+
+
+@pytest.mark.parametrize("used", [0, 101])
+def test_the_used_part_is_above_zero_and_at_most_all(used: int):
+    with pytest.raises(ValidationError):
+        commitment(used_pct=used)
+
+
 def test_commitment_then_discount():
     adj = PricingAdjustments(commitments=[commitment()], discount_pct={"aws": Decimal(10)})
     est = run([web()], adj)

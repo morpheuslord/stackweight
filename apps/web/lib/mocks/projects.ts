@@ -127,6 +127,7 @@ export const mockProjects: Project[] = [
           coverage_percent: "60",
           term_years: 1,
           payment: "no_upfront",
+          used_percent: "100",
         },
       ],
       default_definition_set_id: null,

@@ -9,6 +9,11 @@ between the commitment's hourly rate and the on-demand rate. Components without 
 commitment price get no line; if none of a provider's eligible components has one, a single
 unpriced line ``adjustment.<provider>`` says so, so a commitment is never applied silently.
 
+A commitment is paid for whether it is used or not. With ``used_pct`` below 100, the hours it
+covers carry the unused ones too: covering 100 hours with a commitment that is 80% used means
+125 committed hours are paid. A commitment used too little costs more than it saves, and its
+line is then above zero.
+
 Term attributes, as each provider's price list writes them:
 
 - AWS (Price List Bulk API CSV columns): ``LeaseContractLength`` (``1yr``/``3yr``),
@@ -176,6 +181,13 @@ def _filters(
     return {**own, **term}
 
 
+def _paid(rate: Decimal, commitment: Commitment) -> Decimal:
+    """Return what a used hour costs when it carries its share of the unused ones."""
+    if commitment.used_pct == _HUNDRED:
+        return rate
+    return rate * _HUNDRED / commitment.used_pct
+
+
 def _agreed(
     pc: PricedComponent, commitment: Commitment, percent: Decimal
 ) -> PricedComponent | None:
@@ -185,13 +197,14 @@ def _agreed(
         return None
     covered = item.quantity * commitment.coverage_pct / _HUNDRED
     rate = item.monthly_usd / item.quantity
+    committed = _paid(rate * (_HUNDRED - percent) / _HUNDRED, commitment)
     line = item.model_copy(
         update={
             "component_id": f"adjustment:{commitment.kind}",
             "category": "fixed",
             "quantity": covered,
-            "unit_price_usd": rate * (_HUNDRED - percent) / _HUNDRED,
-            "monthly_usd": -covered * rate * percent / _HUNDRED,
+            "unit_price_usd": committed,
+            "monthly_usd": covered * (committed - rate),
             "price_skus": [],
             "alternatives": [],
             "rule_id": None,
@@ -240,6 +253,7 @@ def _line(
     if upfront is not None:
         rate += upfront.usd_per_unit / hours_in_term
         skus.append(upfront.sku)
+    rate = _paid(rate, commitment)
     covered = item.quantity * commitment.coverage_pct / _HUNDRED
     on_demand_rate = item.monthly_usd / item.quantity
     line = item.model_copy(
