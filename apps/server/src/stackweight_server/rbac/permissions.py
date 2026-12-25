@@ -28,6 +28,7 @@ class Permission(StrEnum):
     SCENARIO_WRITE = "scenario.write"
     DEFINITIONS_WRITE = "definitions.write"
     BENCHMARKS_IMPORT = "benchmarks.import"
+    HISTORY_WRITE = "history.write"
     SCAN_SUBMIT = "scan.submit"
     INSTANCE_PRICING_REFRESH = "instance.pricing.refresh"
     INSTANCE_SETTINGS_UPDATE = "instance.settings.update"
@@ -67,3 +68,5 @@ class AgentKeyScope(StrEnum):
     """Read the project's scans and evaluation results, as a viewer can; nothing is changed."""
     SCANS_MANAGE = "scans.manage"
     """Rename and delete the project's scans."""
+    HISTORY_WRITE = "history.write"
+    """Start, merge and close branches, tag scans and bring earlier ones back."""

@@ -13,11 +13,14 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from stackweight.access import AccessMap
+from stackweight.models.parsed_stack import Deployment, Framework
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.projects import TopBottleneckOut
 from stackweight_server.api.v1.schemas import StrictModel
 from stackweight_server.db.models import Scan
 from stackweight_server.db.models.enums import ScanSource, ScanStatus
+from stackweight_server.history.extras import ScanExtras
+from stackweight_server.history.views import AuthorOut, ScanCounts
 from stackweight_server.ingest.sources import EDITABLE_FILE_BYTES, MAX_PATH_CHARS
 from stackweight_server.jobs.events import ScanEvent
 from stackweight_server.repositories.summaries import ScanFigures
@@ -36,7 +39,13 @@ _UPLOAD_BODY: Final[dict[str, Any]] = {
                 "schema": {
                     "type": "object",
                     "required": ["file"],
-                    "properties": {"file": {"type": "string", "format": "binary"}},
+                    "properties": {
+                        "file": {"type": "string", "format": "binary"},
+                        "branch": {"type": "string"},
+                        "message": {"type": "string"},
+                        "parent": {"type": "string"},
+                        "new_history": {"type": "boolean"},
+                    },
                 }
             },
         },
@@ -45,7 +54,12 @@ _UPLOAD_BODY: Final[dict[str, Any]] = {
 _AGENT_BODY: Final[dict[str, Any]] = {
     "requestBody": {
         "required": True,
-        "description": "A ParsedStack document as gzip-compressed JSON.",
+        "description": (
+            "Gzip-compressed JSON: a ParsedStack document, or a push in bundle format 2: "
+            "`format` (2), `stack` (the assembled ParsedStack), and optionally `branch`, "
+            "`parent` (a short id), `new_history`, `message`, `load_yaml` and `files` "
+            "(path to text, only when the project accepts code from the agent)."
+        ),
         "content": {"application/gzip": {"schema": {"type": "string", "format": "binary"}}},
     }
 }
@@ -116,12 +130,40 @@ class ScanOut(BaseModel):
     """The latest baseline evaluation's figures; set in the scan list once evaluated."""
     web_url: str | None = None
     """The scan's page in the web app; set when one scan is returned, not in the list."""
+    short_id: str | None
+    """The first 7 digits of a hash of what the scan holds; null until it is read."""
+    message: str | None
+    """What changed, in the words of who made it."""
+    branch: str | None
+    """The branch it was made on; null once that branch is deleted."""
+    parents: list[uuid.UUID]
+    """The scan before it, and for a merge the scan merged in; empty for a first scan."""
+    tags: list[str]
+    """Its names, without ``live``."""
+    live: bool
+    """Whether it is marked as the one running for real."""
+    author: AuthorOut | None
+    """Who made it; null when that person or key is gone."""
+    deployments: list[Deployment]
+    """The parts of the system it holds, the base first; empty until it is read."""
+    base_framework: Framework | None
+    total_usd: Decimal | None
+    """The monthly total as it was worked out for this scan; null until then."""
+    holds_users: float | None
+    """Users it can hold before the first limit is reached; null without a load definition."""
+    counts: ScanCounts
 
     @classmethod
     def of(
-        cls, scan: Scan, figures: ScanFigures | None = None, web_url: str | None = None
+        cls,
+        scan: Scan,
+        figures: ScanFigures | None = None,
+        web_url: str | None = None,
+        extras: ScanExtras | None = None,
     ) -> ScanOut:
-        """Build from a row and, in the list, the scan's latest baseline figures."""
+        """Build from a row, what other rows say of it and, in the list, its latest figures."""
+        extras = extras or ScanExtras()
+        deployments = extras.deployments(scan)
         return cls(
             id=scan.id,
             project_id=scan.project_id,
@@ -141,6 +183,18 @@ class ScanOut(BaseModel):
             created_by_agent_key_id=scan.created_by_agent_key_id,
             summary=ScanSummaryOut.of(figures),
             web_url=web_url,
+            short_id=scan.short_id,
+            message=scan.message or scan.name,
+            branch=extras.branch,
+            parents=extras.parents,
+            tags=extras.tags,
+            live=extras.live,
+            author=extras.author,
+            deployments=deployments,
+            base_framework=deployments[0].framework if deployments else None,
+            total_usd=scan.total_usd,
+            holds_users=scan.holds_users,
+            counts=extras.counts(scan),
         )
 
 
@@ -212,10 +266,35 @@ class ScanRevisionIn(StrictModel):
     status_code=202,
     summary="Upload a zip archive",
     openapi_extra=_UPLOAD_BODY,
-    responses={413: {"description": "The archive is too large"}, 415: {"description": "Not a zip"}},
+    responses={
+        409: {"description": "``parent`` is not the branch's newest scan (``not_latest``)"},
+        413: {"description": "The archive is too large"},
+        415: {"description": "Not a zip"},
+    },
 )
-async def upload(project_id: uuid.UUID, request: Request, ctx: Context) -> ScanOut:
-    """Store the archive and queue its parse. Follow progress on ``/scans/{id}/events``."""
+async def upload(
+    project_id: uuid.UUID,
+    request: Request,
+    ctx: Context,
+    branch: Annotated[
+        str | None, Query(max_length=100, description="The branch it goes on; ``main`` if unset.")
+    ] = None,
+    message: Annotated[str | None, Query(max_length=500, description="What changed.")] = None,
+    parent: Annotated[
+        str | None,
+        Query(
+            max_length=200, description="The scan it follows; refused when it is not the newest."
+        ),
+    ] = None,
+    new_history: Annotated[
+        bool, Query(description="Start a history of its own on a new ``branch``.")
+    ] = False,
+) -> ScanOut:
+    """Store the archive and queue its parse. Follow progress on ``/scans/{id}/events``.
+
+    Once read, it is the next scan on its branch. ``branch``, ``message``, ``parent`` and
+    ``new_history`` can also be fields of the form, sent before the file.
+    """
     service = ScanService(ctx)
     scan = await service.upload(
         project_id,
@@ -232,12 +311,19 @@ async def upload(project_id: uuid.UUID, request: Request, ctx: Context) -> ScanO
     summary="Submit a parsed stack from the agent",
     openapi_extra=_AGENT_BODY,
     responses={
+        409: {
+            "description": (
+                "``parent`` is not the branch's newest scan (code ``not_latest``, with ``head``)"
+            )
+        },
         413: {"description": "The payload is too large"},
         429: {"description": "Too many submissions"},
     },
 )
 async def submit(project_id: uuid.UUID, request: Request, ctx: Context) -> ScanOut:
-    """Accept a gzip ``ParsedStack`` from an agent key of this project.
+    """Accept a push from an agent key: every deployment of the system as one scan, or nothing.
+
+    Sending the same push again returns the scan it made the first time.
 
     ``web_url`` in the answer is the scan's page in the web app, for people to open.
     """

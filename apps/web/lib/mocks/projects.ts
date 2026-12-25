@@ -228,6 +228,7 @@ export const mockProjects: Project[] = [
       retain_uploads: false,
       apply_free_allowances: true,
       month_hours: 730,
+      accept_agent_code: false,
       discounts: { aws: "8" },
       commitments: [
         {
@@ -322,6 +323,7 @@ export const mockProjects: Project[] = [
       retain_uploads: false,
       apply_free_allowances: true,
       month_hours: 730,
+      accept_agent_code: false,
       discounts: {},
       commitments: [],
       display_currency: "USD",
@@ -387,6 +389,7 @@ export const mockProjects: Project[] = [
       retain_uploads: false,
       apply_free_allowances: true,
       month_hours: 730,
+      accept_agent_code: false,
       discounts: {},
       commitments: [],
       display_currency: "USD",
@@ -410,6 +413,7 @@ export const mockProjects: Project[] = [
       retain_uploads: false,
       apply_free_allowances: true,
       month_hours: 730,
+      accept_agent_code: false,
       discounts: {},
       commitments: [],
       display_currency: "USD",

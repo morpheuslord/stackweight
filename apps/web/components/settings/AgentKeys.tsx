@@ -36,6 +36,12 @@ export const SCOPES: { id: AgentKeyScope; label: string; detail: string; short: 
     detail: "Rename and delete this project's scans from the command line. Nothing else.",
     short: "manages scans",
   },
+  {
+    id: "history.write",
+    label: "Change the history",
+    detail: "Start, merge and tag branches, and bring earlier scans back.",
+    short: "changes the history",
+  },
 ];
 
 /** "sends scans, reads results and manages scans", in the dialog's order. */

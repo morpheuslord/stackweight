@@ -25,3 +25,4 @@ against it row by row; change both together.
 | `scenario.write` | yes | yes | | yes | yes | |
 | `definitions.write` | yes | yes | | yes | yes | |
 | `benchmarks.import` | yes | yes | | yes | yes | |
+| `history.write` | yes | yes | | yes | yes | |

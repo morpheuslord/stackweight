@@ -55,6 +55,7 @@ check the code against, row by row.
 | `scenario.write` | yes | yes | | yes | yes | |
 | `definitions.write` | yes | yes | | yes | yes | |
 | `benchmarks.import` | yes | yes | | yes | yes | |
+| `history.write` | yes | yes | | yes | yes | |
 
 `setting` means the permission depends on the organisation's "members can create projects"
 setting.

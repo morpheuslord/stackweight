@@ -17,7 +17,7 @@ DOCS_PATH = Path(__file__).parents[4] / "docs" / "rbac.md"
 
 def test_permission_matrix_matches_spec() -> None:
     rows = read_markdown_table(SPEC_PATH, heading="3.4 Permissions")
-    assert len(rows) == 20
+    assert len(rows) == 21
     for row in rows:
         perm = Permission(row["Permission"].strip("`"))
         for role in ("owner", "admin", "member"):

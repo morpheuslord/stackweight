@@ -305,6 +305,18 @@ describe("server answers", () => {
       created_at: "2026-12-19T09:00:00Z",
       created_by_user_id: null,
       created_by_agent_key_id: null,
+      short_id: "9ac41d7",
+      message: null,
+      branch: "main",
+      parents: [],
+      tags: [],
+      live: false,
+      author: null,
+      deployments: [],
+      base_framework: "terraform" as const,
+      total_usd: null,
+      holds_users: null,
+      counts: { added: null, changed: null, removed: null, resources: 3 },
     };
     const scan = toScan(
       {

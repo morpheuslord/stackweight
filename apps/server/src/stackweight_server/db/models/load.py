@@ -41,6 +41,15 @@ class DefinitionSetVersion(Keyed, Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+    created_by_agent_key_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agent_keys.id", ondelete="SET NULL")
+    )
+    message: Mapped[str | None] = mapped_column(String(500))
+    """What changed, in the words of who saved it."""
+    branch_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("branches.id", ondelete="SET NULL", use_alter=True), index=True
+    )
+    """The branch it was pushed on. ``None`` for a version the whole project uses."""
 
 
 class BenchmarkEntry(Keyed, Base):

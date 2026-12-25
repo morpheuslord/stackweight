@@ -529,6 +529,7 @@ def evaluation_body(result: Evaluated, unpriced: list[UnpricedNote]) -> dict[str
         "estimate": output.estimate,
         "load": output.load,
         "sweep": output.sweep,
+        "timeline": output.timeline,
         "access": output.access,
         "notes": output.notes,
     }

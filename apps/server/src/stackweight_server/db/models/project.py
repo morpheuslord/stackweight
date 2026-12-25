@@ -6,7 +6,15 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint, text
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -56,13 +64,22 @@ class ProjectGrant(Keyed, Base):
 
 
 class AgentKey(Keyed, Base):
-    """A key the scan agent uses to submit to one project. Only a hash is stored."""
+    """A key the scan agent signs in with. Only a hash is stored.
+
+    A project key works on one project. A personal key, handed out by a device sign-in, has a
+    ``user_id`` instead and may do what that person may, within its scopes.
+    """
 
     __tablename__ = "agent_keys"
+    __table_args__ = (CheckConstraint("num_nonnulls(project_id, user_id) = 1", name="owner"),)
 
-    project_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
     )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    """The person a personal key acts for."""
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     prefix: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     key_hash: Mapped[str] = mapped_column(String(64), nullable=False)

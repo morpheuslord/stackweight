@@ -15,6 +15,7 @@ from stackweight.estimate.model import Estimate
 from stackweight.load.engine import LoadResult
 from stackweight.load.sweep import Sweep
 from stackweight.load.upsize import DEFAULT_TARGET, ClassSuggestion
+from stackweight.timeline.result import Timeline
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.scans import SSE_HEADERS, sse_body
 from stackweight_server.api.v1.schemas import Name, StrictModel
@@ -100,6 +101,8 @@ class EvaluationOut(BaseModel):
     estimate: Estimate
     load: LoadResult | None
     sweep: Sweep | None
+    timeline: Timeline | None = None
+    """The load over time, when the scenario or the load definition has a load profile."""
     access: list[PathCheck] = []
     """Whether the stack's rules allow each step the load takes, where a rule decides."""
     notes: list[str]
@@ -119,6 +122,8 @@ class StoredEvaluationOut(BaseModel):
     estimate: Estimate
     load: LoadResult | None
     sweep: Sweep | None
+    timeline: Timeline | None = None
+    """The load over time, when the scenario or the load definition has a load profile."""
     access: list[PathCheck] = []
     """Whether the stack's rules allow each step the load takes, where a rule decides."""
     notes: list[str]
@@ -138,6 +143,7 @@ class StoredEvaluationOut(BaseModel):
             estimate=output.estimate,
             load=output.load,
             sweep=output.sweep,
+            timeline=output.timeline,
             access=output.access,
             notes=output.notes,
         )

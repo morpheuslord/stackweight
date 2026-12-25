@@ -69,7 +69,9 @@ async def _authenticate(
                 "The agent key is not valid.", headers={"WWW-Authenticate": "Bearer"}
             )
         await db.commit()
-        return Authentication(Principal.for_agent_key(key.id, key.project_id, key.scopes))
+        return Authentication(
+            Principal.for_agent_key(key.id, key.project_id, key.scopes, on_behalf_of=key.user_id)
+        )
 
     token = request.cookies.get(SESSION_COOKIE)
     if not token:

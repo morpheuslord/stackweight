@@ -809,11 +809,155 @@ export interface paths {
         };
         /**
          * Describe the calling agent key
-         * @description Return the project and expiry of the agent key that made the request.
+         * @description Return the project or person, scopes and expiry of the key that made the request.
          */
         get: operations["whoami_api_v1_agent_whoami_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start signing in with a code
+         * @description Return a code for the person to type in the web app and one for the machine to ask with.
+         */
+        post: operations["start_device_api_v1_auth_device_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/device/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask whether the code was approved
+         * @description Return the key once, after the person approved.
+         */
+        post: operations["device_token_api_v1_auth_device_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/device/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * See what a code asks for
+         * @description Return the machine behind a short code, so the person can check it is theirs.
+         */
+        post: operations["look_up_device_api_v1_auth_device_lookup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/device/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or refuse a code
+         * @description Let the machine sign in as the caller, or refuse it. Each code is decided once.
+         */
+        post: operations["decide_device_api_v1_auth_device_decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/agent-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your personal keys
+         * @description Return the keys made by signing in with a code, without their secrets.
+         */
+        get: operations["list_personal_keys_api_v1_auth_agent_keys_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/agent-keys/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a personal key
+         * @description Revoke one of your keys. A personal key may revoke itself, which is how it signs out.
+         */
+        delete: operations["revoke_personal_key_api_v1_auth_agent_keys__key_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List projects to work on
+         * @description Return the projects the caller may read: a person's, or a project key's own.
+         */
+        get: operations["agent_projects_api_v1_agent_projects_get"];
+        put?: never;
+        /**
+         * Create a project from the agent
+         * @description Create a project where the person may (``project.create``).
+         */
+        post: operations["create_agent_project_api_v1_agent_projects_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -832,6 +976,9 @@ export interface paths {
         /**
          * Upload a zip archive
          * @description Store the archive and queue its parse. Follow progress on ``/scans/{id}/events``.
+         *
+         *     Once read, it is the next scan on its branch. ``branch``, ``message``, ``parent`` and
+         *     ``new_history`` can also be fields of the form, sent before the file.
          */
         post: operations["upload_api_v1_projects__project_id__scans_upload_post"];
         delete?: never;
@@ -851,7 +998,9 @@ export interface paths {
         put?: never;
         /**
          * Submit a parsed stack from the agent
-         * @description Accept a gzip ``ParsedStack`` from an agent key of this project.
+         * @description Accept a push from an agent key: every deployment of the system as one scan, or nothing.
+         *
+         *     Sending the same push again returns the scan it made the first time.
          *
          *     ``web_url`` in the answer is the scan's page in the web app, for people to open.
          */
@@ -1057,6 +1206,417 @@ export interface paths {
          * @description Return the values the parser could not resolve, and its warnings.
          */
         get: operations["unknowns_api_v1_scans__scan_id__unknowns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the scan history
+         * @description Return scans and what happened between them, newest first, a page at a time.
+         *
+         *     Each scan carries the monthly total as it was worked out for it, the difference to the
+         *     scan before and the largest causes. A page takes a fixed number of queries.
+         */
+        get: operations["history_api_v1_projects__project_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/history/chart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get price or load, scan by scan
+         * @description Return a point per scan and event, the oldest first; the newest 1,000 of them.
+         */
+        get: operations["history_chart_api_v1_projects__project_id__history_chart_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare two versions
+         * @description Return every cause of the difference between two versions, in dollars and in load.
+         *
+         *     ``from`` and ``to`` are a scan's id, number or short id, a branch (its newest scan) or a
+         *     tag. The steps add up to the difference exactly. A comparison nobody asked for before is
+         *     worked out by a worker: the answer is then 202 with the job to follow. Results are kept.
+         */
+        get: operations["changes_api_v1_projects__project_id__changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/changes/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare the code of two versions
+         * @description Return the changed lines, with what each edit costs once the comparison is worked out.
+         *
+         *     ``source`` is ``files`` when both versions kept their files. Reading those needs
+         *     ``scan.create``, as they can hold values the results do not show; otherwise, and without
+         *     kept files, the lines are rebuilt from the settings that were read.
+         */
+        get: operations["changes_code_api_v1_projects__project_id__changes_code_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/changes/diagram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Draw two versions on one diagram
+         * @description Return the resources and links of both versions, each marked with what happened to it.
+         */
+        get: operations["changes_diagram_api_v1_projects__project_id__changes_diagram_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/changes/{job}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow a comparison
+         * @description Server-sent events: the last one first, then each new one until ``done`` or ``failed``.
+         */
+        get: operations["changes_events_api_v1_projects__project_id__changes__job__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/resources/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the life of one resource
+         * @description Return what each scan of a branch did to one resource, the oldest first.
+         *
+         *     The newest 200 scans are read. Versions in which nothing about it changed are listed with
+         *     the status ``same``.
+         */
+        get: operations["resource_history_api_v1_projects__project_id__resources_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List branches
+         * @description Return every branch, ``main`` first, then open ones, the newest first.
+         */
+        get: operations["list_branches_api_v1_projects__project_id__branches_get"];
+        put?: never;
+        /**
+         * Start a branch
+         * @description Start a branch from any version (``history.write``).
+         */
+        post: operations["create_branch_api_v1_projects__project_id__branches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List tags
+         * @description Return every tag by name, ``live`` first.
+         */
+        get: operations["list_tags_api_v1_projects__project_id__tags_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow one action through the system
+         * @description Return everything one action sets off, hop by hop, in every deployment and cloud.
+         *
+         *     Without ``action`` the first one of the load definition is followed. ``scale`` multiplies
+         *     how often it happens. A project without load definitions answers 409.
+         */
+        get: operations["flow_api_v1_scans__scan_id__flow_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branches/{branch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a branch
+         * @description Delete a branch's name (``history.write``). Its scans are kept in every case.
+         */
+        delete: operations["delete_branch_api_v1_branches__branch_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename, close or open a branch
+         * @description Change a branch (``history.write``).
+         *
+         *     A protected branch can only be renamed, by a maintainer.
+         */
+        patch: operations["patch_branch_api_v1_branches__branch_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/merges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge a branch
+         * @description Merge one branch into another, deployment by deployment (``history.write``).
+         *
+         *     What only one side changed is taken. What both changed is a conflict until ``choices``
+         *     names a side. With ``dry_run`` nothing is saved, and conflicts are not an error.
+         */
+        post: operations["merge_api_v1_projects__project_id__merges_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/tags/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Tag a version
+         * @description Name a version, or move the name to another one (``history.write``).
+         *
+         *     ``live`` marks the version running for real and needs ``project.settings.update``.
+         */
+        put: operations["put_tag_api_v1_projects__project_id__tags__name__put"];
+        post?: never;
+        /**
+         * Remove a tag
+         * @description Remove a tag; the scan stays. ``live`` needs ``project.settings.update``.
+         */
+        delete: operations["delete_tag_api_v1_projects__project_id__tags__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/restores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring a version back
+         * @description Make a new scan with the content of an earlier one (``history.write``).
+         *
+         *     Nothing is deleted. It is priced with today's prices and load.
+         */
+        post: operations["restore_api_v1_projects__project_id__restores_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/deployments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the deployments
+         * @description Return the deployments of a branch's newest scan, their overlaps and their settings.
+         */
+        get: operations["get_deployments_api_v1_projects__project_id__deployments_get"];
+        /**
+         * Change how deployments fit together
+         * @description Replace the settings when ``If-Match`` still names their version.
+         *
+         *     Needs ``project.settings.update``. They apply to every scan; the newest scan of each open
+         *     branch and the live scan are worked out again.
+         */
+        put: operations["put_deployments_api_v1_projects__project_id__deployments_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the totals of test copies
+         * @description Return the total and load of each copy in a scan; empty when it has none.
+         */
+        get: operations["copies_api_v1_scans__scan_id__copies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/load/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List load versions
+         * @description Return every version of the load definition the project uses, the newest first.
+         *
+         *     Each has its message, its changed lines, the scans that used it and what it did to the
+         *     price and to the users held.
+         */
+        get: operations["list_load_versions_api_v1_projects__project_id__load_versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/load/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare two load versions
+         * @description Return the changed lines and the effect on the newest scan of ``main``.
+         *
+         *     ``from`` and ``to`` are a version number or id. Both versions are evaluated on the same
+         *     scan with today's prices, so only the load differs.
+         */
+        get: operations["load_changes_api_v1_projects__project_id__load_changes_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2001,6 +2561,48 @@ export interface components {
             complete: boolean;
         };
         /**
+         * ActionSeries
+         * @description One action over time.
+         *
+         *     Attributes:
+         *         action: The action.
+         *         external: Whether clients wait for it; False for work from a queue or a schedule.
+         *         offered_per_s: Events a second that clients or jobs start.
+         *         attempts_per_s: The same with every retry.
+         *         served_per_s: Events a second that succeed.
+         *         error_rate: Share of the events that fail after every retry.
+         *         mean_ms: Average response time.
+         *         p50_ms: Half of the requests are faster.
+         *         p95_ms: 95% are faster.
+         *         p99_ms: 99% are faster.
+         */
+        ActionSeries: {
+            /** Action */
+            action: string;
+            /**
+             * External
+             * @default true
+             */
+            external: boolean;
+            /** Offered Per S */
+            offered_per_s: number[];
+            /** Attempts Per S */
+            attempts_per_s: number[];
+            /** Served Per S */
+            served_per_s: number[];
+            /** Error Rate */
+            error_rate: number[];
+            /** Mean Ms */
+            mean_ms: number[];
+            /** P50 Ms */
+            p50_ms: number[];
+            /** P95 Ms */
+            p95_ms: number[];
+            /** P99 Ms */
+            p99_ms: number[];
+        };
+        Address: string;
+        /**
          * AgentKeyCreatedOut
          * @description A new key. ``token`` is shown only in this response; store it now.
          */
@@ -2058,13 +2660,51 @@ export interface components {
             created_by: string | null;
             /** Scopes */
             scopes: components["schemas"]["AgentKeyScope"][];
+            /**
+             * Personal
+             * @default false
+             */
+            personal: boolean;
         };
         /**
          * AgentKeyScope
          * @description What an agent key may do on its own project, chosen when the key is made.
          * @enum {string}
          */
-        AgentKeyScope: "scan.submit" | "results.read" | "scans.manage";
+        AgentKeyScope: "scan.submit" | "results.read" | "scans.manage" | "history.write";
+        /**
+         * AgentProjectIn
+         * @description A new project. ``org_id`` may be left out when there is only one organisation.
+         */
+        AgentProjectIn: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug?: string | null;
+            /** Org Id */
+            org_id?: string | null;
+        };
+        /**
+         * AgentProjectOut
+         * @description A project the key may work on.
+         */
+        AgentProjectOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            org: components["schemas"]["OrgRefOut"];
+            role: components["schemas"]["ProjectRole"] | null;
+            /** Can Push */
+            can_push: boolean;
+            /** Head */
+            head: string | null;
+        };
         /**
          * AiModelsIn
          * @description Which provider to list models for. The saved key is used when none is given.
@@ -2212,6 +2852,41 @@ export interface components {
             reference: string;
         };
         /**
+         * Assumption
+         * @description A figure the simulation used that the stack's code does not say.
+         *
+         *     Attributes:
+         *         id: The fact's name in the load model reference.
+         *         what: What it is.
+         *         value: The figure.
+         *         unit: Its unit.
+         *         basis: ``documented``, ``derived`` or ``assumed``.
+         *         note: How it was derived or why it was assumed.
+         *         url: The page it was read on.
+         *         read: When it was read.
+         */
+        Assumption: {
+            /** Id */
+            id: string;
+            /** What */
+            what: string;
+            /** Value */
+            value: number;
+            /** Unit */
+            unit: string;
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "documented" | "derived" | "assumed";
+            /** Note */
+            note?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Read */
+            read?: string | null;
+        };
+        /**
          * AttrValue
          * @description One attribute value with the source it came from.
          *
@@ -2236,6 +2911,20 @@ export interface components {
             /** Reason */
             reason?: string | null;
             origin?: components["schemas"]["Origin"] | null;
+        };
+        /**
+         * AttributeChange
+         * @description One setting that differs. ``None`` is a setting that is not there.
+         */
+        AttributeChange: {
+            /** Name */
+            name: string;
+            before: components["schemas"]["JSONValue-Output"];
+            after: components["schemas"]["JSONValue-Output"];
+            /** File */
+            file?: string | null;
+            /** Line */
+            line?: number | null;
         };
         /**
          * AttributeOptionsOut
@@ -2307,6 +2996,19 @@ export interface components {
             password_reset: boolean;
             /** Remember Days */
             remember_days: number;
+        };
+        /**
+         * AuthorOut
+         * @description Who made something. ``agent`` is a project key; a person's own key counts as them.
+         */
+        AuthorOut: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "user" | "agent";
         };
         /** @enum {string} */
         Band: "low" | "mid" | "high" | "not_assessable";
@@ -2452,6 +3154,90 @@ export interface components {
             saturation_method?: components["schemas"]["SaturationMethod"] | null;
         };
         /**
+         * BranchCreateIn
+         * @description A new branch and the version it starts from.
+         */
+        BranchCreateIn: {
+            /** Name */
+            name: string;
+            /** From */
+            from: string;
+        };
+        /**
+         * BranchOut
+         * @description A named line of scans. Differences are against ``main``.
+         */
+        BranchOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            head: components["schemas"]["ScanOut"] | null;
+            /** From Scan Id */
+            from_scan_id: string | null;
+            /** From Number */
+            from_number: number | null;
+            /** Scans */
+            scans: number;
+            /** Ahead */
+            ahead: number;
+            /** Behind */
+            behind: number;
+            /** Delta Usd */
+            delta_usd: string | null;
+            /** Holds Users */
+            holds_users: number | null;
+            state: components["schemas"]["BranchState"];
+            /** Merged Into */
+            merged_into: string | null;
+            /** Merged Into Number */
+            merged_into_number: number | null;
+            /** Protected */
+            protected: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * BranchPatchIn
+         * @description A new name, or a new state: ``closed`` puts it away, ``open`` brings it back.
+         */
+        BranchPatchIn: {
+            /** Name */
+            name?: string | null;
+            /** State */
+            state?: ("open" | "closed") | null;
+        };
+        /**
+         * BranchState
+         * @description Where a branch is in its life.
+         * @enum {string}
+         */
+        BranchState: "open" | "merged" | "closed";
+        /**
+         * Capacity
+         * @description What one side holds under one scenario.
+         */
+        Capacity: {
+            /** Users */
+            users: number;
+            /** Holds Users */
+            holds_users: number | null;
+            first: components["schemas"]["Limit"] | null;
+            /**
+             * Limits
+             * @default []
+             */
+            limits: components["schemas"]["Limit"][];
+            /** Hours Over */
+            hours_over?: number | null;
+        };
+        /**
          * CapacityFigure
          * @description The capacity found for one resource and dimension, and the entry it came from.
          */
@@ -2466,6 +3252,121 @@ export interface components {
             unit: string;
             /** Scope */
             scope: string;
+        };
+        /**
+         * Change
+         * @description Everything that differs between two versions of a system.
+         *
+         *     Attributes:
+         *         before: The version compared from.
+         *         after: The version compared to.
+         *         delta_usd: ``after`` minus ``before``; the sum of the steps' ``usd``.
+         *         same_inputs: Whether both sides were priced with the same prices and load, so only edits
+         *             in the code are left.
+         *         steps: The causes, in the order they were applied.
+         *         resources: The resources that differ.
+         *         deployments: The deployments of either side.
+         *         scenes: The load of both sides under each scenario; empty without a load definition.
+         *         match: How resources were paired.
+         *         summary: Two or three plain sentences: the largest rise, the largest saving, and what
+         *             the system now holds.
+         *         grouped: Whether steps stand for several edits, because there were too many to price one
+         *             by one. They still add up exactly.
+         */
+        Change: {
+            before: components["schemas"]["ChangeSide"];
+            after: components["schemas"]["ChangeSide"];
+            delta_usd: components["schemas"]["Money"];
+            /**
+             * Same Inputs
+             * @default false
+             */
+            same_inputs: boolean;
+            /** Steps */
+            steps: components["schemas"]["Step"][];
+            /** Resources */
+            resources: components["schemas"]["ResourceChange"][];
+            /**
+             * Deployments
+             * @default []
+             */
+            deployments: components["schemas"]["DeploymentChange"][];
+            /**
+             * Scenes
+             * @default []
+             */
+            scenes: components["schemas"]["LoadScene"][];
+            match: components["schemas"]["Move"];
+            /** Summary */
+            summary: string;
+            /**
+             * Grouped
+             * @default false
+             */
+            grouped: boolean;
+        };
+        /**
+         * ChangeCode
+         * @description The code between two versions.
+         *
+         *     ``files``: the lines people wrote, because both versions kept their files. ``settings``:
+         *     lines rebuilt from the settings that were read, because at least one did not.
+         */
+        ChangeCode: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "files" | "settings";
+            /** Files */
+            files: components["schemas"]["CodeFile"][];
+        };
+        /**
+         * ChangeDiagram
+         * @description Both versions on one diagram: every resource of either side, in one place each.
+         */
+        ChangeDiagram: {
+            /** Resources */
+            resources: components["schemas"]["DiagramNode"][];
+            /** Edges */
+            edges: components["schemas"]["DiagramEdge"][];
+            /** Groups */
+            groups: components["schemas"]["GroupNode"][];
+            /** Security Group Hulls */
+            security_group_hulls: {
+                [key: string]: string[];
+            };
+        };
+        /**
+         * ChangePendingOut
+         * @description The comparison is being worked out; ask again, or follow its events.
+         */
+        ChangePendingOut: {
+            /** Job */
+            job: string;
+            /** Progress */
+            progress: number;
+        };
+        /**
+         * ChangeSide
+         * @description One of the two versions.
+         */
+        ChangeSide: {
+            total_usd: components["schemas"]["Money"];
+            /** Coverage */
+            coverage: number;
+            /** Resources */
+            resources: number;
+            /**
+             * Unpriced
+             * @default []
+             */
+            unpriced: string[];
+            /**
+             * Frameworks
+             * @default []
+             */
+            frameworks: components["schemas"]["Framework"][];
         };
         /**
          * ClassOption
@@ -2569,6 +3470,76 @@ export interface components {
              * @default 0.7
              */
             target: number;
+        };
+        /**
+         * CloudCrossing
+         * @description Data that goes from one cloud to another.
+         */
+        CloudCrossing: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Gb Per Month */
+            gb_per_month: number;
+            /** Adds Ms */
+            adds_ms: number | null;
+            /** Usd */
+            usd: string | null;
+        };
+        /**
+         * CodeFile
+         * @description One file that differs.
+         */
+        CodeFile: {
+            /** Path */
+            path: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "added" | "removed" | "changed";
+            /** Hunks */
+            hunks: components["schemas"]["CodeHunk"][];
+            /** Usd */
+            usd?: string | null;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+        };
+        /**
+         * CodeHunk
+         * @description Lines that belong together. The starts are line numbers from 1.
+         */
+        CodeHunk: {
+            /** Before Start */
+            before_start: number;
+            /** After Start */
+            after_start: number;
+            /** Lines */
+            lines: components["schemas"]["CodeLine"][];
+        };
+        /**
+         * CodeLine
+         * @description One line of a hunk. ``usd`` is what the edit on it did to the month, if anything.
+         */
+        CodeLine: {
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: " " | "+" | "-";
+            /** Text */
+            text: string;
+            /**
+             * Step Ids
+             * @default []
+             */
+            step_ids: string[];
+            /** Usd */
+            usd?: string | null;
         };
         /**
          * ColdCacheDef
@@ -2684,6 +3655,65 @@ export interface components {
              */
             other_unpriced: number;
         };
+        /** @enum {string} */
+        ComparisonState: "none" | "working" | "ready" | "failed";
+        /**
+         * CopyOut
+         * @description A test or staging copy: a system of its own, never added to the live one.
+         */
+        CopyOut: {
+            /** Name */
+            name: string;
+            framework: components["schemas"]["Framework"];
+            /** Copy Of */
+            copy_of: string | null;
+            /** Total Usd */
+            total_usd: string;
+            /** Coverage */
+            coverage: number;
+            /** Resources */
+            resources: number;
+            capacity: components["schemas"]["Capacity"] | null;
+        };
+        /**
+         * CostSeries
+         * @description What the simulated time costs, hour by hour.
+         *
+         *     Attributes:
+         *         starts_s: The start of each hour (or of the last, shorter part).
+         *         usd: The cost of each.
+         *         total_usd: Their sum.
+         *         usd_per_month: The monthly cost when the profile repeats all month, from the same
+         *             prices, tiers and allowances as the estimate.
+         *         steady_usd_per_month: The estimate without a profile, for comparison.
+         *         extra_usd: For a profile that does not repeat, what it costs beyond the same time at
+         *             the usual load.
+         *         average_instances: Average instances paid for, by group that scales.
+         *         note: How to read it.
+         */
+        CostSeries: {
+            /** Starts S */
+            starts_s: number[];
+            /** Usd */
+            usd: string[];
+            /** Total Usd */
+            total_usd: string;
+            /** Usd Per Month */
+            usd_per_month: string | null;
+            /** Steady Usd Per Month */
+            steady_usd_per_month: string | null;
+            /** Extra Usd */
+            extra_usd?: string | null;
+            /**
+             * Average Instances
+             * @default {}
+             */
+            average_instances: {
+                [key: string]: number;
+            };
+            /** Note */
+            note: string;
+        };
         /**
          * Coverage
          * @description How much of the stack is priced.
@@ -2754,6 +3784,11 @@ export interface components {
              * @description The definition set as YAML.
              */
             source_yaml: string;
+            /**
+             * Message
+             * @description What changed, shown in the load versions.
+             */
+            message?: string | null;
         };
         /**
          * DefinitionSetOut
@@ -2798,6 +3833,11 @@ export interface components {
             source_yaml: string;
             /** Name */
             name?: string | null;
+            /**
+             * Message
+             * @description What changed, shown in the load versions.
+             */
+            message?: string | null;
         };
         /**
          * DefinitionValidateIn
@@ -2841,6 +3881,8 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by: string | null;
+            /** Message */
+            message?: string | null;
             /**
              * Set Id
              * Format: uuid
@@ -2870,6 +3912,8 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by: string | null;
+            /** Message */
+            message?: string | null;
         };
         /**
          * Delta
@@ -2908,6 +3952,246 @@ export interface components {
             };
         };
         /**
+         * Deployment
+         * @description One part of the system that is deployed by itself: a root of one framework.
+         *
+         *     Attributes:
+         *         name: Its name in the system, unique in the stack, such as ``base`` or ``photos``.
+         *         root: The directory or file it is read from, relative to the stack.
+         *         framework: What it is written in.
+         *         providers: The clouds and platforms its resources are on, the largest first.
+         *         platform: The service a Kubernetes deployment runs on (``eks``, ``aks``, ``gke`` or
+         *             ``self_managed``), when it is known.
+         *         role: ``live`` for a part of the live system, ``copy`` for a test or staging copy of it. A
+         *             copy has a total and a load of its own and is never added to the live one.
+         *         copy_of: The deployment a copy stands for, when it is one deployment and not the system.
+         *         kept_from: The version this deployment was carried over from, because it could not be read
+         *             this time.
+         */
+        Deployment: {
+            /** Name */
+            name: string;
+            /** Root */
+            root: string;
+            framework: components["schemas"]["Framework"];
+            /** Providers */
+            providers?: components["schemas"]["ProviderName"][];
+            /** Platform */
+            platform?: ("eks" | "aks" | "gke" | "self_managed") | null;
+            /**
+             * Role
+             * @default live
+             * @enum {string}
+             */
+            role: "live" | "copy";
+            /** Copy Of */
+            copy_of?: string | null;
+            /** Kept From */
+            kept_from?: string | null;
+        };
+        /**
+         * DeploymentChange
+         * @description One deployment of the system on both sides.
+         */
+        DeploymentChange: {
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "added" | "removed" | "changed" | "same";
+            framework_before?: components["schemas"]["Framework"] | null;
+            framework_after?: components["schemas"]["Framework"] | null;
+            before_usd?: components["schemas"]["Money"] | null;
+            after_usd?: components["schemas"]["Money"] | null;
+        };
+        DeploymentName: string;
+        /**
+         * DeploymentOut
+         * @description One deployment of the system, as the scan read it.
+         */
+        DeploymentOut: {
+            /** Name */
+            name: string;
+            /** Root */
+            root: string;
+            framework: components["schemas"]["Framework"];
+            /** Providers */
+            providers: components["schemas"]["ProviderName"][];
+            /** Platform */
+            platform: ("eks" | "aks" | "gke" | "self_managed") | null;
+            /** Cluster */
+            cluster: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "live" | "copy";
+            /** Copy Of */
+            copy_of: string | null;
+            /** Kept From */
+            kept_from: string | null;
+            /** Resources */
+            resources: number;
+            /** Total Usd */
+            total_usd: string | null;
+            /** Uses */
+            uses: components["schemas"]["DeploymentUse"][];
+        };
+        /**
+         * DeploymentUse
+         * @description Something one deployment takes from another.
+         */
+        DeploymentUse: {
+            /** Deployment */
+            deployment: string;
+            /** Address */
+            address: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * DeploymentsOut
+         * @description The deployments of the newest scan on a branch, and how they fit together.
+         */
+        DeploymentsOut: {
+            /** Scan Id */
+            scan_id: string | null;
+            /** Number */
+            number: number | null;
+            /** Read At */
+            read_at: string | null;
+            /** Version */
+            version: number;
+            settings: components["schemas"]["SystemSettingsBody"];
+            /** Deployments */
+            deployments: components["schemas"]["DeploymentOut"][];
+            /** Overlaps */
+            overlaps: components["schemas"]["OverlapOut"][];
+            /** Crossings */
+            crossings: components["schemas"]["CloudCrossing"][];
+            /** Total Usd */
+            total_usd: string | null;
+        };
+        /**
+         * DeviceAttemptOut
+         * @description What asks to sign in, for the person to recognise.
+         */
+        DeviceAttemptOut: {
+            /** Client Name */
+            client_name: string;
+            /** Client Ip */
+            client_ip: string | null;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Needs Totp */
+            needs_totp: boolean;
+        };
+        /**
+         * DeviceCodeIn
+         * @description The short code, as the person typed it; case, spaces and dashes do not matter.
+         */
+        DeviceCodeIn: {
+            /** User Code */
+            user_code: string;
+        };
+        /**
+         * DeviceDecisionIn
+         * @description Whether the machine may sign in as the caller.
+         */
+        DeviceDecisionIn: {
+            /** User Code */
+            user_code: string;
+            /** Approve */
+            approve: boolean;
+            /** Totp Code */
+            totp_code?: string | null;
+            /**
+             * Expires In Days
+             * @default 90
+             */
+            expires_in_days: number;
+        };
+        /**
+         * DeviceIn
+         * @description The machine that wants to sign in.
+         */
+        DeviceIn: {
+            /** Client Name */
+            client_name: string;
+        };
+        /**
+         * DeviceOut
+         * @description The two codes of one attempt. Show ``user_code``; keep ``device_code`` to yourself.
+         */
+        DeviceOut: {
+            /** Device Code */
+            device_code: string;
+            /** User Code */
+            user_code: string;
+            /** Verify Url */
+            verify_url: string;
+            /** Interval */
+            interval: number;
+            /** Expires In */
+            expires_in: number;
+        };
+        /**
+         * DevicePendingOut
+         * @description Nobody has decided yet; ask again after ``interval`` seconds.
+         */
+        DevicePendingOut: {
+            /**
+             * Status
+             * @default pending
+             * @constant
+             */
+            status: "pending";
+            /** Interval */
+            interval: number;
+        };
+        /**
+         * DeviceTokenIn
+         * @description The secret code of the attempt.
+         */
+        DeviceTokenIn: {
+            /** Device Code */
+            device_code: string;
+        };
+        /**
+         * DeviceTokenOut
+         * @description The personal key, shown only here, and the projects it may work on.
+         */
+        DeviceTokenOut: {
+            /** Key */
+            key: string;
+            /**
+             * Key Id
+             * Format: uuid
+             */
+            key_id: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Scopes */
+            scopes: components["schemas"]["AgentKeyScope"][];
+            /** User */
+            user: string;
+            /** Projects */
+            projects: components["schemas"]["AgentProjectOut"][];
+        };
+        /**
          * Diagnostic
          * @description One problem found in a definition set.
          *
@@ -2926,6 +4210,65 @@ export interface components {
             path: string;
             /** Message */
             message: string;
+        };
+        /**
+         * DiagramEdge
+         * @description A link of either side. ``from`` and ``to`` are addresses in ``resources``.
+         */
+        DiagramEdge: {
+            /** From */
+            from: string;
+            /** To */
+            to: string;
+            kind: components["schemas"]["EdgeKind"];
+            /** Attribute */
+            attribute?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "added" | "removed" | "same";
+        };
+        /**
+         * DiagramNode
+         * @description A resource of either side on the diagram, with what happened to it.
+         */
+        DiagramNode: {
+            /** Address */
+            address: string;
+            provider: components["schemas"]["ProviderName"];
+            /** Type */
+            type: string;
+            /** Name */
+            name: string;
+            /**
+             * Mode
+             * @default managed
+             * @enum {string}
+             */
+            mode: "managed" | "data";
+            /** Attributes */
+            attributes: {
+                [key: string]: components["schemas"]["AttrValue-Output"];
+            };
+            placement?: components["schemas"]["Placement-Output"];
+            /**
+             * Conditional
+             * @default false
+             */
+            conditional: boolean;
+            /** Derived From */
+            derived_from?: string | null;
+            source_ref?: components["schemas"]["Origin"] | null;
+            /** Deployment */
+            deployment?: string | null;
+            status: components["schemas"]["NodeStatus"];
+            /** Before Address */
+            before_address?: string | null;
+            /** Before Usd */
+            before_usd?: string | null;
+            /** After Usd */
+            after_usd?: string | null;
         };
         /**
          * Dimension
@@ -3140,6 +4483,7 @@ export interface components {
             estimate: components["schemas"]["Estimate"];
             load: components["schemas"]["LoadResult"] | null;
             sweep: components["schemas"]["Sweep"] | null;
+            timeline?: components["schemas"]["Timeline"] | null;
             /**
              * Access
              * @default []
@@ -3209,6 +4553,43 @@ export interface components {
             /** Label */
             label?: string | null;
         };
+        /**
+         * EventInfo
+         * @description Something that happens during the profile, to draw on a chart.
+         *
+         *     Attributes:
+         *         label: Its name.
+         *         at_s: When it starts.
+         *         lasts_s: How long it lasts.
+         *         addresses: What it happens to; empty for a cache that starts empty.
+         *         capacity: The share of their capacity that is left.
+         *         slower: How many times longer they take to answer.
+         */
+        EventInfo: {
+            /** Label */
+            label: string;
+            /** At S */
+            at_s: number;
+            /** Lasts S */
+            lasts_s: number;
+            /**
+             * Addresses
+             * @default []
+             */
+            addresses: string[];
+            /**
+             * Capacity
+             * @default 1
+             */
+            capacity: number;
+            /**
+             * Slower
+             * @default 1
+             */
+            slower: number;
+        };
+        /** @enum {string} */
+        EventKind: "load" | "prices" | "update" | "settings";
         /**
          * ExplainIn
          * @description What to explain, under the scenario as the workspace holds it.
@@ -3315,6 +4696,38 @@ export interface components {
              */
             related: string[];
         };
+        /** @enum {string} */
+        FindingKind: "overloaded" | "throttled" | "full" | "credits_gone" | "surplus_credits" | "at_most_instances" | "slow" | "errors" | "queue_age" | "too_many_connections" | "sharp_rise";
+        /**
+         * Fix
+         * @description One change that was tried by running the simulation again with it.
+         *
+         *     Attributes:
+         *         do: What to change, in words.
+         *         setting: The setting it changes, such as ``max instances``.
+         *         value: Its new value.
+         *         holds: Whether this problem is gone with it.
+         *         then: The first thing that still breaks with it, when something does.
+         *         usd_per_month: What it adds to the monthly cost if the profile repeats all month;
+         *             None when that is not known.
+         *         instance_class: For a bigger size, the cheapest class known to be large enough.
+         */
+        Fix: {
+            /** Do */
+            do: string;
+            /** Setting */
+            setting: string;
+            /** Value */
+            value: number;
+            /** Instance Class */
+            instance_class?: string | null;
+            /** Holds */
+            holds: boolean;
+            /** Then */
+            then?: string | null;
+            /** Usd Per Month */
+            usd_per_month?: string | null;
+        };
         /**
          * Flow
          * @description Data moving between two resources in a month, from the load engine.
@@ -3344,6 +4757,99 @@ export interface components {
              */
             assumed: boolean;
         };
+        /**
+         * FlowHop
+         * @description One thing an action sets off, or one crossing between clouds.
+         */
+        FlowHop: {
+            /** Id */
+            id: string;
+            /** Parent */
+            parent: string | null;
+            /** Level */
+            level: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "resource" | "crossing";
+            /** Address */
+            address: string | null;
+            /** Label */
+            label: string;
+            /** Deployment */
+            deployment: string | null;
+            provider: components["schemas"]["ProviderName"] | null;
+            /** Calls */
+            calls: number;
+            /** Per S */
+            per_s: number;
+            /** Detail */
+            detail: string;
+            /** Used */
+            used: number | null;
+            limit: components["schemas"]["Limit"] | null;
+            /** Adds Ms */
+            adds_ms: number | null;
+            /** Waits */
+            waits: boolean;
+            /** Usd */
+            usd: string | null;
+            /**
+             * Fixed
+             * @default false
+             */
+            fixed: boolean;
+        };
+        /**
+         * FlowInput
+         * @description One number of the load definition that the flow follows.
+         */
+        FlowInput: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Value */
+            value: number;
+            /** Default */
+            default: number;
+            /** Unit */
+            unit?: string | null;
+        };
+        /**
+         * FlowOut
+         * @description One action, followed through every deployment and cloud it touches.
+         */
+        FlowOut: {
+            /** Action */
+            action: string;
+            /** Title */
+            title: string;
+            /** Actions */
+            actions: string[];
+            /** Scale */
+            scale: number;
+            /** Per S */
+            per_s: number;
+            /** Inputs */
+            inputs: components["schemas"]["FlowInput"][];
+            /** Hops */
+            hops: components["schemas"]["FlowHop"][];
+            /** Total Usd */
+            total_usd: string;
+            /** Calls Per S */
+            calls_per_s: number;
+            /** Over */
+            over: string[];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+        };
+        /** @enum {string} */
+        Framework: "terraform" | "ansible" | "cloudformation" | "cdk" | "arm" | "bicep" | "kubernetes";
         /**
          * GrantIn
          * @description One grant in the full list sent to ``PUT /grants``.
@@ -3436,6 +4942,115 @@ export interface components {
             partial: boolean;
             /** Resources */
             resources: number;
+        };
+        /**
+         * HistoryChartOut
+         * @description Price or users held, scan by scan, the oldest first.
+         */
+        HistoryChartOut: {
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "price" | "load";
+            /** Points */
+            points: components["schemas"]["HistoryPointOut"][];
+            /** Needs */
+            needs: number | null;
+        };
+        /**
+         * HistoryEventRow
+         * @description Something between two scans that moved the price while no code changed.
+         */
+        HistoryEventRow: {
+            kind: components["schemas"]["EventKind"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string;
+            /** By */
+            by: string;
+            /** Delta Usd */
+            delta_usd: string;
+            /** Holds Before */
+            holds_before: number | null;
+            /** Holds After */
+            holds_after: number | null;
+            /**
+             * Scan Id
+             * Format: uuid
+             */
+            scan_id: string;
+            /** Branch */
+            branch: string | null;
+        };
+        /**
+         * HistoryOut
+         * @description One page of the history, newest first.
+         */
+        HistoryOut: {
+            /** Branches */
+            branches: components["schemas"]["BranchOut"][];
+            /** Rows */
+            rows: (components["schemas"]["HistoryScanRow"] | components["schemas"]["HistoryEventRow"])[];
+            /** Next */
+            next: string | null;
+        };
+        /**
+         * HistoryPointOut
+         * @description One point of the history chart.
+         */
+        HistoryPointOut: {
+            /** Ref */
+            ref: string;
+            /** Number */
+            number: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scan" | "load" | "prices" | "update" | "settings";
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Branch */
+            branch: string | null;
+            /** Parents */
+            parents: string[];
+            /** Value */
+            value: number | null;
+        };
+        /**
+         * HistoryScanRow
+         * @description A scan in the history, against the scan before it.
+         */
+        HistoryScanRow: {
+            /**
+             * Kind
+             * @default scan
+             * @constant
+             */
+            kind: "scan";
+            scan: components["schemas"]["ScanOut"];
+            /** Delta Usd */
+            delta_usd: string | null;
+            /** Headline */
+            headline: string;
+            /** Total Usd */
+            total_usd: string | null;
+            comparison: components["schemas"]["ComparisonState"];
         };
         /**
          * Hop
@@ -3621,6 +5236,71 @@ export interface components {
             disk: components["schemas"]["DiskOut"];
         };
         /**
+         * Limit
+         * @description How full one limit of one part is at the peak.
+         *
+         *     Attributes:
+         *         address: The part.
+         *         label: Its short name.
+         *         dimension: The limit, such as ``writes_per_s``.
+         *         title: The limit in words, such as "writes per second".
+         *         used: Share of the capacity in use; 1.0 is full.
+         *         demand: What is asked of it.
+         *         capacity: What it can take.
+         *         unit: The unit of both.
+         */
+        Limit: {
+            /** Address */
+            address: string;
+            /** Label */
+            label: string;
+            /** Dimension */
+            dimension: string;
+            /** Title */
+            title: string;
+            /** Used */
+            used: number;
+            /** Demand */
+            demand?: number | null;
+            /** Capacity */
+            capacity?: number | null;
+            /**
+             * Unit
+             * @default 
+             */
+            unit: string;
+        };
+        /**
+         * LimitSeries
+         * @description How much of one limit is used over time.
+         *
+         *     Attributes:
+         *         address: The resource, or the group it stands for.
+         *         limit: What is limited, as in the steady ``limits``.
+         *         label: The same in words.
+         *         use: Demand as a share of what the limit sustains with the instances serving then;
+         *             above 1 the rest waits or is refused.
+         *         lost: Share of the arriving work that was refused or given up.
+         *         credits: Share of the burst credits left, for limits that have some.
+         *         capacity: The capacity, for tables whose throughput scales.
+         */
+        LimitSeries: {
+            /** Address */
+            address: string;
+            /** Limit */
+            limit: string;
+            /** Label */
+            label: string;
+            /** Use */
+            use: number[];
+            /** Lost */
+            lost: number[];
+            /** Credits */
+            credits?: number[] | null;
+            /** Capacity */
+            capacity?: number[] | null;
+        };
+        /**
          * LimitUse
          * @description One limit of the system and how much of it a load uses.
          *
@@ -3739,6 +5419,114 @@ export interface components {
             tier_pool?: components["schemas"]["TierPool"] | null;
         };
         /**
+         * LoadChangeOut
+         * @description What differs between two load versions, and what that does to one scan.
+         */
+        LoadChangeOut: {
+            /** Before */
+            before: number;
+            /** After */
+            after: number;
+            /** Diff */
+            diff: components["schemas"]["CodeHunk"][];
+            /** Keys */
+            keys: components["schemas"]["LoadKeyChange"][];
+            scan: components["schemas"]["ScanRefOut"] | null;
+            /** Before Usd */
+            before_usd: string | null;
+            /** After Usd */
+            after_usd: string | null;
+            /** Delta Usd */
+            delta_usd: string | null;
+            /** Holds Before */
+            holds_before: number | null;
+            /** Holds After */
+            holds_after: number | null;
+        };
+        /**
+         * Finding
+         * @description Something that goes wrong, or nearly, and when.
+         *
+         *     Attributes:
+         *         kind: What sort of problem it is.
+         *         severity: ``breaks`` (requests fail or a queue grows without end), ``slows`` (a goal
+         *             for time is missed), ``costs`` (an extra charge) or ``risk`` (nothing breaks, but
+         *             a real system may).
+         *         at_s: When it starts.
+         *         lasts_s: How long it lasts in all.
+         *         address: Where.
+         *         limit: The limit, as in ``limits``.
+         *         label: The limit in words.
+         *         message: What happens and why.
+         *         worst: The worst figure reached, in ``unit``.
+         *         unit: Its unit.
+         *         actions: The actions it touches.
+         *         caused_by: The position in ``findings`` of the problem that led to it, if one did.
+         *         fixes: Changes that were tried.
+         */
+        LoadFinding: {
+            kind: components["schemas"]["FindingKind"];
+            severity: components["schemas"]["Severity"];
+            /** At S */
+            at_s: number;
+            /** Lasts S */
+            lasts_s: number;
+            /** Address */
+            address?: string | null;
+            /** Limit */
+            limit?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Message */
+            message: string;
+            /** Worst */
+            worst: number;
+            /** Unit */
+            unit: string;
+            /**
+             * Actions
+             * @default []
+             */
+            actions: string[];
+            /** Caused By */
+            caused_by?: number | null;
+            /**
+             * Fixes
+             * @default []
+             */
+            fixes: components["schemas"]["Fix"][];
+        };
+        /**
+         * LoadFix
+         * @description What one edit did to the load, and where.
+         *
+         *     ``helps`` is false for an edit that made a part fuller. ``before`` and ``after`` hold the
+         *     limits that moved, in the same order.
+         */
+        LoadFix: {
+            /** Step */
+            step: string | null;
+            /** Title */
+            title: string;
+            /** Why */
+            why: string;
+            /** Address */
+            address: string;
+            /** Label */
+            label: string;
+            /** Helps */
+            helps: boolean;
+            /** Before */
+            before: components["schemas"]["Limit"][];
+            /** After */
+            after: components["schemas"]["Limit"][];
+            /** Holds Before */
+            holds_before?: number | null;
+            /** Holds After */
+            holds_after?: number | null;
+            usd?: components["schemas"]["Money"] | null;
+        };
+        /**
          * LoadInputs
          * @description Inputs a scenario gives the load engine.
          *
@@ -3823,6 +5611,18 @@ export interface components {
             /** Month */
             month?: number | null;
             load_profile?: components["schemas"]["LoadProfileDef-Output"] | null;
+        };
+        /**
+         * LoadKeyChange
+         * @description One setting of the definition that differs.
+         */
+        LoadKeyChange: {
+            /** Key */
+            key: string;
+            /** Before */
+            before: string | null;
+            /** After */
+            after: string | null;
         };
         /**
          * LoadProfileDef
@@ -4010,6 +5810,61 @@ export interface components {
             limits: components["schemas"]["LimitUse"][];
         };
         /**
+         * LoadScene
+         * @description Both sides under one scenario, and the fixes in between.
+         */
+        LoadScene: {
+            /** Name */
+            name: string;
+            before: components["schemas"]["Capacity"];
+            after: components["schemas"]["Capacity"];
+            /**
+             * Fixes
+             * @default []
+             */
+            fixes: components["schemas"]["LoadFix"][];
+        };
+        /**
+         * LoadVersionOut
+         * @description One version of the load definition.
+         */
+        LoadVersionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Set Id
+             * Format: uuid
+             */
+            set_id: string;
+            /** Version */
+            version: number;
+            /** Message */
+            message: string | null;
+            author: components["schemas"]["AuthorOut"] | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Branch */
+            branch: string | null;
+            /** In Use */
+            in_use: boolean;
+            /** Diff */
+            diff: components["schemas"]["CodeHunk"][];
+            /** Used By */
+            used_by: components["schemas"]["ScanRefOut"][];
+            /** Delta Usd */
+            delta_usd: string | null;
+            /** Holds Before */
+            holds_before: number | null;
+            /** Holds After */
+            holds_after: number | null;
+        };
+        /**
          * LoginIn
          * @description Email, password and whether to keep the session after the browser closes.
          */
@@ -4100,6 +5955,57 @@ export interface components {
              */
             joined_at: string;
         };
+        /**
+         * MergeConflictOut
+         * @description Something both branches changed. ``key`` goes into ``choices`` with a side.
+         */
+        MergeConflictOut: {
+            /** Key */
+            key: string;
+            /** Detail */
+            detail: string;
+            /** Ours */
+            ours: string;
+            /** Theirs */
+            theirs: string;
+        };
+        /**
+         * MergeIn
+         * @description Which branch goes into which, and how conflicts are settled.
+         */
+        MergeIn: {
+            /** From */
+            from: string;
+            /**
+             * Into
+             * @default main
+             */
+            into: string;
+            /**
+             * Message
+             * @default 
+             */
+            message: string;
+            /** Choices */
+            choices?: {
+                [key: string]: "ours" | "theirs";
+            };
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+        };
+        /**
+         * MergeOut
+         * @description What a merge does. ``scan`` is set once it is saved.
+         */
+        MergeOut: {
+            /** Conflicts */
+            conflicts: components["schemas"]["MergeConflictOut"][];
+            change: components["schemas"]["Change"] | null;
+            scan: components["schemas"]["ScanOut"] | null;
+        };
         /** @enum {string} */
         Method: "vendor_documented" | "measured_public" | "derived" | "user_measured";
         /**
@@ -4118,6 +6024,23 @@ export interface components {
         };
         /** @enum {string} */
         ModelProvider: "openrouter" | "anthropic" | "openai" | "ollama";
+        Money: string;
+        /**
+         * Move
+         * @description How resources were matched when the two sides are written in different ways.
+         */
+        Move: {
+            /** Matched */
+            matched: number;
+            /** Renamed */
+            renamed: number;
+            /** Only Before */
+            only_before: number;
+            /** Only After */
+            only_after: number;
+        };
+        /** @enum {string} */
+        NodeStatus: "added" | "removed" | "changed" | "follows" | "same";
         /**
          * OidcConfigOut
          * @description Single sign-on as the sign-in page sees it.
@@ -4158,6 +6081,21 @@ export interface components {
             created_at: string;
             /** My Permissions */
             my_permissions: components["schemas"]["Permission"][];
+        };
+        /**
+         * OrgRefOut
+         * @description An organisation, for choosing where a project belongs.
+         */
+        OrgRefOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
         };
         /**
          * OrgRole
@@ -4252,6 +6190,36 @@ export interface components {
         };
         /** @enum {string} */
         OriginKind: "internet" | "cloudflare" | "cloudfront" | "addresses" | "network" | "group" | "service" | "unknown";
+        /**
+         * OverlapChoice
+         * @description One deployment that could own an overlap.
+         */
+        OverlapChoice: {
+            /** Deployment */
+            deployment: string;
+            /** Address */
+            address: string;
+        };
+        /**
+         * OverlapOut
+         * @description The same real thing, declared by several deployments and counted once.
+         */
+        OverlapOut: {
+            /** Address */
+            address: string;
+            /** Label */
+            label: string;
+            /** Owner */
+            owner: string;
+            /** Choices */
+            choices: components["schemas"]["OverlapChoice"][];
+            /** Reason */
+            reason: string;
+            /** Decided */
+            decided: boolean;
+            /** Usd */
+            usd: string | null;
+        };
         PairDict_DemandFigure_: {
             [key: string]: components["schemas"]["DemandFigure"];
         };
@@ -4337,7 +6305,7 @@ export interface components {
          * @description Every permission the server checks.
          * @enum {string}
          */
-        Permission: "org.delete" | "org.owners.manage" | "org.settings.update" | "org.members.manage" | "org.teams.manage" | "org.audit.read" | "org.read" | "project.create" | "project.delete" | "project.settings.update" | "project.access.manage" | "project.read" | "agentkey.manage" | "scan.create" | "scan.delete" | "scan.read" | "scan.update" | "scenario.write" | "definitions.write" | "benchmarks.import" | "scan.submit" | "instance.pricing.refresh" | "instance.settings.update" | "instance.orgs.create" | "instance.users.manage";
+        Permission: "org.delete" | "org.owners.manage" | "org.settings.update" | "org.members.manage" | "org.teams.manage" | "org.audit.read" | "org.read" | "project.create" | "project.delete" | "project.settings.update" | "project.access.manage" | "project.read" | "agentkey.manage" | "scan.create" | "scan.delete" | "scan.read" | "scan.update" | "scenario.write" | "definitions.write" | "benchmarks.import" | "history.write" | "scan.submit" | "instance.pricing.refresh" | "instance.settings.update" | "instance.orgs.create" | "instance.users.manage";
         /**
          * Placement
          * @description Where a resource runs: region, zone, network and subnet, each with provenance.
@@ -4389,6 +6357,52 @@ export interface components {
         };
         /** @enum {string} */
         PointsUnit: "multiplier" | "requests_per_second" | "requests_per_minute";
+        /**
+         * PoolSeries
+         * @description The instances of one group over time.
+         *
+         *     Attributes:
+         *         address: The resource, or the group it stands for.
+         *         scales_by: The rule that changes the count, or None when nothing does.
+         *         serving: Instances that serve requests.
+         *         paid: Instances paid for, those still starting included.
+         *         hosts: Machines behind its containers.
+         *         in_use: Share of the workers, or of the runs allowed at once, that are taken.
+         *         waiting: Events waiting, for work from a queue.
+         *         oldest_s: How long the oldest of them waits.
+         *         cold_share: Share of requests that start a new environment.
+         *         changes: Times at which the wanted count changed: ``[time, before, after, metric]``.
+         */
+        PoolSeries: {
+            /** Address */
+            address: string;
+            /** Scales By */
+            scales_by?: string | null;
+            /** Serving */
+            serving: number[];
+            /** Paid */
+            paid: number[];
+            /** Hosts */
+            hosts?: number[] | null;
+            /** In Use */
+            in_use?: number[] | null;
+            /** Waiting */
+            waiting?: number[] | null;
+            /** Oldest S */
+            oldest_s?: number[] | null;
+            /** Cold Share */
+            cold_share?: number[] | null;
+            /**
+             * Changes
+             * @default []
+             */
+            changes: [
+                number,
+                number,
+                number,
+                number
+            ][];
+        };
         /**
          * PriceRowOut
          * @description One price row.
@@ -4598,6 +6612,35 @@ export interface components {
              */
             month_hours: number;
         };
+        /**
+         * ProfileInfo
+         * @description The load profile that was simulated.
+         *
+         *     Attributes:
+         *         kind: The kind of profile.
+         *         duration_s: The time it covers.
+         *         step_s: Length of a simulated step.
+         *         repeats: Whether it starts again when it ends.
+         *         mean: Its average, as a multiple of the drivers' average load.
+         *         peak: Its highest value.
+         *         peak_at_s: When that is.
+         */
+        ProfileInfo: {
+            /** Kind */
+            kind: string;
+            /** Duration S */
+            duration_s: number;
+            /** Step S */
+            step_s: number;
+            /** Repeats */
+            repeats: boolean;
+            /** Mean */
+            mean: number;
+            /** Peak */
+            peak: number;
+            /** Peak At S */
+            peak_at_s: number;
+        };
         /** @enum {string} */
         ProfileKind: "steady" | "day" | "week" | "spike" | "ramp" | "launch" | "points";
         /**
@@ -4694,6 +6737,8 @@ export interface components {
          *         viewers: Where the project's users are, as a share per edge geography adding up to
          *             1, for scenarios and definitions that do not say; ``None`` means near the
          *             stack's region.
+         *         accept_agent_code: Accept the code files an agent sends with a scan, and keep them like
+         *             kept uploads. Off by default: the agent then sends results only.
          */
         ProjectSettings: {
             /**
@@ -4742,6 +6787,11 @@ export interface components {
             viewers?: {
                 [key: string]: number;
             } | null;
+            /**
+             * Accept Agent Code
+             * @default false
+             */
+            accept_agent_code: boolean;
         };
         /**
          * ProjectUpdateIn
@@ -4976,11 +7026,85 @@ export interface components {
             deployment?: string | null;
         };
         /**
+         * ResourceChange
+         * @description One resource before and after.
+         *
+         *     ``status`` is ``same`` for a resource whose cost and settings did not change; those are only
+         *     listed when asked for. ``before_address`` is set when the resource was matched under another
+         *     address: it moved to another file, module or framework.
+         */
+        ResourceChange: {
+            /** Address */
+            address: string;
+            /** Before Address */
+            before_address?: string | null;
+            /** Label */
+            label: string;
+            /** Type */
+            type: string;
+            provider: components["schemas"]["ProviderName"];
+            /** Deployment */
+            deployment?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "added" | "removed" | "changed" | "follows" | "same";
+            before_usd?: components["schemas"]["Money"] | null;
+            after_usd?: components["schemas"]["Money"] | null;
+            /**
+             * Attributes
+             * @default []
+             */
+            attributes: components["schemas"]["AttributeChange"][];
+            /**
+             * Steps
+             * @default []
+             */
+            steps: string[];
+        };
+        /**
          * ResourceState
          * @description How completely a resource is priced.
          * @enum {string}
          */
         ResourceState: "priced" | "priced_with_assumptions" | "free" | "excluded" | "unpriced";
+        /**
+         * ResourceVersionOut
+         * @description One version in the life of a resource, with the scan it was in.
+         */
+        ResourceVersionOut: {
+            /** Version */
+            version: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            usd: components["schemas"]["Money"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "added" | "removed" | "changed" | "follows" | "same";
+            /** Title */
+            title: string;
+            /**
+             * Attributes
+             * @default []
+             */
+            attributes: components["schemas"]["AttributeChange"][];
+            /**
+             * Scan Id
+             * Format: uuid
+             */
+            scan_id: string;
+            /** Number */
+            number: number;
+            /** Branch */
+            branch: string | null;
+            author: components["schemas"]["AuthorOut"] | null;
+        };
         /**
          * ResourceView
          * @description A resource on the diagram, with its estimate state and security groups.
@@ -5017,6 +7141,24 @@ export interface components {
             state?: components["schemas"]["ResourceState"] | null;
             /** Security Groups */
             security_groups?: string[];
+        };
+        /**
+         * RestoreIn
+         * @description The version to bring back.
+         */
+        RestoreIn: {
+            /** Scan */
+            scan: string;
+            /**
+             * Message
+             * @default 
+             */
+            message: string;
+            /**
+             * Branch
+             * @default main
+             */
+            branch: string;
         };
         /**
          * RoleIn
@@ -5140,6 +7282,23 @@ export interface components {
         /** @enum {string} */
         SaturationMethod: "linear" | "bisection";
         /**
+         * ScanCounts
+         * @description Resources against the scan before; the first three are null until compared.
+         */
+        ScanCounts: {
+            /** Added */
+            added?: number | null;
+            /** Changed */
+            changed?: number | null;
+            /** Removed */
+            removed?: number | null;
+            /**
+             * Resources
+             * @default 0
+             */
+            resources: number;
+        };
+        /**
          * ScanFilesOut
          * @description A scan's source files, or why there are none.
          */
@@ -5209,6 +7368,40 @@ export interface components {
             summary?: components["schemas"]["ScanSummaryOut"] | null;
             /** Web Url */
             web_url?: string | null;
+            /** Short Id */
+            short_id: string | null;
+            /** Message */
+            message: string | null;
+            /** Branch */
+            branch: string | null;
+            /** Parents */
+            parents: string[];
+            /** Tags */
+            tags: string[];
+            /** Live */
+            live: boolean;
+            author: components["schemas"]["AuthorOut"] | null;
+            /** Deployments */
+            deployments: components["schemas"]["Deployment"][];
+            base_framework: components["schemas"]["Framework"] | null;
+            /** Total Usd */
+            total_usd: string | null;
+            /** Holds Users */
+            holds_users: number | null;
+            counts: components["schemas"]["ScanCounts"];
+        };
+        /**
+         * ScanRefOut
+         * @description A scan, for a link to it.
+         */
+        ScanRefOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
         };
         /**
          * ScanRevisionIn
@@ -5227,7 +7420,7 @@ export interface components {
          * @description How a scan arrived.
          * @enum {string}
          */
-        ScanSource: "upload" | "agent";
+        ScanSource: "upload" | "agent" | "merge" | "restore";
         /**
          * ScanStatus
          * @description Where a scan is in its life.
@@ -5462,6 +7655,8 @@ export interface components {
         };
         /** @enum {string} */
         SettingsSource: "saved" | "environment" | "default";
+        /** @enum {string} */
+        Severity: "breaks" | "slows" | "costs" | "risk";
         /**
          * ShapeDef
          * @description How load changes over time, as a multiple of the average load the drivers give.
@@ -5757,6 +7952,59 @@ export interface components {
             origin?: components["schemas"]["Origin"] | null;
         };
         /**
+         * Step
+         * @description One cause and what it did to the monthly total.
+         *
+         *     Attributes:
+         *         id: Stable within the change, such as ``s3``.
+         *         kind: Why the price moved.
+         *         address: The resource the money is on, or ``None`` for an account-wide charge.
+         *         label: Its short name.
+         *         title: What happened, such as "db primary made smaller".
+         *         why: The reason in one line, such as "instance_class: db.t3.large to db.t3.medium".
+         *         usd: What it adds to the total, negative for a saving; ``None`` when it has no price.
+         *         caused_by: The ``id`` of the edit behind a ``follow`` step.
+         *         attributes: The settings that were edited.
+         *         file: Where it is declared.
+         *         line: The line in that file.
+         *         deployment: The deployment it belongs to.
+         *         count: How many resources the step stands for, when like ones are shown as one.
+         */
+        Step: {
+            /** Id */
+            id: string;
+            kind: components["schemas"]["StepKind"];
+            /** Address */
+            address: string | null;
+            /** Label */
+            label: string;
+            /** Title */
+            title: string;
+            /** Why */
+            why: string;
+            usd: components["schemas"]["Money"] | null;
+            /** Caused By */
+            caused_by?: string | null;
+            /**
+             * Attributes
+             * @default []
+             */
+            attributes: components["schemas"]["AttributeChange"][];
+            /** File */
+            file?: string | null;
+            /** Line */
+            line?: number | null;
+            /** Deployment */
+            deployment?: string | null;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+        };
+        /** @enum {string} */
+        StepKind: "add" | "remove" | "change" | "follow" | "load" | "price" | "priced";
+        /**
          * StepTrace
          * @description One step of a request.
          *
@@ -5837,6 +8085,7 @@ export interface components {
             estimate: components["schemas"]["Estimate"];
             load: components["schemas"]["LoadResult"] | null;
             sweep: components["schemas"]["Sweep"] | null;
+            timeline?: components["schemas"]["Timeline"] | null;
             /**
              * Access
              * @default []
@@ -5856,6 +8105,23 @@ export interface components {
          * @enum {string}
          */
         SubjectType: "user" | "team";
+        /**
+         * Survival
+         * @description The changes that together carry the system through the profile.
+         *
+         *     Attributes:
+         *         steps: The changes in the order they were found, each needed after the ones before.
+         *         holds: Whether nothing breaks with all of them.
+         *         usd_per_month: What they add to the monthly cost together, when known.
+         */
+        Survival: {
+            /** Steps */
+            steps: components["schemas"]["Fix"][];
+            /** Holds */
+            holds: boolean;
+            /** Usd Per Month */
+            usd_per_month?: string | null;
+        };
         /**
          * Sweep
          * @description Points in increasing scale order.
@@ -5893,6 +8159,64 @@ export interface components {
         };
         /** @enum {string} */
         SweepStatus: "pending" | "ready" | "unavailable" | "not_requested";
+        /**
+         * SystemSettingsBody
+         * @description How the deployments of a project fit together. Every part may be left out.
+         *
+         *     A deployment that ``roles`` does not name is part of the live system.
+         */
+        SystemSettingsBody: {
+            /** Roles */
+            roles?: {
+                [key: string]: "live" | "copy";
+            };
+            /** Copy Of */
+            copy_of?: {
+                [key: string]: components["schemas"]["DeploymentName"];
+            };
+            /** Order */
+            order?: components["schemas"]["DeploymentName"][];
+            /** Owners */
+            owners?: {
+                [key: string]: components["schemas"]["DeploymentName"];
+            };
+            /** Clusters */
+            clusters?: {
+                [key: string]: components["schemas"]["Address"];
+            };
+            /** Names */
+            names?: {
+                [key: string]: components["schemas"]["DeploymentName"];
+            };
+        };
+        /**
+         * TagIn
+         * @description The version a tag names.
+         */
+        TagIn: {
+            /** Scan */
+            scan: string;
+        };
+        /**
+         * TagOut
+         * @description A name for one scan. ``live`` marks the one running for real.
+         */
+        TagOut: {
+            /** Name */
+            name: string;
+            /**
+             * Scan Id
+             * Format: uuid
+             */
+            scan_id: string;
+            /** Number */
+            number: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         Target: string | components["schemas"]["SelectorDef"];
         /**
          * TeamIn
@@ -5965,6 +8289,88 @@ export interface components {
             util_peak_max: number | null;
             /** Top Address */
             top_address: string | null;
+        };
+        /**
+         * Timeline
+         * @description A load profile played through the stack.
+         *
+         *     Attributes:
+         *         profile: The profile.
+         *         summary: The outcome in a few figures.
+         *         events: What happens on the way.
+         *         times_s: The start of each point of every series.
+         *         actions: Series per action.
+         *         limits: Series per limit, the fullest first; limits that stay under 5% are left out.
+         *         pools: Series per group of instances that changes, waits or has workers.
+         *         findings: What goes wrong, in time order.
+         *         survival: The changes that would hold, when something breaks.
+         *         cost: The cost over the same time, when prices are known.
+         *         assumptions: The figures used that the code does not say.
+         *         gaps: ``[address, limit, reason]`` for what could not be assessed.
+         */
+        Timeline: {
+            profile: components["schemas"]["ProfileInfo"];
+            summary: components["schemas"]["TimelineSummary"];
+            /**
+             * Events
+             * @default []
+             */
+            events: components["schemas"]["EventInfo"][];
+            /** Times S */
+            times_s: number[];
+            /** Actions */
+            actions: components["schemas"]["ActionSeries"][];
+            /** Limits */
+            limits: components["schemas"]["LimitSeries"][];
+            /** Pools */
+            pools: components["schemas"]["PoolSeries"][];
+            /**
+             * Findings
+             * @default []
+             */
+            findings: components["schemas"]["LoadFinding"][];
+            survival?: components["schemas"]["Survival"] | null;
+            cost?: components["schemas"]["CostSeries"] | null;
+            /**
+             * Assumptions
+             * @default []
+             */
+            assumptions: components["schemas"]["Assumption"][];
+            /** Gaps */
+            gaps?: [
+                string,
+                string,
+                string
+            ][];
+        };
+        /**
+         * TimelineSummary
+         * @description The simulation in a few figures.
+         *
+         *     Attributes:
+         *         requests: Requests that clients made, retries left out.
+         *         failed: How many of them failed after every retry.
+         *         error_rate: The share that failed.
+         *         worst_p95_ms: The slowest action's worst 95th percentile.
+         *         worst_action: That action.
+         *         first_problem: The first thing that breaks, in words.
+         *         holds: Whether nothing breaks.
+         */
+        TimelineSummary: {
+            /** Requests */
+            requests: number;
+            /** Failed */
+            failed: number;
+            /** Error Rate */
+            error_rate: number;
+            /** Worst P95 Ms */
+            worst_p95_ms: number;
+            /** Worst Action */
+            worst_action: string | null;
+            /** First Problem */
+            first_problem: string | null;
+            /** Holds */
+            holds: boolean;
         };
         /** @enum {string} */
         Tool: "pgbench" | "sysbench" | "k6" | "jmeter";
@@ -6221,16 +8627,15 @@ export interface components {
         };
         /**
          * WhoAmIOut
-         * @description The project the calling agent key acts on, and what it may do there.
+         * @description What the calling agent key acts on, and what it may do there.
          */
         WhoAmIOut: {
-            /**
-             * Project Id
-             * Format: uuid
-             */
-            project_id: string;
+            /** Project Id */
+            project_id: string | null;
             /** Project Name */
-            project_name: string;
+            project_name: string | null;
+            /** User */
+            user?: string | null;
             /**
              * Key Id
              * Format: uuid
@@ -8944,9 +11349,448 @@ export interface operations {
             };
         };
     };
-    upload_api_v1_projects__project_id__scans_upload_post: {
+    start_device_api_v1_auth_device_post: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceOut"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many attempts */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    device_token_api_v1_auth_device_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceTokenOut"];
+                };
+            };
+            /** @description Nobody has decided yet */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevicePendingOut"];
+                };
+            };
+            /** @description The person said no */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The code is too old, was used or never existed */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many attempts */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    look_up_device_api_v1_auth_device_lookup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceAttemptOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such code, or it is too old */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many attempts */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    decide_device_api_v1_auth_device_decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such code, or it is too old */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many attempts */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_personal_keys_api_v1_auth_agent_keys_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentKeyOut"][];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_personal_key_api_v1_auth_agent_keys__key_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    agent_projects_api_v1_agent_projects_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentProjectOut"][];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_agent_project_api_v1_agent_projects_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentProjectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentProjectOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    upload_api_v1_projects__project_id__scans_upload_post: {
+        parameters: {
+            query?: {
+                /** @description The branch it goes on; ``main`` if unset. */
+                branch?: string | null;
+                /** @description What changed. */
+                message?: string | null;
+                /** @description The scan it follows; refused when it is not the newest. */
+                parent?: string | null;
+                /** @description Start a history of its own on a new ``branch``. */
+                new_history?: boolean;
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -8959,6 +11803,10 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     file: string;
+                    branch?: string;
+                    message?: string;
+                    parent?: string;
+                    new_history?: boolean;
                 };
             };
         };
@@ -8992,6 +11840,15 @@ export interface operations {
             };
             /** @description The object does not exist or you cannot see it */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description ``parent`` is not the branch's newest scan (``not_latest``) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9037,7 +11894,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description A ParsedStack document as gzip-compressed JSON. */
+        /** @description Gzip-compressed JSON: a ParsedStack document, or a push in bundle format 2: `format` (2), `stack` (the assembled ParsedStack), and optionally `branch`, `parent` (a short id), `new_history`, `message`, `load_yaml` and `files` (path to text, only when the project accepts code from the agent). */
         requestBody: {
             content: {
                 "application/gzip": string;
@@ -9073,6 +11930,15 @@ export interface operations {
             };
             /** @description The object does not exist or you cannot see it */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description ``parent`` is not the branch's newest scan (code ``not_latest``, with ``head``) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9737,6 +12603,1434 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnknownsView"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    history_api_v1_projects__project_id__history_get: {
+        parameters: {
+            query?: {
+                /** @description Only scans this branch holds. */
+                branch?: string | null;
+                /** @description Include load versions, price pulls and updates. */
+                events?: boolean;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    history_chart_api_v1_projects__project_id__history_chart_get: {
+        parameters: {
+            query?: {
+                metric?: "price" | "load";
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryChartOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    changes_api_v1_projects__project_id__changes_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                /** @description Use today's prices and load for both, so only code is left. */
+                same_inputs?: boolean;
+            };
+            header?: {
+                "if-none-match"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            /** @description Being worked out; ask again */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangePendingOut"];
+                };
+            };
+            /** @description ``If-None-Match`` names this comparison */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A version has no estimate yet, or could not be compared */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many comparisons asked for */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    changes_code_api_v1_projects__project_id__changes_code_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeCode"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    changes_diagram_api_v1_projects__project_id__changes_diagram_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeDiagram"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    changes_events_api_v1_projects__project_id__changes__job__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                job: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    resource_history_api_v1_projects__project_id__resources_history_get: {
+        parameters: {
+            query: {
+                address: string;
+                branch?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceVersionOut"][];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_branches_api_v1_projects__project_id__branches_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchOut"][];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_branch_api_v1_projects__project_id__branches_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The name is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_tags_api_v1_projects__project_id__tags_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagOut"][];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    flow_api_v1_scans__scan_id__flow_get: {
+        parameters: {
+            query?: {
+                action?: string | null;
+                scale?: number;
+                /** @description A number of the load definition to change, as ``name=value``. */
+                set?: string[] | null;
+            };
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_branch_api_v1_branches__branch_id__delete: {
+        parameters: {
+            query?: {
+                /** @description Delete it although no other branch has its scans. */
+                force?: boolean;
+            };
+            header?: never;
+            path: {
+                branch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description It is protected, or it holds scans no other branch has */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    patch_branch_api_v1_branches__branch_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchPatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The name is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    merge_api_v1_projects__project_id__merges_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Nothing to merge, or conflicts that nobody settled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_tag_api_v1_projects__project_id__tags__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_tag_api_v1_projects__project_id__tags__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restore_api_v1_projects__project_id__restores_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_deployments_api_v1_projects__project_id__deployments_get: {
+        parameters: {
+            query?: {
+                branch?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentsOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_deployments_api_v1_projects__project_id__deployments_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The version from ETag, as "3". */
+                "if-match"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemSettingsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentsOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The settings moved on */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    copies_api_v1_scans__scan_id__copies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyOut"][];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_load_versions_api_v1_projects__project_id__load_versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadVersionOut"][];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    load_changes_api_v1_projects__project_id__load_changes_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadChangeOut"];
                 };
             };
             /** @description Not signed in, or the credentials are not valid */

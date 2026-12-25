@@ -22,6 +22,9 @@ from stackweight_server.services.definitions import (
 router = APIRouter(tags=["definitions"])
 
 SourceYaml = Annotated[str, Field(min_length=1, description="The definition set as YAML.")]
+VersionMessage = Annotated[
+    str | None, Field(max_length=500, description="What changed, shown in the load versions.")
+]
 _INVALID: Final[dict[int | str, dict[str, Any]]] = {
     413: {"description": "The source is larger than MAX_DEFINITIONS_BYTES"},
     422: {
@@ -38,6 +41,7 @@ class DefinitionSetCreateIn(StrictModel):
 
     name: Name
     source_yaml: SourceYaml
+    message: VersionMessage = None
 
 
 class DefinitionSetPutIn(StrictModel):
@@ -45,6 +49,7 @@ class DefinitionSetPutIn(StrictModel):
 
     source_yaml: SourceYaml
     name: Name | None = None
+    message: VersionMessage = None
 
 
 class DefinitionValidateIn(StrictModel):
@@ -61,6 +66,7 @@ class DefinitionVersionSummary(BaseModel):
     version: int
     created_at: datetime
     created_by: uuid.UUID | None
+    message: str | None = None
 
 
 class DefinitionVersionOut(DefinitionVersionSummary):
@@ -79,6 +85,7 @@ class DefinitionVersionOut(DefinitionVersionSummary):
             version=version.version,
             created_at=version.created_at,
             created_by=version.created_by,
+            message=version.message,
             source_yaml=version.source_yaml,
             warnings=stored_warnings(version),
         )
@@ -108,7 +115,11 @@ class DefinitionSetOut(BaseModel):
             latest=DefinitionVersionOut.of(latest) if latest is not None else None,
             versions=[
                 DefinitionVersionSummary(
-                    id=v.id, version=v.version, created_at=v.created_at, created_by=v.created_by
+                    id=v.id,
+                    version=v.version,
+                    created_at=v.created_at,
+                    created_by=v.created_by,
+                    message=v.message,
                 )
                 for v in state.versions
             ],

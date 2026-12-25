@@ -39,6 +39,7 @@ from stackweight.pricing.source import PriceSource
 from stackweight.progress import ProgressCallback
 from stackweight.scenario.evaluator import Evaluator
 from stackweight.scenario.model import ScenarioError
+from stackweight.timeline.result import Timeline
 from stackweight.version import __version__
 from stackweight_server.evaluation.progress import SweepSink
 from stackweight_server.evaluation.scenario import ScenarioSpec, to_core_scenario
@@ -117,6 +118,7 @@ class EvaluationOutput(BaseModel):
         load: The load result (utilisation, bottlenecks with saturation scales, division,
             trace), or ``None`` without definitions.
         sweep: Utilisation and cost across driver scales, when requested and possible.
+        timeline: The load over time, when the scenario or the definitions have a profile.
         access: Whether the stack's own rules allow each step the load takes, for the steps
             some rule decides.
         notes: Plain-language notes on what the evaluation could not do.
@@ -127,6 +129,7 @@ class EvaluationOutput(BaseModel):
     estimate: Estimate
     load: LoadResult | None = None
     sweep: Sweep | None = None
+    timeline: Timeline | None = None
     access: list[PathCheck] = []
     notes: list[str] = []
 
@@ -271,6 +274,7 @@ class CoreScenarioEvaluator:
             estimate=mark_unknown_types(result.estimate, stack, self._catalog),
             load=result.load,
             sweep=result.sweep,
+            timeline=result.timeline,
             access=result.access,
             notes=notes,
         )

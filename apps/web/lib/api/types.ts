@@ -632,7 +632,7 @@ export interface ScanSummary {
   parent_id: string | null;
   /** Who uploaded it, for "the uploader may delete it"; null for agent scans. */
   created_by_user_id: string | null;
-  source: "upload" | "agent";
+  source: "upload" | "agent" | "merge" | "restore";
   status: "queued" | "parsing" | "evaluating" | "done" | "failed";
   stack_kind: StackKind;
   resource_count: number | null;
@@ -747,7 +747,7 @@ export interface Grant {
 }
 
 /** What an agent key may do on its project. */
-export type AgentKeyScope = "scan.submit" | "results.read" | "scans.manage";
+export type AgentKeyScope = "scan.submit" | "results.read" | "scans.manage" | "history.write";
 
 export interface AgentKey {
   id: string;
