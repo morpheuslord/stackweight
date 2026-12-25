@@ -113,7 +113,7 @@ def test_many_random_systems() -> None:
         for seed in range(200, 280)
         for e in errors_of(seed, 40_000, random.Random(seed).uniform(0.2, 0.8))
     ]
-    check(found, median=0.03, worst=0.35)
+    check(found, median=0.03, worst=0.25)
 
 
 def test_utilisation_is_what_the_servers_were_busy() -> None:

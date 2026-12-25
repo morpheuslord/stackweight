@@ -58,6 +58,7 @@ runs on your own hardware.
 - [Install and try it](getting-started/install.md)
 - [Estimate monthly cost](getting-started/estimate.md)
 - [Evaluate load and bottlenecks](getting-started/load.md)
+- [Load over time: what a spike or a busy day does](getting-started/load.md#load-over-time)
 - [Deploy with Docker Compose](deploy/homelab.md)
 - [Architecture](architecture.md)
 - [Security model](security-model.md)

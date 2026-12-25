@@ -9,8 +9,38 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+### Added
+
+- Load over time. `stackweight load` plays a day, a week, a spike, a ramp, a launch or your own
+  figures (`--csv`) through the stack step by step: autoscaling of Auto Scaling groups, ECS,
+  Kubernetes, managed instance groups, scale sets and App Service plans with their metric delays
+  and start times, Lambda, Cloud Run and Azure Functions, Aurora Serverless and DynamoDB
+  capacity, queues, burst credits, connection pools, retries, cold starts, emptied caches and
+  events such as a slow failover. It says what breaks first, when, why, which changes would hold
+  (each one is played through again), and what the time costs. `--check` fails a pipeline.
+  See [Load over time](https://morpheuslord.github.io/stackweight/getting-started/load/#load-over-time).
+- Response times. Every evaluation gives each action's average, median, 95th and 99th percentile
+  at average and peak load, with the parts they are made of, from queueing theory. Compared with
+  a simulator that plays every request, and with a real system: see the
+  [accuracy page](https://morpheuslord.github.io/stackweight/reference/accuracy/#load).
+- Limits. Every evaluation lists how far each limit goes: CPU, memory, disk operations and
+  throughput, network, requests at once, connections, connection pools, NAT and App Service
+  ports, requests per second and account quotas, and at what multiple of the load it is full.
+- Load definitions can say how resources work (`runtime`), how callers behave (`clients`), what is
+  good enough (`goals`) and how the load changes (`load_profile`). Steps can have `on_miss`, and
+  `disk_io` and `disk_bytes` are new operations. Definitions written for 1.0.1 work unchanged.
+- `stackweight evaluate --profile` and `--csv` add the simulation to an evaluation, and
+  `load_inputs.load_profile` puts a profile into a scenario.
+- Benchmarks for EC2 memory, RDS CPU and MariaDB connections, KMS, Kinesis, Azure and Google Cloud
+  virtual machine CPU and memory, and Event Hubs.
+
 ### Changed
 
+- **Bottleneck lists can change for the same stack.** The new benchmarks give a capacity to
+  resources that were listed as not assessable before, so a database's or a virtual machine's CPU
+  can now be the first bottleneck. Costs don't change.
+- The evaluation's JSON has the new fields `load.latency`, `load.limits` and `timeline` (`null`
+  without a load profile).
 - The parsed stack format is 1.1: it names every format found in a stack in `frameworks`, and
   `stack_kind` can be any format Stackweight reads. Documents in format 1.0 are still accepted.
 

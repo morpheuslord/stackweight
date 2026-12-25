@@ -193,6 +193,8 @@ with_saturation=True)` returns a `LoadResult` for a graph built with `build_grap
   `bytes_processed_per_month` on resources that flows pass through as a `via`.
 - `time_of_day` is filled when `inputs.time_profile` holds 24 hourly multipliers that
   average 1.0.
+- `latency` holds each action's response time at average and peak load, and `limits` every known
+  limit with the multiple of the load it holds until (see [the load model](load-model.md)).
 - `trace` holds every derivation node by id, down to driver values and benchmark entries.
 
 `LibraryBenchmarks.load_builtin()` loads the shipped library (see the
@@ -223,11 +225,30 @@ with_saturation=True, usage=None)` applies the scenario, runs the load engine wh
 `usage`, entered by hand, replaces the load's figure for the same address and key, at
 every sweep scale), fills the division matrix's
 monthly cost, and computes the sweep (20 driver scales from 0.1 to 5, each with its total
-cost and peak utilisation). The `Evaluation` holds `estimate`, `load`, `sweep`,
+cost and peak utilisation). With a load profile in the scenario or the definitions it also
+simulates the load over time; `with_timeline=False` leaves that out. The `Evaluation` holds
+`estimate`, `load`, `sweep`, `timeline`,
 `input_hash` (SHA-256 of the stack, scenario, definitions text and price snapshot ids, and
 the hand-entered usage when there is some) and `duration_ms`. `evaluation_json(evaluation)`
 is its canonical JSON without `duration_ms`. `load_scenario(text)` reads a scenario from
 YAML or JSON, as `stackweight evaluate --scenario` does.
+
+### Load over time
+
+```python
+from stackweight.load.drivers import LoadInputs
+from stackweight.timeline.profiles import parse_profile, points_from_csv
+from stackweight.timeline.schema import LoadProfileDef
+
+profile = parse_profile("spike:to=5,rise=2m,hold=40m")
+scenario = Scenario(name="rush", load_inputs=LoadInputs(load_profile=profile))
+timeline = evaluator.evaluate(stack, scenario, definitions, with_sweep=False).timeline
+print(timeline.summary.first_problem, timeline.survival)
+```
+
+`LoadProfileDef` takes the fields of [`load_profile`](../definitions.md#load-profile);
+`points_from_csv(text)` reads points from a CSV. Both raise `ProfileError` with a plain message.
+The fields of `timeline` are listed under [the result](load-model.md#the-result).
 
 `compare(base, other)` returns the total cost delta, per-resource cost and peak utilisation
 deltas, and the line items that changed, appeared or went away.

@@ -67,33 +67,46 @@ The output starts with the cost summary that `estimate` prints, then the load re
 
 ```text
 Scenario: baseline
-Total: 341.45 USD per month
-Range: 327.38 to 364.91 USD per month
+Total: 338.10 USD per month
+Range: 326.43 to 357.56 USD per month
 Coverage: 97% of resources (7 priced, 3 with assumptions, 26 free, 1 not priced, 0 excluded)
+Could save 8.00 USD per month: CloudFront Pro flat-rate plan for aws_cloudfront_distribution.media (15.00 instead of 23.00; not in the total)
 
-Bottlenecks (8 of 8, by peak use):
+Bottlenecks (10 of 11, by peak use):
 RANK  RESOURCE                           DIMENSION         PEAK USE  SATURATION SCALE
-   1  aws_s3_bucket.media                object_put_per_s     42.9%             2.33x
-   2  aws_instance.api[0]                network_bps          41.3%             2.42x
-   3  aws_instance.api[1]                network_bps          41.3%             2.42x
-   4  aws_instance.api[2]                network_bps          41.3%             2.42x
-   5  aws_cloudfront_distribution.media  network_bps           4.1%             24.4x
-   6  aws_s3_bucket.media                object_get_per_s      0.7%              147x
-   7  aws_cloudfront_distribution.media  object_get_per_s      0.6%              167x
-   8  aws_nat_gateway.a                  network_bps           0.1%                 -
+   1  aws_instance.api[0]                cpu_ms_per_s       1000.0%              0.1x
+   2  aws_instance.api[1]                cpu_ms_per_s       1000.0%              0.1x
+   3  aws_instance.api[2]                cpu_ms_per_s       1000.0%              0.1x
+   4  aws_s3_bucket.media                object_put_per_s     42.9%             2.33x
+   5  aws_instance.api[0]                network_bps          41.3%             2.42x
+   6  aws_instance.api[1]                network_bps          41.3%             2.42x
+   7  aws_instance.api[2]                network_bps          41.3%             2.42x
+   8  aws_cloudfront_distribution.media  network_bps           4.1%             24.4x
+   9  aws_s3_bucket.media                object_get_per_s      0.7%              147x
+  10  aws_cloudfront_distribution.media  object_get_per_s      0.6%              167x
 Saturation scale: the multiple of today's drivers at which peak use reaches 100%.
 
 Unserved demand: none
-Not assessable: 12 resource dimensions
+Not assessable: 9 resource dimensions
   3  no benchmark for aws_instance on api_request_per_s
-  3  no benchmark for aws_instance on cpu_ms_per_s
   2  no benchmark for aws_db_instance on db_write_per_s
   1  no benchmark for aws_lb on api_request_per_s
   1  no benchmark for aws_lb on network_bps
   1  no benchmark for aws_s3_bucket on network_bps
   1  storage growth per month is not compared with a capacity
 
-Prices: aws aws-20261201T000000Z-f9b747dc0c9c
+Steps the stack's own rules do not allow:
+  aws_instance.api[0] -> aws_db_instance.main: aws_security_group.api allows nothing out
+  aws_instance.api[0] -> aws_s3_bucket.media: it has no role that allows anything on aws_s3_bucket.media
+  aws_instance.api[1] -> aws_db_instance.main: aws_security_group.api allows nothing out
+  aws_instance.api[1] -> aws_s3_bucket.media: it has no role that allows anything on aws_s3_bucket.media
+  aws_instance.api[2] -> aws_db_instance.main: aws_security_group.api allows nothing out
+  aws_instance.api[2] -> aws_s3_bucket.media: it has no role that allows anything on aws_s3_bucket.media
+  aws_lb.api -> aws_instance.api[0]: aws_security_group.alb allows nothing out
+  aws_lb.api -> aws_instance.api[1]: aws_security_group.alb allows nothing out
+  aws_lb.api -> aws_instance.api[2]: aws_security_group.alb allows nothing out
+
+Prices: aws aws-20261225T090210Z-f31ed8416e6f
 ```
 
 ## Reading the result
@@ -103,8 +116,9 @@ Prices: aws aws-20261201T000000Z-f9b747dc0c9c
   the demand is too large to hold as a number. `--top N` sets how many rows the table
   lists; the JSON has all of them.
 - **Saturation scale** is the multiple of every count driver at which peak use reaches
-  100%. `2.33x` means the bucket's write rate runs out at 2.33 times today's users. `-`
-  means it stays under 100% up to the largest scale searched.
+  100%. `2.33x` means the bucket's write rate runs out at 2.33 times today's users, and `0.1x`
+  that the servers' CPU is full at a tenth of them. `-` means it stays under 100% up to the
+  largest scale searched.
 - **Unserved demand** is demand that reaches no resource: its target is switched off in
   the scenario (`target excluded`) or matches nothing in the stack (`no match`).
 - **Not assessable** counts the resource dimensions that carry demand but have no
@@ -134,6 +148,217 @@ In the example above the usage file sets every usage figure the cost depends on,
 total matches `stackweight estimate` with the same file. Leave `--usage` out to price what
 the load produces instead.
 
+## Load over time
+
+An average and a peak don't say what a busy hour does. `stackweight load` shows how long each
+action takes, how far each limit goes, and plays a load profile through the stack step by step:
+instances are added, queues fill and drain, credits run out, requests fail and are tried again.
+It says what breaks first, when and why, what would hold, and what that time costs.
+
+### Describe how the application works
+
+Three things are added to the definition file. The steps of a [request](../definitions.md#requests)
+say what an action does and how long it takes. `runtime` says what the code of the stack doesn't:
+how many requests one server works on at once and how many database connections it opens.
+`load_profile` is the shape of the load, in multiples of its average. This is from the fixture
+`packages/core/tests/fixtures/definitions/aws_autoscaled.yaml`, a shop with an Auto Scaling
+group, a queue with a worker, and a database:
+
+```yaml
+actions:
+  view_page:
+    rate: drivers.users * drivers.pages_per_user
+    request:
+      path: [aws_lb.web]
+      at: aws_autoscaling_group.api
+      body: 1KB
+      reply: 30KB
+      steps:
+        - {do: compute, time: 18ms, label: Render the page}
+        - {do: compute, to: aws_db_instance.main, time: 4ms, label: Queries}
+
+runtime:
+  - target: aws_autoscaling_group.api
+    concurrency: 32
+    connections: [{to: aws_db_instance.main, per_instance: 16}]
+
+clients: {timeout: 10s, retries: 1}
+goals: {p95: 500ms, errors: 1%, queue_age: 5m}
+
+load_profile: {kind: day, peak: 2, trough: 0.3, peak_hour: 20}
+```
+
+Scaling policies, instance counts and machine sizes are read from the stack. The more of the
+`time` figures are measured, the closer the result: take CPU time per request from your profiler
+or monitoring, not response time. Every setting is explained under
+[load profile](../definitions.md#load-profile), [how resources work](../definitions.md#how-resources-work)
+and [clients and goals](../definitions.md#clients-and-goals).
+
+### Response times and limits
+
+```sh
+uv run stackweight prices import \
+  packages/core/tests/fixtures/pricing/snapshots/aws_realistic.rows.jsonl \
+  --out shop-prices.jsonl.gz --source "fixture: made-up prices"
+
+uv run stackweight load packages/core/tests/fixtures/stacks/terraform/aws_autoscaled \
+  --prices shop-prices.jsonl.gz \
+  --definitions packages/core/tests/fixtures/definitions/aws_autoscaled.yaml \
+  --scenario shop.yaml
+```
+
+`shop.yaml` says how big the group's machines are, which is the way to try another size too:
+
+```yaml
+name: the shop
+overrides:
+  aws_autoscaling_group.api: {instance_type: m6i.large}
+```
+
+The output starts with the steady state:
+
+```text
+Scenario: the shop
+
+Response time in ms, steady load:
+ACTION        LOAD     PER S  IDLE  MEAN   P50   P95   P99
+place_order   average  2.778  48.0  50.6  41.3   120   175
+send_receipt  average  2.778   331   334   309   629   808
+view_page     average  55.56  22.0  23.5  17.6  64.0  96.7
+place_order   peak     5.556  48.0  61.2  46.9   160   242
+send_receipt  peak     5.556   331   354   324   675   894
+view_page     peak     111.1  22.0  29.7  20.5  87.7   137
+
+Limits (7 of 7, the first to be full on top):
+RESOURCE                   LIMIT                                    AVERAGE   PEAK  HOLDS UNTIL
+aws_instance.worker[0]     requests at once                           23.1%  46.2%        4.35x
+aws_db_instance.main       CPU                                        12.8%  25.6%        7.83x
+aws_autoscaling_group.api  CPU                                        27.1%  54.2%        11.1x
+aws_instance.worker[0]     CPU                                         3.5%   6.9%        28.8x
+aws_autoscaling_group.api  requests at once                            2.3%   5.7%         142x
+aws_autoscaling_group.api  bandwidth                                   0.9%   1.8%         338x
+aws_autoscaling_group.api  connection pool to aws_db_instance.main     0.8%   1.7%         376x
+Holds until: the multiple of the average load at which it is full, with every
+instance its scaling may add.
+```
+
+`IDLE` is the time with nothing else running, `MEAN` and the percentiles include waiting. A
+response time is `no limit` when a limit is over 100%: then there is no steady state, only a growing
+queue. `HOLDS UNTIL` counts the instances that scaling may add, but not the time this takes. That
+is what the profile shows.
+
+### What a spike does
+
+`--profile` replaces the profile of the file for one run. Five times the load, reached in two
+minutes and held for 40:
+
+```sh
+uv run stackweight load packages/core/tests/fixtures/stacks/terraform/aws_autoscaled \
+  --prices shop-prices.jsonl.gz \
+  --definitions packages/core/tests/fixtures/definitions/aws_autoscaled.yaml \
+  --scenario shop.yaml --profile spike:to=5,rise=2m,hold=40m
+```
+
+```text
+Profile: spike, 1.8 h in steps of 4 s, peak 5x the average at 00:32
+Requests: 983,500, 25,824 failed (2.6%)
+Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
+
+Over time (averages of requests, the worst of the rest):
+TIME   PER S  SERVED  FAILED  P95 MS  FULLEST LIMIT                     USE  aws_instance.worker[0] WAIT  aws_autoscaling_group.api INSTANCES
+00:00  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
+00:09  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
+00:17  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
+00:26  152.1     133   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                          5 s                                    2
+00:34  305.6   268.5   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                         46 s                                    6
+00:43  305.6   303.7    0.0%     638  aws_autoscaling_group.api CPU   90.3%                        2 min                                    6
+00:51  305.6   303.7    0.0%     158  aws_db_instance.main CPU        63.9%                        3 min                                    6
+01:00  305.6   303.7    0.0%     158  aws_db_instance.main CPU        63.9%                        5 min                                    6
+01:08  236.7     238    0.0%     158  aws_db_instance.main CPU        63.9%                        5 min                                    6
+01:17  61.14   66.54    0.0%     113  aws_db_instance.main CPU        13.4%                        4 min                                    6
+01:25  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    6
+01:34  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
+01:43  61.11   61.11    0.0%     120  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
+
+What happens:
+  00:31  SLOWS   place_order: 95% of requests take up to 10,000 ms from 00:31 for 12 min, over the goal of 500 ms (1 other action too).
+  00:31  BREAKS  aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
+                 try: aws_autoscaling_group.api: keep at least 5 instances ready before the rise (a scheduled action), 219.00 USD more per month: holds
+  00:32  SLOWS   aws_instance.worker[0]: every worker is taken from 00:32 for 35 min; the work needs 115% of them.
+                 try: aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month: holds
+  00:32  BREAKS  place_order: up to 26% of requests fail from 00:32 for 6 min (1 other action too).
+  01:10  SLOWS   aws_instance.worker[0]: work waits up to 5 min in the queue from 01:10, over the goal of 5 min.
+                 try: aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month: holds
+
+What holds together, 296.74 USD more per month:
+  1. aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month
+  2. aws_autoscaling_group.api: keep at least 5 instances ready before the rise (a scheduled action), 219.00 USD more per month
+
+Cost of this time: 4.96 USD, 2.25 USD more than at the usual load
+Without a profile: 1110.20 USD per month
+  aws_autoscaling_group.api: 3.75 on average
+
+Assumed (change them in the definitions):
+  ...
+
+Not known, so not part of the simulation:
+  service.mail service_call_per_s: no benchmark for outside_service on service_call_per_s
+```
+
+How to read it:
+
+- Six servers can carry five times the load, so the steady limits look fine. The spike still
+  breaks the group, because the metric that adds servers is read every five minutes and a new one
+  needs two more. In between a quarter of the requests fail.
+- `BREAKS` is refused or failed work, `SLOWS` a missed goal or a growing queue, `COSTS` a charge
+  such as extra CPU credits, and `RISK` something close to a limit.
+- Every `try` was played through the whole profile again. `holds` means the problem is gone. When
+  something else breaks instead, the line says what.
+- `What holds together` is the shortest list found with which nothing breaks.
+- The cost is that of the simulated time: the instances that ran, the requests that were served.
+  A fix is priced for a month, since servers kept ready before a rise are paid every day.
+- `Assumed` lists what the stack and the definition don't say. `--assumptions` lists every
+  figure with its source.
+- `Not known` lists what has no known capacity. It is left out, never taken as unlimited without
+  saying so.
+
+Other profiles are `day:peak=3`, `week`, `ramp:to=4,rise=1h` and `launch:to=10,half_life=2h`. All
+settings are in the [definition reference](../definitions.md#load-profile), and events such as a
+failover or an emptied cache too.
+
+### Replay a real day
+
+`--csv` takes the requests per minute from your monitoring, a time and a figure on each line:
+
+```text
+time,requests
+2026-12-01T00:00:00Z,1500
+2026-12-01T01:00:00Z,1700
+2026-12-01T02:00:00Z,1900
+```
+
+```sh
+uv run stackweight load packages/core/tests/fixtures/stacks/terraform/aws_autoscaled \
+  --prices shop-prices.jsonl.gz \
+  --definitions packages/core/tests/fixtures/definitions/aws_autoscaled.yaml \
+  --scenario shop.yaml --csv requests.csv
+```
+
+The figures count all requests from outside. They are shared among the actions as the drivers
+share them.
+
+### In a pipeline
+
+`--check` ends with exit code 3 when something breaks, so a pipeline can stop a change that
+would not survive the profile. `--format json` writes `latency`, `limits` and `timeline`; the
+fields are listed under [the result](../reference/load-model.md#the-result).
+
+`stackweight evaluate --profile ...` adds the simulation to a normal evaluation. A profile can also
+be part of a scenario, as `load_inputs.load_profile`.
+
+How it works is in [the load model](../reference/load-model.md), and how close it comes to a
+request simulator and to a real system on the [accuracy page](../reference/accuracy.md#load).
+
 ## Scenarios
 
 A scenario file changes the stack or the load for one run, without editing the
@@ -156,11 +381,11 @@ uv run stackweight evaluate packages/core/tests/fixtures/stacks/terraform/aws_da
 ```text
 Scenario: double the users
 ...
-Bottlenecks (3 of 8, by peak use):
-RANK  RESOURCE             DIMENSION         PEAK USE  SATURATION SCALE
-   1  aws_s3_bucket.media  object_put_per_s     85.7%             1.17x
-   2  aws_instance.api[0]  network_bps          82.6%             1.21x
-   3  aws_instance.api[1]  network_bps          82.6%             1.21x
+Bottlenecks (3 of 11, by peak use):
+RANK  RESOURCE             DIMENSION     PEAK USE  SATURATION SCALE
+   1  aws_instance.api[0]  cpu_ms_per_s   2000.0%             0.05x
+   2  aws_instance.api[1]  cpu_ms_per_s   2000.0%             0.05x
+   3  aws_instance.api[2]  cpu_ms_per_s   2000.0%             0.05x
 ```
 
 Other changes a scenario can make:

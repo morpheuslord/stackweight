@@ -12,9 +12,11 @@ An action can also spell out its [request](#requests) step by step (work on the 
 pulled, calls to other services, the reply), and Stackweight then derives the operations and
 relations itself.
 
-Three optional parts complete it: [**services**](#services) the app uses outside the scanned
-stack, a **time profile** (how the day's load spreads over the hours) and **usage** figures
-for costs the load cannot measure, such as bytes stored.
+Optional parts complete it: [**services**](#services) the app uses outside the scanned
+stack, a **time profile** (how the day's load spreads over the hours), **usage** figures for
+costs the load cannot measure, such as bytes stored, and four that a simulation over time uses:
+the [**load profile**](#load-profile), the [**runtime**](#how-resources-work) (requests at once,
+scaling, connection pools), and the [**clients** and **goals**](#clients-and-goals).
 
 The load engine multiplies the action rates out, walks each operation along its relations,
 and compares the demand on each resource with the capacity in the benchmark library. Every
@@ -108,6 +110,8 @@ nesting and evaluation cost.
 | `memory_mb` | count (MB held per event) | `memory_mb`, as concurrency |
 | `db_connection` | count | `connections`, as concurrency |
 | `bytes_stored` | size | `storage_bytes`, as growth per month |
+| `disk_io` | count (reads and writes of a machine's or database's volume) | `disk_io_per_s` |
+| `disk_bytes` | size (bytes it reads and writes) | `disk_bytes_per_s` |
 | `custom:<name>` | count | `custom:<name>_per_s` |
 
 Sizes are written as `2KiB`, `500KB` or a plain number of bytes; `KB`, `MB` and `GB` are
@@ -283,6 +287,8 @@ and these settings:
   two counts towards the time.
 - `via`: a gateway its traffic goes through. A NAT gateway is found from the subnet's route
   table when the step leaves the cloud, so this is rarely needed.
+- `on_miss: true`: the step only runs when a cache misses, so `share` is the usual miss ratio.
+  A [simulation](#load-profile) with an empty cache runs it for every request.
 - `label`: the name shown.
 
 From the steps Stackweight works out:
@@ -359,6 +365,114 @@ set it at or above the profile's highest hour.
 time_profile: [0.60, 0.35, 0.22, 0.15, 0.12, 0.15, 0.30, 0.55, 0.86, 1.05, 1.10, 1.15,
                1.25, 1.25, 1.10, 1.05, 1.10, 1.25, 1.50, 1.85, 2.10, 2.15, 1.70, 1.10]
 ```
+
+## Load profile
+
+`load_profile` says how the load changes over time. With one, an evaluation also plays the load
+through the stack step by step: instances are added and removed, queues fill and drain, credits
+run out, requests fail and come back. The result says what breaks first, when, why, what would
+hold and what the time costs. A scenario can set its own under `load_inputs`, and
+`stackweight load --profile` one for a single run. How it works is in
+[the load model](reference/load-model.md).
+
+Every level is a multiple of the average load that the drivers give.
+
+| `kind` | Shape | Settings |
+|---|---|---|
+| `steady` | The same all the time | `duration` |
+| `day` | A smooth day that repeats and averages 1 | `peak` (the peak factor, else 2), `trough` (0.3), `peak_hour` (20), or `hours`: 24 multipliers averaging 1. Without any of them the `time_profile` is used when there is one |
+| `week` | Seven of those days | The same, and `days`: seven multipliers, Monday first, averaging 1 |
+| `spike` | Up, stays, comes back | `to`, `begin` (1), `at` (30m), `rise` (1m), `hold` (30m), `fall` (5m) |
+| `ramp` | From one level to another | `to`, `begin`, `at`, `rise` |
+| `launch` | A jump that fades | `to`, `begin`, `at`, `rise`, `half_life` (2h) |
+| `points` | Your own figures, joined by straight lines | `points`: `[time, figure]` pairs; `unit`: `multiplier`, `requests_per_second` or `requests_per_minute` (these replace the drivers' average) |
+
+Further settings:
+
+- `duration` and `step`: how long to simulate, up to 31 days, and the length of a step. Both are
+  chosen to fit when left out: 60 seconds for a day, a few seconds for a spike.
+- `on_day: true`: multiply a spike, ramp or launch with the day's curve; `at` then counts from
+  midnight.
+- `repeats`: whether it starts again when it ends. Days and weeks do. It decides the state it
+  starts from and whether the cost is given per month.
+- `per_action`: a shape of its own for an action, such as a job that runs at night.
+- `cold_cache: {at: 1h, warms_in: 15m}`: a cache that is emptied. Relations with a `miss_ratio`
+  and steps with `on_miss` then go to the database every time until it is warm again.
+- `events`: things that go wrong. `capacity` is the share that is left, `slower` how many times
+  longer it takes to answer.
+
+```yaml
+load_profile:
+  kind: spike
+  to: 5
+  rise: 2m
+  hold: 40m
+  per_action:
+    nightly_report: {kind: points, points: [[0, 0], [1h, 0], [61m, 10], [2h, 10]]}
+  events:
+    - {target: aws_db_instance.main, at: 40m, lasts: 5m, slower: 4, label: Slow failover}
+    - {target: aws_autoscaling_group.api, at: 50m, capacity: 0.5, label: One zone lost}
+```
+
+Durations are written as `90s`, `10m`, `36h` or a plain number of seconds.
+
+## How resources work
+
+`runtime` says what the stack's code does not: how a group of resources does its work. Sizes,
+scaling policies, burst credits and volumes are read from the code, so most entries only need a
+line or two. A later entry wins over an earlier one for the same resource.
+
+```yaml
+runtime:
+  - target: aws_autoscaling_group.api
+    concurrency: 32            # 8 workers with 4 threads each
+    ready_after: 90s
+    connections: [{to: aws_db_instance.main, per_instance: 16}]
+  - target: kubernetes_deployment.web
+    scaling: {min: 3, max: 30, metric: cpu, target: 70}
+    hosts: {per_host: 8, count: 3, max: 10, group: aws_eks_node_group.main}
+  - target: aws_db_instance.main
+    lock: {share: 5%, held: 4ms}
+```
+
+| Setting | Meaning |
+|---|---|
+| `target` | The resources, written like a relation's target |
+| `concurrency` | Requests one instance works on at once: worker processes times threads. No limit when left out |
+| `instances`, `vcpus`, `memory` | The number and size of the instances, when the code does not say or the size is not known. `vcpus: 0.5` is half a CPU |
+| `variability` | Spread of the CPU work: the standard deviation over the average. 1 by default, 0 when every request costs the same |
+| `order` | `shared` (the default for CPU work) or `in_order`, for a program that does one thing at a time |
+| `scaling` | `min`, `max`, `metric` (`cpu`, `memory`, `requests`, `concurrency`, `queue`), `target`, or `steps` with `above` and `add` or `add_percent` and a `scale_in` with `under` and `remove`; and the timing: `period`, `delay`, `points_out`, `points_in`, `cooldown_out`, `cooldown_in`, `warm_up`. What you leave out comes from the code, then from the platform's defaults |
+| `ready_after` | Time from the launch of an instance to its first request |
+| `cold_start` | Wait of the first request of a new function environment |
+| `hosts` | The machines its containers run on: `per_host`, `count`, `max`, `ready_after`, and `group`, the node group whose cost follows |
+| `connections` | Its connection pools: `to` and `per_instance` |
+| `queue_limit` | Requests that may wait at one instance before new ones are refused |
+| `lock` | The busiest row of a database: the `share` of the writes that lock it and how long each `held` it. Nothing in the code shows this, so it is your assumption |
+| `hot_key` | Share of a table's traffic that goes to its busiest partition key |
+| `reuse_connections` | `false` when every call to another service opens a new connection, which uses up the ports of a NAT gateway or an App Service plan |
+| `unlimited_credits` | Whether a burstable size goes on for a charge without credits |
+
+The database's CPU is only a limit when the definition says what a query costs. Add a step such
+as `{do: compute, to: aws_db_instance.main, time: 4ms}` with the average CPU time of the
+request's queries (`pg_stat_statements` shows it).
+
+## Clients and goals
+
+```yaml
+clients: {timeout: 10s, retries: 2}
+goals: {p95: 400ms, errors: 1%, queue_age: 5m}
+```
+
+| Setting | Meaning |
+|---|---|
+| `clients.timeout` | How long callers wait before they give up; 60 seconds when left out |
+| `clients.retries` | How often they try again after a failure; 0 when left out |
+| `clients.abandoned_work` | `true` when the application goes on working for callers that have gone |
+| `clients.arrivals`, `clients.waits` | Spread of the gaps between requests (1) and of the waits for other services (0.5) |
+| `goals.p95` | The response time 95% of the requests of every action stay within |
+| `goals.errors` | The largest share of requests that may fail; 1% when left out |
+| `goals.queue_age` | The longest a message may wait; 15 minutes when left out |
 
 ## Where the users are
 
@@ -453,3 +567,8 @@ reaches 100 percent.
 Projects can add their own measured capacities by importing pgbench, sysbench, k6 or JMeter
 output on the benchmarks screen; a project entry wins over a library entry for the same
 resource.
+
+The evaluation also lists every limit it knows (`limits`), which adds disk, connection pools,
+ports, requests at once and account quotas, and says at what multiple of the average load each
+is full with the instances its scaling may add. It gives each action's response time at average
+and peak load too. See [the load model](reference/load-model.md).

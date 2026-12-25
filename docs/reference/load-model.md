@@ -1,0 +1,323 @@
+# The load model
+
+This page says how Stackweight works out response times, limits and what a load over time does
+to a stack: every formula, every figure it assumes, and the shape of the result. To use it,
+start with [Evaluate load over time](../getting-started/load.md#load-over-time). How close it
+comes to a request simulator and to a real system is on the [accuracy page](accuracy.md#load).
+
+## From a stack to queues
+
+The router says how much of each operation every action puts on every resource. The model
+reduces that to three things:
+
+- a **pool** per group of equal instances (an Auto Scaling group, the members of a counted
+  resource, a database, a table);
+- a **limit** per thing a pool can run out of: CPU, memory, bandwidth, disk operations and
+  throughput, connections, requests a second, provisioned units, ports, a quota of the account;
+- per action, the **parts** its response time is made of.
+
+A limit behaves in one of three ways:
+
+| Kind | Examples | When it is full |
+|---|---|---|
+| Work that takes turns | CPU, disk, bandwidth, a connection pool, a locked row | It waits; the queue grows |
+| A rate per second | API Gateway, KMS, S3 prefixes, DynamoDB units | The rest is refused |
+| Something held while a request runs | Memory, database connections, NAT ports | The rest is refused |
+
+Capacities come, in this order, from the definition's `runtime`, the
+[benchmark library](../benchmarks/SOURCES.md), the published size of the machine type, and the
+documented quotas listed [below](#every-figure-used). A limit whose capacity is not known is
+never guessed. It is listed under `gaps` with the reason.
+
+## Waiting for one resource
+
+With arrivals at random moments, requests wait long before a server is full. For `c` servers
+(the CPUs of a machine) at utilisation `p`:
+
+```text
+chance of waiting   C = Erlang's C formula for c servers at p
+average wait        W = C * S / (c * (1 - p)) * (Ca² + Cs²) / 2
+```
+
+`S` is the time one piece of work takes, `Ca` the spread (standard deviation over average) of
+the gaps between arrivals and `Cs` that of the work. With `Ca = Cs = 1` this is the M/M/c queue;
+the last factor is Allen and Cunneen's approximation, exact for one server with random
+arrivals. `Ca` is `clients.arrivals`, `Cs` is `variability`, both 1 unless you say otherwise.
+
+CPU time is shared: the operating system gives every running request a turn. A request is then
+slowed in proportion to its own work, and the average is that of M/M/c whatever the spread. Its
+variance is `(2 + C) / (2 - C)` times that of work done in order. `order: in_order` changes a
+group to first come, first served, which fits a program with one event loop.
+
+## Requests at once
+
+`concurrency` limits the requests one instance works on at once. A request holds its place
+while it uses the CPU and while it waits for other services, so the limit depends on both.
+Inside, that is a closed queueing network (CPU, busy databases behind it, and plain waiting),
+solved with Buzen's convolution, which gives the rate at which `k` requests inside finish for
+every `k`. The queue outside is a birth and death process with those rates. When a database
+behind the pool is busy, its queue is part of the same network, because it can never hold more
+requests than the pool lets through.
+
+A connection pool (`connections`) works the same way in one step: a request holds a connection
+for the query and for the queueing inside the database.
+Behind a limit on requests at once, the pool's queue
+is part of the same network: it is never longer than the requests the instance has let in. When
+several instances fill one database, each gets its share of what the database can do.
+
+## Response times
+
+An action's response time is the sum of its parts: the way to the handler, the wait for a place,
+CPU work, each call with its wait, and the queueing at each busy limit. Steps with `alongside`
+take the slowest of the group. A part with a `share` counts for that part of the requests.
+
+Percentiles do not add up, so the whole distribution is combined: each part has a known Laplace
+transform, their product is inverted numerically (Abate and Whitt's Euler method), and the
+median, 95th and 99th percentile are read from the result. In a simulation, where this would be
+done at every step, a gamma distribution with the same average and variance is used instead.
+
+`LoadResult.latency` holds these figures at average and at peak load. A limit over 100% has no
+steady state: the times are `null` and `limited_by` names the limit.
+
+## Load over time
+
+A [profile](../definitions.md#load-profile) is a series of multipliers of the average load, one
+per step. Each step:
+
+1. The load is the profile's figure times each action's average rate, plus the retries of
+   requests that failed in the step before.
+2. Instances that finished starting join. Quotas and credits are refilled and spent.
+3. Work passes the pools in order, callers before what they call. What a full limit holds back
+   does not reach what is behind it.
+4. Each queue moves towards the steady state of the current load, by solving
+   `L' = L + step * (arriving - full_rate * use(L'))`, where `use(L)` is the inverse of the
+   steady-state length. That is the pointwise stationary fluid flow approximation (Wang, Tipper
+   and Banerjee, 1996): under capacity it is the formula above, over capacity the queue grows by
+   exactly what is not served.
+5. Autoscalers read their metrics and decide.
+
+Profiles that repeat are run through once before anything is recorded, so a day starts in the
+state a day ends in. Others start after hours at their opening level.
+
+### Retries, timeouts and what a full queue does
+
+A request that is refused, or takes longer than `clients.timeout`, fails. Each failure is tried
+again up to `clients.retries` times: with a share `f` failing, one request makes
+`1 + f + f² + ...` attempts, which is how a small overload becomes a large one. The error rate in
+the result counts requests that failed after every attempt.
+
+A queue holds as many requests as can still be answered in time and refuses the rest
+(`queue_limit` sets a smaller limit). Many programs do worse: they go on working for callers that
+have gone. Set `clients.abandoned_work: true` if yours does. Then the queue grows, every answer
+comes too late, and the overload lasts long after the load is back to normal.
+
+### Autoscaling
+
+A rule reads the average metric once per period, sees it `delay` seconds later, and acts after
+`points_out` readings over the target. New instances serve `ready_after` seconds after their
+launch and are paid for from the launch. For target tracking the wanted count is
+`instances * metric / target`, rounded up. A CPU cannot be more than 100% busy, so with a target of 50% one
+decision at most doubles a group, however large the load is. That is why spikes outrun it.
+
+| Platform | Read from the code | Behaviour |
+|---|---|---|
+| Auto Scaling group | Target tracking, step and simple policies with their alarms, warm-up, detailed monitoring | 5 minute metrics unless detailed monitoring is on; instances warming up are left out of the average |
+| ECS service | Application Auto Scaling target and policy | 1 minute metrics, 3 readings out, 15 in, cooldowns |
+| Kubernetes workloads | HorizontalPodAutoscaler | Every 15 s, 10% tolerance, at most double or 4 pods more per 15 s, 5 minutes before removing; CPU compared with the request |
+| Machines behind containers | `runtime.hosts` | A pod or task with no room waits for a new machine |
+| Managed instance group | Autoscaler | CPU target, initialization period, 10 minutes before removing |
+| Scale set, App Service plan | Autoscale setting | Rules on a time window, cooldown |
+| Lambda | Reserved concurrency | 1,000 more environments per 10 s; 1,000 at once per account; pollers of a queue grow by 300 a minute |
+| Cloud Run, Azure Functions | Most and fewest instances, concurrency | Follows the requests in progress; idle instances stay for a while |
+| Aurora Serverless | Least and most ACUs | Capacity takes about 2.5 minutes to double |
+| DynamoDB | Provisioned, with or without auto scaling, or on-demand | 5 minutes of unused capacity saved; auto scaling after 2 minutes; on-demand serves twice its last peak at once |
+
+When instances join a group that has a backlog, new requests are shared by all of them, but
+requests that already wait stay where they are, as behind a load balancer. Work from a queue is
+taken by whoever is free.
+
+Not modelled: scheduled actions, predictive scaling, spot interruptions, and Karpenter or
+cluster autoscaler choices between machine types.
+
+### Credits
+
+A limit with burst credits runs at its burst rate while there are some, spends what it uses
+above the baseline and saves what it leaves below it: CPU credits of T and B sizes, gp2, st1 and
+sc1 volumes, EFS, the EBS and network burst of smaller instances, API Gateway's token bucket and
+DynamoDB's saved capacity. Without credits it drops to the baseline, or goes on for a charge
+where the size is in unlimited mode; that charge is in the cost.
+
+A resource starts with full credits if the load before the profile leaves some over, and with
+none if not. That load is the average of a profile that repeats and the opening level of one that
+does not.
+
+### Caches and events
+
+`cold_cache` empties the caches: every relation's `miss_ratio` and every step with `on_miss`
+rises to 100% and falls back exponentially, with 95% of the hits back after `warms_in`. `events`
+take a share of a resource's capacity away or make it slower for a while.
+
+## What breaks first, and what would hold
+
+Every stretch in which a limit refuses work or stays over capacity is a finding, and so is a
+missed goal, spent credits, a queue older than `goals.queue_age`, a group at its maximum, and
+connection pools that can together open more connections than the database accepts. A finding
+names an earlier one as its cause when the two overlap and touch the same actions.
+
+A fix is never only computed. The change is made in the model and the whole profile is played
+again; `holds` says whether the problem is gone, and `then` what breaks instead. `survival` is
+the shortest list found that way with which nothing breaks. Fixes tried are: more instances, a
+higher maximum, more instances before the rise, a bigger size, and a higher quota or pool.
+
+## Cost over the same time
+
+The estimate is made again with the averages of the simulation: average instances and table
+capacity, ACU hours, credits bought, and usage at the load that was served, retries included. So
+the prices, tiers and allowances are those of the [estimate](pricing-model.md). For a profile
+that repeats, `usd_per_month` is that figure. Hours share it: what is paid per instance follows
+the instances of that hour, what is paid per use follows its load, the rest is the same every
+hour. For a profile that does not repeat, `extra_usd` is what it costs beyond the same time at
+the usual load. A part without a price is left out and the note says so.
+
+The cost of a fix is that of the instances it adds, at the average of a repeating profile or, for
+a one-off event, if they stay all month. It is `null` when it is not known.
+
+## The result
+
+`Evaluation.load` has two lists that are always there:
+
+`latency`, one entry per action and load:
+
+| Field | Meaning |
+|---|---|
+| `action`, `load` | The action; `average` or `peak` |
+| `per_s` | Events per second at that load |
+| `idle_ms` | Average with nothing else running |
+| `mean_ms`, `p50_ms`, `p95_ms`, `p99_ms` | Response time; `null` when a limit is over 100% |
+| `parts` | `name`, `work_ms`, `queue_ms`, `share`, in order; they add up to the average |
+| `limited_by` | The limits over 100% |
+| `complete` | `false` when the definition does not say how long the action waits for others |
+
+`limits`, the first to be full on top:
+
+| Field | Meaning |
+|---|---|
+| `address`, `limit`, `label` | Where, the name of the limit, the same in words |
+| `use_average`, `use_peak` | Share used; 1 is full. With credits, of what lasts for ever |
+| `holds_until` | Multiple of the average load at which it is full with every instance scaling may add; `null` beyond 1,000 |
+| `capacity`, `unit`, `source` | What it takes now and where the figure comes from |
+| `account_wide` | It belongs to the account, not to this resource |
+
+`Evaluation.timeline` is there when the scenario (`load_inputs.load_profile`) or the definitions
+(`load_profile`) have a profile, else `null`. All times are seconds from its start, all series
+have one figure per entry of `times_s` and at most 288 entries. When steps are joined, rates are
+averaged and everything else keeps its worst step.
+
+| Field | Shape |
+|---|---|
+| `profile` | `kind`, `duration_s`, `step_s`, `repeats`, `mean`, `peak`, `peak_at_s` |
+| `summary` | `requests`, `failed`, `error_rate`, `worst_p95_ms`, `worst_action`, `first_problem` (a sentence or `null`), `holds` |
+| `events[]` | `label`, `at_s`, `lasts_s`, `addresses`, `capacity`, `slower`: bands to draw on a chart |
+| `times_s` | Start of each point |
+| `actions[]` | `action`, `external`, and series `offered_per_s`, `attempts_per_s`, `served_per_s`, `error_rate`, `mean_ms`, `p50_ms`, `p95_ms`, `p99_ms` |
+| `limits[]` | `address`, `limit`, `label`, and series `use`, `lost`, and where they apply `credits` (share left) and `capacity`; the fullest first, those under 5% left out |
+| `pools[]` | `address`, `scales_by`, series `serving`, `paid`, and where they apply `hosts`, `in_use`, `waiting`, `oldest_s`, `cold_share`; `changes[]` as `[time, before, after, metric]` |
+| `findings[]` | `kind`, `severity` (`breaks`, `slows`, `costs`, `risk`), `at_s`, `lasts_s`, `address`, `limit`, `label`, `message`, `worst`, `unit`, `actions`, `caused_by` (index in this list), `fixes[]` |
+| `fixes[]` | `do` (a sentence), `setting`, `value`, `instance_class`, `holds`, `then`, `usd_per_month` |
+| `survival` | `steps[]` (as `fixes`), `holds`, `usd_per_month`; `null` when nothing breaks |
+| `cost` | `starts_s` and `usd` per hour, `total_usd`, `usd_per_month`, `steady_usd_per_month`, `extra_usd`, `average_instances` by address, `note` |
+| `assumptions[]` | `id`, `what`, `value`, `unit`, `basis`, `note`, `url`, `read` |
+| `gaps[]` | `[address, limit, reason]` for what could not be assessed |
+
+The kinds of finding are `overloaded`, `throttled`, `full`, `credits_gone`, `surplus_credits`,
+`at_most_instances`, `slow`, `errors`, `queue_age`, `too_many_connections` and `sharp_rise`.
+
+Amounts of money are strings, as in the estimate. `stackweight load --format json` writes
+`latency`, `limits` and `timeline`; `stackweight evaluate --format json` writes everything.
+
+## Every figure used
+
+`documented` figures are written on the page linked. `derived` figures follow from one, as
+noted. `assumed` figures are ours; `runtime` and `clients` in the definitions replace them. The
+result lists the ones it used under `assumptions`.
+
+<!-- facts: begin -->
+| Fact | What it is | Value | Basis |
+|---|---|---|---|
+| `alb.growth_s` | Time an application load balancer takes to double what it carries | 300 s | [documented](https://aws.amazon.com/blogs/networking-and-content-delivery/using-load-balancer-capacity-unit-reservation-to-prepare-for-sharp-increases-in-traffic/), read 2026-12-25 |
+| `alb.lcu_connections` | New connections in one LCU | 25 new connections/s | [documented](https://aws.amazon.com/elasticloadbalancing/pricing/), read 2026-12-25 |
+| `apigateway.burst` | Size of the throttle's token bucket | 5000 requests | [documented](https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html), read 2026-12-25 |
+| `app.arrival_cv` | Spread of the gaps between requests | 1 ratio | assumed. many independent clients give random (Poisson) arrivals |
+| `app.service_cv` | Spread of CPU time and query time around their average | 1 ratio | assumed. exponential times are the usual starting point; measure yours and set variability |
+| `app.wait_cv` | Spread of the waits a definition gives (standard deviation over mean) | 0.5 ratio | assumed. answers from a network service vary; 0 would make every percentile the average |
+| `appservice.snat_ports` | Outbound ports an App Service instance starts with, per destination | 128 ports | [documented](https://learn.microsoft.com/en-us/azure/app-service/troubleshoot-intermittent-outbound-connection-errors), read 2026-12-25 |
+| `appservice.snat_reclaim_s` | Time before the port of a closed connection can be used again | 240 s | [documented](https://learn.microsoft.com/en-us/azure/app-service/troubleshoot-intermittent-outbound-connection-errors), read 2026-12-25 |
+| `asg.default_cooldown_s` | Warm-up of a new instance when the group sets none (its default cooldown) | 300 s | [documented](https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scaling-cooldowns.html), read 2026-12-25 |
+| `asg.detailed_metric_period_s` | How often EC2 publishes CPU use with detailed monitoring | 60 s | [documented](https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html), read 2026-12-25 |
+| `asg.metric_period_s` | How often EC2 publishes CPU use without detailed monitoring | 300 s | [documented](https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html), read 2026-12-25 |
+| `aurora.doubling_s` | Time capacity takes to double under load | 147 s | [derived](https://aws.amazon.com/blogs/database/aurora-serverless-faster-performance-enhanced-scaling-and-still-scales-down-to-zero/), read 2026-12-25. AWS measured 22 minutes from 0.5 to 256 ACUs, which is nine doublings |
+| `aurora.step_acu` | Smallest change of capacity | 0.5 ACU | [documented](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html), read 2026-12-25 |
+| `aurora.vcpu_per_acu` | CPU that comes with one ACU (about 2 GiB of memory) | 0.25 vCPU | [assumed](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html), read 2026-12-25. AWS says only 'corresponding CPU'; memory-optimised classes have 8 GiB per vCPU |
+| `aws.alarm_points_in` | Periods under the target before capacity is removed | 15 periods | [documented](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html), read 2026-12-25. stated for DynamoDB; EC2 and ECS document only that they scale in more gradually |
+| `aws.alarm_points_out` | Periods above the target before target tracking adds capacity | 3 periods | [derived](https://aws.amazon.com/about-aws/whats-new/2026/06/amazon-ecs-faster-autoscaling/), read 2026-12-25. AWS measured 363 s from a load step to the scale-out at one-minute metrics and 86 s at 20-second metrics; three periods plus the time to publish them fits both |
+| `aws.metric_delay_s` | Time before a one-minute metric can be read | 120 s | [derived](https://aws.amazon.com/about-aws/whats-new/2026/06/amazon-ecs-faster-autoscaling/), read 2026-12-25. 363 s less three one-minute periods and the minute in progress |
+| `aws.scale_in_ratio` | How far under the target the metric must be before capacity is removed | 0.9 x target | [assumed](https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html), read 2026-12-25. AWS says it waits until removing capacity would not cause swings, without a figure |
+| `azure.autoscale_run_s` | How often autoscale rules run (30 to 60 seconds, by resource type) | 60 s | [documented](https://learn.microsoft.com/en-us/azure/azure-monitor/autoscale/autoscale-understanding-settings), read 2026-12-25 |
+| `azure.autoscale_window_s` | Shortest window a rule can average over | 300 s | [documented](https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/autoscalesettings), read 2026-12-25 |
+| `azure.cooldown_s` | Wait after a scale action when a rule gives none | 300 s | [assumed](https://learn.microsoft.com/en-us/azure/azure-monitor/autoscale/autoscale-understanding-settings), read 2026-12-25. the page's example uses five minutes |
+| `azure.vm_ready_s` | Time a new scale set instance takes to serve | 180 s | assumed. not published; set ready_after for your image |
+| `client.timeout_s` | How long a client waits when clients.timeout is unset | 60 s | [assumed](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html), read 2026-12-25. the idle timeout of an application load balancer |
+| `cluster_autoscaler.scan_s` | How often it looks for pods without a node | 10 s | [documented](https://docs.aws.amazon.com/eks/latest/best-practices/cas.html), read 2026-12-25 |
+| `cluster_autoscaler.unneeded_s` | How long a node must be unneeded before it is removed | 600 s | [documented](https://learn.microsoft.com/en-us/azure/aks/cluster-autoscaler), read 2026-12-25 |
+| `dynamodb.burst_s` | Unused provisioned capacity kept for bursts | 300 s | [documented](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html), read 2026-12-25 |
+| `dynamodb.on_demand_growth` | How far over its last peak an on-demand table can go at once | 2 x previous peak | [documented](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html), read 2026-12-25 |
+| `dynamodb.on_demand_reads` | First throughput of an on-demand table | 12000 reads/s | [documented](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html), read 2026-12-25 |
+| `dynamodb.on_demand_window_s` | Time before a new peak counts as the previous one | 1800 s | [documented](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html), read 2026-12-25 |
+| `dynamodb.on_demand_writes` | First throughput of an on-demand table | 4000 writes/s | [documented](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html), read 2026-12-25 |
+| `dynamodb.partition_reads` | Most reads one partition serves | 3000 units/s | [documented](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html), read 2026-12-25 |
+| `dynamodb.partition_writes` | Most writes one partition serves | 1000 units/s | [documented](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html), read 2026-12-25 |
+| `dynamodb.scale_apply_s` | Time a capacity change takes to apply | 180 s | [derived](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html), read 2026-12-25. the page says several minutes |
+| `dynamodb.scale_out_periods` | Minutes above the target before provisioned capacity is raised | 2 minutes | [documented](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html), read 2026-12-25 |
+| `dynamodb.table_quota` | Default quota per table, reads or writes | 40000 units/s | [documented](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/ServiceQuotas.html), read 2026-12-25 |
+| `ebs.instance_burst_s` | How long a smaller instance sustains its maximum disk bandwidth, once a day | 1800 s | [documented](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ebs-optimized.html), read 2026-12-25 |
+| `ec2.instance_ready_s` | Time a new instance takes to serve requests | 120 s | [derived](https://docs.aws.amazon.com/eks/latest/best-practices/cas.html), read 2026-12-25. the page's own example of a node launch; set ready_after for your image |
+| `ec2.network_burst_s` | How long an instance keeps its burst bandwidth | 300 s | [derived](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-network-bandwidth.html), read 2026-12-25. the page says 5 to 60 minutes depending on the size; the shortest is used |
+| `ecs.cooldown_s` | Default cooldown of an ECS service's policies | 300 s | [documented](https://docs.aws.amazon.com/autoscaling/application/userguide/target-tracking-scaling-policy-overview.html), read 2026-12-25 |
+| `ecs.task_ready_s` | Time a new ECS task takes to run | 23 s | [derived](https://aws.amazon.com/about-aws/whats-new/2026/06/amazon-ecs-faster-autoscaling/), read 2026-12-25. 386 s in all less 363 s to trigger, in the test AWS published; a large image or a slow health check takes longer |
+| `efs.baseline_mib_per_tib` | Bursting mode's baseline (at least 1 MiB/s) | 50 MiB/s per TiB | [documented](https://docs.aws.amazon.com/efs/latest/ug/performance.html), read 2026-12-25 |
+| `efs.burst_mib_per_tib` | Bursting mode's burst (at least 100 MiB/s) | 100 MiB/s per TiB | [documented](https://docs.aws.amazon.com/efs/latest/ug/performance.html), read 2026-12-25 |
+| `efs.credits_tib` | Most burst credits of a file system under 1 TiB | 2.1 TiB | [documented](https://docs.aws.amazon.com/efs/latest/ug/performance.html), read 2026-12-25 |
+| `functions.http_instances_per_s` | How fast Azure Functions adds instances for HTTP triggers | 1 instances/s | [documented](https://learn.microsoft.com/en-us/azure/azure-functions/event-driven-scaling), read 2026-12-25 |
+| `gp2.burst_iops` | What a gp2 volume under 1 TiB bursts to | 3000 IOPS | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html), read 2026-12-25 |
+| `gp2.credits` | Most credits a gp2 volume holds | 5.4e+06 I/O credits | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html), read 2026-12-25 |
+| `gp2.iops_per_gib` | Baseline of a gp2 volume (at least 100) | 3 IOPS/GiB | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html), read 2026-12-25 |
+| `gp3.iops` | Included with a gp3 volume; it never bursts | 3000 IOPS | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html), read 2026-12-25 |
+| `gp3.throughput_mib` | Included with a gp3 volume | 125 MiB/s | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html), read 2026-12-25 |
+| `hpa.metric_delay_s` | Age of the CPU figure it reads | 30 s | assumed. metrics are averaged over a short window before they are served |
+| `hpa.period_s` | How often a HorizontalPodAutoscaler looks at its metric | 15 s | [documented](https://v1-33.docs.kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/), read 2026-12-25 |
+| `hpa.scale_down_window_s` | It scales down to the highest count of this window | 300 s | [documented](https://v1-33.docs.kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/), read 2026-12-25 |
+| `hpa.scale_up_percent` | Or the share of the running pods, whichever is more | 100 % | [documented](https://v1-33.docs.kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/), read 2026-12-25 |
+| `hpa.scale_up_pods` | Pods it may add every 15 seconds | 4 pods | [documented](https://v1-33.docs.kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/), read 2026-12-25 |
+| `hpa.tolerance` | Difference from the target it ignores | 0.1 share | [documented](https://v1-33.docs.kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/), read 2026-12-25 |
+| `lambda.account_concurrency` | Function runs at once in an account and region, by default | 1000 requests at once | [documented](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html), read 2026-12-25 |
+| `lambda.cold_share` | Requests that start a new environment while the load is steady | 0.005 share | [assumed](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html), read 2026-12-25. the page says cold starts are typically under 1% of invocations; half of that is assumed |
+| `lambda.cold_start_ms` | Time a new environment takes to start | 500 ms | [assumed](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html), read 2026-12-25. the page gives a range, under 100 ms to over 1 second; set cold_start for your runtime and package size |
+| `lambda.rps_per_concurrency` | Requests a second allowed per unit of concurrency | 10 requests/s per unit | [documented](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html), read 2026-12-25 |
+| `lambda.scale_per_10s` | How fast one function can add environments | 1000 environments per 10 s | [documented](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html), read 2026-12-25 |
+| `lambda.sqs_add_per_min` | How fast a queue's readers grow | 300 runs per minute | [documented](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html), read 2026-12-25 |
+| `lambda.sqs_max` | Most runs at once for one queue | 1250 runs at once | [documented](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html), read 2026-12-25 |
+| `lambda.sqs_start` | Runs at once when a queue starts to be read | 5 runs at once | [documented](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html), read 2026-12-25 |
+| `mig.initialization_s` | Time a new instance is left out of the autoscaler's sums | 60 s | [documented](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25 |
+| `mig.instance_ready_s` | Time a new instance takes to serve requests | 60 s | [assumed](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25. the default initialization period is used; set ready_after for your image |
+| `mig.stabilization_s` | It keeps enough instances for the peak of this window | 600 s | [documented](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25 |
+| `nat.connections_per_destination` | Connections at once to one destination, per address of a NAT gateway | 55000 connections | [documented](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html), read 2026-12-25 |
+| `pod.ready_s` | Time a new pod takes to be ready on a node with room | 30 s | assumed. depends on the image and the readiness probe; set ready_after |
+| `run.cold_start_ms` | Time a new Cloud Run instance takes to start | 2000 ms | assumed. not published; it depends on the image; set cold_start |
+| `run.idle_s` | How long an idle instance may be kept | 900 s | [documented](https://docs.cloud.google.com/run/docs/about-instance-autoscaling), read 2026-12-25 |
+| `run.max_instances` | Default most instances per project and region | 100 instances | [documented](https://docs.cloud.google.com/run/quotas), read 2026-12-25 |
+| `run.target` | CPU and concurrency Cloud Run aims for per instance | 0.6 share | [documented](https://docs.cloud.google.com/run/docs/about-instance-autoscaling), read 2026-12-25 |
+| `sc1.baseline_mib_per_tib` | Baseline of an sc1 volume | 12 MiB/s per TiB | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/hdd-vols.html), read 2026-12-25 |
+| `sc1.burst_mib_per_tib` | Burst of an sc1 volume (250 at most) | 80 MiB/s per TiB | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/hdd-vols.html), read 2026-12-25 |
+| `st1.baseline_mib_per_tib` | Baseline of an st1 volume | 40 MiB/s per TiB | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/hdd-vols.html), read 2026-12-25 |
+| `st1.burst_mib_per_tib` | Burst of an st1 volume (500 at most) | 250 MiB/s per TiB | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/hdd-vols.html), read 2026-12-25 |
+<!-- facts: end -->

@@ -273,7 +273,7 @@ not priced), and a usage entry whose address is not in the stack.
 ## `stackweight evaluate`
 
 ```text
-stackweight evaluate PATH --prices FILE... --definitions FILE [--scenario FILE] [--usage FILE] [--adjustments FILE] [--benchmarks DIR] [--sweep] [--top N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--quiet]
+stackweight evaluate PATH --prices FILE... --definitions FILE [--scenario FILE] [--usage FILE] [--adjustments FILE] [--benchmarks DIR] [--profile SPEC | --csv FILE] [--sweep] [--top N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--quiet]
 ```
 
 Evaluates cost, load and bottlenecks of a stack under one scenario. The stack is read as
@@ -291,6 +291,7 @@ library's capacities, then the stack is priced with the usage the load produced.
 | `--usage FILE` | no | Usage figures as for `estimate`. Each figure replaces the load's figure for the same address and key, at every sweep scale |
 | `--adjustments FILE` | no | Pricing adjustments as for `estimate`. Replaces the scenario's `pricing` |
 | `--benchmarks DIR` | no | Load every `*.yaml` benchmark file under `DIR` instead of the shipped library |
+| `--profile SPEC`, `--csv FILE` | no | Simulate a load over time, as for [`stackweight load`](#stackweight-load) |
 | `--sweep` | no | Also evaluate cost and peak use at 20 driver scales from 0.1x to 5x |
 | `--top N` | no | Bottlenecks listed in the table (default 10). JSON lists all of them |
 | `--format` | no | `table` (default) or `json`. JSON is the canonical evaluation without its wall time: sorted keys, the same byte for byte for the same inputs |
@@ -313,6 +314,39 @@ provider with no snapshot, and a usage entry whose address is not in the stack.
 | 0 | The evaluation was written |
 | 1 | As for `estimate`, and also: the definition file has errors (each is printed as `error: definitions PATH: MESSAGE`), the scenario file is not valid or names an address the stack does not have, or the benchmark directory has problems |
 | 2 | Usage error: `PATH`, a `--prices` file or the `--definitions` file does not exist, `--prices` or `--definitions` is missing, or an option value is not allowed |
+
+## `stackweight load`
+
+```text
+stackweight load PATH --definitions FILE [--prices FILE]... [--profile SPEC | --csv FILE] [--scenario FILE] [--benchmarks DIR] [--top N] [--assumptions] [--check] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--quiet]
+```
+
+Shows the response time of each action, how far each limit goes, and, with a load profile, what
+the load does to the stack over time: what breaks first and why, which changes would hold, and
+what that time costs. See [Load over time](../getting-started/load.md#load-over-time) for a
+walk-through and [the load model](load-model.md) for how it works.
+
+| Argument or option | Required | Meaning |
+|---|---|---|
+| `PATH` | yes | As for `evaluate` |
+| `--definitions FILE` | yes | Load definition file. Its `load_profile` is used unless an option or the scenario gives another |
+| `--prices FILE` | no | Price snapshot file, one per provider. Without one there are no costs, and AWS machine sizes, which are read from it, are not known |
+| `--profile SPEC` | no | The profile on one line: a kind, then settings after a colon, such as `day:peak=3`, `spike:to=5,rise=2m,hold=30m` or `launch:to=10,half_life=4h`. Lists (`hours`, `points`, `events`) go in a file |
+| `--csv FILE` | no | A profile from a CSV file: a time and the requests per minute on each line. Times are dates (`2026-12-01T18:00:00Z`), Unix seconds or minutes from 0. With a header the columns `time` and `requests` are found by name |
+| `--scenario FILE` | no | As for `evaluate`; `load_inputs.load_profile` holds a profile |
+| `--benchmarks DIR` | no | As for `evaluate` |
+| `--top N` | no | Limits listed in the table (default 10) |
+| `--assumptions` | no | List every figure the simulation used with its source, not only the assumed ones |
+| `--check` | no | Exit with code 3 when the profile breaks something, for a pipeline |
+| `--format` | no | `table` (default) or `json` with `latency`, `limits` and `timeline` ([the result](load-model.md#the-result)) |
+| `--out`, `--catalog`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--quiet` | no | As for `evaluate` |
+
+| Exit code | When |
+|---|---|
+| 0 | The result was written |
+| 1 | As for `evaluate`, and also: the profile or the CSV file cannot be read |
+| 2 | Usage error |
+| 3 | With `--check`: something breaks |
 
 ### Progress line
 

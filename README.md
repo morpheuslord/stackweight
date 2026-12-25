@@ -130,6 +130,12 @@ stackweight estimate ./my-terraform --prices aws.jsonl.gz
   sweep from 0.1x to 5x load. JSON output is the full evaluation and is identical for
   identical inputs. See [Evaluate load and
   bottlenecks](https://morpheuslord.github.io/stackweight/getting-started/load/).
+- **`stackweight load`.** Response times at average and peak load, and a load over time (a day, a
+  spike, a launch or your own figures from a CSV) played through the stack: autoscaling with its
+  delays, queues, burst credits, connection pools, retries, cold starts and emptied caches. It
+  says what breaks first, when and why, which changes would hold, and what the time costs. See
+  [Load over time](https://morpheuslord.github.io/stackweight/getting-started/load/#load-over-time)
+  and [how close it comes to a real system](https://morpheuslord.github.io/stackweight/reference/accuracy/#load).
 - **Server.** A FastAPI API with email and password sign-in, TOTP, single sign-on through
   OpenID Connect, organisations, teams, invitations, projects, role-based access, agent
   keys and an audit log. Scans arrive as zip uploads or as parsed stacks from an agent key;
