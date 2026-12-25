@@ -211,13 +211,14 @@ class ModuleEvaluator:
                 key = base_address(block, "")
                 blocks[key], exprs[key] = block, block.body
         graph = {key: reference_keys(expr) for key, expr in exprs.items()}
+        providers = [k for k in blocks if k.startswith("provider:")]
         for key, block in blocks.items():
             if block.kind is BlockKind.MODULE:
-                graph[key] |= {k for k in blocks if k.startswith("provider:")}
+                graph[key].update(providers)
             elif block.kind in (BlockKind.RESOURCE, BlockKind.DATA):
                 cloud = provider_of(block.labels[0])
                 local = PROVIDER_LOCAL_NAMES[cloud] if cloud else None
-                graph[key] |= {k for k in blocks if k.startswith(f"provider:{local}:")}
+                graph[key].update(k for k in providers if k.startswith(f"provider:{local}:"))
         return blocks, graph
 
     def _store(self, node: str, value: HclValue) -> None:
