@@ -259,8 +259,12 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Revert this revision. Merges, restored versions and personal keys go with it."""
-    op.execute("DELETE FROM scans WHERE source IN ('merge', 'restore')")
+    """Revert this revision.
+
+    Merged and restored versions stay as scans that came without files, which the older release
+    calls agent scans. Personal keys belong to no project, so they go.
+    """
+    op.execute("UPDATE scans SET source = 'agent' WHERE source IN ('merge', 'restore')")
     op.execute("DELETE FROM agent_keys WHERE project_id IS NULL")
     op.drop_constraint(op.f("ck_scans_scan_source"), "scans", type_="check")
     op.create_check_constraint(op.f("ck_scans_scan_source"), "scans", _OLD_SOURCES)
