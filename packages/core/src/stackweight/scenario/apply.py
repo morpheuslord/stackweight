@@ -29,7 +29,7 @@ from stackweight.graph.build import StackGraph, build_graph
 from stackweight.graph.services import with_services
 from stackweight.load.services_schema import ServiceDef
 from stackweight.models.graph import Edge
-from stackweight.models.parsed_stack import ParsedStack
+from stackweight.models.parsed_stack import ParsedStack, UnknownRecord
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, JSONValue, Source
 from stackweight.scenario.model import ADDED_PREFIX, Scenario, ScenarioError
@@ -123,12 +123,27 @@ def _fills(stack: ParsedStack, scenario: Scenario) -> _Changes:
         variable = record.variable
         if variable is None or variable not in scenario.variable_fills:
             continue
-        if record.address is None or record.attribute is None:
+        if record.attribute is None:
             continue
-        fills.setdefault(record.address, {})[record.attribute] = scenario.variable_fills[variable]
+        addresses = (
+            [record.address] if record.address is not None else _without_region(stack, record)
+        )
+        for address in addresses:
+            fills.setdefault(address, {})[record.attribute] = scenario.variable_fills[variable]
     for address, values in scenario.attribute_fills.items():
         fills.setdefault(address, {}).update(values)
     return fills
+
+
+def _without_region(stack: ParsedStack, record: UnknownRecord) -> list[str]:
+    """Return the resources that one record for the whole stack's region speaks for."""
+    if record.attribute != "placement.region":
+        return []
+    return [
+        r.address
+        for r in stack.resources
+        if r.placement.region.is_unknown and r.placement.region.reason == record.reason
+    ]
 
 
 def _apply_counts(resources: dict[str, Resource], edges: list[Edge], changes: _Changes) -> None:

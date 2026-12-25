@@ -174,11 +174,18 @@ def _from_text(
 
 
 def _statement(block: Mapping[str, Any], policy: str) -> Statement:
+    actions = strings(block.get("Action")) or strings(block.get("NotAction"))
     return Statement(
         effect="deny" if block.get("Effect") == "Deny" else "allow",
-        actions=tuple(strings(block.get("Action")) or strings(block.get("NotAction"))),
+        actions=tuple(actions),
         resources=tuple(strings(block.get("Resource")) or strings(block.get("NotResource"))),
         policy=policy,
+        known=all(
+            strings(block[key])
+            for key in ("Action", "NotAction", "Resource", "NotResource")
+            if key in block
+        )
+        and not any("${" in action.partition(":")[0] for action in actions),
         negated="NotAction" in block or "NotResource" in block,
     )
 
@@ -216,9 +223,10 @@ def covered(reader: GraphReader, statement: Statement) -> list[str]:
 
 def _by_arn(reader: GraphReader, text: str, types: list[str]) -> list[str]:
     """Match a literal ARN to a resource by the name at its end; ``*`` matches any text."""
-    if "${" in text or not text.startswith("arn:"):
-        return []
+    # The account and region may be left open; the name at the end has to be known.
     tail = text.split(":", 5)[-1]
+    if "${" in tail or not text.startswith("arn:"):
+        return []
     name = re.split(r"[/:]", tail)
     wanted = next((p for p in name if p and p not in _ARN_KINDS), "")
     pattern = re.compile(re.escape(wanted).replace(r"\*", ".*"))
