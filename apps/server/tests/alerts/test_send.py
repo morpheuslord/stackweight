@@ -12,7 +12,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
+from dramatiq.brokers.stub import StubBroker
 from fastapi import FastAPI
 from server_support.actors import services
 from server_support.history import Repo, code, server
@@ -22,6 +24,7 @@ from stackweight_server.alerts.send import TRIES, run_sender, send_due
 from stackweight_server.db.models import AlertChannel, AlertDelivery, OrgMember
 from stackweight_server.db.models.enums import AlertDeliveryStatus
 from stackweight_server.logging import configure_logging
+from stackweight_server.main import create_app
 
 from .conftest import Outside
 
@@ -275,3 +278,21 @@ async def test_the_guides_receiver_takes_what_is_sent(
     assert not genuine(key + "x", headers, post.content)
     old = headers | {"X-Stackweight-Timestamp": "1700000000"}
     assert not genuine(key, old, post.content)
+
+
+async def test_the_running_server_sends_by_itself(
+    app: FastAPI, repo: Repo, outside: Outside, broker: StubBroker
+) -> None:
+    await channel(repo, "slack", url=SECRET_URL)
+    await over_budget(repo)
+    assert outside.posts == []  # this one does not look by itself
+    settings = services(app).settings.model_copy(update={"alerts_poll_seconds": 1})
+    transport = httpx.MockTransport(outside.handle)
+    second = create_app(settings, broker=broker, http_transport=transport)
+    async with second.router.lifespan_context(second):
+        services(second).outbound.resolve = outside.resolve
+        for _ in range(100):
+            if (await rows(app))[0].status is AlertDeliveryStatus.SENT:
+                break
+            await asyncio.sleep(0.05)
+    assert len(outside.posts) == 1
