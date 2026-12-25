@@ -42,6 +42,7 @@ from stackweight.load.division import (
 )
 from stackweight.load.drivers import resolve_peak_factor
 from stackweight.load.engine import LoadEngine, LoadResult, stored_bytes
+from stackweight.load.fitting import fitted, places
 from stackweight.load.rename import rename_targets
 from stackweight.load.requests import request_costs
 from stackweight.load.sweep import Sweep, run_sweep, sweep_scales
@@ -305,6 +306,7 @@ class Evaluator:
         stack, definitions = _live(stack, definitions)
         services = definitions.doc.services if definitions is not None else None
         graph, excluded = apply_scenario(stack, scenario, self._catalog, services)
+        definitions = fitted(definitions, graph) if definitions is not None else None
         if step is not None:
             step("scenario", 1, 1)
         load: LoadResult | None = None
@@ -340,8 +342,14 @@ class Evaluator:
             requests = request_costs(load.requests, division, load.routing, unpriced)
             providers = {a: r.provider for a, r in graph.resources.items()}
             platforms = platform_traffic(load.routing.flows, estimate.line_items, providers)
+            used = {address for address, _ in load.routing.op_rates}
             load = load.model_copy(
-                update={"division": division, "requests": requests, "platforms": platforms}
+                update={
+                    "division": division,
+                    "requests": requests,
+                    "platforms": platforms,
+                    "places": places(definitions, graph, used),
+                }
             )
             if scales:
                 sweep = self._sweep(
@@ -395,6 +403,7 @@ class Evaluator:
         graph, excluded = apply_scenario(stack, scenario, self._catalog, services)
         load: LoadResult | None = None
         if definitions is not None:
+            definitions = fitted(definitions, graph)
             load = self._load.evaluate(
                 graph, definitions, scenario.load_inputs, excluded, with_saturation=False
             )
@@ -438,6 +447,7 @@ class Evaluator:
         stack, named = _live(stack, definitions)
         definitions = named or definitions
         graph, excluded = apply_scenario(stack, scenario, self._catalog, definitions.doc.services)
+        definitions = fitted(definitions, graph)
         resource = graph.resources.get(address)
         if resource is None:
             msg = f"no resource at {address}"

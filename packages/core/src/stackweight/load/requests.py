@@ -21,7 +21,14 @@ from stackweight.load.targets import ResourceGraph, resolve_target, target_key
 from stackweight.load.targets_schema import Target
 from stackweight.units import SECONDS_PER_MONTH
 
-__all__ = ["RequestTrace", "StepTrace", "request_costs", "request_traces"]
+__all__ = [
+    "HandOffTrace",
+    "RequestTrace",
+    "StepTrace",
+    "handoff_traces",
+    "request_costs",
+    "request_traces",
+]
 
 
 type _Matcher = Callable[[Target], list[str]]
@@ -49,6 +56,7 @@ class StepTrace(_Model):
         receive_bytes: Bytes one call brings back.
         scan_bytes: Bytes one query reads where the data is kept.
         assumed: The figures the definition left out (``wait``, ``size``).
+        distance_ms: The part of ``time_ms`` that is network between two regions or clouds.
         usd_per_month: The step's part of the monthly cost of what it uses; None without
             prices, or when nothing it uses has a known price.
     """
@@ -67,7 +75,48 @@ class StepTrace(_Model):
     receive_bytes: float
     scan_bytes: float
     assumed: list[str]
+    distance_ms: float = 0.0
     usd_per_month: Decimal | None = None
+
+
+class HandOffTrace(_Model):
+    """Work one action hands to another.
+
+    Attributes:
+        source: The action that hands it over; empty for a schedule.
+        target: The action that does it.
+        times: Pieces of work per event that hands any over.
+        share: The part of events that do.
+        batch: Pieces of work done in one run.
+        runs: Runs of the target for each event of the source.
+        per_s_avg: Runs a second at average load.
+        through: The addresses that carry the work.
+        way: For what the code shows, every address the work passes, first to last.
+        message_bytes: Bytes of one message.
+        message_assumed: Whether that size is assumed.
+        waits: Whether the source waits until it is done.
+        distance_ms: Network time between the two when they are in different regions.
+        distance_reason: Where that figure comes from.
+        written: Whether the definition says it; otherwise the code shows it.
+        reason: What in the code shows it.
+    """
+
+    source: str
+    target: str
+    times: float
+    share: float
+    batch: float
+    runs: float
+    per_s_avg: float
+    through: list[str] = Field(default_factory=list)
+    way: list[str] = Field(default_factory=list)
+    message_bytes: float
+    message_assumed: bool
+    waits: bool
+    distance_ms: float = 0.0
+    distance_reason: str = ""
+    written: bool = True
+    reason: str = ""
 
 
 class RequestTrace(_Model):
@@ -130,6 +179,42 @@ def request_traces(
     return [_trace(n, plan, rates.get(n, 0.0), matched) for n, plan in defs.plans.items()]
 
 
+def handoff_traces(
+    defs: CompiledDefinitions, rates: Mapping[str, float], graph: ResourceGraph
+) -> list[HandOffTrace]:
+    """Return the work actions hand to each other, in the order it moves.
+
+    Args:
+        defs: The compiled definitions, fitted to the graph.
+        rates: Runs per second of each action, at average load.
+        graph: The graph, for the addresses that carry the work.
+    """
+    place = {name: i for i, name in enumerate(defs.order)}
+    out: list[HandOffTrace] = []
+    for h in sorted(defs.handoffs, key=lambda h: (place.get(h.source, -1), place[h.target])):
+        out.append(
+            HandOffTrace(
+                source=h.source,
+                target=h.target,
+                times=h.times,
+                share=h.share,
+                batch=h.batch,
+                runs=h.runs if h.source else 0.0,
+                per_s_avg=rates.get(h.source, 0.0) * h.runs + h.per_s,
+                through=resolve_target(h.through, graph.resources) if h.through else [],
+                way=list(h.way),
+                message_bytes=h.message[0],
+                message_assumed=h.message[1],
+                waits=h.wait,
+                distance_ms=defs.fit.far.get((h.source, h.target), 0.0),
+                distance_reason=defs.fit.why.get((h.source, h.target), ""),
+                written=bool(h.path),
+                reason=h.reason,
+            )
+        )
+    return out
+
+
 def _trace(name: str, plan: RequestPlan, rate: float, matched: _Matcher) -> RequestTrace:
     steps = [
         StepTrace(
@@ -147,6 +232,7 @@ def _trace(name: str, plan: RequestPlan, rate: float, matched: _Matcher) -> Requ
             receive_bytes=s.receive,
             scan_bytes=s.scan,
             assumed=list(s.assumed),
+            distance_ms=s.distance_ms,
         )
         for s in plan.steps
     ]

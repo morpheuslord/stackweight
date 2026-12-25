@@ -14,6 +14,7 @@ matched resources are errors.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -21,7 +22,21 @@ from pydantic import ValidationError
 
 from stackweight.expr import Expression, ExpressionError, ExprLimits, compile_expression
 from stackweight.expr.limits import DEFAULT_LIMITS
-from stackweight.load.expand import RequestPlan, expand_request
+from stackweight.load.expand import (
+    Awaited,
+    Expansion,
+    RequestPlan,
+    expand_calls,
+    expand_request,
+)
+from stackweight.load.handoff import (
+    NO_FIT,
+    Fit,
+    HandOff,
+    chains,
+    declared_handoffs,
+    message_calls,
+)
 from stackweight.load.operations import (
     CONCURRENCY_OPERATIONS,
     AmountKind,
@@ -32,6 +47,7 @@ from stackweight.load.operations import (
 )
 from stackweight.load.relations import (
     cycle_errors,
+    handoff_targets,
     relation_targets,
     request_targets,
     timeline_targets,
@@ -87,6 +103,9 @@ class CompiledDefinitions:
             :attr:`relations`.
         plans: The requests with every figure filled in, by action.
         warnings: Problems that did not stop compilation.
+        handoffs: Work actions hand to each other, written or shown by the code.
+        order: The actions, each after everything that hands it work.
+        fit: What the system told about the definition.
     """
 
     doc: DefinitionDoc
@@ -103,6 +122,9 @@ class CompiledDefinitions:
     call_ms: dict[int, float] = field(default_factory=dict)
     plans: dict[str, RequestPlan] = field(default_factory=dict)
     warnings: list[Diagnostic] = field(default_factory=list)
+    handoffs: tuple[HandOff, ...] = ()
+    order: tuple[str, ...] = ()
+    fit: Fit = NO_FIT
 
     @property
     def relations(self) -> list[RelationDef]:
@@ -219,6 +241,7 @@ def _check_services(doc: DefinitionDoc, out: _Collector) -> None:
     for action_name, action in doc.actions.items():
         if action.request is not None:
             named.extend(request_targets(action_name, action.request))
+        named.extend(handoff_targets(action_name, action))
     named.extend(timeline_targets(doc))
     for target, path in named:
         if not isinstance(target, str) or not target.startswith(SERVICE_PREFIX):
@@ -272,7 +295,7 @@ def _check_actions(
         path = f"actions.{name}"
         if not NAME_PATTERN.match(name):
             out.error(path, "action names are lower case letters, digits and underscores")
-        expression = _compile_rate(doc, name, action.rate, limits, out)
+        expression = _compile_rate(doc, name, action.rate or "0.0", limits, out)
         if expression is not None:
             rates[name] = expression
         converted: dict[str, float] = {}
@@ -317,13 +340,46 @@ def _expand_requests(
     amounts: dict[str, dict[str, float]],
     latency: dict[str, float | None],
     out: _Collector,
+    handoffs: Sequence[HandOff],
+    order: Sequence[str],
+    fit: Fit,
 ) -> _Requests:
-    """Expand each action's request into operations and relations; see ``load.expand``."""
+    """Expand each action's request into operations and relations; see ``load.expand``.
+
+    What hands work over comes after the work it hands over, so that a request that waits for
+    another action knows how long that takes.
+    """
     found = _Requests()
-    for name, action in doc.actions.items():
+    expansions: dict[str, Expansion] = {}
+    for name in reversed(order):
+        action = doc.actions[name]
+        mine = [h for h in handoffs if name in (h.source, h.target)]
+        calls = message_calls(name, action, mine)
         if action.request is None:
+            if calls:
+                expansions[name] = expand_calls(name, calls)
             continue
-        expansion = expand_request(name, action, doc.services)
+        awaits = [
+            Awaited(
+                h.target,
+                h.times
+                / h.batch
+                * ((latency.get(h.target) or 0.0) + fit.far.get((name, h.target), 0.0)),
+                h.share,
+            )
+            for h in mine
+            if h.source == name and h.wait
+        ]
+        expansions[name] = expand_request(
+            name, action, doc.services, calls=calls, awaits=awaits, delays=fit.delays
+        )
+        plan = expansions[name].plan
+        if plan is not None and latency.get(name) is None:
+            latency[name] = plan.handler_ms
+    for name, action in doc.actions.items():
+        expansion = expansions.get(name)
+        if expansion is None:
+            continue
         for op in sorted(expansion.amounts.keys() & amounts[name].keys()):
             out.error(f"actions.{name}.ops.{op}", f"{op} is also in the request; keep one of them")
         amounts[name].update(expansion.amounts)
@@ -338,15 +394,41 @@ def _expand_requests(
             found.call_ms[first + i] = ms
         if expansion.plan is not None:
             found.plans[name] = expansion.plan
-            if latency.get(name) is None:
-                latency[name] = expansion.plan.handler_ms
-        for i, step in enumerate(action.request.steps):
+        for i, step in enumerate(action.request.steps if action.request is not None else []):
             unsized = step.send is None and step.receive is None
             if step.do in ("object_get", "object_put") and unsized:
                 path = f"actions.{name}.request.steps[{i}]"
                 message = "give 'receive' or 'send'; without a size no data is counted"
                 out.warning(path, message)
     return found
+
+
+def _hand_over(doc: DefinitionDoc, fit: Fit, out: _Collector) -> tuple[list[HandOff], list[str]]:
+    """Check what actions hand to each other and put the actions in order."""
+    declared = declared_handoffs(doc)
+    for h in declared:
+        if h.target not in doc.actions:
+            out.error(f"{h.path}.action", f"no action named {h.target!r}")
+        elif doc.actions[h.target].runs_on is None:
+            message = f"{h.target} is handed work, so say where it runs with 'runs_on'"
+            out.error(f"{h.path}.action", message)
+    handoffs = [h for h in declared if h.target in doc.actions]
+    handoffs += [h for h in fit.inferred if h.target in doc.actions]
+    order, circle = chains(doc.actions, handoffs)
+    if circle is not None:
+        ways = {(h.source, h.target): h.path for h in handoffs}
+        path = ways.get((circle[-2], circle[-1]), "") or f"actions.{circle[0]}.then"
+        message = f"actions hand work around in a circle: {' -> '.join(circle)}"
+        out.error(path, message)
+    fed = {h.target for h in handoffs}
+    for name, action in doc.actions.items():
+        if action.rate is None and name not in fed:
+            message = (
+                "has no rate and no action hands it work; it runs only when the code shows "
+                "what starts it"
+            )
+            out.warning(f"actions.{name}.rate", message)
+    return handoffs, order
 
 
 def _check_relations(doc: DefinitionDoc, out: _Collector) -> dict[int, float]:
@@ -420,12 +502,15 @@ def _check_usage(doc: DefinitionDoc, out: _Collector) -> list[tuple[Target, dict
     return usage
 
 
-def compile_definitions(yaml_text: str, limits: ExprLimits = DEFAULT_LIMITS) -> CompiledDefinitions:
+def compile_definitions(
+    yaml_text: str, limits: ExprLimits = DEFAULT_LIMITS, *, fit: Fit = NO_FIT
+) -> CompiledDefinitions:
     """Parse, check and compile a definition set.
 
     Args:
         yaml_text: The definition file.
         limits: Limits for the rate expressions.
+        fit: What the system it is used with tells about it (:mod:`.fitting`).
 
     Returns:
         The compiled definitions; warnings are in ``warnings``.
@@ -449,7 +534,12 @@ def compile_definitions(yaml_text: str, limits: ExprLimits = DEFAULT_LIMITS) -> 
     _check_services(doc, out)
     _check_profile(doc, out)
     rates, amounts, latency = _check_actions(doc, limits, out)
-    requests = _expand_requests(doc, amounts, latency, out)
+    handoffs, order = _hand_over(doc, fit, out)
+    if out.errors:  # a circle has no order to work the requests out in
+        _check_relations(doc, out)
+        _check_usage(doc, out)
+        raise DefinitionError(out.items)
+    requests = _expand_requests(doc, amounts, latency, out, handoffs, order, fit)
     bytes_each = _check_relations(doc, out)
     usage = _check_usage(doc, out)
     if out.errors:
@@ -469,4 +559,7 @@ def compile_definitions(yaml_text: str, limits: ExprLimits = DEFAULT_LIMITS) -> 
         call_ms=requests.call_ms,
         plans=requests.plans,
         warnings=out.items,
+        handoffs=tuple(handoffs),
+        order=tuple(order),
+        fit=fit,
     )

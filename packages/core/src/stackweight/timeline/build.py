@@ -167,6 +167,10 @@ class _Builder(Limits):
             if n and n < len(doc_steps) and doc_steps[n].alongside and previous >= first:
                 action.legs[main].beside = previous
             previous = main
+        for awaited in plan.awaits:
+            action.legs.append(
+                Leg(f"waiting for {awaited.action}", awaited.ms, self.wait_scv, share=awaited.share)
+            )
         for pool in range(len(self.pools)):
             if pool == action.handler:
                 for index, station in self._waits(pool, i, skip_cpu=True):
