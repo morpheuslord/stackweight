@@ -17,7 +17,7 @@ import {
 import { errorMessage, ScenarioConflictError } from "@/lib/api/errors";
 import type { Scenario } from "@/lib/api/types";
 import { parse, readDrivers } from "@/lib/definitions/yamlDoc";
-import { useScenarioEditor } from "@/lib/scenario/useScenarioEditor";
+import { inputOf, useScenarioEditor } from "@/lib/scenario/useScenarioEditor";
 
 /** Everything the scan workspace reads, plus the live scenario editor and its saves. */
 export function useWorkspace(
@@ -99,6 +99,26 @@ export function useWorkspace(
     );
   };
 
+  /** Gives the open scenario another name; edits that aren't saved yet stay as they are. */
+  const renameScenario = (name: string, done: () => void) => {
+    if (!scenario || scenario.is_baseline) return;
+    save.mutate(
+      { scenario, input: { ...inputOf(scenario), name } },
+      {
+        onSuccess: () => {
+          setConflict(null);
+          editor.renamed(name);
+          done();
+        },
+        onError: (error) => {
+          if (!(error instanceof ScenarioConflictError)) return;
+          setConflict(error.current);
+          done();
+        },
+      },
+    );
+  };
+
   const deleteScenario = () => {
     if (!scenario || scenario.is_baseline) return;
     const id = scenario.id;
@@ -130,11 +150,14 @@ export function useWorkspace(
       saveChanges();
     },
     deleteScenario,
+    renameScenario,
     exportScenario: (format: "csv" | "json") => {
       if (scenario) exporter.mutate({ scenario, format });
     },
     busy: create.isPending || save.isPending || remove.isPending,
     exporting: exporter.isPending,
+    /** Why the last save was refused, but for a conflict, which asks for a choice. */
+    saveError: save.error instanceof ScenarioConflictError ? null : save.error,
     error: mutationError ? errorMessage(mutationError) : null,
     /** The server's copy after a refused save, until the person chooses. */
     conflict,

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpDown, Download, MoreHorizontal, Save, Trash2 } from "lucide-react";
+import { ArrowUpDown, Download, MoreHorizontal, Pencil, Save, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { BandSwatch } from "@/components/ui/BandSwatch";
 import { Button } from "@/components/ui/Button";
@@ -49,6 +49,7 @@ interface ScenarioBarProps {
   exporting?: boolean;
   onSave?: () => void;
   onDelete?: () => void;
+  onRename?: () => void;
   onExport?: (format: "csv" | "json") => void;
 }
 
@@ -227,6 +228,11 @@ export function ScenarioBar(p: ScenarioBarProps) {
           >
             <Save aria-hidden size={14} />
             Save as scenario
+          </Button>
+        ) : null}
+        {p.canSave && !p.isBaseline && p.onRename ? (
+          <Button variant="ghost" icon onClick={p.onRename} aria-label="Rename scenario">
+            <Pencil aria-hidden size={14} />
           </Button>
         ) : null}
         {p.canSave && !p.isBaseline && p.onDelete ? (

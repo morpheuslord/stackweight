@@ -206,6 +206,7 @@ came before it are summed up in its entry.
   print JSON, and `--markdown FILE` writes a comment for the pull request.
 - The Requests view and the request flow say how long answers take at the peak, with the range
   where something is more than 85% busy. So do the slowest answers over time.
+- A saved scenario can be renamed, on the scan's page.
 
 ### Changed
 

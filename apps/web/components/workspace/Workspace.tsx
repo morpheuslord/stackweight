@@ -10,6 +10,7 @@ import { Legend } from "@/components/diagram/Legend";
 import { ExplainPanel } from "@/components/ai/ExplainPanel";
 import { DriversPanel } from "@/components/drivers/DriversPanel";
 import { Inspector } from "@/components/inspector/Inspector";
+import { RenameScenarioDialog } from "@/components/scenarios/RenameScenarioDialog";
 import { ScenarioBar } from "@/components/scenarios/ScenarioBar";
 import { CalcProgressView } from "@/components/ui/CalcProgress";
 import { BandSwatch } from "@/components/ui/BandSwatch";
@@ -94,6 +95,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
   const [lenses, setLenses] = useState<LensId[]>(["load"]);
   const [combine, setCombine] = useState(false);
   const [selected, setSelected] = useState<string | null>("aws_db_instance.main");
+  const [renaming, setRenaming] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
   const { editor } = w;
@@ -228,9 +230,27 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
             w.deleteScenario();
           }
         }}
+        onRename={() => {
+          setRenaming(true);
+        }}
         onExport={w.exportScenario}
         lenses={<LensSwitcher active={lenses} combine={combine} onChange={setLenses} />}
       />
+      {renaming && w.scenario ? (
+        <RenameScenarioDialog
+          name={w.scenario.name}
+          busy={w.busy}
+          error={w.saveError}
+          onRename={(name) => {
+            w.renameScenario(name, () => {
+              setRenaming(false);
+            });
+          }}
+          onClose={() => {
+            setRenaming(false);
+          }}
+        />
+      ) : null}
       {w.conflict ? (
         <div
           role="alert"
