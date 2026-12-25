@@ -12,7 +12,7 @@
       price:
         service: Compute Engine
         filters:
-          usage_type: OnDemand
+          usageType: OnDemand
           description_prefix: External IP Charge on a Standard VM
   explanation: >-
     An access_config block without nat_ip gives the instance an ephemeral external IPv4
@@ -35,7 +35,7 @@
       price:
         service: Compute Engine
         filters:
-          usage_type: OnDemand
+          usageType: OnDemand
           description_prefix: Network Internet Data Transfer Out from
     - id: regional_egress
       unit: GiB
@@ -45,7 +45,7 @@
       price:
         service: Compute Engine
         filters:
-          usage_type: OnDemand
+          usageType: OnDemand
           description_prefix: Network Inter Zone Data Transfer Out
     - id: inter_zone_egress
       unit: GiB
@@ -55,7 +55,7 @@
       price:
         service: Compute Engine
         filters:
-          usage_type: OnDemand
+          usageType: OnDemand
           description_prefix: Network Inter Zone Data Transfer Out
     - id: inter_region_egress
       unit: GiB
@@ -65,7 +65,7 @@
       price:
         service: Compute Engine
         filters:
-          usage_type: OnDemand
+          usageType: OnDemand
           description_prefix: Network Inter Region Data Transfer Out from
   explanation: >-
     Google Cloud charges per GiB for data sent to the internet, between regions and between
@@ -88,7 +88,7 @@
       price:
         service: Cloud Logging
         filters:
-          usage_type: OnDemand
+          usageType: OnDemand
           description_contains: Log Volume
   explanation: >-
     Cloud Logging charges per GiB of logs stored above the free allotment each project gets
@@ -108,7 +108,7 @@
       price:
         service: Compute Engine
         filters:
-          usage_type: OnDemand
+          usageType: OnDemand
           description_prefix: "${resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-ssd' ? 'SSD backed PD Capacity' : (resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-balanced' ? 'Balanced PD Capacity' : (resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-extreme' ? 'Extreme PD Capacity' : 'Storage PD Capacity'))}"
   explanation: >-
     Every instance has a boot persistent disk, charged per GiB-month by disk type, even when

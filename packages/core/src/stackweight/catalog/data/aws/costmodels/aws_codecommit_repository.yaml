@@ -1,0 +1,16 @@
+# aws_codecommit_repository: active users. The first five of an account are free.
+type: aws_codecommit_repository
+provider: aws
+references:
+  - https://aws.amazon.com/codecommit/pricing/
+components:
+  - id: active_users
+    unit: user
+    quantity: "usage.monthly_active_users"
+    usage_keys: [monthly_active_users]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSCodeCommit
+      region: aws-other
+      filters:
+        usagetype_name: User-Month

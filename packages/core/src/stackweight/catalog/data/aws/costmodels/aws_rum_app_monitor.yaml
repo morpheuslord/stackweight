@@ -1,0 +1,15 @@
+# aws_rum_app_monitor: browser events collected.
+type: aws_rum_app_monitor
+provider: aws
+references:
+  - https://aws.amazon.com/cloudwatch/pricing/
+components:
+  - id: events
+    unit: event
+    quantity: "usage.messages_per_month"
+    usage_keys: [messages_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: "CW:RUM-events"

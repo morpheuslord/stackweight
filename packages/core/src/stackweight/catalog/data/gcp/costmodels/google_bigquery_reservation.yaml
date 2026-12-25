@@ -14,5 +14,5 @@ components:
     price:
       service: BigQuery Reservation API
       filters:
-        usage_type: OnDemand
+        usageType: OnDemand
         description_prefix: "${has(attrs.edition) && attrs.edition == 'STANDARD' ? 'BigQuery Standard Edition for' : has(attrs.edition) && attrs.edition == 'ENTERPRISE_PLUS' ? 'BigQuery Enterprise Plus Edition for' : 'BigQuery Enterprise Edition for'}"

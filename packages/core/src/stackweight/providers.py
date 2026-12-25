@@ -131,6 +131,12 @@ _RENAMED: Final = dict(
         ("cloudflare_worker_script", "cloudflare_workers_script"),
         ("cloudflare_worker_secret", "cloudflare_workers_secret"),
         ("cloudflare_workers_domain", "cloudflare_workers_custom_domain"),
+        ("aws_alb", "aws_lb"),
+        ("aws_alb_listener", "aws_lb_listener"),
+        ("aws_alb_listener_certificate", "aws_lb_listener_certificate"),
+        ("aws_alb_listener_rule", "aws_lb_listener_rule"),
+        ("aws_alb_target_group", "aws_lb_target_group"),
+        ("aws_alb_target_group_attachment", "aws_lb_target_group_attachment"),
     )
 )
 _RENAMED_PREFIXES: Final = (
@@ -145,7 +151,7 @@ def canonical_type(resource_type: str) -> str:
     Cloudflare renamed many types in version 5 of its Terraform provider
     (``cloudflare_worker_script`` became ``cloudflare_workers_script``). Both names stand for
     the same thing, so the catalog knows only the current one; addresses keep the name the
-    code uses.
+    code uses. The AWS provider keeps ``aws_alb`` as another name of ``aws_lb``.
     """
     renamed = _RENAMED.get(resource_type)
     if renamed is not None:

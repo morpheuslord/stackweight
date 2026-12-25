@@ -1,0 +1,26 @@
+# aws_dsql_cluster: Aurora DSQL distributed processing units (compute, reads and writes) and
+# storage. The first 100,000 units and 1 GB each month are free.
+type: aws_dsql_cluster
+provider: aws
+references:
+  - https://aws.amazon.com/rds/aurora/dsql/pricing/
+components:
+  - id: processing_units
+    unit: DPU
+    quantity: "usage.processing_units_per_month"
+    usage_keys: [processing_units_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AuroraDSQL
+      filters:
+        usagetype_name: DSQL-DistributedProcessingUnits
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AuroraDSQL
+      filters:
+        usagetype_name: DSQL-Storage-ByteHrs

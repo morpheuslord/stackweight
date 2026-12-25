@@ -1,0 +1,16 @@
+# aws_vpc_ipam: active addresses IPAM manages in the advanced tier; the free tier costs nothing.
+type: aws_vpc_ipam
+provider: aws
+references:
+  - https://aws.amazon.com/vpc/pricing/
+components:
+  - id: active_addresses
+    unit: address-hour
+    quantity: "730 * usage.active_addresses"
+    usage_keys: [active_addresses]
+    when: "!has(attrs.tier) || attrs.tier != 'free'"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_name: IPAddressManager-IP-Hours

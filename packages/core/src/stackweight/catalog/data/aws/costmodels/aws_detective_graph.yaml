@@ -1,0 +1,16 @@
+# aws_detective_graph: data brought into the behaviour graph.
+type: aws_detective_graph
+provider: aws
+references:
+  - https://aws.amazon.com/detective/pricing/
+components:
+  - id: data_ingested
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.received_bytes_per_month / unit_bytes"
+    usage_keys: [received_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDetective
+      filters:
+        usagetype_name: PaidDataAnalyzed-Bytes

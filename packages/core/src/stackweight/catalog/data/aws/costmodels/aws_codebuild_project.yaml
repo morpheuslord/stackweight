@@ -1,0 +1,41 @@
+# aws_codebuild_project: build minutes at the project's compute size.
+type: aws_codebuild_project
+provider: aws
+references:
+  - https://aws.amazon.com/codebuild/pricing/
+tables:
+  size:
+    "BUILD_GENERAL1_SMALL": "g1.small"
+    "BUILD_GENERAL1_MEDIUM": "g1.medium"
+    "BUILD_GENERAL1_LARGE": "g1.large"
+    "BUILD_GENERAL1_XLARGE": "g1.xlarge"
+    "BUILD_GENERAL1_2XLARGE": "g1.2xlarge"
+  environment:
+    "LINUX_CONTAINER": "Linux"
+    "ARM_CONTAINER": "ARM"
+    "LINUX_GPU_CONTAINER": "LinuxGPU"
+    "WINDOWS_CONTAINER": "Windows"
+    "WINDOWS_SERVER_2019_CONTAINER": "Windows"
+    "WINDOWS_SERVER_2022_CONTAINER": "Windows"
+    "LINUX_EC2": "Linux"
+components:
+  - id: build_minutes
+    unit: minute
+    quantity: "usage.build_minutes_per_month"
+    usage_keys: [build_minutes_per_month]
+    when: "!attrs.environment[0].type.contains('LAMBDA')"
+    filters_checked: 2026-12-25
+    price:
+      service: CodeBuild
+      filters:
+        usagetype_name: "Build-Min:${tables.environment[attrs.environment[0].type]}:${tables.size[attrs.environment[0].compute_type]}"
+  - id: lambda_build_seconds
+    unit: second
+    quantity: "60.0 * usage.build_minutes_per_month"
+    usage_keys: [build_minutes_per_month]
+    when: "attrs.environment[0].type.contains('LAMBDA')"
+    filters_checked: 2026-12-25
+    price:
+      service: CodeBuild
+      filters:
+        usagetype_name: "Build-Sec:Linux:Lambda:${attrs.environment[0].type.startsWith('ARM') ? 'arm' : 'x86-64'}.${attrs.environment[0].compute_type.replace('BUILD_LAMBDA_', '')}"

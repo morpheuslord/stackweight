@@ -9,20 +9,24 @@ from typing import Final
 
 from stackweight.catalog.content import CatalogContent, CatalogIssue, Located
 from stackweight.catalog.filters import cached_expression, filter_problem, template_sources
-from stackweight.catalog.schema import PROVIDER_PREFIXES, CostComponent
+from stackweight.catalog.schema import PROVIDER_PREFIXES, CostComponent, CostModel
 from stackweight.expr import ExpressionError
 from stackweight.pricing.selector import PriceSelector
 
 COMPONENT_ROOTS: Final = frozenset(
-    {"attrs", "usage", "unit_bytes", "region", "zone", "spec", "subnet_count"}
+    {"attrs", "usage", "tables", "unit_bytes", "region", "zone", "spec", "subnet_count"}
 )
 """Names a cost model component's CEL may read."""
+GAP_ROOTS: Final = frozenset({"attrs", "region"})
+"""Names a gap's ``when`` may read."""
 HIDDEN_RESOURCE_ROOTS: Final = frozenset({"resource", "usage", "unit_bytes", "spec"})
 """Names a resource-scope hidden rule's CEL may read."""
 HIDDEN_FLOW_ROOTS: Final = frozenset({"flow", "unit_bytes"})
 """Names a flow-scope hidden rule's CEL may read."""
 DEFAULT_ROOTS: Final = frozenset({"attrs", "region"})
 """Names a default rule's ``when`` may read."""
+LINK_ROOTS: Final = frozenset({"attrs"})
+"""Names a link rule's ``value`` may read."""
 EXPANSION_ROOTS: Final = frozenset({"attrs", "region", "zone"})
 """Names an expansion rule's ``when`` may read."""
 
@@ -151,6 +155,23 @@ def _component(
         yield from _usage_refs(path, f"{where} {label}", source, component)
 
 
+def _table_refs(path: str, model: CostModel, component: CostComponent) -> Iterator[CatalogIssue]:
+    """Every table a component names must be in the model."""
+    sources = [component.quantity, *([component.when] if component.when else [])]
+    for value in component.price.filters.values():
+        sources.extend(template_sources(value))
+    for source in sources:
+        try:
+            refs = cached_expression(source).references
+        except ExpressionError:
+            continue
+        for ref in sorted(refs):
+            root, _, rest = ref.partition(".")
+            name = rest.partition(".")[0]
+            if root == "tables" and name not in model.tables:
+                yield CatalogIssue(path, f"component {component.id}: no table {name!r}")
+
+
 def _usage_refs(
     path: str, where: str, source: str, component: CostComponent
 ) -> Iterator[CatalogIssue]:
@@ -184,6 +205,10 @@ def _check_cost_models(content: CatalogContent) -> list[CatalogIssue]:
             issues.append(CatalogIssue(located.path, msg))
         for component in model.components:
             issues += _component(located.path, model.type, component, COMPONENT_ROOTS)
+            issues += _table_refs(located.path, model, component)
+        for gap in model.gaps:
+            where = f"{model.type} gap {gap.id} when"
+            issues += _cel(located.path, where, gap.when, GAP_ROOTS)
     return issues
 
 
@@ -243,6 +268,12 @@ def _check_rules(content: CatalogContent) -> list[CatalogIssue]:
         e = edge.item
         issues += _type_issue(edge, e.type)
         once(edge.path, ("edge", e.type, e.attribute), f"edge rule {e.type}.{e.attribute}")
+    for link in content.links:
+        k = link.item
+        where = f"link {k.type}.{k.attribute} from {k.target}"
+        issues += _type_issue(link, k.type) + _type_issue(link, k.target)
+        issues += _cel(link.path, where, k.value, LINK_ROOTS)
+        once(link.path, ("link", k.type, k.attribute, k.target), where)
     for mapping in content.usage_maps:
         m = mapping.item
         issues += _type_issue(mapping, m.type)

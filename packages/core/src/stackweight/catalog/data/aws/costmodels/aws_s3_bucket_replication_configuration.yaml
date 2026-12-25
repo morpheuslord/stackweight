@@ -1,0 +1,29 @@
+# aws_s3_bucket_replication_configuration: copies made in the destination bucket. Storage is
+# priced there; Replication Time Control adds a charge for each GB, and a copy to another region
+# pays inter-region transfer.
+type: aws_s3_bucket_replication_configuration
+provider: aws
+references:
+  - https://aws.amazon.com/s3/pricing/
+components:
+  - id: replicated_put_requests
+    unit: request
+    quantity: "usage.replicated_requests_per_month"
+    usage_keys: [replicated_requests_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: Requests-Tier1
+  - id: replication_time_control
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.replicated_bytes_per_month / unit_bytes"
+    usage_keys: [replicated_bytes_per_month]
+    when: "attrs.rule.exists(r, has(r.destination) && has(r.destination[0].replication_time) && r.destination[0].replication_time[0].status == 'Enabled')"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_contains: S3RTC-Out-Bytes
+        transferType: IntraRegion Outbound

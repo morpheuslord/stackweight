@@ -1,0 +1,14 @@
+# aws_eks_capability: a managed capability (Argo CD, ACK or kro) by the hour.
+type: aws_eks_capability
+provider: aws
+references:
+  - https://aws.amazon.com/eks/pricing/
+components:
+  - id: capability_hours
+    unit: hour
+    quantity: "730"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEKS
+      filters:
+        usagetype_name: "AmazonEKSCapabilities-${attrs.type == 'ARGOCD' ? 'ArgoCD' : attrs.type == 'KRO' ? 'KRO' : 'ACK'}-Hours:perCapability"

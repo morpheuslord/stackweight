@@ -14,6 +14,7 @@ from support.estimating import (
 from support.fixture_snapshot import DATING_APP_STACK, DATING_APP_USAGE, dating_app_snapshot
 
 from stackweight.catalog.loader import Catalog
+from stackweight.catalog.schema import CostModel
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.engine import EstimateEngine
 from stackweight.estimate.files import load_usage
@@ -229,7 +230,7 @@ def test_region_unknown_unpriced():
     [
         ("-1", "invalid_quantity: quantity is -1"),
         ("'many'", "invalid_quantity: quantity is 'many'"),
-        ("attrs.missing * 2", "expression_failed"),
+        ("attrs.missing * 2", "unknown_input: missing is not set in the code"),
     ],
 )
 def test_bad_quantity_unpriced(quantity, reason):
@@ -529,3 +530,36 @@ def test_estimate_reports_resources_priced():
     )
     assert calls == [(0, 3), (1, 3), (2, 3), (3, 3)]
     assert len(est.line_items) == 3
+
+
+def test_table_looks_up_a_size_and_names_what_it_does_not_list():
+    model = cost_model(
+        "aws_instance", component("hours", "tables.units[attrs.instance_type] * 730")
+    ).model_copy(update={"tables": {"units": {"t9.fictional": 2.0}}})
+    (priced,) = run([web()], models=[model]).line_items
+    assert priced.quantity == Decimal(1460)
+    (missing,) = run([web("m9.fictional")], models=[model]).line_items
+    assert missing.reason == "unknown_input: the catalog does not list 'm9.fictional'"
+
+
+def test_gap_says_why_there_is_no_price():
+    model = CostModel.model_validate(
+        {
+            "type": "aws_instance",
+            "provider": "aws",
+            "references": ["https://aws.amazon.com/ec2/pricing/"],
+            "components": [],
+            "gaps": [
+                {
+                    "id": "spot",
+                    "when": "attrs.instance_type == 't9.fictional'",
+                    "reason": "Spot prices change with demand",
+                }
+            ],
+        }
+    )
+    est = run([web()], models=[model])
+    (item,) = est.line_items
+    assert item.reason == "no_cost_model: Spot prices change with demand"
+    assert item.monthly_usd is None
+    assert est.resource_states == {"aws_instance.web": ResourceState.UNPRICED}

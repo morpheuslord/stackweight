@@ -6,10 +6,11 @@ Every failure becomes an unpriced line item with a reason; nothing is guessed or
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
 from stackweight.catalog.filters import cached_expression, render_filters, template_sources
 from stackweight.catalog.schema import CostComponent
@@ -146,6 +147,9 @@ def price_component(
             return unpriced(UnpricedReason.INVALID_QUANTITY, f"quantity is {raw!r}")
         filters = render_filters(component.price.filters, request.activation)
     except ExpressionError as exc:
+        missing = _missing_key(exc)
+        if missing is not None:
+            return unpriced(UnpricedReason.UNKNOWN_INPUT, missing)
         return unpriced(UnpricedReason.EXPRESSION_FAILED, str(exc))
     if isinstance(filters, Unknown):
         return unpriced(UnpricedReason.UNKNOWN_INPUT, filters.reason_text(), quantity)
@@ -214,6 +218,24 @@ def unpriced_component(
     return PricedComponent(
         item, request.provider, component.price.service, scalable=_scalable(component, request)
     )
+
+
+_MISSING_KEY: Final = re.compile(r'Key not found in map : "([^"]*)"')
+
+
+def _missing_key(error: ExpressionError) -> str | None:
+    """Say in plain words which input an expression did not find, or ``None``.
+
+    An expression that reads ``attrs.instance_type`` when the code leaves it out fails with the
+    key it missed, and so does a table lookup for a size the catalog does not list.
+    """
+    found = _MISSING_KEY.search(error.message)
+    if found is None:
+        return None
+    name = found.group(1)
+    if re.search(rf"\battrs\b.*\.{re.escape(name)}\b", error.source):
+        return f"{name} is not set in the code"
+    return f"the catalog does not list {name!r}"
 
 
 def _scalable(component: CostComponent, request: ComponentRequest) -> bool:

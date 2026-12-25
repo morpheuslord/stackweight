@@ -97,3 +97,139 @@
   description: Data integration units times the hours copy activities run each month.
 - key: credits_per_month
   description: Credits or units the warehouse uses each month, from the account's usage page.
+- key: active_instance_hours_per_month
+  description: Hours instances spend handling requests each month, summed over all instances.
+- key: infrequent_access_stored_bytes
+  description: Average bytes kept in the infrequent access storage class over the month.
+- key: archive_stored_bytes
+  description: Average bytes kept in the archive storage class over the month.
+- key: infrequent_access_read_bytes_per_month
+  description: Bytes read from infrequent access or archive storage each month.
+- key: io_requests_per_month
+  description: Disk read and write requests each month.
+- key: one_zone_stored_bytes
+  description: Average bytes kept in S3 One Zone-IA over the month.
+- key: glacier_instant_stored_bytes
+  description: Average bytes kept in S3 Glacier Instant Retrieval over the month.
+- key: glacier_stored_bytes
+  description: Average bytes kept in S3 Glacier Flexible Retrieval over the month.
+- key: intelligent_tiering_stored_bytes
+  description: Average bytes kept in the frequent access tier of S3 Intelligent-Tiering over the month.
+- key: monitored_objects
+  description: Objects of 128 KB or more that S3 Intelligent-Tiering watches.
+- key: lifecycle_transitions_per_month
+  description: Objects that lifecycle rules move to an infrequent access class each month.
+- key: replicated_writes_per_month
+  description: Write requests copied to the secondary regions each month.
+- key: backtrack_records_per_month
+  description: Change records kept for Aurora Backtrack each month, from the change records metric.
+- key: capacity_unit_hours_per_month
+  description: Capacity unit hours used each month, from the service's capacity metric.
+- key: processing_units_per_month
+  description: "ElastiCache Processing Units used each month: about one per KB read or written."
+- key: memory_stored_bytes
+  description: Average bytes kept in the memory store over the month.
+- key: received_bytes_per_month
+  description: Bytes written to the service each month.
+- key: read_request_units_per_month
+  description: Read request units used each month.
+- key: write_request_units_per_month
+  description: Write request units used each month.
+- key: write_bytes_per_month
+  description: Bytes written each month.
+- key: stream_read_requests_per_month
+  description: GetRecords calls on the stream each month, other than those of Lambda triggers, which are free.
+- key: warm_stored_bytes
+  description: Average bytes kept in UltraWarm and cold storage over the month.
+- key: indexing_unit_hours_per_month
+  description: OpenSearch compute unit hours used for indexing each month.
+- key: search_unit_hours_per_month
+  description: OpenSearch compute unit hours used for search each month.
+- key: active_addresses
+  description: IP addresses in use that the service manages.
+- key: analyses_per_month
+  description: Analyses run each month.
+- key: edge_locations
+  description: Regions the core network policy names as edge locations.
+- key: federated_active_users
+  description: People who sign in through SAML or OIDC at least once in the month.
+- key: machine_token_requests_per_month
+  description: Tokens issued to machine-to-machine app clients each month.
+- key: state_transitions_per_month
+  description: "Steps run each month: executions times the states each one passes through, retries included."
+- key: partitions
+  description: Topic partitions in the cluster.
+- key: sent_bytes_per_month
+  description: Bytes read from the service each month.
+- key: shards
+  description: Shards of the stream the consumer reads.
+- key: emails_per_month
+  description: Email messages sent each month, one per recipient.
+- key: management_events_per_month
+  description: CloudTrail management events each month (API calls that change or read the account's setup).
+- key: log_bytes_analysed_per_month
+  description: Bytes of VPC flow logs and DNS query logs analysed each month.
+- key: data_events_per_month
+  description: S3 or Lambda data events each month (object reads and writes, function calls).
+- key: audit_events_per_month
+  description: Kubernetes audit log events each month.
+- key: monitored_vcpus
+  description: vCPUs watched by the runtime agent.
+- key: security_checks_per_month
+  description: "Security checks run each month: controls times the resources each one looks at, about daily."
+- key: findings_per_month
+  description: Findings sent to the service each month.
+- key: scanned_instances
+  description: Average number of instances scanned over the month.
+- key: images_per_month
+  description: Container images pushed and scanned each month.
+- key: image_rescans_per_month
+  description: Automated scans of images already in the registry each month.
+- key: scanned_functions
+  description: Average number of functions scanned over the month.
+- key: monitored_buckets
+  description: Buckets in the account that the service watches.
+- key: scanned_bytes_per_month
+  description: Bytes read by queries or scans each month.
+- key: configuration_items_per_month
+  description: Configuration changes recorded each month.
+- key: evaluations_per_month
+  description: Rule evaluations each month.
+- key: extra_management_events_per_month
+  description: Management events recorded by a second or later trail each month.
+- key: certificates_per_month
+  description: Certificates issued each month.
+- key: metric_updates_per_month
+  description: "Metric updates sent each month: about 43,800 per metric."
+- key: metric_samples_per_month
+  description: "Metric samples written each month: active series times samples a minute times 43,800."
+- key: query_samples_per_month
+  description: Metric samples read by queries each month.
+- key: editor_users
+  description: People who sign in with an editor or administrator licence in the month.
+- key: viewer_users
+  description: People who sign in to view dashboards in the month.
+- key: traces_per_month
+  description: Traces recorded each month.
+- key: build_minutes_per_month
+  description: Minutes builds run each month.
+- key: compute_gb_seconds_per_month
+  description: GB of memory times the seconds functions run each month.
+- key: registered_instances
+  description: Average number of instances registered over the month.
+- key: object_updates_per_month
+  description: Objects added, changed or deleted in the bucket each month.
+- key: vector_query_gb_per_month
+  description: GB of vectors read by queries each month, in the billing measure of the provider.
+- key: active_ip_addresses
+  description: IP addresses in use that the service keeps track of, on average over the month.
+- key: resolved_calls_per_month
+  description: Calls each month that the feature handles.
+- key: replicated_requests_per_month
+  description: Objects copied to the destination each month.
+- key: log_ingested_bytes_per_month
+  description: Log data taken in each month.
+- key: write_requests_per_month
+  description: Write requests each month.
+- key: replicated_bytes_per_month
+  description: Data copied to the destination each month.

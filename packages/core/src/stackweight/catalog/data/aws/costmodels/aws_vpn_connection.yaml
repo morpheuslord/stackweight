@@ -1,16 +1,16 @@
-# aws_vpn_connection: Site-to-Site VPN connection hours.
+# aws_vpn_connection: site-to-site VPN connection hours. Data sent over it is priced per flow.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files.
 type: aws_vpn_connection
 provider: aws
 derived_from_infracost: true
 references:
-  - https://aws.amazon.com/vpn/site-to-site-vpn-pricing/
+  - https://aws.amazon.com/vpn/pricing/
 components:
   - id: connection_hours
     unit: hour
     quantity: "730"
+    filters_checked: 2026-12-25
     price:
       service: AmazonVPC
       filters:
-        usagetype_suffix: VPN-Usage-Hours:ipsec.1
+        usagetype_name: "VPN-${has(attrs.tunnel_bandwidth) && attrs.tunnel_bandwidth == 'large' ? 'large-' : ''}Usage-Hours:ipsec.1"

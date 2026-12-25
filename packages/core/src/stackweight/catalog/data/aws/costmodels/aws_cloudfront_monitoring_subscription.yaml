@@ -1,0 +1,16 @@
+# aws_cloudfront_monitoring_subscription: additional metrics for the distribution, eight metrics
+# at the CloudWatch custom metric rate.
+type: aws_cloudfront_monitoring_subscription
+provider: aws
+references:
+  - https://aws.amazon.com/cloudfront/pricing/
+components:
+  - id: metrics
+    unit: metric
+    quantity: "8"
+    when: "attrs.monitoring_subscription[0].realtime_metrics_subscription_config[0].realtime_metrics_subscription_status == 'Enabled'"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: "CW:MetricMonitorUsage"

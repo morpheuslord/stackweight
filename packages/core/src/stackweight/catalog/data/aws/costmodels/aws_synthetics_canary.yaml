@@ -1,0 +1,17 @@
+# aws_synthetics_canary: canary runs. A canary that runs every five minutes runs 8,760 times a
+# month. Its Lambda, S3 and log charges are extra.
+type: aws_synthetics_canary
+provider: aws
+references:
+  - https://aws.amazon.com/cloudwatch/pricing/
+components:
+  - id: runs
+    unit: run
+    quantity: "has(usage.invocations_per_month) ? usage.invocations_per_month : 43800.0 / double(attrs.schedule[0].expression.replace('rate(', '').part(' ', 0))"
+    optional_usage_keys: [invocations_per_month]
+    when: "has(usage.invocations_per_month) || attrs.schedule[0].expression.contains('minute')"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: "CW:Canary-runs"

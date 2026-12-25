@@ -1,0 +1,16 @@
+# aws_fsx_backup: a backup kept for the month.
+type: aws_fsx_backup
+provider: aws
+references:
+  - https://aws.amazon.com/fsx/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonFSx
+      filters:
+        usagetype_name: BackupUsage

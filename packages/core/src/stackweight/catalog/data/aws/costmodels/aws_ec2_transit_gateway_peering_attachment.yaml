@@ -1,0 +1,15 @@
+# aws_ec2_transit_gateway_peering_attachment: attachment hours. Each side of a peering pays for
+# its own attachment.
+type: aws_ec2_transit_gateway_peering_attachment
+provider: aws
+references:
+  - https://aws.amazon.com/transit-gateway/pricing/
+components:
+  - id: attachment_hours
+    unit: hour
+    quantity: "730"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_name: TransitGateway-Hours

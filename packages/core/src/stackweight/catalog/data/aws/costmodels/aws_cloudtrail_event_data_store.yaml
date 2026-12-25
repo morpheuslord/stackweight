@@ -1,0 +1,28 @@
+# aws_cloudtrail_event_data_store: events ingested and queries run in CloudTrail Lake, at the
+# one-year extendable or seven-year retention price.
+type: aws_cloudtrail_event_data_store
+provider: aws
+references:
+  - https://aws.amazon.com/cloudtrail/pricing/
+components:
+  - id: ingestion
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.received_bytes_per_month / unit_bytes"
+    usage_keys: [received_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSCloudTrail
+      filters:
+        usagetype_name: "${has(attrs.billing_mode) && attrs.billing_mode == 'FIXED_RETENTION_PRICING' ? 'Ingestion-Bytes' : 'Ingestion-Bytes-1yearstore-Live-CloudTrail-Logs'}"
+  - id: queries
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.scanned_bytes_per_month / unit_bytes"
+    usage_keys: [scanned_bytes_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AWSCloudTrail
+      filters:
+        usagetype_name: QueryScanned-Bytes

@@ -1,0 +1,27 @@
+# aws_securitylake_data_lake: log data brought in and converted; storage is priced on the
+# buckets.
+type: aws_securitylake_data_lake
+provider: aws
+references:
+  - https://aws.amazon.com/security-lake/pricing/
+components:
+  - id: ingestion
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.received_bytes_per_month / unit_bytes"
+    usage_keys: [received_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonSecurityLake
+      filters:
+        usagetype_name: PaidOtherLogs-Bytes
+  - id: normalization
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.received_bytes_per_month / unit_bytes"
+    usage_keys: [received_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonSecurityLake
+      filters:
+        usagetype_name: PaidNormalization-Bytes

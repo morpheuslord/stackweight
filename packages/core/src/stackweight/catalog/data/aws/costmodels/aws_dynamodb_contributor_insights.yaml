@@ -1,0 +1,12 @@
+# aws_dynamodb_contributor_insights: contributor insights events and the rules it creates.
+type: aws_dynamodb_contributor_insights
+provider: aws
+references:
+  - https://aws.amazon.com/dynamodb/pricing/
+components: []
+gaps:
+  - id: events
+    when: "true"
+    reason: >-
+      contributor insights pays for each read and write event it looks at; add the event count
+      as an outside service with the price from the DynamoDB page

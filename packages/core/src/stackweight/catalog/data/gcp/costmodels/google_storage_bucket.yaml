@@ -2,7 +2,7 @@
 # operations. Dual-region buckets are not covered. Data out is priced by gcp.egress.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 # Price filters use the SKU fields of the Cloud Billing Catalog API: description,
-# resource_family, resource_group and usage_type (category.resourceFamily and so on).
+# resourceFamily, resourceGroup and usageType (category.resourceFamily and so on).
 type: google_storage_bucket
 provider: gcp
 derived_from_infracost: true
@@ -17,9 +17,9 @@ components:
     price:
       service: Cloud Storage
       filters:
-        usage_type: OnDemand
-        resource_family: Storage
-        resource_group: "${attrs.storage_class == 'NEARLINE' ? 'NearlineStorage' : (attrs.storage_class == 'COLDLINE' ? 'ColdlineStorage' : (attrs.storage_class == 'ARCHIVE' ? 'ArchiveStorage' : (attrs.location in ['US', 'EU', 'ASIA'] ? 'MultiRegionalStorage' : 'RegionalStorage')))}"
+        usageType: OnDemand
+        resourceFamily: Storage
+        resourceGroup: "${attrs.storage_class == 'NEARLINE' ? 'NearlineStorage' : (attrs.storage_class == 'COLDLINE' ? 'ColdlineStorage' : (attrs.storage_class == 'ARCHIVE' ? 'ArchiveStorage' : (attrs.location in ['US', 'EU', 'ASIA'] ? 'MultiRegionalStorage' : 'RegionalStorage')))}"
   - id: class_a_operations
     unit: 10K operations
     quantity: "usage.class_a_operations_per_month / 10000.0"
@@ -27,7 +27,7 @@ components:
     price:
       service: Cloud Storage
       filters:
-        usage_type: OnDemand
+        usageType: OnDemand
         description_prefix: "${attrs.storage_class == 'NEARLINE' ? 'Nearline' : (attrs.storage_class == 'COLDLINE' ? 'Coldline' : (attrs.storage_class == 'ARCHIVE' ? 'Archive' : 'Standard'))}"
         description_contains: Class A Operations
   - id: class_b_operations
@@ -37,6 +37,6 @@ components:
     price:
       service: Cloud Storage
       filters:
-        usage_type: OnDemand
+        usageType: OnDemand
         description_prefix: "${attrs.storage_class == 'NEARLINE' ? 'Nearline' : (attrs.storage_class == 'COLDLINE' ? 'Coldline' : (attrs.storage_class == 'ARCHIVE' ? 'Archive' : 'Standard'))}"
         description_contains: Class B Operations

@@ -1,0 +1,15 @@
+# aws_route53_traffic_policy_instance: a traffic flow policy record.
+type: aws_route53_traffic_policy_instance
+provider: aws
+references:
+  - https://aws.amazon.com/route53/pricing/
+components:
+  - id: policy_record
+    unit: record-month
+    quantity: "1"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonRoute53
+      region: aws-other
+      filters:
+        usagetype_name: Traffic-Flow-Policy-Records

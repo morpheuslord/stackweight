@@ -11,7 +11,7 @@
   label: Cloud Run 2 million requests
   service: Cloud Run
   filters:
-    usage_type: OnDemand
+    usageType: OnDemand
     description_contains: Requests
   unit: request
   amount: 2000000
@@ -22,7 +22,7 @@
   label: Cloud Run 180,000 vCPU-seconds
   service: Cloud Run
   filters:
-    usage_type: OnDemand
+    usageType: OnDemand
     description_contains: CPU Allocation Time
   unit: vCPU-second
   amount: 180000
@@ -33,7 +33,7 @@
   label: Cloud Run 360,000 GiB-seconds
   service: Cloud Run
   filters:
-    usage_type: OnDemand
+    usageType: OnDemand
     description_contains: Memory Allocation Time
   unit: GiB-second
   amount: 360000
@@ -44,7 +44,7 @@
   label: Cloud Run functions 2 million invocations
   service: Cloud Run Functions
   filters:
-    usage_type: OnDemand
+    usageType: OnDemand
     description_contains: Invocations
   unit: invocation
   amount: 2000000
@@ -55,7 +55,7 @@
   label: Cloud Logging 50 GiB
   service: Cloud Logging
   filters:
-    usage_type: OnDemand
+    usageType: OnDemand
     description_contains: Log Volume
   unit: GiB
   amount: 50
@@ -66,7 +66,7 @@
   label: Pub/Sub 10 GiB
   service: Cloud Pub/Sub
   filters:
-    usage_type: OnDemand
+    usageType: OnDemand
     description_contains: Message Delivery Basic
   unit: TiB
   amount: 0.009765625
@@ -97,7 +97,7 @@
   label: BigQuery 1 TiB of queries
   service: BigQuery
   filters:
-    usage_type: OnDemand
+    usageType: OnDemand
     description_prefix: "Analysis ("
   unit: TiB
   amount: 1
@@ -108,7 +108,7 @@
   label: BigQuery 10 GiB stored
   service: BigQuery
   filters:
-    usage_type: OnDemand
+    usageType: OnDemand
     description_prefix: Active Logical Storage
   unit: GiB-month
   amount: 10

@@ -1,0 +1,14 @@
+# aws_ec2_traffic_mirror_session: one mirrored network interface by the hour.
+type: aws_ec2_traffic_mirror_session
+provider: aws
+references:
+  - https://aws.amazon.com/vpc/pricing/
+components:
+  - id: mirror_hours
+    unit: hour
+    quantity: "730"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_name: ENI-Mirror

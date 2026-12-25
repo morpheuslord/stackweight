@@ -1,8 +1,10 @@
-# aws_s3_bucket: Standard storage and request charges. Data sent to the internet is priced
-# per flow by aws.internet_egress.
+# aws_s3_bucket: storage by class, requests, retrievals from the cheaper classes and
+# Intelligent-Tiering monitoring. Data out to the internet is priced per flow by
+# aws.internet_egress. Give the bytes a lifecycle rule moves to another class under that class;
+# stored_bytes is what stays in S3 Standard. Cheaper classes bill at least 30 days (Standard-IA,
+# One Zone-IA), 90 days (Glacier Instant and Flexible Retrieval) or 180 days (Deep Archive) and
+# 128 KB an object where S3 says so.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files. Requests read
-# the standard Tier1 (PUT, COPY, POST, LIST) and Tier2 (GET) rows, not the annotation rows.
 type: aws_s3_bucket
 provider: aws
 derived_from_infracost: true
@@ -14,28 +16,130 @@ components:
     unit_bytes: 1073741824
     quantity: "usage.stored_bytes / unit_bytes"
     usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
     price:
       service: AmazonS3
       filters:
         productFamily: Storage
         volumeType: Standard
+        usagetype_name: TimedStorage-ByteHrs
   - id: put_requests
     unit: request
     quantity: "usage.put_requests_per_month"
     usage_keys: [put_requests_per_month]
+    filters_checked: 2026-12-25
     price:
       service: AmazonS3
       filters:
         productFamily: API Request
         group: S3-API-Tier1
-        usagetype_suffix: Requests-Tier1
+        usagetype_name: Requests-Tier1
   - id: get_requests
     unit: request
     quantity: "usage.get_requests_per_month"
     usage_keys: [get_requests_per_month]
+    filters_checked: 2026-12-25
     price:
       service: AmazonS3
       filters:
         productFamily: API Request
         group: S3-API-Tier2
-        usagetype_suffix: Requests-Tier2
+        usagetype_name: Requests-Tier2
+  - id: infrequent_access_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.infrequent_access_stored_bytes / unit_bytes"
+    usage_keys: [infrequent_access_stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: TimedStorage-SIA-ByteHrs
+  - id: one_zone_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.one_zone_stored_bytes / unit_bytes"
+    usage_keys: [one_zone_stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: TimedStorage-ZIA-ByteHrs
+  - id: glacier_instant_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.glacier_instant_stored_bytes / unit_bytes"
+    usage_keys: [glacier_instant_stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: TimedStorage-GIR-ByteHrs
+  - id: glacier_flexible_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.glacier_stored_bytes / unit_bytes"
+    usage_keys: [glacier_stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: TimedStorage-GlacierByteHrs
+  - id: deep_archive_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.archive_stored_bytes / unit_bytes"
+    usage_keys: [archive_stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3GlacierDeepArchive
+      filters:
+        usagetype_name: TimedStorage-GDA-ByteHrs
+  - id: intelligent_tiering_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.intelligent_tiering_stored_bytes / unit_bytes"
+    usage_keys: [intelligent_tiering_stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: TimedStorage-INT-FA-ByteHrs
+  - id: intelligent_tiering_monitoring
+    unit: object-month
+    quantity: "usage.monitored_objects"
+    usage_keys: [monitored_objects]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: Monitoring-Automation-INT
+  - id: infrequent_access_retrieval
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.infrequent_access_read_bytes_per_month / unit_bytes"
+    usage_keys: [infrequent_access_read_bytes_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: Retrieval-SIA
+  - id: lifecycle_transitions
+    unit: request
+    quantity: "usage.lifecycle_transitions_per_month"
+    usage_keys: [lifecycle_transitions_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: Requests-SIA-Tier1
+        productFamily: API Request

@@ -1,0 +1,23 @@
+# aws_ec2_capacity_reservation: reserved capacity costs the on-demand rate for as long as it is
+# kept, used or not. Instances that run in it are priced on their own, so this is the most it
+# adds.
+type: aws_ec2_capacity_reservation
+provider: aws
+references:
+  - https://aws.amazon.com/ec2/pricing/on-demand/
+components:
+  - id: reserved_hours
+    unit: hour
+    quantity: "730 * attrs.instance_count"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEC2
+      unit: Hrs
+      filters:
+        productFamily: Compute Instance
+        instanceType: "${attrs.instance_type}"
+        operatingSystem: "${attrs.instance_platform.startsWith('Windows') ? 'Windows' : attrs.instance_platform.startsWith('Red Hat') ? 'RHEL' : attrs.instance_platform.startsWith('SUSE') ? 'SUSE' : 'Linux'}"
+        tenancy: "${attrs.tenancy == 'dedicated' ? 'Dedicated' : 'Shared'}"
+        preInstalledSw: NA
+        capacitystatus: Used
+        licenseModel: No License required

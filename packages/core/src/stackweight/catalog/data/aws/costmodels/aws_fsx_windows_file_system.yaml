@@ -1,0 +1,39 @@
+# aws_fsx_windows_file_system: storage, throughput capacity and backups.
+type: aws_fsx_windows_file_system
+provider: aws
+references:
+  - https://aws.amazon.com/fsx/windows/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    quantity: "attrs.storage_capacity"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonFSx
+      filters:
+        fileSystemType: Windows
+        productFamily: Storage
+        deploymentOption: "${attrs.deployment_type.startsWith('MULTI_AZ') ? 'Multi-AZ' : 'Single-AZ'}"
+        storageType: "${attrs.storage_type}"
+  - id: throughput
+    unit: MBps-month
+    quantity: "attrs.throughput_capacity"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonFSx
+      filters:
+        fileSystemType: Windows
+        productFamily: Provisioned Throughput
+        deploymentOption: "${attrs.deployment_type.startsWith('MULTI_AZ') ? 'Multi-AZ' : 'Single-AZ'}"
+  - id: backups
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonFSx
+      filters:
+        fileSystemType: Windows
+        usagetype_contains: BackupUsage

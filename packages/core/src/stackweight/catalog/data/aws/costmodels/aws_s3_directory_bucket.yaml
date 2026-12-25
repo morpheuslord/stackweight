@@ -1,0 +1,56 @@
+# aws_s3_directory_bucket: S3 Express One Zone storage, requests and data moved.
+type: aws_s3_directory_bucket
+provider: aws
+references:
+  - https://aws.amazon.com/s3/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: TimedStorage-XZ-ByteHrs
+  - id: put_requests
+    unit: request
+    quantity: "usage.put_requests_per_month"
+    usage_keys: [put_requests_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: Requests-XZ-Tier1
+  - id: get_requests
+    unit: request
+    quantity: "usage.get_requests_per_month"
+    usage_keys: [get_requests_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: Requests-XZ-Tier2
+  - id: data_uploaded
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.received_bytes_per_month / unit_bytes"
+    usage_keys: [received_bytes_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: Upload-XZ
+  - id: data_retrieved
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.sent_bytes_per_month / unit_bytes"
+    usage_keys: [sent_bytes_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: Retrieval-XZ

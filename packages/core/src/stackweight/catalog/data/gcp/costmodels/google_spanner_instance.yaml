@@ -16,7 +16,7 @@ components:
     price:
       service: Cloud Spanner
       filters:
-        usage_type: OnDemand
+        usageType: OnDemand
         description_prefix: "${has(attrs.edition) && attrs.edition == 'ENTERPRISE_PLUS' ? 'Read-Write Replica for Enterprise Plus Edition' : has(attrs.edition) && attrs.edition == 'ENTERPRISE' ? 'Read-Write Replica for Enterprise Edition' : 'Read-Write Replica for Standard Edition'}"
   - id: storage
     unit: GiB-month
@@ -27,5 +27,5 @@ components:
     price:
       service: Cloud Spanner
       filters:
-        usage_type: OnDemand
+        usageType: OnDemand
         description_prefix: SSD Storage for Replica

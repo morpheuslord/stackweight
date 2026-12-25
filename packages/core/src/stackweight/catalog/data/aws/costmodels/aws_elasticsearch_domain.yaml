@@ -1,0 +1,76 @@
+# aws_elasticsearch_domain: data, dedicated master and UltraWarm node hours, EBS storage and
+# provisioned IOPS, and warm data in managed storage.
+type: aws_elasticsearch_domain
+provider: aws
+references:
+  - https://aws.amazon.com/opensearch-service/pricing/
+components:
+  - id: data_node_hours
+    unit: hour
+    quantity: "730 * attrs.cluster_config[0].instance_count"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonES
+      unit: Hrs
+      filters:
+        productFamily: Amazon OpenSearch Service Instance
+        usagetype_name: "ESInstance:${attrs.cluster_config[0].instance_type.replace('.search', '').replace('.elasticsearch', '')}"
+  - id: master_node_hours
+    unit: hour
+    quantity: "730 * attrs.cluster_config[0].dedicated_master_count"
+    when: "attrs.cluster_config[0].dedicated_master_enabled == true"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonES
+      unit: Hrs
+      filters:
+        usagetype_name: "ESInstance:${attrs.cluster_config[0].dedicated_master_type.replace('.search', '').replace('.elasticsearch', '')}"
+  - id: warm_node_hours
+    unit: hour
+    quantity: "730 * attrs.cluster_config[0].warm_count"
+    when: "has(attrs.cluster_config[0].warm_enabled) && attrs.cluster_config[0].warm_enabled == true"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonES
+      unit: Hrs
+      filters:
+        usagetype_name: "ESInstance:${attrs.cluster_config[0].warm_type.replace('.search', '').replace('.elasticsearch', '')}"
+  - id: managed_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.warm_stored_bytes / unit_bytes"
+    usage_keys: [warm_stored_bytes]
+    when: "has(attrs.cluster_config[0].warm_enabled) && attrs.cluster_config[0].warm_enabled == true"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonES
+      filters:
+        usagetype_name: "ES:Managed-Storage"
+  - id: storage
+    unit: GB-month
+    quantity: "attrs.cluster_config[0].instance_count * attrs.ebs_options[0].volume_size"
+    when: "has(attrs.ebs_options) && size(attrs.ebs_options) > 0 && attrs.ebs_options[0].ebs_enabled == true && has(attrs.ebs_options[0].volume_size)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonES
+      filters:
+        productFamily: Amazon OpenSearch Service Volume
+        storageMedia: "${has(attrs.ebs_options[0].volume_type) ? (attrs.ebs_options[0].volume_type == 'gp3' ? 'GP3' : attrs.ebs_options[0].volume_type == 'io1' ? 'PIOPS' : attrs.ebs_options[0].volume_type == 'standard' ? 'Magnetic' : 'GP2') : 'GP2'}"
+  - id: gp3_extra_iops
+    unit: IOPS-month
+    quantity: "attrs.cluster_config[0].instance_count * (attrs.ebs_options[0].iops - 3000)"
+    when: "has(attrs.ebs_options) && size(attrs.ebs_options) > 0 && has(attrs.ebs_options[0].volume_type) && attrs.ebs_options[0].volume_type == 'gp3' && has(attrs.ebs_options[0].iops) && attrs.ebs_options[0].iops > 3000 && attrs.ebs_options[0].volume_size < 1024"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonES
+      filters:
+        usagetype_name: "ES:GP3-PIOPS"
+  - id: provisioned_iops
+    unit: IOPS-month
+    quantity: "attrs.cluster_config[0].instance_count * attrs.ebs_options[0].iops"
+    when: "has(attrs.ebs_options) && size(attrs.ebs_options) > 0 && has(attrs.ebs_options[0].volume_type) && attrs.ebs_options[0].volume_type == 'io1'"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonES
+      filters:
+        usagetype_name: "ES:PIOPS"

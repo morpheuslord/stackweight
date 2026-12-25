@@ -1,0 +1,24 @@
+# aws_lightsail_instance: the hourly rate of the instance bundle, whose monthly price it adds up
+# to.
+type: aws_lightsail_instance
+provider: aws
+references:
+  - https://aws.amazon.com/lightsail/pricing/
+tables:
+  memory:
+    "nano": "0.5GB"
+    "micro": "1GB"
+    "small": "2GB"
+    "medium": "4GB"
+    "large": "8GB"
+    "xlarge": "16GB"
+    "2xlarge": "32GB"
+components:
+  - id: bundle_hours
+    unit: hour
+    quantity: "730"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonLightsail
+      filters:
+        usagetype_name: "BundleUsage:${tables.memory[attrs.bundle_id.matches('^nano') ? 'nano' : attrs.bundle_id.matches('^micro') ? 'micro' : attrs.bundle_id.matches('^small') ? 'small' : attrs.bundle_id.matches('^medium') ? 'medium' : attrs.bundle_id.matches('^large') ? 'large' : attrs.bundle_id.matches('^xlarge') ? 'xlarge' : attrs.bundle_id.matches('^2xlarge') ? '2xlarge' : attrs.bundle_id]}${attrs.bundle_id.contains('_win_') ? '_win' : ''}${attrs.bundle_id.contains('_ipv6_') ? '_IPv6' : ''}"

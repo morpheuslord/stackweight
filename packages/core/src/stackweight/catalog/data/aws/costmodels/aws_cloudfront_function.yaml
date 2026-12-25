@@ -1,0 +1,16 @@
+# aws_cloudfront_function: function runs at the edge.
+type: aws_cloudfront_function
+provider: aws
+references:
+  - https://aws.amazon.com/cloudfront/pricing/
+components:
+  - id: invocations
+    unit: request
+    quantity: "usage.invocations_per_month"
+    usage_keys: [invocations_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCloudFront
+      region: aws-other
+      filters:
+        usagetype_name: Executions-CloudFrontFunctions

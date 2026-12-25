@@ -1,0 +1,15 @@
+# aws_config_conformance_pack: rule evaluations of the pack.
+type: aws_config_conformance_pack
+provider: aws
+references:
+  - https://aws.amazon.com/config/pricing/
+components:
+  - id: evaluations
+    unit: evaluation
+    quantity: "usage.evaluations_per_month"
+    usage_keys: [evaluations_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSConfig
+      filters:
+        usagetype_name: ConformancePackEvaluations

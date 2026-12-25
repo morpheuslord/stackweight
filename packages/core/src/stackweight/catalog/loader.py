@@ -10,6 +10,7 @@ Layout of a catalog directory::
         hidden/*.yaml               lists of HiddenRule
         free.yaml                   FreeTypes
         edges.yaml                  list of EdgeRule
+        links.yaml                  list of LinkRule
         usage_map.yaml              list of UsageMapping
         assumptions.yaml            list of DataSourceAssumption
         free_allowances.yaml        list of FreeAllowance
@@ -42,6 +43,7 @@ from stackweight.catalog.schema import (
     FreeAllowance,
     FreeTypes,
     HiddenRule,
+    LinkRule,
     ManualUsageKey,
     UsageMapping,
 )
@@ -59,6 +61,7 @@ _LIST_DIRS: Final[dict[str, type[BaseModel]]] = {
 }
 _LIST_FILES: Final[dict[str, type[BaseModel]]] = {
     "edges.yaml": EdgeRule,
+    "links.yaml": LinkRule,
     "usage_map.yaml": UsageMapping,
     "assumptions.yaml": DataSourceAssumption,
     "free_allowances.yaml": FreeAllowance,
@@ -68,6 +71,7 @@ _LIST_FILES: Final[dict[str, type[BaseModel]]] = {
 }
 _LIST_FILE_ATTRS: Final[dict[str, str]] = {
     "edges.yaml": "edges",
+    "links.yaml": "links",
     "usage_map.yaml": "usage_maps",
     "assumptions.yaml": "assumptions",
     "free_allowances.yaml": "allowances",
@@ -90,6 +94,7 @@ class Catalog:
         self._defaults = _by_type(content.defaults)
         self._expansions = _by_type(content.expansions)
         self._edges = _by_type(content.edges)
+        self._links = _by_type(content.links)
         self._usage_maps = _by_type(content.usage_maps)
         self._assumptions = {a.item.type: a.item for a in content.assumptions}
         self._free = frozenset(t for f in content.free for t in f.item.types)
@@ -148,6 +153,10 @@ class Catalog:
         """Return the edge rules declared for ``type``."""
         return list(self._edges.get(type, ()))
 
+    def links(self, type: str) -> list[LinkRule]:
+        """Return the link rules that fill in attributes of ``type``, in file order."""
+        return list(self._links.get(type, ()))
+
     def usage_mappings(self, type: str) -> list[UsageMapping]:
         """Return the usage mappings declared for ``type``."""
         return list(self._usage_maps.get(type, ()))
@@ -203,7 +212,7 @@ def _provider(located: Located[FreeAllowance]) -> str:
     return located.provider
 
 
-def _by_type[T: (DefaultRule, ExpansionRule, EdgeRule, UsageMapping)](
+def _by_type[T: (DefaultRule, ExpansionRule, EdgeRule, LinkRule, UsageMapping)](
     items: Iterable[Located[T]],
 ) -> dict[str, list[T]]:
     out: dict[str, list[T]] = defaultdict(list)

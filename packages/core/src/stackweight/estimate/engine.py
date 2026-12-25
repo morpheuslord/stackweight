@@ -28,6 +28,7 @@ from typing import Any
 from stackweight.catalog import Catalog
 from stackweight.catalog.activation import plain_attributes, plain_value, subnet_count
 from stackweight.catalog.expansions import cost_carrier
+from stackweight.catalog.filters import cached_expression
 from stackweight.catalog.schema import CostComponent, CostModel
 from stackweight.estimate.account import AccountPricing
 from stackweight.estimate.account_charges import account_charges
@@ -319,6 +320,7 @@ class EstimateEngine:
             "region": region,
             "zone": zone,
             "subnet_count": subnet_count(resource),
+            "tables": model.tables,
         }
         out: list[PricedComponent] = []
         for component in model.components:
@@ -349,6 +351,33 @@ class EstimateEngine:
             priced = price_component(component, request, self._prices)
             if priced is not None:
                 out.append(priced)
+        out.extend(self._gaps(model, resource, attrs, region))
+        return out
+
+    def _gaps(
+        self, model: CostModel, resource: Resource, attrs: Mapping[str, Any], region: object
+    ) -> list[PricedComponent]:
+        """Return an unpriced line for each shape of the resource the model has no price for."""
+        out: list[PricedComponent] = []
+        for gap in model.gaps:
+            try:
+                applies = cached_expression(gap.when).evaluate({"attrs": attrs, "region": region})
+            except ExpressionError:
+                continue  # it reads an attribute the code leaves out, so the shape is not it
+            if applies is not True:
+                continue  # an unknown input already leaves the components that read it unpriced
+            item = LineItem(
+                address=resource.address,
+                component_id=gap.id,
+                category="fixed",
+                quantity=None,
+                unit="month",
+                unit_price_usd=None,
+                monthly_usd=None,
+                priced=False,
+                reason=f"{UnpricedReason.NO_COST_MODEL.value}: {gap.reason}",
+            )
+            out.append(PricedComponent(item, resource.provider, model.type))
         return out
 
     def _spec(

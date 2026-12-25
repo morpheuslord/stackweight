@@ -1,0 +1,16 @@
+# aws_ec2_client_vpn_endpoint: hours clients stay connected; each associated subnet is priced on
+# its association.
+type: aws_ec2_client_vpn_endpoint
+provider: aws
+references:
+  - https://aws.amazon.com/vpn/pricing/
+components:
+  - id: connection_hours
+    unit: hour
+    quantity: "usage.connection_minutes_per_month / 60.0"
+    usage_keys: [connection_minutes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_name: ClientVPN-ConnectionHours

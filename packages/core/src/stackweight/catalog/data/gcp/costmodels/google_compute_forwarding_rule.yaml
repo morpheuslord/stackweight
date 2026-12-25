@@ -3,7 +3,7 @@
 # priced here at that rate.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 # Price filters use the SKU fields of the Cloud Billing Catalog API: description,
-# resource_family, resource_group and usage_type (category.resourceFamily and so on).
+# resourceFamily, resourceGroup and usageType (category.resourceFamily and so on).
 type: google_compute_forwarding_rule
 provider: gcp
 derived_from_infracost: true
@@ -16,7 +16,7 @@ components:
     price:
       service: Compute Engine
       filters:
-        usage_type: OnDemand
+        usageType: OnDemand
         description_contains: Forwarding Rule Minimum Service Charge
   - id: data_processed
     unit: GiB
@@ -26,5 +26,5 @@ components:
     price:
       service: Compute Engine
       filters:
-        usage_type: OnDemand
+        usageType: OnDemand
         description_contains: Load Balancing Data Processing

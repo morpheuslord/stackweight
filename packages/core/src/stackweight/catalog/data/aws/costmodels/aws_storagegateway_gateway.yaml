@@ -1,0 +1,28 @@
+# aws_storagegateway_gateway: data written through the gateway; what it stores is priced on the
+# bucket, or as volume or virtual tape storage.
+type: aws_storagegateway_gateway
+provider: aws
+references:
+  - https://aws.amazon.com/storagegateway/pricing/
+components:
+  - id: data_written
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.write_bytes_per_month / unit_bytes"
+    usage_keys: [write_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSStorageGateway
+      filters:
+        usagetype_name: Uploaded-Bytes
+  - id: volume_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "has(attrs.gateway_type) && attrs.gateway_type in ['CACHED', 'STORED', 'VTL']"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSStorageGateway
+      filters:
+        usagetype_name: "${attrs.gateway_type == 'VTL' ? 'Gateway:VTL-Storage' : 'Gateway:VolumeUsage'}"

@@ -1,0 +1,13 @@
+# aws_guardduty_detector_feature: one protection plan of a detector, billed by what it reads.
+# Give the figures on the detector.
+type: aws_guardduty_detector_feature
+provider: aws
+references:
+  - https://aws.amazon.com/guardduty/pricing/
+components: []
+gaps:
+  - id: feature_usage
+    when: "attrs.status == 'ENABLED'"
+    reason: >-
+      this protection plan is billed by the events, vCPUs or GB it reads; add the figure from
+      the GuardDuty usage page as an outside service

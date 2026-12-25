@@ -2,7 +2,7 @@
 # rotation adds an active version until old versions are destroyed; enter the count kept.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 # Price filters use the SKU fields of the Cloud Billing Catalog API: description,
-# resource_family, resource_group and usage_type (category.resourceFamily and so on).
+# resourceFamily, resourceGroup and usageType (category.resourceFamily and so on).
 type: google_kms_crypto_key
 provider: gcp
 derived_from_infracost: true
@@ -16,7 +16,7 @@ components:
     price:
       service: Cloud Key Management Service (KMS)
       filters:
-        usage_type: OnDemand
+        usageType: OnDemand
         description_prefix: "Active ${has(attrs.version_template) && size(attrs.version_template) > 0 && attrs.version_template[0].protection_level == 'HSM' ? 'HSM' : 'software'} symmetric key versions"
   - id: operations
     unit: 10K operations
@@ -25,5 +25,5 @@ components:
     price:
       service: Cloud Key Management Service (KMS)
       filters:
-        usage_type: OnDemand
+        usageType: OnDemand
         description_prefix: "Cryptographic operations with a ${has(attrs.version_template) && size(attrs.version_template) > 0 && attrs.version_template[0].protection_level == 'HSM' ? 'HSM' : 'software'} symmetric key"

@@ -1,0 +1,29 @@
+# aws_elastic_beanstalk_environment: Elastic Beanstalk is free; the environment pays for the
+# instances its settings start.
+type: aws_elastic_beanstalk_environment
+provider: aws
+references:
+  - https://aws.amazon.com/elasticbeanstalk/pricing/
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "730 * (attrs.setting.exists(s, s.name == 'MinSize') ? double(attrs.setting.filter(s, s.name == 'MinSize')[0].value) : 1.0)"
+    when: "has(attrs.setting) && attrs.setting.exists(s, s.name == 'InstanceType' || s.name == 'InstanceTypes')"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEC2
+      unit: Hrs
+      filters:
+        productFamily: Compute Instance
+        instanceType: "${attrs.setting.exists(s, s.name == 'InstanceType') ? attrs.setting.filter(s, s.name == 'InstanceType')[0].value : attrs.setting.filter(s, s.name == 'InstanceTypes')[0].value}"
+        operatingSystem: Linux
+        tenancy: Shared
+        preInstalledSw: NA
+        capacitystatus: Used
+        licenseModel: No License required
+gaps:
+  - id: instances_not_named
+    when: "!has(attrs.setting) || !attrs.setting.exists(s, s.name == 'InstanceType' || s.name == 'InstanceTypes')"
+    reason: >-
+      the environment starts instances but its settings name no InstanceType; add the setting
+      to price them

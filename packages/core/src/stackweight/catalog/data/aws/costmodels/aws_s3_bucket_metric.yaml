@@ -1,0 +1,16 @@
+# aws_s3_bucket_metric: request metrics, billed as sixteen CloudWatch custom metrics for each
+# filter.
+type: aws_s3_bucket_metric
+provider: aws
+references:
+  - https://aws.amazon.com/s3/pricing/
+  - https://aws.amazon.com/cloudwatch/pricing/
+components:
+  - id: custom_metrics
+    unit: metric-month
+    quantity: "16"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: "CW:MetricMonitorUsage"

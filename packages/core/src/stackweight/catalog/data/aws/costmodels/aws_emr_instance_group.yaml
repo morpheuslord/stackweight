@@ -1,0 +1,29 @@
+# aws_emr_instance_group: EC2 hours and the EMR fee for a task instance group.
+type: aws_emr_instance_group
+provider: aws
+references:
+  - https://aws.amazon.com/emr/pricing/
+components:
+  - id: ec2_hours
+    unit: hour
+    quantity: "730 * (has(attrs.instance_count) ? attrs.instance_count : 1.0)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEC2
+      unit: Hrs
+      filters:
+        productFamily: Compute Instance
+        instanceType: "${attrs.instance_type}"
+        operatingSystem: Linux
+        tenancy: Shared
+        preInstalledSw: NA
+        capacitystatus: Used
+        licenseModel: No License required
+  - id: emr_hours
+    unit: hour
+    quantity: "730 * (has(attrs.instance_count) ? attrs.instance_count : 1.0)"
+    filters_checked: 2026-12-25
+    price:
+      service: ElasticMapReduce
+      filters:
+        usagetype_name: "BoxUsage:${attrs.instance_type}"

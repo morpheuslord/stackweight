@@ -1,0 +1,17 @@
+# aws_ebs_snapshot: snapshot storage. Snapshots keep only changed blocks; without a figure the
+# whole source volume is taken, the most the first snapshot can hold.
+type: aws_ebs_snapshot
+provider: aws
+references:
+  - https://aws.amazon.com/ebs/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "has(usage.snapshot_stored_bytes) ? usage.snapshot_stored_bytes / unit_bytes : attrs.source_size"
+    optional_usage_keys: [snapshot_stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEC2
+      filters:
+        usagetype_name: "${has(attrs.storage_tier) && attrs.storage_tier == 'archive' ? 'EBS:SnapshotArchiveStorage' : 'EBS:SnapshotUsage'}"

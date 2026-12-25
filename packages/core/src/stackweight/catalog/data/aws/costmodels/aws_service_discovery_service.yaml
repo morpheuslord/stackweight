@@ -1,0 +1,27 @@
+# aws_service_discovery_service: instances registered and lookups made through the API.
+# Instances found by DNS only pay for the hosted zone and queries.
+type: aws_service_discovery_service
+provider: aws
+references:
+  - https://aws.amazon.com/cloud-map/pricing/
+components:
+  - id: registered_instances
+    unit: instance-month
+    quantity: "usage.registered_instances"
+    usage_keys: [registered_instances]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AWSCloudMap
+      filters:
+        usagetype_name: Cloud-Map-Resources
+  - id: lookups
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AWSCloudMap
+      filters:
+        usagetype_name: Cloud-Map-API-Calls

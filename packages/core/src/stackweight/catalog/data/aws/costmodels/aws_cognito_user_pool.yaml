@@ -1,0 +1,37 @@
+# aws_cognito_user_pool: monthly active users at the pool's feature plan (Essentials when none
+# is set). The first 10,000 users a month are free on Lite and Essentials. Users who sign in
+# through SAML or OIDC, SMS messages and machine-to-machine tokens cost extra.
+type: aws_cognito_user_pool
+provider: aws
+references:
+  - https://aws.amazon.com/cognito/pricing/
+components:
+  - id: active_users
+    unit: user
+    quantity: "usage.monthly_active_users"
+    usage_keys: [monthly_active_users]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCognito
+      filters:
+        usagetype_name: "${has(attrs.user_pool_tier) && attrs.user_pool_tier == 'LITE' ? 'CognitoLiteMAU' : has(attrs.user_pool_tier) && attrs.user_pool_tier == 'PLUS' ? 'CognitoPlusMAU' : 'CognitoEssentialsMAU'}"
+  - id: federated_users
+    unit: user
+    quantity: "usage.federated_active_users"
+    usage_keys: [federated_active_users]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCognito
+      filters:
+        usagetype_name: CognitoEnterpriseMAU
+  - id: machine_tokens
+    unit: token request
+    quantity: "usage.machine_token_requests_per_month"
+    usage_keys: [machine_token_requests_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCognito
+      filters:
+        usagetype_name: CUPM2MTokenRequestsFull

@@ -1,0 +1,15 @@
+# aws_db_proxy: RDS Proxy, per vCPU of the databases behind it (at least two). Set target_vcpu
+# in a scenario when the databases are larger.
+type: aws_db_proxy
+provider: aws
+references:
+  - https://aws.amazon.com/rds/proxy/pricing/
+components:
+  - id: proxy_vcpu_hours
+    unit: vCPU-hour
+    quantity: "730 * attrs.target_vcpu"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonRDS
+      filters:
+        usagetype_name: "RDS:ProxyUsage"

@@ -1,0 +1,16 @@
+# aws_cloudwatch_log_data_protection_policy: log data scanned for sensitive data.
+type: aws_cloudwatch_log_data_protection_policy
+provider: aws
+references:
+  - https://aws.amazon.com/cloudwatch/pricing/
+components:
+  - id: scanned
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.log_ingested_bytes_per_month / unit_bytes"
+    usage_keys: [log_ingested_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: DataProtection-Bytes

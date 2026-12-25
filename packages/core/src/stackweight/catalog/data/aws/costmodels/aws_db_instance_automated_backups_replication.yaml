@@ -1,0 +1,18 @@
+# aws_db_instance_automated_backups_replication: backups kept in the second region. The copy
+# also pays inter-region transfer.
+type: aws_db_instance_automated_backups_replication
+provider: aws
+references:
+  - https://aws.amazon.com/rds/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonRDS
+      filters:
+        usagetype_name: "RDS:ChargedBackupUsage"
+        databaseEngine: PostgreSQL

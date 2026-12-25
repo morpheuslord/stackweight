@@ -1,0 +1,57 @@
+# aws_fsx_openzfs_file_system: storage, throughput and provisioned IOPS above three per GB.
+type: aws_fsx_openzfs_file_system
+provider: aws
+references:
+  - https://aws.amazon.com/fsx/openzfs/pricing/
+tables:
+  deployment:
+    "SINGLE_AZ_1": "Single-AZ"
+    "SINGLE_AZ_2": "Single-AZ_2"
+    "SINGLE_AZ_HA_1": "Single-AZ_HA"
+    "SINGLE_AZ_HA_2": "Single-AZ_HA_2"
+    "MULTI_AZ_1": "Multi-AZ"
+components:
+  - id: storage
+    unit: GB-month
+    quantity: "attrs.storage_capacity"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonFSx
+      filters:
+        fileSystemType: OpenZFS
+        productFamily: Storage
+        storageType: SSD
+        deploymentOption: "${attrs.deployment_type.startsWith('MULTI') ? 'Multi-AZ' : 'Single-AZ'}"
+  - id: throughput
+    unit: MBps-month
+    quantity: "attrs.throughput_capacity"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonFSx
+      filters:
+        fileSystemType: OpenZFS
+        productFamily: Provisioned Throughput
+        deploymentOption: "${tables.deployment[attrs.deployment_type]}"
+  - id: extra_iops
+    unit: IOPS-month
+    quantity: "attrs.disk_iops_configuration[0].iops - 3.0 * attrs.storage_capacity"
+    when: "has(attrs.disk_iops_configuration) && has(attrs.disk_iops_configuration[0].iops) && attrs.disk_iops_configuration[0].iops > 3.0 * attrs.storage_capacity"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonFSx
+      filters:
+        fileSystemType: OpenZFS
+        productFamily: Provisioned IOPS
+        deploymentOption: "${tables.deployment[attrs.deployment_type]}"
+  - id: backups
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonFSx
+      filters:
+        fileSystemType: OpenZFS
+        usagetype_contains: BackupUsage

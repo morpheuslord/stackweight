@@ -1,0 +1,16 @@
+# aws_dx_connection: port hours by speed. Data out over the connection is priced by Direct
+# Connect location and not included.
+type: aws_dx_connection
+provider: aws
+references:
+  - https://aws.amazon.com/directconnect/pricing/
+components:
+  - id: port_hours
+    unit: hour
+    quantity: "730"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSDirectConnect
+      filters:
+        usagetype_suffix: "PortUsage:${attrs.bandwidth.replace('Gbps', 'G').replace('Mbps', 'M')}"
+        usagetype_not_contains: FlatRate

@@ -1,0 +1,14 @@
+# aws_route53_resolver_firewall_domain_list: domain names kept in the list.
+type: aws_route53_resolver_firewall_domain_list
+provider: aws
+references:
+  - https://aws.amazon.com/route53/pricing/
+components:
+  - id: domains
+    unit: domain-month
+    quantity: "has(attrs.domains) ? size(attrs.domains) : 0"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonRoute53
+      filters:
+        usagetype_name: DNS-FirewallDomainName

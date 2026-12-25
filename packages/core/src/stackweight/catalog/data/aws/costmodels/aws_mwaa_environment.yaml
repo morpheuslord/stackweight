@@ -1,0 +1,43 @@
+# aws_mwaa_environment: environment hours by class (one scheduler pair, one web server pair and
+# one worker included), further workers kept running, and metadata database storage.
+type: aws_mwaa_environment
+provider: aws
+references:
+  - https://aws.amazon.com/managed-workflows-for-apache-airflow/pricing/
+tables:
+  size:
+    "mw1.micro": "Micro"
+    "mw1.small": "Small"
+    "mw1.medium": "Medium"
+    "mw1.large": "Large"
+    "mw1.xlarge": "XLarge"
+    "mw1.2xlarge": "2XLarge"
+components:
+  - id: environment_hours
+    unit: hour
+    quantity: "730"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonMWAA
+      filters:
+        usagetype_name: "Airflow-${tables.size[attrs.environment_class]}Environment"
+  - id: extra_worker_hours
+    unit: hour
+    quantity: "730 * (attrs.min_workers - 1)"
+    when: "has(attrs.min_workers) && attrs.min_workers > 1"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonMWAA
+      filters:
+        usagetype_name: "Airflow-${tables.size[attrs.environment_class]}Worker"
+  - id: database_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonMWAA
+      filters:
+        usagetype_name: Airflow-StandardDatabaseStorage

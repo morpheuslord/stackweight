@@ -1,0 +1,64 @@
+# aws_emr_cluster: EC2 hours and the EMR fee for the primary and core nodes of a cluster kept
+# running all month. Instance fleets are not covered.
+type: aws_emr_cluster
+provider: aws
+references:
+  - https://aws.amazon.com/emr/pricing/
+  - https://aws.amazon.com/ec2/pricing/on-demand/
+components:
+  - id: master_ec2
+    unit: hour
+    quantity: "730 * (has(attrs.master_instance_group[0].instance_count) ? attrs.master_instance_group[0].instance_count : 1.0)"
+    when: "has(attrs.master_instance_group) && size(attrs.master_instance_group) > 0"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEC2
+      unit: Hrs
+      filters:
+        productFamily: Compute Instance
+        instanceType: "${attrs.master_instance_group[0].instance_type}"
+        operatingSystem: Linux
+        tenancy: Shared
+        preInstalledSw: NA
+        capacitystatus: Used
+        licenseModel: No License required
+  - id: master_emr
+    unit: hour
+    quantity: "730 * (has(attrs.master_instance_group[0].instance_count) ? attrs.master_instance_group[0].instance_count : 1.0)"
+    when: "has(attrs.master_instance_group) && size(attrs.master_instance_group) > 0"
+    filters_checked: 2026-12-25
+    price:
+      service: ElasticMapReduce
+      filters:
+        usagetype_name: "BoxUsage:${attrs.master_instance_group[0].instance_type}"
+  - id: core_ec2
+    unit: hour
+    quantity: "730 * (has(attrs.core_instance_group[0].instance_count) ? attrs.core_instance_group[0].instance_count : 1.0)"
+    when: "has(attrs.core_instance_group) && size(attrs.core_instance_group) > 0"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEC2
+      unit: Hrs
+      filters:
+        productFamily: Compute Instance
+        instanceType: "${attrs.core_instance_group[0].instance_type}"
+        operatingSystem: Linux
+        tenancy: Shared
+        preInstalledSw: NA
+        capacitystatus: Used
+        licenseModel: No License required
+  - id: core_emr
+    unit: hour
+    quantity: "730 * (has(attrs.core_instance_group[0].instance_count) ? attrs.core_instance_group[0].instance_count : 1.0)"
+    when: "has(attrs.core_instance_group) && size(attrs.core_instance_group) > 0"
+    filters_checked: 2026-12-25
+    price:
+      service: ElasticMapReduce
+      filters:
+        usagetype_name: "BoxUsage:${attrs.core_instance_group[0].instance_type}"
+gaps:
+  - id: instance_fleets
+    when: "has(attrs.master_instance_fleet) || has(attrs.core_instance_fleet)"
+    reason: >-
+      AWS picks the instances of a fleet as it starts, so there is no one price; use instance
+      groups in a scenario to price it

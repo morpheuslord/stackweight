@@ -1,0 +1,23 @@
+# aws_prometheus_scraper: managed collector hours and samples it collects.
+type: aws_prometheus_scraper
+provider: aws
+references:
+  - https://aws.amazon.com/prometheus/pricing/
+components:
+  - id: collector_hours
+    unit: hour
+    quantity: "730"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonPrometheus
+      filters:
+        usagetype_name: "AMP:CollectorHours"
+  - id: samples_collected
+    unit: sample
+    quantity: "usage.metric_samples_per_month"
+    usage_keys: [metric_samples_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonPrometheus
+      filters:
+        usagetype_name: "AMP:MetricSamplesCollected"

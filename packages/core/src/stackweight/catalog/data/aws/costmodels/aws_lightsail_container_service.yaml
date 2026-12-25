@@ -1,0 +1,23 @@
+# aws_lightsail_container_service: the hourly price of a node times the scale.
+type: aws_lightsail_container_service
+provider: aws
+references:
+  - https://aws.amazon.com/lightsail/pricing/
+tables:
+  power:
+    "nano": "Nano-0.25CPU-0.5GB"
+    "micro": "Micro-0.25CPU-1GB"
+    "small": "Small-0.5CPU-1GB"
+    "medium": "Medium-1CPU-2GB"
+    "large": "Large-2CPU-4GB"
+    "xlarge": "Xlarge-4CPU-8GB"
+components:
+  - id: node_hours
+    unit: hour
+    quantity: "730 * attrs.scale"
+    when: "!(has(attrs.is_disabled) && attrs.is_disabled)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonLightsail
+      filters:
+        usagetype_name: "ContainerSvcUsage:${tables.power[attrs.power]}"

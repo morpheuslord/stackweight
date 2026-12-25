@@ -15,7 +15,7 @@ components:
     price:
       service: Cloud Bigtable
       filters:
-        usage_type: OnDemand
+        usageType: OnDemand
         description_prefix: Server Node in
   - id: storage
     unit: GiB-month
@@ -25,5 +25,5 @@ components:
     price:
       service: Cloud Bigtable
       filters:
-        usage_type: OnDemand
+        usageType: OnDemand
         description_prefix: "${has(attrs.cluster) && size(attrs.cluster) > 0 && has(attrs.cluster[0].storage_type) && attrs.cluster[0].storage_type == 'HDD' ? 'HDD storage in' : 'SSD storage in'}"

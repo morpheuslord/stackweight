@@ -8,8 +8,8 @@ Evaluation contexts (the names a CEL string may read):
 
 - cost component ``quantity``, ``when`` and price filter templates: ``attrs`` (the resource's
   attributes as plain values), ``usage`` (monthly usage figures named in ``usage_keys``),
-  ``unit_bytes``, ``region``, ``zone`` and ``spec`` (the instance specification from the
-  price source: ``vcpu``, ``memory_gib``);
+  ``tables`` (the cost model's own lookup tables), ``unit_bytes``, ``region``, ``zone`` and
+  ``spec`` (the instance specification from the price source: ``vcpu``, ``memory_gib``);
 - hidden rule with ``scope: resource``: ``resource`` (``type``, ``attrs``, ``zone``,
   ``region``), ``usage``, ``unit_bytes`` and ``spec``;
 - hidden rule with ``scope: flow``: ``flow`` (``bytes_per_month``, ``source_zone``,
@@ -60,7 +60,9 @@ __all__ = [
     "FlatRatePlan",
     "FreeAllowance",
     "FreeTypes",
+    "Gap",
     "HiddenRule",
+    "LinkRule",
     "ManualUsageKey",
     "PriceMatch",
     "PriceSelector",
@@ -179,6 +181,23 @@ type Components = Annotated[
 ]
 
 
+class Gap(_Model):
+    """A shape of a resource type the cost model cannot price, and why.
+
+    Without it a resource whose components all sit out (a disk type the model does not know)
+    would show no charge at all, which reads as free.
+
+    Attributes:
+        id: Unique within the cost model, shared with the components' ids.
+        when: CEL condition; the gap shows as an unpriced line when it is true.
+        reason: Why there is no price and what the person can do, in plain words.
+    """
+
+    id: RuleId
+    when: str
+    reason: str = Field(min_length=1)
+
+
 class CostModel(_Model):
     """How to price one resource type.
 
@@ -187,14 +206,27 @@ class CostModel(_Model):
         provider: The cloud provider.
         references: The provider's pricing or documentation pages the model was written from.
         derived_from_infracost: Whether the model follows an Infracost cost model.
+        tables: Lookup tables the expressions read as ``tables.<name>[key]``: the name a price
+            list uses for a size, or the vCPUs of a SKU. A key the table lacks leaves the
+            component unpriced, with a reason that names the key.
         components: The priced parts.
+        gaps: Shapes of the type that have no price, each with its reason.
     """
 
     type: str
     provider: ProviderName
     references: list[HttpUrl] = Field(min_length=1)
     derived_from_infracost: bool = False
-    components: Components
+    tables: dict[Key, dict[str, str | float]] = {}
+    components: Annotated[list[CostComponent], AfterValidator(_unique_component_ids)]
+    gaps: list[Gap] = []
+
+    @model_validator(mode="after")
+    def _prices_something(self) -> Self:
+        if not self.components and not self.gaps:
+            msg = "a cost model needs a component or a gap"
+            raise ValueError(msg)
+        return self
 
 
 class DefaultRule(_Model):
@@ -299,6 +331,31 @@ class EdgeRule(_Model):
     attribute: str
     kind: EdgeKind
     placement_from: str | None = None
+
+
+class LinkRule(_Model):
+    """An attribute a type takes from a resource it refers to.
+
+    An autoscaling group names a launch template and the template names the instance type; an
+    ECS service names a task definition and that holds the task's size. The graph builder
+    copies the value onto the referring resource (see :mod:`stackweight.graph.links`), so its
+    cost model, defaults and capacity read it like any other attribute. An attribute the code
+    sets itself is never replaced.
+
+    Attributes:
+        type: The resource type that receives the attribute.
+        attribute: The attribute filled in.
+        via: The attributes whose reference is followed, tried in order.
+        target: The type referred to.
+        value: CEL over the target's ``attrs`` giving the value. A target that does not set
+            what it reads leaves the attribute unset.
+    """
+
+    type: str
+    attribute: Key
+    via: list[Key] = Field(min_length=1)
+    target: str
+    value: str
 
 
 class UsageMapping(_Model):

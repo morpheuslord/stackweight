@@ -1,0 +1,16 @@
+# aws_datasync_task: data copied.
+type: aws_datasync_task
+provider: aws
+references:
+  - https://aws.amazon.com/datasync/pricing/
+components:
+  - id: data_copied
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSDataSync
+      filters:
+        usagetype_name: "${has(attrs.task_mode) && attrs.task_mode == 'ENHANCED' ? 'Transferred-Bytes-Enhanced' : 'Transferred-Bytes'}"

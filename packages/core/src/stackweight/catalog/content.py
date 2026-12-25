@@ -15,6 +15,7 @@ from stackweight.catalog.schema import (
     FreeAllowance,
     FreeTypes,
     HiddenRule,
+    LinkRule,
     ManualUsageKey,
     UsageMapping,
 )
@@ -53,6 +54,7 @@ class CatalogContent:
     hidden: list[Located[HiddenRule]] = field(default_factory=list)
     free: list[Located[FreeTypes]] = field(default_factory=list)
     edges: list[Located[EdgeRule]] = field(default_factory=list)
+    links: list[Located[LinkRule]] = field(default_factory=list)
     usage_maps: list[Located[UsageMapping]] = field(default_factory=list)
     assumptions: list[Located[DataSourceAssumption]] = field(default_factory=list)
     allowances: list[Located[FreeAllowance]] = field(default_factory=list)

@@ -1,0 +1,14 @@
+# aws_ebs_fast_snapshot_restore: data services unit hours for a snapshot kept ready in one zone.
+type: aws_ebs_fast_snapshot_restore
+provider: aws
+references:
+  - https://aws.amazon.com/ebs/pricing/
+components:
+  - id: dsu_hours
+    unit: hour
+    quantity: "730"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEC2
+      filters:
+        usagetype_name: "EBS:FastSnapshotRestore"

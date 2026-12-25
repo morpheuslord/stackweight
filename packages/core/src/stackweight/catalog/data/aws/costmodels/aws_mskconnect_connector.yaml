@@ -1,0 +1,15 @@
+# aws_mskconnect_connector: connect unit hours for its workers: the fixed number, or the
+# smallest number with autoscaling.
+type: aws_mskconnect_connector
+provider: aws
+references:
+  - https://aws.amazon.com/msk/pricing/
+components:
+  - id: unit_hours
+    unit: hour
+    quantity: "730 * (has(attrs.capacity[0].provisioned_capacity) ? (has(attrs.capacity[0].provisioned_capacity[0].mcu_count) ? attrs.capacity[0].provisioned_capacity[0].mcu_count : 1.0) * attrs.capacity[0].provisioned_capacity[0].worker_count : (has(attrs.capacity[0].autoscaling[0].mcu_count) ? attrs.capacity[0].autoscaling[0].mcu_count : 1.0) * attrs.capacity[0].autoscaling[0].min_worker_count)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonMSK
+      filters:
+        usagetype_name: Kafka.mcu.general

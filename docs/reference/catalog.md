@@ -129,7 +129,7 @@ Attribute names per provider:
 |---|---|
 | AWS | The attributes of the Price List API offer files: `productFamily`, `usagetype`, `instanceType`, `operatingSystem`, `tenancy`, `volumeApiName`, `databaseEngine`, `deploymentOption`, `group` and so on |
 | Azure | The fields of the Retail Prices API: `productName`, `skuName`, `meterName`, `armSkuName` |
-| Google Cloud | The SKU fields of the Cloud Billing Catalog API: `description`, `resource_family`, `resource_group` and `usage_type` (from `category.resourceFamily`, `category.resourceGroup` and `category.usageType`) |
+| Google Cloud | The SKU fields of the Cloud Billing Catalog API: `description`, `resourceFamily`, `resourceGroup` and `usageType` (from `category`) |
 
 A filter that matches nothing leaves the component unpriced with reason `price_not_found`;
 it never produces a wrong price. Filters without `filters_checked` are listed on the

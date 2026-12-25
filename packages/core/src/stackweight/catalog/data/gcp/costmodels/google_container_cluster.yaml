@@ -4,7 +4,7 @@
 # resources are not covered.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 # Price filters use the SKU fields of the Cloud Billing Catalog API: description,
-# resource_family, resource_group and usage_type (category.resourceFamily and so on).
+# resourceFamily, resourceGroup and usageType (category.resourceFamily and so on).
 type: google_container_cluster
 provider: gcp
 derived_from_infracost: true
@@ -18,7 +18,7 @@ components:
     price:
       service: Kubernetes Engine
       filters:
-        usage_type: OnDemand
+        usageType: OnDemand
         description_prefix: "${attrs.enable_autopilot ? 'Autopilot' : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 'Regional' : 'Zonal')} Kubernetes Clusters"
   - id: default_pool_vcpu_hours
     unit: vCPU-hour
@@ -27,7 +27,7 @@ components:
     price:
       service: Compute Engine
       filters:
-        usage_type: OnDemand
+        usageType: OnDemand
         description_prefix: "${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in"
   - id: default_pool_memory_hours
     unit: GiB-hour
@@ -36,7 +36,7 @@ components:
     price:
       service: Compute Engine
       filters:
-        usage_type: OnDemand
+        usageType: OnDemand
         description_prefix: "${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in"
   - id: default_pool_boot_disks
     unit: GiB-month
@@ -45,5 +45,5 @@ components:
     price:
       service: Compute Engine
       filters:
-        usage_type: OnDemand
+        usageType: OnDemand
         description_prefix: "${attrs.node_config[0].disk_type == 'pd-ssd' ? 'SSD backed PD Capacity' : (attrs.node_config[0].disk_type == 'pd-standard' ? 'Storage PD Capacity' : 'Balanced PD Capacity')}"

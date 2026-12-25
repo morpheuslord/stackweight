@@ -1,7 +1,7 @@
-# aws_rds_cluster_instance: Aurora instance hours, or Aurora Capacity Unit hours for
-# Serverless v2 instances (instance_class db.serverless).
+# aws_rds_cluster_instance: instance hours at the cluster's storage rate (Standard or
+# I/O-Optimized), or Aurora Capacity Units for a Serverless v2 instance. Without a figure a
+# serverless instance is taken to run all month at the cluster's smallest capacity.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files.
 type: aws_rds_cluster_instance
 provider: aws
 derived_from_infracost: true
@@ -12,6 +12,7 @@ components:
     unit: hour
     quantity: "730"
     when: "attrs.instance_class != 'db.serverless'"
+    filters_checked: 2026-12-25
     price:
       service: AmazonRDS
       unit: Hrs
@@ -19,13 +20,24 @@ components:
         productFamily: Database Instance
         instanceType: "${attrs.instance_class}"
         databaseEngine: "${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}"
+        usagetype_contains: "${has(attrs.storage_type) && attrs.storage_type == 'aurora-iopt1' ? 'InstanceUsageIOOptimized:' : 'InstanceUsage:'}"
   - id: serverless_capacity
     unit: ACU-hour
-    quantity: "usage.acu_hours_per_month"
-    usage_keys: [acu_hours_per_month]
+    quantity: "has(usage.acu_hours_per_month) ? usage.acu_hours_per_month : 730 * attrs.serverless_min_acu"
+    optional_usage_keys: [acu_hours_per_month]
     when: "attrs.instance_class == 'db.serverless'"
+    filters_checked: 2026-12-25
     price:
       service: AmazonRDS
       filters:
         databaseEngine: "${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}"
-        usagetype_contains: ServerlessV2Usage
+        usagetype_name: "${has(attrs.storage_type) && attrs.storage_type == 'aurora-iopt1' ? 'Aurora:ServerlessV2IOOptimizedUsage' : 'Aurora:ServerlessV2Usage'}"
+  - id: database_insights
+    unit: vCPU-hour
+    quantity: "730 * spec.vcpu"
+    when: "has(attrs.database_insights_mode) && attrs.database_insights_mode == 'advanced' && attrs.instance_class != 'db.serverless'"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: "CW:DatabaseInsights-vCPU-Hours"

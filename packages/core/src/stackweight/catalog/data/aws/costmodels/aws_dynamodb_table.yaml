@@ -1,6 +1,8 @@
-# aws_dynamodb_table: provisioned capacity hours or on-demand request units, and storage.
+# aws_dynamodb_table: provisioned capacity hours or on-demand request units at the table class's
+# rate, storage, point-in-time recovery, streams and replicas in other regions. Global secondary
+# indexes add their own provisioned capacity; on demand, their writes belong in
+# write_request_units_per_month.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files.
 type: aws_dynamodb_table
 provider: aws
 derived_from_infracost: true
@@ -12,47 +14,174 @@ components:
     unit: RCU-hour
     quantity: "730 * attrs.read_capacity"
     when: "attrs.billing_mode == 'PROVISIONED'"
+    filters_checked: 2026-12-25
     price:
       service: AmazonDynamoDB
       filters:
-        productFamily: Provisioned IOPS
-        group: DDB-ReadUnits
+        usagetype_name: "${attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-ReadCapacityUnit-Hrs' : 'ReadCapacityUnit-Hrs'}"
   - id: write_capacity
     unit: WCU-hour
     quantity: "730 * attrs.write_capacity"
     when: "attrs.billing_mode == 'PROVISIONED'"
+    filters_checked: 2026-12-25
     price:
       service: AmazonDynamoDB
       filters:
-        productFamily: Provisioned IOPS
-        group: DDB-WriteUnits
+        usagetype_name: "${attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-WriteCapacityUnit-Hrs' : 'WriteCapacityUnit-Hrs'}"
+  - id: index_1_read_capacity
+    unit: RCU-hour
+    quantity: "730 * attrs.global_secondary_index[0].read_capacity"
+    when: "attrs.billing_mode == 'PROVISIONED' && has(attrs.global_secondary_index) && size(attrs.global_secondary_index) > 0 && has(attrs.global_secondary_index[0].read_capacity)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: "${attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-ReadCapacityUnit-Hrs' : 'ReadCapacityUnit-Hrs'}"
+  - id: index_2_read_capacity
+    unit: RCU-hour
+    quantity: "730 * attrs.global_secondary_index[1].read_capacity"
+    when: "attrs.billing_mode == 'PROVISIONED' && has(attrs.global_secondary_index) && size(attrs.global_secondary_index) > 1 && has(attrs.global_secondary_index[1].read_capacity)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: "${attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-ReadCapacityUnit-Hrs' : 'ReadCapacityUnit-Hrs'}"
+  - id: index_3_read_capacity
+    unit: RCU-hour
+    quantity: "730 * attrs.global_secondary_index[2].read_capacity"
+    when: "attrs.billing_mode == 'PROVISIONED' && has(attrs.global_secondary_index) && size(attrs.global_secondary_index) > 2 && has(attrs.global_secondary_index[2].read_capacity)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: "${attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-ReadCapacityUnit-Hrs' : 'ReadCapacityUnit-Hrs'}"
+  - id: index_4_read_capacity
+    unit: RCU-hour
+    quantity: "730 * attrs.global_secondary_index[3].read_capacity"
+    when: "attrs.billing_mode == 'PROVISIONED' && has(attrs.global_secondary_index) && size(attrs.global_secondary_index) > 3 && has(attrs.global_secondary_index[3].read_capacity)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: "${attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-ReadCapacityUnit-Hrs' : 'ReadCapacityUnit-Hrs'}"
+  - id: index_5_read_capacity
+    unit: RCU-hour
+    quantity: "730 * attrs.global_secondary_index[4].read_capacity"
+    when: "attrs.billing_mode == 'PROVISIONED' && has(attrs.global_secondary_index) && size(attrs.global_secondary_index) > 4 && has(attrs.global_secondary_index[4].read_capacity)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: "${attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-ReadCapacityUnit-Hrs' : 'ReadCapacityUnit-Hrs'}"
+  - id: index_1_write_capacity
+    unit: WCU-hour
+    quantity: "730 * attrs.global_secondary_index[0].write_capacity"
+    when: "attrs.billing_mode == 'PROVISIONED' && has(attrs.global_secondary_index) && size(attrs.global_secondary_index) > 0 && has(attrs.global_secondary_index[0].write_capacity)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: "${attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-WriteCapacityUnit-Hrs' : 'WriteCapacityUnit-Hrs'}"
+  - id: index_2_write_capacity
+    unit: WCU-hour
+    quantity: "730 * attrs.global_secondary_index[1].write_capacity"
+    when: "attrs.billing_mode == 'PROVISIONED' && has(attrs.global_secondary_index) && size(attrs.global_secondary_index) > 1 && has(attrs.global_secondary_index[1].write_capacity)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: "${attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-WriteCapacityUnit-Hrs' : 'WriteCapacityUnit-Hrs'}"
+  - id: index_3_write_capacity
+    unit: WCU-hour
+    quantity: "730 * attrs.global_secondary_index[2].write_capacity"
+    when: "attrs.billing_mode == 'PROVISIONED' && has(attrs.global_secondary_index) && size(attrs.global_secondary_index) > 2 && has(attrs.global_secondary_index[2].write_capacity)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: "${attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-WriteCapacityUnit-Hrs' : 'WriteCapacityUnit-Hrs'}"
+  - id: index_4_write_capacity
+    unit: WCU-hour
+    quantity: "730 * attrs.global_secondary_index[3].write_capacity"
+    when: "attrs.billing_mode == 'PROVISIONED' && has(attrs.global_secondary_index) && size(attrs.global_secondary_index) > 3 && has(attrs.global_secondary_index[3].write_capacity)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: "${attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-WriteCapacityUnit-Hrs' : 'WriteCapacityUnit-Hrs'}"
+  - id: index_5_write_capacity
+    unit: WCU-hour
+    quantity: "730 * attrs.global_secondary_index[4].write_capacity"
+    when: "attrs.billing_mode == 'PROVISIONED' && has(attrs.global_secondary_index) && size(attrs.global_secondary_index) > 4 && has(attrs.global_secondary_index[4].write_capacity)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: "${attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-WriteCapacityUnit-Hrs' : 'WriteCapacityUnit-Hrs'}"
   - id: read_requests
     unit: read request unit
     quantity: "usage.read_request_units_per_month"
     usage_keys: [read_request_units_per_month]
     when: "attrs.billing_mode == 'PAY_PER_REQUEST'"
+    filters_checked: 2026-12-25
     price:
       service: AmazonDynamoDB
       filters:
-        productFamily: Amazon DynamoDB PayPerRequest Throughput
-        group: DDB-ReadUnits
+        usagetype_name: "${attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-ReadRequestUnits' : 'ReadRequestUnits'}"
   - id: write_requests
     unit: write request unit
     quantity: "usage.write_request_units_per_month"
     usage_keys: [write_request_units_per_month]
     when: "attrs.billing_mode == 'PAY_PER_REQUEST'"
+    filters_checked: 2026-12-25
     price:
       service: AmazonDynamoDB
       filters:
-        productFamily: Amazon DynamoDB PayPerRequest Throughput
-        group: DDB-WriteUnits
+        usagetype_name: "${attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-WriteRequestUnits' : 'WriteRequestUnits'}"
+  - id: replica_writes
+    unit: replicated write unit
+    quantity: "usage.write_request_units_per_month * size(attrs.replica)"
+    usage_keys: [write_request_units_per_month]
+    when: "attrs.billing_mode == 'PAY_PER_REQUEST' && has(attrs.replica) && size(attrs.replica) > 0"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: "${attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-ReplWriteRequestUnits' : 'ReplWriteRequestUnits'}"
   - id: storage
     unit: GB-month
     unit_bytes: 1073741824
     quantity: "usage.stored_bytes / unit_bytes"
     usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
     price:
       service: AmazonDynamoDB
       filters:
-        productFamily: Database Storage
-        usagetype_suffix: TimedStorage-ByteHrs
+        usagetype_name: "${attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-TimedStorage-ByteHrs' : 'TimedStorage-ByteHrs'}"
+  - id: point_in_time_recovery
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "has(attrs.point_in_time_recovery) && size(attrs.point_in_time_recovery) > 0 && attrs.point_in_time_recovery[0].enabled == true"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: TimedPITRStorage-ByteHrs
+  - id: stream_reads
+    unit: request
+    quantity: "usage.stream_read_requests_per_month"
+    usage_keys: [stream_read_requests_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: Streams-Requests
+gaps:
+  - id: many_indexes
+    when: "attrs.billing_mode == 'PROVISIONED' && has(attrs.global_secondary_index) && size(attrs.global_secondary_index) > 5"
+    reason: >-
+      only the first five global secondary indexes are priced; the others are missing from
+      this estimate

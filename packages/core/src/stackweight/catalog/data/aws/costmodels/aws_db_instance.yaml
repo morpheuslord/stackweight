@@ -1,9 +1,11 @@
-# aws_db_instance: instance hours, storage, provisioned IOPS and backup storage beyond the
-# free allowance. A Multi-AZ deployment is priced with the Multi-AZ rates, which include the
-# standby; the expansion rule aws.rds_multi_az_standby draws the standby without pricing it.
+# aws_db_instance: instance hours, storage, provisioned IOPS and throughput, Database Insights
+# and backup storage beyond the free allowance. A Multi-AZ deployment is priced with the Multi-
+# AZ rates, which include the standby; the expansion rule aws.rds_multi_az_standby draws the
+# standby without pricing it. gp3 volumes include 3,000 IOPS and 125 MiB/s, or 12,000 and 500
+# once large enough to be striped. Oracle, SQL Server and Db2 instances are priced by edition
+# and licence model. Backup storage reads the engine's own row, or the engine-agnostic Any row
+# for other engines.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files. Backup storage
-# reads the engine's own row, or the engine-agnostic Any row for other engines.
 type: aws_db_instance
 provider: aws
 derived_from_infracost: true
@@ -11,49 +13,144 @@ references:
   - https://aws.amazon.com/rds/pricing/
   - https://aws.amazon.com/rds/postgresql/pricing/
   - https://aws.amazon.com/rds/mysql/pricing/
+  - https://aws.amazon.com/rds/oracle/pricing/
+  - https://aws.amazon.com/rds/sqlserver/pricing/
+  - https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Storage.html
+tables:
+  engine:
+    "postgres": "PostgreSQL"
+    "mysql": "MySQL"
+    "mariadb": "MariaDB"
+    "oracle-ee": "Oracle"
+    "oracle-ee-cdb": "Oracle"
+    "oracle-se2": "Oracle"
+    "oracle-se2-cdb": "Oracle"
+    "custom-oracle-ee": "Oracle"
+    "sqlserver-ee": "SQL Server"
+    "sqlserver-se": "SQL Server"
+    "sqlserver-ex": "SQL Server"
+    "sqlserver-web": "SQL Server"
+    "sqlserver-dev-ee": "SQL Server"
+    "db2-se": "Db2"
+    "db2-ae": "Db2"
+    "aurora-postgresql": "Aurora PostgreSQL"
+    "aurora-mysql": "Aurora MySQL"
+  edition:
+    "oracle-ee": "Enterprise"
+    "oracle-ee-cdb": "Enterprise"
+    "custom-oracle-ee": "Enterprise"
+    "oracle-se2": "Standard Two"
+    "oracle-se2-cdb": "Standard Two"
+    "sqlserver-ee": "Enterprise"
+    "sqlserver-se": "Standard"
+    "sqlserver-ex": "Express"
+    "sqlserver-web": "Web"
+    "sqlserver-dev-ee": "Developer"
+    "db2-se": "Standard"
+    "db2-ae": "Advanced"
+  volume:
+    "gp2": "General Purpose"
+    "gp3": "General Purpose-GP3"
+    "io1": "Provisioned IOPS"
+    "io2": "Provisioned IOPS-IO2"
+    "standard": "Magnetic"
 components:
   - id: instance_hours
     unit: hour
     quantity: "730"
+    when: "attrs.engine in ['postgres', 'mysql', 'mariadb', 'aurora-postgresql', 'aurora-mysql']"
+    filters_checked: 2026-12-25
     price:
       service: AmazonRDS
       unit: Hrs
       filters:
         productFamily: Database Instance
         instanceType: "${attrs.instance_class}"
-        databaseEngine: "${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}"
+        databaseEngine: "${tables.engine[attrs.engine]}"
         deploymentOption: "${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}"
+  - id: licensed_instance_hours
+    unit: hour
+    quantity: "730"
+    when: "!(attrs.engine in ['postgres', 'mysql', 'mariadb', 'aurora-postgresql', 'aurora-mysql'])"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonRDS
+      unit: Hrs
+      filters:
+        productFamily: Database Instance
+        instanceType: "${attrs.instance_class}"
+        databaseEngine: "${tables.engine[attrs.engine]}"
+        deploymentOption: "${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}"
+        databaseEdition: "${tables.edition[attrs.engine]}"
+        licenseModel: "${has(attrs.license_model) && attrs.license_model == 'bring-your-own-license' ? 'Bring your own license' : has(attrs.license_model) && attrs.license_model == 'marketplace-license' ? 'Marketplace' : attrs.engine.startsWith('oracle-ee') || attrs.engine.startsWith('db2') || attrs.engine.startsWith('custom-oracle') ? 'Bring your own license' : 'License included'}"
   - id: storage
     unit: GB-month
     quantity: "attrs.allocated_storage"
+    filters_checked: 2026-12-25
     price:
       service: AmazonRDS
       unit: GB-Mo
       filters:
         productFamily: Database Storage
-        databaseEngine: "${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}"
-        deploymentOption: "${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}"
-        volumeType: "${attrs.storage_type == 'gp3' ? 'General Purpose-GP3' : (attrs.storage_type == 'io1' ? 'Provisioned IOPS' : (attrs.storage_type == 'io2' ? 'Provisioned IOPS-IO2' : (attrs.storage_type == 'standard' ? 'Magnetic' : 'General Purpose')))}"
+        databaseEngine: "${tables.engine[attrs.engine]}"
+        deploymentOption: "${attrs.multi_az ? (attrs.engine.startsWith('sqlserver') ? 'Multi-AZ (SQL Server Mirror)' : 'Multi-AZ') : 'Single-AZ'}"
+        volumeType: "${tables.volume[attrs.storage_type]}"
   - id: provisioned_iops
     unit: IOPS-month
     quantity: "attrs.iops"
     when: "attrs.storage_type == 'io1' || attrs.storage_type == 'io2'"
+    filters_checked: 2026-12-25
     price:
       service: AmazonRDS
       filters:
         productFamily: Provisioned IOPS
-        databaseEngine: "${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}"
-        deploymentOption: "${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}"
-  # Read replicas keep no automated backups unless a retention period is set on them.
+        databaseEngine: "${tables.engine[attrs.engine]}"
+        deploymentOption: "${attrs.multi_az ? (attrs.engine.startsWith('sqlserver') ? 'Multi-AZ (SQL Server Mirror)' : 'Multi-AZ') : 'Single-AZ'}"
+        usagetype_suffix: "${attrs.storage_type == 'io2' ? 'IO2-PIOPS' : 'PIOPS'}"
+        usagetype_not_contains: "${attrs.storage_type == 'io2' ? 'GP3' : 'GP3-PIOPS'}"
+  - id: gp3_extra_iops
+    unit: IOPS-month
+    quantity: "attrs.iops > (!attrs.engine.startsWith('sqlserver') && attrs.allocated_storage >= (attrs.engine.startsWith('oracle') ? 200 : attrs.engine.startsWith('db2') ? 100 : 400) ? 12000.0 : 3000.0) ? attrs.iops - (!attrs.engine.startsWith('sqlserver') && attrs.allocated_storage >= (attrs.engine.startsWith('oracle') ? 200 : attrs.engine.startsWith('db2') ? 100 : 400) ? 12000.0 : 3000.0) : 0.0"
+    when: "attrs.storage_type == 'gp3' && has(attrs.iops) && attrs.iops > 3000"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonRDS
+      filters:
+        productFamily: Provisioned IOPS
+        databaseEngine: "${tables.engine[attrs.engine]}"
+        deploymentOption: "${attrs.multi_az ? (attrs.engine.startsWith('sqlserver') ? 'Multi-AZ (SQL Server Mirror)' : 'Multi-AZ') : 'Single-AZ'}"
+        usagetype_suffix: GP3-PIOPS
+  - id: gp3_extra_throughput
+    unit: MBps-month
+    quantity: "attrs.storage_throughput > (!attrs.engine.startsWith('sqlserver') && attrs.allocated_storage >= (attrs.engine.startsWith('oracle') ? 200 : attrs.engine.startsWith('db2') ? 100 : 400) ? 500.0 : 125.0) ? attrs.storage_throughput - (!attrs.engine.startsWith('sqlserver') && attrs.allocated_storage >= (attrs.engine.startsWith('oracle') ? 200 : attrs.engine.startsWith('db2') ? 100 : 400) ? 500.0 : 125.0) : 0.0"
+    when: "attrs.storage_type == 'gp3' && has(attrs.storage_throughput) && attrs.storage_throughput > 125"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonRDS
+      filters:
+        productFamily: Provisioned Throughput
+        databaseEngine: "${tables.engine[attrs.engine]}"
+        deploymentOption: "${attrs.multi_az ? (attrs.engine.startsWith('sqlserver') ? 'Multi-AZ (SQL Server Mirror)' : 'Multi-AZ') : 'Single-AZ'}"
+        usagetype_suffix: GP3-Throughput
+  - id: database_insights
+    unit: vCPU-hour
+    quantity: "730 * spec.vcpu * (attrs.multi_az ? 2 : 1)"
+    when: "has(attrs.database_insights_mode) && attrs.database_insights_mode == 'advanced'"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: "CW:DatabaseInsights-vCPU-Hours"
   - id: backup_storage
     unit: GB-month
     unit_bytes: 1073741824
     quantity: "usage.backup_stored_bytes / unit_bytes"
     usage_keys: [backup_stored_bytes]
     when: "!has(attrs.replicate_source_db) || (has(attrs.backup_retention_period) && attrs.backup_retention_period > 0)"
+    filters_checked: 2026-12-25
     price:
       service: AmazonRDS
       filters:
         productFamily: Storage Snapshot
-        databaseEngine: "${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : 'Any'))}"
+        databaseEngine: "${attrs.engine in ['postgres', 'mysql', 'mariadb'] ? tables.engine[attrs.engine] : 'Any'}"
         usagetype_suffix: "RDS:ChargedBackupUsage"

@@ -1,0 +1,28 @@
+# aws_globalaccelerator_accelerator: the fixed hourly fee. The data transfer premium depends on
+# the pair of places each GB travels between and is given as usage at the lowest rate, North
+# America to North America.
+type: aws_globalaccelerator_accelerator
+provider: aws
+references:
+  - https://aws.amazon.com/global-accelerator/pricing/
+components:
+  - id: accelerator_hours
+    unit: hour
+    quantity: "730"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSGlobalAccelerator
+      region: aws-other
+      filters:
+        usagetype_name: Global-Accelerator-fixed-fee
+  - id: transfer_premium
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.accelerated_bytes_per_month / unit_bytes"
+    usage_keys: [accelerated_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSGlobalAccelerator
+      region: aws-other
+      filters:
+        usagetype_name: NA-NA-OUT-Bytes-Internet

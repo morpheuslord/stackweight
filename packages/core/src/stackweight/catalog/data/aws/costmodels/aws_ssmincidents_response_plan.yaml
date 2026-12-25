@@ -1,0 +1,14 @@
+# aws_ssmincidents_response_plan: the monthly price of a response plan.
+type: aws_ssmincidents_response_plan
+provider: aws
+references:
+  - https://aws.amazon.com/systems-manager/pricing/
+components:
+  - id: plan
+    unit: plan-month
+    quantity: "1"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSSystemsManager
+      filters:
+        usagetype_name: IM-ResponsePlan-Months-Tier1

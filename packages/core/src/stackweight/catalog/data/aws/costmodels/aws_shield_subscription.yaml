@@ -1,0 +1,13 @@
+# aws_shield_subscription: the Shield Advanced subscription.
+type: aws_shield_subscription
+provider: aws
+references:
+  - https://aws.amazon.com/shield/pricing/
+components: []
+gaps:
+  - id: subscription
+    when: "true"
+    reason: >-
+      Shield Advanced costs 3,000 dollars a month for the whole organisation with a one-year
+      commitment (AWS Shield pricing page); the price list does not carry the fee, so it is
+      not in the total

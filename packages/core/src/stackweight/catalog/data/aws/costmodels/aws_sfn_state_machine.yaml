@@ -1,0 +1,38 @@
+# aws_sfn_state_machine: state transitions of Standard workflows (every step, retry and branch
+# counts one), or requests and GB-seconds of Express workflows (memory in 64 MB steps, time in
+# 100 ms steps).
+type: aws_sfn_state_machine
+provider: aws
+references:
+  - https://aws.amazon.com/step-functions/pricing/
+components:
+  - id: state_transitions
+    unit: transition
+    quantity: "usage.state_transitions_per_month"
+    usage_keys: [state_transitions_per_month]
+    when: "!(has(attrs.type) && attrs.type == 'EXPRESS')"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonStates
+      filters:
+        usagetype_name: StateTransition
+  - id: express_requests
+    unit: request
+    quantity: "usage.invocations_per_month"
+    usage_keys: [invocations_per_month]
+    when: "has(attrs.type) && attrs.type == 'EXPRESS'"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonStates
+      filters:
+        usagetype_name: StepFunctions-Request
+  - id: express_duration
+    unit: GB-second
+    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * (usage.memory_gib < 0.0625 ? 0.0625 : usage.memory_gib)"
+    usage_keys: [invocations_per_month, avg_duration_ms, memory_gib]
+    when: "has(attrs.type) && attrs.type == 'EXPRESS'"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonStates
+      filters:
+        usagetype_name: StepFunctions-GB-Second

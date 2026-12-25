@@ -1,0 +1,15 @@
+# aws_pipes_pipe: requests in 64 KB units.
+type: aws_pipes_pipe
+provider: aws
+references:
+  - https://aws.amazon.com/eventbridge/pricing/
+components:
+  - id: requests
+    unit: request
+    quantity: "usage.messages_per_month"
+    usage_keys: [messages_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSEvents
+      filters:
+        usagetype_name: Request-64K-Chunks

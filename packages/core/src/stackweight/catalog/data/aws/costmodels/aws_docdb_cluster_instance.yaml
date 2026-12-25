@@ -1,0 +1,29 @@
+# aws_docdb_cluster_instance: Amazon DocumentDB instance hours, or capacity units for a
+# serverless instance (its smallest capacity all month without a figure).
+type: aws_docdb_cluster_instance
+provider: aws
+references:
+  - https://aws.amazon.com/documentdb/pricing/
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "730"
+    when: "attrs.instance_class != 'db.serverless'"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDocDB
+      unit: Hrs
+      filters:
+        productFamily: Database Instance
+        instanceType: "${attrs.instance_class}"
+        usagetype_contains: "${has(attrs.storage_type) && attrs.storage_type == 'iopt1' ? 'InstanceUsageIOOptimized:' : 'InstanceUsage:'}"
+  - id: serverless_capacity
+    unit: DCU-hour
+    quantity: "has(usage.capacity_unit_hours_per_month) ? usage.capacity_unit_hours_per_month : 730 * attrs.serverless_min_dcu"
+    optional_usage_keys: [capacity_unit_hours_per_month]
+    when: "attrs.instance_class == 'db.serverless'"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDocDB
+      filters:
+        usagetype_name: "${has(attrs.storage_type) && attrs.storage_type == 'iopt1' ? 'DocumentDB:ServerlessIOOptimizedUsage' : 'DocumentDB:ServerlessUsage'}"

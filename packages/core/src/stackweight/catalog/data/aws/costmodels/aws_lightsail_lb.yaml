@@ -1,0 +1,14 @@
+# aws_lightsail_lb: the fixed hourly price.
+type: aws_lightsail_lb
+provider: aws
+references:
+  - https://aws.amazon.com/lightsail/pricing/
+components:
+  - id: hours
+    unit: hour
+    quantity: "730"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonLightsail
+      filters:
+        usagetype_name: LoadBalancerUsage

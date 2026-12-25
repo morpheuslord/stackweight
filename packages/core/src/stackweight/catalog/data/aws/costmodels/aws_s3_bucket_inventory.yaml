@@ -1,0 +1,15 @@
+# aws_s3_bucket_inventory: objects listed in each inventory report.
+type: aws_s3_bucket_inventory
+provider: aws
+references:
+  - https://aws.amazon.com/s3/pricing/
+components:
+  - id: objects_listed
+    unit: object
+    quantity: "usage.monitored_objects * (attrs.schedule[0].frequency == 'Daily' ? 730.0 / 24.0 : 730.0 / 168.0)"
+    usage_keys: [monitored_objects]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonS3
+      filters:
+        usagetype_name: Inventory-ObjectsListed

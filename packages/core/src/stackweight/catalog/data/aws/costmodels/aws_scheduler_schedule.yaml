@@ -1,0 +1,17 @@
+# aws_scheduler_schedule: scheduled runs. A schedule that runs every minute runs 43,800 times a
+# month; the first 14 million a month are free.
+type: aws_scheduler_schedule
+provider: aws
+references:
+  - https://aws.amazon.com/eventbridge/pricing/
+components:
+  - id: runs
+    unit: invocation
+    quantity: "usage.invocations_per_month"
+    usage_keys: [invocations_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AWSEvents
+      filters:
+        usagetype_name: ScheduledInvocation

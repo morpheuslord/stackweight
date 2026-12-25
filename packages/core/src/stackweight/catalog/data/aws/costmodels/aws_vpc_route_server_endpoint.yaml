@@ -1,0 +1,14 @@
+# aws_vpc_route_server_endpoint: route server endpoint hours.
+type: aws_vpc_route_server_endpoint
+provider: aws
+references:
+  - https://aws.amazon.com/vpc/pricing/
+components:
+  - id: endpoint_hours
+    unit: hour
+    quantity: "730"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_name: RouteServer-EndpointHours

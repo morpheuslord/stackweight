@@ -1,0 +1,27 @@
+# aws_ses_domain_identity: email sent and data in attachments. Setting up a domain or address is
+# free.
+type: aws_ses_domain_identity
+provider: aws
+references:
+  - https://aws.amazon.com/ses/pricing/
+components:
+  - id: email_sent
+    unit: email
+    quantity: "usage.emails_per_month"
+    usage_keys: [emails_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonSES
+      filters:
+        usagetype_name: Recipients
+  - id: attachments
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.sent_bytes_per_month / unit_bytes"
+    usage_keys: [sent_bytes_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonSES
+      filters:
+        usagetype_name: AttachmentsSize-Bytes

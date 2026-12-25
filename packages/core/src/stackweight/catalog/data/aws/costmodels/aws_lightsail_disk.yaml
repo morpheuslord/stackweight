@@ -1,0 +1,14 @@
+# aws_lightsail_disk: provisioned disk.
+type: aws_lightsail_disk
+provider: aws
+references:
+  - https://aws.amazon.com/lightsail/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    quantity: "attrs.size_in_gb"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonLightsail
+      filters:
+        usagetype_name: DiskUsage

@@ -1,7 +1,7 @@
-# aws_efs_file_system: Standard storage and provisioned throughput. Elastic throughput reads
-# and writes are charged per GB transferred.
+# aws_efs_file_system: storage by class (Regional, or One Zone when a zone is named) and
+# throughput. Elastic throughput charges per GB read and written; reads from infrequent access
+# and archive storage pay per GB as well.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files.
 type: aws_efs_file_system
 provider: aws
 derived_from_infracost: true
@@ -13,36 +13,74 @@ components:
     unit_bytes: 1073741824
     quantity: "usage.stored_bytes / unit_bytes"
     usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
     price:
       service: AmazonEFS
       filters:
-        productFamily: Storage
-        storageClass: General Purpose
+        usagetype_name: "${has(attrs.availability_zone_name) ? 'TimedStorage-Z-ByteHrs' : 'TimedStorage-ByteHrs'}"
+  - id: infrequent_access_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.infrequent_access_stored_bytes / unit_bytes"
+    usage_keys: [infrequent_access_stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEFS
+      filters:
+        usagetype_name: "${has(attrs.availability_zone_name) ? 'IATimedStorage-Z-ByteHrs' : '' + (attrs.throughput_mode == 'elastic' ? 'IATimedStorage-ET-ByteHrs' : 'IATimedStorage-ByteHrs') + ''}"
+  - id: archive_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.archive_stored_bytes / unit_bytes"
+    usage_keys: [archive_stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEFS
+      filters:
+        usagetype_name: "${has(attrs.availability_zone_name) ? 'ArchiveTimedStorage-ByteHrs' : 'ArchiveTimedStorage-ByteHrs'}"
   - id: provisioned_throughput
     unit: MiBps-month
     quantity: "attrs.provisioned_throughput_in_mibps"
     when: "attrs.throughput_mode == 'provisioned'"
+    filters_checked: 2026-12-25
     price:
       service: AmazonEFS
       filters:
-        productFamily: Provisioned Throughput
+        usagetype_name: ProvisionedTP-MiBpsHrs
   - id: elastic_reads
     unit: GB
     unit_bytes: 1073741824
     quantity: "usage.read_bytes_per_month / unit_bytes"
     usage_keys: [read_bytes_per_month]
     when: "attrs.throughput_mode == 'elastic'"
+    filters_checked: 2026-12-25
     price:
       service: AmazonEFS
       filters:
-        usagetype_suffix: ElasticThroughput-Read-Bytes
+        usagetype_name: ETDataAccess-Bytes
+        accessType_contains: Read
   - id: elastic_writes
     unit: GB
     unit_bytes: 1073741824
     quantity: "usage.write_bytes_per_month / unit_bytes"
     usage_keys: [write_bytes_per_month]
     when: "attrs.throughput_mode == 'elastic'"
+    filters_checked: 2026-12-25
     price:
       service: AmazonEFS
       filters:
-        usagetype_suffix: ElasticThroughput-Write-Bytes
+        usagetype_name: ETDataAccess-Bytes
+        accessType_contains: Write
+  - id: infrequent_access_reads
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.infrequent_access_read_bytes_per_month / unit_bytes"
+    usage_keys: [infrequent_access_read_bytes_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEFS
+      filters:
+        usagetype_name: IADataAccess-Bytes

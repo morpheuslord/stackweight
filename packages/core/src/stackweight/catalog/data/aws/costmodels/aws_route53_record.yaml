@@ -1,7 +1,6 @@
-# aws_route53_record: standard queries answered for the record. Alias queries to AWS
-# resources are free, so alias records have no charge.
+# aws_route53_record: queries by routing policy. Queries for alias records that point at AWS
+# resources are free.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files.
 type: aws_route53_record
 provider: aws
 derived_from_infracost: true
@@ -13,8 +12,9 @@ components:
     quantity: "usage.queries_per_month"
     usage_keys: [queries_per_month]
     when: "!has(attrs.alias)"
+    filters_checked: 2026-12-25
     price:
       service: AmazonRoute53
+      region: aws-other
       filters:
-        productFamily: DNS Query
-        usagetype_suffix: DNS-Queries
+        usagetype_name: "${has(attrs.latency_routing_policy) ? 'LBR-Queries' : has(attrs.geolocation_routing_policy) || has(attrs.geoproximity_routing_policy) ? 'Geo-Queries' : has(attrs.cidr_routing_policy) ? 'Cidr-Queries' : 'DNS-Queries'}"

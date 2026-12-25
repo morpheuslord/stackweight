@@ -1,0 +1,70 @@
+# aws_fsx_ontap_file_system: SSD storage, throughput and provisioned IOPS above three per GB;
+# capacity pool storage is given as usage.
+type: aws_fsx_ontap_file_system
+provider: aws
+references:
+  - https://aws.amazon.com/fsx/netapp-ontap/pricing/
+tables:
+  deployment:
+    "SINGLE_AZ_1": "Single-AZ_2N"
+    "SINGLE_AZ_2": "Single-AZ_2N-2"
+    "MULTI_AZ_1": "Multi-AZ"
+    "MULTI_AZ_2": "Multi-AZ-2"
+components:
+  - id: storage
+    unit: GB-month
+    quantity: "attrs.storage_capacity"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonFSx
+      filters:
+        fileSystemType: ONTAP
+        productFamily: Storage
+        deploymentOption: "${tables.deployment[attrs.deployment_type]}"
+        storageType: SSD
+  - id: throughput
+    unit: MBps-month
+    quantity: "has(attrs.throughput_capacity) ? attrs.throughput_capacity : attrs.throughput_capacity_per_ha_pair * (has(attrs.ha_pairs) ? attrs.ha_pairs : 1.0)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonFSx
+      filters:
+        fileSystemType: ONTAP
+        productFamily: Provisioned Throughput
+        deploymentOption: "${tables.deployment[attrs.deployment_type]}"
+  - id: extra_iops
+    unit: IOPS-month
+    quantity: "attrs.disk_iops_configuration[0].iops - 3.0 * attrs.storage_capacity"
+    when: "has(attrs.disk_iops_configuration) && has(attrs.disk_iops_configuration[0].iops) && attrs.disk_iops_configuration[0].iops > 3.0 * attrs.storage_capacity"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonFSx
+      filters:
+        fileSystemType: ONTAP
+        productFamily: Provisioned IOPS
+        deploymentOption: "${tables.deployment[attrs.deployment_type]}"
+  - id: capacity_pool
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.archive_stored_bytes / unit_bytes"
+    usage_keys: [archive_stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonFSx
+      filters:
+        fileSystemType: ONTAP
+        usagetype_contains: "${attrs.deployment_type.startsWith('MULTI') ? 'Storage.MAZ:CPoolStd' : 'Storage.SAZ_2N:CPoolStd'}"
+        productFamily: Storage
+  - id: backups
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonFSx
+      filters:
+        fileSystemType: ONTAP
+        usagetype_contains: BackupUsage

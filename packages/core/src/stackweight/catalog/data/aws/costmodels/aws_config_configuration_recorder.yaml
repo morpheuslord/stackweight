@@ -1,0 +1,16 @@
+# aws_config_configuration_recorder: configuration items recorded: one each time a recorded
+# resource changes, or one a day per changed resource with daily recording.
+type: aws_config_configuration_recorder
+provider: aws
+references:
+  - https://aws.amazon.com/config/pricing/
+components:
+  - id: configuration_items
+    unit: item
+    quantity: "usage.configuration_items_per_month"
+    usage_keys: [configuration_items_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSConfig
+      filters:
+        usagetype_name: "${has(attrs.recording_mode) && attrs.recording_mode[0].recording_frequency == 'DAILY' ? 'ConfigurationItemRecordedDaily' : 'ConfigurationItemRecorded'}"

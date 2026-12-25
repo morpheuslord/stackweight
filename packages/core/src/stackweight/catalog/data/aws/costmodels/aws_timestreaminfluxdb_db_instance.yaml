@@ -1,0 +1,28 @@
+# aws_timestreaminfluxdb_db_instance: InfluxDB instance hours and storage, twice for a Multi-AZ
+# standby.
+type: aws_timestreaminfluxdb_db_instance
+provider: aws
+references:
+  - https://aws.amazon.com/timestream/pricing/
+tables:
+  storage:
+    "InfluxIOIncludedT1": "InfluxIOIncludedT1"
+    "InfluxIOIncludedT2": "InfluxIOIncludedT2"
+    "InfluxIOIncludedT3": "InfluxIOIncludedT3"
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "730"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonTimestream
+      filters:
+        usagetype_suffix: "${has(attrs.deployment_type) && attrs.deployment_type == 'WITH_MULTIAZ_STANDBY' ? 'MultiAZUsage' : 'InstanceUsage'}-Db.${attrs.db_instance_type.replace('db.', '')}"
+  - id: storage
+    unit: GB-month
+    quantity: "attrs.allocated_storage"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonTimestream
+      filters:
+        usagetype_suffix: "${has(attrs.deployment_type) && attrs.deployment_type == 'WITH_MULTIAZ_STANDBY' ? 'MultiAZ-InfluxDBStorage' : 'SingleAZ-InfluxDBStorage'}-${tables.storage[has(attrs.db_storage_type) ? attrs.db_storage_type : 'InfluxIOIncludedT1']}"

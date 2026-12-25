@@ -1,0 +1,15 @@
+# aws_fms_policy: the monthly fee per Firewall Manager policy and region. Rules and web ACLs it
+# creates are charged as well.
+type: aws_fms_policy
+provider: aws
+references:
+  - https://aws.amazon.com/firewall-manager/pricing/
+components:
+  - id: policy
+    unit: policy-month
+    quantity: "1"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSFMS
+      filters:
+        usagetype_name: Policy

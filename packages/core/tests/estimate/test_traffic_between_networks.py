@@ -165,7 +165,7 @@ def test_azure_and_google_cloud_charge_other_regions_their_own_rate() -> None:
             provider="gcp",
             service="Compute Engine",
             region="asia-south1",
-            usage_type="OnDemand",
+            usageType="OnDemand",
             description="Network Inter Region Data Transfer Out from Mumbai to EMEA",
         )
     )

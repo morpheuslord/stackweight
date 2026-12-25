@@ -1,0 +1,24 @@
+# aws_vpclattice_service: service hours, data processed and requests above 300,000 an hour.
+type: aws_vpclattice_service
+provider: aws
+references:
+  - https://aws.amazon.com/vpc/lattice/pricing/
+components:
+  - id: service_hours
+    unit: hour
+    quantity: "730"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_name: VPCLattice-Service-Hourly
+  - id: data_processed
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_name: VPCLattice-DataProcessing-Bytes

@@ -1,7 +1,6 @@
-# aws_lb: load balancer hours by type. Capacity units are priced by the hidden-cost rule
-# aws.lb_capacity_units; public IPv4 addresses of its nodes by aws.public_ipv4.
+# aws_lb: hours by load balancer type. Capacity units are priced by the hidden-cost rule
+# aws.lb_capacity_units.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files.
 type: aws_lb
 provider: aws
 derived_from_infracost: true
@@ -12,26 +11,29 @@ components:
     unit: hour
     quantity: "730"
     when: "attrs.load_balancer_type == 'application'"
+    filters_checked: 2026-12-25
     price:
       service: AmazonEC2
       filters:
         productFamily: Load Balancer-Application
-        usagetype_suffix: LoadBalancerUsage
+        usagetype_name: LoadBalancerUsage
   - id: network_hours
     unit: hour
     quantity: "730"
     when: "attrs.load_balancer_type == 'network'"
+    filters_checked: 2026-12-25
     price:
       service: AmazonEC2
       filters:
         productFamily: Load Balancer-Network
-        usagetype_suffix: LoadBalancerUsage
+        usagetype_name: LoadBalancerUsage
   - id: gateway_hours
     unit: hour
     quantity: "730"
     when: "attrs.load_balancer_type == 'gateway'"
+    filters_checked: 2026-12-25
     price:
-      service: AmazonEC2
+      service: AWSELB
       filters:
         productFamily: Load Balancer-Gateway
-        usagetype_suffix: LoadBalancerUsage
+        usagetype_name: LoadBalancerUsage

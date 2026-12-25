@@ -1,0 +1,27 @@
+# aws_sagemaker_endpoint_configuration: instances of the first production variant kept running
+# all month, or serverless inference by the GB-second. The endpoint that uses the configuration
+# is free of its own.
+type: aws_sagemaker_endpoint_configuration
+provider: aws
+references:
+  - https://aws.amazon.com/sagemaker/ai/pricing/
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "730 * (has(attrs.production_variants[0].initial_instance_count) ? attrs.production_variants[0].initial_instance_count : 1.0)"
+    when: "has(attrs.production_variants[0].instance_type)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "Host:${attrs.production_variants[0].instance_type}"
+  - id: serverless_duration
+    unit: second
+    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0"
+    usage_keys: [invocations_per_month, avg_duration_ms]
+    when: "has(attrs.production_variants[0].serverless_config)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "ServerlessInf:Mem-${string(int(attrs.production_variants[0].serverless_config[0].memory_size_in_mb / 1024.0))}GB"
