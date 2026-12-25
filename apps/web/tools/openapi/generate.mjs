@@ -7,7 +7,10 @@
  * The generator has its own package.json and lockfile in this folder (install it with
  * `pnpm --dir tools/openapi install --frozen-lockfile`).
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import openapiTS, { astToString } from "openapi-typescript";
 
@@ -21,6 +24,17 @@ const HEADER = `/**
  * Import these types through lib/api/paths.ts only.
  */
 `;
+
+/** Prints what a new file would change, so a failed check says what is stale. */
+async function showDifference(generated) {
+  const folder = await mkdtemp(join(tmpdir(), "openapi-"));
+  const fresh = join(folder, "schema.d.ts");
+  await writeFile(fresh, generated);
+  const shown = ["diff", "--no-index", "--", fileURLToPath(output), fresh];
+  const { stdout } = spawnSync("git", shown, { encoding: "utf8" });
+  console.error((stdout ?? "").split("\n").slice(0, 400).join("\n"));
+  await rm(folder, { recursive: true });
+}
 
 const document = JSON.parse(await readFile(input, "utf8"));
 const ast = await openapiTS(document, { alphabetize: false });
@@ -37,6 +51,7 @@ if (process.argv.includes("--check")) {
     console.error(
       `${fileURLToPath(output)} is stale. Run \`pnpm gen:api\` in apps/web and commit the result.`,
     );
+    await showDifference(generated);
     process.exit(1);
   }
   console.log("lib/api/schema.d.ts matches lib/api/openapi.json");
